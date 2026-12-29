@@ -502,10 +502,17 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
         model,
         cursor.getSelections(),
         host.getOptions().readOnly,
+        () =>
+          !host.isDisposed() &&
+          host.getCursor() === cursor &&
+          !host.getOptions().readOnly,
       );
-      const curAfter = host.getCursor();
-      if (!host.isDisposed() && curAfter !== null && next.length > 0) {
-        curAfter.setSelections(next, "cut");
+      if (
+        !host.isDisposed() &&
+        host.getCursor() === cursor &&
+        next.length > 0
+      ) {
+        cursor.setSelections(next, "cut");
       }
     },
   });
@@ -524,10 +531,17 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
         cursor.getSelections(),
         undefined,
         host.getOptions().readOnly,
+        () =>
+          !host.isDisposed() &&
+          host.getCursor() === cursor &&
+          !host.getOptions().readOnly,
       );
-      const curAfter = host.getCursor();
-      if (!host.isDisposed() && curAfter !== null && next.length > 0) {
-        curAfter.setSelections(next, "paste", CursorChangeReason.Paste);
+      if (
+        !host.isDisposed() &&
+        host.getCursor() === cursor &&
+        next.length > 0
+      ) {
+        cursor.setSelections(next, "paste", CursorChangeReason.Paste);
       }
     },
   });

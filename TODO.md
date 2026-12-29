@@ -4,7 +4,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
-- [ ] Review the standalone code and diff editors, verify browser editing and packaged imports, and queue the two editor entry points for release in [#1867](https://github.com/danielsimonjr/fourJS/pull/1867).
+- [x] Review the standalone code and diff editors, verify browser editing and packaged imports, and queue the two editor entry points for release in [#1867](https://github.com/danielsimonjr/fourJS/pull/1867).
 
 - [x] Review optimized JavaScript and WebAssembly paths, verify fallback behavior and measure example bundles for [#1866](https://github.com/danielsimonjr/fourJS/pull/1866).
 

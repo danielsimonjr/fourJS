@@ -24,6 +24,8 @@ import type { IMarker } from "../model/markers.js";
 import type { ModelRegistry } from "../model/model-registry.js";
 import {
   Position,
+  computeNewEndPosition,
+  shiftPositionAfterEdit,
   type IPosition,
   type IRange,
   type Range,
@@ -41,12 +43,6 @@ import {
 // ---------------------------------------------------------------------------
 // Internal Shared Widget Utilities
 // ---------------------------------------------------------------------------
-
-/** ASCII carriage return code (`'\r'`). */
-const CHAR_CR = 13;
-
-/** ASCII line feed code (`'\n'`). */
-const CHAR_LF = 10;
 
 /**
  * Deterministic lexicographic comparison independent of host locale.
@@ -175,45 +171,10 @@ export function fuzzyMatch(query: string, target: string): FuzzyMatch | null {
 }
 
 /**
- * Computes the 1-based end {@link Position} reached after inserting `text`
- * starting at `start`.
- */
-export function computeTextEndPosition(
-  start: IPosition,
-  text: string,
-): Position {
-  if (text.length === 0) {
-    return Position.lift(start);
-  }
-  let lineDelta = 0;
-  let lastLineStart = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code === CHAR_CR) {
-      if (i + 1 < text.length && text.charCodeAt(i + 1) === CHAR_LF) {
-        i++;
-      }
-      lineDelta++;
-      lastLineStart = i + 1;
-    } else if (code === CHAR_LF) {
-      lineDelta++;
-      lastLineStart = i + 1;
-    }
-  }
-  if (lineDelta === 0) {
-    return new Position(start.lineNumber, start.column + text.length);
-  }
-  return new Position(
-    start.lineNumber + lineDelta,
-    1 + (text.length - lastLineStart),
-  );
-}
-
-/**
  * Translates `pos` forward or backward to account for replacing `editRange`
  * with `insertedText`.
  */
-export function shiftPositionAfterEdit(
+export function shiftPositionAfterTextEdit(
   pos: IPosition,
   editRange: Range,
   insertedText: string,
@@ -222,20 +183,12 @@ export function shiftPositionAfterEdit(
   if (Position.compare(editEnd, pos) > 0) {
     return Position.lift(pos);
   }
-  const newEnd = computeTextEndPosition(
-    editRange.getStartPosition(),
+  const newEnd = computeNewEndPosition(
+    editRange.startLineNumber,
+    editRange.startColumn,
     insertedText,
   );
-  if (pos.lineNumber > editEnd.lineNumber) {
-    return new Position(
-      pos.lineNumber + (newEnd.lineNumber - editEnd.lineNumber),
-      pos.column,
-    );
-  }
-  return new Position(
-    newEnd.lineNumber,
-    newEnd.column + (pos.column - editEnd.column),
-  );
+  return shiftPositionAfterEdit(pos, editEnd, newEnd);
 }
 
 /**

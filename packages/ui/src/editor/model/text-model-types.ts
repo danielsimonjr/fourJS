@@ -17,6 +17,7 @@ import type {
   IModelDecorationsChangedEvent,
   IModelDeltaDecoration,
 } from "./decorations.js";
+import { normalizeTextEol } from "./piece-tree-node.js";
 import {
   Position,
   Range,
@@ -461,17 +462,6 @@ export function normalizePositiveInt(
   }
   const floored = Math.floor(value);
   return floored >= 1 ? floored : 1;
-}
-
-/** Normalizes all line breaks in `text` to `targetEol`. */
-export function normalizeTextEol(
-  text: string,
-  targetEol: "\n" | "\r\n",
-): string {
-  if (targetEol === "\r\n") {
-    return text.replace(/\r\n|\r|\n/g, "\r\n");
-  }
-  return text.replace(/\r\n|\r/g, "\n");
 }
 
 /** Escapes all RegExp metacharacters in `text`. */
@@ -931,6 +921,8 @@ export function executeFindMatchesInScopes(
   getValueInRangeLF: (range: Range) => string,
 ): FindMatch[] {
   const results: FindMatch[] = [];
+  // Keep scope boundaries independent, but count a hit in their overlap once.
+  const seen = scopes.length > 1 ? new Set<string>() : null;
 
   for (const scope of scopes) {
     if (results.length >= limit) {
@@ -971,10 +963,14 @@ export function executeFindMatchesInScopes(
         Range.containsRange(scope, matchRange) &&
         matchesWordBoundaries(matchRange, separatorSet, getLineContent)
       ) {
-        results.push({
-          range: matchRange,
-          matches: captureMatches ? Array.from(match, (g) => g ?? "") : null,
-        });
+        const key = seen ? matchRange.toString() : "";
+        if (!seen?.has(key)) {
+          seen?.add(key);
+          results.push({
+            range: matchRange,
+            matches: captureMatches ? Array.from(match, (g) => g ?? "") : null,
+          });
+        }
       }
 
       if (matchedText.length === 0) {
@@ -1022,6 +1018,7 @@ export function validateAndSortEdits(
   operations: readonly IIdentifiedSingleEditOperation[],
   activeEol: "\n" | "\r\n",
   validateRange: (range: IRange) => Range,
+  inverseOrder: WeakMap<IIdentifiedSingleEditOperation, number>,
 ): IndexedValidatedEdit[] {
   const indexed: IndexedValidatedEdit[] = operations.map((op, index) => ({
     originalIndex: index,
@@ -1029,9 +1026,10 @@ export function validateAndSortEdits(
     text: op.text === null ? "" : normalizeTextEol(op.text, activeEol),
   }));
 
+  const order = (index: number) => inverseOrder.get(operations[index]) ?? index;
   const sorted = [...indexed].sort((a, b) => {
     const cmp = Range.compareRangesUsingStarts(a.range, b.range);
-    return cmp !== 0 ? cmp : a.originalIndex - b.originalIndex;
+    return cmp !== 0 ? cmp : order(a.originalIndex) - order(b.originalIndex);
   });
 
   for (let i = 1; i < sorted.length; i++) {

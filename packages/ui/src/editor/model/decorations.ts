@@ -7,7 +7,14 @@
  * the MIT-licensed Monaco Editor / VS Code text model decorations API.
  */
 
-import { Position, Range, type IPosition, type IRange } from "./primitives.js";
+import {
+  computeNewEndPosition,
+  Position,
+  Range,
+  shiftPositionAfterEdit,
+  type IPosition,
+  type IRange,
+} from "./primitives.js";
 import {
   EventSignal,
   TrackedRangeStickiness,
@@ -262,58 +269,6 @@ function toDecorationSnapshot(entry: MutableDecorationEntry): IModelDecoration {
   };
 }
 
-function computeNewEndPosition(
-  startLineNumber: number,
-  startColumn: number,
-  text: string,
-): IPosition {
-  if (text.length === 0) {
-    return { lineNumber: startLineNumber, column: startColumn };
-  }
-  let lineDelta = 0;
-  let lastLineStart = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    if (ch === 13) {
-      if (i + 1 < text.length && text.charCodeAt(i + 1) === 10) {
-        i++;
-      }
-      lineDelta++;
-      lastLineStart = i + 1;
-    } else if (ch === 10) {
-      lineDelta++;
-      lastLineStart = i + 1;
-    }
-  }
-  if (lineDelta === 0) {
-    return {
-      lineNumber: startLineNumber,
-      column: startColumn + text.length,
-    };
-  }
-  return {
-    lineNumber: startLineNumber + lineDelta,
-    column: 1 + (text.length - lastLineStart),
-  };
-}
-
-function shiftPositionAfterEdit(
-  pos: IPosition,
-  editEnd: IPosition,
-  newEnd: IPosition,
-): IPosition {
-  if (pos.lineNumber > editEnd.lineNumber) {
-    return {
-      lineNumber: pos.lineNumber + (newEnd.lineNumber - editEnd.lineNumber),
-      column: pos.column,
-    };
-  }
-  return {
-    lineNumber: newEnd.lineNumber,
-    column: newEnd.column + (pos.column - editEnd.column),
-  };
-}
-
 function applySingleEditToRange(
   range: Range,
   editStart: IPosition,
@@ -321,6 +276,7 @@ function applySingleEditToRange(
   newEnd: IPosition,
   isPureInsert: boolean,
   stickiness: TrackedRangeStickiness,
+  forceMoveMarkers: boolean,
 ): Range {
   const decStart: IPosition = {
     lineNumber: range.startLineNumber,
@@ -330,6 +286,15 @@ function applySingleEditToRange(
     lineNumber: range.endLineNumber,
     column: range.endColumn,
   };
+
+  if (forceMoveMarkers) {
+    const move = (pos: IPosition) => {
+      if (Position.compare(pos, editStart) < 0) return pos;
+      if (Position.compare(pos, editEnd) <= 0) return newEnd;
+      return shiftPositionAfterEdit(pos, editEnd, newEnd);
+    };
+    return Range.fromPositions(move(decStart), move(decEnd));
+  }
 
   if (isPureInsert) {
     const cmpStart = Position.compare(editStart, decStart);
@@ -700,6 +665,7 @@ export class DecorationStore implements EditorDisposable {
           newEnd,
           isPureInsert,
           stickiness,
+          change.forceMoveMarkers === true,
         );
         if (!entry.range.equalsRange(nextRange)) {
           entry.range = nextRange;

@@ -18,7 +18,6 @@ import {
 import type { ITextModel } from "../model/text-model-types.js";
 import type {
   CancellationToken,
-  EditorDisposable,
   IIdentifiedSingleEditOperation,
 } from "../model/uri-events.js";
 import {
@@ -41,16 +40,7 @@ import {
   type TextEdit,
 } from "./language-config.js";
 
-/** Shared no-op disposable returned by {@link NEVER_CANCELLED_TOKEN}. */
-const NOOP_DISPOSABLE: EditorDisposable = {
-  dispose(): void {},
-};
-
-/** Pure non-cancelled fallback token used when callers omit `token`. */
-const NEVER_CANCELLED_TOKEN: CancellationToken = {
-  isCancellationRequested: false,
-  onCancellationRequested: () => NOOP_DISPOSABLE,
-};
+import { NEVER_CANCELLED_TOKEN } from "./language-registry-store.js";
 
 function testRegex(pattern: RegExp, text: string): boolean {
   pattern.lastIndex = 0;

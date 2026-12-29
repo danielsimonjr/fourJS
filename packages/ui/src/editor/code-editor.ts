@@ -21,7 +21,6 @@ import { CodeEditorModelSession } from "./code-editor-session.js";
 import {
   DEFAULT_EDITOR_HEIGHT,
   DEFAULT_EDITOR_WIDTH,
-  NOOP_DISPOSABLE,
   createDetachedLayoutInfo,
   createEmptyDecorationsCollection,
   extractRawEditorOptions,
@@ -81,10 +80,6 @@ import { BracketController } from "./language/brackets.js";
 import type { FoldingController } from "./language/folding.js";
 import type { LanguageRegistry } from "./language/language-registry.js";
 import { getDefaultLanguageRegistry } from "./language/languages-facade.js";
-import {
-  CompletionTriggerKind,
-  SignatureHelpTriggerKind,
-} from "./language/provider-types.js";
 import { SemanticTokensController } from "./language/semantic-tokens.js";
 import { SnippetController } from "./language/snippets.js";
 import { ThemeService, getDefaultThemeService } from "./language/themes.js";
@@ -115,6 +110,7 @@ import type {
 import {
   EndOfLinePreference,
   EventSignal,
+  NOOP_DISPOSABLE,
   type CursorStateComputer,
   type EditorDisposable,
   type IEvent,
@@ -709,11 +705,15 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     return this.#model;
   }
 
-  /** Detaches listeners/controllers from the current model and attaches `model`. */
+  /**
+   * Attaches a new model, or clears the view when passed null. Replacing an
+   * editor-created model releases it. Caller-provided models remain shared.
+   */
   setModel(model: ITextModel | null): void {
     if (this.#editorDisposed || model === this.#model) {
       return;
     }
+    const ownedModel = this.#ownsModel ? this.#model : null;
     const oldModelUrl = this.#model ? this.#model.uri : null;
     this.#detachModel();
     this.#model = model;
@@ -721,8 +721,10 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     if (model !== null) {
       this.#attachModel(model);
     }
+    this.#syncInteractiveDOM();
     const newModelUrl = model ? model.uri : null;
     this.#onDidChangeModel.fire({ oldModelUrl, newModelUrl });
+    ownedModel?.dispose();
     this.notifyContentChange();
   }
 
@@ -1215,6 +1217,10 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
 
   /** Routes a keyboard event through keybindings or printable character typing. */
   handleKeyDown(event: KeyEventLike): boolean {
+    return this.#dispatchKeyDown(event, false);
+  }
+
+  #dispatchKeyDown(event: KeyEventLike, nativeClipboard: boolean): boolean {
     if (this.#editorDisposed) return false;
     this.#onKeyDown.fire(event);
 
@@ -1223,6 +1229,15 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.#contextKeys,
     );
     if (resolution.status === "matched" && resolution.commandId !== undefined) {
+      // For the default DOM adapter let the browser send the real clipboard
+      // event. Resolving first preserves custom keybindings and chords.
+      if (
+        nativeClipboard &&
+        (resolution.commandId === "editor.action.clipboardCopyAction" ||
+          resolution.commandId === "editor.action.clipboardCutAction" ||
+          resolution.commandId === "editor.action.clipboardPasteAction")
+      )
+        return false;
       if (this.#commands.hasCommand(resolution.commandId)) {
         this.#commands.executeCommand(
           resolution.commandId,
@@ -1327,7 +1342,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
           cursor.setSelections([nextSel], "electricOutdent");
         }
       }
-      this.#maybeTriggerProvidersOnChar(text);
+      this.#session?.triggerProvidersOnChar(text, this.#options);
       return;
     }
 
@@ -1474,8 +1489,8 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       return;
     }
 
-    this.#onDidDispose.fire();
     this.#editorDisposed = true;
+    this.#onDidDispose.fire();
     this.#textFocused = false;
     this.#widgetFocused = false;
     this.#mouseDragging = false;
@@ -1688,8 +1703,10 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
   }
 
   #detachModel(): void {
-    this.#session?.dispose();
+    const session = this.#session;
     this.#session = null;
+    session?.dispose();
+    this.#domRenderer?.clearModel();
   }
 
   #syncViewportSize(): void {
@@ -1749,11 +1766,12 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
   }
 
   async #acceptSelectedSuggestion(): Promise<void> {
-    if (this.#session === null) return;
-    const result = await this.#session.suggest.acceptSelected(
-      this.#session.cursor.getSelection(),
+    const session = this.#session;
+    if (session === null) return;
+    const result = await session.suggest.acceptSelected(
+      session.cursor.getSelection(),
     );
-    if (!this.#editorDisposed && result.inserted && this.#session !== null) {
+    if (!this.#editorDisposed && result.inserted && this.#session === session) {
       if (result.selections.length > 0) {
         this.#session.cursor.setSelections(result.selections, "suggest");
       }
@@ -1789,10 +1807,13 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     return new CodeEditorDOMBridge(this.#domRenderer, {
       isDisposed: () => this.#editorDisposed,
       getOptions: () => this.#options,
-      getIME: () => this.#session?.ime ?? null,
+      getSession: () => this.#session,
       isWidgetTarget: (target) => this.#widgetsHost.containsDOMTarget(target),
       handleKeyDown: (ev) => {
-        const handled = this.handleKeyDown(ev);
+        const handled = this.#dispatchKeyDown(
+          ev,
+          this.#clipboard.usesDefaultAdapter(),
+        );
         this.#syncInteractiveDOM();
         return handled;
       },
@@ -1841,60 +1862,39 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
         }
       },
       handleDOMPaste: (text) => {
-        if (this.#model !== null && this.#session !== null) {
-          void this.#clipboard
-            .paste(
-              this.#model,
-              this.#session.cursor.getSelections(),
-              text,
-              this.#options.readOnly,
-            )
-            .then((next) => {
-              if (
-                !this.#editorDisposed &&
-                this.#session !== null &&
-                next.length > 0
-              ) {
-                this.#session.cursor.setSelections(next, "paste");
-                this.#syncInteractiveDOM();
-              }
-            });
-        }
+        if (!this.#model || !this.#session || this.#options.readOnly) return;
+        const { edits, afterSelections } = this.#clipboard.computePasteEdits(
+          this.#model,
+          this.#session.cursor.getSelections(),
+          text,
+        );
+        this.pushUndoStop();
+        this.executeEdits("paste", edits, afterSelections);
+        this.pushUndoStop();
+        this.#syncInteractiveDOM();
       },
       getSelectionTextForCopy: () => {
-        if (this.#model === null || this.#session === null) return "";
-        const sel = this.#session.cursor.getSelection();
-        if (!sel.isEmpty()) {
-          return this.#model.getValueInRange(sel);
-        }
-        return this.#model.getLineContent(sel.positionLineNumber);
+        if (!this.#model || !this.#session) return "";
+        return this.#clipboard.capture(
+          this.#model,
+          this.#session.cursor.getSelections(),
+        ).text;
       },
-      handleDOMCut: () => {
-        if (this.#model === null || this.#session === null) return "";
-        const sel = this.#session.cursor.getSelection();
-        const text = sel.isEmpty()
-          ? this.#model.getLineContent(sel.positionLineNumber)
-          : this.#model.getValueInRange(sel);
-        if (!this.#options.readOnly) {
-          void this.#clipboard
-            .cutAndApply(
-              this.#model,
-              this.#session.cursor.getSelections(),
-              false,
-            )
-            .then((next) => {
-              if (
-                !this.#editorDisposed &&
-                this.#session !== null &&
-                next.length > 0
-              ) {
-                this.#session.cursor.setSelections(next, "cut");
-                this.#syncInteractiveDOM();
-              }
-            })
-            .catch(() => {});
+      handleDOMCut: (write) => {
+        if (!this.#model || !this.#session) return;
+        const selections = this.#session.cursor.getSelections();
+        if (this.#options.readOnly) {
+          write(this.#clipboard.capture(this.#model, selections).text);
+          return;
         }
-        return text;
+        const cut = this.#clipboard.captureCut(this.#model, selections);
+        write(cut.text);
+        if (cut.edits.length > 0) {
+          this.pushUndoStop();
+          this.executeEdits("cut", cut.edits, cut.selections);
+          this.pushUndoStop();
+          this.#syncInteractiveDOM();
+        }
       },
       type: (text) => {
         this.type(text);
@@ -1970,43 +1970,6 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.revealPositionInCenter(pos);
     }
     this.focus();
-  }
-
-  #maybeTriggerProvidersOnChar(ch: string): void {
-    if (this.#model === null || this.#session === null) return;
-    const langId = this.#model.getLanguageId();
-    const pos = this.#session.cursor.getPosition();
-
-    const compProviders = this.#languages.getCompletionItemProviders(langId);
-    for (let i = 0; i < compProviders.length; i++) {
-      if (compProviders[i].triggerCharacters?.includes(ch)) {
-        void this.#session.suggest.trigger(pos, {
-          triggerKind: CompletionTriggerKind.TriggerCharacter,
-          triggerCharacter: ch,
-        });
-        break;
-      }
-    }
-
-    if (this.#options.parameterHints.enabled) {
-      const sigProviders = this.#languages.getSignatureHelpProviders(langId);
-      for (let i = 0; i < sigProviders.length; i++) {
-        const p = sigProviders[i];
-        const isTrigger = p.signatureHelpTriggerCharacters?.includes(ch);
-        const isRetrigger = p.signatureHelpRetriggerCharacters?.includes(ch);
-        if (
-          isTrigger ||
-          (isRetrigger && this.#session.signatureHelp.getState().visible)
-        ) {
-          void this.#session.signatureHelp.trigger(pos, {
-            triggerKind: SignatureHelpTriggerKind.TriggerCharacter,
-            triggerCharacter: ch,
-            isRetrigger: Boolean(isRetrigger && !isTrigger),
-          });
-          break;
-        }
-      }
-    }
   }
 }
 

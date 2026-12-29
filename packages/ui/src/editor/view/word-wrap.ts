@@ -10,6 +10,7 @@
 import { lineBreakOpportunity } from "@fourjs/text";
 
 import type { WrappingIndent } from "../interaction/options-types.js";
+import { normalizePositiveInt } from "../model/text-model-types.js";
 
 /** Horizontal tab character code (`'\t'`). */
 const CHAR_TAB = 9;
@@ -243,11 +244,6 @@ function readCodePointAt(
     };
   }
   return { codePoint: text.charCodeAt(index), length: 1 };
-}
-
-function normalizePositiveInt(value: number, fallback: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.max(1, Math.floor(value));
 }
 
 /** Clamps non-finite or negative numbers to `0`. */

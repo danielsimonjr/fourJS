@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3350
+**Total files**: 3442
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1343 | A `src/` file in the module graph, reachable from a root.                                                    |
-| `build-entry` |       82 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
+| `reachable`   |     1406 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1825 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1852 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |       71 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3350** |                                                                                                              |
+| **Total**     | **3442** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,15 +32,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |    71 |
-| `src`      |  1429 |
-| `tests`    |  1825 |
+| `src`      |  1494 |
+| `tests`    |  1852 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   779 |
+| `(root)`                 |   781 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   358 |
 | `@fourjs/core`           |    43 |
@@ -64,9 +64,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/scene`          |    76 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    74 |
-| `@fourjs/ui`             |    48 |
+| `@fourjs/ui`             |   137 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   475 |
+| `fourJS`                 |   476 |
 
 ## All files
 
@@ -935,6 +935,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/tree-bark.ts`                                     | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/tree.ts`                                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/ui.ts`                                            | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/ui/editor.ts`                                     | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/unwrap-mesh-uvs.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/usd-blend-shapes.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/usd-geometry.ts`                                  | fourJS                 | src      | reachable   |
@@ -2673,6 +2674,70 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/control-registry.ts`                                  | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/controls.ts`                                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/dialogs.ts`                                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/code-editor-actions.ts`                        | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/code-editor-dom-bridge.ts`                     | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/code-editor-session.ts`                        | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/code-editor-types.ts`                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/code-editor.ts`                                | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/diff-editor-helpers.ts`                        | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/diff-editor.ts`                                | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/index.ts`                                      | @fourjs/ui             | src      | build-entry |
+| `packages/ui/src/editor/interaction/accessibility.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/clipboard-ime.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/context-keys.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/cursor-edits.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/cursor-helpers.ts`                 | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/cursor.ts`                         | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/find-helpers.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/find-replace.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/keybindings.ts`                    | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/keycodes.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/options-types.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/interaction/options.ts`                        | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/auto-edit.ts`                         | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/brackets.ts`                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/folding-indent.ts`                    | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/folding.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/language-config.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/language-registry-store.ts`           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/language-registry.ts`                 | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/languages-facade.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/monarch-grammars.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/monarch-tokenizer.ts`                 | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/provider-types.ts`                    | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/semantic-tokens.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/snippets.ts`                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/themes.ts`                            | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/language/tokenization-controller.ts`           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/decorations.ts`                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/diff-algorithm.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/markers.ts`                              | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/model-registry.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/piece-tree-node.ts`                      | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/piece-tree.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/primitives.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/text-model-types.ts`                     | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/text-model.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/undo-redo.ts`                            | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/model/uri-events.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/dom-renderer.ts`                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/editor-styles.ts`                         | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/minimap.ts`                               | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/view-snapshot-helpers.ts`                 | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/view-snapshot.ts`                         | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/viewport-layout.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/viewport.ts`                              | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/view/word-wrap.ts`                             | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/code-features-controllers.ts`          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/context-menu.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/dom-find-palette.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/dom-markdown.ts`                       | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/dom-peek-context.ts`                   | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/dom-suggest-hover.ts`                  | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/editor-widgets-host.ts`                | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/intellisense-controllers.ts`           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/navigation-controllers.ts`             | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/widgets/widget-managers.ts`                    | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/feedback.ts`                                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/floating-window.ts`                                   | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/gauge.ts`                                             | @fourjs/ui             | src      | reachable   |
@@ -2698,6 +2763,31 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/controls.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/dashboard.test.ts`                                  | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/dialogs.test.ts`                                    | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-accessibility.test.ts`                       | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-brackets-indent.test.ts`                     | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-clipboard-ime.test.ts`                       | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-code-editor.test.ts`                         | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-cursor.test.ts`                              | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-decorations.test.ts`                         | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-diff-algorithm.test.ts`                      | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-diff-editor.test.ts`                         | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-find-replace.test.ts`                        | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-folding.test.ts`                             | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-interactive-widgets.test.ts`                 | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-keybindings.test.ts`                         | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-languages.test.ts`                           | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-markers.test.ts`                             | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-minimap.test.ts`                             | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-monarch.test.ts`                             | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-options.test.ts`                             | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-piece-tree.test.ts`                          | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-text-model.test.ts`                          | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-themes.test.ts`                              | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-types.test.ts`                               | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-undo-redo.test.ts`                           | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-view-renderer.test.ts`                       | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-viewport.test.ts`                            | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/editor-widgets.test.ts`                             | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/feedback.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/floating-window.test.ts`                            | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/image.test.ts`                                      | @fourjs/ui             | tests    | test        |
@@ -3039,6 +3129,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/tree-generator-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/triplanar-texture-page.ts`                     | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ui-controls-page.ts`                           | (root)                 | tests    | test        |
+| `tests/browser/fixtures/ui-editor-page.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-float-page.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-jpeg.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-page.ts`                             | (root)                 | tests    | test        |
@@ -3158,6 +3249,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/three-mf.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/tiff-jpeg.spec.ts`                                      | (root)                 | tests    | test        |
 | `tests/browser/ui-controls.spec.ts`                                    | (root)                 | tests    | test        |
+| `tests/browser/ui-editor.spec.ts`                                      | (root)                 | tests    | test        |
 | `tests/browser/ui.spec.ts`                                             | (root)                 | tests    | test        |
 | `tests/browser/ultra-hdr-float.spec.ts`                                | (root)                 | tests    | test        |
 | `tests/browser/viewport-depth.spec.ts`                                 | (root)                 | tests    | test        |

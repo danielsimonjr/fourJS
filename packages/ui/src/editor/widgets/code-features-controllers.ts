@@ -104,6 +104,7 @@ export class CodeActionController implements EditorDisposable {
   #activeCts: CancellationTokenSource | null = null;
   #requestSeq = 0;
   #state: CodeActionWidgetState = EMPTY_CODE_ACTION_STATE;
+  #readOnly = false;
   #disposed = false;
 
   /**
@@ -131,6 +132,16 @@ export class CodeActionController implements EditorDisposable {
     this.#commands = commands;
   }
 
+  /** Cancels pending edits when this editor becomes read-only. */
+  setReadOnly(value: boolean): void {
+    if (this.#disposed || this.#readOnly === value) return;
+    this.#readOnly = value;
+    if (!value) return;
+    this.#cancelInFlight();
+    this.#state = EMPTY_CODE_ACTION_STATE;
+    this.#onDidChangeState.fire(this.getState());
+  }
+
   /**
    * Refreshes available code actions for `range`, collecting overlapping
    * diagnostic markers and setting `lightbulbVisible` when actions exist.
@@ -140,7 +151,7 @@ export class CodeActionController implements EditorDisposable {
     trigger: CodeActionTriggerType = CodeActionTriggerType.Auto,
     only?: string,
   ): Promise<CodeActionWidgetState> {
-    if (this.#disposed || this.#model.isDisposed()) {
+    if (this.#disposed || this.#readOnly || this.#model.isDisposed()) {
       return this.getState();
     }
 
@@ -251,6 +262,7 @@ export class CodeActionController implements EditorDisposable {
   async applyAction(index?: number): Promise<boolean> {
     if (this.#disposed || this.#model.isDisposed()) return false;
 
+    const request = this.#requestSeq;
     const targetIdx = index ?? this.#state.selectedIndex;
     if (targetIdx < 0 || targetIdx >= this.#state.actions.length) {
       return false;
@@ -271,7 +283,11 @@ export class CodeActionController implements EditorDisposable {
           const provider = providers[i];
           if (!provider.resolveCodeAction) continue;
           const resolved = await provider.resolveCodeAction(action, cts.token);
-          if (this.#disposed || cts.token.isCancellationRequested) {
+          if (
+            this.#disposed ||
+            cts.token.isCancellationRequested ||
+            request !== this.#requestSeq
+          ) {
             return false;
           }
           if (resolved) {

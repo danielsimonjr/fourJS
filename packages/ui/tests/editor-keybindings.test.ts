@@ -668,6 +668,35 @@ describe("KeybindingService", () => {
 });
 
 describe("ActionRegistry", () => {
+  it("removes obsolete shortcuts when an action is replaced", () => {
+    const ctx = new ContextKeyService();
+    const commands = new CommandRegistry();
+    const keybindings = new KeybindingService();
+    const actions = new ActionRegistry(commands, keybindings, ctx);
+    const id = "editor.custom";
+    const first = actions.addAction({
+      id,
+      label: "First",
+      keybindings: [KeyCode.F2],
+      run: () => {},
+    });
+    actions.addAction({
+      id,
+      label: "Replacement",
+      keybindings: [KeyCode.F3],
+      run: () => {},
+    });
+    expect(keybindings.lookupKeybindings(id)).toEqual([KeyCode.F3]);
+    first.dispose();
+    expect(actions.getAction(id)?.label).toBe("Replacement");
+    actions.dispose();
+    expect(keybindings.lookupKeybindings(id)).toEqual([]);
+    expect(commands.hasCommand(id)).toBe(false);
+    commands.dispose();
+    keybindings.dispose();
+    ctx.dispose();
+  });
+
   it("registers actions with commands, keybindings, preconditions, and cleans up on dispose", async () => {
     const ctx = new ContextKeyService();
     const commands = new CommandRegistry();

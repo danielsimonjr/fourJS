@@ -17,6 +17,7 @@ import {
   Range,
   Selection,
   SelectionDirection,
+  computeNewEndPosition,
   type IPosition,
   type IRange,
 } from "../model/primitives.js";
@@ -36,7 +37,6 @@ import {
   FIND_CURRENT_MATCH_DECORATION_OPTIONS,
   FIND_MATCH_DECORATION_OPTIONS,
   adjustScopeRangeForEdit,
-  computeNewEndPosition,
   deduplicateMatches,
   expandRegexReplacement,
   normalizeMatchLimit,
@@ -431,8 +431,16 @@ export class FindController implements EditorDisposable {
     if (cursorPosition !== undefined) {
       const validPos = this.#model.validatePosition(cursorPosition);
       for (let i = 0; i < this.#matches.length; i++) {
-        if (Range.containsPosition(this.#matches[i].range, validPos)) {
+        const range = this.#matches[i].range;
+        if (Range.containsPosition(range, validPos)) {
           targetIndex = i;
+          // Adjacent matches share a boundary. Prefer the one starting here.
+          if (
+            range.isEmpty() ||
+            Position.compare(range.getEndPosition(), validPos) > 0
+          )
+            break;
+        } else if (targetIndex >= 0) {
           break;
         }
       }
@@ -450,8 +458,9 @@ export class FindController implements EditorDisposable {
     const targetMatch = this.#matches[targetIndex];
     const replacementText = this.#computeReplacementText(targetMatch);
     let afterEndPos: Position = targetMatch.range.getEndPosition();
-    const isEmptyNoOp =
-      targetMatch.range.isEmpty() && replacementText.length === 0;
+    // A zero-width lookahead can still match immediately after inserted
+    // text. Advance past that original boundary to avoid replacing it again.
+    const skipBoundary = targetMatch.range.isEmpty();
 
     this.#isInternalEdit = true;
     try {
@@ -485,7 +494,7 @@ export class FindController implements EditorDisposable {
     } else {
       this.#currentMatchIndex = this.#findFirstMatchIndexAtOrAfter(
         afterEndPos,
-        isEmptyNoOp,
+        skipBoundary,
       );
     }
 

@@ -555,6 +555,29 @@ describe("FindController", () => {
       ctrl3.dispose();
     });
 
+    it("targets the match beginning at the cursor when matches touch", () => {
+      const model = new TextModel("aaa");
+      const ctrl = new FindController(model);
+      ctrl.open("a", true);
+      ctrl.updateState({ replaceString: "X" });
+      ctrl.replace({ lineNumber: 1, column: 2 });
+      expect(model.getValue()).toBe("aXa");
+      ctrl.dispose();
+      model.dispose();
+    });
+
+    it("moves past zero-width matches after inserting nonempty text", () => {
+      const model = new TextModel("ab");
+      const ctrl = new FindController(model, { loop: false });
+      ctrl.open("(?=[ab])", true);
+      ctrl.updateState({ isRegex: true, replaceString: "!" });
+      expect(ctrl.replace()?.range).toEqual(new Range(1, 3, 1, 3));
+      expect(ctrl.replace()).toBeNull();
+      expect(model.getValue()).toBe("!a!b");
+      ctrl.dispose();
+      model.dispose();
+    });
+
     it("does not loop infinitely when replacement contains the search string or on empty regex matches", () => {
       const model = new TextModel("foo bar foo");
       const ctrl = new FindController(model);

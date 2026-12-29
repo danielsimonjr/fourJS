@@ -492,6 +492,7 @@ export class RenameController implements EditorDisposable {
   #activeCts: CancellationTokenSource | null = null;
   #requestSeq = 0;
   #state: RenameWidgetState = EMPTY_RENAME_STATE;
+  #readOnly = false;
   #disposed = false;
 
   /**
@@ -514,13 +515,21 @@ export class RenameController implements EditorDisposable {
     this.#models = models;
   }
 
+  /** Cancels pending edits when this editor becomes read-only. */
+  setReadOnly(value: boolean): void {
+    if (this.#disposed || this.#readOnly === value) return;
+    this.#readOnly = value;
+    if (!value) return;
+    this.cancel();
+  }
+
   /**
    * Prepares a symbol rename session at `position`, querying
    * {@link LanguageRegistry.resolveRenameLocation}, handling any
    * `rejectReason`, and falling back to {@link ITextModel.getWordAtPosition}.
    */
   async startRename(position: IPosition): Promise<RenameWidgetState> {
-    if (this.#disposed || this.#model.isDisposed()) {
+    if (this.#disposed || this.#readOnly || this.#model.isDisposed()) {
       return this.getState();
     }
 

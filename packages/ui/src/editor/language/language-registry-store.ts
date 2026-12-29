@@ -5,9 +5,10 @@
 
 import type { Position } from "../model/primitives.js";
 import type { ITextModel } from "../model/text-model-types.js";
-import type {
-  CancellationToken,
-  EditorDisposable,
+import {
+  NOOP_DISPOSABLE,
+  type CancellationToken,
+  type EditorDisposable,
 } from "../model/uri-events.js";
 import type {
   CompletionContext,
@@ -21,11 +22,6 @@ import type {
   LocationLink,
   ProviderResult,
 } from "./provider-types.js";
-
-/** Shared no-op disposable used by {@link NEVER_CANCELLED_TOKEN} and already-activated hooks. */
-export const NOOP_DISPOSABLE: EditorDisposable = {
-  dispose(): void {},
-};
 
 /** Pure non-cancelled fallback token used when callers omit `token`. */
 export const NEVER_CANCELLED_TOKEN: CancellationToken = {

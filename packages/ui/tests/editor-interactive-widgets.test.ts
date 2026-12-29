@@ -17,6 +17,7 @@ import {
   OverlayWidgetPositionPreference,
   Position,
   Range,
+  Selection,
   ThemeService,
   Uri,
   createDiffEditor,
@@ -752,6 +753,191 @@ describe("CodeEditor default interactive browser widgets", () => {
 
     ed.dispose();
     model.dispose();
+  });
+
+  it("cancels editor language edits when read-only changes without locking a shared model", async () => {
+    const services = createIsolatedServices();
+    const model = services.models.createModel("foo", "typescript");
+    const position = new Position(1, 1);
+    const range = new Range(1, 1, 1, 4);
+    const edit = {
+      edits: [{ resource: model.uri, textEdit: { range, text: "bar" } }],
+    };
+    services.languages.registerCompletionItemProvider("typescript", {
+      provideCompletionItems() {
+        return {
+          suggestions: [
+            {
+              label: "bar",
+              kind: CompletionItemKind.Variable,
+              insertText: "bar",
+              range,
+            },
+          ],
+        };
+      },
+      resolveCompletionItem(item) {
+        return Promise.resolve(item);
+      },
+    });
+    services.languages.registerRenameProvider("typescript", {
+      provideRenameEdits() {
+        return Promise.resolve(edit);
+      },
+    });
+    services.languages.registerCodeActionProvider("typescript", {
+      provideCodeActions() {
+        return { actions: [{ title: "Change" }] };
+      },
+      resolveCodeAction(action) {
+        return Promise.resolve({ ...action, edit });
+      },
+    });
+    const ed = createEditor(
+      createFakeHost().host,
+      { model, readOnly: true },
+      services,
+    );
+    expect((await ed.suggest!.trigger(position)).visible).toBe(false);
+    expect((await ed.rename!.startRename(position)).visible).toBe(false);
+    expect((await ed.codeActions!.refresh(range)).actions).toHaveLength(0);
+    ed.updateOptions({ readOnly: false });
+    await ed.suggest!.trigger(position);
+    await ed.rename!.startRename(position);
+    ed.rename!.setInputValue("bar");
+    await ed.codeActions!.refresh(range);
+    const suggestion = ed.suggest!.acceptSelected();
+    const rename = ed.rename!.commit();
+    const fix = ed.codeActions!.applyAction();
+    ed.updateOptions({ readOnly: true });
+    expect((await suggestion).inserted).toBe(false);
+    expect((await rename).applied).toBe(false);
+    expect(await fix).toBe(false);
+    expect(ed.getValue()).toBe("foo");
+    model.setValue("ext");
+    expect(ed.getValue()).toBe("ext");
+    ed.updateOptions({ readOnly: false });
+    await ed.suggest!.trigger(position);
+    expect((await ed.suggest!.acceptSelected()).inserted).toBe(true);
+    expect(ed.getValue()).toBe("bar");
+    ed.dispose();
+    model.dispose();
+  });
+
+  it("composes at the current selection, restores cancelled text, and ignores a stale commit", () => {
+    const { host } = createFakeHost();
+    const services = createIsolatedServices();
+    const ed = createEditor(host, { value: "first\na cat!" }, services);
+    const input = ed.domRenderer!.getInputElement() as FakeDOMElement;
+    const moved = vi.fn();
+    ed.onMouseMove(moved);
+    const selected = new Range(2, 3, 2, 6);
+    ed.setSelection(selected);
+    input.dispatchEvent("compositionstart");
+    input.dispatchEvent("compositionupdate", { data: "mao" });
+    expect(ed.getValue()).toBe("first\na mao!");
+    input.dispatchEvent("compositionend", { data: "" });
+    expect(ed.getValue()).toBe("first\na cat!");
+    expect(selected.equalsRange(ed.getSelection())).toBe(true);
+    input.dispatchEvent("compositionstart");
+    input.dispatchEvent("compositionupdate", { data: "mao" });
+    input.dispatchEvent("compositionend", { data: "猫" });
+    expect(ed.getValue()).toBe("first\na 猫!");
+    expect(ed.getPosition()).toEqual(new Position(2, 4));
+    expect(moved).not.toHaveBeenCalled();
+    ed.getModel()!.undo();
+    expect(ed.getValue()).toBe("first\na cat!");
+    input.dispatchEvent("compositionstart");
+    input.dispatchEvent("compositionupdate", { data: "shi" });
+    const next = services.models.createModel("second", "plaintext");
+    ed.setModel(next);
+    input.dispatchEvent("compositionend", { data: "世" });
+    expect(ed.getValue()).toBe("second");
+    ed.dispose();
+    next.dispose();
+  });
+
+  it("leaves copy, cut and paste shortcuts to the browser and honors a custom binding", () => {
+    const { host } = createFakeHost();
+    const ed = createEditor(host, { value: "keep" }, createIsolatedServices());
+    const input = ed.domRenderer!.getInputElement() as FakeDOMElement;
+    ed.setSelection(new Range(1, 1, 1, 5));
+    const preventDefault = vi.fn();
+    for (const key of ["c", "x", "v"]) {
+      input.dispatchEvent("keydown", {
+        key,
+        code: "Key" + key.toUpperCase(),
+        ctrlKey: true,
+        preventDefault,
+      });
+    }
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(ed.getValue()).toBe("keep");
+    const override = vi.fn();
+    ed.addCommand(KeyMod.CtrlCmd | KeyCode.KeyV, override);
+    input.dispatchEvent("keydown", {
+      key: "v",
+      code: "KeyV",
+      ctrlKey: true,
+      preventDefault,
+    });
+    expect(override).toHaveBeenCalledTimes(1);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    ed.dispose();
+  });
+
+  it("round-trips every selected range through native clipboard events", () => {
+    const { host } = createFakeHost();
+    const text = "first one\nsecond two";
+    const ed = createEditor(host, { value: text }, createIsolatedServices());
+    const input = ed.domRenderer!.getInputElement() as FakeDOMElement;
+    ed.setSelections([new Selection(1, 7, 1, 10), new Selection(2, 8, 2, 11)]);
+    let payload = "";
+    const clipboardData = {
+      setData: (_format: string, value: string) => {
+        payload = value;
+      },
+      getData: () => payload,
+    };
+    input.dispatchEvent("copy", { clipboardData });
+    expect(payload).toBe("one\ntwo");
+    input.dispatchEvent("cut");
+    expect(() =>
+      input.dispatchEvent("cut", {
+        clipboardData: {
+          setData() {
+            throw new Error("clipboard unavailable");
+          },
+        },
+      }),
+    ).toThrow("clipboard unavailable");
+    expect(ed.getValue()).toBe(text);
+    payload = "";
+    input.dispatchEvent("cut", { clipboardData });
+    expect(payload).toBe("one\ntwo");
+    expect(ed.getValue()).toBe("first \nsecond ");
+    input.dispatchEvent("paste", { clipboardData });
+    expect(ed.getValue()).toBe(text);
+    ed.dispose();
+  });
+
+  it("replaces the active result and selects the next result even when the caret was elsewhere", () => {
+    const { host } = createFakeHost();
+    const ed = createEditor(
+      host,
+      { value: "foofoo foo" },
+      createIsolatedServices(),
+    );
+    ed.find!.open("foo", true);
+    ed.find!.updateState({ replaceString: "X" });
+    ed.setPosition(new Position(1, 8));
+    host.findByAttr("data-four-editor-find", "replace")!.dispatchEvent("click");
+    expect(ed.getValue()).toBe("Xfoo foo");
+    expect(ed.getSelection()).toMatchObject({ startColumn: 2, endColumn: 5 });
+    host.findByAttr("data-four-editor-find", "replace")!.dispatchEvent("click");
+    expect(ed.getValue()).toBe("XX foo");
+    expect(ed.getSelection()).toMatchObject({ startColumn: 4, endColumn: 7 });
+    ed.dispose();
   });
 
   it("bridges live DOM keyboard, wheel, clipboard, IME, external widgets, and fourJS WidgetSkin surfaces", () => {

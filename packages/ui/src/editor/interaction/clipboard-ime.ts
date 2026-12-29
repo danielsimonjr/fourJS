@@ -318,6 +318,7 @@ function isNoOpEditBatch(
  */
 export class ClipboardController {
   #adapter: ClipboardAdapter;
+  #defaultAdapter: boolean;
   #lastMetadata: ClipboardPayloadMetadata | null = null;
 
   /**
@@ -326,6 +327,12 @@ export class ClipboardController {
    */
   constructor(adapter?: ClipboardAdapter) {
     this.#adapter = adapter ?? new MemoryClipboardAdapter();
+    this.#defaultAdapter = adapter === undefined;
+  }
+
+  /** Whether the editor can defer clipboard shortcuts to the browser. */
+  usesDefaultAdapter(): boolean {
+    return this.#defaultAdapter;
   }
 
   /** Returns the active {@link ClipboardAdapter}. */
@@ -336,6 +343,7 @@ export class ClipboardController {
   /** Replaces the active {@link ClipboardAdapter}. */
   setAdapter(adapter: ClipboardAdapter): void {
     this.#adapter = adapter;
+    this.#defaultAdapter = false;
   }
 
   /**
@@ -357,6 +365,28 @@ export class ClipboardController {
     model: ITextModel,
     selections: readonly Selection[],
   ): Promise<ClipboardPayloadMetadata> {
+    const metadata = this.#payload(model, selections);
+    if (selections.length > 0) {
+      await this.#adapter.writeText(metadata.text);
+      this.#lastMetadata = metadata;
+    }
+    return metadata;
+  }
+
+  /** Captures the complete selection for a synchronous browser copy event. */
+  capture(
+    model: ITextModel,
+    selections: readonly Selection[],
+  ): ClipboardPayloadMetadata {
+    const metadata = this.#payload(model, selections);
+    if (selections.length > 0) this.#lastMetadata = metadata;
+    return metadata;
+  }
+
+  #payload(
+    model: ITextModel,
+    selections: readonly Selection[],
+  ): ClipboardPayloadMetadata {
     if (selections.length === 0) {
       return {
         text: "",
@@ -389,8 +419,6 @@ export class ClipboardController {
       };
     }
 
-    await this.#adapter.writeText(metadata.text);
-    this.#lastMetadata = metadata;
     return metadata;
   }
 
@@ -415,7 +443,32 @@ export class ClipboardController {
       };
     }
 
+    const version = model.getVersionId();
     const metadata = await this.copy(model, selections);
+    if (model.isDisposed() || model.getVersionId() !== version) {
+      return {
+        text: metadata.text,
+        isWholeLine: metadata.isWholeLine,
+        edits: [],
+        selections: [],
+      };
+    }
+    return this.#planCut(model, selections, metadata);
+  }
+
+  /** Captures a browser cut event and computes its deletions without adapter I/O. */
+  captureCut(
+    model: ITextModel,
+    selections: readonly Selection[],
+  ): ClipboardResult {
+    return this.#planCut(model, selections, this.capture(model, selections));
+  }
+
+  #planCut(
+    model: ITextModel,
+    selections: readonly Selection[],
+    metadata: ClipboardPayloadMetadata,
+  ): ClipboardResult {
     const sorted = sortValidatedSelections(model, selections);
     const eol = model.getEOL();
 
@@ -519,12 +572,14 @@ export class ClipboardController {
    * {@link ITextModel.pushEditOperations}, returning the updated selections.
    *
    * When `readOnly` is `true`, leaves both the model and clipboard untouched
-   * and returns cloned original selections.
+   * and returns cloned original selections. If the document has changed
+   * or `canApply` rejects the pending operation, returns no selections.
    */
   async cutAndApply(
     model: ITextModel,
     selections: readonly Selection[],
     readOnly = false,
+    canApply?: () => boolean,
   ): Promise<readonly Selection[]> {
     if (readOnly) {
       return selections.map((sel) => sel.clone());
@@ -533,7 +588,14 @@ export class ClipboardController {
       return [];
     }
 
+    const version = model.getVersionId();
     const result = await this.cut(model, selections);
+    if (
+      model.isDisposed() ||
+      model.getVersionId() !== version ||
+      canApply?.() === false
+    )
+      return [];
     if (result.edits.length === 0) {
       return result.selections;
     }
@@ -571,15 +633,17 @@ export class ClipboardController {
     const eol = model.getEOL();
     const normalizedText = normalizeEol(text, eol);
 
-    const isWholeLinePaste =
-      pasteOnNewLine ??
-      (this.#lastMetadata !== null &&
-        this.#lastMetadata.isWholeLine &&
-        this.#lastMetadata.text === text);
+    // Native clipboard providers can translate CRLF to LF and vice versa.
+    const metadata =
+      this.#lastMetadata &&
+      normalizeEol(this.#lastMetadata.text, eol) === normalizedText
+        ? this.#lastMetadata
+        : null;
+    const isWholeLinePaste = pasteOnNewLine ?? metadata?.isWholeLine ?? false;
 
     const perCursorTexts = this.#resolvePerCursorTexts(
       sorted.length,
-      text,
+      metadata,
       normalizedText,
       eol,
     );
@@ -668,13 +732,15 @@ export class ClipboardController {
    * batch atomically via {@link ITextModel.pushEditOperations}.
    *
    * When `readOnly` is `true`, leaves the model unchanged and returns cloned
-   * original selections.
+   * original selections. If the document has changed or `canApply`
+   * rejects the pending operation, returns no selections.
    */
   async paste(
     model: ITextModel,
     selections: readonly Selection[],
     overrideText?: string,
     readOnly = false,
+    canApply?: () => boolean,
   ): Promise<readonly Selection[]> {
     if (readOnly) {
       return selections.map((sel) => sel.clone());
@@ -683,10 +749,17 @@ export class ClipboardController {
       return [];
     }
 
+    const version = model.getVersionId();
     const text =
       overrideText !== undefined
         ? overrideText
         : await this.#adapter.readText();
+    if (
+      model.isDisposed() ||
+      model.getVersionId() !== version ||
+      canApply?.() === false
+    )
+      return [];
     const { edits, afterSelections } = this.computePasteEdits(
       model,
       selections,
@@ -704,7 +777,7 @@ export class ClipboardController {
 
   #resolvePerCursorTexts(
     cursorCount: number,
-    rawText: string,
+    metadata: ClipboardPayloadMetadata | null,
     normalizedText: string,
     eol: string,
   ): string[] {
@@ -712,15 +785,8 @@ export class ClipboardController {
       return [normalizedText];
     }
 
-    if (
-      this.#lastMetadata !== null &&
-      this.#lastMetadata.text === rawText &&
-      this.#lastMetadata.multicursorText !== null &&
-      this.#lastMetadata.multicursorText.length === cursorCount
-    ) {
-      return this.#lastMetadata.multicursorText.map((part) =>
-        normalizeEol(part, eol),
-      );
+    if (metadata?.multicursorText?.length === cursorCount) {
+      return metadata.multicursorText.map((part) => normalizeEol(part, eol));
     }
 
     const splitLines = normalizedText.split(eol);

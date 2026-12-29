@@ -62,11 +62,13 @@ describe("ClipboardController", () => {
     it("defaults to MemoryClipboardAdapter and allows replacing the adapter", async () => {
       const controller = new ClipboardController();
       expect(controller.getAdapter()).toBeInstanceOf(MemoryClipboardAdapter);
+      expect(controller.usesDefaultAdapter()).toBe(true);
       expect(controller.getLastMetadata()).toBeNull();
 
       const asyncHost = createAsyncClipboardAdapter("from-async");
       controller.setAdapter(asyncHost.adapter);
       expect(controller.getAdapter()).toBe(asyncHost.adapter);
+      expect(controller.usesDefaultAdapter()).toBe(false);
 
       const model = new TextModel("abc");
       const after = await controller.paste(model, [new Selection(1, 1, 1, 1)]);
@@ -200,6 +202,55 @@ describe("ClipboardController", () => {
       model.dispose();
     });
   });
+
+  it("captures all native cut selections and restores their distribution after browser EOL conversion", () => {
+    const adapter = new MemoryClipboardAdapter("unchanged");
+    const controller = new ClipboardController(adapter);
+    expect(controller.usesDefaultAdapter()).toBe(false);
+    const model = new TextModel("first\nsecond\nthird");
+    const cursors = [new Selection(1, 1, 2, 4), new Selection(3, 1, 3, 6)];
+    const cut = controller.captureCut(model, cursors);
+    expect(cut.text).toBe("first\nsec\nthird");
+    expect(adapter.readText()).toBe("unchanged");
+    model.pushEditOperations(cursors, cut.edits, () => cut.selections);
+    expect(model.getValue()).toBe("ond\n");
+    const pasted = controller.computePasteEdits(
+      model,
+      cut.selections,
+      cut.text.replaceAll("\n", "\r\n"),
+    );
+    model.pushEditOperations(
+      cut.selections,
+      pasted.edits,
+      () => pasted.afterSelections,
+    );
+    expect(model.getValue()).toBe("first\nsecond\nthird");
+    model.dispose();
+  });
+
+  it.each(["cut", "paste"] as const)(
+    "abandons pending %s when the model changes or is disposed",
+    async (operation) => {
+      for (const dispose of [false, true]) {
+        const { adapter } = createAsyncClipboardAdapter("paste");
+        const controller = new ClipboardController(adapter);
+        const model = new TextModel("original");
+        const selections = [new Selection(1, 2, 1, 5)];
+        const pending =
+          operation === "cut"
+            ? controller.cutAndApply(model, selections)
+            : controller.paste(model, selections);
+        if (dispose) model.dispose();
+        else model.setValue("new document");
+        expect(await pending).toEqual([]);
+        if (!dispose) {
+          expect(model.getValue()).toBe("new document");
+          expect(model.canUndo()).toBe(false);
+          model.dispose();
+        }
+      }
+    },
+  );
 
   describe("cut and cutAndApply", () => {
     it("cuts a single non-empty selection and supports atomic undo", async () => {

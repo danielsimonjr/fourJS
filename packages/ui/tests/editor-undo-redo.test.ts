@@ -212,6 +212,27 @@ describe("UndoRedoStack", () => {
     });
   });
 
+  it("undoes and redoes batches larger than the engine's argument limit", () => {
+    const stack = new UndoRedoStack();
+    const edit = makeInsertRecord(1, 1, "x");
+    const count = 200_000;
+    stack.pushEdit(
+      {
+        ...edit,
+        forwardEdits: new Array<IValidEditOperation>(count).fill(
+          edit.forwardEdits[0],
+        ),
+        inverseEdits: new Array<IValidEditOperation>(count).fill(
+          edit.inverseEdits[0],
+        ),
+      },
+      1,
+      2,
+    );
+    expect(stack.undo()?.editsToApply).toHaveLength(count);
+    expect(stack.redo()?.editsToApply).toHaveLength(count);
+  });
+
   describe("typing coalescing", () => {
     it("coalesces consecutive single-character inserts on adjacent columns into one undo step", () => {
       const stack = new UndoRedoStack();

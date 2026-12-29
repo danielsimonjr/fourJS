@@ -143,13 +143,20 @@ export interface EditorDOMDocumentLike {
   createElement(tag: string): EditorDOMElementLike;
 }
 
-/**
- * Duck-typed container element hosting an {@link EditorDOMRenderer} mount.
- */
-export type EditorDOMHost = EditorDOMElementLike & {
-  /** Optional owning document used when `options.document` is omitted. */
+type PortableEditorHost = EditorDOMElementLike & {
+  /** Owning document used when the renderer receives no explicit factory. */
   readonly ownerDocument?: EditorDOMDocumentLike | null;
 };
+
+/**
+ * A browser HTMLElement or a portable host for an {@link EditorDOMRenderer} mount.
+ * Only include the native type when the caller has DOM libraries available.
+ */
+export type EditorDOMHost = typeof globalThis extends {
+  HTMLElement: { prototype: infer Element };
+}
+  ? Element | PortableEditorHost
+  : PortableEditorHost;
 
 /**
  * Configuration options for {@link EditorDOMRenderer}.
@@ -411,6 +418,18 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#renderStickyLines(snapshot.stickyLines);
     this.#renderMinimap(snapshot);
     this.#renderOverviewMarkers(snapshot);
+  }
+
+  /** Clears model-specific content while preserving the mounted editor and input. */
+  clearModel(): void {
+    if (this.#disposed) return;
+    this.#renderLines([]);
+    this.#renderStickyLines([]);
+    this.#renderRulers([]);
+    this.renderViewZones([]);
+    this.#minimapLayer.style.display = "none";
+    this.#overviewLayer.style.display = "none";
+    this.#inputEl.value = "";
   }
 
   /**

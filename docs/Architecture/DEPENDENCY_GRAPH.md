@@ -20,35 +20,37 @@ This document provides a comprehensive dependency graph of all files, components
 6. [Packages/text/bidi Dependencies](#packages-text-bidi-dependencies)
 7. [Packages/text/sfnt Dependencies](#packages-text-sfnt-dependencies)
 8. [Packages/ui Dependencies](#packages-ui-dependencies)
-9. [Packages/physics rapier Dependencies](#packages-physics-rapier-dependencies)
-10. [Packages/physics Dependencies](#packages-physics-dependencies)
-11. [Packages/assets Dependencies](#packages-assets-dependencies)
-12. [Packages/physics physjs Dependencies](#packages-physics-physjs-dependencies)
-13. [Packages/render webgl Dependencies](#packages-render-webgl-dependencies)
-14. [Packages/render svg Dependencies](#packages-render-svg-dependencies)
-15. [Packages/particles Dependencies](#packages-particles-dependencies)
-16. [Packages/render webgpu Dependencies](#packages-render-webgpu-dependencies)
-17. [Packages/fourjs Dependencies](#packages-fourjs-dependencies)
-18. [Packages/fourjs/text Dependencies](#packages-fourjs-text-dependencies)
-19. [Packages/fourjs/exports Dependencies](#packages-fourjs-exports-dependencies)
-20. [Packages/fourjs/compat Dependencies](#packages-fourjs-compat-dependencies)
-21. [Packages/core Dependencies](#packages-core-dependencies)
-22. [Packages/input Dependencies](#packages-input-dependencies)
-23. [Packages/render Dependencies](#packages-render-dependencies)
-24. [Packages/serialization Dependencies](#packages-serialization-dependencies)
-25. [Packages/diagnostics Dependencies](#packages-diagnostics-dependencies)
-26. [Packages/wasm kernels Dependencies](#packages-wasm-kernels-dependencies)
-27. [Packages/motion Dependencies](#packages-motion-dependencies)
-28. [Packages/math Dependencies](#packages-math-dependencies)
-29. [Packages/animation Dependencies](#packages-animation-dependencies)
-30. [Packages/physics soft Dependencies](#packages-physics-soft-dependencies)
-31. [Packages/physics box2d Dependencies](#packages-physics-box2d-dependencies)
-32. [Packages/materials Dependencies](#packages-materials-dependencies)
-33. [Packages/scene Dependencies](#packages-scene-dependencies)
-34. [Dependency Matrix](#dependency-matrix)
-35. [Circular Dependency Analysis](#circular-dependency-analysis)
-36. [Visual Dependency Graph](#visual-dependency-graph)
-37. [Summary Statistics](#summary-statistics)
+9. [Packages/ui/editor Dependencies](#packages-ui-editor-dependencies)
+10. [Packages/physics rapier Dependencies](#packages-physics-rapier-dependencies)
+11. [Packages/physics Dependencies](#packages-physics-dependencies)
+12. [Packages/assets Dependencies](#packages-assets-dependencies)
+13. [Packages/physics physjs Dependencies](#packages-physics-physjs-dependencies)
+14. [Packages/render webgl Dependencies](#packages-render-webgl-dependencies)
+15. [Packages/render svg Dependencies](#packages-render-svg-dependencies)
+16. [Packages/particles Dependencies](#packages-particles-dependencies)
+17. [Packages/render webgpu Dependencies](#packages-render-webgpu-dependencies)
+18. [Packages/fourjs Dependencies](#packages-fourjs-dependencies)
+19. [Packages/fourjs/text Dependencies](#packages-fourjs-text-dependencies)
+20. [Packages/fourjs/exports Dependencies](#packages-fourjs-exports-dependencies)
+21. [Packages/fourjs/ui Dependencies](#packages-fourjs-ui-dependencies)
+22. [Packages/fourjs/compat Dependencies](#packages-fourjs-compat-dependencies)
+23. [Packages/core Dependencies](#packages-core-dependencies)
+24. [Packages/input Dependencies](#packages-input-dependencies)
+25. [Packages/render Dependencies](#packages-render-dependencies)
+26. [Packages/serialization Dependencies](#packages-serialization-dependencies)
+27. [Packages/diagnostics Dependencies](#packages-diagnostics-dependencies)
+28. [Packages/wasm kernels Dependencies](#packages-wasm-kernels-dependencies)
+29. [Packages/motion Dependencies](#packages-motion-dependencies)
+30. [Packages/math Dependencies](#packages-math-dependencies)
+31. [Packages/animation Dependencies](#packages-animation-dependencies)
+32. [Packages/physics soft Dependencies](#packages-physics-soft-dependencies)
+33. [Packages/physics box2d Dependencies](#packages-physics-box2d-dependencies)
+34. [Packages/materials Dependencies](#packages-materials-dependencies)
+35. [Packages/scene Dependencies](#packages-scene-dependencies)
+36. [Dependency Matrix](#dependency-matrix)
+37. [Circular Dependency Analysis](#circular-dependency-analysis)
+38. [Visual Dependency Graph](#visual-dependency-graph)
+39. [Summary Statistics](#summary-statistics)
 
 ---
 
@@ -64,6 +66,7 @@ The codebase is organized into the following modules:
 - **packages/text/bidi**: 1 file
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
+- **packages/ui/editor**: 64 files
 - **packages/physics-rapier**: 10 files
 - **packages/physics**: 28 files
 - **packages/assets**: 191 files
@@ -75,6 +78,7 @@ The codebase is organized into the following modules:
 - **packages/fourjs**: 268 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/exports**: 13 files
+- **packages/fourjs/ui**: 1 file
 - **packages/fourjs/compat**: 33 files
 - **packages/core**: 22 files
 - **packages/input**: 24 files
@@ -101,7 +105,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render-canvas` (`packages/render-canvas/`)   | `@fourjs/render`, `@fourjs/math`, `@fourjs/core`, `@fourjs/scene`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 6              | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`, `@fourjs/wasm-kernels`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/text` (`packages/text/`)                     | `@fourjs/geometry`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 42             | 3               |
-| `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/input`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/core`, `@fourjs/text`                                                                                                                                                                                                                                                                                                                                                                                                                                | 26             | 0               |
+| `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/input`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/core`, `@fourjs/text`                                                                                                                                                                                                                                                                                                                                                                                                                                | 90             | 0               |
 | `@fourjs/physics-rapier` (`packages/physics-rapier/`) | `@fourjs/physics`, `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 10             | 0               |
 | `@fourjs/physics` (`packages/physics/`)               | `@fourjs/core`, `@fourjs/motion`, `@fourjs/scene`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 28             | 0               |
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 191            | 0               |
@@ -110,7 +114,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render-svg` (`packages/render-svg/`)         | `@fourjs/math`, `@fourjs/render`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 8              | 0               |
 | `@fourjs/particles` (`packages/particles/`)           | `@fourjs/math`, `@fourjs/scene`, `@fourjs/core`, `@fourjs/wasm-kernels`                                                                                                                                                                                                                                                                                                                                                                                                                                         | 10             | 0               |
 | `@fourjs/render-webgpu` (`packages/render-webgpu/`)   | `@fourjs/materials`, `@fourjs/render`, `@fourjs/core`, `@fourjs/scene`, `@fourjs/math`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                      | 70             | 0               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/core`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/math`, `@fourjs/motion`, `@fourjs/render`, `@fourjs/animation`, `@fourjs/assets`, `@fourjs/render-webgpu`, `@fourjs/scene`, `@fourjs/input`, `@fourjs/particles`, `@fourjs/render-webgl`, `@fourjs/render-svg`, `@fourjs/text`, `@fourjs/physics-physjs`, `@fourjs/diagnostics`, `@fourjs/physics`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-canvas`, `@fourjs/physics-box2d`, `@fourjs/physics-rapier` | 315            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/core`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/math`, `@fourjs/motion`, `@fourjs/render`, `@fourjs/animation`, `@fourjs/assets`, `@fourjs/render-webgpu`, `@fourjs/scene`, `@fourjs/input`, `@fourjs/particles`, `@fourjs/render-webgl`, `@fourjs/render-svg`, `@fourjs/text`, `@fourjs/ui`, `@fourjs/physics-physjs`, `@fourjs/diagnostics`, `@fourjs/physics`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/render-canvas`, `@fourjs/physics-box2d`, `@fourjs/physics-rapier` | 316            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/scene`, `@fourjs/math`, `@fourjs/core`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/render` (`packages/render/`)                 | `@fourjs/geometry`, `@fourjs/math`, `@fourjs/materials`, `@fourjs/scene`, `@fourjs/core`, `@fourjs/wasm-kernels`                                                                                                                                                                                                                                                                                                                                                                                                | 196            | 0               |
@@ -216,12 +220,12 @@ graph LR
     P12 --> P8
     P12 --> P9
     P12 --> P2
+    P12 --> P3
     P12 --> P7
     P12 --> P17
     P12 --> P5
     P12 --> P22
     P12 --> P16
-    P12 --> P3
     P12 --> P0
     P12 --> P23
     P12 --> P4
@@ -3752,6 +3756,1404 @@ graph LR
 - Classes: `RadioButton`
 - Interfaces: `RadioButtonOptions`
 - Functions: `collectRadioGroup`, `checkedRadio`
+
+---
+
+<a id="packages-ui-editor-dependencies"></a>
+
+## Packages/ui/editor Dependencies
+
+### `packages/ui/src/editor/interaction/options.ts` - Monaco-compatible editor configuration defaults, normalization, merging, and
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                                                                                     | Type               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./options-types.js` | `ComputedEditorOptions, EditorFontInfo, IEditorOptions, IEditorQuickSuggestionsOptions, IRulerOption, ResolvedQuickSuggestionsOptions, ResolvedRulerOption` | Import (type-only) |
+
+**Exports:**
+
+- Functions: `resolveEditorOptions`, `mergeEditorOptions`, `diffComputedOptions`
+- Constants: `DEFAULT_EDITOR_FONT_FAMILY`, `DEFAULT_EDITOR_OPTIONS`
+
+---
+
+### `packages/ui/src/editor/interaction/find-replace.ts` - Find and Replace controller (`FindController`) for the `@fourjs/ui` code
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                                                                                     | Type               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/decorations.js`      | `IEditorDecorationsCollection, IModelDeltaDecoration`                                                                                                                                                                                                                                                       | Import (type-only) |
+| `../model/primitives.js`       | `Position, Range, Selection, SelectionDirection, computeNewEndPosition, IPosition, IRange`                                                                                                                                                                                                                  | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                                                                                                                                                | Import (type-only) |
+| `../model/uri-events.js`       | `EventSignal, EditorDisposable, FindMatch, IEvent, IModelContentChange, IModelContentChangedEvent`                                                                                                                                                                                                          | Import             |
+| `./cursor-helpers.js`          | `DEFAULT_WORD_SEPARATORS`                                                                                                                                                                                                                                                                                   | Import             |
+| `./find-helpers.js`            | `DEFAULT_FIND_MATCH_LIMIT, FIND_CURRENT_MATCH_DECORATION_OPTIONS, FIND_MATCH_DECORATION_OPTIONS, adjustScopeRangeForEdit, deduplicateMatches, expandRegexReplacement, normalizeMatchLimit, preserveCaseReplace, rangesEqual, validateRegexError, FindControllerOptions, FindStateSnapshot, FindStateUpdate` | Import             |
+
+**Exports:**
+
+- Classes: `FindController`
+
+---
+
+### `packages/ui/src/editor/interaction/cursor.ts` - Multi-cursor, column/box selection, grapheme-safe navigation, and line/text
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../model/primitives.js`       | `Position, Range, Selection, SelectionDirection, IPosition, IRange, ISelection`                                                                                                                                                                                                                                                                                                                                                                                                                               | Import |
+| `../model/text-model-types.js` | `normalizePositiveInt, ITextModel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Import |
+| `../model/uri-events.js`       | `EventSignal, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IModelContentChangedEvent, IValidEditOperation`                                                                                                                                                                                                                                                                                                                                                                                       | Import |
+| `./cursor-edits.js`            | `buildDeleteLeftPlan, buildDeleteLinesEdit, buildDeleteRightPlan, buildDeleteWordLeftPlan, buildDeleteWordRightPlan, buildDuplicateLinesEdit, buildEnterEdit, buildIndentLinesEdit, buildInsertLineAboveEdit, buildInsertLineBelowEdit, buildJoinLinesEdit, buildMoveLinesEdit, buildOutdentLinesEdit, buildSortLinesEdit, buildTabEdit, buildToggleBlockCommentEdit, buildToggleLineCommentEdit, buildTransformCaseEdit, buildTransposeEdit, buildTrimTrailingWhitespaceEdit, buildTypeEdit, CursorEditPlan` | Import |
+| `./cursor-helpers.js`          | `CursorChangeReason, DEFAULT_WORD_SEPARATORS, computeAddCursorVertical, computeAddCursorsToLineEnds, computeColumnSelect, computeExpandLineSelection, computeMoveLeft, computeMoveLineEnd, computeMoveLineStart, computeMoveRight, computeMoveToPosition, computeMoveVertical, computeMoveWord, getWordRangeAtPosition, normalizeCursorEntries, selectionsPositionsEqual, CursorControllerOptions, CursorEntry, ICursorPositionChangedEvent, ICursorSelectionChangedEvent, MergedDeletePlan`                  | Import |
+
+**Exports:**
+
+- Classes: `CursorController`
+
+---
+
+### `packages/ui/src/editor/interaction/clipboard-ime.ts` - Clipboard (copy, cut, paste with whole-line and multi-cursor semantics) and
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                      | Type               |
+| ------------------------------ | -------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range, Selection`                                                                 | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                 | Import (type-only) |
+| `../model/uri-events.js`       | `EventSignal, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IValidEditOperation` | Import             |
+
+**Exports:**
+
+- Classes: `MemoryClipboardAdapter`, `ClipboardController`, `IMEController`
+- Interfaces: `ClipboardAdapter`, `ClipboardPayloadMetadata`, `ClipboardResult`, `ClipboardPasteEdits`, `IMECompositionState`, `IMECompositionEvent`, `IMECompositionCommitResult`
+
+---
+
+### `packages/ui/src/editor/interaction/keybindings.ts` - Command bus, two-step chord keybinding service, action registry, and command
+
+**Workspace Dependencies:**
+
+| Package         | Import         |
+| --------------- | -------------- |
+| `@fourjs/core`  | `FourError`    |
+| `@fourjs/input` | `KeyModifiers` |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                            | Type               |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/uri-events.js` | `EventSignal, EditorDisposable, IEvent`                                                            | Import             |
+| `./context-keys.js`      | `ContextKeyService`                                                                                | Import (type-only) |
+| `./keycodes.js`          | `KeyCode, decodeKeybinding, encodeKeybinding, formatKeybinding, isModifierKeyCode, keyCodeFromKey` | Import             |
+
+**Exports:**
+
+- Classes: `CommandRegistry`, `KeybindingService`, `ActionRegistry`, `CommandPaletteModel`
+- Interfaces: `ICommandExecutedEvent`, `IKeybindingRule`, `KeyEventLike`, `KeybindingResolution`, `IActionDescriptor`, `IEditorAction`, `CommandPaletteItem`
+- Types: `CommandHandler`
+
+---
+
+### `packages/ui/src/editor/interaction/options-types.ts` - Monaco-compatible editor configuration option type definitions and resolved
+
+**Internal Dependencies:**
+
+| File                           | Imports      | Type               |
+| ------------------------------ | ------------ | ------------------ |
+| `../model/text-model-types.js` | `ITextModel` | Import (type-only) |
+| `../model/uri-events.js`       | `Uri`        | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `ResolvedRulerOption`, `IEditorMinimapOptions`, `ResolvedMinimapOptions`, `IEditorScrollbarOptions`, `ResolvedScrollbarOptions`, `IEditorStickyScrollOptions`, `ResolvedStickyScrollOptions`, `IEditorGuidesOptions`, `ResolvedGuidesOptions`, `IEditorBracketPairColorizationOptions`, `ResolvedBracketPairColorizationOptions`, `IEditorFindOptions`, `ResolvedFindOptions`, `IEditorPaddingOptions`, `ResolvedPaddingOptions`, `IEditorHoverOptions`, `ResolvedHoverOptions`, `IEditorInlayHintsOptions`, `ResolvedInlayHintsOptions`, `IEditorLightbulbOptions`, `ResolvedLightbulbOptions`, `ResolvedQuickSuggestionsOptions`, `IEditorParameterHintOptions`, `ResolvedParameterHintOptions`, `EditorFontInfo`, `IEditorOptions`, `IStandaloneEditorConstructionOptions`, `ComputedEditorOptions`
+- Types: `LineNumbersType`, `WordWrapMode`, `WrappingIndent`, `RenderWhitespaceMode`, `RenderLineHighlightMode`, `CursorStyle`, `CursorBlinkingStyle`, `AutoClosingBehavior`, `AutoSurroundBehavior`, `AutoIndentMode`, `AccessibilitySupportMode`, `IRulerOption`, `IEditorQuickSuggestionsOptions`
+
+---
+
+### `packages/ui/src/editor/interaction/accessibility.ts` - Editor accessibility controller (`EditorAccessibilityController`) providing
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                 | Type               |
+| ------------------------------ | ------------------------------------------------------- | ------------------ |
+| `../../accessibility.js`       | `prefersReducedMotion`                                  | Import             |
+| `../../widget.js`              | `WidgetAccessibility`                                   | Import (type-only) |
+| `../language/themes.js`        | `ThemeService`                                          | Import (type-only) |
+| `../model/markers.js`          | `IMarker`                                               | Import (type-only) |
+| `../model/primitives.js`       | `IPosition, Selection`                                  | Import (type-only) |
+| `../model/text-model-types.js` | `ITextModel`                                            | Import (type-only) |
+| `../model/uri-events.js`       | `EventSignal, MarkerSeverity, EditorDisposable, IEvent` | Import             |
+| `./options-types.js`           | `AccessibilitySupportMode`                              | Import (type-only) |
+
+**Exports:**
+
+- Classes: `EditorAccessibilityController`
+- Interfaces: `AccessibilityAnnouncement`, `EditorAriaContext`, `EditorAriaAttributes`, `ScreenReaderPage`, `EditorAccessibilityOptions`
+- Types: `AriaLivePoliteness`
+- Constants: `DEFAULT_SCREEN_READER_PAGE_SIZE`, `MAX_ANNOUNCEMENT_HISTORY`, `DEFAULT_EDITOR_ARIA_LABEL`
+
+---
+
+### `packages/ui/src/editor/interaction/find-helpers.ts` - Find and Replace state types, constants, decoration styles, regex
+
+**Internal Dependencies:**
+
+| File                      | Imports                                                      | Type               |
+| ------------------------- | ------------------------------------------------------------ | ------------------ |
+| `../model/decorations.js` | `IModelDecorationOptions`                                    | Import (type-only) |
+| `../model/primitives.js`  | `Position, Range, shiftPositionAfterEdit, IPosition, IRange` | Import             |
+| `../model/uri-events.js`  | `OverviewRulerLane, TrackedRangeStickiness, FindMatch`       | Import             |
+
+**Exports:**
+
+- Interfaces: `FindStateSnapshot`, `FindStateUpdate`, `FindControllerOptions`
+- Types: `FindState`
+- Functions: `normalizeMatchLimit`, `validateRegexError`, `rangesEqual`, `deduplicateMatches`, `adjustScopeRangeForEdit`, `preserveCaseReplace`, `expandRegexReplacement`
+- Constants: `DEFAULT_FIND_MATCH_LIMIT`, `FIND_MATCH_CLASS_NAME`, `FIND_CURRENT_MATCH_CLASS_NAME`, `FIND_MATCH_DECORATION_OPTIONS`, `FIND_CURRENT_MATCH_DECORATION_OPTIONS`
+
+---
+
+### `packages/ui/src/editor/interaction/cursor-helpers.ts` - Cursor change reasons, event types, controller options, and pure grapheme,
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                     | Type               |
+| ------------------------------ | ----------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range, Selection, SelectionDirection, IPosition` | Import             |
+| `../model/text-model-types.js` | `normalizePositiveInt, ITextModel`                          | Import             |
+| `../model/uri-events.js`       | `IIdentifiedSingleEditOperation`                            | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent`, `CursorControllerOptions`, `CursorEntry`, `TaggedCursorEntry`, `LineBlock`, `MergedDeletePlan`
+- Enums: `CursorChangeReason`
+- Functions: `prevGraphemeColumn`, `nextGraphemeColumn`, `snapToGraphemeBoundary`, `getLeadingWhitespace`, `spacesToNextTabStop`, `shouldMergeSortedSelections`, `mergeTwoTaggedEntries`, `selectionsPositionsEqual`, `selectionCoveredLines`, `mergeLineBlocks`, `mergeDeleteRanges`, `toTitleCase`, `clampColumnAfterEdit`, `validateCursorSelection`, `normalizeCursorEntries`, `collectUniqueCoveredLines`, `findWordLeft`, `findWordRight`, `getWordRangeAtPosition`, `computeMoveLeft`, `computeMoveRight`, `computeMoveVertical`, `computeMoveWord`, `computeMoveLineStart`, `computeMoveLineEnd`, `computeMoveToPosition`, `computeExpandLineSelection`, `computeAddCursorVertical`, `computeAddCursorsToLineEnds`, `computeColumnSelect`
+- Constants: `DEFAULT_WORD_SEPARATORS`, `CHAR_SPACE`, `CHAR_TAB`
+
+---
+
+### `packages/ui/src/editor/interaction/keycodes.ts` - Keyboard key codes, modifier bit masks, chord encoding/decoding, and display
+
+**Exports:**
+
+- Interfaces: `KeybindingModifierFlags`, `DecodedKeybinding`
+- Enums: `KeyCode`
+- Functions: `keyCodeFromKey`, `encodeKeybinding`, `decodeKeybinding`, `formatKeybinding`, `isModifierKeyCode`
+- Constants: `KeyMod`
+
+---
+
+### `packages/ui/src/editor/interaction/context-keys.ts` - Context key storage and Monaco/VS Code `when`-clause expression parser and
+
+**Internal Dependencies:**
+
+| File                     | Imports                                 | Type   |
+| ------------------------ | --------------------------------------- | ------ |
+| `../model/uri-events.js` | `EventSignal, EditorDisposable, IEvent` | Import |
+
+**Exports:**
+
+- Classes: `ContextKeyService`
+- Interfaces: `IContextKey`
+- Types: `ContextKeyValue`
+
+---
+
+### `packages/ui/src/editor/interaction/cursor-edits.ts` - Pure edit-operation builders for typing, deletion, line manipulation,
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                                                                                                                                                            | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range, Selection, SelectionDirection`                                                                                                                                                                                                                                                                                                                                   | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                                                                                                                                                                                                                       | Import (type-only) |
+| `../model/uri-events.js`       | `IIdentifiedSingleEditOperation, IValidEditOperation`                                                                                                                                                                                                                                                                                                                              | Import (type-only) |
+| `./cursor-helpers.js`          | `CHAR_SPACE, CHAR_TAB, clampColumnAfterEdit, collectUniqueCoveredLines, findWordLeft, findWordRight, getLeadingWhitespace, getWordRangeAtPosition, mergeDeleteRanges, mergeLineBlocks, nextGraphemeColumn, prevGraphemeColumn, selectionCoveredLines, snapToGraphemeBoundary, spacesToNextTabStop, toTitleCase, validateCursorSelection, CursorEntry, LineBlock, MergedDeletePlan` | Import             |
+
+**Exports:**
+
+- Interfaces: `CursorEditPlan`
+- Functions: `buildTypeEdit`, `buildEnterEdit`, `buildTabEdit`, `buildDeleteLeftPlan`, `buildDeleteRightPlan`, `buildDeleteWordLeftPlan`, `buildDeleteWordRightPlan`, `buildDeleteLinesEdit`, `buildDuplicateLinesEdit`, `buildMoveLinesEdit`, `buildInsertLineAboveEdit`, `buildInsertLineBelowEdit`, `buildIndentLinesEdit`, `buildOutdentLinesEdit`, `buildToggleLineCommentEdit`, `buildToggleBlockCommentEdit`, `buildJoinLinesEdit`, `buildSortLinesEdit`, `buildTrimTrailingWhitespaceEdit`, `buildTransposeEdit`, `buildTransformCaseEdit`
+
+---
+
+### `packages/ui/src/editor/model/piece-tree-node.ts` - Red-Black tree node, line-start helpers, buffer lookup primitives, chunk
+
+**Internal Dependencies:**
+
+| File              | Imports                                                 | Type   |
+| ----------------- | ------------------------------------------------------- | ------ |
+| `./uri-events.js` | `EndOfLinePreference, EndOfLineSequence, ITextSnapshot` | Import |
+
+**Exports:**
+
+- Classes: `TreeNode`, `PieceTreeChunkBuilder`, `PieceTreeRBTree`
+- Interfaces: `PieceTreeChunk`, `MutableStringBuffer`, `InternalStringBuffer`, `BufferCursor`, `Piece`, `LineStartsResult`, `NodePosition`, `LineStartNodeResult`, `SnapshotEntry`, `BuiltPieceTreeChunks`
+- Types: `NodeColor`
+- Functions: `createSentinel`, `isHighSurrogate`, `computeLineStarts`, `computeLineStartsArray`, `stripTrailingEol`, `normalizeTextEol`, `isTextNormalizedForEol`, `splitIntoSafeChunks`, `pieceStartOffset`, `getPieceContent`, `pieceEndsWithSplitCR`, `pieceEndsWithCR`, `pieceStartsWithLF`, `getLineFeedCnt`, `getAccumulatedValue`, `findLineIndexInBuffer`, `positionInBuffer`, `createSubPiece`, `applyEolPreference`, `getLineStartOffset`, `getLineRawLength`, `charCodeAtOffset`, `getLineEolLength`, `getSubstringByOffsets`, `createPieceTreeSnapshot`, `arePieceTreesEqual`
+- Constants: `AVERAGE_BUFFER_SIZE`, `CHAR_CR`, `CHAR_LF`, `NODE_BLACK`, `NODE_RED`
+
+---
+
+### `packages/ui/src/editor/model/diff-algorithm.ts` - Myers O(ND) line diff and intra-line word/character diff algorithm for the
+
+**Exports:**
+
+- Interfaces: `ICharChange`, `ILineChange`, `DiffComputationOptions`, `DiffComputationResult`, `UnchangedRegion`
+- Functions: `computeLineDiff`, `computeUnchangedRegions`
+
+---
+
+### `packages/ui/src/editor/model/text-model.ts` - Core text document model (`TextModel`) for the `@fourjs/ui` code editor
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Internal Dependencies:**
+
+| File                    | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Type   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `./decorations.js`      | `DecorationStore, IEditorDecorationsCollection, IModelDecoration, IModelDecorationOptions, IModelDecorationsChangedEvent, IModelDeltaDecoration`                                                                                                                                                                                                                                                                                                                                                       | Import |
+| `./piece-tree.js`       | `PieceTreeBuffer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Import |
+| `./primitives.js`       | `Range, IPosition, IRange, Position, Selection`                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Import |
+| `./text-model-types.js` | `adjustLengthForEolPreference, clampPositionToBuffer, clampRangeToBuffer, compileSearchRegex, countCodePoints, detectIndentationFromLines, executeFindMatchesInScopes, extractBom, findFirstNonWhitespaceColumn, findLastNonWhitespaceColumn, findWordAtColumn, findWordUntilColumn, isRangeArray, normalizeIndentationString, normalizePositiveInt, selectNextMatch, selectPreviousMatch, validateAndSortEdits, IModelLanguageChangedEvent, IModelOptionsChangedEvent, ITextModel, ITextModelOptions` | Import |
+| `./undo-redo.js`        | `UndoRedoStack, UndoRedoEditRecord, UndoRedoEolSequence`                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import |
+| `./uri-events.js`       | `EndOfLinePreference, EndOfLineSequence, EventSignal, Uri, CursorStateComputer, FindMatch, IEvent, IIdentifiedSingleEditOperation, IModelContentChange, IModelContentChangedEvent, ITextModelUpdateOptions, ITextSnapshot, IValidEditOperation, TextModelResolvedOptions, WordAtPosition`                                                                                                                                                                                                              | Import |
+
+**Exports:**
+
+- Classes: `TextModel`
+
+---
+
+### `packages/ui/src/editor/model/piece-tree.ts` - Red-Black Piece-Tree text buffer (`PieceTreeBuffer`) and incremental builder
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `./piece-tree-node.js` | `AVERAGE_BUFFER_SIZE, CHAR_CR, CHAR_LF, PieceTreeChunkBuilder, PieceTreeRBTree, applyEolPreference, arePieceTreesEqual, computeLineStartsArray, createPieceTreeSnapshot, createSubPiece, findLineIndexInBuffer, getAccumulatedValue, getLineEolLength, getLineRawLength, getLineStartOffset, getPieceContent, getSubstringByOffsets, isTextNormalizedForEol, normalizeTextEol, pieceEndsWithCR, pieceEndsWithSplitCR, pieceStartOffset, pieceStartsWithLF, positionInBuffer, splitIntoSafeChunks, stripTrailingEol, BufferCursor, InternalStringBuffer, MutableStringBuffer, Piece, PieceTreeChunk, TreeNode` | Import                |
+| `./primitives.js`      | `Position, IRange`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Import                |
+| `./uri-events.js`      | `EndOfLinePreference, EndOfLineSequence, ITextSnapshot`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Import                |
+| `./piece-tree-node.js` | `PieceTreeChunk`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export (type-only) |
+
+**Exports:**
+
+- Classes: `PieceTreeBuilder`, `PieceTreeBuffer`
+- Re-exports: `PieceTreeChunk`
+
+---
+
+### `packages/ui/src/editor/model/undo-redo.ts` - Undo/redo history stack with deterministic edit grouping (typing coalescing)
+
+**Internal Dependencies:**
+
+| File              | Imports               | Type               |
+| ----------------- | --------------------- | ------------------ |
+| `./primitives.js` | `Range, Selection`    | Import             |
+| `./uri-events.js` | `IValidEditOperation` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `UndoRedoStack`
+- Interfaces: `UndoRedoEolChange`, `UndoRedoEditRecord`, `UndoRedoStackElement`, `UndoRedoStepResult`, `UndoRedoOptions`
+- Types: `UndoRedoEolSequence`
+- Constants: `DEFAULT_MAX_UNDO_STACK_SIZE`
+
+---
+
+### `packages/ui/src/editor/model/primitives.ts` - Core 1-based geometric coordinate primitives (`Position`, `Range`,
+
+**Exports:**
+
+- Classes: `Position`, `Range`, `Selection`
+- Interfaces: `IPosition`, `IRange`, `ISelection`
+- Enums: `SelectionDirection`
+- Functions: `computeNewEndPosition`, `shiftPositionAfterEdit`
+
+---
+
+### `packages/ui/src/editor/model/uri-events.ts` - Core event, cancellation, URI, edit, and diagnostic primitives for the
+
+**Workspace Dependencies:**
+
+| Package        | Import                     |
+| -------------- | -------------------------- |
+| `@fourjs/core` | `EventEmitter, Disposable` |
+
+**Internal Dependencies:**
+
+| File              | Imports                    | Type               |
+| ----------------- | -------------------------- | ------------------ |
+| `./primitives.js` | `IRange, Range, Selection` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `EventSignal`, `CancellationTokenSource`, `Uri`
+- Interfaces: `CancellationToken`, `UriComponents`, `IIdentifiedSingleEditOperation`, `IValidEditOperation`, `IModelContentChange`, `IModelContentChangedEvent`, `ITextModelUpdateOptions`, `TextModelResolvedOptions`, `WordAtPosition`, `FindMatch`, `ITextSnapshot`, `IMarkdownString`
+- Types: `EditorDisposable`, `IEvent`, `CursorStateComputer`
+- Enums: `EndOfLineSequence`, `EndOfLinePreference`, `TrackedRangeStickiness`, `OverviewRulerLane`, `GlyphMarginLane`, `MarkerSeverity`, `MarkerTag`
+- Constants: `NOOP_DISPOSABLE`
+
+---
+
+### `packages/ui/src/editor/model/model-registry.ts` - URI-keyed text model registry (`ModelRegistry`) and default singleton
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Internal Dependencies:**
+
+| File                    | Imports                         | Type               |
+| ----------------------- | ------------------------------- | ------------------ |
+| `./text-model-types.js` | `ITextModel, ITextModelOptions` | Import (type-only) |
+| `./text-model.js`       | `TextModel`                     | Import             |
+| `./uri-events.js`       | `EventSignal, Uri, IEvent`      | Import             |
+
+**Exports:**
+
+- Classes: `ModelRegistry`
+- Functions: `getDefaultModelRegistry`, `createModel`, `getModel`, `getModels`, `setModelLanguage`
+- Constants: `onDidCreateModel`, `onWillDisposeModel`
+
+---
+
+### `packages/ui/src/editor/model/decorations.ts` - Model and editor decoration storage with edit-tracked range stickiness for
+
+**Internal Dependencies:**
+
+| File              | Imports                                                                                                                                   | Type   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./primitives.js` | `computeNewEndPosition, Position, Range, shiftPositionAfterEdit, IPosition, IRange`                                                       | Import |
+| `./uri-events.js` | `EventSignal, TrackedRangeStickiness, EditorDisposable, GlyphMarginLane, IEvent, IMarkdownString, IModelContentChange, OverviewRulerLane` | Import |
+
+**Exports:**
+
+- Classes: `DecorationStore`
+- Interfaces: `InjectedTextOptions`, `IModelDecorationOverviewRulerOptions`, `IModelDecorationMinimapOptions`, `IModelDecorationGlyphMarginOptions`, `IModelDecorationOptions`, `IModelDeltaDecoration`, `IModelDecoration`, `IModelDecorationsChangedEvent`, `IEditorDecorationsCollection`
+
+---
+
+### `packages/ui/src/editor/model/markers.ts` - Diagnostic markers service (`MarkerService`), squiggle decoration projection,
+
+**Internal Dependencies:**
+
+| File                    | Imports                                                                                                                             | Type               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./decorations.js`      | `IEditorDecorationsCollection, IModelDecorationOptions, IModelDeltaDecoration`                                                      | Import (type-only) |
+| `./primitives.js`       | `Position, Range, IPosition`                                                                                                        | Import             |
+| `./text-model-types.js` | `ITextModel`                                                                                                                        | Import (type-only) |
+| `./uri-events.js`       | `EventSignal, MarkerSeverity, MarkerTag, OverviewRulerLane, TrackedRangeStickiness, Uri, EditorDisposable, IEvent, IMarkdownString` | Import             |
+
+**Exports:**
+
+- Classes: `MarkerService`
+- Interfaces: `IRelatedInformation`, `IMarkerData`, `IMarker`, `IMarkerFilter`
+- Types: `IMarkerCode`
+- Functions: `getDefaultMarkerService`, `setModelMarkers`, `getModelMarkers`, `removeAllMarkers`
+- Constants: `onDidChangeMarkers`
+
+---
+
+### `packages/ui/src/editor/model/text-model-types.ts` - Public `ITextModel` interface, model option/event contracts, and pure
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                                                                                                                                                                                                                                   | Type               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./decorations.js`     | `IEditorDecorationsCollection, IModelDecoration, IModelDecorationOptions, IModelDecorationsChangedEvent, IModelDeltaDecoration`                                                                                                                                           | Import (type-only) |
+| `./piece-tree-node.js` | `normalizeTextEol`                                                                                                                                                                                                                                                        | Import             |
+| `./primitives.js`      | `Position, Range, IPosition, IRange, Selection`                                                                                                                                                                                                                           | Import             |
+| `./uri-events.js`      | `EndOfLinePreference, CursorStateComputer, EditorDisposable, EndOfLineSequence, FindMatch, IEvent, IIdentifiedSingleEditOperation, IModelContentChangedEvent, ITextModelUpdateOptions, ITextSnapshot, IValidEditOperation, TextModelResolvedOptions, Uri, WordAtPosition` | Import             |
+
+**Exports:**
+
+- Interfaces: `IModelLanguageChangedEvent`, `IModelOptionsChangedEvent`, `ITextModelOptions`, `ITextModel`, `IndexedValidatedEdit`
+- Functions: `normalizePositiveInt`, `escapeRegExp`, `extractBom`, `buildLineStartsLF`, `lfIndexToPosition`, `isWordBoundaryChar`, `isRangeArray`, `findFirstNonWhitespaceColumn`, `findLastNonWhitespaceColumn`, `countCodePoints`, `clampPositionToBuffer`, `clampRangeToBuffer`, `findWordAtColumn`, `findWordUntilColumn`, `detectIndentationFromLines`, `normalizeIndentationString`, `compileSearchRegex`, `matchesWordBoundaries`, `executeFindMatchesInScopes`, `selectNextMatch`, `validateAndSortEdits`, `adjustLengthForEolPreference`, `selectPreviousMatch`
+
+---
+
+### `packages/ui/src/editor/code-editor-dom-bridge.ts` - Live browser DOM event bridge connecting {@link EditorDOMRenderer} elements
+
+**Internal Dependencies:**
+
+| File                                  | Imports                                    | Type               |
+| ------------------------------------- | ------------------------------------------ | ------------------ |
+| `./code-editor-session.js`            | `CodeEditorModelSession`                   | Import (type-only) |
+| `./code-editor-types.js`              | `EditorMouseEventOptions`                  | Import (type-only) |
+| `./interaction/keybindings.js`        | `CommandPaletteModel, KeyEventLike`        | Import (type-only) |
+| `./interaction/options-types.js`      | `ComputedEditorOptions`                    | Import (type-only) |
+| `./interaction/clipboard-ime.js`      | `ClipboardController`                      | Import (type-only) |
+| `./model/primitives.js`               | `Position, Range`                          | Import (type-only) |
+| `./model/text-model-types.js`         | `ITextModel`                               | Import (type-only) |
+| `./model/uri-events.js`               | `EditorDisposable`                         | Import (type-only) |
+| `./view/dom-renderer.js`              | `EditorDOMRenderer`                        | Import (type-only) |
+| `./widgets/context-menu.js`           | `ContextMenuController`                    | Import (type-only) |
+| `./widgets/editor-widgets-host.js`    | `EditorWidgetsHostCallbacks`               | Import (type-only) |
+| `./widgets/navigation-controllers.js` | `CommandPaletteController, PeekResultItem` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CodeEditorDOMBridge`
+- Interfaces: `CodeEditorDOMBridgeHost`, `CodeEditorWidgetWiringHost`
+- Functions: `createEditorWidgetsCallbacks`
+
+---
+
+### `packages/ui/src/editor/diff-editor.ts` - Standalone Monaco-compatible side-by-side and inline diff editor widget
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Vector2` |
+
+**Internal Dependencies:**
+
+| File                        | Imports                                                                                                                                                                                                                                                                                                                                                                                                | Type               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `../widget.js`              | `UIWidget`                                                                                                                                                                                                                                                                                                                                                                                             | Import             |
+| `./code-editor.js`          | `CodeEditor`                                                                                                                                                                                                                                                                                                                                                                                           | Import             |
+| `./code-editor-types.js`    | `CodeEditorServices, EditorDimension`                                                                                                                                                                                                                                                                                                                                                                  | Import (type-only) |
+| `./diff-editor-helpers.js`  | `DEFAULT_DIFF_EDITOR_HEIGHT, DEFAULT_DIFF_EDITOR_WIDTH, buildDiffDecorations, buildDiffViewZones, extractBaseEditorOptions, getHunkModifiedTargetLine, hideUnchangedOptionsChanged, mergeRawDiffOptions, resolveDiffOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState, IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions, ResolvedDiffEditorOptions` | Import             |
+| `./model/decorations.js`    | `IEditorDecorationsCollection`                                                                                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+| `./model/diff-algorithm.js` | `computeLineDiff, computeUnchangedRegions, ILineChange, UnchangedRegion`                                                                                                                                                                                                                                                                                                                               | Import             |
+| `./model/primitives.js`     | `Position, Range`                                                                                                                                                                                                                                                                                                                                                                                      | Import             |
+| `./model/uri-events.js`     | `EventSignal, EditorDisposable, IEvent`                                                                                                                                                                                                                                                                                                                                                                | Import             |
+| `./view/dom-renderer.js`    | `EditorDOMDocumentLike, EditorDOMElementLike, EditorDOMHost`                                                                                                                                                                                                                                                                                                                                           | Import (type-only) |
+| `./view/word-wrap.js`       | `HiddenLineRange`                                                                                                                                                                                                                                                                                                                                                                                      | Import (type-only) |
+
+**Exports:**
+
+- Classes: `DiffEditor`
+- Functions: `createDiffEditor`
+
+---
+
+### `packages/ui/src/editor/code-editor.ts` - Standalone Monaco-compatible code editor widget (`CodeEditor` /
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Vector2` |
+
+**Internal Dependencies:**
+
+| File                                     | Imports                                                                                                                                                                                                                                                                                                                                                                     | Type               |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../widget.js`                           | `UIWidget`                                                                                                                                                                                                                                                                                                                                                                  | Import             |
+| `./code-editor-actions.js`               | `registerDefaultEditorActions`                                                                                                                                                                                                                                                                                                                                              | Import             |
+| `./code-editor-dom-bridge.js`            | `CodeEditorDOMBridge, createEditorWidgetsCallbacks`                                                                                                                                                                                                                                                                                                                         | Import             |
+| `./code-editor-session.js`               | `CodeEditorModelSession`                                                                                                                                                                                                                                                                                                                                                    | Import             |
+| `./code-editor-types.js`                 | `DEFAULT_EDITOR_HEIGHT, DEFAULT_EDITOR_WIDTH, createDetachedLayoutInfo, createEmptyDecorationsCollection, extractRawEditorOptions, isPrintableKeyEvent, isTypePayload, CodeEditorServices, EditorDimension, EditorGetValueOptions, EditorMouseEventOptions, ICodeEditorViewState, IConfigurationChangedEvent, IEditorMouseEvent, IModelChangedEvent, IStandaloneCodeEditor` | Import             |
+| `./interaction/accessibility.js`         | `EditorAccessibilityController`                                                                                                                                                                                                                                                                                                                                             | Import             |
+| `./interaction/clipboard-ime.js`         | `ClipboardController, IMEController`                                                                                                                                                                                                                                                                                                                                        | Import             |
+| `./interaction/context-keys.js`          | `ContextKeyService, ContextKeyValue, IContextKey`                                                                                                                                                                                                                                                                                                                           | Import             |
+| `./interaction/cursor.js`                | `CursorController`                                                                                                                                                                                                                                                                                                                                                          | Import (type-only) |
+| `./interaction/cursor-helpers.js`        | `ICursorPositionChangedEvent, ICursorSelectionChangedEvent`                                                                                                                                                                                                                                                                                                                 | Import (type-only) |
+| `./interaction/find-replace.js`          | `FindController`                                                                                                                                                                                                                                                                                                                                                            | Import (type-only) |
+| `./interaction/keybindings.js`           | `ActionRegistry, CommandPaletteModel, CommandRegistry, KeybindingService, CommandHandler, IActionDescriptor, IEditorAction, KeyEventLike`                                                                                                                                                                                                                                   | Import             |
+| `./interaction/options.js`               | `diffComputedOptions, mergeEditorOptions, resolveEditorOptions`                                                                                                                                                                                                                                                                                                             | Import             |
+| `./interaction/options-types.js`         | `ComputedEditorOptions, IEditorOptions, IStandaloneEditorConstructionOptions`                                                                                                                                                                                                                                                                                               | Import (type-only) |
+| `./language/auto-edit.js`                | `AutoClosingController, AutoIndentController`                                                                                                                                                                                                                                                                                                                               | Import             |
+| `./language/brackets.js`                 | `BracketController`                                                                                                                                                                                                                                                                                                                                                         | Import             |
+| `./language/folding.js`                  | `FoldingController`                                                                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+| `./language/language-registry.js`        | `LanguageRegistry`                                                                                                                                                                                                                                                                                                                                                          | Import (type-only) |
+| `./language/languages-facade.js`         | `getDefaultLanguageRegistry`                                                                                                                                                                                                                                                                                                                                                | Import             |
+| `./language/semantic-tokens.js`          | `SemanticTokensController`                                                                                                                                                                                                                                                                                                                                                  | Import             |
+| `./language/snippets.js`                 | `SnippetController`                                                                                                                                                                                                                                                                                                                                                         | Import             |
+| `./language/themes.js`                   | `ThemeService, getDefaultThemeService`                                                                                                                                                                                                                                                                                                                                      | Import             |
+| `./language/tokenization-controller.js`  | `TokenizationController`                                                                                                                                                                                                                                                                                                                                                    | Import (type-only) |
+| `./model/decorations.js`                 | `IEditorDecorationsCollection, IModelDecorationsChangedEvent, IModelDeltaDecoration`                                                                                                                                                                                                                                                                                        | Import (type-only) |
+| `./model/markers.js`                     | `MarkerService, getDefaultMarkerService`                                                                                                                                                                                                                                                                                                                                    | Import             |
+| `./model/model-registry.js`              | `ModelRegistry, getDefaultModelRegistry`                                                                                                                                                                                                                                                                                                                                    | Import             |
+| `./model/primitives.js`                  | `Position, Range, Selection, IPosition, IRange, ISelection`                                                                                                                                                                                                                                                                                                                 | Import             |
+| `./model/text-model-types.js`            | `IModelLanguageChangedEvent, IModelOptionsChangedEvent, ITextModel`                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+| `./model/uri-events.js`                  | `EndOfLinePreference, EventSignal, NOOP_DISPOSABLE, CursorStateComputer, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IModelContentChangedEvent`                                                                                                                                                                                                               | Import             |
+| `./view/dom-renderer.js`                 | `EditorDOMRenderer, EditorDOMHost`                                                                                                                                                                                                                                                                                                                                          | Import             |
+| `./view/minimap.js`                      | `MinimapModel`                                                                                                                                                                                                                                                                                                                                                              | Import             |
+| `./view/view-snapshot.js`                | `EditorViewSnapshot`                                                                                                                                                                                                                                                                                                                                                        | Import (type-only) |
+| `./view/viewport.js`                     | `ViewportManager`                                                                                                                                                                                                                                                                                                                                                           | Import (type-only) |
+| `./view/word-wrap.js`                    | `ScrollType, EditorLayoutInfo, IScrollEvent, ScrollPositionInput`                                                                                                                                                                                                                                                                                                           | Import             |
+| `./widgets/code-features-controllers.js` | `CodeActionController, CodeLensController, InlayHintsController`                                                                                                                                                                                                                                                                                                            | Import (type-only) |
+| `./widgets/context-menu.js`              | `ContextMenuController`                                                                                                                                                                                                                                                                                                                                                     | Import             |
+| `./widgets/editor-widgets-host.js`       | `EditorWidgetsHost, EditorWidgetSurfaceMap`                                                                                                                                                                                                                                                                                                                                 | Import             |
+| `./widgets/intellisense-controllers.js`  | `HoverController, SignatureHelpController, SuggestController`                                                                                                                                                                                                                                                                                                               | Import (type-only) |
+| `./widgets/navigation-controllers.js`    | `CommandPaletteController, PeekController, PeekResultItem, RenameController`                                                                                                                                                                                                                                                                                                | Import             |
+| `./widgets/widget-managers.js`           | `ContentWidgetManager, OverlayWidgetManager, ViewZoneManager, IContentWidget, IOverlayWidget, IViewZoneChangeAccessor`                                                                                                                                                                                                                                                      | Import             |
+
+**Exports:**
+
+- Classes: `CodeEditor`
+- Functions: `createEditor`
+
+---
+
+### `packages/ui/src/editor/code-editor-session.ts` - Model-scoped controller bundle and snapshot builder for {@link CodeEditor}.
+
+**Internal Dependencies:**
+
+| File                                     | Imports                                                                         | Type               |
+| ---------------------------------------- | ------------------------------------------------------------------------------- | ------------------ |
+| `./interaction/clipboard-ime.js`         | `IMEController`                                                                 | Import             |
+| `./interaction/context-keys.js`          | `ContextKeyService`                                                             | Import (type-only) |
+| `./interaction/cursor.js`                | `CursorController`                                                              | Import             |
+| `./interaction/cursor-helpers.js`        | `ICursorPositionChangedEvent, ICursorSelectionChangedEvent`                     | Import (type-only) |
+| `./interaction/find-replace.js`          | `FindController`                                                                | Import             |
+| `./interaction/keybindings.js`           | `CommandRegistry`                                                               | Import (type-only) |
+| `./interaction/options-types.js`         | `ComputedEditorOptions`                                                         | Import (type-only) |
+| `./language/brackets.js`                 | `BracketController`                                                             | Import (type-only) |
+| `./language/folding.js`                  | `FoldingController`                                                             | Import             |
+| `./language/language-config.js`          | `BracketTokenScopeChecker`                                                      | Import (type-only) |
+| `./language/language-registry.js`        | `LanguageRegistry`                                                              | Import (type-only) |
+| `./language/provider-types.js`           | `CompletionTriggerKind, SignatureHelpTriggerKind`                               | Import             |
+| `./language/semantic-tokens.js`          | `SemanticTokensController`                                                      | Import (type-only) |
+| `./language/snippets.js`                 | `SnippetController`                                                             | Import (type-only) |
+| `./language/themes.js`                   | `ThemeService`                                                                  | Import (type-only) |
+| `./language/tokenization-controller.js`  | `TokenizationController`                                                        | Import             |
+| `./model/decorations.js`                 | `IModelDecorationsChangedEvent`                                                 | Import (type-only) |
+| `./model/markers.js`                     | `MarkerService`                                                                 | Import (type-only) |
+| `./model/model-registry.js`              | `ModelRegistry`                                                                 | Import (type-only) |
+| `./model/text-model-types.js`            | `IModelLanguageChangedEvent, IModelOptionsChangedEvent, ITextModel`             | Import (type-only) |
+| `./model/uri-events.js`                  | `EditorDisposable, IModelContentChangedEvent`                                   | Import (type-only) |
+| `./view/minimap.js`                      | `MinimapModel`                                                                  | Import (type-only) |
+| `./view/view-snapshot.js`                | `buildEditorViewSnapshot, EditorViewSnapshot, FoldGutterState, RenderTokenSpan` | Import             |
+| `./view/viewport.js`                     | `ViewportManager`                                                               | Import             |
+| `./view/word-wrap.js`                    | `EditorLayoutInfo, IScrollEvent`                                                | Import (type-only) |
+| `./widgets/code-features-controllers.js` | `CodeActionController, CodeLensController, InlayHintsController`                | Import             |
+| `./widgets/intellisense-controllers.js`  | `HoverController, SignatureHelpController, SuggestController`                   | Import             |
+| `./widgets/navigation-controllers.js`    | `PeekController, RenameController`                                              | Import             |
+| `./widgets/widget-managers.js`           | `ViewZoneManager`                                                               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CodeEditorModelSession`
+- Interfaces: `CodeEditorSessionHost`
+
+---
+
+### `packages/ui/src/editor/widgets/widget-managers.ts` - Monaco-compatible editor widget managers (`ContentWidgetManager`,
+
+**Internal Dependencies:**
+
+| File                            | Imports                                                                                                                         | Type               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../language/provider-types.js` | `CompletionItemLabel, CompletionItemRanges, InlayHint, Location, LocationLink, SignatureHelp, WorkspaceEdit, WorkspaceTextEdit` | Import (type-only) |
+| `../model/markers.js`           | `IMarker`                                                                                                                       | Import (type-only) |
+| `../model/model-registry.js`    | `ModelRegistry`                                                                                                                 | Import (type-only) |
+| `../model/primitives.js`        | `Position, computeNewEndPosition, shiftPositionAfterEdit, IPosition, IRange, Range`                                             | Import             |
+| `../model/text-model-types.js`  | `ITextModel`                                                                                                                    | Import (type-only) |
+| `../model/uri-events.js`        | `EventSignal, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IMarkdownString, Uri`                                   | Import             |
+
+**Exports:**
+
+- Classes: `ContentWidgetManager`, `OverlayWidgetManager`, `ViewZoneManager`
+- Interfaces: `FuzzyMatch`, `IContentWidgetPosition`, `IContentWidget`, `IOverlayWidgetPosition`, `IOverlayWidget`, `IViewZone`, `IViewZoneChangeAccessor`, `ManagedViewZone`
+- Enums: `ContentWidgetPositionPreference`, `OverlayWidgetPositionPreference`
+- Functions: `compareStringsDeterministic`, `getCompletionLabelText`, `isCompletionItemRanges`, `fuzzyMatch`, `shiftPositionAfterTextEdit`, `formatMarkerMarkdown`, `matchesCodeActionKind`, `extractRejectReason`, `applyWorkspaceEditInternal`, `clampActiveParameter`, `extractInlayHintText`, `isLocationLink`, `applyWorkspaceEdit`
+
+---
+
+### `packages/ui/src/editor/widgets/dom-find-palette.ts` - Default visible, interactive, accessible DOM views for:
+
+**Internal Dependencies:**
+
+| File                             | Imports                                       | Type               |
+| -------------------------------- | --------------------------------------------- | ------------------ |
+| `../interaction/find-helpers.js` | `FindStateSnapshot`                           | Import (type-only) |
+| `../model/uri-events.js`         | `EditorDisposable`                            | Import (type-only) |
+| `../view/dom-renderer.js`        | `EditorDOMDocumentLike, EditorDOMElementLike` | Import (type-only) |
+| `./dom-markdown.js`              | `clearElementChildren`                        | Import             |
+| `./navigation-controllers.js`    | `CommandPaletteWidgetState`                   | Import (type-only) |
+
+**Exports:**
+
+- Classes: `FindReplaceDOMView`, `CommandPaletteDOMView`
+- Interfaces: `FindReplaceDOMCallbacks`, `CommandPaletteDOMCallbacks`
+
+---
+
+### `packages/ui/src/editor/widgets/editor-widgets-host.ts` - Unified interactive widget host coordinating:
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Vector2` |
+
+**Internal Dependencies:**
+
+| File                             | Imports                                                                                                                                                                                | Type               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../../widget.js`                | `UIWidget`                                                                                                                                                                             | Import             |
+| `../interaction/find-helpers.js` | `FindStateSnapshot`                                                                                                                                                                    | Import (type-only) |
+| `../model/model-registry.js`     | `ModelRegistry`                                                                                                                                                                        | Import (type-only) |
+| `../model/primitives.js`         | `Position`                                                                                                                                                                             | Import (type-only) |
+| `../model/uri-events.js`         | `EditorDisposable`                                                                                                                                                                     | Import (type-only) |
+| `../view/dom-renderer.js`        | `isDOMElementLike, EditorDOMElementLike, EditorDOMRenderer`                                                                                                                            | Import             |
+| `../view/viewport.js`            | `ViewportManager`                                                                                                                                                                      | Import (type-only) |
+| `./code-features-controllers.js` | `CodeActionWidgetState`                                                                                                                                                                | Import (type-only) |
+| `./context-menu.js`              | `ContextMenuWidgetState`                                                                                                                                                               | Import (type-only) |
+| `./dom-find-palette.js`          | `CommandPaletteDOMView, FindReplaceDOMView, CommandPaletteDOMCallbacks, FindReplaceDOMCallbacks`                                                                                       | Import             |
+| `./dom-peek-context.js`          | `CodeActionMenuDOMView, ContextMenuDOMView, PeekPanelDOMView, RenameInputDOMView, CodeActionMenuDOMCallbacks, ContextMenuDOMCallbacks, PeekPanelDOMCallbacks, RenameInputDOMCallbacks` | Import             |
+| `./dom-suggest-hover.js`         | `HoverDOMView, SignatureHelpDOMView, SuggestDOMView, PopupAnchorCoords, SignatureHelpDOMCallbacks, SuggestDOMCallbacks`                                                                | Import             |
+| `./intellisense-controllers.js`  | `HoverWidgetState, SignatureHelpWidgetState, SuggestWidgetState`                                                                                                                       | Import (type-only) |
+| `./navigation-controllers.js`    | `CommandPaletteWidgetState, PeekWidgetState, RenameWidgetState`                                                                                                                        | Import (type-only) |
+| `./widget-managers.js`           | `ContentWidgetPositionPreference, OverlayWidgetPositionPreference, ContentWidgetManager, OverlayWidgetManager, ViewZoneManager`                                                        | Import             |
+
+**Exports:**
+
+- Classes: `EditorPopupSurfaceWidget`, `EditorWidgetsHost`
+- Interfaces: `EditorWidgetsSyncSnapshot`, `EditorWidgetsHostCallbacks`
+- Types: `EditorPopupSurfaceKind`, `EditorWidgetSurfaceMap`
+
+---
+
+### `packages/ui/src/editor/widgets/code-features-controllers.ts` - Interactive code feature widget controllers (`CodeActionController`,
+
+**Internal Dependencies:**
+
+| File                               | Imports                                                                                                   | Type               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/keybindings.js`    | `CommandRegistry`                                                                                         | Import (type-only) |
+| `../language/language-registry.js` | `LanguageRegistry`                                                                                        | Import (type-only) |
+| `../language/provider-types.js`    | `CodeActionTriggerType, InlayHintKind, CodeAction, CodeActionContext, CodeLens, InlayHint`                | Import             |
+| `../model/decorations.js`          | `IEditorDecorationsCollection, IModelDeltaDecoration, InjectedTextOptions`                                | Import (type-only) |
+| `../model/markers.js`              | `MarkerService`                                                                                           | Import (type-only) |
+| `../model/model-registry.js`       | `ModelRegistry`                                                                                           | Import (type-only) |
+| `../model/primitives.js`           | `Range, IRange`                                                                                           | Import             |
+| `../model/text-model-types.js`     | `ITextModel`                                                                                              | Import (type-only) |
+| `../model/uri-events.js`           | `CancellationTokenSource, EventSignal, TrackedRangeStickiness, EditorDisposable, IEvent, IMarkdownString` | Import             |
+| `./widget-managers.js`             | `applyWorkspaceEditInternal, extractInlayHintText, matchesCodeActionKind, ViewZoneManager`                | Import             |
+
+**Exports:**
+
+- Classes: `CodeActionController`, `CodeLensController`, `InlayHintsController`
+- Interfaces: `CodeActionWidgetState`
+
+---
+
+### `packages/ui/src/editor/widgets/dom-suggest-hover.ts` - Default visible, interactive, accessible DOM views for IntelliSense popups:
+
+**Internal Dependencies:**
+
+| File                            | Imports                                                          | Type               |
+| ------------------------------- | ---------------------------------------------------------------- | ------------------ |
+| `../language/provider-types.js` | `CompletionItemKind`                                             | Import             |
+| `../model/uri-events.js`        | `EditorDisposable`                                               | Import (type-only) |
+| `../view/dom-renderer.js`       | `EditorDOMDocumentLike, EditorDOMElementLike`                    | Import (type-only) |
+| `./dom-markdown.js`             | `clearElementChildren, renderMarkdownToElement`                  | Import             |
+| `./intellisense-controllers.js` | `HoverWidgetState, SignatureHelpWidgetState, SuggestWidgetState` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `SuggestDOMView`, `HoverDOMView`, `SignatureHelpDOMView`
+- Interfaces: `PopupAnchorCoords`, `SuggestDOMCallbacks`, `SignatureHelpDOMCallbacks`
+
+---
+
+### `packages/ui/src/editor/widgets/navigation-controllers.ts` - Interactive navigation, rename, and command palette widget controllers
+
+**Internal Dependencies:**
+
+| File                               | Imports                                                                            | Type               |
+| ---------------------------------- | ---------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/keybindings.js`    | `CommandPaletteItem, CommandPaletteModel`                                          | Import (type-only) |
+| `../language/language-registry.js` | `LanguageRegistry`                                                                 | Import (type-only) |
+| `../language/provider-types.js`    | `Location, LocationLink`                                                           | Import (type-only) |
+| `../model/model-registry.js`       | `ModelRegistry`                                                                    | Import (type-only) |
+| `../model/primitives.js`           | `Range, IPosition, Position`                                                       | Import             |
+| `../model/text-model-types.js`     | `ITextModel`                                                                       | Import (type-only) |
+| `../model/uri-events.js`           | `CancellationTokenSource, EventSignal, EditorDisposable, IEvent, Uri`              | Import             |
+| `./widget-managers.js`             | `applyWorkspaceEditInternal, extractRejectReason, isLocationLink, ViewZoneManager` | Import             |
+
+**Exports:**
+
+- Classes: `PeekController`, `RenameController`, `CommandPaletteController`
+- Interfaces: `PeekResultItem`, `PeekWidgetState`, `RenameWidgetState`, `RenameCommitResult`, `CommandPaletteWidgetState`
+
+---
+
+### `packages/ui/src/editor/widgets/dom-peek-context.ts` - Default visible, interactive, accessible DOM views for:
+
+**Internal Dependencies:**
+
+| File                             | Imports                                              | Type               |
+| -------------------------------- | ---------------------------------------------------- | ------------------ |
+| `../model/model-registry.js`     | `ModelRegistry`                                      | Import (type-only) |
+| `../model/uri-events.js`         | `EditorDisposable`                                   | Import (type-only) |
+| `../view/dom-renderer.js`        | `EditorDOMDocumentLike, EditorDOMElementLike`        | Import (type-only) |
+| `./code-features-controllers.js` | `CodeActionWidgetState`                              | Import (type-only) |
+| `./context-menu.js`              | `ContextMenuWidgetState`                             | Import (type-only) |
+| `./dom-markdown.js`              | `clearElementChildren`                               | Import             |
+| `./dom-suggest-hover.js`         | `PopupAnchorCoords`                                  | Import (type-only) |
+| `./navigation-controllers.js`    | `PeekResultItem, PeekWidgetState, RenameWidgetState` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `PeekPanelDOMView`, `ContextMenuDOMView`, `RenameInputDOMView`, `CodeActionMenuDOMView`
+- Interfaces: `PeekPanelDOMCallbacks`, `ContextMenuDOMCallbacks`, `RenameInputDOMCallbacks`, `CodeActionMenuDOMCallbacks`
+
+---
+
+### `packages/ui/src/editor/widgets/dom-markdown.ts` - Safe, zero-`innerHTML` Markdown-to-DOM renderer for editor hover cards,
+
+**Internal Dependencies:**
+
+| File                      | Imports                                       | Type               |
+| ------------------------- | --------------------------------------------- | ------------------ |
+| `../model/uri-events.js`  | `IMarkdownString`                             | Import (type-only) |
+| `../view/dom-renderer.js` | `EditorDOMDocumentLike, EditorDOMElementLike` | Import (type-only) |
+
+**Exports:**
+
+- Functions: `clearElementChildren`, `renderMarkdownToElement`
+
+---
+
+### `packages/ui/src/editor/widgets/context-menu.ts` - Interactive context menu controller (`ContextMenuController`) collecting
+
+**Internal Dependencies:**
+
+| File                            | Imports                                            | Type               |
+| ------------------------------- | -------------------------------------------------- | ------------------ |
+| `../interaction/keybindings.js` | `ActionRegistry, IEditorAction, KeybindingService` | Import (type-only) |
+| `../interaction/keycodes.js`    | `formatKeybinding`                                 | Import             |
+| `../model/primitives.js`        | `Position`                                         | Import (type-only) |
+| `../model/uri-events.js`        | `EventSignal, EditorDisposable, IEvent`            | Import             |
+
+**Exports:**
+
+- Classes: `ContextMenuController`
+- Interfaces: `ContextMenuItem`, `ContextMenuWidgetState`
+
+---
+
+### `packages/ui/src/editor/widgets/intellisense-controllers.ts` - Interactive IntelliSense widget controllers (`SuggestController`,
+
+**Internal Dependencies:**
+
+| File                               | Imports                                                                                                                                                                                      | Type               |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../language/language-config.js`   | `TextEdit`                                                                                                                                                                                   | Import (type-only) |
+| `../language/language-registry.js` | `LanguageRegistry`                                                                                                                                                                           | Import (type-only) |
+| `../language/provider-types.js`    | `CompletionItemInsertTextRule, CompletionTriggerKind, SignatureHelpTriggerKind, CompletionContext, CompletionItem, CompletionList, SignatureHelp, SignatureHelpContext, SignatureHelpResult` | Import             |
+| `../language/snippets.js`          | `SnippetController`                                                                                                                                                                          | Import (type-only) |
+| `../model/markers.js`              | `MarkerService`                                                                                                                                                                              | Import (type-only) |
+| `../model/primitives.js`           | `Range, Selection, IPosition, Position`                                                                                                                                                      | Import             |
+| `../model/text-model-types.js`     | `ITextModel`                                                                                                                                                                                 | Import (type-only) |
+| `../model/uri-events.js`           | `CancellationTokenSource, EventSignal, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IMarkdownString`                                                                            | Import             |
+| `./widget-managers.js`             | `clampActiveParameter, compareStringsDeterministic, formatMarkerMarkdown, fuzzyMatch, getCompletionLabelText, isCompletionItemRanges, shiftPositionAfterTextEdit`                            | Import             |
+
+**Exports:**
+
+- Classes: `SuggestController`, `HoverController`, `SignatureHelpController`
+- Interfaces: `SuggestItemModel`, `SuggestWidgetState`, `SuggestAcceptResult`, `HoverWidgetState`, `SignatureHelpWidgetState`
+
+---
+
+### `packages/ui/src/editor/diff-editor-helpers.ts` - Types, option resolvers, and decoration / view-zone projection helpers for
+
+**Internal Dependencies:**
+
+| File                             | Imports                                                               | Type               |
+| -------------------------------- | --------------------------------------------------------------------- | ------------------ |
+| `./code-editor.js`               | `CodeEditor`                                                          | Import (type-only) |
+| `./code-editor-types.js`         | `EditorDimension, ICodeEditorViewState`                               | Import (type-only) |
+| `./interaction/options-types.js` | `IEditorOptions`                                                      | Import (type-only) |
+| `./model/decorations.js`         | `IModelDeltaDecoration`                                               | Import (type-only) |
+| `./model/diff-algorithm.js`      | `ILineChange, UnchangedRegion`                                        | Import (type-only) |
+| `./model/primitives.js`          | `Range`                                                               | Import             |
+| `./model/text-model-types.js`    | `ITextModel`                                                          | Import (type-only) |
+| `./model/uri-events.js`          | `OverviewRulerLane, TrackedRangeStickiness, EditorDisposable, IEvent` | Import             |
+| `./view/dom-renderer.js`         | `EditorDOMDocumentLike, EditorDOMElementLike`                         | Import (type-only) |
+| `./widgets/widget-managers.js`   | `IViewZone`                                                           | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `IDiffEditorModel`, `IDiffEditorHideUnchangedRegionsOptions`, `ResolvedHideUnchangedRegionsOptions`, `IDiffEditorOptions`, `IStandaloneDiffEditorConstructionOptions`, `ResolvedDiffEditorOptions`, `IDiffEditorViewState`, `IDiffUpdateEvent`, `DiffSpacerZoneData`, `DiffInlineDeletedZoneData`, `IStandaloneDiffEditor`
+- Functions: `resolveDiffOptions`, `mergeRawDiffOptions`, `extractBaseEditorOptions`, `getHunkModifiedTargetLine`, `hideUnchangedOptionsChanged`, `buildDiffDecorations`, `createSpacerZoneNode`, `createInlineDeletedZoneNode`, `buildDiffViewZones`
+- Constants: `DEFAULT_DIFF_EDITOR_WIDTH`, `DEFAULT_DIFF_EDITOR_HEIGHT`, `MIN_SPLIT_RATIO`, `MAX_SPLIT_RATIO`
+
+---
+
+### `packages/ui/src/editor/code-editor-types.ts` - Public interfaces, event payloads, service descriptors, and stateless helpers
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                                                                         | Type               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./interaction/clipboard-ime.js`  | `ClipboardAdapter`                                                                                              | Import (type-only) |
+| `./interaction/cursor-helpers.js` | `ICursorPositionChangedEvent, ICursorSelectionChangedEvent`                                                     | Import (type-only) |
+| `./interaction/keybindings.js`    | `CommandHandler, IActionDescriptor, IEditorAction, KeyEventLike`                                                | Import (type-only) |
+| `./interaction/context-keys.js`   | `ContextKeyValue, IContextKey`                                                                                  | Import (type-only) |
+| `./interaction/options-types.js`  | `ComputedEditorOptions, IEditorOptions, IStandaloneEditorConstructionOptions`                                   | Import (type-only) |
+| `./language/language-registry.js` | `LanguageRegistry`                                                                                              | Import (type-only) |
+| `./language/themes.js`            | `ThemeService`                                                                                                  | Import (type-only) |
+| `./model/decorations.js`          | `IEditorDecorationsCollection, IModelDecorationsChangedEvent, IModelDeltaDecoration`                            | Import (type-only) |
+| `./model/markers.js`              | `MarkerService`                                                                                                 | Import (type-only) |
+| `./model/model-registry.js`       | `ModelRegistry`                                                                                                 | Import (type-only) |
+| `./model/primitives.js`           | `IPosition, IRange, ISelection, Position, Range, Selection`                                                     | Import (type-only) |
+| `./model/text-model-types.js`     | `IModelLanguageChangedEvent, IModelOptionsChangedEvent, ITextModel`                                             | Import (type-only) |
+| `./model/uri-events.js`           | `CursorStateComputer, EditorDisposable, IEvent, IIdentifiedSingleEditOperation, IModelContentChangedEvent, Uri` | Import (type-only) |
+| `./view/view-snapshot.js`         | `EditorViewSnapshot`                                                                                            | Import (type-only) |
+| `./view/word-wrap.js`             | `EditorLayoutInfo, IScrollEvent, ScrollPositionInput, ScrollType`                                               | Import (type-only) |
+| `./widgets/widget-managers.js`    | `IContentWidget, IOverlayWidget, IViewZoneChangeAccessor`                                                       | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `EditorDimension`, `IModelChangedEvent`, `IConfigurationChangedEvent`, `ICodeEditorViewState`, `EditorMouseEventOptions`, `IEditorMouseEvent`, `CodeEditorServices`, `EditorGetValueOptions`, `IStandaloneCodeEditor`
+- Functions: `createEmptyDecorationsCollection`, `extractRawEditorOptions`, `createDetachedLayoutInfo`, `isPrintableKeyEvent`, `isTypePayload`
+- Constants: `DEFAULT_EDITOR_WIDTH`, `DEFAULT_EDITOR_HEIGHT`
+
+---
+
+### `packages/ui/src/editor/view/minimap.ts` - Headless minimap layout, viewport slider hit-testing, compact token/character
+
+**Internal Dependencies:**
+
+| File                              | Imports                  | Type               |
+| --------------------------------- | ------------------------ | ------------------ |
+| `../interaction/options-types.js` | `ResolvedMinimapOptions` | Import (type-only) |
+| `../model/decorations.js`         | `IModelDecoration`       | Import (type-only) |
+| `../model/text-model-types.js`    | `ITextModel`             | Import (type-only) |
+| `../model/uri-events.js`          | `OverviewRulerLane`      | Import (type-only) |
+
+**Exports:**
+
+- Classes: `MinimapModel`
+- Interfaces: `MinimapViewportInput`, `MinimapSliderGeometry`, `MinimapLineRun`, `MinimapLineStrip`, `OverviewRulerMarker`
+- Types: `MinimapLineTokenizer`
+
+---
+
+### `packages/ui/src/editor/view/editor-styles.ts` - Self-contained scoped base stylesheet for `@fourjs/ui/editor` DOM-hosted code
+
+**Exports:**
+
+- Constants: `EDITOR_BASE_CSS`
+
+---
+
+### `packages/ui/src/editor/view/viewport-layout.ts` - Pure editor layout metrics, O(log H) hidden-line projection, wrap-prefix
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                                                                                               | Type               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/options-types.js` | `ComputedEditorOptions`                                                                                                               | Import (type-only) |
+| `../model/primitives.js`          | `Range`                                                                                                                               | Import             |
+| `../model/text-model-types.js`    | `ITextModel`                                                                                                                          | Import (type-only) |
+| `../model/uri-events.js`          | `IModelContentChangedEvent`                                                                                                           | Import (type-only) |
+| `./word-wrap.js`                  | `clampNonNegative, computeLineVisualWidth, EditorLayoutInfo, HiddenLineRange, StickyScrollScope, ViewLineMapping, WrappedLineSegment` | Import             |
+
+**Exports:**
+
+- Interfaces: `HiddenAreaIndex`
+- Functions: `layoutInfoEquals`, `computeEditorLayoutInfo`, `buildHiddenAreaIndex`, `isModelLineHiddenInIndex`, `modelLineToVisibleIndexInIndex`, `visibleIndexToModelLineInIndex`, `computeEffectiveWrapColumns`, `findVisibleIndexInWrapPrefix`, `pruneWrapCacheForContentChange`, `buildVisibleLineMappings`, `buildVisibleRangesFromMappings`, `normalizeStickyScopes`, `selectStickyScrollLines`, `getSafeZoneHeight`, `computeViewZonePrefixHeights`, `scanModelMaxLineCols`, `observeVisibleLinesMaxCols`, `computeViewportScrollDimensions`, `computeMinimalRevealOffset`, `clampModelLine`
+- Constants: `EMPTY_HIDDEN_AREA_INDEX`
+
+---
+
+### `packages/ui/src/editor/view/viewport.ts` - Viewport virtualization, layout metrics, word wrapping, hidden-line folding
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/options-types.js` | `ComputedEditorOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Import (type-only) |
+| `../model/primitives.js`          | `Position, Range, IPosition, IRange`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Import             |
+| `../model/text-model-types.js`    | `ITextModel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Import (type-only) |
+| `../model/uri-events.js`          | `EventSignal, EditorDisposable, IEvent, IModelContentChangedEvent`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Import             |
+| `./viewport-layout.js`            | `EMPTY_HIDDEN_AREA_INDEX, buildHiddenAreaIndex, buildVisibleLineMappings, buildVisibleRangesFromMappings, clampModelLine, computeEditorLayoutInfo, computeEffectiveWrapColumns, computeMinimalRevealOffset, computeViewZonePrefixHeights, computeViewportScrollDimensions, findVisibleIndexInWrapPrefix, layoutInfoEquals, modelLineToVisibleIndexInIndex, normalizeStickyScopes, observeVisibleLinesMaxCols, pruneWrapCacheForContentChange, scanModelMaxLineCols, selectStickyScrollLines, visibleIndexToModelLineInIndex, HiddenAreaIndex` | Import             |
+| `./word-wrap.js`                  | `ScrollType, WordWrapLayout, clampNonNegative, computeLineVisualWidth, EditorLayoutInfo, EditorPositionCoordinates, HiddenLineRange, IScrollEvent, ScrollPositionInput, StickyScrollScope, ViewLineMapping, VisibleViewportSlice, WrappedLineSegment`                                                                                                                                                                                                                                                                                         | Import             |
+
+**Exports:**
+
+- Classes: `ViewportManager`
+
+---
+
+### `packages/ui/src/editor/view/word-wrap.ts` - Viewport types and pure word-wrapping layout engine for the `@fourjs/ui`
+
+**Workspace Dependencies:**
+
+| Package        | Import                 |
+| -------------- | ---------------------- |
+| `@fourjs/text` | `lineBreakOpportunity` |
+
+**Internal Dependencies:**
+
+| File                              | Imports                | Type               |
+| --------------------------------- | ---------------------- | ------------------ |
+| `../interaction/options-types.js` | `WrappingIndent`       | Import (type-only) |
+| `../model/text-model-types.js`    | `normalizePositiveInt` | Import             |
+
+**Exports:**
+
+- Classes: `WordWrapLayout`
+- Interfaces: `EditorLayoutInfo`, `IScrollEvent`, `HiddenLineRange`, `WrappedLineSegment`, `ViewLineMapping`, `VisibleViewportSlice`, `StickyScrollScope`, `EditorPositionCoordinates`, `ScrollPositionInput`
+- Enums: `ScrollType`
+- Functions: `clampNonNegative`, `computeLineVisualWidth`
+
+---
+
+### `packages/ui/src/editor/view/view-snapshot.ts` - Headless view-line render model snapshot builder for the `@fourjs/ui` code
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                                                                                                                                                                                                                                                                                                                                                                                          | Type               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/options-types.js` | `ComputedEditorOptions, LineNumbersType`                                                                                                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+| `../model/decorations.js`         | `IModelDecoration`                                                                                                                                                                                                                                                                                                                                                                                                               | Import (type-only) |
+| `../model/primitives.js`          | `Selection`                                                                                                                                                                                                                                                                                                                                                                                                                      | Import (type-only) |
+| `../model/text-model-types.js`    | `ITextModel`                                                                                                                                                                                                                                                                                                                                                                                                                     | Import (type-only) |
+| `./minimap.js`                    | `MinimapModel, MinimapLineStrip, MinimapLineTokenizer, MinimapSliderGeometry, MinimapViewportInput, OverviewRulerMarker`                                                                                                                                                                                                                                                                                                         | Import             |
+| `./view-snapshot-helpers.js`      | `bucketDecorationsByVisibleModelLine, buildInlineSpans, buildSegmentVisualCols, computeControlCharMarkers, computeCursorGeometry, computeIndentGuides, computeLeadingIndentCols, computeWhitespaceMarkers, pushUnique, ControlCharMarker, CursorRect, FoldGutterState, IndentGuide, RenderGutterLine, RenderInlineSpan, RenderLineModel, RenderTokenSpan, RenderedRuler, SelectionRect, StickyScrollLineModel, WhitespaceMarker` | Import             |
+| `./viewport.js`                   | `ViewportManager`                                                                                                                                                                                                                                                                                                                                                                                                                | Import (type-only) |
+| `./word-wrap.js`                  | `EditorLayoutInfo, ViewLineMapping`                                                                                                                                                                                                                                                                                                                                                                                              | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `EditorViewSnapshot`, `EditorViewRenderInput`
+- Functions: `formatLineNumber`, `buildEditorViewSnapshot`
+
+---
+
+### `packages/ui/src/editor/view/dom-renderer.ts` - Duck-typed pooled virtualized DOM renderer for the `@fourjs/ui` code editor
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                                                                                                    | Type               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/uri-events.js` | `EditorDisposable`                                                                                                                                                         | Import (type-only) |
+| `./editor-styles.js`     | `EDITOR_BASE_CSS`                                                                                                                                                          | Import             |
+| `./view-snapshot.js`     | `ControlCharMarker, CursorRect, EditorViewSnapshot, IndentGuide, RenderInlineSpan, RenderLineModel, RenderedRuler, SelectionRect, StickyScrollLineModel, WhitespaceMarker` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `EditorDOMRenderer`
+- Interfaces: `EditorDOMStyleLike`, `EditorDOMElementLike`, `EditorDOMDocumentLike`, `EditorDOMRendererOptions`
+- Types: `EditorDOMHost`
+- Functions: `isDOMElementLike`
+
+---
+
+### `packages/ui/src/editor/view/view-snapshot-helpers.ts` - Headless view-line render model types and per-line inline span, whitespace,
+
+**Internal Dependencies:**
+
+| File                              | Imports                                 | Type               |
+| --------------------------------- | --------------------------------------- | ------------------ |
+| `../interaction/options-types.js` | `ComputedEditorOptions, CursorStyle`    | Import (type-only) |
+| `../model/decorations.js`         | `IModelDecoration, InjectedTextOptions` | Import (type-only) |
+| `../model/primitives.js`          | `Selection`                             | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `RenderTokenSpan`, `RenderInlineSpan`, `WhitespaceMarker`, `ControlCharMarker`, `IndentGuide`, `RenderGutterLine`, `SelectionRect`, `CursorRect`, `RenderLineModel`, `RenderedRuler`, `StickyScrollLineModel`
+- Types: `FoldGutterState`
+- Functions: `pushUnique`, `computeLeadingIndentCols`, `buildSegmentVisualCols`, `buildInlineSpans`, `computeWhitespaceMarkers`, `computeControlCharMarkers`, `computeIndentGuides`, `computeCursorGeometry`, `bucketDecorationsByVisibleModelLine`
+
+---
+
+### `packages/ui/src/editor/index.ts` - `@fourjs/ui/editor` — Monaco-compatible code editor and diff editor
+
+**Internal Dependencies:**
+
+| File                                     | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Type                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `./code-editor.js`                       | `createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
+| `./diff-editor.js`                       | `createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
+| `./interaction/cursor-helpers.js`        | `CursorChangeReason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Import                |
+| `./language/monarch-grammars.js`         | `tokenizeText`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
+| `./language/themes.js`                   | `defineTheme, getTheme, onDidChangeTheme, setTheme`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Import                |
+| `./model/markers.js`                     | `getModelMarkers, onDidChangeMarkers, removeAllMarkers, setModelMarkers`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Import                |
+| `./model/model-registry.js`              | `createModel, getModel, getModels, onDidCreateModel, onWillDisposeModel, setModelLanguage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Import                |
+| `./model/uri-events.js`                  | `EndOfLinePreference, EndOfLineSequence, GlyphMarginLane, MarkerSeverity, MarkerTag, OverviewRulerLane, TrackedRangeStickiness`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Import                |
+| `./view/word-wrap.js`                    | `ScrollType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Import                |
+| `./widgets/widget-managers.js`           | `ContentWidgetPositionPreference, OverlayWidgetPositionPreference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
+| `./model/primitives.js`                  | `Position, Range, Selection, SelectionDirection, IPosition, IRange, ISelection`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
+| `./model/uri-events.js`                  | `CancellationTokenSource, EndOfLinePreference, EndOfLineSequence, EventSignal, GlyphMarginLane, MarkerSeverity, MarkerTag, OverviewRulerLane, TrackedRangeStickiness, Uri, CancellationToken, CursorStateComputer, EditorDisposable, FindMatch, IEvent, IIdentifiedSingleEditOperation, IMarkdownString, IModelContentChange, IModelContentChangedEvent, ITextModelUpdateOptions, ITextSnapshot, IValidEditOperation, TextModelResolvedOptions, UriComponents, WordAtPosition`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./model/piece-tree.js`                  | `PieceTreeBuffer, PieceTreeBuilder, PieceTreeChunk`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./model/undo-redo.js`                   | `DEFAULT_MAX_UNDO_STACK_SIZE, UndoRedoStack, UndoRedoEditRecord, UndoRedoEolChange, UndoRedoEolSequence, UndoRedoOptions, UndoRedoStackElement, UndoRedoStepResult`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./model/decorations.js`                 | `DecorationStore, IEditorDecorationsCollection, IModelDecoration, IModelDecorationGlyphMarginOptions, IModelDecorationMinimapOptions, IModelDecorationOptions, IModelDecorationOverviewRulerOptions, IModelDecorationsChangedEvent, IModelDeltaDecoration, InjectedTextOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
+| `./model/text-model-types.js`            | `IModelLanguageChangedEvent, IModelOptionsChangedEvent, ITextModel, ITextModelOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
+| `./model/text-model.js`                  | `TextModel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./model/model-registry.js`              | `ModelRegistry, createModel, getDefaultModelRegistry, getModel, getModels, onDidCreateModel, onWillDisposeModel, setModelLanguage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./model/markers.js`                     | `MarkerService, getDefaultMarkerService, getModelMarkers, onDidChangeMarkers, removeAllMarkers, setModelMarkers, IMarker, IMarkerCode, IMarkerData, IMarkerFilter, IRelatedInformation`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
+| `./model/diff-algorithm.js`              | `computeLineDiff, computeUnchangedRegions, DiffComputationOptions, DiffComputationResult, ICharChange, ILineChange, UnchangedRegion`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./interaction/cursor-helpers.js`        | `CursorChangeReason, DEFAULT_WORD_SEPARATORS, CursorControllerOptions, ICursorPositionChangedEvent, ICursorSelectionChangedEvent`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./interaction/cursor.js`                | `CursorController`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./interaction/keycodes.js`              | `KeyCode, KeyMod, decodeKeybinding, encodeKeybinding, formatKeybinding, keyCodeFromKey, DecodedKeybinding, KeybindingModifierFlags`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./interaction/context-keys.js`          | `ContextKeyService, ContextKeyValue, IContextKey`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./interaction/keybindings.js`           | `ActionRegistry, CommandPaletteModel, CommandRegistry, KeybindingService, CommandHandler, CommandPaletteItem, IActionDescriptor, ICommandExecutedEvent, IEditorAction, IKeybindingRule, KeyEventLike, KeybindingResolution`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./interaction/clipboard-ime.js`         | `ClipboardController, IMEController, MemoryClipboardAdapter, ClipboardAdapter, ClipboardPasteEdits, ClipboardPayloadMetadata, ClipboardResult, IMECompositionCommitResult, IMECompositionEvent, IMECompositionState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./interaction/options-types.js`         | `AccessibilitySupportMode, AutoClosingBehavior, AutoIndentMode, AutoSurroundBehavior, ComputedEditorOptions, CursorBlinkingStyle, CursorStyle, EditorFontInfo, IEditorBracketPairColorizationOptions, IEditorFindOptions, IEditorGuidesOptions, IEditorHoverOptions, IEditorInlayHintsOptions, IEditorLightbulbOptions, IEditorMinimapOptions, IEditorOptions, IEditorPaddingOptions, IEditorParameterHintOptions, IEditorQuickSuggestionsOptions, IEditorScrollbarOptions, IEditorStickyScrollOptions, IRulerOption, IStandaloneEditorConstructionOptions, LineNumbersType, RenderLineHighlightMode, RenderWhitespaceMode, ResolvedBracketPairColorizationOptions, ResolvedFindOptions, ResolvedGuidesOptions, ResolvedHoverOptions, ResolvedInlayHintsOptions, ResolvedLightbulbOptions, ResolvedMinimapOptions, ResolvedPaddingOptions, ResolvedParameterHintOptions, ResolvedQuickSuggestionsOptions, ResolvedRulerOption, ResolvedScrollbarOptions, ResolvedStickyScrollOptions, WordWrapMode, WrappingIndent`                                                                                                                                                                                                                                                                              | Re-export (type-only) |
+| `./interaction/options.js`               | `DEFAULT_EDITOR_FONT_FAMILY, DEFAULT_EDITOR_OPTIONS, diffComputedOptions, mergeEditorOptions, resolveEditorOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./interaction/find-helpers.js`          | `DEFAULT_FIND_MATCH_LIMIT, FIND_CURRENT_MATCH_CLASS_NAME, FIND_MATCH_CLASS_NAME, expandRegexReplacement, preserveCaseReplace, FindControllerOptions, FindState, FindStateSnapshot, FindStateUpdate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./interaction/find-replace.js`          | `FindController`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
+| `./interaction/accessibility.js`         | `DEFAULT_EDITOR_ARIA_LABEL, DEFAULT_SCREEN_READER_PAGE_SIZE, EditorAccessibilityController, MAX_ANNOUNCEMENT_HISTORY, AccessibilityAnnouncement, AriaLivePoliteness, EditorAccessibilityOptions, EditorAriaAttributes, EditorAriaContext, ScreenReaderPage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./view/word-wrap.js`                    | `ScrollType, WordWrapLayout, EditorLayoutInfo, EditorPositionCoordinates, HiddenLineRange, IScrollEvent, ScrollPositionInput, StickyScrollScope, ViewLineMapping, VisibleViewportSlice, WrappedLineSegment`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./view/viewport.js`                     | `ViewportManager`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./view/minimap.js`                      | `MinimapModel, MinimapLineRun, MinimapLineStrip, MinimapLineTokenizer, MinimapSliderGeometry, MinimapViewportInput, OverviewRulerMarker`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
+| `./view/view-snapshot.js`                | `buildEditorViewSnapshot, formatLineNumber, ControlCharMarker, CursorRect, EditorViewRenderInput, EditorViewSnapshot, FoldGutterState, IndentGuide, RenderGutterLine, RenderInlineSpan, RenderLineModel, RenderTokenSpan, RenderedRuler, SelectionRect, StickyScrollLineModel, WhitespaceMarker`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
+| `./view/editor-styles.js`                | `EDITOR_BASE_CSS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./view/dom-renderer.js`                 | `EditorDOMRenderer, EditorDOMDocumentLike, EditorDOMElementLike, EditorDOMHost, EditorDOMRendererOptions, EditorDOMStyleLike`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Re-export             |
+| `./language/themes.js`                   | `BUILTIN_THEMES, ThemeService, defineTheme, getDefaultThemeService, getTheme, normalizeHexColor, onDidChangeTheme, setTheme, BuiltinTheme, IStandaloneThemeData, ITokenThemeRule, ResolvedTheme, ResolvedTokenStyle`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./language/monarch-tokenizer.js`        | `MonarchState, MonarchTokenizer, IMonarchLanguage, IMonarchLanguageAction, IMonarchLanguageActionObject, IMonarchLanguageBracket, IMonarchLanguageRule, ITokenizationState, ITokenizeLineResult, ITokensProvider, LineToken`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
+| `./language/tokenization-controller.js`  | `TokenizationController, ITokensChangedEvent, ITokensChangedRange, RevalidationResult`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export             |
+| `./language/monarch-grammars.js`         | `BUILTIN_MONARCH_LANGUAGES, getBuiltinMonarchLanguage, tokenizeText`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./language/semantic-tokens.js`          | `SemanticTokensController, SemanticLineToken, SemanticTokens, SemanticTokensEdit, SemanticTokensEdits, SemanticTokensLegend`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
+| `./language/folding-indent.js`           | `DEFAULT_FOLDING_MARKERS, FoldingRangeKind, computeIndentFoldingRanges, FoldingContext, FoldingControllerOptions, FoldingMarkers, FoldingRange, FoldingRangeProvider, FoldingRegion, IFoldingChangedEvent, IndentFoldingOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
+| `./language/folding.js`                  | `FoldingController`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./language/language-config.js`          | `BUILTIN_LANGUAGE_CONFIGURATIONS, IndentAction, getBuiltinLanguageConfiguration, AutoClosingEditPlan, AutoIndentEnterResult, BracketColorizationOptions, BracketGuideRange, BracketMatchResult, BracketTokenScopeChecker, CharacterPair, ColorizedBracketToken, CommentRule, DocumentFormattingEditProvider, DocumentRangeFormattingEditProvider, EnterAction, FormattingOptions, IAutoClosingPair, IndentationRule, LanguageConfiguration, OnEnterRule, OnTypeFormattingEditProvider, TextEdit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
+| `./language/brackets.js`                 | `BracketController`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
+| `./language/auto-edit.js`                | `AutoClosingController, AutoIndentController`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Re-export             |
+| `./language/provider-types.js`           | `CodeActionKind, CodeActionTriggerType, CompletionItemInsertTextRule, CompletionItemKind, CompletionItemTag, CompletionTriggerKind, DocumentHighlightKind, InlayHintKind, SignatureHelpTriggerKind, SymbolKind, SymbolTag, CodeAction, CodeActionContext, CodeActionDiagnostic, CodeActionList, CodeActionProvider, CodeLens, CodeLensList, CodeLensProvider, ColorInformation, ColorPresentation, CompletionContext, CompletionItem, CompletionItemLabel, CompletionItemProvider, CompletionItemRanges, CompletionList, DeclarationProvider, Definition, DefinitionProvider, DocumentColor, DocumentColorProvider, DocumentHighlight, DocumentHighlightProvider, DocumentRangeSemanticTokensProvider, DocumentSemanticTokensProvider, DocumentSymbol, DocumentSymbolProvider, EditorCommandRef, Hover, HoverProvider, ILanguageExtensionPoint, ILink, ILinksList, ImplementationProvider, InlayHint, InlayHintLabelPart, InlayHintList, InlayHintsProvider, LanguageSelector, LinkProvider, Location, LocationLink, ParameterInformation, ProviderResult, ReferenceContext, ReferenceProvider, RenameLocation, RenameProvider, SignatureHelp, SignatureHelpContext, SignatureHelpProvider, SignatureHelpResult, SignatureInformation, TypeDefinitionProvider, WorkspaceEdit, WorkspaceTextEdit` | Re-export             |
+| `./language/snippets.js`                 | `SnippetController, parseSnippet, ParsedSnippet, SnippetTabstop, SnippetVariables`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./language/language-registry.js`        | `LanguageRegistry`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./language/languages-facade.js`         | `getDefaultLanguageRegistry, languages`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
+| `./widgets/widget-managers.js`           | `ContentWidgetManager, ContentWidgetPositionPreference, OverlayWidgetManager, OverlayWidgetPositionPreference, ViewZoneManager, applyWorkspaceEdit, IContentWidget, IContentWidgetPosition, IOverlayWidget, IOverlayWidgetPosition, IViewZone, IViewZoneChangeAccessor, ManagedViewZone`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
+| `./widgets/intellisense-controllers.js`  | `HoverController, SignatureHelpController, SuggestController, HoverWidgetState, SignatureHelpWidgetState, SuggestAcceptResult, SuggestItemModel, SuggestWidgetState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./widgets/code-features-controllers.js` | `CodeActionController, CodeLensController, InlayHintsController, CodeActionWidgetState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
+| `./widgets/navigation-controllers.js`    | `CommandPaletteController, PeekController, RenameController, CommandPaletteWidgetState, PeekResultItem, PeekWidgetState, RenameCommitResult, RenameWidgetState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
+| `./widgets/context-menu.js`              | `ContextMenuController, ContextMenuItem, ContextMenuWidgetState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
+| `./widgets/dom-markdown.js`              | `renderMarkdownToElement`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
+| `./widgets/editor-widgets-host.js`       | `EditorPopupSurfaceWidget, EditorWidgetsHost, EditorPopupSurfaceKind, EditorWidgetSurfaceMap, EditorWidgetsHostCallbacks, EditorWidgetsSyncSnapshot`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./code-editor-types.js`                 | `CodeEditorServices, EditorDimension, EditorGetValueOptions, EditorMouseEventOptions, ICodeEditorViewState, IConfigurationChangedEvent, IEditorMouseEvent, IModelChangedEvent, IStandaloneCodeEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export (type-only) |
+| `./code-editor.js`                       | `CodeEditor, createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
+| `./diff-editor-helpers.js`               | `DiffInlineDeletedZoneData, DiffSpacerZoneData, IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState, IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions, ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
+| `./diff-editor.js`                       | `DiffEditor, createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+
+**Exports:**
+
+- Constants: `editor`
+- Re-exports: `Position`, `Range`, `Selection`, `SelectionDirection`, `IPosition`, `IRange`, `ISelection`, `CancellationTokenSource`, `EndOfLinePreference`, `EndOfLineSequence`, `EventSignal`, `GlyphMarginLane`, `MarkerSeverity`, `MarkerTag`, `OverviewRulerLane`, `TrackedRangeStickiness`, `Uri`, `CancellationToken`, `CursorStateComputer`, `EditorDisposable`, `FindMatch`, `IEvent`, `IIdentifiedSingleEditOperation`, `IMarkdownString`, `IModelContentChange`, `IModelContentChangedEvent`, `ITextModelUpdateOptions`, `ITextSnapshot`, `IValidEditOperation`, `TextModelResolvedOptions`, `UriComponents`, `WordAtPosition`, `PieceTreeBuffer`, `PieceTreeBuilder`, `PieceTreeChunk`, `DEFAULT_MAX_UNDO_STACK_SIZE`, `UndoRedoStack`, `UndoRedoEditRecord`, `UndoRedoEolChange`, `UndoRedoEolSequence`, `UndoRedoOptions`, `UndoRedoStackElement`, `UndoRedoStepResult`, `DecorationStore`, `IEditorDecorationsCollection`, `IModelDecoration`, `IModelDecorationGlyphMarginOptions`, `IModelDecorationMinimapOptions`, `IModelDecorationOptions`, `IModelDecorationOverviewRulerOptions`, `IModelDecorationsChangedEvent`, `IModelDeltaDecoration`, `InjectedTextOptions`, `IModelLanguageChangedEvent`, `IModelOptionsChangedEvent`, `ITextModel`, `ITextModelOptions`, `TextModel`, `ModelRegistry`, `createModel`, `getDefaultModelRegistry`, `getModel`, `getModels`, `onDidCreateModel`, `onWillDisposeModel`, `setModelLanguage`, `MarkerService`, `getDefaultMarkerService`, `getModelMarkers`, `onDidChangeMarkers`, `removeAllMarkers`, `setModelMarkers`, `IMarker`, `IMarkerCode`, `IMarkerData`, `IMarkerFilter`, `IRelatedInformation`, `computeLineDiff`, `computeUnchangedRegions`, `DiffComputationOptions`, `DiffComputationResult`, `ICharChange`, `ILineChange`, `UnchangedRegion`, `CursorChangeReason`, `DEFAULT_WORD_SEPARATORS`, `CursorControllerOptions`, `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent`, `CursorController`, `KeyCode`, `KeyMod`, `decodeKeybinding`, `encodeKeybinding`, `formatKeybinding`, `keyCodeFromKey`, `DecodedKeybinding`, `KeybindingModifierFlags`, `ContextKeyService`, `ContextKeyValue`, `IContextKey`, `ActionRegistry`, `CommandPaletteModel`, `CommandRegistry`, `KeybindingService`, `CommandHandler`, `CommandPaletteItem`, `IActionDescriptor`, `ICommandExecutedEvent`, `IEditorAction`, `IKeybindingRule`, `KeyEventLike`, `KeybindingResolution`, `ClipboardController`, `IMEController`, `MemoryClipboardAdapter`, `ClipboardAdapter`, `ClipboardPasteEdits`, `ClipboardPayloadMetadata`, `ClipboardResult`, `IMECompositionCommitResult`, `IMECompositionEvent`, `IMECompositionState`, `AccessibilitySupportMode`, `AutoClosingBehavior`, `AutoIndentMode`, `AutoSurroundBehavior`, `ComputedEditorOptions`, `CursorBlinkingStyle`, `CursorStyle`, `EditorFontInfo`, `IEditorBracketPairColorizationOptions`, `IEditorFindOptions`, `IEditorGuidesOptions`, `IEditorHoverOptions`, `IEditorInlayHintsOptions`, `IEditorLightbulbOptions`, `IEditorMinimapOptions`, `IEditorOptions`, `IEditorPaddingOptions`, `IEditorParameterHintOptions`, `IEditorQuickSuggestionsOptions`, `IEditorScrollbarOptions`, `IEditorStickyScrollOptions`, `IRulerOption`, `IStandaloneEditorConstructionOptions`, `LineNumbersType`, `RenderLineHighlightMode`, `RenderWhitespaceMode`, `ResolvedBracketPairColorizationOptions`, `ResolvedFindOptions`, `ResolvedGuidesOptions`, `ResolvedHoverOptions`, `ResolvedInlayHintsOptions`, `ResolvedLightbulbOptions`, `ResolvedMinimapOptions`, `ResolvedPaddingOptions`, `ResolvedParameterHintOptions`, `ResolvedQuickSuggestionsOptions`, `ResolvedRulerOption`, `ResolvedScrollbarOptions`, `ResolvedStickyScrollOptions`, `WordWrapMode`, `WrappingIndent`, `DEFAULT_EDITOR_FONT_FAMILY`, `DEFAULT_EDITOR_OPTIONS`, `diffComputedOptions`, `mergeEditorOptions`, `resolveEditorOptions`, `DEFAULT_FIND_MATCH_LIMIT`, `FIND_CURRENT_MATCH_CLASS_NAME`, `FIND_MATCH_CLASS_NAME`, `expandRegexReplacement`, `preserveCaseReplace`, `FindControllerOptions`, `FindState`, `FindStateSnapshot`, `FindStateUpdate`, `FindController`, `DEFAULT_EDITOR_ARIA_LABEL`, `DEFAULT_SCREEN_READER_PAGE_SIZE`, `EditorAccessibilityController`, `MAX_ANNOUNCEMENT_HISTORY`, `AccessibilityAnnouncement`, `AriaLivePoliteness`, `EditorAccessibilityOptions`, `EditorAriaAttributes`, `EditorAriaContext`, `ScreenReaderPage`, `ScrollType`, `WordWrapLayout`, `EditorLayoutInfo`, `EditorPositionCoordinates`, `HiddenLineRange`, `IScrollEvent`, `ScrollPositionInput`, `StickyScrollScope`, `ViewLineMapping`, `VisibleViewportSlice`, `WrappedLineSegment`, `ViewportManager`, `MinimapModel`, `MinimapLineRun`, `MinimapLineStrip`, `MinimapLineTokenizer`, `MinimapSliderGeometry`, `MinimapViewportInput`, `OverviewRulerMarker`, `buildEditorViewSnapshot`, `formatLineNumber`, `ControlCharMarker`, `CursorRect`, `EditorViewRenderInput`, `EditorViewSnapshot`, `FoldGutterState`, `IndentGuide`, `RenderGutterLine`, `RenderInlineSpan`, `RenderLineModel`, `RenderTokenSpan`, `RenderedRuler`, `SelectionRect`, `StickyScrollLineModel`, `WhitespaceMarker`, `EDITOR_BASE_CSS`, `EditorDOMRenderer`, `EditorDOMDocumentLike`, `EditorDOMElementLike`, `EditorDOMHost`, `EditorDOMRendererOptions`, `EditorDOMStyleLike`, `BUILTIN_THEMES`, `ThemeService`, `defineTheme`, `getDefaultThemeService`, `getTheme`, `normalizeHexColor`, `onDidChangeTheme`, `setTheme`, `BuiltinTheme`, `IStandaloneThemeData`, `ITokenThemeRule`, `ResolvedTheme`, `ResolvedTokenStyle`, `MonarchState`, `MonarchTokenizer`, `IMonarchLanguage`, `IMonarchLanguageAction`, `IMonarchLanguageActionObject`, `IMonarchLanguageBracket`, `IMonarchLanguageRule`, `ITokenizationState`, `ITokenizeLineResult`, `ITokensProvider`, `LineToken`, `TokenizationController`, `ITokensChangedEvent`, `ITokensChangedRange`, `RevalidationResult`, `BUILTIN_MONARCH_LANGUAGES`, `getBuiltinMonarchLanguage`, `tokenizeText`, `SemanticTokensController`, `SemanticLineToken`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticTokensLegend`, `DEFAULT_FOLDING_MARKERS`, `FoldingRangeKind`, `computeIndentFoldingRanges`, `FoldingContext`, `FoldingControllerOptions`, `FoldingMarkers`, `FoldingRange`, `FoldingRangeProvider`, `FoldingRegion`, `IFoldingChangedEvent`, `IndentFoldingOptions`, `FoldingController`, `BUILTIN_LANGUAGE_CONFIGURATIONS`, `IndentAction`, `getBuiltinLanguageConfiguration`, `AutoClosingEditPlan`, `AutoIndentEnterResult`, `BracketColorizationOptions`, `BracketGuideRange`, `BracketMatchResult`, `BracketTokenScopeChecker`, `CharacterPair`, `ColorizedBracketToken`, `CommentRule`, `DocumentFormattingEditProvider`, `DocumentRangeFormattingEditProvider`, `EnterAction`, `FormattingOptions`, `IAutoClosingPair`, `IndentationRule`, `LanguageConfiguration`, `OnEnterRule`, `OnTypeFormattingEditProvider`, `TextEdit`, `BracketController`, `AutoClosingController`, `AutoIndentController`, `CodeActionKind`, `CodeActionTriggerType`, `CompletionItemInsertTextRule`, `CompletionItemKind`, `CompletionItemTag`, `CompletionTriggerKind`, `DocumentHighlightKind`, `InlayHintKind`, `SignatureHelpTriggerKind`, `SymbolKind`, `SymbolTag`, `CodeAction`, `CodeActionContext`, `CodeActionDiagnostic`, `CodeActionList`, `CodeActionProvider`, `CodeLens`, `CodeLensList`, `CodeLensProvider`, `ColorInformation`, `ColorPresentation`, `CompletionContext`, `CompletionItem`, `CompletionItemLabel`, `CompletionItemProvider`, `CompletionItemRanges`, `CompletionList`, `DeclarationProvider`, `Definition`, `DefinitionProvider`, `DocumentColor`, `DocumentColorProvider`, `DocumentHighlight`, `DocumentHighlightProvider`, `DocumentRangeSemanticTokensProvider`, `DocumentSemanticTokensProvider`, `DocumentSymbol`, `DocumentSymbolProvider`, `EditorCommandRef`, `Hover`, `HoverProvider`, `ILanguageExtensionPoint`, `ILink`, `ILinksList`, `ImplementationProvider`, `InlayHint`, `InlayHintLabelPart`, `InlayHintList`, `InlayHintsProvider`, `LanguageSelector`, `LinkProvider`, `Location`, `LocationLink`, `ParameterInformation`, `ProviderResult`, `ReferenceContext`, `ReferenceProvider`, `RenameLocation`, `RenameProvider`, `SignatureHelp`, `SignatureHelpContext`, `SignatureHelpProvider`, `SignatureHelpResult`, `SignatureInformation`, `TypeDefinitionProvider`, `WorkspaceEdit`, `WorkspaceTextEdit`, `SnippetController`, `parseSnippet`, `ParsedSnippet`, `SnippetTabstop`, `SnippetVariables`, `LanguageRegistry`, `getDefaultLanguageRegistry`, `languages`, `ContentWidgetManager`, `ContentWidgetPositionPreference`, `OverlayWidgetManager`, `OverlayWidgetPositionPreference`, `ViewZoneManager`, `applyWorkspaceEdit`, `IContentWidget`, `IContentWidgetPosition`, `IOverlayWidget`, `IOverlayWidgetPosition`, `IViewZone`, `IViewZoneChangeAccessor`, `ManagedViewZone`, `HoverController`, `SignatureHelpController`, `SuggestController`, `HoverWidgetState`, `SignatureHelpWidgetState`, `SuggestAcceptResult`, `SuggestItemModel`, `SuggestWidgetState`, `CodeActionController`, `CodeLensController`, `InlayHintsController`, `CodeActionWidgetState`, `CommandPaletteController`, `PeekController`, `RenameController`, `CommandPaletteWidgetState`, `PeekResultItem`, `PeekWidgetState`, `RenameCommitResult`, `RenameWidgetState`, `ContextMenuController`, `ContextMenuItem`, `ContextMenuWidgetState`, `renderMarkdownToElement`, `EditorPopupSurfaceWidget`, `EditorWidgetsHost`, `EditorPopupSurfaceKind`, `EditorWidgetSurfaceMap`, `EditorWidgetsHostCallbacks`, `EditorWidgetsSyncSnapshot`, `CodeEditorServices`, `EditorDimension`, `EditorGetValueOptions`, `EditorMouseEventOptions`, `ICodeEditorViewState`, `IConfigurationChangedEvent`, `IEditorMouseEvent`, `IModelChangedEvent`, `IStandaloneCodeEditor`, `CodeEditor`, `createEditor`, `DiffInlineDeletedZoneData`, `DiffSpacerZoneData`, `IDiffEditorHideUnchangedRegionsOptions`, `IDiffEditorModel`, `IDiffEditorOptions`, `IDiffEditorViewState`, `IDiffUpdateEvent`, `IStandaloneDiffEditor`, `IStandaloneDiffEditorConstructionOptions`, `ResolvedDiffEditorOptions`, `ResolvedHideUnchangedRegionsOptions`, `DiffEditor`, `createDiffEditor`
+
+---
+
+### `packages/ui/src/editor/code-editor-actions.ts` - Default Monaco-compatible editor action and keybinding registrations for
+
+**Internal Dependencies:**
+
+| File                                     | Imports                                                       | Type               |
+| ---------------------------------------- | ------------------------------------------------------------- | ------------------ |
+| `./interaction/clipboard-ime.js`         | `ClipboardController`                                         | Import (type-only) |
+| `./interaction/context-keys.js`          | `ContextKeyService`                                           | Import (type-only) |
+| `./interaction/cursor.js`                | `CursorController`                                            | Import (type-only) |
+| `./interaction/cursor-helpers.js`        | `CursorChangeReason`                                          | Import             |
+| `./interaction/find-replace.js`          | `FindController`                                              | Import (type-only) |
+| `./interaction/keybindings.js`           | `ActionRegistry, IActionDescriptor`                           | Import (type-only) |
+| `./interaction/keycodes.js`              | `KeyCode, KeyMod`                                             | Import             |
+| `./interaction/options-types.js`         | `ComputedEditorOptions`                                       | Import (type-only) |
+| `./language/auto-edit.js`                | `AutoClosingController, AutoIndentController`                 | Import (type-only) |
+| `./language/folding.js`                  | `FoldingController`                                           | Import (type-only) |
+| `./language/language-registry.js`        | `LanguageRegistry`                                            | Import (type-only) |
+| `./language/snippets.js`                 | `SnippetController`                                           | Import (type-only) |
+| `./model/markers.js`                     | `MarkerService`                                               | Import (type-only) |
+| `./model/primitives.js`                  | `Position`                                                    | Import             |
+| `./model/text-model-types.js`            | `ITextModel`                                                  | Import (type-only) |
+| `./widgets/code-features-controllers.js` | `CodeActionController, CodeLensController`                    | Import (type-only) |
+| `./widgets/context-menu.js`              | `ContextMenuController`                                       | Import (type-only) |
+| `./widgets/intellisense-controllers.js`  | `HoverController, SignatureHelpController, SuggestController` | Import (type-only) |
+| `./widgets/navigation-controllers.js`    | `CommandPaletteController, PeekController, RenameController`  | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `CodeEditorActionHost`
+- Functions: `registerDefaultEditorActions`
+
+---
+
+### `packages/ui/src/editor/language/language-registry-store.ts` - Internal metadata tables, provider stores, override stacks, matching
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                    | Type               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position`                                                                                                                                                                 | Import (type-only) |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                               | Import (type-only) |
+| `../model/uri-events.js`       | `NOOP_DISPOSABLE, CancellationToken, EditorDisposable`                                                                                                                     | Import             |
+| `./provider-types.js`          | `CompletionContext, CompletionItem, CompletionItemProvider, CompletionList, Definition, ILanguageExtensionPoint, LanguageSelector, Location, LocationLink, ProviderResult` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ProviderStore`, `LanguageOverrideStack`, `LanguageActivationStore`
+- Interfaces: `MutableLanguageEntry`
+- Functions: `selectorMatches`, `mergeUniqueStrings`, `isDefinitionArray`, `codeActionKindMatchesFilter`, `resolveLanguageIdByExtension`, `fanOutSingle`, `fanOutList`, `firstProviderResult`, `fanOutDefinitions`, `fanOutCompletionItems`
+- Constants: `NEVER_CANCELLED_TOKEN`, `BUILTIN_LANGUAGE_EXTENSION_POINTS`
+
+---
+
+### `packages/ui/src/editor/language/languages-facade.ts` - Lazy default {@link LanguageRegistry} singleton and Monaco-compatible
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Type               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `../model/uri-events.js` | `EditorDisposable`                                                                                                                                                                                                                                                                                                                                                                                                                                           | Import (type-only) |
+| `./folding-indent.js`    | `FoldingRangeProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Import (type-only) |
+| `./language-config.js`   | `DocumentFormattingEditProvider, DocumentRangeFormattingEditProvider, LanguageConfiguration, OnTypeFormattingEditProvider`                                                                                                                                                                                                                                                                                                                                   | Import (type-only) |
+| `./language-registry.js` | `LanguageRegistry`                                                                                                                                                                                                                                                                                                                                                                                                                                           | Import             |
+| `./monarch-tokenizer.js` | `IMonarchLanguage, ITokensProvider`                                                                                                                                                                                                                                                                                                                                                                                                                          | Import (type-only) |
+| `./provider-types.js`    | `CodeActionProvider, CodeLensProvider, CompletionItemProvider, DeclarationProvider, DefinitionProvider, DocumentColorProvider, DocumentHighlightProvider, DocumentRangeSemanticTokensProvider, DocumentSemanticTokensProvider, DocumentSymbolProvider, HoverProvider, ILanguageExtensionPoint, ImplementationProvider, InlayHintsProvider, LanguageSelector, LinkProvider, ReferenceProvider, RenameProvider, SignatureHelpProvider, TypeDefinitionProvider` | Import (type-only) |
+
+**Exports:**
+
+- Functions: `getDefaultLanguageRegistry`
+- Constants: `languages`
+
+---
+
+### `packages/ui/src/editor/language/tokenization-controller.ts` - Incremental line-state tokenization cache bound to an {@link ITextModel}
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                            | Type               |
+| ------------------------------ | ------------------------------------------------------------------ | ------------------ |
+| `../model/text-model-types.js` | `ITextModel`                                                       | Import (type-only) |
+| `../model/uri-events.js`       | `EventSignal, EditorDisposable, IEvent, IModelContentChangedEvent` | Import             |
+| `./monarch-tokenizer.js`       | `ITokenizationState, ITokensProvider, LineToken`                   | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TokenizationController`
+- Interfaces: `ITokensChangedRange`, `ITokensChangedEvent`, `RevalidationResult`
+
+---
+
+### `packages/ui/src/editor/language/auto-edit.ts` - Auto-closing/auto-surround editing, auto-indentation, electric outdent,
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                                                                                                                                                                                                                                                                                                                                                | Type               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../interaction/options-types.js` | `ComputedEditorOptions`                                                                                                                                                                                                                                                                                                                                                                | Import (type-only) |
+| `../model/primitives.js`          | `Position, Range, Selection, IPosition`                                                                                                                                                                                                                                                                                                                                                | Import             |
+| `../model/text-model-types.js`    | `ITextModel`                                                                                                                                                                                                                                                                                                                                                                           | Import (type-only) |
+| `../model/uri-events.js`          | `CancellationToken, IIdentifiedSingleEditOperation`                                                                                                                                                                                                                                                                                                                                    | Import (type-only) |
+| `./language-config.js`            | `DEFAULT_AUTO_CLOSE_BEFORE, IndentAction, buildBracketMatchers, getValidBracketPairs, isScopeExcluded, scanLineBrackets, AutoClosingEditPlan, AutoIndentEnterResult, BracketTokenScopeChecker, CharacterPair, DocumentFormattingEditProvider, DocumentRangeFormattingEditProvider, FormattingOptions, IAutoClosingPair, LanguageConfiguration, OnTypeFormattingEditProvider, TextEdit` | Import             |
+| `./language-registry-store.js`    | `NEVER_CANCELLED_TOKEN`                                                                                                                                                                                                                                                                                                                                                                | Import             |
+
+**Exports:**
+
+- Classes: `AutoClosingController`, `AutoIndentController`
+
+---
+
+### `packages/ui/src/editor/language/folding.ts` - Stateful {@link FoldingController} managing synchronous/asynchronous
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                            | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                                                                       | Import (type-only) |
+| `../model/uri-events.js`       | `CancellationTokenSource, EventSignal, CancellationToken, EditorDisposable, IEvent, IModelContentChange, IModelContentChangedEvent`                                                                                                | Import             |
+| `../view/view-snapshot.js`     | `FoldGutterState`                                                                                                                                                                                                                  | Import (type-only) |
+| `../view/word-wrap.js`         | `HiddenLineRange, StickyScrollScope`                                                                                                                                                                                               | Import (type-only) |
+| `./folding-indent.js`          | `DEFAULT_FOLDING_MARKERS, FoldingRangeKind, computeIndentFoldingRanges, limitFoldingRanges, normalizeMaxRanges, FoldingControllerOptions, FoldingMarkers, FoldingRange, FoldingRangeProvider, FoldingRegion, IFoldingChangedEvent` | Import             |
+
+**Exports:**
+
+- Classes: `FoldingController`
+
+---
+
+### `packages/ui/src/editor/language/snippets.ts` - TextMate-style Snippet Parser and Session Controller (`parseSnippet`,
+
+**Internal Dependencies:**
+
+| File                           | Imports                                            | Type               |
+| ------------------------------ | -------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range, Selection, IPosition`            | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                       | Import (type-only) |
+| `../model/uri-events.js`       | `EditorDisposable, IModelContentChangedEvent, Uri` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `SnippetController`
+- Interfaces: `SnippetVariables`, `SnippetTabstop`, `ParsedSnippet`
+- Functions: `parseSnippet`
+
+---
+
+### `packages/ui/src/editor/language/themes.ts` - Monaco-compatible editor themes (`vs`, `vs-dark`, `hc-black`, `hc-light`),
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                 | Type   |
+| ------------------------ | --------------------------------------- | ------ |
+| `../model/uri-events.js` | `EventSignal, EditorDisposable, IEvent` | Import |
+
+**Exports:**
+
+- Classes: `ThemeService`
+- Interfaces: `ITokenThemeRule`, `IStandaloneThemeData`, `ResolvedTokenStyle`, `ResolvedTheme`
+- Types: `BuiltinTheme`
+- Functions: `normalizeHexColor`, `getDefaultThemeService`, `defineTheme`, `setTheme`, `getTheme`
+- Constants: `BUILTIN_THEMES`, `onDidChangeTheme`
+
+---
+
+### `packages/ui/src/editor/language/language-registry.ts` - Monaco-compatible central {@link LanguageRegistry} managing language
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Import (type-only) |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Import (type-only) |
+| `../model/uri-events.js`       | `CancellationToken, EditorDisposable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+| `./folding-indent.js`          | `FoldingContext, FoldingRange, FoldingRangeProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Import (type-only) |
+| `./language-config.js`         | `getBuiltinLanguageConfiguration, DocumentFormattingEditProvider, DocumentRangeFormattingEditProvider, FormattingOptions, LanguageConfiguration, OnTypeFormattingEditProvider, TextEdit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Import             |
+| `./language-registry-store.js` | `BUILTIN_LANGUAGE_EXTENSION_POINTS, LanguageActivationStore, LanguageOverrideStack, NEVER_CANCELLED_TOKEN, ProviderStore, codeActionKindMatchesFilter, fanOutCompletionItems, fanOutDefinitions, fanOutList, fanOutSingle, firstProviderResult, mergeUniqueStrings, resolveLanguageIdByExtension, MutableLanguageEntry`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Import             |
+| `./monarch-grammars.js`        | `getBuiltinMonarchLanguage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import             |
+| `./monarch-tokenizer.js`       | `MonarchTokenizer, IMonarchLanguage, ITokensProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Import             |
+| `./provider-types.js`          | `CodeAction, CodeActionContext, CodeActionProvider, CodeLens, CodeLensProvider, ColorInformation, ColorPresentation, CompletionContext, CompletionItemProvider, CompletionList, DeclarationProvider, DefinitionProvider, DocumentColorProvider, DocumentHighlight, DocumentHighlightProvider, DocumentRangeSemanticTokensProvider, DocumentSemanticTokensProvider, DocumentSymbol, DocumentSymbolProvider, Hover, HoverProvider, ILanguageExtensionPoint, ILink, ImplementationProvider, InlayHint, InlayHintsProvider, LanguageSelector, LinkProvider, Location, LocationLink, ReferenceContext, ReferenceProvider, RenameLocation, RenameProvider, SignatureHelpContext, SignatureHelpProvider, SignatureHelpResult, TypeDefinitionProvider, WorkspaceEdit` | Import (type-only) |
+| `./semantic-tokens.js`         | `SemanticTokens, SemanticTokensEdits`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Import (type-only) |
+
+**Exports:**
+
+- Classes: `LanguageRegistry`
+
+---
+
+### `packages/ui/src/editor/language/language-config.ts` - Language configuration schema, built-in language configurations, and shared
+
+**Internal Dependencies:**
+
+| File                           | Imports                                             | Type               |
+| ------------------------------ | --------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `IRange, Position, Range, Selection`                | Import (type-only) |
+| `../model/text-model-types.js` | `ITextModel`                                        | Import (type-only) |
+| `../model/uri-events.js`       | `CancellationToken, IIdentifiedSingleEditOperation` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `CommentRule`, `IAutoClosingPair`, `IndentationRule`, `EnterAction`, `OnEnterRule`, `LanguageConfiguration`, `BracketMatchResult`, `ColorizedBracketToken`, `BracketGuideRange`, `BracketColorizationOptions`, `AutoClosingEditPlan`, `FormattingOptions`, `TextEdit`, `DocumentFormattingEditProvider`, `DocumentRangeFormattingEditProvider`, `OnTypeFormattingEditProvider`, `AutoIndentEnterResult`, `BracketMatcher`, `ScannedBracketToken`
+- Types: `CharacterPair`, `BracketTokenScopeChecker`
+- Enums: `IndentAction`
+- Functions: `getBuiltinLanguageConfiguration`, `isScopeExcluded`, `getValidBracketPairs`, `buildBracketMatchers`, `scanLineBrackets`
+- Constants: `DEFAULT_AUTO_CLOSE_BEFORE`, `BUILTIN_LANGUAGE_CONFIGURATIONS`
+
+---
+
+### `packages/ui/src/editor/language/folding-indent.ts` - Code folding data types, marker defaults, and O(N) indent/comment/marker
+
+**Internal Dependencies:**
+
+| File                           | Imports             | Type               |
+| ------------------------------ | ------------------- | ------------------ |
+| `../model/text-model-types.js` | `ITextModel`        | Import (type-only) |
+| `../model/uri-events.js`       | `CancellationToken` | Import (type-only) |
+| `../view/word-wrap.js`         | `HiddenLineRange`   | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `FoldingRange`, `FoldingMarkers`, `FoldingContext`, `FoldingRangeProvider`, `FoldingRegion`, `IFoldingChangedEvent`, `IndentFoldingOptions`, `FoldingControllerOptions`
+- Types: `FoldingRangeKind`
+- Functions: `normalizeMaxRanges`, `limitFoldingRanges`, `computeIndentFoldingRanges`
+- Constants: `FoldingRangeKind`, `DEFAULT_FOLDING_MARKERS`
+
+---
+
+### `packages/ui/src/editor/language/monarch-tokenizer.ts` - Monarch-style syntax tokenizer schema, immutable line-boundary state stack,
+
+**Exports:**
+
+- Classes: `MonarchState`, `MonarchTokenizer`
+- Interfaces: `IMonarchLanguageBracket`, `IMonarchLanguageActionObject`, `IMonarchLanguage`, `LineToken`, `ITokenizationState`, `ITokenizeLineResult`, `ITokensProvider`
+- Types: `IMonarchLanguageAction`, `IMonarchLanguageRule`
+
+---
+
+### `packages/ui/src/editor/language/brackets.ts` - Bracket matching, jump-to-matching-bracket, rainbow bracket pair
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                                       | Type               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `Position, Range, IPosition`                                                                                                                                                                                                                                  | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                                                                                                  | Import (type-only) |
+| `./language-config.js`         | `buildBracketMatchers, getValidBracketPairs, scanLineBrackets, BracketColorizationOptions, BracketGuideRange, BracketMatchResult, BracketMatcher, BracketTokenScopeChecker, CharacterPair, ColorizedBracketToken, LanguageConfiguration, ScannedBracketToken` | Import             |
+
+**Exports:**
+
+- Classes: `BracketController`
+
+---
+
+### `packages/ui/src/editor/language/monarch-grammars.ts` - Built-in Monarch language grammars (`plaintext`, `javascript`, `typescript`,
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                   | Type   |
+| ------------------------ | ----------------------------------------------------------------------------------------- | ------ |
+| `./monarch-tokenizer.js` | `MonarchTokenizer, IMonarchLanguage, IMonarchLanguageBracket, ITokensProvider, LineToken` | Import |
+
+**Exports:**
+
+- Functions: `getBuiltinMonarchLanguage`, `tokenizeText`
+- Constants: `BUILTIN_MONARCH_LANGUAGES`
+
+---
+
+### `packages/ui/src/editor/language/provider-types.ts` - Monaco-compatible language service enums, kind constants, and provider
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                     | Type               |
+| ------------------------------ | ----------------------------------------------------------- | ------------------ |
+| `../model/primitives.js`       | `IPosition, IRange, Position, Range`                        | Import (type-only) |
+| `../model/text-model-types.js` | `ITextModel`                                                | Import (type-only) |
+| `../model/uri-events.js`       | `CancellationToken, IMarkdownString, MarkerSeverity, Uri`   | Import (type-only) |
+| `./language-config.js`         | `TextEdit`                                                  | Import (type-only) |
+| `./semantic-tokens.js`         | `SemanticTokens, SemanticTokensEdits, SemanticTokensLegend` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `ILanguageExtensionPoint`, `EditorCommandRef`, `CompletionItemRanges`, `CompletionItem`, `CompletionList`, `CompletionContext`, `CompletionItemProvider`, `Hover`, `HoverProvider`, `ParameterInformation`, `SignatureInformation`, `SignatureHelp`, `SignatureHelpResult`, `SignatureHelpContext`, `SignatureHelpProvider`, `WorkspaceTextEdit`, `WorkspaceEdit`, `CodeActionDiagnostic`, `CodeActionContext`, `CodeAction`, `CodeActionList`, `CodeActionProvider`, `CodeLens`, `CodeLensList`, `CodeLensProvider`, `InlayHintLabelPart`, `InlayHint`, `InlayHintList`, `InlayHintsProvider`, `Location`, `LocationLink`, `DefinitionProvider`, `DeclarationProvider`, `TypeDefinitionProvider`, `ImplementationProvider`, `ReferenceContext`, `ReferenceProvider`, `DocumentHighlight`, `DocumentHighlightProvider`, `DocumentSymbol`, `DocumentSymbolProvider`, `RenameLocation`, `RenameProvider`, `DocumentColor`, `ColorInformation`, `ColorPresentation`, `DocumentColorProvider`, `ILink`, `ILinksList`, `LinkProvider`, `DocumentSemanticTokensProvider`, `DocumentRangeSemanticTokensProvider`
+- Types: `CodeActionKind`, `LanguageSelector`, `ProviderResult`, `CompletionItemLabel`, `Definition`
+- Enums: `CompletionItemKind`, `CompletionItemTag`, `CompletionItemInsertTextRule`, `CompletionTriggerKind`, `SymbolKind`, `SymbolTag`, `DocumentHighlightKind`, `InlayHintKind`, `SignatureHelpTriggerKind`, `CodeActionTriggerType`
+- Constants: `CodeActionKind`
+
+---
+
+### `packages/ui/src/editor/language/semantic-tokens.ts` - LSP/Monaco semantic tokens delta decoder and syntax token overlay controller
+
+**Internal Dependencies:**
+
+| File                     | Imports     | Type               |
+| ------------------------ | ----------- | ------------------ |
+| `./monarch-tokenizer.js` | `LineToken` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `SemanticTokensController`
+- Interfaces: `SemanticTokensLegend`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticLineToken`
 
 ---
 
@@ -17271,6 +18673,24 @@ graph LR
 
 ---
 
+<a id="packages-fourjs-ui-dependencies"></a>
+
+## Packages/fourjs/ui Dependencies
+
+### `packages/fourjs/src/ui/editor.ts` - editor module
+
+**Workspace Dependencies:**
+
+| Package      | Import |
+| ------------ | ------ |
+| `@fourjs/ui` | `*`    |
+
+**Exports:**
+
+- Re-exports: `* from @fourjs/ui/editor`
+
+---
+
 <a id="packages-fourjs-compat-dependencies"></a>
 
 ## Packages/fourjs/compat Dependencies
@@ -28729,6 +30149,8 @@ graph LR
 | `packages/render-webgl/src/gl-program`           | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`              | 5 files      | 53 files   |
 | `packages/render/src/texture`                    | 3 files      | 53 files   |
+| `packages/ui/src/editor/index`                   | 52 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`        | 1 file       | 50 files   |
 | `packages/assets/src/model-package`              | 0 files      | 51 files   |
 | `packages/render-webgpu/src/index`               | 50 files     | 0 files    |
 | `packages/render/src/effect-pass`                | 3 files      | 47 files   |
@@ -28736,12 +30158,16 @@ graph LR
 | `packages/render-webgpu/src/webgpu-device`       | 0 files      | 48 files   |
 | `packages/assets/src/bounded-body`               | 0 files      | 44 files   |
 | `packages/math/src/index`                        | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`             | 40 files     | 3 files    |
+| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 36 files   |
 | `packages/render-webgl/src/index`                | 40 files     | 0 files    |
 | `packages/assets/src/mesh-loader-support`        | 2 files      | 37 files   |
+| `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
 | `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
 | `packages/scene/src/index`                       | 36 files     | 0 files    |
 | `packages/render/src/renderer`                   | 7 files      | 26 files   |
 | `packages/animation/src/index`                   | 33 files     | 0 files    |
+| `packages/ui/src/editor/code-editor-session`     | 29 files     | 2 files    |
 | `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
 | `packages/fourjs/src/exports/importers`          | 28 files     | 1 file     |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
@@ -28753,12 +30179,6 @@ graph LR
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
 | `packages/assets/src/texture`                    | 3 files      | 20 files   |
-| `packages/materials/src/material`                | 3 files      | 20 files   |
-| `packages/scene/src/node`                        | 4 files      | 19 files   |
-| `packages/render/src/render-list`                | 9 files      | 13 files   |
-| `packages/core/src/index`                        | 21 files     | 0 files    |
-| `packages/input/src/index`                       | 21 files     | 0 files    |
-| `packages/render-webgpu/src/wgpu-node-program`   | 19 files     | 1 file     |
 
 ---
 
@@ -28864,315 +30284,333 @@ graph TD
         N50[...16 more]
     end
 
+    subgraph Packages/ui/editor
+        N51[options]
+        N52[find-replace]
+        N53[cursor]
+        N54[clipboard-ime]
+        N55[keybindings]
+        N56[options-types]
+        N57[accessibility]
+        N58[find-helpers]
+        N59[cursor-helpers]
+        N60[keycodes]
+        N61[...54 more]
+    end
+
     subgraph Packages/physics-rapier
-        N51[ccd]
-        N52[rapier3d-adapter]
-        N53[register]
-        N54[snapshot-meta]
-        N55[sleep]
-        N56[init]
-        N57[conversions3d]
-        N58[index]
-        N59[conversions2d]
-        N60[rapier2d-adapter]
+        N62[ccd]
+        N63[rapier3d-adapter]
+        N64[register]
+        N65[snapshot-meta]
+        N66[sleep]
+        N67[init]
+        N68[conversions3d]
+        N69[index]
+        N70[conversions2d]
+        N71[rapier2d-adapter]
     end
 
     subgraph Packages/physics
-        N61[physics-system]
-        N62[collider]
-        N63[descriptors]
-        N64[projected-joints]
-        N65[shapes]
-        N66[force-field]
-        N67[physics-event-system]
-        N68[queries]
-        N69[adapter]
-        N70[world]
-        N71[...18 more]
+        N72[physics-system]
+        N73[collider]
+        N74[descriptors]
+        N75[projected-joints]
+        N76[shapes]
+        N77[force-field]
+        N78[physics-event-system]
+        N79[queries]
+        N80[adapter]
+        N81[world]
+        N82[...18 more]
     end
 
     subgraph Packages/assets
-        N72[draco]
-        N73[jxl-lf-global]
-        N74[materialx-expression]
-        N75[ktx2-export]
-        N76[exr-deep]
-        N77[manifest]
-        N78[kmz]
-        N79[jxl-vardct-transforms]
-        N80[bounded-body]
-        N81[vrml-pixels]
-        N82[...181 more]
+        N83[draco]
+        N84[jxl-lf-global]
+        N85[materialx-expression]
+        N86[ktx2-export]
+        N87[exr-deep]
+        N88[manifest]
+        N89[kmz]
+        N90[jxl-vardct-transforms]
+        N91[bounded-body]
+        N92[vrml-pixels]
+        N93[...181 more]
     end
 
     subgraph Packages/physics-physjs
-        N83[physjs-adapter]
-        N84[register]
-        N85[index]
+        N94[physjs-adapter]
+        N95[register]
+        N96[index]
     end
 
     subgraph Packages/render-webgl
-        N86[gl-effect]
-        N87[alpha-hash]
-        N88[gl-skinning]
-        N89[gl-picking-registry]
-        N90[gl-batch]
-        N91[gl-named-attributes]
-        N92[target-resources]
-        N93[gl-multisample]
-        N94[gl-probe-grid]
-        N95[gl-polygon-offset]
-        N96[...59 more]
+        N97[gl-effect]
+        N98[alpha-hash]
+        N99[gl-skinning]
+        N100[gl-picking-registry]
+        N101[gl-batch]
+        N102[gl-named-attributes]
+        N103[target-resources]
+        N104[gl-multisample]
+        N105[gl-probe-grid]
+        N106[gl-polygon-offset]
+        N107[...59 more]
     end
 
     subgraph Packages/render-svg
-        N97[svg-surface]
-        N98[scene-projector]
-        N99[register]
-        N100[face-lighting]
-        N101[scene-elements]
-        N102[svg-renderer]
-        N103[index]
-        N104[clip-polygon]
+        N108[svg-surface]
+        N109[scene-projector]
+        N110[register]
+        N111[face-lighting]
+        N112[scene-elements]
+        N113[svg-renderer]
+        N114[index]
+        N115[clip-polygon]
     end
 
     subgraph Packages/particles
-        N105[trail]
-        N106[particle-renderable]
-        N107[random]
-        N108[fields]
-        N109[emitter]
-        N110[particle-system]
-        N111[pool]
-        N112[index]
-        N113[types]
-        N114[sprite-cell]
+        N116[trail]
+        N117[particle-renderable]
+        N118[random]
+        N119[fields]
+        N120[emitter]
+        N121[particle-system]
+        N122[pool]
+        N123[index]
+        N124[types]
+        N125[sprite-cell]
     end
 
     subgraph Packages/render-webgpu
-        N115[wgpu-pipeline-cache]
-        N116[wgpu-cube-background]
-        N117[counted-compute-kernel]
-        N118[wgpu-standard]
-        N119[wgpu-standard-clusters]
-        N120[wgpu-static-bundle]
-        N121[fxaa-r187.wgsl]
-        N122[alpha-hash]
-        N123[wgpu-gpu-timer]
-        N124[target-resources]
-        N125[...60 more]
+        N126[wgpu-pipeline-cache]
+        N127[wgpu-cube-background]
+        N128[counted-compute-kernel]
+        N129[wgpu-standard]
+        N130[wgpu-standard-clusters]
+        N131[wgpu-static-bundle]
+        N132[fxaa-r187.wgsl]
+        N133[alpha-hash]
+        N134[wgpu-gpu-timer]
+        N135[target-resources]
+        N136[...60 more]
     end
 
     subgraph Packages/fourjs
-        N126[instanced-curve-flow]
-        N127[three-animation-loader]
-        N128[webgpu-depth-pyramid]
-        N129[inspector-graph-picker]
-        N130[city-street-tree]
-        N131[curve-flow]
-        N132[three-blending]
-        N133[input]
-        N134[skyscraper-palette]
-        N135[skeleton-guide]
-        N136[...258 more]
+        N137[instanced-curve-flow]
+        N138[three-animation-loader]
+        N139[webgpu-depth-pyramid]
+        N140[inspector-graph-picker]
+        N141[city-street-tree]
+        N142[curve-flow]
+        N143[three-blending]
+        N144[input]
+        N145[skyscraper-palette]
+        N146[skeleton-guide]
+        N147[...258 more]
     end
 
     subgraph Packages/fourjs/text
-        N137[opentype]
+        N148[opentype]
     end
 
     subgraph Packages/fourjs/exports
-        N138[interaction]
-        N139[rendering]
-        N140[three-io]
-        N141[meshes]
-        N142[importers]
-        N143[city]
-        N144[animation]
-        N145[application]
-        N146[serialization]
-        N147[webxr]
-        N148[...3 more]
+        N149[interaction]
+        N150[rendering]
+        N151[three-io]
+        N152[meshes]
+        N153[importers]
+        N154[city]
+        N155[animation]
+        N156[application]
+        N157[serialization]
+        N158[webxr]
+        N159[...3 more]
+    end
+
+    subgraph Packages/fourjs/ui
+        N160[editor]
     end
 
     subgraph Packages/fourjs/compat
-        N149[loaders]
-        N150[mesh]
-        N151[PLYLoader]
-        N152[STLLoader]
-        N153[geometry-loader]
-        N154[XYZLoader]
-        N155[OrbitControls]
-        N156[SimplexNoise]
-        N157[ImprovedNoise]
-        N158[standard]
-        N159[...23 more]
+        N161[loaders]
+        N162[mesh]
+        N163[PLYLoader]
+        N164[STLLoader]
+        N165[geometry-loader]
+        N166[XYZLoader]
+        N167[OrbitControls]
+        N168[SimplexNoise]
+        N169[ImprovedNoise]
+        N170[standard]
+        N171[...23 more]
     end
 
     subgraph Packages/core
-        N160[random]
-        N161[split-simulation]
-        N162[disposable]
-        N163[units]
-        N164[conventions]
-        N165[untrusted]
-        N166[float16]
-        N167[draw-indices]
-        N168[worker-pool]
-        N169[radix-sort]
-        N170[...12 more]
+        N172[random]
+        N173[split-simulation]
+        N174[disposable]
+        N175[units]
+        N176[conventions]
+        N177[untrusted]
+        N178[float16]
+        N179[draw-indices]
+        N180[worker-pool]
+        N181[radix-sort]
+        N182[...12 more]
     end
 
     subgraph Packages/input
-        N171[propagation]
-        N172[worker-canvas-input]
-        N173[key-events]
-        N174[triangle-data]
-        N175[pick]
-        N176[pick-alpha]
-        N177[keyboard-state]
-        N178[wide-line-pick]
-        N179[static-box-query]
-        N180[primitive-pick]
-        N181[...14 more]
+        N183[propagation]
+        N184[worker-canvas-input]
+        N185[key-events]
+        N186[triangle-data]
+        N187[pick]
+        N188[pick-alpha]
+        N189[keyboard-state]
+        N190[wide-line-pick]
+        N191[static-box-query]
+        N192[primitive-pick]
+        N193[...14 more]
     end
 
     subgraph Packages/render
-        N182[bounds]
-        N183[batch]
-        N184[shader-draw-hooks]
-        N185[depth-of-field]
-        N186[ground-truth-ambient-occlusion]
-        N187[clipping-group]
-        N188[temporal-antialiasing]
-        N189[surface-size]
-        N190[ies-texture]
-        N191[world-clipping]
-        N192[...186 more]
+        N194[bounds]
+        N195[batch]
+        N196[shader-draw-hooks]
+        N197[depth-of-field]
+        N198[ground-truth-ambient-occlusion]
+        N199[clipping-group]
+        N200[temporal-antialiasing]
+        N201[surface-size]
+        N202[ies-texture]
+        N203[world-clipping]
+        N204[...186 more]
     end
 
     subgraph Packages/serialization
-        N193[migration]
-        N194[four-binary-manifest-payload]
-        N195[format]
-        N196[four-binary-writer]
-        N197[four-binary-reader]
-        N198[serializer]
-        N199[capabilities]
-        N200[index]
-        N201[binary]
+        N205[migration]
+        N206[four-binary-manifest-payload]
+        N207[format]
+        N208[four-binary-writer]
+        N209[four-binary-reader]
+        N210[serializer]
+        N211[capabilities]
+        N212[index]
+        N213[binary]
     end
 
     subgraph Packages/diagnostics
-        N202[allocation-audit]
-        N203[recorder]
-        N204[rollback]
-        N205[resource-audit]
-        N206[inspector-backend-memory]
-        N207[stats]
-        N208[checksum]
-        N209[replay-player]
-        N210[leak-registry]
-        N211[debug-draw]
-        N212[...4 more]
+        N214[allocation-audit]
+        N215[recorder]
+        N216[rollback]
+        N217[resource-audit]
+        N218[inspector-backend-memory]
+        N219[stats]
+        N220[checksum]
+        N221[replay-player]
+        N222[leak-registry]
+        N223[debug-draw]
+        N224[...4 more]
     end
 
     subgraph Packages/wasm-kernels
-        N213[particles]
-        N214[geometry-transform]
-        N215[geometry-transform-binary]
-        N216[geometry-skinning]
-        N217[physics-soft]
-        N218[render-binary]
-        N219[particles-binary]
-        N220[geometry-skinning-binary]
-        N221[geometry]
-        N222[physics-soft-binary]
-        N223[...12 more]
+        N225[particles]
+        N226[geometry-transform]
+        N227[geometry-transform-binary]
+        N228[geometry-skinning]
+        N229[physics-soft]
+        N230[render-binary]
+        N231[particles-binary]
+        N232[geometry-skinning-binary]
+        N233[geometry]
+        N234[physics-soft-binary]
+        N235[...12 more]
     end
 
     subgraph Packages/motion
-        N224[character-controller]
-        N225[integrators]
-        N226[spatial-hash]
-        N227[classic-trajectories]
-        N228[random]
-        N229[nurbs]
-        N230[systems]
-        N231[rig-target]
-        N232[camera-rigs]
-        N233[arc-length-path]
-        N234[...20 more]
+        N236[character-controller]
+        N237[integrators]
+        N238[spatial-hash]
+        N239[classic-trajectories]
+        N240[random]
+        N241[nurbs]
+        N242[systems]
+        N243[rig-target]
+        N244[camera-rigs]
+        N245[arc-length-path]
+        N246[...20 more]
     end
 
     subgraph Packages/math
-        N235[temperature-color]
-        N236[sphere]
-        N237[capsule]
-        N238[path-frames]
-        N239[box2]
-        N240[line3]
-        N241[quaternion]
-        N242[rectangle2]
-        N243[matrix4]
-        N244[capsule-triangle]
-        N245[...37 more]
+        N247[temperature-color]
+        N248[sphere]
+        N249[capsule]
+        N250[path-frames]
+        N251[box2]
+        N252[line3]
+        N253[quaternion]
+        N254[rectangle2]
+        N255[matrix4]
+        N256[capsule-triangle]
+        N257[...37 more]
     end
 
     subgraph Packages/animation
-        N246[optimize-clip]
-        N247[property-sample-mixer]
-        N248[clip]
-        N249[action-mixer]
-        N250[clip-tools]
-        N251[additive-clip]
-        N252[bezier-track]
-        N253[easing]
-        N254[smooth-track]
-        N255[track]
-        N256[...24 more]
+        N258[optimize-clip]
+        N259[property-sample-mixer]
+        N260[clip]
+        N261[action-mixer]
+        N262[clip-tools]
+        N263[additive-clip]
+        N264[bezier-track]
+        N265[easing]
+        N266[smooth-track]
+        N267[track]
+        N268[...24 more]
     end
 
     subgraph Packages/physics-soft
-        N257[soft-body]
-        N258[serializers]
-        N259[pbd]
-        N260[index]
+        N269[soft-body]
+        N270[serializers]
+        N271[pbd]
+        N272[index]
     end
 
     subgraph Packages/physics-box2d
-        N261[register]
-        N262[box2d-adapter]
-        N263[index]
-        N264[snapshot-codec]
+        N273[register]
+        N274[box2d-adapter]
+        N275[index]
+        N276[snapshot-codec]
     end
 
     subgraph Packages/materials
-        N265[subsurface-material]
-        N266[normal-material]
-        N267[shader-fragment-scope]
-        N268[unlit-material]
-        N269[graph-texture-uv]
-        N270[shadow-material]
-        N271[shader-time-rtt]
-        N272[materialx-numeric]
-        N273[uniform-group]
-        N274[shader-snippet-limits]
-        N275[...82 more]
+        N277[subsurface-material]
+        N278[normal-material]
+        N279[shader-fragment-scope]
+        N280[unlit-material]
+        N281[graph-texture-uv]
+        N282[shadow-material]
+        N283[shader-time-rtt]
+        N284[materialx-numeric]
+        N285[uniform-group]
+        N286[shader-snippet-limits]
+        N287[...82 more]
     end
 
     subgraph Packages/scene
-        N276[traversal]
-        N277[node]
-        N278[camera-framing]
-        N279[sun-light]
-        N280[screen-camera]
-        N281[scene]
-        N282[world-transforms]
-        N283[trackball]
-        N284[node-transform-operations]
-        N285[child-operations]
-        N286[...27 more]
+        N288[traversal]
+        N289[node]
+        N290[camera-framing]
+        N291[sun-light]
+        N292[screen-camera]
+        N293[scene]
+        N294[world-transforms]
+        N295[trackball]
+        N296[node-transform-operations]
+        N297[child-operations]
+        N298[...27 more]
     end
 
     N1 --> N4
@@ -29220,36 +30658,36 @@ graph TD
     N47 --> N45
     N47 --> N44
     N48 --> N45
-    N52 --> N55
-    N52 --> N54
-    N52 --> N51
-    N52 --> N57
-    N52 --> N56
-    N52 --> N60
-    N53 --> N60
-    N53 --> N52
+    N51 --> N56
+    N52 --> N59
+    N52 --> N58
+    N53 --> N59
+    N55 --> N60
     N57 --> N56
-    N58 --> N59
-    N58 --> N57
-    N58 --> N56
-    N58 --> N53
-    N58 --> N60
-    N58 --> N52
-    N59 --> N56
-    N60 --> N55
-    N60 --> N54
-    N60 --> N51
-    N60 --> N59
-    N60 --> N56
-    N61 --> N70
-    N62 --> N63
-    N62 --> N68
-    N62 --> N65
+    N63 --> N66
     N63 --> N65
-    N66 --> N70
-    N67 --> N61
-    N67 --> N70
-    N68 --> N65
+    N63 --> N62
+    N63 --> N68
+    N63 --> N67
+    N63 --> N71
+    N64 --> N71
+    N64 --> N63
+    N68 --> N67
+    N69 --> N70
+    N69 --> N68
+    N69 --> N67
+    N69 --> N64
+    N69 --> N71
+    N69 --> N63
+    N70 --> N67
+    N71 --> N66
+    N71 --> N65
+    N71 --> N62
+    N71 --> N70
+    N71 --> N67
+    N72 --> N81
+    N73 --> N74
+    N73 --> N79
 ```
 
 ---
@@ -29260,17 +30698,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1425   |
-| Total Modules           | 31     |
-| Total Lines of Code     | 420008 |
-| Total Exports           | 8908   |
-| Total Re-exports        | 4765   |
-| Total Classes           | 673    |
-| Total Interfaces        | 1499   |
-| Total Functions         | 2395   |
-| Total Type Guards       | 57     |
-| Total Enums             | 1      |
-| Type-only Imports       | 1216   |
+| Total TypeScript Files  | 1490   |
+| Total Modules           | 33     |
+| Total Lines of Code     | 469798 |
+| Total Exports           | 9731   |
+| Total Re-exports        | 5214   |
+| Total Classes           | 746    |
+| Total Interfaces        | 1803   |
+| Total Functions         | 2617   |
+| Total Type Guards       | 70     |
+| Total Enums             | 25     |
+| Type-only Imports       | 1436   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 16     |
 

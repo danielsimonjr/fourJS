@@ -20,6 +20,10 @@ import type { BracketController } from "./language/brackets.js";
 import { FoldingController } from "./language/folding.js";
 import type { BracketTokenScopeChecker } from "./language/language-config.js";
 import type { LanguageRegistry } from "./language/language-registry.js";
+import {
+  CompletionTriggerKind,
+  SignatureHelpTriggerKind,
+} from "./language/provider-types.js";
 import type { SemanticTokensController } from "./language/semantic-tokens.js";
 import type { SnippetController } from "./language/snippets.js";
 import type { ThemeService } from "./language/themes.js";
@@ -178,6 +182,7 @@ export class CodeEditorModelSession implements EditorDisposable {
       host.models,
     );
     this.rename = new RenameController(model, host.languages, host.models);
+    this.#setWidgetReadOnly(options.readOnly);
 
     this.viewport.setHiddenAreas(this.folding.getHiddenRanges());
     this.viewport.setStickyScopes(this.folding.getStickyScopes());
@@ -280,6 +285,45 @@ export class CodeEditorModelSession implements EditorDisposable {
     );
   }
 
+  /** Activates completion and signature providers registered for a typed character. */
+  triggerProvidersOnChar(ch: string, options: ComputedEditorOptions): void {
+    const langId = this.model.getLanguageId();
+    const pos = this.cursor.getPosition();
+
+    const compProviders =
+      this.#host.languages.getCompletionItemProviders(langId);
+    for (let i = 0; i < compProviders.length; i++) {
+      if (compProviders[i].triggerCharacters?.includes(ch)) {
+        void this.suggest.trigger(pos, {
+          triggerKind: CompletionTriggerKind.TriggerCharacter,
+          triggerCharacter: ch,
+        });
+        break;
+      }
+    }
+
+    if (options.parameterHints.enabled) {
+      const sigProviders =
+        this.#host.languages.getSignatureHelpProviders(langId);
+      for (let i = 0; i < sigProviders.length; i++) {
+        const p = sigProviders[i];
+        const isTrigger = p.signatureHelpTriggerCharacters?.includes(ch);
+        const isRetrigger = p.signatureHelpRetriggerCharacters?.includes(ch);
+        if (
+          isTrigger ||
+          (isRetrigger && this.signatureHelp.getState().visible)
+        ) {
+          void this.signatureHelp.trigger(pos, {
+            triggerKind: SignatureHelpTriggerKind.TriggerCharacter,
+            triggerCharacter: ch,
+            isRetrigger: Boolean(isRetrigger && !isTrigger),
+          });
+          break;
+        }
+      }
+    }
+  }
+
   /** Updates model-scoped controllers after resolved editor options change. */
   updateOptions(next: ComputedEditorOptions): void {
     this.cursor.updateOptions({
@@ -294,8 +338,15 @@ export class CodeEditorModelSession implements EditorDisposable {
     );
     this.ime.setReadOnly(next.readOnly);
     this.find.setReadOnly(next.readOnly);
+    this.#setWidgetReadOnly(next.readOnly);
     this.find.setWordSeparators(next.wordSeparators);
     this.find.updateState({ loop: next.find.loop });
+  }
+
+  #setWidgetReadOnly(value: boolean): void {
+    this.suggest.setReadOnly(value);
+    this.codeActions.setReadOnly(value);
+    this.rename.setReadOnly(value);
   }
 
   /** Returns a token-scope classifier for comment/string bracket filtering. */

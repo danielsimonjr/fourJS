@@ -920,7 +920,7 @@ const WGSL_LANGUAGE: IMonarchLanguage = {
 };
 
 /**
- * Registry of built-in Monarch language grammars shipped with `@fourjs/ui`:
+ * The editor includes Monarch grammars for the following language IDs.
  * `"plaintext"`, `"javascript"`, `"typescript"`, `"json"`, `"html"`, `"css"`,
  * `"markdown"`, `"python"`, `"glsl"`, and `"wgsl"`.
  */

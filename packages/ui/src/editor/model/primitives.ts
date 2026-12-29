@@ -158,6 +158,60 @@ export class Position implements IPosition {
   }
 }
 
+/** Computes the post-edit end position after inserting `text` at `(startLineNumber, startColumn)`. */
+export function computeNewEndPosition(
+  startLineNumber: number,
+  startColumn: number,
+  text: string,
+): IPosition {
+  if (text.length === 0) {
+    return { lineNumber: startLineNumber, column: startColumn };
+  }
+  let lineDelta = 0;
+  let lastLineStart = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (ch === 13) {
+      if (i + 1 < text.length && text.charCodeAt(i + 1) === 10) {
+        i++;
+      }
+      lineDelta++;
+      lastLineStart = i + 1;
+    } else if (ch === 10) {
+      lineDelta++;
+      lastLineStart = i + 1;
+    }
+  }
+  if (lineDelta === 0) {
+    return {
+      lineNumber: startLineNumber,
+      column: startColumn + text.length,
+    };
+  }
+  return {
+    lineNumber: startLineNumber + lineDelta,
+    column: 1 + (text.length - lastLineStart),
+  };
+}
+
+/** Shifts a position located at or after `editEnd` to account for `newEnd`. */
+export function shiftPositionAfterEdit(
+  pos: IPosition,
+  editEnd: IPosition,
+  newEnd: IPosition,
+): Position {
+  if (pos.lineNumber > editEnd.lineNumber) {
+    return new Position(
+      pos.lineNumber + (newEnd.lineNumber - editEnd.lineNumber),
+      pos.column,
+    );
+  }
+  return new Position(
+    newEnd.lineNumber,
+    newEnd.column + (pos.column - editEnd.column),
+  );
+}
+
 /**
  * Structural representation of a 1-based range in a text document.
  */

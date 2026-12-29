@@ -556,6 +556,10 @@ export class ActionRegistry implements EditorDisposable {
       return { dispose(): void {} };
     }
 
+    // A replacement owns its own shortcuts. Retire the previous action
+    // before installing its command so the old keys cannot invoke the new one.
+    this.#actions.get(descriptor.id)?.handle.dispose();
+
     const isSupported = (): boolean =>
       this.#contextKeys.evaluateWhen(descriptor.precondition);
 

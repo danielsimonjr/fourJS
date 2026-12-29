@@ -186,6 +186,7 @@ test("mounts CodeEditor and DiffEditor in Chromium with interactive suggest, hov
   await contextMenu.locator('[data-action-id="actions.find"]').click();
   await expect(contextMenu).toBeHidden();
   await expect(findWidget).toBeVisible();
+  await expect(findInput).toBeFocused();
   await findWidget.locator('[data-four-editor-find="close"]').click();
 
   // 8. Theme switching & DiffEditor side-by-side / inline view zones
@@ -219,4 +220,67 @@ test("mounts CodeEditor and DiffEditor in Chromium with interactive suggest, hov
   );
   await expect(editorRoot).toHaveCount(0);
   await expect(diffRoot).toHaveCount(0);
+});
+
+test("keeps editor selection after an outside mouse release and routes browser input to the caret", async ({
+  page,
+}) => {
+  await loadProbe(page, "ui-editor-page.ts", '[data-four-editor="root"]');
+  const root = page.locator('#code-editor-host [data-four-editor="root"]');
+  const input = root.locator('[data-four-editor="input"]');
+  const getLine = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __fourEditorProbe: EditorProbeApi }
+      ).__fourEditorProbe.getCursorLine(),
+    );
+  const box = (await root.boundingBox())!;
+  await page.mouse.move(box.x + 140, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 10, box.y + 8);
+  await page.mouse.up();
+  const released = await getLine();
+  await page.mouse.move(box.x + 140, box.y + 70);
+  expect(await getLine()).toBe(released);
+  await expect(input).toBeFocused();
+
+  await page.evaluate(() =>
+    (
+      window as unknown as { __fourEditorProbe: EditorProbeApi }
+    ).__fourEditorProbe.setCursor(2, 3),
+  );
+  await page.keyboard.press("Shift+ArrowRight");
+  const result = await input.evaluate((el) => {
+    // Dispatch through the browser's clipboard event API without changing
+    // the machine's clipboard or requesting permission to read it.
+    const nativeCopy = el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "c",
+        code: "KeyC",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(
+      new ClipboardEvent("copy", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    el.dispatchEvent(new CompositionEvent("compositionstart"));
+    el.dispatchEvent(new CompositionEvent("compositionupdate", { data: "ri" }));
+    el.dispatchEvent(new CompositionEvent("compositionend", { data: "日" }));
+    return { nativeCopy, copied: clipboardData.getData("text/plain") };
+  });
+  expect(result).toEqual({ nativeCopy: true, copied: "r" });
+  await page.keyboard.type("x");
+  const value = await page.evaluate(() =>
+    (
+      window as unknown as { __fourEditorProbe: EditorProbeApi }
+    ).__fourEditorProbe.getValue(),
+  );
+  expect(value.split("\n")[1]).toBe("  日xeturn a + b;");
 });

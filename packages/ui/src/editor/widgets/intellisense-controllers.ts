@@ -41,7 +41,7 @@ import {
   fuzzyMatch,
   getCompletionLabelText,
   isCompletionItemRanges,
-  shiftPositionAfterEdit,
+  shiftPositionAfterTextEdit,
 } from "./widget-managers.js";
 
 // ---------------------------------------------------------------------------
@@ -170,6 +170,7 @@ export class SuggestController implements EditorDisposable {
   #activeCts: CancellationTokenSource | null = null;
   #requestSeq = 0;
   #state: SuggestWidgetState = EMPTY_SUGGEST_STATE;
+  #readOnly = false;
   #disposed = false;
 
   /**
@@ -193,6 +194,14 @@ export class SuggestController implements EditorDisposable {
     this.#snippets = snippets;
   }
 
+  /** Cancels pending edits when this editor becomes read-only. */
+  setReadOnly(value: boolean): void {
+    if (this.#disposed || this.#readOnly === value) return;
+    this.#readOnly = value;
+    if (!value) return;
+    this.cancel();
+  }
+
   /**
    * Triggers completion providers at `position`, cancelling any in-flight
    * completion request, and updates widget state with scored and sorted items.
@@ -201,7 +210,7 @@ export class SuggestController implements EditorDisposable {
     position: IPosition,
     context?: Partial<CompletionContext>,
   ): Promise<SuggestWidgetState> {
-    if (this.#disposed || this.#model.isDisposed()) {
+    if (this.#disposed || this.#readOnly || this.#model.isDisposed()) {
       return this.getState();
     }
 
@@ -428,11 +437,13 @@ export class SuggestController implements EditorDisposable {
       };
     }
 
+    const request = this.#requestSeq;
     const resolved = await this.resolveSelected();
     if (
       this.#disposed ||
       this.#model.isDisposed() ||
       !this.#state.visible ||
+      request !== this.#requestSeq ||
       resolved === null
     ) {
       return {
@@ -480,12 +491,16 @@ export class SuggestController implements EditorDisposable {
         );
         for (let i = 0; i < sortedExtra.length; i++) {
           const extra = sortedExtra[i];
-          nextStart = shiftPositionAfterEdit(
+          nextStart = shiftPositionAfterTextEdit(
             nextStart,
             extra.range,
             extra.text,
           );
-          nextEnd = shiftPositionAfterEdit(nextEnd, extra.range, extra.text);
+          nextEnd = shiftPositionAfterTextEdit(
+            nextEnd,
+            extra.range,
+            extra.text,
+          );
         }
         replaceRange = this.#model.validateRange(
           Range.fromPositions(nextStart, nextEnd),

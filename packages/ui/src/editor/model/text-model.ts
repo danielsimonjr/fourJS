@@ -99,6 +99,12 @@ export class TextModel implements ITextModel {
   #trimAutoWhitespace: boolean;
   readonly #defaultEOL: EndOfLineSequence;
   readonly #undoStack: UndoRedoStack;
+  // Adjacent deletions collapse to the same insertion point. Keep their
+  // document order without changing the caller-aligned inverse edit array.
+  readonly #inverseOrder = new WeakMap<
+    IIdentifiedSingleEditOperation,
+    number
+  >();
   readonly #decorations: DecorationStore;
   readonly #onDidChangeContent = new EventSignal<IModelContentChangedEvent>();
   readonly #onDidChangeLanguage = new EventSignal<IModelLanguageChangedEvent>();
@@ -1026,7 +1032,7 @@ export class TextModel implements ITextModel {
       const ops = isUndoing ? rec.inverseEdits : rec.forwardEdits;
       if (ops.length > 0) {
         const applied = this.#applyEditBatch(ops);
-        allChanges.push(...applied.changes);
+        for (const change of applied.changes) allChanges.push(change);
       }
       if (rec.eolChange !== undefined) {
         const targetEol = isUndoing
@@ -1069,14 +1075,20 @@ export class TextModel implements ITextModel {
     const activeEol: UndoRedoEolSequence =
       this.#buffer.getEOL() === "\r\n" ? "\r\n" : "\n";
 
-    const sorted = validateAndSortEdits(operations, activeEol, (r) =>
-      this.validateRange(r),
+    const sorted = validateAndSortEdits(
+      operations,
+      activeEol,
+      (r) => this.validateRange(r),
+      this.#inverseOrder,
     );
 
     // Snapshot pre-edit offsets and replaced text in ascending order.
     const startOffsets: number[] = new Array<number>(sorted.length);
     const rangeLengths: number[] = new Array<number>(sorted.length);
     const deletedTexts: string[] = new Array<string>(sorted.length);
+    const forwardEdits: IValidEditOperation[] = new Array<IValidEditOperation>(
+      sorted.length,
+    );
 
     for (let i = 0; i < sorted.length; i++) {
       const edit = sorted[i];
@@ -1098,6 +1110,14 @@ export class TextModel implements ITextModel {
               EndOfLinePreference.TextDefined,
             )
           : "";
+      // History can replay the normalized edits directly in document order.
+      forwardEdits[i] = {
+        range: edit.range,
+        text: edit.text,
+        ...(operations[edit.originalIndex].forceMoveMarkers && {
+          forceMoveMarkers: true,
+        }),
+      };
     }
 
     // Apply in reverse offset order so earlier offsets remain valid.
@@ -1116,19 +1136,15 @@ export class TextModel implements ITextModel {
         this.#buffer.insert(startOff, edit.text, true);
       }
       changes.push({
-        range: edit.range,
+        ...forwardEdits[i],
         rangeOffset: startOff,
         rangeLength: len,
-        text: edit.text,
       });
     }
 
     // Compute exact post-edit inverse ranges using cumulative offset deltas,
     // mapped back to the caller's original operation order.
     const inverseEdits: IValidEditOperation[] = new Array<IValidEditOperation>(
-      sorted.length,
-    );
-    const forwardEdits: IValidEditOperation[] = new Array<IValidEditOperation>(
       sorted.length,
     );
     let cumulativeDelta = 0;
@@ -1145,10 +1161,9 @@ export class TextModel implements ITextModel {
         range: Range.fromPositions(invStart, invEnd),
         text: deletedTexts[i],
       };
-      forwardEdits[edit.originalIndex] = {
-        range: edit.range,
-        text: edit.text,
-      };
+      if (sorted.length > 1 && edit.text.length === 0) {
+        this.#inverseOrder.set(inverseEdits[edit.originalIndex], i);
+      }
     }
 
     return { changes, forwardEdits, inverseEdits };

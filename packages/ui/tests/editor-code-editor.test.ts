@@ -531,6 +531,35 @@ describe("CodeEditor & createEditor", () => {
       expect(modelEvents[1].newModelUrl?.equals(model2.uri)).toBe(true);
     });
 
+    it("releases implicit models and replaces mounted text immediately on model changes", () => {
+      const services = createIsolatedServices();
+      const { host } = createFakeHost();
+      const editor = track(createEditor(host, { value: "previous" }, services));
+      const original = editor.getModel()!;
+      const text = (node: FakeDOMElement): string =>
+        (node.textContent ?? "") + node.childList.map(text).join("");
+      const root = editor.domRenderer!.getRootElement() as FakeDOMElement;
+      expect(text(root)).toContain("previous");
+
+      const external = track(services.models.createModel("replacement"));
+      editor.setModel(external);
+      expect(original.isDisposed()).toBe(true);
+      expect(services.models.getModel(original.uri)).toBeNull();
+      expect(text(root)).not.toContain("previous");
+      expect(text(root)).toContain("replacement");
+
+      editor.setModel(null);
+      expect(text(root)).not.toContain("replacement");
+      expect(external.isDisposed()).toBe(false);
+      const reused = track(
+        services.models.createModel("reopened", "plaintext", original.uri),
+      );
+      editor.setModel(reused);
+      expect(text(root)).toContain("reopened");
+      reused.dispose();
+      expect(text(root)).not.toContain("reopened");
+    });
+
     it("supports multiple editors sharing one TextModel and disposes owned vs shared models properly", () => {
       const services = createIsolatedServices();
       const shared = track(
@@ -855,6 +884,38 @@ describe("CodeEditor & createEditor", () => {
       expect(editor.handleKeyDown(keyEvent("\x07"))).toBe(false);
       expect(keyDownLog.length).toBeGreaterThan(10);
     });
+
+    it.each(["Cut", "Paste"])(
+      "cancels pending %s after model switches or read-only changes",
+      async (operation) => {
+        for (const switchModel of [false, true]) {
+          const services = createIsolatedServices();
+          const original = track(new TextModel("original"));
+          const other = track(new TextModel("other"));
+          const editor = track(
+            createEditor(null, { model: original }, services),
+          );
+          await services.clipboard.writeText("pasted");
+          editor.setSelection(new Selection(1, 2, 1, 5));
+          const action = editor.getAction(
+            `editor.action.clipboard${operation}Action`,
+          )!;
+          const pending = action.run();
+          if (switchModel) {
+            editor.setModel(other);
+            editor.setPosition(new Position(1, 4));
+          } else {
+            editor.updateOptions({ readOnly: true });
+          }
+          await pending;
+          expect(original.getValue()).toBe("original");
+          expect(other.getValue()).toBe("other");
+          expect(editor.getPosition()).toEqual(
+            new Position(1, switchModel ? 4 : 5),
+          );
+        }
+      },
+    );
 
     it("handles clipboard copy/cut/paste, multi-cursor, line operations, comments, chords & find", async () => {
       const services = createIsolatedServices();
@@ -1742,6 +1803,7 @@ describe("CodeEditor & createEditor", () => {
       let disposeCount = 0;
       editor.onDidDispose(() => {
         disposeCount += 1;
+        editor.dispose();
       });
 
       editor.dispose();

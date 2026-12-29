@@ -12,11 +12,8 @@ import type {
   KeyEventLike,
 } from "./interaction/keybindings.js";
 import type { ComputedEditorOptions } from "./interaction/options-types.js";
-import type {
-  ClipboardController,
-  IMEController,
-} from "./interaction/clipboard-ime.js";
-import { Selection, type Position, type Range } from "./model/primitives.js";
+import type { ClipboardController } from "./interaction/clipboard-ime.js";
+import type { Position, Range } from "./model/primitives.js";
 import type { ITextModel } from "./model/text-model-types.js";
 import type { EditorDisposable } from "./model/uri-events.js";
 import type { EditorDOMRenderer } from "./view/dom-renderer.js";
@@ -40,6 +37,7 @@ interface DOMKeyboardEventLike {
 }
 
 interface DOMMouseEventLike {
+  readonly defaultPrevented?: boolean;
   readonly clientX?: number;
   readonly clientY?: number;
   readonly button?: number;
@@ -75,7 +73,7 @@ interface DOMClipboardEventLike {
 export interface CodeEditorDOMBridgeHost {
   isDisposed(): boolean;
   getOptions(): ComputedEditorOptions;
-  getIME(): IMEController | null;
+  getSession(): Pick<CodeEditorModelSession, "cursor" | "ime"> | null;
   isWidgetTarget(target: unknown): boolean;
   handleKeyDown(event: KeyEventLike): boolean;
   handleKeyUp(event: KeyEventLike): void;
@@ -101,7 +99,7 @@ export interface CodeEditorDOMBridgeHost {
   handleDOMBlur(): void;
   handleDOMPaste(text: string): void;
   getSelectionTextForCopy(): string;
-  handleDOMCut(): string;
+  handleDOMCut(write: (text: string) => void): void;
   type(text: string): void;
   closeContextMenu(): void;
 }
@@ -201,33 +199,31 @@ export class CodeEditorDOMBridge implements EditorDisposable {
     listen(inputEl, "compositionstart", () => {
       if (this.#disposed || this.#host.isDisposed()) return;
       this.#composing = true;
-      const ime = this.#host.getIME();
-      if (ime) {
-        const pos = this.#host.handleMouseMove(0, 0).position;
-        if (pos) {
-          ime.startComposition(Selection.fromPositions(pos, pos));
-        }
-      }
+      const session = this.#host.getSession();
+      if (session) session.ime.startComposition(session.cursor.getSelection());
     });
 
     listen(inputEl, "compositionupdate", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
       const ev = raw as DOMCompositionEventLike;
-      this.#host.getIME()?.updateComposition(ev.data ?? "");
+      this.#host.getSession()?.ime.updateComposition(ev.data ?? "");
     });
 
     listen(inputEl, "compositionend", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
       this.#composing = false;
       const ev = raw as DOMCompositionEventLike;
-      const ime = this.#host.getIME();
+      const session = this.#host.getSession();
       const text = ev.data ?? inputEl.value ?? "";
       inputEl.value = "";
-      if (ime && ime.isComposing()) {
-        ime.endComposition(text);
-      } else if (text.length > 0) {
-        this.#host.type(text);
-      }
+      // Switching models or entering read-only mode cancels the preview.
+      // A late compositionend must never type into a different model.
+      if (!session?.ime.isComposing()) return;
+      const selection =
+        text.length > 0
+          ? session.ime.endComposition(text).selection
+          : session.ime.cancelComposition();
+      session.cursor.setSelection(selection, "ime");
     });
 
     // Focus / Blur
@@ -255,9 +251,9 @@ export class CodeEditorDOMBridge implements EditorDisposable {
     listen(inputEl, "cut", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
       const ev = raw as DOMClipboardEventLike;
-      const text = this.#host.handleDOMCut();
-      if (ev.clipboardData?.setData) {
-        ev.clipboardData.setData("text/plain", text);
+      const data = ev.clipboardData;
+      if (data?.setData) {
+        this.#host.handleDOMCut((text) => data.setData!("text/plain", text));
         ev.preventDefault?.();
       }
     });
@@ -290,12 +286,16 @@ export class CodeEditorDOMBridge implements EditorDisposable {
     listen(rootEl, "mousedown", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
       const ev = raw as DOMMouseEventLike;
-      if (this.#host.isWidgetTarget(ev.target)) {
+      // Menu actions may detach their button before this event bubbles.
+      // Respect the consumed event even when its target left the widget layer.
+      if (ev.defaultPrevented || this.#host.isWidgetTarget(ev.target)) {
         return;
       }
       this.#host.closeContextMenu();
       const { x, y } = relativeCoords(ev);
       if ((ev.button ?? 0) === 0) {
+        // Keep focus on the hidden textarea when the content itself is hit.
+        ev.preventDefault?.();
         this.#dragging = true;
       }
       this.#host.handleMouseDown(x, y, {
@@ -338,13 +338,11 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       }
     });
 
-    listen(rootEl, "mouseup", (raw) => {
+    const releaseMouse = (raw: unknown): void => {
       if (this.#disposed || this.#host.isDisposed()) return;
-      this.#dragging = false;
       const ev = raw as DOMMouseEventLike;
-      if (this.#host.isWidgetTarget(ev.target)) {
-        return;
-      }
+      if (!this.#dragging && this.#host.isWidgetTarget(ev.target)) return;
+      this.#dragging = false;
       const { x, y } = relativeCoords(ev);
       this.#host.handleMouseUp(x, y, {
         button: ev.button ?? 0,
@@ -353,7 +351,17 @@ export class CodeEditorDOMBridge implements EditorDisposable {
         shiftKey: Boolean(ev.shiftKey),
         metaKey: Boolean(ev.metaKey),
       });
-    });
+    };
+    listen(rootEl, "mouseup", releaseMouse);
+    // A selection drag can end outside the editor. Ignore events already
+    // handled by the root before they bubbled up to its owning document.
+    listen(
+      renderer.getDocument() as Parameters<typeof listen>[0],
+      "mouseup",
+      (raw) => {
+        if (this.#dragging) releaseMouse(raw);
+      },
+    );
 
     listen(contentEl, "mouseleave", () => {
       if (this.#disposed || this.#host.isDisposed()) return;
@@ -503,7 +511,11 @@ export function createEditorWidgetsCallbacks(
       onReplaceOne: () => {
         const session = host.getSession();
         if (!session) return;
-        session.find.replace(session.cursor.getPosition());
+        const next = session.find.replace();
+        if (next) {
+          session.cursor.setSelection(next.range, "find");
+          host.revealRangeInCenter(next.range);
+        }
       },
       onReplaceAll: () => {
         host.getSession()?.find.replaceAll();
@@ -524,8 +536,11 @@ export function createEditorWidgetsCallbacks(
         host.commandPalette.selectPrev();
       },
       onAcceptSelected: () => {
+        if (host.commandPalette.getState().selectedIndex < 0) return;
+        // Restore focus before dispatch so actions opening Find, Rename or
+        // another input keep their own focus when the action settles.
+        host.focus();
         void host.commandPalette.acceptSelected().then(() => {
-          host.focus();
           host.syncInteractiveDOM();
         });
       },
@@ -534,8 +549,8 @@ export function createEditorWidgetsCallbacks(
         if (index >= 0 && index < st.items.length) {
           const id = st.items[index].id;
           host.commandPalette.close();
+          host.focus();
           void Promise.resolve(host.paletteModel.execute(id)).then(() => {
-            host.focus();
             host.syncInteractiveDOM();
           });
         }
@@ -568,8 +583,8 @@ export function createEditorWidgetsCallbacks(
         host.contextMenu.selectIndex(index);
       },
       onAcceptIndex: (index) => {
+        host.focus();
         void host.contextMenu.acceptIndex(index).then(() => {
-          host.focus();
           host.syncInteractiveDOM();
         });
       },

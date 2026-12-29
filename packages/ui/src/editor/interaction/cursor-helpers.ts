@@ -11,7 +11,10 @@ import {
   SelectionDirection,
   type IPosition,
 } from "../model/primitives.js";
-import type { ITextModel } from "../model/text-model-types.js";
+import {
+  normalizePositiveInt,
+  type ITextModel,
+} from "../model/text-model-types.js";
 import type { IIdentifiedSingleEditOperation } from "../model/uri-events.js";
 
 /**
@@ -166,15 +169,6 @@ function isHighSurrogate(code: number): boolean {
 
 function isLowSurrogate(code: number): boolean {
   return code >= LOW_SURROGATE_START && code <= LOW_SURROGATE_END;
-}
-
-/** Clamps a numeric parameter to a positive integer (`>= 1`). */
-export function normalizePositiveInt(value: number, fallback: number): number {
-  if (!Number.isFinite(value)) {
-    return fallback;
-  }
-  const floored = Math.floor(value);
-  return floored >= 1 ? floored : 1;
 }
 
 /** Returns the 1-based column immediately preceding the grapheme at `column`. */

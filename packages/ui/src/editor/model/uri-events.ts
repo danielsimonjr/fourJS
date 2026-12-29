@@ -16,6 +16,12 @@ import type { IRange, Range, Selection } from "./primitives.js";
  */
 export type EditorDisposable = Disposable;
 
+/** Shared handle for subscriptions that register no listener. */
+export const NOOP_DISPOSABLE: EditorDisposable = {
+  /** No listener needs to be released. */
+  dispose(): void {},
+};
+
 /**
  * A Monaco-style typed event subscription function returning a
  * {@link Disposable}.
@@ -331,6 +337,8 @@ export interface IValidEditOperation {
   readonly range: Range;
   /** Replacement text. */
   readonly text: string;
+  /** Move tracked markers to the end of the replacement regardless of stickiness. */
+  readonly forceMoveMarkers?: boolean;
 }
 
 /**
@@ -352,6 +360,8 @@ export interface IModelContentChange {
   readonly rangeLength: number;
   /** Inserted replacement text. */
   readonly text: string;
+  /** Move tracked markers to the end of the replacement regardless of stickiness. */
+  readonly forceMoveMarkers?: boolean;
 }
 
 /**

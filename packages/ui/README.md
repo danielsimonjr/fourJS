@@ -156,7 +156,9 @@ Unit tests are colocated in `tests/` per §92.
 
 ## Code Editor and Diff Editor (Monaco-compatible API)
 
-`@fourjs/ui` includes a native TypeScript code editor and diff editor subsystem exposed through the dedicated `@fourjs/ui/editor` entry point (`fourJS/ui/editor` in the umbrella package; `@danielsimonjr/fourjs-ui/editor` when published), providing feature and API parity with Microsoft's Monaco Editor while keeping `@fourjs/ui`'s main API clean, 100% tree-shakable (`"sideEffects": false`), and free of compile-time DOM globals. Both `CodeEditor` and `DiffEditor` extend `UIWidget`, so they can be hosted either inside a fourJS scene (`Panel` + `WidgetSkin` + `AccessibilityMirror`) or mounted onto a browser DOM container via the pooled `EditorDOMRenderer`.
+Use `@fourjs/ui/editor` or `fourJS/ui/editor` in the workspace. The published entry points are `@danielsimonjr/fourjs-ui/editor` and `@danielsimonjr/fourjs/ui/editor`. Both provide the same editor classes and factories. Applications that import only the main UI entry point leave out the editor.
+
+Pass an HTML element to mount an editor in the browser, or `null` for a headless editor. Both editors extend `UIWidget`. The [compatibility matrix](../../docs/ui/MONACO_PARITY.md) lists the supported Monaco APIs. When you replace an editor-created model or dispose its editor, the editor releases the model. You own any models you supply explicitly and can share them across views.
 
 ```ts
 import {
@@ -232,15 +234,16 @@ setModelMarkers(model, "typecheck", [
 
 // Side-by-side or inline DiffEditor
 const diff = createDiffEditor(null, { renderSideBySide: true });
-diff.setModel({
-  original: createModel("const a = 1;\n", "typescript"),
-  modified: createModel("const a = 2;\n", "typescript"),
-});
+const original = createModel("const a = 1;\n", "typescript");
+const modified = createModel("const a = 2;\n", "typescript");
+diff.setModel({ original, modified });
 diff.goToDiff("next");
 
 contentSub.dispose();
 completionSub.dispose();
 diff.dispose();
+original.dispose();
+modified.dispose();
 codeEditor.dispose();
 ```
 

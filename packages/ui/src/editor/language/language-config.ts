@@ -361,8 +361,7 @@ const CODE_WORD_PATTERN =
   /(-?\d*\.\d\w*)|([^`~!@#$%^&*()\-=+[{\]}\\|;:'",.<>/?\s]+)/;
 
 /**
- * Built-in language configurations for common languages supported by
- * `@fourjs/ui` code editors.
+ * Built-in bracket, comment and indentation rules for the code editor.
  */
 export const BUILTIN_LANGUAGE_CONFIGURATIONS: Readonly<
   Record<string, LanguageConfiguration>

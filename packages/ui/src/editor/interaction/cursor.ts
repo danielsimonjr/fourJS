@@ -18,7 +18,10 @@ import {
   type IRange,
   type ISelection,
 } from "../model/primitives.js";
-import type { ITextModel } from "../model/text-model-types.js";
+import {
+  normalizePositiveInt,
+  type ITextModel,
+} from "../model/text-model-types.js";
 import {
   EventSignal,
   type EditorDisposable,
@@ -68,7 +71,6 @@ import {
   computeMoveWord,
   getWordRangeAtPosition,
   normalizeCursorEntries,
-  normalizePositiveInt,
   selectionsPositionsEqual,
   type CursorControllerOptions,
   type CursorEntry,

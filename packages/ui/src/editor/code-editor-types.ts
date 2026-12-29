@@ -418,11 +418,6 @@ export interface IStandaloneCodeEditor extends EditorDisposable {
   readonly onDidDispose: IEvent<void>;
 }
 
-/** Shared no-op disposable returned after editor disposal. */
-export const NOOP_DISPOSABLE: EditorDisposable = {
-  dispose(): void {},
-};
-
 /** Returns an empty decorations collection used when an editor is detached. */
 export function createEmptyDecorationsCollection(): IEditorDecorationsCollection {
   return {

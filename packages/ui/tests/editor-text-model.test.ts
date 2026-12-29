@@ -776,6 +776,33 @@ describe("TextModel", () => {
       model.dispose();
     });
 
+    it("restores adjacent deletions in document order while keeping inverse edits caller-aligned", () => {
+      const initial = "ab\r\ncd";
+      const model = new TextModel(initial);
+      const edits = [
+        { range: new Range(2, 1, 2, 2), text: null },
+        { range: new Range(1, 2, 1, 3), text: null },
+        { range: new Range(1, 3, 2, 1), text: null },
+      ];
+      const inverse = model.applyEdits(edits);
+      expect(model.getValue()).toBe("ad");
+      expect(inverse.map((op) => op.text)).toEqual(["c", "b", "\r\n"]);
+      model.applyEdits(inverse);
+      expect(model.getValue()).toBe(initial);
+
+      model.pushEditOperations(null, edits, (ops) => {
+        expect(ops.map((op) => op.text)).toEqual(["c", "b", "\r\n"]);
+        return null;
+      });
+      model.undo();
+      expect(model.getValue()).toBe(initial);
+      model.redo();
+      expect(model.getValue()).toBe("ad");
+      model.undo();
+      expect(model.getValue()).toBe(initial);
+      model.dispose();
+    });
+
     it("permits touching ranges and multiple empty insertions at the same position", () => {
       const model = new TextModel("abcd");
       // Adjacent touching ranges [1,1->1,3] and [1,3->1,5]
@@ -1165,6 +1192,20 @@ describe("TextModel", () => {
       model.dispose();
     });
 
+    it("counts distinct matches before limiting overlapping search scopes", () => {
+      const model = new TextModel("cat cat");
+      const search = (scopes: Range[]) =>
+        model.findMatches("cat", scopes, false, true, null, true, 2);
+      const first = new Range(1, 1, 1, 4);
+      const both = search([first, model.getFullModelRange()]);
+      expect(both.map((m) => m.range.startColumn)).toEqual([1, 5]);
+      // A match must fit within one scope, even if their union contains it.
+      expect(search([new Range(1, 1, 1, 3), new Range(1, 2, 1, 4)])).toEqual(
+        [],
+      );
+      model.dispose();
+    });
+
     it("supports findNextMatch and findPreviousMatch with wrap-around", () => {
       const model = new TextModel("cat dog cat bird cat");
 
@@ -1294,6 +1335,46 @@ describe("TextModel", () => {
   });
 
   describe("decorations integration", () => {
+    it("forces markers forward for an insertion and its redo, independent of stickiness", () => {
+      const model = new TextModel("abcd");
+      const [left, caret, right] = model.deltaDecorations(
+        [],
+        [
+          {
+            range: new Range(1, 1, 1, 3),
+            options: {
+              stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+            },
+          },
+          { range: new Range(1, 3, 1, 3), options: {} },
+          { range: new Range(1, 3, 1, 5), options: {} },
+        ],
+      );
+      const ranges = () =>
+        [left, caret, right].map((id) =>
+          model.getDecorationRange(id)?.toString(),
+        );
+      const before = ranges();
+      model.pushEditOperations(null, [
+        { range: new Range(1, 3, 1, 3), text: "\n_", forceMoveMarkers: true },
+      ]);
+      const after = ["[1,1 -> 2,2]", "[2,2 -> 2,2]", "[2,2 -> 2,4]"];
+      expect(ranges()).toEqual(after);
+      model.undo();
+      expect(ranges()).toEqual(before);
+      model.redo();
+      expect(ranges()).toEqual(after);
+      model.applyEdits([
+        { range: new Range(2, 1, 2, 3), text: "xyz", forceMoveMarkers: true },
+      ]);
+      expect(ranges()).toEqual([
+        "[1,1 -> 2,4]",
+        "[2,4 -> 2,4]",
+        "[2,4 -> 2,5]",
+      ]);
+      model.dispose();
+    });
+
     it("tracks decorations across edits, undo/redo, owner filtering, and collections", () => {
       const model = new TextModel("line1\nline2\nline3");
       const decEvents: IModelDecorationsChangedEvent[] = [];

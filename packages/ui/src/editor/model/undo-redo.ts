@@ -409,7 +409,7 @@ export class UndoRedoStack {
     let eolToApply: UndoRedoEolSequence | undefined;
     for (let i = element.edits.length - 1; i >= 0; i--) {
       const rec = element.edits[i];
-      editsToApply.push(...rec.inverseEdits);
+      for (const edit of rec.inverseEdits) editsToApply.push(edit);
       if (rec.eolChange !== undefined) {
         eolToApply = rec.eolChange.before;
       }
@@ -451,7 +451,7 @@ export class UndoRedoStack {
     const editsToApply: IValidEditOperation[] = [];
     let eolToApply: UndoRedoEolSequence | undefined;
     for (const rec of element.edits) {
-      editsToApply.push(...rec.forwardEdits);
+      for (const edit of rec.forwardEdits) editsToApply.push(edit);
       if (rec.eolChange !== undefined) {
         eolToApply = rec.eolChange.after;
       }

@@ -10,7 +10,6 @@ import {
   editor,
   languages,
   setModelMarkers,
-  type EditorDOMHost,
 } from "@fourjs/ui/editor";
 
 const host = document.createElement("div");
@@ -126,7 +125,7 @@ const defSub = languages.registerDefinitionProvider("typescript", {
   },
 });
 
-const codeEditor = createEditor(host as unknown as EditorDOMHost, {
+const codeEditor = createEditor(host, {
   model: mainModel,
   theme: "vs-dark",
   lineNumbers: "on",
@@ -160,7 +159,7 @@ codeEditor.renderSnapshot();
 
 const origModel = createModel("alpha\nbeta\ngamma\n", "plaintext");
 const modModel = createModel("alpha\nBETA\ngamma\ndelta\n", "plaintext");
-const diffEditor = createDiffEditor(diffHost as unknown as EditorDOMHost, {
+const diffEditor = createDiffEditor(diffHost, {
   renderSideBySide: true,
   theme: "vs-dark",
 });
