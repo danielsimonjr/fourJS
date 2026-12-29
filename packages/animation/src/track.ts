@@ -88,6 +88,11 @@
 
 import { FourError } from "@fourjs/core";
 import type { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
+import {
+  beginOwnedTransformWrite,
+  endOwnedTransformWrite,
+  type Transform,
+} from "@fourjs/scene";
 
 import {
   numberAdapter,
@@ -115,6 +120,797 @@ const NO_SCRATCH = new Float64Array(0);
 
 /** Shared empty tangent array for tracks that are not Hermite. */
 const NO_TANGENTS: readonly never[] = [];
+
+/** Matches `Quaternion.slerpQuaternions` nlerp cutoff (`packages/math/src/quaternion.ts`). */
+const SLERP_LINEAR_THRESHOLD = 0.9995;
+
+/**
+ * Package-internal packed sampling state for `AnimationTrack` instances with
+ * built-in `vector3` or `quaternion` adapters (non-Hermite). Enables direct
+ * field writes into `Transform` members with coalesced `markDirty()` and
+ * shared time-grid span caching without altering the public `AnimationTrack`
+ * interface.
+ */
+export interface RawTrackState {
+  readonly times: Float64Array;
+  readonly packed: Float64Array;
+  readonly quatSpans: Float64Array;
+  readonly cubicTangents: Float64Array;
+  /** 0 = step, 1 = linear, 2 = cubic. */
+  readonly mode: number;
+  /** 1 = vector3, 2 = quaternion. */
+  readonly fastAdapter: number;
+  readonly startTime: number;
+  readonly endTime: number;
+  readonly lastIndex: number;
+  readonly uniformInvStep: number;
+  lastSpan: number;
+}
+
+/** Reusable span lookup output for {@link resolveRawSpan}. */
+export interface SpanCursor {
+  /** `-1` = clamped to first key, `1` = clamped to last key, `0` = interior span. */
+  clamped: number;
+  index: number;
+  spanSeconds: number;
+  u: number;
+}
+
+const rawTrackStates = new WeakMap<AnimationTrackLike, RawTrackState>();
+
+/** @internal Returns packed raw sampling state for eligible `AnimationTrack` instances. */
+export function getRawTrackState(
+  track: AnimationTrackLike,
+): RawTrackState | undefined {
+  return rawTrackStates.get(track);
+}
+
+/** @internal Exact element-wise equality of two keyframe time arrays. */
+export function trackTimesEqual(a: Float64Array, b: Float64Array): boolean {
+  const len = a.length;
+  if (len !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < len; i += 1) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** @internal Resolves the span and local parameter `u` into `cursor`. */
+export function resolveRawSpan(
+  raw: RawTrackState,
+  timeSeconds: number,
+  cursor: SpanCursor,
+): void {
+  const lastIndex = raw.lastIndex;
+  const startTime = raw.startTime;
+  if (lastIndex === 0 || timeSeconds <= startTime) {
+    cursor.clamped = -1;
+    return;
+  }
+  if (timeSeconds >= raw.endTime) {
+    cursor.clamped = 1;
+    return;
+  }
+  cursor.clamped = 0;
+  const times = raw.times;
+  let index: number;
+  if (lastIndex === 1) {
+    index = 0;
+  } else if (raw.uniformInvStep > 0) {
+    index = ((timeSeconds - startTime) * raw.uniformInvStep) | 0;
+    if (index >= lastIndex) {
+      index = lastIndex - 1;
+    }
+    if (times[index] > timeSeconds) {
+      index -= 1;
+    } else if (times[index + 1] <= timeSeconds) {
+      index += 1;
+    }
+  } else {
+    index = raw.lastSpan;
+    if (times[index] <= timeSeconds) {
+      if (timeSeconds >= times[index + 1]) {
+        if (index + 2 <= lastIndex && timeSeconds < times[index + 2]) {
+          index += 1;
+          raw.lastSpan = index;
+        } else {
+          let low = index + 1;
+          let high = lastIndex - 1;
+          while (low < high) {
+            const middle = (low + high + 1) >>> 1;
+            if (times[middle] <= timeSeconds) low = middle;
+            else high = middle - 1;
+          }
+          index = low;
+          raw.lastSpan = index;
+        }
+      }
+    } else {
+      let low = 0;
+      let high = index - 1;
+      while (low < high) {
+        const middle = (low + high + 1) >>> 1;
+        if (times[middle] <= timeSeconds) low = middle;
+        else high = middle - 1;
+      }
+      index = low;
+      raw.lastSpan = index;
+    }
+  }
+  const spanStart = times[index];
+  const spanSeconds = times[index + 1] - spanStart;
+  cursor.index = index;
+  cursor.spanSeconds = spanSeconds;
+  cursor.u = (timeSeconds - spanStart) / spanSeconds;
+}
+
+/**
+ * @internal Evaluates `raw` at `cursor` and writes directly to `Vector3` or
+ * `Quaternion` fields without invoking `onChanged` (caller coalesces
+ * `Transform.markDirty()`).
+ */
+export function applyRawSample(
+  raw: RawTrackState,
+  cursor: SpanCursor,
+  out: unknown,
+): void {
+  const fast = raw.fastAdapter;
+  const clamped = cursor.clamped;
+  if (clamped !== 0) {
+    const keyIndex = clamped < 0 ? 0 : raw.lastIndex;
+    const packed = raw.packed;
+    if (fast === 1) {
+      const o = keyIndex * 3;
+      const v = out as Vector3;
+      v.x = packed[o];
+      v.y = packed[o + 1];
+      v.z = packed[o + 2];
+    } else {
+      const o = keyIndex * 4;
+      const q = out as Quaternion;
+      q.x = packed[o];
+      q.y = packed[o + 1];
+      q.z = packed[o + 2];
+      q.w = packed[o + 3];
+    }
+    return;
+  }
+
+  const index = cursor.index;
+  const mode = raw.mode;
+  if (mode === 1) {
+    const u = cursor.u;
+    if (fast === 1) {
+      const packed = raw.packed;
+      const o = index * 3;
+      const ax = packed[o];
+      const ay = packed[o + 1];
+      const az = packed[o + 2];
+      const v = out as Vector3;
+      v.x = ax + (packed[o + 3] - ax) * u;
+      v.y = ay + (packed[o + 4] - ay) * u;
+      v.z = az + (packed[o + 5] - az) * u;
+      return;
+    }
+    const spans = raw.quatSpans;
+    const o = index * 10;
+    const halfTheta = spans[o + 8];
+    let scaleFrom: number;
+    let scaleTo: number;
+    if (halfTheta === 0) {
+      scaleFrom = 1 - u;
+      scaleTo = u;
+    } else {
+      const invSin = spans[o + 9];
+      scaleFrom = Math.sin((1 - u) * halfTheta) * invSin;
+      scaleTo = Math.sin(u * halfTheta) * invSin;
+    }
+    const x = spans[o] * scaleFrom + spans[o + 4] * scaleTo;
+    const y = spans[o + 1] * scaleFrom + spans[o + 5] * scaleTo;
+    const z = spans[o + 2] * scaleFrom + spans[o + 6] * scaleTo;
+    const w = spans[o + 3] * scaleFrom + spans[o + 7] * scaleTo;
+    const lenSq = x * x + y * y + z * z + w * w;
+    const q = out as Quaternion;
+    if (lenSq > 0) {
+      const invLen = 1 / Math.sqrt(lenSq);
+      q.x = x * invLen;
+      q.y = y * invLen;
+      q.z = z * invLen;
+      q.w = w * invLen;
+    } else {
+      q.x = 0;
+      q.y = 0;
+      q.z = 0;
+      q.w = 1;
+    }
+    return;
+  }
+
+  if (mode === 0) {
+    const packed = raw.packed;
+    if (fast === 1) {
+      const o = index * 3;
+      const v = out as Vector3;
+      v.x = packed[o];
+      v.y = packed[o + 1];
+      v.z = packed[o + 2];
+    } else {
+      const o = index * 4;
+      const q = out as Quaternion;
+      q.x = packed[o];
+      q.y = packed[o + 1];
+      q.z = packed[o + 2];
+      q.w = packed[o + 3];
+    }
+    return;
+  }
+
+  // mode === 2 (cubic Vector3; quaternion cubic is rejected at construction).
+  const u = cursor.u;
+  const spanSeconds = cursor.spanSeconds;
+  const uu = u * u;
+  const uuu = uu * u;
+  const h00 = 2 * uuu - 3 * uu + 1;
+  const h10 = uuu - 2 * uu + u;
+  const h01 = -2 * uuu + 3 * uu;
+  const h11 = uuu - uu;
+  const packed = raw.packed;
+  const tangents = raw.cubicTangents;
+  const o = index * 3;
+  const t0 = index * 6;
+  const t1 = t0 + 3;
+  const v = out as Vector3;
+  v.x =
+    h00 * packed[o] +
+    h10 * tangents[t0] * spanSeconds +
+    h01 * packed[o + 3] +
+    h11 * tangents[t1] * spanSeconds;
+  v.y =
+    h00 * packed[o + 1] +
+    h10 * tangents[t0 + 1] * spanSeconds +
+    h01 * packed[o + 4] +
+    h11 * tangents[t1 + 1] * spanSeconds;
+  v.z =
+    h00 * packed[o + 2] +
+    h10 * tangents[t0 + 2] * spanSeconds +
+    h01 * packed[o + 5] +
+    h11 * tangents[t1 + 2] * spanSeconds;
+}
+
+/** Single-transform fast plan (common prop/node clip case: 1–4 TRS fields). */
+export interface SingleTransformFastPlan {
+  readonly single: true;
+  readonly grid: RawTrackState;
+  readonly transform: Transform;
+  readonly hook: () => void;
+  readonly pos: RawTrackState | undefined;
+  readonly rot: RawTrackState | undefined;
+  readonly scale: RawTrackState | undefined;
+  readonly pivot: RawTrackState | undefined;
+  readonly posPacked: Float64Array | undefined;
+  readonly rotSpans: Float64Array | undefined;
+  readonly scalePacked: Float64Array | undefined;
+  readonly pivotPacked: Float64Array | undefined;
+  readonly allLinear: boolean;
+  revoked: boolean;
+}
+
+/** Multi-transform fast plan (skeletal rigs: N bones × up to 4 TRS fields). */
+export interface MultiTransformFastPlan {
+  readonly single: false;
+  readonly grid: RawTrackState;
+  readonly transforms: readonly Transform[];
+  readonly hooks: readonly (() => void)[];
+  readonly posRaws: readonly (RawTrackState | undefined)[];
+  readonly rotRaws: readonly (RawTrackState | undefined)[];
+  readonly scaleRaws: readonly (RawTrackState | undefined)[];
+  readonly pivotRaws: readonly (RawTrackState | undefined)[];
+  readonly posPacked: readonly (Float64Array | undefined)[];
+  readonly rotSpans: readonly (Float64Array | undefined)[];
+  readonly scalePacked: readonly (Float64Array | undefined)[];
+  readonly pivotPacked: readonly (Float64Array | undefined)[];
+  readonly allLinear: boolean;
+  revoked: boolean;
+}
+
+/** Compiled fast pose plan over one shared time grid. */
+export type TransformFastPlan =
+  | SingleTransformFastPlan
+  | MultiTransformFastPlan;
+
+/** Structural claim shape for fast-plan revocation wiring. */
+export interface RevocableClaim {
+  onRevoke?: () => void;
+}
+
+/** One channel candidate handed to {@link buildTransformFastPlan}. */
+export interface FastPlanSlot {
+  readonly transform: Transform | undefined;
+  readonly hook: (() => void) | undefined;
+  readonly key: string;
+  readonly raw: RawTrackState | undefined;
+  readonly claim: RevocableClaim;
+}
+
+/**
+ * Compiles a flat, cache-compact TRS fast plan when every slot is a raw
+ * `Transform` field (`position`/`rotation`/`scale`/`pivot`) sharing one
+ * identical keyframe time grid, with no duplicate `(transform, key)` pairs.
+ * Returns `undefined` when any slot requires the general path.
+ */
+export function buildTransformFastPlan(
+  slots: readonly FastPlanSlot[],
+  onRevokeOverride?: () => void,
+): TransformFastPlan | undefined {
+  const len = slots.length;
+  if (len === 0) {
+    return undefined;
+  }
+  const first = slots[0];
+  if (
+    first.transform === undefined ||
+    first.hook === undefined ||
+    first.raw === undefined
+  ) {
+    return undefined;
+  }
+  const grid = first.raw;
+  const transforms: Transform[] = [];
+  const hooks: (() => void)[] = [];
+  const posRaws: (RawTrackState | undefined)[] = [];
+  const rotRaws: (RawTrackState | undefined)[] = [];
+  const scaleRaws: (RawTrackState | undefined)[] = [];
+  const pivotRaws: (RawTrackState | undefined)[] = [];
+  const indexByTransform = new Map<Transform, number>();
+  let allLinear = true;
+
+  for (let i = 0; i < len; i += 1) {
+    const slot = slots[i];
+    const tf = slot.transform;
+    const hook = slot.hook;
+    const raw = slot.raw;
+    if (tf === undefined || hook === undefined || raw === undefined) {
+      return undefined;
+    }
+    if (i > 0 && !trackTimesEqual(grid.times, raw.times)) {
+      return undefined;
+    }
+    if (raw.mode !== 1) {
+      allLinear = false;
+    }
+    let tfIdx = indexByTransform.get(tf);
+    if (tfIdx === undefined) {
+      tfIdx = transforms.length;
+      indexByTransform.set(tf, tfIdx);
+      transforms.push(tf);
+      hooks.push(hook);
+      posRaws.push(undefined);
+      rotRaws.push(undefined);
+      scaleRaws.push(undefined);
+      pivotRaws.push(undefined);
+    }
+    switch (slot.key) {
+      case "position":
+        if (posRaws[tfIdx] !== undefined) return undefined;
+        posRaws[tfIdx] = raw;
+        break;
+      case "rotation":
+        if (rotRaws[tfIdx] !== undefined) return undefined;
+        rotRaws[tfIdx] = raw;
+        break;
+      case "scale":
+        if (scaleRaws[tfIdx] !== undefined) return undefined;
+        scaleRaws[tfIdx] = raw;
+        break;
+      case "pivot":
+        if (pivotRaws[tfIdx] !== undefined) return undefined;
+        pivotRaws[tfIdx] = raw;
+        break;
+      default:
+        return undefined;
+    }
+  }
+
+  let plan: TransformFastPlan;
+  if (transforms.length === 1) {
+    const pos = posRaws[0];
+    const rot = rotRaws[0];
+    const scale = scaleRaws[0];
+    const pivot = pivotRaws[0];
+    plan = {
+      single: true,
+      grid,
+      transform: transforms[0],
+      hook: hooks[0],
+      pos,
+      rot,
+      scale,
+      pivot,
+      posPacked: pos?.packed,
+      rotSpans: rot?.quatSpans,
+      scalePacked: scale?.packed,
+      pivotPacked: pivot?.packed,
+      allLinear,
+      revoked: false,
+    };
+  } else {
+    const count = transforms.length;
+    const posPacked = new Array<Float64Array | undefined>(count);
+    const rotSpans = new Array<Float64Array | undefined>(count);
+    const scalePacked = new Array<Float64Array | undefined>(count);
+    const pivotPacked = new Array<Float64Array | undefined>(count);
+    for (let i = 0; i < count; i += 1) {
+      posPacked[i] = posRaws[i]?.packed;
+      rotSpans[i] = rotRaws[i]?.quatSpans;
+      scalePacked[i] = scaleRaws[i]?.packed;
+      pivotPacked[i] = pivotRaws[i]?.packed;
+    }
+    plan = {
+      single: false,
+      grid,
+      transforms,
+      hooks,
+      posRaws,
+      rotRaws,
+      scaleRaws,
+      pivotRaws,
+      posPacked,
+      rotSpans,
+      scalePacked,
+      pivotPacked,
+      allLinear,
+      revoked: false,
+    };
+  }
+  const onRevoke =
+    onRevokeOverride ??
+    ((): void => {
+      plan.revoked = true;
+    });
+  for (let i = 0; i < len; i += 1) {
+    slots[i].claim.onRevoke = onRevoke;
+  }
+  return plan;
+}
+
+const planCursor: SpanCursor = { clamped: 0, index: 0, spanSeconds: 0, u: 0 };
+
+/**
+ * Evaluates a {@link SingleTransformFastPlan} at `local` seconds directly into
+ * target `Transform` members with coalesced `markDirty()`.
+ */
+export function executeSingleTransformFastPlan(
+  plan: SingleTransformFastPlan,
+  local: number,
+): boolean {
+  const tf = plan.transform;
+  const hook = plan.hook;
+  const posPacked = plan.posPacked;
+  const rotSpans = plan.rotSpans;
+  const scalePacked = plan.scalePacked;
+  const pivotPacked = plan.pivotPacked;
+
+  if (
+    (posPacked !== undefined && tf.position.onChanged !== hook) ||
+    (rotSpans !== undefined && tf.rotation.onChanged !== hook) ||
+    (scalePacked !== undefined && tf.scale.onChanged !== hook) ||
+    (pivotPacked !== undefined && tf.pivot.onChanged !== hook)
+  ) {
+    return false;
+  }
+
+  const grid = plan.grid;
+  const lastIndex = grid.lastIndex;
+  const startTime = grid.startTime;
+  let clamped = 0;
+  let index = 0;
+  let spanSeconds = 0;
+  let u = 0;
+
+  if (lastIndex === 0 || local <= startTime) {
+    clamped = -1;
+  } else if (local >= grid.endTime) {
+    clamped = 1;
+  } else {
+    const times = grid.times;
+    if (lastIndex === 1) {
+      index = 0;
+      const spanStart = times[0];
+      spanSeconds = times[1] - spanStart;
+      u = (local - spanStart) / spanSeconds;
+    } else if (grid.uniformInvStep > 0) {
+      index = ((local - startTime) * grid.uniformInvStep) | 0;
+      if (index >= lastIndex) {
+        index = lastIndex - 1;
+      }
+      if (times[index] > local) {
+        index -= 1;
+      } else if (times[index + 1] <= local) {
+        index += 1;
+      }
+      const spanStart = times[index];
+      spanSeconds = times[index + 1] - spanStart;
+      u = (local - spanStart) / spanSeconds;
+    } else {
+      resolveRawSpan(grid, local, planCursor);
+      clamped = planCursor.clamped;
+      index = planCursor.index;
+      spanSeconds = planCursor.spanSeconds;
+      u = planCursor.u;
+    }
+  }
+
+  if (plan.allLinear && clamped === 0) {
+    const vOff = index * 3;
+    if (posPacked !== undefined) {
+      const ax = posPacked[vOff];
+      const ay = posPacked[vOff + 1];
+      const az = posPacked[vOff + 2];
+      const v = tf.position;
+      v.x = ax + (posPacked[vOff + 3] - ax) * u;
+      v.y = ay + (posPacked[vOff + 4] - ay) * u;
+      v.z = az + (posPacked[vOff + 5] - az) * u;
+    }
+    if (rotSpans !== undefined) {
+      const qOff = index * 10;
+      const oneMinusU = 1 - u;
+      const halfTheta = rotSpans[qOff + 8];
+      let scaleFrom: number;
+      let scaleTo: number;
+      if (halfTheta === 0) {
+        scaleFrom = oneMinusU;
+        scaleTo = u;
+      } else {
+        const invSin = rotSpans[qOff + 9];
+        scaleFrom = Math.sin(oneMinusU * halfTheta) * invSin;
+        scaleTo = Math.sin(u * halfTheta) * invSin;
+      }
+      const x = rotSpans[qOff] * scaleFrom + rotSpans[qOff + 4] * scaleTo;
+      const y = rotSpans[qOff + 1] * scaleFrom + rotSpans[qOff + 5] * scaleTo;
+      const z = rotSpans[qOff + 2] * scaleFrom + rotSpans[qOff + 6] * scaleTo;
+      const w = rotSpans[qOff + 3] * scaleFrom + rotSpans[qOff + 7] * scaleTo;
+      const lenSq = x * x + y * y + z * z + w * w;
+      const q = tf.rotation;
+      if (lenSq > 0) {
+        const invLen = 1 / Math.sqrt(lenSq);
+        q.x = x * invLen;
+        q.y = y * invLen;
+        q.z = z * invLen;
+        q.w = w * invLen;
+      } else {
+        q.x = 0;
+        q.y = 0;
+        q.z = 0;
+        q.w = 1;
+      }
+    }
+    if (scalePacked !== undefined) {
+      const ax = scalePacked[vOff];
+      const ay = scalePacked[vOff + 1];
+      const az = scalePacked[vOff + 2];
+      const v = tf.scale;
+      v.x = ax + (scalePacked[vOff + 3] - ax) * u;
+      v.y = ay + (scalePacked[vOff + 4] - ay) * u;
+      v.z = az + (scalePacked[vOff + 5] - az) * u;
+    }
+    if (pivotPacked !== undefined) {
+      const ax = pivotPacked[vOff];
+      const ay = pivotPacked[vOff + 1];
+      const az = pivotPacked[vOff + 2];
+      const v = tf.pivot;
+      v.x = ax + (pivotPacked[vOff + 3] - ax) * u;
+      v.y = ay + (pivotPacked[vOff + 4] - ay) * u;
+      v.z = az + (pivotPacked[vOff + 5] - az) * u;
+    }
+  } else {
+    planCursor.clamped = clamped;
+    planCursor.index = index;
+    planCursor.spanSeconds = spanSeconds;
+    planCursor.u = u;
+    if (plan.pos !== undefined) applyRawSample(plan.pos, planCursor, tf.position);
+    if (plan.rot !== undefined) applyRawSample(plan.rot, planCursor, tf.rotation);
+    if (plan.scale !== undefined) applyRawSample(plan.scale, planCursor, tf.scale);
+    if (plan.pivot !== undefined) applyRawSample(plan.pivot, planCursor, tf.pivot);
+  }
+
+  beginOwnedTransformWrite();
+  tf.markDirty();
+  endOwnedTransformWrite();
+  return true;
+}
+
+/**
+ * Evaluates a {@link MultiTransformFastPlan} at `local` seconds directly into
+ * target `Transform` members with coalesced `markDirty()`.
+ */
+export function executeMultiTransformFastPlan(
+  plan: MultiTransformFastPlan,
+  local: number,
+): boolean {
+  const grid = plan.grid;
+  const lastIndex = grid.lastIndex;
+  const startTime = grid.startTime;
+  let clamped = 0;
+  let index = 0;
+  let spanSeconds = 0;
+  let u = 0;
+
+  if (lastIndex === 0 || local <= startTime) {
+    clamped = -1;
+  } else if (local >= grid.endTime) {
+    clamped = 1;
+  } else {
+    const times = grid.times;
+    if (lastIndex === 1) {
+      index = 0;
+      const spanStart = times[0];
+      spanSeconds = times[1] - spanStart;
+      u = (local - spanStart) / spanSeconds;
+    } else if (grid.uniformInvStep > 0) {
+      index = ((local - startTime) * grid.uniformInvStep) | 0;
+      if (index >= lastIndex) {
+        index = lastIndex - 1;
+      }
+      if (times[index] > local) {
+        index -= 1;
+      } else if (times[index + 1] <= local) {
+        index += 1;
+      }
+      const spanStart = times[index];
+      spanSeconds = times[index + 1] - spanStart;
+      u = (local - spanStart) / spanSeconds;
+    } else {
+      resolveRawSpan(grid, local, planCursor);
+      clamped = planCursor.clamped;
+      index = planCursor.index;
+      spanSeconds = planCursor.spanSeconds;
+      u = planCursor.u;
+    }
+  }
+
+  const transforms = plan.transforms;
+  const hooks = plan.hooks;
+  const count = transforms.length;
+
+  beginOwnedTransformWrite();
+  if (plan.allLinear && clamped === 0) {
+    const posPackedArr = plan.posPacked;
+    const rotSpansArr = plan.rotSpans;
+    const scalePackedArr = plan.scalePacked;
+    const pivotPackedArr = plan.pivotPacked;
+    const vOff = index * 3;
+    const qOff = index * 10;
+    const oneMinusU = 1 - u;
+
+    for (let i = 0; i < count; i += 1) {
+      const tf = transforms[i];
+      const hook = hooks[i];
+      const posPacked = posPackedArr[i];
+      const rotSpans = rotSpansArr[i];
+      const scalePacked = scalePackedArr[i];
+      const pivotPacked = pivotPackedArr[i];
+
+      if (
+        (posPacked !== undefined && tf.position.onChanged !== hook) ||
+        (rotSpans !== undefined && tf.rotation.onChanged !== hook) ||
+        (scalePacked !== undefined && tf.scale.onChanged !== hook) ||
+        (pivotPacked !== undefined && tf.pivot.onChanged !== hook)
+      ) {
+        endOwnedTransformWrite();
+        return false;
+      }
+
+      if (posPacked !== undefined) {
+        const ax = posPacked[vOff];
+        const ay = posPacked[vOff + 1];
+        const az = posPacked[vOff + 2];
+        const v = tf.position;
+        v.x = ax + (posPacked[vOff + 3] - ax) * u;
+        v.y = ay + (posPacked[vOff + 4] - ay) * u;
+        v.z = az + (posPacked[vOff + 5] - az) * u;
+      }
+      if (rotSpans !== undefined) {
+        const halfTheta = rotSpans[qOff + 8];
+        let scaleFrom: number;
+        let scaleTo: number;
+        if (halfTheta === 0) {
+          scaleFrom = oneMinusU;
+          scaleTo = u;
+        } else {
+          const invSin = rotSpans[qOff + 9];
+          scaleFrom = Math.sin(oneMinusU * halfTheta) * invSin;
+          scaleTo = Math.sin(u * halfTheta) * invSin;
+        }
+        const x = rotSpans[qOff] * scaleFrom + rotSpans[qOff + 4] * scaleTo;
+        const y = rotSpans[qOff + 1] * scaleFrom + rotSpans[qOff + 5] * scaleTo;
+        const z = rotSpans[qOff + 2] * scaleFrom + rotSpans[qOff + 6] * scaleTo;
+        const w = rotSpans[qOff + 3] * scaleFrom + rotSpans[qOff + 7] * scaleTo;
+        const lenSq = x * x + y * y + z * z + w * w;
+        const q = tf.rotation;
+        if (lenSq > 0) {
+          const invLen = 1 / Math.sqrt(lenSq);
+          q.x = x * invLen;
+          q.y = y * invLen;
+          q.z = z * invLen;
+          q.w = w * invLen;
+        } else {
+          q.x = 0;
+          q.y = 0;
+          q.z = 0;
+          q.w = 1;
+        }
+      }
+      if (scalePacked !== undefined) {
+        const ax = scalePacked[vOff];
+        const ay = scalePacked[vOff + 1];
+        const az = scalePacked[vOff + 2];
+        const v = tf.scale;
+        v.x = ax + (scalePacked[vOff + 3] - ax) * u;
+        v.y = ay + (scalePacked[vOff + 4] - ay) * u;
+        v.z = az + (scalePacked[vOff + 5] - az) * u;
+      }
+      if (pivotPacked !== undefined) {
+        const ax = pivotPacked[vOff];
+        const ay = pivotPacked[vOff + 1];
+        const az = pivotPacked[vOff + 2];
+        const v = tf.pivot;
+        v.x = ax + (pivotPacked[vOff + 3] - ax) * u;
+        v.y = ay + (pivotPacked[vOff + 4] - ay) * u;
+        v.z = az + (pivotPacked[vOff + 5] - az) * u;
+      }
+      tf.markDirty();
+    }
+  } else {
+    const posRaws = plan.posRaws;
+    const rotRaws = plan.rotRaws;
+    const scaleRaws = plan.scaleRaws;
+    const pivotRaws = plan.pivotRaws;
+    planCursor.clamped = clamped;
+    planCursor.index = index;
+    planCursor.spanSeconds = spanSeconds;
+    planCursor.u = u;
+    for (let i = 0; i < count; i += 1) {
+      const tf = transforms[i];
+      const hook = hooks[i];
+      const posRaw = posRaws[i];
+      const rotRaw = rotRaws[i];
+      const scaleRaw = scaleRaws[i];
+      const pivotRaw = pivotRaws[i];
+
+      if (
+        (posRaw !== undefined && tf.position.onChanged !== hook) ||
+        (rotRaw !== undefined && tf.rotation.onChanged !== hook) ||
+        (scaleRaw !== undefined && tf.scale.onChanged !== hook) ||
+        (pivotRaw !== undefined && tf.pivot.onChanged !== hook)
+      ) {
+        endOwnedTransformWrite();
+        return false;
+      }
+
+      if (posRaw !== undefined) applyRawSample(posRaw, planCursor, tf.position);
+      if (rotRaw !== undefined) applyRawSample(rotRaw, planCursor, tf.rotation);
+      if (scaleRaw !== undefined) applyRawSample(scaleRaw, planCursor, tf.scale);
+      if (pivotRaw !== undefined) applyRawSample(pivotRaw, planCursor, tf.pivot);
+      tf.markDirty();
+    }
+  }
+  endOwnedTransformWrite();
+  return true;
+}
+
+/** Dispatches a {@link TransformFastPlan} to its single- or multi-transform executor. */
+export function executeTransformFastPlan(
+  plan: TransformFastPlan,
+  local: number,
+): boolean {
+  return plan.single
+    ? executeSingleTransformFastPlan(plan, local)
+    : executeMultiTransformFastPlan(plan, local);
+}
 
 /**
  * How the components of one value kind are read out of a value and written back
@@ -395,10 +1191,16 @@ export class AnimationTrack<T> implements AnimationTrackLike {
   #lastSpan = 0;
   /** Unboxed keyframe times for fast span search. */
   readonly #times: Float64Array;
+  /** Non-zero reciprocal step when interior keys lie within 0.9 of a uniform grid. */
+  readonly #uniformInvStep: number;
   /** Integer interpolation mode: 0=step, 1=linear, 2=cubic, 3=hermite. */
   readonly #mode: number;
   /** Fast adapter tag: 1=vector3, 2=quaternion, 3=number, 0=generic. */
   readonly #fastAdapter: number;
+  /** Flat packed keyframe scalars for built-in vector3/quaternion/number tracks. */
+  readonly #packed: Float64Array;
+  /** Precomputed quaternion slerp span constants: [ax,ay,az,aw, bx,by,bz,bw, halfTheta, invSin]. */
+  readonly #quatSpans: Float64Array;
   /** Precomputed Catmull-Rom tangents; empty unless cubic. */
   readonly #cubicTangents: Float64Array;
   readonly #scratch: Float64Array;
@@ -490,8 +1292,29 @@ export class AnimationTrack<T> implements AnimationTrackLike {
     this.adapter = adapter;
     this.interpolation = interpolation;
     this.times = [...times];
-    this.#times = Float64Array.from(times);
-    this.#mode =
+    const timesArray = Float64Array.from(times);
+    this.#times = timesArray;
+    const lastIndex = times.length - 1;
+    let uniformInvStep = 0;
+    if (lastIndex >= 2) {
+      const span = times[lastIndex] - times[0];
+      if (span > 0) {
+        const invStep = lastIndex / span;
+        let nearlyUniform = true;
+        for (let i = 1; i < lastIndex; i += 1) {
+          if (Math.abs((times[i] - times[0]) * invStep - i) >= 0.9) {
+            nearlyUniform = false;
+            break;
+          }
+        }
+        if (nearlyUniform) {
+          uniformInvStep = invStep;
+        }
+      }
+    }
+    this.#uniformInvStep = uniformInvStep;
+
+    const mode =
       interpolation === "linear"
         ? 1
         : interpolation === "step"
@@ -499,7 +1322,8 @@ export class AnimationTrack<T> implements AnimationTrackLike {
           : interpolation === "cubic"
             ? 2
             : 3;
-    this.#fastAdapter =
+    this.#mode = mode;
+    const fastAdapter =
       (adapter as unknown) === vector3Adapter
         ? 1
         : (adapter as unknown) === quaternionAdapter
@@ -507,18 +1331,109 @@ export class AnimationTrack<T> implements AnimationTrackLike {
           : (adapter as unknown) === numberAdapter
             ? 3
             : 0;
+    this.#fastAdapter = fastAdapter;
     this.values = [...values];
     this.inTangents = inTangents;
     this.outTangents = outTangents;
     this.startTime = times[0];
-    this.endTime = times[times.length - 1];
+    this.endTime = times[lastIndex];
     this.#layout = layout ?? numberLayout;
     this.#scratch =
       layout === undefined ? NO_SCRATCH : new Float64Array(layout.size * 5);
-    this.#cubicTangents =
+
+    let packed = NO_SCRATCH;
+    let quatSpans = NO_SCRATCH;
+    if (fastAdapter === 1) {
+      packed = new Float64Array(values.length * 3);
+      for (let i = 0; i < values.length; i += 1) {
+        const v = values[i] as unknown as Vector3;
+        const o = i * 3;
+        packed[o] = v.x;
+        packed[o + 1] = v.y;
+        packed[o + 2] = v.z;
+      }
+    } else if (fastAdapter === 2) {
+      packed = new Float64Array(values.length * 4);
+      for (let i = 0; i < values.length; i += 1) {
+        const q = values[i] as unknown as Quaternion;
+        const o = i * 4;
+        packed[o] = q.x;
+        packed[o + 1] = q.y;
+        packed[o + 2] = q.z;
+        packed[o + 3] = q.w;
+      }
+      if (mode === 1 && lastIndex > 0) {
+        quatSpans = new Float64Array(lastIndex * 10);
+        for (let i = 0; i < lastIndex; i += 1) {
+          const ao = i * 4;
+          const ax = packed[ao],
+            ay = packed[ao + 1],
+            az = packed[ao + 2],
+            aw = packed[ao + 3];
+          let bx = packed[ao + 4],
+            by = packed[ao + 5],
+            bz = packed[ao + 6],
+            bw = packed[ao + 7];
+          let cosHalfTheta = ax * bx + ay * by + az * bz + aw * bw;
+          if (cosHalfTheta < 0) {
+            bx = -bx;
+            by = -by;
+            bz = -bz;
+            bw = -bw;
+            cosHalfTheta = -cosHalfTheta;
+          }
+          let halfTheta: number;
+          let invSin: number;
+          if (cosHalfTheta > SLERP_LINEAR_THRESHOLD) {
+            halfTheta = 0;
+            invSin = 0;
+          } else {
+            halfTheta = Math.acos(cosHalfTheta);
+            invSin = 1 / Math.sqrt(1 - cosHalfTheta * cosHalfTheta);
+          }
+          const so = i * 10;
+          quatSpans[so] = ax;
+          quatSpans[so + 1] = ay;
+          quatSpans[so + 2] = az;
+          quatSpans[so + 3] = aw;
+          quatSpans[so + 4] = bx;
+          quatSpans[so + 5] = by;
+          quatSpans[so + 6] = bz;
+          quatSpans[so + 7] = bw;
+          quatSpans[so + 8] = halfTheta;
+          quatSpans[so + 9] = invSin;
+        }
+      }
+    } else if (fastAdapter === 3) {
+      packed = new Float64Array(values.length);
+      for (let i = 0; i < values.length; i += 1) {
+        packed[i] = values[i] as unknown as number;
+      }
+    }
+    this.#packed = packed;
+    this.#quatSpans = quatSpans;
+
+    const cubicTangents =
       interpolation === "cubic" && layout !== undefined
         ? this.#buildCubicTangents(layout)
         : NO_SCRATCH;
+    this.#cubicTangents = cubicTangents;
+
+    if ((fastAdapter === 1 || fastAdapter === 2) && mode !== 3) {
+      rawTrackStates.set(this, {
+        times: timesArray,
+        packed,
+        quatSpans,
+        cubicTangents,
+        mode,
+        fastAdapter,
+        startTime: times[0],
+        endTime: times[lastIndex],
+        lastIndex,
+        uniformInvStep,
+        lastSpan: 0,
+      });
+    }
   }
 
   /** Makes an independent track with copied values and tangents, optionally targeting another property path. */
@@ -666,65 +1581,90 @@ export class AnimationTrack<T> implements AnimationTrackLike {
    */
   sample(timeSeconds: number, out: T): T {
     const times = this.#times;
-    const values = this.values;
     const lastIndex = times.length - 1;
+    const startTime = this.startTime;
 
     if (
       lastIndex === 0 ||
-      timeSeconds <= times[0] ||
-      timeSeconds >= times[lastIndex]
+      timeSeconds <= startTime ||
+      timeSeconds >= this.endTime
     ) {
-      const key = timeSeconds <= times[0] ? values[0] : values[lastIndex];
+      const keyIndex = timeSeconds <= startTime ? 0 : lastIndex;
       if (this.#mode === 3 && this.#layout === quaternionHermiteLayout) {
-        this.#layout.read(key, this.#scratch, 0);
+        this.#layout.read(this.values[keyIndex], this.#scratch, 0);
         return this.#layout.write(this.#scratch, 0, out) as T;
       }
       const fast = this.#fastAdapter;
       if (fast === 1) {
-        return (out as unknown as Vector3).copy(
-          key as unknown as Vector3,
+        const packed = this.#packed;
+        const o = keyIndex * 3;
+        return (out as unknown as Vector3).set(
+          packed[o],
+          packed[o + 1],
+          packed[o + 2],
         ) as unknown as T;
       }
       if (fast === 2) {
-        return (out as unknown as Quaternion).copy(
-          key as unknown as Quaternion,
+        const packed = this.#packed;
+        const o = keyIndex * 4;
+        return (out as unknown as Quaternion).set(
+          packed[o],
+          packed[o + 1],
+          packed[o + 2],
+          packed[o + 3],
         ) as unknown as T;
       }
       if (fast === 3) {
-        return key;
+        return this.#packed[keyIndex] as unknown as T;
       }
-      return this.adapter.copy(key, out);
+      return this.adapter.copy(this.values[keyIndex], out);
     }
 
-    // Inline temporally-coherent span search over unboxed Float64Array.
-    let index = this.#lastSpan;
-    if (times[index] <= timeSeconds) {
-      if (timeSeconds >= times[index + 1]) {
-        if (index + 2 <= lastIndex && timeSeconds < times[index + 2]) {
-          index += 1;
-          this.#lastSpan = index;
-        } else {
-          let low = index + 1;
-          let high = lastIndex - 1;
-          while (low < high) {
-            const middle = (low + high + 1) >>> 1;
-            if (times[middle] <= timeSeconds) low = middle;
-            else high = middle - 1;
-          }
-          index = low;
-          this.#lastSpan = index;
-        }
+    // O(1) direct span index for uniform/nearly-uniform grids; otherwise
+    // temporally-coherent hint + binary search over unboxed Float64Array.
+    let index: number;
+    if (lastIndex === 1) {
+      index = 0;
+    } else if (this.#uniformInvStep > 0) {
+      index = ((timeSeconds - startTime) * this.#uniformInvStep) | 0;
+      if (index >= lastIndex) {
+        index = lastIndex - 1;
+      }
+      if (times[index] > timeSeconds) {
+        index -= 1;
+      } else if (times[index + 1] <= timeSeconds) {
+        index += 1;
       }
     } else {
-      let low = 0;
-      let high = index - 1;
-      while (low < high) {
-        const middle = (low + high + 1) >>> 1;
-        if (times[middle] <= timeSeconds) low = middle;
-        else high = middle - 1;
+      index = this.#lastSpan;
+      if (times[index] <= timeSeconds) {
+        if (timeSeconds >= times[index + 1]) {
+          if (index + 2 <= lastIndex && timeSeconds < times[index + 2]) {
+            index += 1;
+            this.#lastSpan = index;
+          } else {
+            let low = index + 1;
+            let high = lastIndex - 1;
+            while (low < high) {
+              const middle = (low + high + 1) >>> 1;
+              if (times[middle] <= timeSeconds) low = middle;
+              else high = middle - 1;
+            }
+            index = low;
+            this.#lastSpan = index;
+          }
+        }
+      } else {
+        let low = 0;
+        let high = index - 1;
+        while (low < high) {
+          const middle = (low + high + 1) >>> 1;
+          if (times[middle] <= timeSeconds) low = middle;
+          else high = middle - 1;
+        }
+        index = low;
+        this.#lastSpan = index;
       }
-      index = low;
-      this.#lastSpan = index;
     }
 
     const spanStart = times[index];
@@ -732,35 +1672,131 @@ export class AnimationTrack<T> implements AnimationTrackLike {
     const u = (timeSeconds - spanStart) / spanSeconds;
 
     const mode = this.#mode;
+    const fast = this.#fastAdapter;
     if (mode === 1) {
-      const fast = this.#fastAdapter;
       if (fast === 1) {
-        const a = values[index] as unknown as Vector3;
-        const b = values[index + 1] as unknown as Vector3;
+        const packed = this.#packed;
+        const o = index * 3;
+        const ax = packed[o];
+        const ay = packed[o + 1];
+        const az = packed[o + 2];
         return (out as unknown as Vector3).set(
-          a.x + (b.x - a.x) * u,
-          a.y + (b.y - a.y) * u,
-          a.z + (b.z - a.z) * u,
+          ax + (packed[o + 3] - ax) * u,
+          ay + (packed[o + 4] - ay) * u,
+          az + (packed[o + 5] - az) * u,
         ) as unknown as T;
       }
       if (fast === 2) {
-        return (out as unknown as Quaternion).slerpQuaternions(
-          values[index] as unknown as Quaternion,
-          values[index + 1] as unknown as Quaternion,
-          u,
+        const spans = this.#quatSpans;
+        const o = index * 10;
+        const halfTheta = spans[o + 8];
+        let scaleFrom: number;
+        let scaleTo: number;
+        if (halfTheta === 0) {
+          scaleFrom = 1 - u;
+          scaleTo = u;
+        } else {
+          const invSin = spans[o + 9];
+          scaleFrom = Math.sin((1 - u) * halfTheta) * invSin;
+          scaleTo = Math.sin(u * halfTheta) * invSin;
+        }
+        const x = spans[o] * scaleFrom + spans[o + 4] * scaleTo;
+        const y = spans[o + 1] * scaleFrom + spans[o + 5] * scaleTo;
+        const z = spans[o + 2] * scaleFrom + spans[o + 6] * scaleTo;
+        const w = spans[o + 3] * scaleFrom + spans[o + 7] * scaleTo;
+        const lenSq = x * x + y * y + z * z + w * w;
+        const q = out as unknown as Quaternion;
+        if (lenSq > 0) {
+          const invLen = 1 / Math.sqrt(lenSq);
+          return q.set(
+            x * invLen,
+            y * invLen,
+            z * invLen,
+            w * invLen,
+          ) as unknown as T;
+        }
+        return q.set(0, 0, 0, 1) as unknown as T;
+      }
+      if (fast === 3) {
+        const packed = this.#packed;
+        const a = packed[index];
+        return (a + (packed[index + 1] - a) * u) as unknown as T;
+      }
+      return this.adapter.lerp(
+        this.values[index],
+        this.values[index + 1],
+        u,
+        out,
+      );
+    }
+    if (mode === 0) {
+      if (fast === 1) {
+        const packed = this.#packed;
+        const o = index * 3;
+        return (out as unknown as Vector3).set(
+          packed[o],
+          packed[o + 1],
+          packed[o + 2],
+        ) as unknown as T;
+      }
+      if (fast === 2) {
+        const packed = this.#packed;
+        const o = index * 4;
+        return (out as unknown as Quaternion).set(
+          packed[o],
+          packed[o + 1],
+          packed[o + 2],
+          packed[o + 3],
         ) as unknown as T;
       }
       if (fast === 3) {
-        const a = values[index] as unknown as number;
-        return (a +
-          ((values[index + 1] as unknown as number) - a) * u) as unknown as T;
+        return this.#packed[index] as unknown as T;
       }
-      return this.adapter.lerp(values[index], values[index + 1], u, out);
-    }
-    if (mode === 0) {
-      return this.adapter.copy(values[index], out);
+      return this.adapter.copy(this.values[index], out);
     }
     if (mode === 2) {
+      if (fast === 1) {
+        const uu = u * u;
+        const uuu = uu * u;
+        const h00 = 2 * uuu - 3 * uu + 1;
+        const h10 = uuu - 2 * uu + u;
+        const h01 = -2 * uuu + 3 * uu;
+        const h11 = uuu - uu;
+        const packed = this.#packed;
+        const tangents = this.#cubicTangents;
+        const o = index * 3;
+        const t0 = index * 6;
+        const t1 = t0 + 3;
+        return (out as unknown as Vector3).set(
+          h00 * packed[o] +
+            h10 * tangents[t0] * spanSeconds +
+            h01 * packed[o + 3] +
+            h11 * tangents[t1] * spanSeconds,
+          h00 * packed[o + 1] +
+            h10 * tangents[t0 + 1] * spanSeconds +
+            h01 * packed[o + 4] +
+            h11 * tangents[t1 + 1] * spanSeconds,
+          h00 * packed[o + 2] +
+            h10 * tangents[t0 + 2] * spanSeconds +
+            h01 * packed[o + 5] +
+            h11 * tangents[t1 + 2] * spanSeconds,
+        ) as unknown as T;
+      }
+      if (fast === 3) {
+        const uu = u * u;
+        const uuu = uu * u;
+        const h00 = 2 * uuu - 3 * uu + 1;
+        const h10 = uuu - 2 * uu + u;
+        const h01 = -2 * uuu + 3 * uu;
+        const h11 = uuu - uu;
+        const packed = this.#packed;
+        const tangents = this.#cubicTangents;
+        const t0 = index * 2;
+        return (h00 * packed[index] +
+          h10 * tangents[t0] * spanSeconds +
+          h01 * packed[index + 1] +
+          h11 * tangents[t0 + 1] * spanSeconds) as unknown as T;
+      }
       return this.#sampleCubic(index, u, spanSeconds, out);
     }
     return this.#sampleHermite(index, u, spanSeconds, out);
