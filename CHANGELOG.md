@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added core code-editor text model primitives (`Position`, `Range`, `Selection`, `Uri`, `EventSignal`, `CancellationTokenSource`), Red-Black `PieceTreeBuffer` / `PieceTreeBuilder`, `UndoRedoStack` with typing coalescing, edit-tracked `DecorationStore`, and `TextModel` / `ModelRegistry` (`createModel`, `getModel`, `getModels`, `setModelLanguage`).
 - Added multiline `CursorController` (multi-cursor, column/box selection, grapheme-safe navigation, line/text editing commands), `KeybindingService` / `CommandRegistry` / `ActionRegistry` / `ContextKeyService` / `CommandPaletteModel`, and `ClipboardController` / `IMEController`.
+- Added editor options resolution (`resolveEditorOptions`, `mergeEditorOptions`, `diffComputedOptions`), virtualized `ViewportManager` with `WordWrapLayout` and sticky scroll, `MinimapModel` with overview ruler markers, headless `buildEditorViewSnapshot`, and duck-typed pooled `EditorDOMRenderer`.
 
 ### 2026-12-28 — Workbench performance
 
