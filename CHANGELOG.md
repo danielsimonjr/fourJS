@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — CI on the EVO-X2 runners
+
+- CI jobs that ran on `ubuntu-latest` now run on the runner named by the `CI_RUNNER` repository variable (the EVO-X2 self-hosted runners, label `evo-x2`), falling back to `ubuntu-latest` when the variable is unset. Pull requests from forks always use GitHub-hosted runners. Release and publish workflows are unchanged.
+
 ### 2026-12-29 — Scene revision controls
 
 - The UI editor can keep immutable scene settings in history, group edits into a named revision, jump to any retained revision, and clear or restore a history.
