@@ -14,7 +14,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Exercise the controls together in the browser print editor with a scoped, customizable theme.
 
 - [x] Add a read-only check for release candidate versions on npm under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
-- [ ] Confirm npm access for the PhysJS adapter and recheck the current version PR before approving publication.
+- [x] Verify the PhysJS adapter and the 26 packages published by #1868. Skip already-published package versions while retaining dependency order under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
 
 - [x] #1823 added EXR channel and TIFF scratch accounting. See the asset review in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Review STL dispatch, legacy image layouts, Rhino records, image exports and JPEG XL under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).

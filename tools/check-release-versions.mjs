@@ -1,5 +1,5 @@
-// Manual, read-only check of the version PR checkout. No npm credentials
-// or local registry settings are needed to read public package metadata.
+// Read-only public npm lookup shared by the manual version check and the
+// publisher. No npm credentials or local registry settings are used.
 import { fileURLToPath } from "node:url";
 import { applyPublishNames } from "./apply-publish-names.mjs";
 

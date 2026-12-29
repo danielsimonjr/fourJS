@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { publishInOrder } from "./publish-packages.mjs";
+import { publishInOrder, publishMissing } from "./publish-packages.mjs";
 import { compareVersions } from "./check-release-versions.mjs";
 import {
   PUBLISH_PREFIX,
@@ -678,4 +678,69 @@ test("release rejects cycles up front and stops on the first publish failure", (
     /publish failed/,
   );
   assert.deepEqual(sent, ["lib"]);
+});
+
+test("release skips exact versions while preserving the full dependency order", async () => {
+  const app = {
+    name: "app",
+    version: "1.1.1",
+    dependencies: { shared: "1.0.0" },
+  };
+  const shared = {
+    name: "shared",
+    version: "1.0.0",
+    dependencies: { lib: "1.0.1" },
+  };
+  const lib = { name: "lib", version: "1.0.1" };
+  const sent = [];
+  const versions = new Map([
+    [app.name, "1.1.0"],
+    [shared.name, "1.0.0"],
+    [lib.name, "1.0.0"],
+  ]);
+  const registry = async (url) => {
+    const name = decodeURIComponent(new URL(url).pathname.slice(1));
+    return Response.json({ name, versions: { [versions.get(name)]: {} } });
+  };
+  const run = () =>
+    publishMissing([app, shared, lib], (name) => sent.push(name), registry);
+  await run();
+  assert.deepEqual(sent, ["lib", app.name]);
+  sent.length = 0;
+  versions.set(lib.name, lib.version);
+  await run();
+  assert.deepEqual(sent, [app.name]);
+  sent.length = 0;
+  versions.set(app.name, app.version);
+  await run();
+  assert.deepEqual(sent, []);
+});
+
+test("release checks every package before writing and preserves first publication", async () => {
+  const manifests = [
+    { name: "first", version: "1.0.0" },
+    { name: "second", version: "1.0.1" },
+  ];
+  const sent = [];
+  const run = (request) =>
+    publishMissing(
+      manifests,
+      (name) => sent.push(name),
+      async (url) => {
+        if (url.endsWith("/first")) return new Response(null, { status: 404 });
+        return request();
+      },
+    );
+  for (const request of [
+    () => new Response(null, { status: 503 }),
+    () => Response.json({ name: "wrong", versions: { "1.0.0": {} } }),
+    () => {
+      throw new Error("offline");
+    },
+  ]) {
+    await assert.rejects(run(request), /second@1.0.1/);
+    assert.deepEqual(sent, []);
+  }
+  await run(() => Response.json({ name: "second", versions: { "1.0.1": {} } }));
+  assert.deepEqual(sent, ["first"]);
 });
