@@ -6911,3 +6911,7 @@ Charge the expanded four-index face array in addition to the triangulated index 
 ## 2026-12-26 — Owner decisions on dependency replacement
 
 The owner approved a narrower TypeScript shaping engine for Latin, Greek, Cyrillic and Arabic (#1797, RFC 0008 and §56 revision 1.27). Keep Box2D and Rapier pending a separately approved migration (#1791). No solver package or automatic selection order changes.
+
+### 2026-12-28 — Workbench review (#1864)
+
+Use the shared sphere test for custom frustums and apply document defaults to factory nodes even at transform version zero. The example gzip measurements against 9b87fe6 are in `tools/size-budgets.mjs`.

@@ -324,7 +324,12 @@ function selectViewItems(
     return out;
   }
 
-  const planes = frustum instanceof Frustum ? frustum.planes : null;
+  const planes =
+    frustum instanceof Frustum &&
+    frustum.intersectsSphere === Frustum.prototype.intersectsSphere &&
+    (outside === undefined || outside === isOutsideFrustum)
+      ? frustum.planes
+      : null;
   if (planes !== null) {
     const p0 = planes[0],
       p1 = planes[1],

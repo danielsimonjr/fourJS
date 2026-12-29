@@ -376,6 +376,7 @@ export class Canvas2dRenderer implements Renderer {
     this.#surface = null;
     this.#items.length = 0;
     this.#viewItems.length = 0;
+    this.#projected = new Float64Array(0);
     this.events.removeAllListeners();
   }
 

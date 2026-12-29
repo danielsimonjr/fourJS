@@ -179,6 +179,21 @@ describe("buildViewRenderList — the derivation is a subsequence (§64, §33)",
 });
 
 describe("buildViewRenderList — §87 frustum culling", () => {
+  it("honors a custom sphere test for ordinary mesh bounds", () => {
+    class RejectAll extends Frustum {
+      override intersectsSphere(): boolean {
+        return false;
+      }
+    }
+    const scene = new Scene();
+    scene.add(quad(0));
+    const { view } = orthoView();
+    const frustum = new RejectAll();
+    expect(
+      buildViewRenderList(frameList(scene), view, [], { frustum }),
+    ).toHaveLength(0);
+  });
+
   it("drops an item wholly outside the view and keeps the rest", () => {
     const scene = new Scene();
     const inside = quad(0);

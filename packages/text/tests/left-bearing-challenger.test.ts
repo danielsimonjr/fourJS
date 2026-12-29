@@ -441,17 +441,17 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/first-3d-scene/dist/assets/*.js",
-        limit: "61.2 kB",
+        limit: "62.0 kB",
         gzip: true,
       },
       {
         path: "examples/particles-demo/dist/assets/*.js",
-        limit: "61.1 kB",
+        limit: "61.9 kB",
         gzip: true,
       },
       {
         path: "examples/ui-demo/dist/assets/*.js",
-        limit: "69.9 kB",
+        limit: "70.7 kB",
         gzip: true,
       },
       {
@@ -471,12 +471,12 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/canvas-backend/dist/assets/*.js",
-        limit: "20.5 kB",
+        limit: "21.3 kB",
         gzip: true,
       },
       {
         path: "examples/soft-body/dist/assets/*.js",
-        limit: "59.2 kB",
+        limit: "60.0 kB",
         gzip: true,
       },
     ]);

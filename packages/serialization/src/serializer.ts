@@ -603,12 +603,16 @@ function resolveNodeType(node: Node, options: SerializeSceneOptions): string {
   );
 }
 
-function hasAnyOwnKey(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return true;
+function isEmptyPlainObject(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
   }
-  for (const _ in value) return true;
-  return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    return false;
+  }
+  for (const _ in value) return false;
+  return true;
 }
 
 function serializeNode(
@@ -651,7 +655,7 @@ function serializeNode(
     tags: node.tags.size > 0 ? [...node.tags] : undefined,
     // Validated (and refused, if it holds anything JSON cannot carry) by
     // `validateSceneDocument` below, which names the offending path.
-    metadata: hasAnyOwnKey(node.metadata) ? node.metadata : undefined,
+    metadata: isEmptyPlainObject(node.metadata) ? undefined : node.metadata,
   };
   // A wildcard also selects future layers. Unregistered bits have only their
   // numeric position as identity and are carried alongside any named bits.
@@ -1036,7 +1040,7 @@ function serializeNodeCanonical(
       canonical.tags = Object.freeze(arr);
     }
   }
-  if (hasAnyOwnKey(node.metadata)) {
+  if (!isEmptyPlainObject(node.metadata)) {
     const metadata = asJsonObject(
       node.metadata,
       `${currentSerNodePath()}.metadata`,
@@ -1435,7 +1439,12 @@ function instantiateNode(
   } else if (node.name !== "") {
     node.name = "";
   }
-  if (document.transform !== undefined || node.transform.version !== 0) {
+  // Factory nodes may disable matrix updates without changing the version.
+  if (
+    document.transform !== undefined ||
+    options.nodeFactory !== undefined ||
+    node.transform.version !== 0
+  ) {
     applyTransformDocument(document.transform, node.transform);
   }
   if (document.transformAuthority !== undefined) {
@@ -1485,7 +1494,10 @@ function instantiateNode(
   }
   if (document.metadata !== undefined) {
     node.metadata = thawJsonObject(document.metadata);
-  } else if (hasAnyOwnKey(node.metadata)) {
+  } else if (
+    options.nodeFactory !== undefined ||
+    !isEmptyPlainObject(node.metadata)
+  ) {
     node.metadata = {};
   }
 

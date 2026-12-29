@@ -185,6 +185,7 @@ import {
   countFillTileOp,
   countFillVertexPair,
   countIndexedRing,
+  MAXIMUM_FILL_WORK,
   resetFillWork,
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
@@ -3077,14 +3078,27 @@ function expandRingsAtRepeatedVertices(
 function splitInputRingAtRepeatedVertices(
   ring: readonly Point2D[],
 ): Point2D[][] {
-  // Index only once, before splitting. Preserve the original lexicographic
-  // split order for repeats, including signed zeros. Bound temporary storage
-  // to the largest simple ring that could pass the pair budget.
-  if (ring.length >= 256 && ring.length <= 32_768) {
+  // The first 32,769 distinct vertices alone exceed the pair budget.
+  // Check the tail against this bounded index too. A repeat involving
+  // the prefix must still use the original lexicographic split order.
+  if (ring.length >= 256) {
+    const limit = Math.min(
+      ring.length,
+      Math.floor((1 + Math.sqrt(1 + 8 * MAXIMUM_FILL_WORK)) / 2) + 1,
+    );
     const keys = new Set<string>();
-    for (const p of ring) keys.add(`${String(p.x)},${String(p.y)}`);
-    if (keys.size === ring.length) {
-      countIndexedRing(ring.length);
+    let repeated = false;
+    for (let i = 0; i < ring.length; i += 1) {
+      const p = ring[i];
+      const key = `${String(p.x)},${String(p.y)}`;
+      if (keys.has(key)) {
+        repeated = true;
+        break;
+      }
+      if (i < limit) keys.add(key);
+    }
+    if (!repeated) {
+      countIndexedRing(limit);
       return [ring as Point2D[]];
     }
   }
