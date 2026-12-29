@@ -1436,8 +1436,29 @@ function collectSpriteItem(
   item.geometry = geometry;
   item.material = material;
   item.frame = (node as FramedDrawable).frame ?? null;
-  writeSurfaceState(item, node, material, nodeLayers, clip);
-  writeWorldMatrix(item, node, pool, index, poses, alpha);
+  item.renderLayer = node.renderLayer;
+  item.depthMode = node.depthMode === "normal" ? undefined : node.depthMode;
+  item.renderOrder = node.renderOrder;
+  item.layers = nodeLayers;
+  item.viewDepth = 0;
+  item.worldBounds = null;
+  item.transformVersion = node.transform.worldVersion;
+  item.clip = clip;
+  item.scissor = scissorOf(node);
+  item.transparent = material.transparent === true;
+  item.materialId = material.id ?? "";
+  item.shadowCutout = shadowCutoutOf(material);
+  item.castShadow = node.castShadow !== false;
+  item.receiveShadow = node.receiveShadow !== false;
+  item.frustumCulled = node.frustumCulled !== false;
+  item.id = node.id;
+  if (poses === null) {
+    item.worldMatrix = node.transform.worldMatrix;
+  } else {
+    const matrix = matrixAt(pool, index);
+    composeRenderPoseMatrix(node, poses, alpha, matrix);
+    item.worldMatrix = matrix;
+  }
   item.morphWeights = null;
   out[index] = item as RenderItem;
   return index + 1;
@@ -1618,7 +1639,8 @@ function collect(
             material,
           );
         } else {
-          geometry = node.geometry;
+          geometry =
+            drawable.bindGeometry !== undefined ? node.geometry : source;
         }
         let kind = pipelineOf(material);
         // §54's skin (RFC 0003): a `Mesh` with a skeleton over a geometry
@@ -1932,23 +1954,227 @@ function collect(
   const childCount = children.length;
   if (childCount > 0) {
     const selfIsLod = isLODGroup(node);
-    for (let i = 0; i < childCount; i += 1) {
-      next = collect(
-        children[i],
-        out,
-        pool,
-        next,
-        poses,
-        alpha,
-        mask,
-        childBits,
-        childClip,
-        lod,
-        override,
-        groupOrder,
-        bundle,
-        selfIsLod,
-      );
+    if (
+      !selfIsLod &&
+      poses === null &&
+      override === null &&
+      childClip === null &&
+      lod === null &&
+      childBits === 0 &&
+      clipWorldDraw === undefined
+    ) {
+      const poolItems = pool.items;
+      for (let i = 0; i < childCount; i += 1) {
+        const child = children[i];
+        if (!child.visible || !child.enabled) {
+          continue;
+        }
+        if (
+          child.children.length === 0 &&
+          child.clip !== true &&
+          isRenderable(child)
+        ) {
+          const childLayers = child.layers ?? DEFAULT_LAYER_MASK;
+          if ((childLayers & mask) === 0) {
+            continue;
+          }
+          const mat = child.material as
+            Material | readonly Material[] | undefined;
+          if (!Array.isArray(mat)) {
+            const singleMat = mat as Material | undefined;
+            if (singleMat === undefined || singleMat.visible === false) {
+              continue;
+            }
+            const kind = singleMat.kind;
+            if (kind === "sprite") {
+              const geom = child.geometry;
+              const dr = geom.drawRange;
+              if (
+                dr === undefined ||
+                (dr.start === 0 && dr.count === Infinity)
+              ) {
+                const worldMatrix = child.transform.worldMatrix;
+                let item = poolItems[next];
+                if (item === undefined) {
+                  item = itemAt(pool, next, geom, worldMatrix);
+                }
+                item.shadowDraw = undefined;
+                item.drawStart = undefined;
+                item.drawCount = undefined;
+                item.kind = "sprite";
+                item.geometry = geom;
+                item.material = singleMat as SpriteMaterial;
+                item.frame = (child as FramedDrawable).frame ?? null;
+                item.renderLayer = child.renderLayer;
+                item.depthMode =
+                  child.depthMode === "normal" ? undefined : child.depthMode;
+                item.renderOrder = child.renderOrder;
+                item.layers = childLayers;
+                item.viewDepth = 0;
+                item.worldBounds = null;
+                item.transformVersion = child.transform.worldVersion;
+                item.clip = null;
+                item.scissor = child.scissor ?? null;
+                item.transparent = singleMat.transparent === true;
+                item.materialId = singleMat.id ?? "";
+                const sm = singleMat as Material & {
+                  alphaCutoff?: number | null;
+                };
+                item.shadowCutout =
+                  sm.alphaToCoverage || sm.alphaCutoff != null
+                    ? shadowCutoutOf(sm)
+                    : null;
+                item.castShadow = child.castShadow !== false;
+                item.receiveShadow = child.receiveShadow !== false;
+                item.frustumCulled = child.frustumCulled !== false;
+                item.id = child.id;
+                item.worldMatrix = worldMatrix;
+                item.morphWeights = null;
+                item.lod = null;
+                item.groupRenderOrder = groupOrder;
+                item.renderBundleKey = bundle;
+                out[next] = item as RenderItem;
+                if (!pool.permute && next > 0) {
+                  const prev = out[next - 1];
+                  if (
+                    prev.clip !== null ||
+                    prev.depthMode !== undefined ||
+                    item.depthMode !== undefined ||
+                    prev.renderLayer !== item.renderLayer ||
+                    prev.transparent !== item.transparent ||
+                    prev.groupRenderOrder !== item.groupRenderOrder ||
+                    prev.renderOrder > item.renderOrder
+                  ) {
+                    if (compareDefaultRenderItems(prev, item as RenderItem) > 0)
+                      pool.permute = true;
+                  }
+                }
+                next += 1;
+                continue;
+              }
+            } else if (
+              kind !== "node" &&
+              (child as SkinnedDrawable).updateCpuGeometry === undefined &&
+              (child as SkinnedDrawable).bindGeometry === undefined &&
+              (child as SkinnedDrawable).skeleton == null
+            ) {
+              const geom = child.geometry;
+              const dr = geom.drawRange;
+              if (
+                dr === undefined ||
+                (dr.start === 0 && dr.count === Infinity)
+              ) {
+                const worldMatrix = child.transform.worldMatrix;
+                let item = poolItems[next];
+                if (item === undefined) {
+                  item = itemAt(pool, next, geom, worldMatrix);
+                }
+                item.shadowDraw = undefined;
+                item.drawStart = undefined;
+                item.drawCount = undefined;
+                item.kind =
+                  kind === "unlit"
+                    ? "unlit"
+                    : kind === "standard"
+                      ? "standard"
+                      : kind === "lit"
+                        ? "lit"
+                        : pipelineOf(singleMat);
+                item.geometry = geom;
+                item.material = singleMat as
+                  | UnlitMaterial
+                  | LitMaterial
+                  | StandardMaterial
+                  | SpriteMaterial
+                  | NodeMaterial;
+                item.frame = null;
+                item.renderLayer = child.renderLayer;
+                item.depthMode =
+                  child.depthMode === "normal" ? undefined : child.depthMode;
+                item.renderOrder = child.renderOrder;
+                item.layers = childLayers;
+                item.viewDepth = 0;
+                item.worldBounds = null;
+                item.transformVersion = child.transform.worldVersion;
+                item.clip = null;
+                item.scissor = child.scissor ?? null;
+                item.transparent = singleMat.transparent === true;
+                item.materialId = singleMat.id ?? "";
+                const sm = singleMat as Material & {
+                  alphaCutoff?: number | null;
+                };
+                item.shadowCutout =
+                  sm.alphaToCoverage || sm.alphaCutoff != null
+                    ? shadowCutoutOf(sm)
+                    : null;
+                item.castShadow = child.castShadow !== false;
+                item.receiveShadow = child.receiveShadow !== false;
+                item.frustumCulled = child.frustumCulled !== false;
+                item.id = child.id;
+                item.worldMatrix = worldMatrix;
+                item.morphWeights =
+                  (child as SkinnedDrawable).morphTargetWeights ?? null;
+                item.lod = null;
+                item.groupRenderOrder = groupOrder;
+                item.renderBundleKey = bundle;
+                out[next] = item as RenderItem;
+                if (!pool.permute && next > 0) {
+                  const prev = out[next - 1];
+                  if (
+                    prev.clip !== null ||
+                    prev.depthMode !== undefined ||
+                    item.depthMode !== undefined ||
+                    prev.renderLayer !== item.renderLayer ||
+                    prev.transparent !== item.transparent ||
+                    prev.groupRenderOrder !== item.groupRenderOrder ||
+                    prev.renderOrder > item.renderOrder
+                  ) {
+                    if (compareDefaultRenderItems(prev, item as RenderItem) > 0)
+                      pool.permute = true;
+                  }
+                }
+                next += 1;
+                continue;
+              }
+            }
+          }
+        }
+        next = collect(
+          child,
+          out,
+          pool,
+          next,
+          poses,
+          alpha,
+          mask,
+          childBits,
+          childClip,
+          lod,
+          override,
+          groupOrder,
+          bundle,
+          selfIsLod,
+        );
+      }
+    } else {
+      for (let i = 0; i < childCount; i += 1) {
+        next = collect(
+          children[i],
+          out,
+          pool,
+          next,
+          poses,
+          alpha,
+          mask,
+          childBits,
+          childClip,
+          lod,
+          override,
+          groupOrder,
+          bundle,
+          selfIsLod,
+        );
+      }
     }
   }
   return next;

@@ -55,11 +55,13 @@ export class FaceLighting {
 
     if (lights.hasDirectionalLight) {
       const dir = lights.direction;
-      const dot = Math.max(0, -(nx * dir.x + ny * dir.y + nz * dir.z));
-      const dc = lights.directionalColor;
-      sumX += dc[0] * dot;
-      sumY += dc[1] * dot;
-      sumZ += dc[2] * dot;
+      const dot = -(nx * dir.x + ny * dir.y + nz * dir.z);
+      if (dot > 0) {
+        const dc = lights.directionalColor;
+        sumX += dc[0] * dot;
+        sumY += dc[1] * dot;
+        sumZ += dc[2] * dot;
+      }
     }
 
     const punctualCount = lights.punctualCount;

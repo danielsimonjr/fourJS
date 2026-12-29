@@ -597,8 +597,13 @@ export class SoftBodySystem implements SimulationSystem {
       const b = this.#bodies[n];
       const e = snapshot.bodies[n];
       b.solver.restoreState(e.positions, e.previous, e.velocities);
-      this.#inverse.copy(this.#worldOf(b)).invert();
-      this.#publish(b, b.solver, this.#inverse.elements);
+      const world = this.#worldOf(b);
+      if (isIdentityMatrix4(world.elements)) {
+        this.#publishIdentity(b, b.solver);
+      } else {
+        this.#inverse.copy(world).invert();
+        this.#publish(b, b.solver, this.#inverse.elements);
+      }
     }
   }
 
@@ -643,9 +648,25 @@ export class SoftBodySystem implements SimulationSystem {
       const solver = body.solver;
       const world = this.#worldOf(body);
       solver.step(dt, g.x, g.y, g.z, world.elements);
-      this.#inverse.copy(world).invert();
-      this.#publish(body, solver, this.#inverse.elements);
+      if (isIdentityMatrix4(world.elements)) {
+        this.#publishIdentity(body, solver);
+      } else {
+        this.#inverse.copy(world).invert();
+        this.#publish(body, solver, this.#inverse.elements);
+      }
     }
+  }
+
+  /** Fast publish path when the body's world transform is identity. */
+  #publishIdentity(body: SoftBody, solver: PbdSolver): void {
+    const geometry = body.geometry;
+    const out = geometry.positions;
+    out.set(solver.positions);
+    const normals = geometry.normals;
+    if (normals !== undefined && geometry.indices !== undefined) {
+      computeNormals(out, geometry.indices, normals);
+    }
+    geometry.markDirty();
   }
 
   /** Writes particles (node-local, Float32) into the geometry, then marks it dirty once. */
@@ -678,4 +699,25 @@ export class SoftBodySystem implements SimulationSystem {
     this.#hosted.clear();
     this.#bodies.length = 0;
   }
+}
+
+function isIdentityMatrix4(m: Float64Array): boolean {
+  return (
+    m[0] === 1 &&
+    m[5] === 1 &&
+    m[10] === 1 &&
+    m[15] === 1 &&
+    m[12] === 0 &&
+    m[13] === 0 &&
+    m[14] === 0 &&
+    m[1] === 0 &&
+    m[2] === 0 &&
+    m[3] === 0 &&
+    m[4] === 0 &&
+    m[6] === 0 &&
+    m[7] === 0 &&
+    m[8] === 0 &&
+    m[9] === 0 &&
+    m[11] === 0
+  );
 }

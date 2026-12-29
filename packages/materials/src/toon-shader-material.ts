@@ -7,7 +7,7 @@ import { NodeMaterial } from "./node-material.js";
 
 type RGB = readonly [number, number, number];
 /** Materials created by {@link createToonShaderMaterial}, recognised by name. */
-const toonShaderMaterials = new WeakSet<NodeMaterial>();
+const toonShaderMaterials = /* @__PURE__ */ new WeakSet<NodeMaterial>();
 
 /** Whether a material was created by {@link createToonShaderMaterial}. */
 export function isToonShaderMaterial(material: unknown): boolean {

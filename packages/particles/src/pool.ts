@@ -104,6 +104,18 @@ const SIZE_STRIDE = 2;
 const COLOR_STRIDE = 8;
 
 /**
+ * Package-internal fast-path hooks for `ParticleEmitter` (not re-exported from
+ * the package root). Keeps {@link ParticlePool}'s public surface unchanged.
+ */
+export interface PoolInternals {
+  readonly customValues: readonly Float32Array[];
+  readonly setAliveCount: (count: number) => void;
+  readonly killUnchecked: (index: number) => void;
+}
+
+let extractPoolInternals!: (pool: ParticlePool) => PoolInternals;
+
+/**
  * Fixed-capacity structure-of-arrays particle storage. See the module
  * documentation for the layout, the allocation policy, and the swap-remove
  * determinism statement.
@@ -137,6 +149,9 @@ export class ParticlePool {
   /** Live particle count; the live slots are `[0, aliveCount)`. */
   readonly #custom = new Map<string, Float32Array>();
 
+  /** Dense list of custom channel arrays, avoiding MapIterator allocation on spawn/kill. */
+  readonly #customValues: Float32Array[] = [];
+
   /** Obtain a named per-particle scalar by reference. The first request
    * creates zeroed storage for every slot. Channels follow dense swaps
    * automatically and are CPU data, independent of the GPU instance ABI. */
@@ -147,10 +162,27 @@ export class ParticlePool {
     if (existing) return existing;
     const values = new Float32Array(this.capacity);
     this.#custom.set(name, values);
+    this.#customValues.push(values);
     return values;
   }
 
   #aliveCount = 0;
+
+  static {
+    extractPoolInternals = (pool: ParticlePool): PoolInternals => ({
+      customValues: pool.#customValues,
+      setAliveCount: (count: number): void => {
+        pool.#aliveCount = count;
+      },
+      killUnchecked: (index: number): void => {
+        const last = pool.#aliveCount - 1;
+        if (index !== last) {
+          pool.#copySlot(last, index);
+        }
+        pool.#aliveCount = last;
+      },
+    });
+  }
 
   /**
    * Allocates every channel for `capacity` particles. This is the only
@@ -418,47 +450,53 @@ export class ParticlePool {
 
   /** Zeroes every channel of `index`. Used by {@link ParticlePool.spawn}. */
   #zero(index: number): void {
-    for (const values of this.#custom.values()) values[index] = 0;
+    const custom = this.#customValues;
+    const customLen = custom.length;
+    if (customLen > 0) {
+      for (let i = 0; i < customLen; i += 1) {
+        custom[i][index] = 0;
+      }
+    }
+    const positions = this.positions;
+    const velocities = this.velocities;
+    const sizes = this.sizes;
+    const colors = this.colors;
     const vectorBase = index * VECTOR_STRIDE;
-    this.positions[vectorBase] = 0;
-    this.positions[vectorBase + 1] = 0;
-    this.positions[vectorBase + 2] = 0;
-    this.velocities[vectorBase] = 0;
-    this.velocities[vectorBase + 1] = 0;
-    this.velocities[vectorBase + 2] = 0;
+    positions[vectorBase] = 0;
+    positions[vectorBase + 1] = 0;
+    positions[vectorBase + 2] = 0;
+    velocities[vectorBase] = 0;
+    velocities[vectorBase + 1] = 0;
+    velocities[vectorBase + 2] = 0;
     this.ages[index] = 0;
     this.lifetimes[index] = 0;
     const sizeBase = index * SIZE_STRIDE;
-    this.sizes[sizeBase] = 0;
-    this.sizes[sizeBase + 1] = 0;
+    sizes[sizeBase] = 0;
+    sizes[sizeBase + 1] = 0;
     const colorBase = index * COLOR_STRIDE;
-    for (let i = 0; i < COLOR_STRIDE; i += 1) {
-      this.colors[colorBase + i] = 0;
-    }
+    colors[colorBase] = 0;
+    colors[colorBase + 1] = 0;
+    colors[colorBase + 2] = 0;
+    colors[colorBase + 3] = 0;
+    colors[colorBase + 4] = 0;
+    colors[colorBase + 5] = 0;
+    colors[colorBase + 6] = 0;
+    colors[colorBase + 7] = 0;
   }
 
   /** Copies every channel of slot `from` over slot `to`. */
   #copySlot(from: number, to: number): void {
-    for (const values of this.#custom.values()) values[to] = values[from];
-    const fromVector = from * VECTOR_STRIDE;
-    const toVector = to * VECTOR_STRIDE;
-    this.positions[toVector] = this.positions[fromVector];
-    this.positions[toVector + 1] = this.positions[fromVector + 1];
-    this.positions[toVector + 2] = this.positions[fromVector + 2];
-    this.velocities[toVector] = this.velocities[fromVector];
-    this.velocities[toVector + 1] = this.velocities[fromVector + 1];
-    this.velocities[toVector + 2] = this.velocities[fromVector + 2];
-    this.ages[to] = this.ages[from];
-    this.lifetimes[to] = this.lifetimes[from];
-    const fromSize = from * SIZE_STRIDE;
-    const toSize = to * SIZE_STRIDE;
-    this.sizes[toSize] = this.sizes[fromSize];
-    this.sizes[toSize + 1] = this.sizes[fromSize + 1];
-    const fromColor = from * COLOR_STRIDE;
-    const toColor = to * COLOR_STRIDE;
-    for (let i = 0; i < COLOR_STRIDE; i += 1) {
-      this.colors[toColor + i] = this.colors[fromColor + i];
-    }
+    copyPoolSlot(
+      this.positions,
+      this.velocities,
+      this.ages,
+      this.lifetimes,
+      this.sizes,
+      this.colors,
+      this.#customValues,
+      from,
+      to,
+    );
   }
 
   /**
@@ -477,4 +515,56 @@ export class ParticlePool {
       );
     }
   }
+}
+
+/** Package-internal accessor wired via `ParticlePool`'s static block. */
+export function getPoolInternals(pool: ParticlePool): PoolInternals {
+  return extractPoolInternals(pool);
+}
+
+/**
+ * Unrolled slot copy shared by `ParticlePool.#copySlot` and `ParticleEmitter`'s
+ * fused simulation loop (package-internal, not re-exported from package root).
+ */
+export function copyPoolSlot(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  from: number,
+  to: number,
+): void {
+  const customLen = customValues.length;
+  if (customLen > 0) {
+    for (let i = 0; i < customLen; i += 1) {
+      customValues[i][to] = customValues[i][from];
+    }
+  }
+  const fromVector = from * VECTOR_STRIDE;
+  const toVector = to * VECTOR_STRIDE;
+  positions[toVector] = positions[fromVector];
+  positions[toVector + 1] = positions[fromVector + 1];
+  positions[toVector + 2] = positions[fromVector + 2];
+  velocities[toVector] = velocities[fromVector];
+  velocities[toVector + 1] = velocities[fromVector + 1];
+  velocities[toVector + 2] = velocities[fromVector + 2];
+  ages[to] = ages[from];
+  lifetimes[to] = lifetimes[from];
+  const fromSize = from * SIZE_STRIDE;
+  const toSize = to * SIZE_STRIDE;
+  sizes[toSize] = sizes[fromSize];
+  sizes[toSize + 1] = sizes[fromSize + 1];
+  const fromColor = from * COLOR_STRIDE;
+  const toColor = to * COLOR_STRIDE;
+  colors[toColor] = colors[fromColor];
+  colors[toColor + 1] = colors[fromColor + 1];
+  colors[toColor + 2] = colors[fromColor + 2];
+  colors[toColor + 3] = colors[fromColor + 3];
+  colors[toColor + 4] = colors[fromColor + 4];
+  colors[toColor + 5] = colors[fromColor + 5];
+  colors[toColor + 6] = colors[fromColor + 6];
+  colors[toColor + 7] = colors[fromColor + 7];
 }

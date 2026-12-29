@@ -3,7 +3,7 @@ import { writeThreeColor } from "./three-color.js";
 
 // A native standard surface stores the product of sheen color and strength.
 // Retain the source scale and family, including on a neutral physical surface.
-export const threePhysicalSheen = new WeakMap<
+export const threePhysicalSheen = /* @__PURE__ */ new WeakMap<
   StandardMaterial,
   { strength: number; color: number }
 >();

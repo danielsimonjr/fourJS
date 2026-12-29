@@ -126,3 +126,68 @@ it.each([true, false])(
     }
   },
 );
+
+it("welds translated seams with coordinates outside the signed 32-bit grid", () => {
+  const base = 1e6;
+  const positions = Float32Array.of(
+    base,
+    base,
+    base,
+    base + 1,
+    base,
+    base,
+    base,
+    base + 1,
+    base,
+    base,
+    base + 1,
+    base,
+    base + 1,
+    base,
+    base,
+    base + 1,
+    base + 1,
+    base,
+  );
+  const patch = new BufferGeometry({ positions });
+  const edges = edgesGeometry(patch);
+  expect(edges.vertexCount).toBe(8);
+  expect(edges.positions.slice(0, 6)).toEqual(positions.slice(0, 6));
+  edges.dispose();
+  patch.dispose();
+});
+
+it("preserves every distinct edge across growing output buffers", () => {
+  const count = 1400;
+  const positions = new Float32Array(count * 9);
+  for (let i = 0; i < count; i++)
+    positions.set([2 * i, 0, 0, 2 * i + 1, 0, 0, 2 * i, 1, 0], i * 9);
+  const mesh = new BufferGeometry({ positions });
+  const wire = wireframeGeometry(mesh);
+  const edges = edgesGeometry(mesh);
+  expect(wire.vertexCount).toBe(count * 6);
+  expect(edges.positions).toEqual(wire.positions);
+  expect(wire.positions.slice(-6)).toEqual(
+    Float32Array.of(2798, 1, 0, 2798, 0, 0),
+  );
+  wire.dispose();
+  edges.dispose();
+  mesh.dispose();
+});
+
+it("welds signed zeros in every component and respects the shared overlapping-group work limit", () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, -0, -0, -0),
+    indices: Uint16Array.of(0, 1, 2, 3, 1, 2),
+  });
+  geometry.addGroup(8, 1);
+  for (let i = 0; i < 8; i++) geometry.addGroup(0, 6);
+  const wire = wireframeGeometry(geometry);
+  expect(wire.vertexCount).toBe(6);
+  wire.dispose();
+  geometry.clearGroups();
+  geometry.indices = new Uint16Array(3 * 8192);
+  for (let i = 0; i < 3000; i++) geometry.addGroup(0, geometry.indices.length);
+  expect(() => wireframeGeometry(geometry)).toThrow(/too many groups overlap/);
+  geometry.dispose();
+});

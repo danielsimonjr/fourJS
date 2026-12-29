@@ -64,7 +64,7 @@ export const DEFAULT_SPACE_MODE: SpaceMode = "world";
  * them. Frozen: a caller that sorted or spliced it would change every later
  * reader's answer.
  */
-export const SPACE_MODES: readonly SpaceMode[] = Object.freeze([
+export const SPACE_MODES: readonly SpaceMode[] = /* @__PURE__ */ Object.freeze([
   "world",
   "screen",
   "viewport",

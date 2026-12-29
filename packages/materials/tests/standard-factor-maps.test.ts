@@ -119,3 +119,28 @@ it("rejects incompatible source revisions without replacing the last valid mater
   }
   mat.dispose();
 });
+
+it("retains independent normal scales and explicit physical factors", () => {
+  const options = {
+    normalScale: 0.2,
+    normalScaleY: 0.4,
+    clearcoatNormalScale: 0.3,
+    clearcoatNormalScaleY: 0.6,
+    anisotropy: 0.5,
+    anisotropyRotation: 0.25,
+    iridescence: 0.75,
+    iridescenceIOR: 1.4,
+    iridescenceThicknessRange: [110, 250] as const,
+    sheenRoughness: 0.6,
+    diffuseTransmission: 0.2,
+    diffuseRoughness: 0.4,
+    specularIntensity: 0.7,
+    attenuationDistance: 2,
+  };
+  const material = new StandardMaterial(options);
+  expect(material).toMatchObject(options);
+  expect(material.iridescenceThicknessRange).not.toBe(
+    options.iridescenceThicknessRange,
+  );
+  material.dispose();
+});

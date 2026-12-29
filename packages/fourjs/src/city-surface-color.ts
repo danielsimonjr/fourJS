@@ -1,7 +1,7 @@
 import type { ColorRGB } from "@fourjs/math";
 import { linearSwatchFromHex } from "./skyscraper-palette.js";
 export { mix, times as scale } from "./skyscraper-palette.js";
-const colors = new Map<number, ColorRGB>();
+const colors = /* @__PURE__ */ new Map<number, ColorRGB>();
 /** Resolves a packed sRGB city palette swatch in native linear color space. */
 export function rgb(hex: number): ColorRGB {
   let c = colors.get(hex);

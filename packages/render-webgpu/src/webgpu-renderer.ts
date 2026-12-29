@@ -721,33 +721,6 @@ function resolveFrameTexture(
   return renderTargets.sample(source);
 }
 
-/**
- * StandardMaterial's normal / occlusion / emissive map, or `null` — read
- * structurally like {@link metalRoughnessMapOf} (lit items have no such field).
- */
-function surfaceMapOf(
-  material: object | null,
-  field:
-    | "normalMap"
-    | "occlusionMap"
-    | "lightMap"
-    | "emissiveMap"
-    | "sheenColorMap"
-    | "sheenRoughnessMap"
-    | "specularIntensityMap"
-    | "specularColorMap"
-    | "clearcoatMap"
-    | "clearcoatRoughnessMap"
-    | "transmissionMap"
-    | "clearcoatNormalMap",
-): WgpuCacheableTexture | null {
-  return (
-    (
-      material as Record<string, WgpuCacheableTexture | null | undefined> | null
-    )?.[field] ?? null
-  );
-}
-
 /** Reads the UV channel word in each pair of packed texture-transform rows. */
 function usesSecondaryUv(rows: Float32Array | null): boolean {
   if (rows)
@@ -1162,6 +1135,7 @@ export class WebgpuRenderer implements Renderer {
   readonly #frustum = new Frustum();
 
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
+  readonly #viewListOptions = { frustum: this.#frustum, pixels: this.#rect };
 
   /** Whether a live device enabled the named WebGPU feature when it was requested. */
   hasDeviceFeature(name: string): boolean {
@@ -1563,8 +1537,10 @@ export class WebgpuRenderer implements Renderer {
       targetRecord?.height ??
       Math.max(1, Math.round(this.#height * this.#resolution));
 
-    if (this.#transmission.renderingItems === null) {
-      this.#transmission.prepare(
+    // The recursive opaque pass already has the projected material fields.
+    let hasTransmissionCaptures = this.#transmission.renderingItems !== null;
+    if (!hasTransmissionCaptures) {
+      hasTransmissionCaptures = this.#transmission.prepare(
         originalItems,
         views,
         surfaceWidth,
@@ -2150,10 +2126,12 @@ export class WebgpuRenderer implements Renderer {
       // §87's cull, against the un-remapped matrix in the WebGL clip convention
       // both backends share (see the module header on clip depth).
       this.#frustum.setFromViewProjection(this.#viewProjection, range);
-      const viewItems = buildViewRenderList(items, view, this.#viewList, {
-        frustum: this.#frustum,
-        pixels: rect,
-      });
+      const viewItems = buildViewRenderList(
+        items,
+        view,
+        this.#viewList,
+        this.#viewListOptions,
+      );
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
@@ -2568,15 +2546,15 @@ export class WebgpuRenderer implements Renderer {
           const directionPass = this.#transmission.directionPass;
           const diffusePass = this.#transmission.diffusePass;
           const diffuseField =
-            item.kind === "standard" && !opticalPass
+            hasTransmissionCaptures && item.kind === "standard" && !opticalPass
               ? this.#transmission.diffuseTexture(view, item.material)
               : null;
           const directionField =
-            item.kind === "standard" && !opticalPass
+            hasTransmissionCaptures && item.kind === "standard" && !opticalPass
               ? this.#transmission.directionTexture(view, item.material)
               : null;
           const opticalField =
-            item.kind === "standard" && !opticalPass
+            hasTransmissionCaptures && item.kind === "standard" && !opticalPass
               ? this.#transmission.opticalTexture(view, item.material)
               : null;
           const map =
@@ -2633,7 +2611,10 @@ export class WebgpuRenderer implements Renderer {
           let useSpecularMaps = false;
           let useClearcoatMaps = false;
           const sceneColor =
-            usesLighting && !opticalPass && item.material.transmission > 0
+            hasTransmissionCaptures &&
+            usesLighting &&
+            !opticalPass &&
+            item.material.transmission > 0
               ? this.#transmission.texture(view)
               : null;
           let useTransmissionMap = false;
@@ -2641,62 +2622,48 @@ export class WebgpuRenderer implements Renderer {
             usesLighting &&
             (record.uvBuffer !== null || sceneColor !== null)
           ) {
-            const sampledMaterial =
+            const sm =
               record.uvBuffer === null || opticalPass ? null : item.material;
-            const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
+            const normalSource = sm?.normalMap ?? null;
             const occlusionSource =
-              diffuseField ??
-              surfaceMapOf(sampledMaterial, "lightMap") ??
-              surfaceMapOf(sampledMaterial, "occlusionMap");
-            const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
+              diffuseField ?? sm?.lightMap ?? sm?.occlusionMap ?? null;
+            const emissiveSource = sm?.emissiveMap ?? null;
             const specularIntensity =
               opticalPass &&
               item.material.alphaCutoff != null &&
               record.uvBuffer !== null
-                ? item.material.map
-                : surfaceMapOf(sampledMaterial, "specularIntensityMap");
-            const specularColor = surfaceMapOf(
-              sampledMaterial,
-              "specularColorMap",
-            );
-            const sheenColor =
-              diffusePass && item.kind === "standard"
-                ? ((diffusePass === "color"
-                    ? item.material.diffuseTransmissionColorMap
-                    : diffusePass === "irradiance"
-                      ? item.material.lightMap
-                      : item.material.occlusionMap) ?? null)
-                : directionPass && item.kind === "standard"
-                  ? (item.material.anisotropyMap ?? null)
-                  : opticalPass
-                    ? (item.material.iridescenceMap ?? null)
-                    : surfaceMapOf(sampledMaterial, "sheenColorMap");
-            const sheenRoughness =
-              diffusePass && item.kind === "standard"
-                ? ((diffusePass === "color"
-                    ? item.material.diffuseTransmissionMap
-                    : item.material.thicknessMap) ?? null)
-                : directionPass && item.kind === "standard"
-                  ? (item.material.sheenRoughnessMap ?? null)
-                  : (directionField ??
-                    (opticalPass
-                      ? (item.material.iridescenceThicknessMap ?? null)
-                      : surfaceMapOf(sampledMaterial, "sheenRoughnessMap")));
+                ? (item.material.map ?? null)
+                : (sm?.specularIntensityMap ?? null);
+            const specularColor = sm?.specularColorMap ?? null;
+            const sheenColor = diffusePass
+              ? ((diffusePass === "color"
+                  ? item.material.diffuseTransmissionColorMap
+                  : diffusePass === "irradiance"
+                    ? item.material.lightMap
+                    : item.material.occlusionMap) ?? null)
+              : directionPass
+                ? (item.material.anisotropyMap ?? null)
+                : opticalPass
+                  ? (item.material.iridescenceMap ?? null)
+                  : (sm?.sheenColorMap ?? null);
+            const sheenRoughness = diffusePass
+              ? ((diffusePass === "color"
+                  ? item.material.diffuseTransmissionMap
+                  : item.material.thicknessMap) ?? null)
+              : directionPass
+                ? (item.material.sheenRoughnessMap ?? null)
+                : (directionField ??
+                  (opticalPass
+                    ? (item.material.iridescenceThicknessMap ?? null)
+                    : (sm?.sheenRoughnessMap ?? null)));
             useSheenMaps = sheenColor !== null || sheenRoughness !== null;
-            const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
-            const clearcoatRoughness = surfaceMapOf(
-              sampledMaterial,
-              "clearcoatRoughnessMap",
-            );
-            const clearcoatNormal = surfaceMapOf(
-              sampledMaterial,
-              "clearcoatNormalMap",
-            );
+            const clearcoat = sm?.clearcoatMap ?? null;
+            const clearcoatRoughness = sm?.clearcoatRoughnessMap ?? null;
+            const clearcoatNormal = sm?.clearcoatNormalMap ?? null;
             const transmissionSource =
               (opticalField !== null || sceneColor !== null || opticalPass) &&
               record.uvBuffer !== null
-                ? (opticalField ??
-                  surfaceMapOf(item.material, "transmissionMap"))
+                ? (opticalField ?? item.material.transmissionMap ?? null)
                 : null;
             useTransmissionMap = transmissionSource !== null;
             useClearcoatMaps =
@@ -4798,9 +4765,11 @@ export class WebgpuRenderer implements Renderer {
     this.#uniformStaging[mask + 1] = material.alphaHash ? 1 : 0;
 
     pass.setPipeline(pipeline);
-    pass.setBindGroup(0, this.#acquireSpriteBindGroup(device, uniformBuffer), [
-      block * UNIFORM_STRIDE_BYTES,
-    ]);
+    pass.setBindGroup(
+      0,
+      this.#acquireSpriteBindGroup(device, uniformBuffer),
+      dynamicOffset(block * UNIFORM_STRIDE_BYTES),
+    );
     pass.setBindGroup(MAP_BIND_GROUP_INDEX, mapBindGroup);
     let reference = stencilReference;
     if (stencilRecord !== undefined) {
@@ -5750,29 +5719,108 @@ export class WebgpuRenderer implements Renderer {
   ): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
-    if (includeFog) staging.set(this.#fog, base + FOG_OFFSET / 4);
-    const viewBase = base + DRAW_VIEW_PROJECTION_OFFSET / 4;
-    const modelBase = base + DRAW_MODEL_OFFSET / 4;
-    const colorBase = base + DRAW_COLOR_OFFSET / 4;
-    for (let index = 0; index < 16; index += 1) {
-      // `Matrix4.elements` is a `Float64Array`; the uniform block is `f32`, so
-      // the narrowing happens here, element by element, rather than through an
-      // intermediate allocation per draw.
-      staging[viewBase + index] = viewProjection.elements[index];
-      staging[modelBase + index] =
-        model === null ? (index % 5 === 0 ? 1 : 0) : model.elements[index];
+    if (includeFog) {
+      const fog = this.#fog;
+      const fb = base + FOG_OFFSET / 4;
+      staging[fb] = fog[0];
+      staging[fb + 1] = fog[1];
+      staging[fb + 2] = fog[2];
+      staging[fb + 3] = fog[3];
     }
+    const vp = viewProjection.elements;
+    const viewBase = base + DRAW_VIEW_PROJECTION_OFFSET / 4;
+    staging[viewBase] = vp[0];
+    staging[viewBase + 1] = vp[1];
+    staging[viewBase + 2] = vp[2];
+    staging[viewBase + 3] = vp[3];
+    staging[viewBase + 4] = vp[4];
+    staging[viewBase + 5] = vp[5];
+    staging[viewBase + 6] = vp[6];
+    staging[viewBase + 7] = vp[7];
+    staging[viewBase + 8] = vp[8];
+    staging[viewBase + 9] = vp[9];
+    staging[viewBase + 10] = vp[10];
+    staging[viewBase + 11] = vp[11];
+    staging[viewBase + 12] = vp[12];
+    staging[viewBase + 13] = vp[13];
+    staging[viewBase + 14] = vp[14];
+    staging[viewBase + 15] = vp[15];
+    const modelBase = base + DRAW_MODEL_OFFSET / 4;
+    if (model === null) {
+      staging[modelBase] = 1;
+      staging[modelBase + 1] = 0;
+      staging[modelBase + 2] = 0;
+      staging[modelBase + 3] = 0;
+      staging[modelBase + 4] = 0;
+      staging[modelBase + 5] = 1;
+      staging[modelBase + 6] = 0;
+      staging[modelBase + 7] = 0;
+      staging[modelBase + 8] = 0;
+      staging[modelBase + 9] = 0;
+      staging[modelBase + 10] = 1;
+      staging[modelBase + 11] = 0;
+      staging[modelBase + 12] = 0;
+      staging[modelBase + 13] = 0;
+      staging[modelBase + 14] = 0;
+      staging[modelBase + 15] = 1;
+    } else {
+      const m = model.elements;
+      staging[modelBase] = m[0];
+      staging[modelBase + 1] = m[1];
+      staging[modelBase + 2] = m[2];
+      staging[modelBase + 3] = m[3];
+      staging[modelBase + 4] = m[4];
+      staging[modelBase + 5] = m[5];
+      staging[modelBase + 6] = m[6];
+      staging[modelBase + 7] = m[7];
+      staging[modelBase + 8] = m[8];
+      staging[modelBase + 9] = m[9];
+      staging[modelBase + 10] = m[10];
+      staging[modelBase + 11] = m[11];
+      staging[modelBase + 12] = m[12];
+      staging[modelBase + 13] = m[13];
+      staging[modelBase + 14] = m[14];
+      staging[modelBase + 15] = m[15];
+    }
+    const colorBase = base + DRAW_COLOR_OFFSET / 4;
     staging[colorBase] = red;
     staging[colorBase + 1] = green;
     staging[colorBase + 2] = blue;
     staging[colorBase + 3] = alpha;
     // Inverse-transpose of the model's upper 3×3, packed as a WGSL uniform
     // `mat3x3` (three columns padded to vec4). Identity when the mat4 upload
-    // was identity (`model === null`) or when the upper 3×3 is singular.
+    // was identity (`model === null`) or when the upper 3×3 is identity/singular.
     const normalBase = base + DRAW_NORMAL_OFFSET / 4;
-    writeNormalMatrixOrIdentity(model, staging, normalBase, 4);
-    for (let column = 0; column < 3; column++)
-      staging[normalBase + column * 4 + 3] = 0;
+    if (
+      model === null ||
+      (model.elements[0] === 1 &&
+        model.elements[5] === 1 &&
+        model.elements[10] === 1 &&
+        model.elements[1] === 0 &&
+        model.elements[2] === 0 &&
+        model.elements[4] === 0 &&
+        model.elements[6] === 0 &&
+        model.elements[8] === 0 &&
+        model.elements[9] === 0)
+    ) {
+      staging[normalBase] = 1;
+      staging[normalBase + 1] = 0;
+      staging[normalBase + 2] = 0;
+      staging[normalBase + 3] = 0;
+      staging[normalBase + 4] = 0;
+      staging[normalBase + 5] = 1;
+      staging[normalBase + 6] = 0;
+      staging[normalBase + 7] = 0;
+      staging[normalBase + 8] = 0;
+      staging[normalBase + 9] = 0;
+      staging[normalBase + 10] = 1;
+      staging[normalBase + 11] = 0;
+    } else {
+      writeNormalMatrixOrIdentity(model, staging, normalBase, 4);
+      staging[normalBase + 3] = 0;
+      staging[normalBase + 7] = 0;
+      staging[normalBase + 11] = 0;
+    }
   }
 
   /**
@@ -5961,6 +6009,7 @@ export class WebgpuRenderer implements Renderer {
 /** Detects authored dielectric factors that need the extended standard draw block. */
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
+  const sc = material.sheenColor;
   return (
     (material.normalMap &&
       material.normalScaleY !== undefined &&
@@ -5973,7 +6022,7 @@ function hasSpecularFactors(material: StandardMaterialLike): boolean {
     (material.diffuseTransmission ?? 0) > 0 ||
     (material.anisotropy ?? 0) > 0 ||
     (material.iridescence ?? 0) > 0 ||
-    !!material.sheenColor?.some((component) => component > 0) ||
+    (sc !== undefined && (sc[0] > 0 || sc[1] > 0 || sc[2] > 0)) ||
     (material.transmission ?? 0) > 0 ||
     (material.specularIntensity ?? 1) !== 1 ||
     (c !== undefined && (c[0] !== 1 || c[1] !== 1 || c[2] !== 1))

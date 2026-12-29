@@ -1274,3 +1274,30 @@ describe("preserved payload bytes must not go stale (#1407c closer)", () => {
     ]);
   });
 });
+
+it("checks surrogate pairs on runtimes without String.prototype.isWellFormed", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    String.prototype,
+    "isWellFormed",
+  );
+  if (descriptor)
+    Object.defineProperty(String.prototype, "isWellFormed", {
+      value: undefined,
+    });
+  try {
+    for (const key of ["\ud800", "\udc00", "\ud800x", "\ud800\ue000"]) {
+      expect(() =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { [key]: { url: "/a" } },
+        }),
+      ).toThrow(/well-formed Unicode/);
+    }
+    expect(() =>
+      encodeFourBinaryPackage({ document, manifest: { "a🌙": { url: "/a" } } }),
+    ).not.toThrow();
+  } finally {
+    if (descriptor)
+      Object.defineProperty(String.prototype, "isWellFormed", descriptor);
+  }
+});

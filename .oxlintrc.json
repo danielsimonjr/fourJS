@@ -10,7 +10,8 @@
     ".claude/worktrees/**",
     ".dogfood/**",
     "tools/create-dependency-graph/**",
-    "tools/query-dependency-graph/**"
+    "tools/query-dependency-graph/**",
+    "packages/wasm-kernels/assembly/**"
   ],
   "rules": {
     "no-var": "error",

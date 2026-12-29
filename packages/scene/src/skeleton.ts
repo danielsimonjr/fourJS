@@ -97,6 +97,61 @@ function invalidSkeleton(
   throw new FourError("INVALID_SCENE_GRAPH", message, { context });
 }
 
+/** Fallback general 4×4 joint product for non-affine inputs (§33 exact order). */
+function writeGeneralJoint(
+  rootInv: Matrix4,
+  boneWorld: Matrix4,
+  binds: Float32Array,
+  palette: Float32Array,
+  base: number,
+): void {
+  jointScratch
+    .copy(rootInv)
+    .multiply(boneWorld)
+    .multiply(bindScratch.fromArray(binds, base));
+  const elements = jointScratch.elements;
+  for (let k = 0; k < FLOATS_PER_JOINT; k += 1) {
+    palette[base + k] = elements[k];
+  }
+}
+
+/**
+ * Resolves `bone`'s world matrix via full ancestor walk and records its
+ * parent's index in `parentIndex` when the parent is `skinRoot` (`-1`) or an
+ * earlier bone (`0 <= j < i`), so subsequent frames avoid O(depth) recursion.
+ */
+function resolveBoneWorldSlow(
+  bones: readonly Bone[],
+  parentIndex: Int32Array,
+  i: number,
+  bone: Bone,
+  skinRoot: Node,
+): Matrix4 {
+  const world = resolveWorldTransform(bone);
+  const pIdx = parentIndex[i];
+  if (pIdx !== -3) {
+    const parent = bone.parent;
+    if (parent === null) {
+      parentIndex[i] = -3;
+    } else if (parent === skinRoot) {
+      parentIndex[i] = -1;
+    } else if (i > 0 && parent === bones[i - 1]) {
+      parentIndex[i] = i - 1;
+    } else {
+      let found = -3;
+      const minJ = i > 256 ? i - 256 : 0;
+      for (let j = i - 2; j >= minJ; j -= 1) {
+        if (bones[j] === parent) {
+          found = j;
+          break;
+        }
+      }
+      parentIndex[i] = found;
+    }
+  }
+  return world;
+}
+
 /**
  * A rig: an ordered set of {@link Bone}s, their inverse bind matrices, and the
  * joint-matrix palette derived from them every frame (§54; RFC 0003 §1b).
@@ -166,6 +221,13 @@ export class Skeleton {
    * one draws the bind pose rather than garbage.
    */
   readonly jointMatrices: Float32Array;
+
+  /**
+   * Cached parent index per bone for O(1) incremental world resolution in
+   * {@link Skeleton.update} when `worldOf` is omitted: `-2` = uncached,
+   * `-1` = `skinRoot`, `>= 0` = earlier bone index `< i`, `-3` = external/later.
+   */
+  readonly #parentIndex: Int32Array;
 
   /**
    * Builds a skeleton over `bones` (§85-validated: non-empty, no duplicate
@@ -250,6 +312,9 @@ export class Skeleton {
       palette[base + 15] = 1;
     }
     this.jointMatrices = palette;
+    const parentIndex = new Int32Array(bones.length);
+    parentIndex.fill(-2);
+    this.#parentIndex = parentIndex;
   }
 
   /** Number of joints — `bones.length`, named for the palette's consumers. */
@@ -302,17 +367,177 @@ export class Skeleton {
     const bones = this.bones;
     const binds = this.inverseBindMatrices;
     const palette = this.jointMatrices;
-    const world = worldOf ?? resolveWorldTransform;
-    rootInverseScratch.copy(world(skinRoot)).invert();
-    for (let i = 0; i < bones.length; i += 1) {
+    const parentIndex = this.#parentIndex;
+    const rootWorld =
+      worldOf !== undefined
+        ? worldOf(skinRoot)
+        : resolveWorldTransform(skinRoot);
+    rootInverseScratch.copy(rootWorld).invert();
+    const ri = rootInverseScratch.elements;
+    const ri0 = ri[0],
+      ri1 = ri[1],
+      ri2 = ri[2],
+      ri3 = ri[3];
+    const ri4 = ri[4],
+      ri5 = ri[5],
+      ri6 = ri[6],
+      ri7 = ri[7];
+    const ri8 = ri[8],
+      ri9 = ri[9],
+      ri10 = ri[10],
+      ri11 = ri[11];
+    const ri12 = ri[12],
+      ri13 = ri[13],
+      ri14 = ri[14],
+      ri15 = ri[15];
+    const rootAffine = ri3 === 0 && ri7 === 0 && ri11 === 0 && ri15 === 1;
+    const rootTransOnly =
+      rootAffine &&
+      ri0 === 1 &&
+      ri1 === 0 &&
+      ri2 === 0 &&
+      ri4 === 0 &&
+      ri5 === 1 &&
+      ri6 === 0 &&
+      ri8 === 0 &&
+      ri9 === 0 &&
+      ri10 === 1;
+
+    const count = bones.length;
+    for (let i = 0; i < count; i += 1) {
+      const bone = bones[i];
+      let boneWorld: Matrix4;
+      if (worldOf !== undefined) {
+        boneWorld = worldOf(bone);
+      } else {
+        const parent = bone.parent;
+        const pIdx = parentIndex[i];
+        if (
+          parent !== null &&
+          ((pIdx >= 0 && bones[pIdx] === parent) ||
+            (pIdx === -1 && parent === skinRoot))
+        ) {
+          const pt = parent.transform;
+          bone.transform.resolveFromParent(
+            bone,
+            parent,
+            pt.worldMatrix,
+            pt.worldVersion,
+          );
+          boneWorld = bone.transform.worldMatrix;
+        } else {
+          boneWorld = resolveBoneWorldSlow(
+            bones,
+            parentIndex,
+            i,
+            bone,
+            skinRoot,
+          );
+        }
+      }
+
       const base = i * FLOATS_PER_JOINT;
-      jointScratch
-        .copy(rootInverseScratch)
-        .multiply(world(bones[i]))
-        .multiply(bindScratch.fromArray(binds, base));
-      const elements = jointScratch.elements;
-      for (let k = 0; k < FLOATS_PER_JOINT; k += 1) {
-        palette[base + k] = elements[k];
+      const w = boneWorld.elements;
+      if (
+        rootAffine &&
+        w[3] === 0 &&
+        w[7] === 0 &&
+        w[11] === 0 &&
+        w[15] === 1
+      ) {
+        let t00: number, t10: number, t20: number;
+        let t01: number, t11: number, t21: number;
+        let t02: number, t12: number, t22: number;
+        let t03: number, t13: number, t23: number;
+        if (rootTransOnly) {
+          t00 = w[0];
+          t10 = w[1];
+          t20 = w[2];
+          t01 = w[4];
+          t11 = w[5];
+          t21 = w[6];
+          t02 = w[8];
+          t12 = w[9];
+          t22 = w[10];
+          t03 = w[12] + ri12;
+          t13 = w[13] + ri13;
+          t23 = w[14] + ri14;
+        } else {
+          const w0 = w[0],
+            w1 = w[1],
+            w2 = w[2];
+          const w4 = w[4],
+            w5 = w[5],
+            w6 = w[6];
+          const w8 = w[8],
+            w9 = w[9],
+            w10 = w[10];
+          const w12 = w[12],
+            w13 = w[13],
+            w14 = w[14];
+          t00 = ri0 * w0 + ri4 * w1 + ri8 * w2;
+          t10 = ri1 * w0 + ri5 * w1 + ri9 * w2;
+          t20 = ri2 * w0 + ri6 * w1 + ri10 * w2;
+          t01 = ri0 * w4 + ri4 * w5 + ri8 * w6;
+          t11 = ri1 * w4 + ri5 * w5 + ri9 * w6;
+          t21 = ri2 * w4 + ri6 * w5 + ri10 * w6;
+          t02 = ri0 * w8 + ri4 * w9 + ri8 * w10;
+          t12 = ri1 * w8 + ri5 * w9 + ri9 * w10;
+          t22 = ri2 * w8 + ri6 * w9 + ri10 * w10;
+          t03 = ri0 * w12 + ri4 * w13 + ri8 * w14 + ri12;
+          t13 = ri1 * w12 + ri5 * w13 + ri9 * w14 + ri13;
+          t23 = ri2 * w12 + ri6 * w13 + ri10 * w14 + ri14;
+        }
+
+        if (
+          binds[base + 3] === 0 &&
+          binds[base + 7] === 0 &&
+          binds[base + 11] === 0 &&
+          binds[base + 15] === 1
+        ) {
+          const b0 = binds[base],
+            b1 = binds[base + 1],
+            b2 = binds[base + 2];
+          const b4 = binds[base + 4],
+            b5 = binds[base + 5],
+            b6 = binds[base + 6];
+          const b8 = binds[base + 8],
+            b9 = binds[base + 9],
+            b10 = binds[base + 10];
+          const b12 = binds[base + 12],
+            b13 = binds[base + 13],
+            b14 = binds[base + 14];
+
+          palette[base] = t00 * b0 + t01 * b1 + t02 * b2;
+          palette[base + 1] = t10 * b0 + t11 * b1 + t12 * b2;
+          palette[base + 2] = t20 * b0 + t21 * b1 + t22 * b2;
+          palette[base + 3] = 0;
+
+          palette[base + 4] = t00 * b4 + t01 * b5 + t02 * b6;
+          palette[base + 5] = t10 * b4 + t11 * b5 + t12 * b6;
+          palette[base + 6] = t20 * b4 + t21 * b5 + t22 * b6;
+          palette[base + 7] = 0;
+
+          palette[base + 8] = t00 * b8 + t01 * b9 + t02 * b10;
+          palette[base + 9] = t10 * b8 + t11 * b9 + t12 * b10;
+          palette[base + 10] = t20 * b8 + t21 * b9 + t22 * b10;
+          palette[base + 11] = 0;
+
+          palette[base + 12] = t00 * b12 + t01 * b13 + t02 * b14 + t03;
+          palette[base + 13] = t10 * b12 + t11 * b13 + t12 * b14 + t13;
+          palette[base + 14] = t20 * b12 + t21 * b13 + t22 * b14 + t23;
+          palette[base + 15] = 1;
+        } else {
+          writeGeneralJoint(
+            rootInverseScratch,
+            boneWorld,
+            binds,
+            palette,
+            base,
+          );
+        }
+      } else {
+        writeGeneralJoint(rootInverseScratch, boneWorld, binds, palette, base);
       }
     }
   }

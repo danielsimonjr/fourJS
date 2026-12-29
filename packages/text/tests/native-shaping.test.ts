@@ -11,6 +11,72 @@ function font(name = "dejavu-shaping.ttf") {
   );
 }
 
+it("detects the first assigned script past neutral and unassigned characters", () => {
+  const engine = new NativeShapingEngine();
+  const fontId = engine.addFont(font("NotoSansArabic-Regular.ttf"));
+  for (const prefix of ["\u038b", "\u038d", "\u03a2", "·", "😀", "\ud800"]) {
+    const query = { fontId, text: prefix + "سلام" };
+    const auto = engine.shape(query)[0].glyphs;
+    expect(auto).toEqual(engine.shape({ ...query, script: "Arab" })[0].glyphs);
+    expect(auto).toHaveLength(4);
+  }
+  engine.dispose();
+});
+
+it("reuses shaping plans without changing glyphs across script and language switches", () => {
+  const engine = new NativeShapingEngine();
+  const fontId = engine.addFont(font("NotoSans-Regular.ttf"));
+  for (const [text, script] of [
+    ["1αβ", "Grek"],
+    ["Яя", "Cyrl"],
+    ["Ώ", "Grek"],
+    ["ᾀ", "Grek"],
+    ["Ӂ", "Cyrl"],
+    ["Ԁ", "Cyrl"],
+    ["éffi", "Latn"],
+  ]) {
+    const query = { fontId, text, language: "en" };
+    const glyphs = engine.shape(query)[0].glyphs;
+    expect(engine.shape({ ...query, language: "EN-US" })[0].glyphs).toEqual(
+      glyphs,
+    );
+    expect(
+      engine.shape({ ...query, script, fontIds: [fontId] })[0].glyphs,
+    ).toEqual(glyphs);
+  }
+  expect(() => engine.shape({ fontId, text: "a", script: "α" })).toThrow(
+    "ASCII",
+  );
+  engine.dispose();
+});
+
+it("preserves combining-mark positioning and direction when a fallback font shapes Arabic", () => {
+  const engine = new NativeShapingEngine();
+  const latin = engine.addFont(font("NotoSans-Regular.ttf"));
+  const arabic = engine.addFont(font("NotoSansArabic-Regular.ttf"));
+  const query = {
+    text: "پ\u0651\u064e",
+    direction: "rtl",
+    language: "AR",
+  } as const;
+  const primary = engine.shape({ ...query, fontId: arabic, script: "arab" })[0];
+  const fallback = engine.shape({
+    ...query,
+    fontId: latin,
+    fontIds: [latin, arabic],
+  })[0];
+  expect(fallback.direction).toBe(primary.direction);
+  expect(fallback.glyphs).toEqual(
+    primary.glyphs.map((g) => ({ ...g, fontId: arabic })),
+  );
+  expect(
+    fallback.glyphs.some(
+      (g) => g.advanceX === 0 && (g.offsetX !== 0 || g.offsetY !== 0),
+    ),
+  ).toBe(true);
+  engine.dispose();
+});
+
 it("owns the bytes, validates the caller and releases registered fonts", () => {
   const engine = new NativeShapingEngine();
   const bytes = font();

@@ -121,7 +121,7 @@
  */
 
 import { FourError, type Component, type ComponentHost } from "@fourjs/core";
-import { Quaternion, Vector3 } from "@fourjs/math";
+import { Vector3 } from "@fourjs/math";
 import {
   beginOwnedTransformWrite,
   endOwnedTransformWrite,
@@ -273,7 +273,14 @@ export class MotionSystem implements SimulationSystem {
   /** Tracked nodes in insertion order (§33: deterministic iteration). */
   readonly #tracked = new Set<Node>();
 
-  /** Delta rotation for the current node's angular step. */
+  /** Dense node array synchronized lazily from `#tracked`. */
+  readonly #nodes: Node[] = [];
+
+  /** Cached `MotionComponent` per dense slot, validated via `motion.host === node`. */
+  readonly #motions: Array<MotionComponent | null> = [];
+
+  /** Set whenever `#tracked` changes so `#nodes`/`#motions` rebuild once. */
+  #cacheDirty = false;
 
   /** Set by {@link MotionSystem.dispose}; disposal is terminal (§83). */
   #disposed = false;
@@ -298,11 +305,6 @@ export class MotionSystem implements SimulationSystem {
     }
   }
 
-  readonly #deltaRotation = new Quaternion();
-
-  /** `delta · rotation` before it is written back. */
-  readonly #composedRotation = new Quaternion();
-
   constructor(options: MotionSystemOptions = {}) {
     this.priority = options.priority ?? PRIORITY_KINEMATICS;
   }
@@ -326,13 +328,24 @@ export class MotionSystem implements SimulationSystem {
    */
   track(node: Node): Node {
     this.#requireLive();
+    const before = this.#tracked.size;
     this.#tracked.add(node);
+    if (this.#tracked.size !== before) {
+      if (!this.#cacheDirty) {
+        this.#nodes.push(node);
+        this.#motions.push(node.getComponent(MotionComponent) ?? null);
+      }
+    }
     return node;
   }
 
   /** Stops advancing `node`. Returns whether it was tracked. */
   untrack(node: Node): boolean {
-    return this.#tracked.delete(node);
+    const deleted = this.#tracked.delete(node);
+    if (deleted) {
+      this.#cacheDirty = true;
+    }
+    return deleted;
   }
 
   /** Whether `node` is tracked. */
@@ -343,6 +356,9 @@ export class MotionSystem implements SimulationSystem {
   /** Stops advancing every node. The system stays registered. */
   clear(): void {
     this.#tracked.clear();
+    this.#nodes.length = 0;
+    this.#motions.length = 0;
+    this.#cacheDirty = false;
   }
 
   /** No per-registration setup is needed (§39). */
@@ -353,29 +369,162 @@ export class MotionSystem implements SimulationSystem {
   /** Advances every tracked node by `time.fixedDeltaTime` seconds. */
   fixedUpdate(context: FixedUpdateContext): void {
     this.#requireLive();
+    const count = this.#tracked.size;
+    if (count === 0) {
+      return;
+    }
+    const nodes = this.#nodes;
+    const motions = this.#motions;
+    if (this.#cacheDirty) {
+      nodes.length = 0;
+      motions.length = 0;
+      for (const node of this.#tracked) {
+        nodes.push(node);
+        motions.push(node.getComponent(MotionComponent) ?? null);
+      }
+      this.#cacheDirty = false;
+    }
+
     const dt = context.time.fixedDeltaTime;
-    for (const node of this.#tracked) {
-      if (!node.enabled) {
-        continue;
+    const halfDt = dt * 0.5;
+    beginOwnedTransformWrite();
+    try {
+      for (let i = 0; i < count; i += 1) {
+        const node = nodes[i];
+        if (!node.enabled) {
+          continue;
+        }
+        let motion = motions[i];
+        if (motion === null || motion.host !== node) {
+          motion = node.getComponent(MotionComponent) ?? null;
+          motions[i] = motion;
+          if (motion === null) {
+            continue;
+          }
+        }
+        // §42: this system writes as `kinematic`; anything else owns the
+        // transform, so the write is refused rather than silently applied. The
+        // component-lookup test comes first on purpose — a tracked node with no
+        // `MotionComponent` is not a writer at all and must not warn.
+        if (node.transformAuthority !== MOTION_SYSTEM_AUTHORITY) {
+          warnAuthorityConflict(node, MOTION_SYSTEM_AUTHORITY);
+          continue;
+        }
+
+        const transform = node.transform;
+
+        // --- linear: v += a·dt, damp, clamp, then x += v·dt -----------------
+        const linearVelocity = motion.linearVelocity;
+        const linearAcceleration = motion.linearAcceleration;
+        const damping = motion.damping;
+        let vx = linearVelocity.x + linearAcceleration.x * dt;
+        let vy = linearVelocity.y + linearAcceleration.y * dt;
+        let vz = linearVelocity.z + linearAcceleration.z * dt;
+        if (damping !== 0) {
+          const linearFactor = 1 / (1 + damping * dt);
+          vx *= linearFactor;
+          vy *= linearFactor;
+          vz *= linearFactor;
+        }
+
+        const maxSpeed = motion.maxSpeed;
+        if (maxSpeed !== undefined) {
+          const speedSquared = vx * vx + vy * vy + vz * vz;
+          if (speedSquared > maxSpeed * maxSpeed) {
+            const scale = maxSpeed / Math.sqrt(speedSquared);
+            vx *= scale;
+            vy *= scale;
+            vz *= scale;
+          }
+        }
+        linearVelocity.set(vx, vy, vz);
+
+        const position = transform.position;
+        position.set(
+          position.x + vx * dt,
+          position.y + vy * dt,
+          position.z + vz * dt,
+        );
+
+        // --- angular: identical shape, applied as an axis-angle premultiply -
+        const angularVelocity = motion.angularVelocity;
+        const angularAcceleration = motion.angularAcceleration;
+        const awx0 = angularVelocity.x;
+        const awy0 = angularVelocity.y;
+        const awz0 = angularVelocity.z;
+        const aax = angularAcceleration.x;
+        const aay = angularAcceleration.y;
+        const aaz = angularAcceleration.z;
+        if (
+          awx0 === 0 &&
+          awy0 === 0 &&
+          awz0 === 0 &&
+          aax === 0 &&
+          aay === 0 &&
+          aaz === 0
+        ) {
+          continue;
+        }
+        const angularDamping = motion.angularDamping;
+        let wx = awx0 + aax * dt;
+        let wy = awy0 + aay * dt;
+        let wz = awz0 + aaz * dt;
+        if (angularDamping !== 0) {
+          const angularFactor = 1 / (1 + angularDamping * dt);
+          wx *= angularFactor;
+          wy *= angularFactor;
+          wz *= angularFactor;
+        }
+
+        const maxAngularSpeed = motion.maxAngularSpeed;
+        let angularSpeedSquared = wx * wx + wy * wy + wz * wz;
+        let angularSpeed = -1;
+        if (
+          maxAngularSpeed !== undefined &&
+          angularSpeedSquared > maxAngularSpeed * maxAngularSpeed
+        ) {
+          angularSpeed = maxAngularSpeed;
+          const scale = maxAngularSpeed / Math.sqrt(angularSpeedSquared);
+          wx *= scale;
+          wy *= scale;
+          wz *= scale;
+          angularSpeedSquared = maxAngularSpeed * maxAngularSpeed;
+        }
+        angularVelocity.set(wx, wy, wz);
+
+        if (angularSpeedSquared > 0) {
+          if (angularSpeed < 0) {
+            angularSpeed = Math.sqrt(angularSpeedSquared);
+          }
+          const halfAngle = angularSpeed * halfDt;
+          const s = Math.sin(halfAngle) / angularSpeed;
+          const qx = wx * s;
+          const qy = wy * s;
+          const qz = wz * s;
+          const qw = Math.cos(halfAngle);
+
+          const rot = transform.rotation;
+          const rx = rot.x;
+          const ry = rot.y;
+          const rz = rot.z;
+          const rw = rot.w;
+
+          // Premultiply: composed = delta * rot, then renormalize.
+          const cx = qw * rx + qx * rw + qy * rz - qz * ry;
+          const cy = qw * ry - qx * rz + qy * rw + qz * rx;
+          const cz = qw * rz + qx * ry - qy * rx + qz * rw;
+          const cw = qw * rw - qx * rx - qy * ry - qz * rz;
+          const lenSq = cx * cx + cy * cy + cz * cz + cw * cw;
+          if (lenSq > 0) {
+            const invLen = 1 / Math.sqrt(lenSq);
+            rot.set(cx * invLen, cy * invLen, cz * invLen, cw * invLen);
+          } else {
+            rot.set(0, 0, 0, 1);
+          }
+        }
       }
-      const motion = node.getComponent(MotionComponent);
-      if (motion === undefined) {
-        continue;
-      }
-      // §42: this system writes as `kinematic`; anything else owns the
-      // transform, so the write is refused rather than silently applied. The
-      // component-lookup test comes first on purpose — a tracked node with no
-      // `MotionComponent` is not a writer at all and must not warn.
-      if (node.transformAuthority !== MOTION_SYSTEM_AUTHORITY) {
-        warnAuthorityConflict(node, MOTION_SYSTEM_AUTHORITY);
-        continue;
-      }
-      beginOwnedTransformWrite();
-      try {
-        this.#advance(node, motion, dt);
-      } finally {
-        endOwnedTransformWrite();
-      }
+    } finally {
+      endOwnedTransformWrite();
     }
   }
 
@@ -386,70 +535,8 @@ export class MotionSystem implements SimulationSystem {
     }
     this.#disposed = true;
     this.#tracked.clear();
-  }
-
-  /** One node, one step. See the module documentation for the rule. */
-  #advance(node: Node, motion: MotionComponent, dt: number): void {
-    const { transform } = node;
-
-    // --- linear: v += a·dt, damp, clamp, then x += v·dt ---------------------
-    const linearVelocity = motion.linearVelocity;
-    const linearAcceleration = motion.linearAcceleration;
-    const linearFactor = 1 / (1 + motion.damping * dt);
-    let vx = (linearVelocity.x + linearAcceleration.x * dt) * linearFactor;
-    let vy = (linearVelocity.y + linearAcceleration.y * dt) * linearFactor;
-    let vz = (linearVelocity.z + linearAcceleration.z * dt) * linearFactor;
-
-    const maxSpeed = motion.maxSpeed;
-    if (maxSpeed !== undefined) {
-      const speedSquared = vx * vx + vy * vy + vz * vz;
-      if (speedSquared > maxSpeed * maxSpeed) {
-        const scale = maxSpeed / Math.sqrt(speedSquared);
-        vx *= scale;
-        vy *= scale;
-        vz *= scale;
-      }
-    }
-    linearVelocity.set(vx, vy, vz);
-
-    const position = transform.position;
-    position.set(
-      position.x + vx * dt,
-      position.y + vy * dt,
-      position.z + vz * dt,
-    );
-
-    // --- angular: identical shape, applied as an axis-angle premultiply -----
-    const angularVelocity = motion.angularVelocity;
-    const angularAcceleration = motion.angularAcceleration;
-    const angularFactor = 1 / (1 + motion.angularDamping * dt);
-    let wx = (angularVelocity.x + angularAcceleration.x * dt) * angularFactor;
-    let wy = (angularVelocity.y + angularAcceleration.y * dt) * angularFactor;
-    let wz = (angularVelocity.z + angularAcceleration.z * dt) * angularFactor;
-
-    const maxAngularSpeed = motion.maxAngularSpeed;
-    let angularSpeedSquared = wx * wx + wy * wy + wz * wz;
-    if (
-      maxAngularSpeed !== undefined &&
-      angularSpeedSquared > maxAngularSpeed * maxAngularSpeed
-    ) {
-      const scale = maxAngularSpeed / Math.sqrt(angularSpeedSquared);
-      wx *= scale;
-      wy *= scale;
-      wz *= scale;
-      angularSpeedSquared = maxAngularSpeed * maxAngularSpeed;
-    }
-    angularVelocity.set(wx, wy, wz);
-
-    if (angularSpeedSquared > 0) {
-      const angle = Math.sqrt(angularSpeedSquared) * dt;
-      // `setFromAxisAngle` normalizes the axis itself, so ω is passed as-is.
-      this.#deltaRotation.setFromAxisAngle(angularVelocity, angle);
-      this.#composedRotation
-        .copy(this.#deltaRotation)
-        .multiply(transform.rotation)
-        .normalize();
-      transform.rotation.copy(this.#composedRotation);
-    }
+    this.#nodes.length = 0;
+    this.#motions.length = 0;
+    this.#cacheDirty = false;
   }
 }

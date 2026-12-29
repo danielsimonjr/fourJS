@@ -734,3 +734,60 @@ describe("RenderBatcher — idle content version (§65, §86)", () => {
     expect(batch?.contentVersion).toBe(0);
   });
 });
+
+it("bakes textured and plain vertices across translation, scale and shear", () => {
+  for (const textured of [true, false]) {
+    const scene = new Scene();
+    const material = new UnlitMaterial(
+      textured ? { map: new Texture({ width: 1, height: 1 }) } : {},
+    );
+    const indexed = planeGeometry({ width: 1, height: 1 });
+    const tri = triangle();
+    tri.indices = Uint16Array.of(2, 1, 0);
+    scene.add(
+      new Renderable(indexed, material),
+      new Renderable(tri, material),
+      new Renderable(triangle(), material),
+    );
+    const items = listOf(scene);
+    const batcher = new RenderBatcher();
+    for (const shear of [0, 0.25]) {
+      for (const scale of [1, 2]) {
+        for (const item of items) {
+          const e = item.worldMatrix.elements;
+          e[0] = scale;
+          e[5] = scale;
+          e[4] = shear;
+          e[12] = 1;
+        }
+        const batch = batcher.next(items, 0)!;
+        expect(batch.items).toBe(3);
+        const vertices = verticesOf(batch);
+        let cursor = 0;
+        for (const { geometry } of items) {
+          for (let j = 0; j < geometry.vertexCount; j++) {
+            const x = geometry.positions[3 * j],
+              y = geometry.positions[3 * j + 1];
+            expect(vertices.slice(cursor, cursor + 3)).toEqual([
+              x * scale + y * shear + 1,
+              y * scale,
+              0,
+            ]);
+            cursor += 3;
+            if (textured) {
+              expect(vertices.slice(cursor, cursor + 2)).toEqual([
+                geometry.uvs?.[2 * j] ?? 0,
+                geometry.uvs?.[2 * j + 1] ?? 0,
+              ]);
+              cursor += 2;
+            }
+          }
+        }
+        expect(cursor).toBe(vertices.length);
+        expect(Array.from(batch.indices.slice(6, 12))).toEqual([
+          6, 5, 4, 7, 8, 9,
+        ]);
+      }
+    }
+  }
+});

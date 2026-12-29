@@ -248,7 +248,10 @@ interface SharedResources {
 }
 
 /** The per-asset share, keyed weakly so a dropped asset takes it along. */
-const sharedResources = new WeakMap<GltfAsset, SharedResources>();
+const sharedResources = /* @__PURE__ */ new WeakMap<
+  GltfAsset,
+  SharedResources
+>();
 
 /**
  * The morph-target count of node `index`: authored `nodes[i].weights`, else
@@ -299,7 +302,7 @@ function channelTrack<T>(
 }
 
 /** Scratch for matrix-form node decomposition (§7b: no per-call allocation). */
-const matrixScratch = new Matrix4();
+const matrixScratch = /* @__PURE__ */ new Matrix4();
 
 /** Builds (once) the geometry, texture, and clip share for one asset. */
 function resourcesFor(asset: GltfAsset): SharedResources {

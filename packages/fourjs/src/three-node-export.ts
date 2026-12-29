@@ -14,11 +14,11 @@ interface NodeMaterialSource {
 }
 // A parsed scene supplies one image index to every material. Share snapshots of
 // embedded image bytes across those materials without retaining the whole index.
-const imageSnapshots = new WeakMap<
+const imageSnapshots = /* @__PURE__ */ new WeakMap<
   ReadonlyMap<string, Doc>,
   WeakMap<Doc, Doc>
 >();
-const sources = new WeakMap<Material, NodeMaterialSource>();
+const sources = /* @__PURE__ */ new WeakMap<Material, NodeMaterialSource>();
 
 /** Retains the producer graph and just its reachable resources, independently of the input document. */
 export function rememberNodeMaterialSource(

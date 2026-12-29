@@ -674,39 +674,104 @@ function requireSimpleRings(rings: PreparedRings): void {
     }
   }
 
-  spendTriangulationWork((edgeFrom.length * (edgeFrom.length - 1)) / 2);
-  for (let i = 0; i < edgeFrom.length; i += 1) {
-    for (let j = i + 1; j < edgeFrom.length; j += 1) {
-      if (edgeRing[i] === edgeRing[j]) {
-        const size = loops[edgeRing[i]].length;
-        const gap = (edgeAt[j] - edgeAt[i] + size) % size;
-        if (gap === 1 || gap === size - 1) {
+  const edgeCount = edgeFrom.length;
+  spendTriangulationWork((edgeCount * (edgeCount - 1)) / 2);
+
+  const throwNotSimple = (i: number, j: number): never => {
+    const first = i < j ? i : j;
+    const second = i < j ? j : i;
+    throw new RangeError(
+      `${ringLabel(edgeRing[first])} is not simple: its edge ` +
+        `${String(edgeAt[first])} meets edge ${String(edgeAt[second])} of ` +
+        `${ringLabel(edgeRing[second]).toLowerCase()}. §52's ` +
+        "self-intersection tier is not implemented, so this is refused " +
+        "rather than triangulated into overlapping triangles (§85).",
+    );
+  };
+
+  if (edgeCount < 32) {
+    for (let i = 0; i < edgeCount; i += 1) {
+      const a = edgeFrom[i];
+      const b = edgeTo[i];
+      const ax = xs[a];
+      const ay = ys[a];
+      const bx = xs[b];
+      const by = ys[b];
+      for (let j = i + 1; j < edgeCount; j += 1) {
+        if (edgeRing[i] === edgeRing[j]) {
+          const size = loops[edgeRing[i]].length;
+          const gap = (edgeAt[j] - edgeAt[i] + size) % size;
+          if (gap === 1 || gap === size - 1) {
+            continue;
+          }
+        }
+        const c = edgeFrom[j];
+        const d = edgeTo[j];
+        if (segmentsIntersect(ax, ay, bx, by, xs[c], ys[c], xs[d], ys[d])) {
+          throwNotSimple(i, j);
+        }
+      }
+    }
+    return;
+  }
+
+  // Sweep edges in ascending minX order so non-overlapping x-intervals are
+  // pruned in O(1) instead of testing all O(n²) pairs. Logical work was already
+  // charged in bulk above so MAXIMUM_TRIANGULATION_WORK and triangulationWork
+  // stay identical.
+  const eAx = new Float64Array(edgeCount);
+  const eAy = new Float64Array(edgeCount);
+  const eBx = new Float64Array(edgeCount);
+  const eBy = new Float64Array(edgeCount);
+  const eMinX = new Float64Array(edgeCount);
+  const eMaxX = new Float64Array(edgeCount);
+  const eMinY = new Float64Array(edgeCount);
+  const eMaxY = new Float64Array(edgeCount);
+  const order = new Int32Array(edgeCount);
+  for (let i = 0; i < edgeCount; i += 1) {
+    const a = edgeFrom[i];
+    const b = edgeTo[i];
+    const ax = xs[a];
+    const ay = ys[a];
+    const bx = xs[b];
+    const by = ys[b];
+    eAx[i] = ax;
+    eAy[i] = ay;
+    eBx[i] = bx;
+    eBy[i] = by;
+    eMinX[i] = ax < bx ? ax : bx;
+    eMaxX[i] = ax > bx ? ax : bx;
+    eMinY[i] = ay < by ? ay : by;
+    eMaxY[i] = ay > by ? ay : by;
+    order[i] = i;
+  }
+  order.sort((a, b) => eMinX[a] - eMinX[b] || a - b);
+
+  for (let p = 0; p < edgeCount; p += 1) {
+    const i = order[p];
+    const maxXi = eMaxX[i];
+    const minYi = eMinY[i];
+    const maxYi = eMaxY[i];
+    const ax = eAx[i];
+    const ay = eAy[i];
+    const bx = eBx[i];
+    const by = eBy[i];
+    const ringI = edgeRing[i];
+    const atI = edgeAt[i];
+    const sizeI = loops[ringI].length;
+    for (let q = p + 1; q < edgeCount; q += 1) {
+      const j = order[q];
+      if (eMinX[j] > maxXi) break;
+      if (eMaxY[j] < minYi || eMinY[j] > maxYi) continue;
+      if (edgeRing[j] === ringI) {
+        let diff = edgeAt[j] - atI;
+        if (diff < 0) diff = -diff;
+        if (diff === 1 || diff === sizeI - 1) {
           continue;
         }
       }
-      const a = edgeFrom[i];
-      const b = edgeTo[i];
-      const c = edgeFrom[j];
-      const d = edgeTo[j];
-      if (
-        segmentsIntersect(
-          xs[a],
-          ys[a],
-          xs[b],
-          ys[b],
-          xs[c],
-          ys[c],
-          xs[d],
-          ys[d],
-        )
-      ) {
-        throw new RangeError(
-          `${ringLabel(edgeRing[i])} is not simple: its edge ` +
-            `${String(edgeAt[i])} meets edge ${String(edgeAt[j])} of ` +
-            `${ringLabel(edgeRing[j]).toLowerCase()}. §52's ` +
-            "self-intersection tier is not implemented, so this is refused " +
-            "rather than triangulated into overlapping triangles (§85).",
-        );
+      if (segmentsIntersect(ax, ay, bx, by, eAx[j], eAy[j], eBx[j], eBy[j])) {
+        throwNotSimple(i, j);
       }
     }
   }

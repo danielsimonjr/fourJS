@@ -1,5 +1,4 @@
 import type { GlyphAtlas } from "./glyph-atlas.js";
-import { encodeSignedDistanceByte } from "./sdf-atlas.js";
 
 /** A multi-channel signed-distance atlas whose contour is at half intensity. */
 export interface MsdfGlyphAtlas extends GlyphAtlas {
@@ -70,15 +69,42 @@ export function createMsdfGlyphAtlas(
       "MSDF requires three signed distances per atlas texel.",
     );
   }
-  const data = new Uint8Array((distances.length / 3) * 4);
-  for (let texel = 0; texel < distances.length / 3; texel++) {
-    data[texel * 4 + 3] = 255;
-    for (let channel = 0; channel < 3; channel++) {
-      data[texel * 4 + channel] = encodeSignedDistanceByte(
-        distances[texel * 3 + channel],
-        distanceRange,
-      );
+  const texelCount = distances.length / 3;
+  const data = new Uint8Array(texelCount * 4);
+  const negRange = -distanceRange;
+  for (let i = 0, j = 0; i < distances.length; i += 3, j += 4) {
+    const r = distances[i];
+    const g = distances[i + 1];
+    const b = distances[i + 2];
+    data[j + 3] = 255;
+    if (r <= negRange && g <= negRange && b <= negRange) {
+      if (r === -Infinity || g === -Infinity || b === -Infinity) {
+        throw new RangeError("SDF atlas contains a non-finite distance.");
+      }
+      continue;
     }
+    if (r >= distanceRange && g >= distanceRange && b >= distanceRange) {
+      if (r === Infinity || g === Infinity || b === Infinity) {
+        throw new RangeError("SDF atlas contains a non-finite distance.");
+      }
+      data[j] = 255;
+      data[j + 1] = 255;
+      data[j + 2] = 255;
+      continue;
+    }
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+      throw new RangeError("SDF atlas contains a non-finite distance.");
+    }
+    const sr = r / distanceRange;
+    const sg = g / distanceRange;
+    const sb = b / distanceRange;
+    data[j] = Math.round(((sr < -1 ? -1 : sr > 1 ? 1 : sr) * 0.5 + 0.5) * 255);
+    data[j + 1] = Math.round(
+      ((sg < -1 ? -1 : sg > 1 ? 1 : sg) * 0.5 + 0.5) * 255,
+    );
+    data[j + 2] = Math.round(
+      ((sb < -1 ? -1 : sb > 1 ? 1 : sb) * 0.5 + 0.5) * 255,
+    );
   }
   return Object.freeze({ ...layout, data, distanceRange });
 }

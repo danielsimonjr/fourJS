@@ -248,8 +248,112 @@ export class Box3 {
   /** Encloses all eight transformed corners, including the homogeneous divide for projective matrices. Bounds describe projected corners; boxes crossing w=0 may have unbounded interiors. */
   applyMatrix4(matrix: Matrix4): this {
     if (this.isEmpty()) return this;
-    const { x: x0, y: y0, z: z0 } = this.min;
-    const { x: x1, y: y1, z: z1 } = this.max;
+    const x0 = this.min.x,
+      y0 = this.min.y,
+      z0 = this.min.z;
+    const x1 = this.max.x,
+      y1 = this.max.y,
+      z1 = this.max.z;
+    const e = matrix.elements;
+    if (
+      e[3] === 0 &&
+      e[7] === 0 &&
+      e[11] === 0 &&
+      e[15] === 1 &&
+      Number.isFinite(x0) &&
+      Number.isFinite(y0) &&
+      Number.isFinite(z0) &&
+      Number.isFinite(x1) &&
+      Number.isFinite(y1) &&
+      Number.isFinite(z1)
+    ) {
+      // Arvo's method for affine matrices on finite bounds.
+      let minX = e[12],
+        maxX = e[12];
+      let minY = e[13],
+        maxY = e[13];
+      let minZ = e[14],
+        maxZ = e[14];
+
+      const e0 = e[0];
+      if (e0 >= 0) {
+        minX += e0 * x0;
+        maxX += e0 * x1;
+      } else {
+        minX += e0 * x1;
+        maxX += e0 * x0;
+      }
+      const e4 = e[4];
+      if (e4 >= 0) {
+        minX += e4 * y0;
+        maxX += e4 * y1;
+      } else {
+        minX += e4 * y1;
+        maxX += e4 * y0;
+      }
+      const e8 = e[8];
+      if (e8 >= 0) {
+        minX += e8 * z0;
+        maxX += e8 * z1;
+      } else {
+        minX += e8 * z1;
+        maxX += e8 * z0;
+      }
+
+      const e1 = e[1];
+      if (e1 >= 0) {
+        minY += e1 * x0;
+        maxY += e1 * x1;
+      } else {
+        minY += e1 * x1;
+        maxY += e1 * x0;
+      }
+      const e5 = e[5];
+      if (e5 >= 0) {
+        minY += e5 * y0;
+        maxY += e5 * y1;
+      } else {
+        minY += e5 * y1;
+        maxY += e5 * y0;
+      }
+      const e9 = e[9];
+      if (e9 >= 0) {
+        minY += e9 * z0;
+        maxY += e9 * z1;
+      } else {
+        minY += e9 * z1;
+        maxY += e9 * z0;
+      }
+
+      const e2 = e[2];
+      if (e2 >= 0) {
+        minZ += e2 * x0;
+        maxZ += e2 * x1;
+      } else {
+        minZ += e2 * x1;
+        maxZ += e2 * x0;
+      }
+      const e6 = e[6];
+      if (e6 >= 0) {
+        minZ += e6 * y0;
+        maxZ += e6 * y1;
+      } else {
+        minZ += e6 * y1;
+        maxZ += e6 * y0;
+      }
+      const e10 = e[10];
+      if (e10 >= 0) {
+        minZ += e10 * z0;
+        maxZ += e10 * z1;
+      } else {
+        minZ += e10 * z1;
+        maxZ += e10 * z0;
+      }
+
+      this.min.set(minX, minY, minZ);
+      this.max.set(maxX, maxY, maxZ);
+      return this;
+    }
     this.makeEmpty();
     for (let i = 0; i < 8; i++)
       this.expandByPoint(

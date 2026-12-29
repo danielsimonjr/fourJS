@@ -47,14 +47,14 @@ function readOutlines(
 }
 
 /**
- * Opens an SFNT font. Outlines are decoded on request, so damage in one glyph
- * appears only when that glyph is read.
+ * Opens an SFNT font from an already-validated table directory.
  *
- * @throws FourError `UNTRUSTED_INPUT_REJECTED` for an impossible table directory.
  * @throws Error for any table that cannot be read.
  */
-export function readSfntFont(bytes: Uint8Array): SfntFont {
-  const tables = readTableDirectory(bytes);
+export function readSfntFontFromTables(
+  tables: ReadonlyMap<string, DataView>,
+  byteLength: number,
+): SfntFont {
   // The directory check guarantees these tables.
   const table = (tag: string): DataView => tables.get(tag) as DataView;
   const head = table("head");
@@ -72,8 +72,9 @@ export function readSfntFont(bytes: Uint8Array): SfntFont {
     tables,
     glyphCount,
     head.getInt16(50),
-    new WorkBudget(bytes.byteLength),
+    new WorkBudget(byteLength),
   );
+  const lastMetric = metricCount - 1;
   return {
     unitsPerEm: head.getUint16(18),
     ascender: hhea.getInt16(4),
@@ -88,7 +89,18 @@ export function readSfntFont(bytes: Uint8Array): SfntFont {
     characters: readCharacterMap(table("cmap"), glyphCount),
     // Glyphs after the last metric share its advance.
     advanceWidth: (glyph) =>
-      hmtx.getUint16(Math.min(glyph, metricCount - 1) * 4),
+      hmtx.getUint16((glyph < lastMetric ? glyph : lastMetric) * 4),
     outline: (glyph) => outlines.outline(glyph),
   };
+}
+
+/**
+ * Opens an SFNT font. Outlines are decoded on request, so damage in one glyph
+ * appears only when that glyph is read.
+ *
+ * @throws FourError `UNTRUSTED_INPUT_REJECTED` for an impossible table directory.
+ * @throws Error for any table that cannot be read.
+ */
+export function readSfntFont(bytes: Uint8Array): SfntFont {
+  return readSfntFontFromTables(readTableDirectory(bytes), bytes.byteLength);
 }

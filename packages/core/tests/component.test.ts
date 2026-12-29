@@ -376,3 +376,19 @@ describe("ComponentRegistry (§6a)", () => {
     expect(host.getComponent(TrackedComponent)).toBeUndefined();
   });
 });
+
+it("keeps a live component iterator across the first registration", () => {
+  const registry = new ComponentRegistry();
+  const first = new TrackedComponent("first");
+  expect(registry.size).toBe(0);
+  expect(registry.has(TrackedComponent)).toBe(false);
+  expect(registry.remove(first)).toBe(false);
+  registry.disposeAll();
+  const live = registry.components;
+  registry.add(first);
+  expect([...live]).toEqual([first]);
+  registry.disposeAll();
+  registry.disposeAll();
+  expect(first.disposeCount).toBe(1);
+  expect([...registry.components]).toEqual([]);
+});

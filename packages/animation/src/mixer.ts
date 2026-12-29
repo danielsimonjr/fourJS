@@ -83,20 +83,38 @@ import { FourError } from "@fourjs/core";
 import { Quaternion, type Vector3 } from "@fourjs/math";
 import {
   Node,
+  Transform,
   beginOwnedTransformWrite,
   endOwnedTransformWrite,
   warnAuthorityConflict,
 } from "@fourjs/scene";
 import type { TransformAuthority } from "@fourjs/scene";
 
-import { bindClipTrack, type PropertyBinding } from "./binding.js";
+import {
+  bindClipTrack,
+  isPlainInPlaceBinding,
+  type PropertyBinding,
+} from "./binding.js";
 import {
   MAXIMUM_ITERATIONS_PER_ADVANCE,
   type AnimationClip,
   type AnimationEvent,
-  type TrackSampleSink,
 } from "./clip.js";
-import type { AnimationTrackLike } from "./track.js";
+import {
+  applyRawSample,
+  buildTransformFastPlan,
+  executeSingleTransformFastPlan,
+  executeTransformFastPlan,
+  getRawTrackState,
+  resolveRawSpan,
+  trackTimesEqual,
+  type AnimationTrackLike,
+  type FastPlanSlot,
+  type RawTrackState,
+  type SingleTransformFastPlan,
+  type SpanCursor,
+  type TransformFastPlan,
+} from "./track.js";
 import {
   claimProperty,
   isTransformOwner,
@@ -123,6 +141,14 @@ const MIXER_WRITER_KIND = "clip mixer";
  * arithmetic where `-Infinity` would produce `NaN`.
  */
 const CURSOR_BEFORE_START = -1;
+
+/** Reused span cursor for raw track sampling; module-level per §7b. */
+const sharedSpanCursor: SpanCursor = {
+  clamped: 0,
+  index: 0,
+  spanSeconds: 0,
+  u: 0,
+};
 
 /**
  * Playback state of an {@link AnimationMixer}. Deliberately the same vocabulary
@@ -326,6 +352,18 @@ interface MixerEntry {
   readonly isTransform: boolean;
   /** Whether a write here bypasses a plan-D3 change hook and must re-fire it. */
   readonly notifyChange: boolean;
+  /** Whether the binding is a plain in-place property copy (`owner[key]`). */
+  readonly plainInPlace: boolean;
+  /** Direct immutable reference target (e.g. `transform.position`) when safe to sample directly into. */
+  readonly directTarget: unknown;
+  /** Owning `Transform` when `directTarget` uses the default coalescible `markDirty` hook. */
+  readonly transformOwner: Transform | undefined;
+  /** Default `onChanged` hook reference verified before skipping per-field notification. */
+  readonly expectedHook: (() => void) | undefined;
+  /** Packed raw track state for zero-overhead direct writes, when eligible. */
+  readonly rawState: RawTrackState | undefined;
+  /** Whether `rawState.times` is element-wise identical to the preceding raw entry's times. */
+  readonly sameTimesAsPrev: boolean;
   /** This playback's §16 claim; `held` gates every write (see `./tween.js`). */
   readonly claim: PropertyClaim;
 }
@@ -492,9 +530,6 @@ export class AnimationMixer {
   /** Whether any bound track writes into {@link AnimationMixer.#authorityNode}. */
   #hasTransformEntries = false;
 
-  /** Set per evaluation by {@link AnimationMixer.#applyPose}; read by the sink. */
-  #allowTransform = true;
-
   /** See {@link MixerPlayOptions.onEvent}. */
   #onEvent: AnimationEventListener | undefined;
 
@@ -503,6 +538,15 @@ export class AnimationMixer {
 
   /** One iteration's length in seconds — the clip's duration, frozen at play. */
   #duration = 0;
+
+  /** Whether the armed clip has zero events (cached at play; `clip.events` is readonly). */
+  #eventless = false;
+
+  /** Compiled TRS fast plan when all tracks are raw Transform fields on one time grid. */
+  #fastPlan: TransformFastPlan | undefined;
+
+  /** Narrowed single-transform fast plan for zero-dispatch prop/node advance. */
+  #singlePlan: SingleTransformFastPlan | undefined;
 
   /** See {@link MixerState}. */
   #state: MixerState = "idle";
@@ -516,28 +560,7 @@ export class AnimationMixer {
   /** Whether playback reached the end of the last iteration. */
   #finished = false;
 
-  /**
-   * The sink `clip.sampleAll` writes through. Built **once per mixer** (its two
-   * arrow properties are the only closures in the module), so the advance path
-   * allocates nothing.
-   */
-  readonly #sink: TrackSampleSink = {
-    outFor: (trackIndex: number): unknown => this.#entries[trackIndex].scratch,
-    applySample: (
-      trackIndex: number,
-      _track: AnimationTrackLike,
-      value: unknown,
-    ): void => {
-      const slot = this.#entries[trackIndex];
-      // The root-motion track's absolute value is never written anywhere: only
-      // its per-advance difference is, by `#accumulateRootMotion`.
-      if (!slot.rootMotion) {
-        this.#write(slot, value);
-      }
-    },
-  };
-
-  /** The event visitor handed to `clip.eventsInRange`; also built once. */
+  /** The event visitor handed to `clip.eventsInRange`; built once. */
   readonly #visitEvent = (event: AnimationEvent, index: number): void => {
     this.#onEvent?.(event, index);
   };
@@ -707,6 +730,7 @@ export class AnimationMixer {
 
     const entries: MixerSlot[] = [];
     let hasTransformEntries = false;
+    let prevRawState: RawTrackState | undefined;
     for (let index = 0; index < armed.tracks.length; index += 1) {
       const track = armed.tracks[index];
       if (index === rootMotionIndex) {
@@ -715,6 +739,7 @@ export class AnimationMixer {
           path: track.path,
           scratch: track.adapter.clone(track.values[0]),
         });
+        prevRawState = undefined;
         continue;
       }
       const adapter = track.adapter;
@@ -722,15 +747,54 @@ export class AnimationMixer {
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
+      const plainInPlace = isPlainInPlaceBinding(binding);
+      const currentVal = binding.get();
+      let directTarget: unknown;
+      let transformOwner: Transform | undefined;
+      let expectedHook: (() => void) | undefined;
+      if (
+        plainInPlace &&
+        binding.owner instanceof Transform &&
+        (binding.key === "position" ||
+          binding.key === "rotation" ||
+          binding.key === "scale" ||
+          binding.key === "pivot")
+      ) {
+        directTarget = currentVal;
+        const tf = binding.owner;
+        const hook = tf.position.onChanged;
+        if (
+          hook !== undefined &&
+          hook === tf.rotation.onChanged &&
+          hook === tf.scale.onChanged &&
+          hook === tf.pivot.onChanged
+        ) {
+          transformOwner = tf;
+          expectedHook = hook;
+        }
+      }
+      const rawState =
+        transformOwner !== undefined ? getRawTrackState(track) : undefined;
+      const sameTimesAsPrev =
+        rawState !== undefined &&
+        prevRawState !== undefined &&
+        trackTimesEqual(prevRawState.times, rawState.times);
+      prevRawState = rawState;
       entries.push({
         rootMotion: false,
         binding,
         path: track.path,
-        // Scratch, never a keyframe value: `clip.sampleAll` writes into it and
-        // `binding.set` reads it, so aliasing a key would corrupt the clip.
-        scratch: adapter.clone(binding.get()),
+        // Scratch, never a keyframe value: used when writing through a custom
+        // binding or when a write is refused.
+        scratch: adapter.clone(currentVal),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
+        plainInPlace,
+        directTarget,
+        transformOwner,
+        expectedHook,
+        rawState,
+        sameTimesAsPrev,
         claim: { writerKind: MIXER_WRITER_KIND, held: false },
       });
     }
@@ -739,6 +803,7 @@ export class AnimationMixer {
     this.#hasTransformEntries = hasTransformEntries;
     this.#authorityNode = hasTransformEntries ? node : undefined;
     this.#duration = armed.duration;
+    this.#eventless = armed.events.length === 0;
     for (const entry of entries) {
       if (entry.rootMotion) {
         continue;
@@ -749,6 +814,26 @@ export class AnimationMixer {
         entry.path,
         entry.claim,
       );
+    }
+    if (rootMotionIndex < 0 && entries.length > 0) {
+      const planSlots: FastPlanSlot[] = new Array<FastPlanSlot>(entries.length);
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i] as MixerEntry;
+        planSlots[i] = {
+          transform: entry.transformOwner,
+          hook: entry.expectedHook,
+          key: entry.binding.key,
+          raw: entry.rawState,
+          claim: entry.claim,
+        };
+      }
+      const built = buildTransformFastPlan(planSlots);
+      this.#fastPlan = built;
+      this.#singlePlan =
+        built !== undefined && built.single ? built : undefined;
+    } else {
+      this.#fastPlan = undefined;
+      this.#singlePlan = undefined;
     }
     if (rootMotionIndex >= 0) {
       // `rootMotionOptions` is defined whenever an index was resolved.
@@ -799,6 +884,9 @@ export class AnimationMixer {
       if (!entry.rootMotion) {
         entry.claim.held = false;
       }
+    }
+    if (this.#fastPlan !== undefined) {
+      this.#fastPlan.revoked = true;
     }
     this.#state = "stopped";
     return this;
@@ -870,21 +958,61 @@ export class AnimationMixer {
    * non-finite.
    */
   advance(deltaSeconds: number): this {
-    requireNonNegativeSeconds(deltaSeconds, "AnimationMixer advance delta");
+    if (!(deltaSeconds >= 0 && deltaSeconds < Infinity)) {
+      requireNonNegativeSeconds(deltaSeconds, "AnimationMixer advance delta");
+    }
     if (this.#state !== "running" || this.#finished) {
       return this;
     }
-    const total = this.totalDuration;
+    const duration = this.#duration;
+    const iterations = this.#iterations;
+    const total = duration <= 0 ? 0 : duration * iterations;
     const from = this.#elapsed;
-    let target = this.#elapsed + deltaSeconds * this.#speed;
+    let target = from + deltaSeconds * this.#speed;
     if (target >= total) {
       target = total;
       this.#finished = true;
     }
-    this.#setElapsed(target, "play");
+    if (this.#eventless) {
+      const prevCursor = this.#cursor;
+      this.#elapsed = target;
+      let local: number;
+      if (duration <= 0) {
+        local = 0;
+      } else if (target < duration) {
+        local = target;
+      } else {
+        const last = iterations - 1;
+        let iter = Math.floor(target / duration);
+        if (iter > last) {
+          iter = last;
+        }
+        const phase = iter === 0 ? target : target - iter * duration;
+        local = this.#pingPong && iter % 2 === 1 ? duration - phase : phase;
+      }
+      this.#cursor =
+        target === 0 && prevCursor > 0 ? CURSOR_BEFORE_START : target;
+      const singlePlan = this.#singlePlan;
+      if (
+        singlePlan !== undefined &&
+        !singlePlan.revoked &&
+        (!this.#hasTransformEntries ||
+          (this.#authorityNode as Node).transformAuthority === MIXER_AUTHORITY)
+      ) {
+        if (!executeSingleTransformFastPlan(singlePlan, local)) {
+          this.#applyPose(local);
+        }
+      } else {
+        this.#applyPose(local);
+      }
+    } else {
+      this.#setElapsed(target, "play");
+    }
     // After the pose: root motion is a displacement *of* the posed node, and a
     // clip that also animates the same transform would otherwise overwrite it.
-    this.#accumulateRootMotion(from, target);
+    if (this.#rootMotion !== undefined) {
+      this.#accumulateRootMotion(from, target);
+    }
     if (this.#finished) {
       this.#state = "finished";
       this.#releaseClaims();
@@ -1263,38 +1391,109 @@ export class AnimationMixer {
    * Allocates nothing.
    */
   #applyPose(local: number): void {
-    this.#allowTransform = true;
+    let allowTransform = true;
     if (this.#hasTransformEntries) {
       // `#authorityNode` is defined whenever `#hasTransformEntries` is true: an
       // entry can only be a transform entry if a node was resolved.
       const node = this.#authorityNode as Node;
       if (node.transformAuthority !== MIXER_AUTHORITY) {
         warnAuthorityConflict(node, MIXER_AUTHORITY);
-        this.#allowTransform = false;
+        allowTransform = false;
       }
     }
-    if (this.#allowTransform) {
+    const tracks = (this.#clip as AnimationClip).tracks;
+    const entries = this.#entries;
+    const len = tracks.length;
+    if (allowTransform) {
+      const fastPlan = this.#fastPlan;
+      if (
+        fastPlan !== undefined &&
+        !fastPlan.revoked &&
+        executeTransformFastPlan(fastPlan, local)
+      ) {
+        return;
+      }
       beginOwnedTransformWrite();
+      let pendingTransform: Transform | undefined;
+      let hasCachedSpan = false;
       try {
-        (this.#clip as AnimationClip).sampleAll(local, this.#sink);
+        for (let i = 0; i < len; i += 1) {
+          const slot = entries[i];
+          const track = tracks[i];
+          if (slot.rootMotion || !slot.claim.held) {
+            hasCachedSpan = false;
+            track.sample(local, slot.scratch);
+            continue;
+          }
+          const directTarget = slot.directTarget;
+          if (directTarget !== undefined) {
+            const raw = slot.rawState;
+            if (
+              raw !== undefined &&
+              slot.transformOwner !== undefined &&
+              (directTarget as { onChanged?: () => void }).onChanged ===
+                slot.expectedHook
+            ) {
+              if (!hasCachedSpan || !slot.sameTimesAsPrev) {
+                resolveRawSpan(raw, local, sharedSpanCursor);
+                hasCachedSpan = true;
+              }
+              const tf = slot.transformOwner;
+              if (pendingTransform !== tf) {
+                if (pendingTransform !== undefined) {
+                  pendingTransform.markDirty();
+                }
+                pendingTransform = tf;
+              }
+              applyRawSample(raw, sharedSpanCursor, directTarget);
+            } else {
+              hasCachedSpan = false;
+              track.sample(local, directTarget);
+            }
+          } else if (slot.plainInPlace) {
+            hasCachedSpan = false;
+            const binding = slot.binding;
+            track.sample(
+              local,
+              (binding.owner as Record<string, unknown>)[binding.key],
+            );
+          } else {
+            hasCachedSpan = false;
+            const value = track.sample(local, slot.scratch);
+            slot.binding.set(value);
+            if (slot.notifyChange) {
+              (slot.binding.owner as { onChanged?: () => void }).onChanged?.();
+            }
+          }
+        }
+        if (pendingTransform !== undefined) {
+          pendingTransform.markDirty();
+        }
       } finally {
         endOwnedTransformWrite();
       }
     } else {
-      (this.#clip as AnimationClip).sampleAll(local, this.#sink);
-    }
-  }
-
-  /** Writes one sampled value through its binding. See `./values.js` on `out`. */
-  #write(entry: MixerEntry, value: unknown): void {
-    if (!entry.claim.held || (entry.isTransform && !this.#allowTransform)) {
-      return;
-    }
-    entry.binding.set(value);
-    if (entry.notifyChange) {
-      // A primitive write is a direct field write and bypasses plan D3's change
-      // hook; re-fire it so `Transform.version` still advances.
-      (entry.binding.owner as { onChanged?: () => void }).onChanged?.();
+      for (let i = 0; i < len; i += 1) {
+        const slot = entries[i];
+        const track = tracks[i];
+        if (slot.rootMotion || !slot.claim.held || slot.isTransform) {
+          track.sample(local, slot.scratch);
+          continue;
+        }
+        if (slot.plainInPlace) {
+          const binding = slot.binding;
+          track.sample(
+            local,
+            (binding.owner as Record<string, unknown>)[binding.key],
+          );
+        } else {
+          const value = track.sample(local, slot.scratch);
+          slot.binding.set(value);
+          if (slot.notifyChange) {
+            (slot.binding.owner as { onChanged?: () => void }).onChanged?.();
+          }
+        }
+      }
     }
   }
 

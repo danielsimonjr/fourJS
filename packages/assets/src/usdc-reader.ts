@@ -18,8 +18,10 @@ export class CrateReader {
   constructor(
     readonly bytes: Uint8Array,
     readonly budget: ModelBudget,
+    view?: DataView,
   ) {
-    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.view =
+      view ?? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   }
   take(n: number) {
     if (!Number.isSafeInteger(n) || n < 0 || n > this.bytes.length - this.at)
@@ -78,21 +80,32 @@ export class CrateReader {
       widths = r.read(codes);
     this.budget.take(count * 4);
     const result = new Int32Array(count);
+    const view = r.view;
+    const end = packed.length;
+    let at = r.at;
     let previous = 0;
     for (let i = 0; i < count; i++) {
-      const width = (widths[i >> 2] >> ((i % 4) * 2)) & 3;
-      const delta =
-        width === 0
-          ? common
-          : width === 1
-            ? r.view.getInt8(r.take(1))
-            : width === 2
-              ? r.view.getInt16(r.take(2), true)
-              : r.i32();
+      const width = (widths[i >> 2] >> ((i & 3) * 2)) & 3;
+      let delta: number;
+      if (width === 0) {
+        delta = common;
+      } else if (width === 1) {
+        if (at + 1 > end) crateError("byte range");
+        delta = view.getInt8(at);
+        at += 1;
+      } else if (width === 2) {
+        if (at + 2 > end) crateError("byte range");
+        delta = view.getInt16(at, true);
+        at += 2;
+      } else {
+        if (at + 4 > end) crateError("byte range");
+        delta = view.getInt32(at, true);
+        at += 4;
+      }
       previous = (previous + delta) | 0;
       result[i] = previous;
     }
-    if (r.at !== packed.length) crateError("integer stream length");
+    if (at !== end) crateError("integer stream length");
     return result;
   }
   /** Decodes 64-bit delta streams with modulo-64 accumulation and signed 16/32/64-bit exceptions. */

@@ -125,6 +125,44 @@ it("applies indexed, multiple and first alternate replacements in lookup order",
 });
 
 const lig = words(1, 8, 1, 14, 1, 1, 1, 1, 4, 90, 3, 2, 3);
+it("keeps ligature misses, cache collisions and work charges identical on reuse", () => {
+  const join = lookup(4, lig);
+  // Glyphs 65 and 1 share a cache slot. Include a failed partial match both
+  // before and after the first substitution, plus a trailing partial match.
+  const evaluate = () => {
+    const glyphs = run(65, 1, 4, 1, 2, 3, 1, 4, 65, 1, 2, 3, 1);
+    const budget = new WorkBudget(0);
+    applyGsub(glyphs, [join], undefined, budget, 100);
+    return { glyphs, remaining: budget.remaining };
+  };
+  const first = evaluate();
+  expect(first.glyphs.map((g) => g.id)).toEqual([
+    65, 1, 4, 90, 1, 4, 65, 90, 1,
+  ]);
+  expect(evaluate()).toEqual(first);
+});
+
+it("applies the same joining masks to cold and reused single-subtable lookups", () => {
+  for (const features of [["init"], ["init", "medi"]]) {
+    const delta = lookup(1, words(1, 6, -1, 1, 2, 3, 4));
+    delta.features = features;
+    for (let pass = 0; pass < 2; pass++) {
+      const glyphs = run(3, 3, 4, 4, 3);
+      glyphs[1].form = "init";
+      glyphs[2].form = "medi";
+      glyphs[3].form = "fina";
+      glyphs[4].form = "init";
+      expect(shape(glyphs, delta)).toEqual([
+        3,
+        2,
+        features.length === 1 ? 4 : 3,
+        4,
+        2,
+      ]);
+    }
+  }
+});
+
 it("keeps skipped marks attached to their components and tries the next subtable on a miss", () => {
   const gdef = readGdefClasses(
     new Map([

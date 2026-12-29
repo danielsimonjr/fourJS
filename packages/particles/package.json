@@ -25,6 +25,7 @@
   "dependencies": {
     "@fourjs/core": "workspace:*",
     "@fourjs/math": "workspace:*",
-    "@fourjs/scene": "workspace:*"
+    "@fourjs/scene": "workspace:*",
+    "@fourjs/wasm-kernels": "workspace:*"
   }
 }

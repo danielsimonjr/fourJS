@@ -1169,7 +1169,6 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #uniforms: readonly UniformBinding[];
   readonly #block: GlNodeUniformBlock | null;
-  readonly #uniformRecords: readonly ShaderUniformReflection[];
 
   readonly #uniformsByName: ReadonlyMap<string, UniformBinding>;
 
@@ -1235,7 +1234,6 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
           emitted.customAttributes,
           this.#tangentFrame,
         );
-      this.#uniformRecords = emitted.uniforms;
       this.#program = program;
       const surface = emitted.domain === "surface";
       this.unitBase = surface ? NODE_SURFACE_TEXTURE_UNIT_BASE : 0;
@@ -1494,10 +1492,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       this.#opacity = opacity;
     }
     if (this.#block !== null) {
-      for (const uniform of this.#uniformRecords) {
-        this.#block.set(uniform.name, material.getUniform(uniform.name));
-      }
-      this.#block.upload();
+      this.#block.uploadMaterial(material);
     } else {
       for (const binding of this.#uniforms)
         this.#upload(binding, material.getUniform(binding.name));

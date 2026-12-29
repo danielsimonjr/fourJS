@@ -443,6 +443,7 @@ export {
   MAX_PICK_CANDIDATES,
   assertEncodableCandidateCount,
   collectPickCandidates,
+  collectPickCandidatesStamped,
   decodePickId,
   decodePickRegion,
   resolvePickRegion,

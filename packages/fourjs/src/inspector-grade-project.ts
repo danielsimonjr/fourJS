@@ -14,9 +14,10 @@ const toneModes = [
 ] as const;
 /** Tone mapping modes supported by the grading project and renderer output pass. */
 export type InspectorToneMapping = (typeof toneModes)[number][1];
-export const toneChoices = new Map<string, InspectorToneMapping>(
-  toneModes.map(([, key, label]) => [label, key]),
-);
+export const toneChoices = /* @__PURE__ */ new Map<
+  string,
+  InspectorToneMapping
+>(toneModes.map(([, key, label]) => [label, key]));
 
 type Params = Record<string, unknown>;
 interface Card {
@@ -30,7 +31,7 @@ const isObject = (value: unknown): value is Params =>
 function invalid(): never {
   throw new RangeError("Invalid color grading project.");
 }
-const names = new Map(
+const names = /* @__PURE__ */ new Map(
   Object.entries({
     hue: "hueShift",
     pivot: "contrastPivot",
@@ -40,7 +41,7 @@ const names = new Map(
     master: "y",
   }),
 );
-const nativeNames = new Map([...names].map(([k, v]) => [v, k]));
+const nativeNames = /* @__PURE__ */ new Map([...names].map(([k, v]) => [v, k]));
 const wheels = ["lift", "gamma", "gain", "offset"];
 function card(stage: InspectorGradeStage): Card {
   const { kind, enabled = true } = stage;

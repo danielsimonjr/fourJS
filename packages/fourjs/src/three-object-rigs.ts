@@ -68,7 +68,7 @@ export function threeSkinBinding(skeleton: Skeleton, mesh: Node) {
 }
 
 /** Authored Three skeleton UUIDs, so a reloaded rig keeps the identifier it was saved with. */
-const skeletonIds = new WeakMap<Skeleton, string>();
+const skeletonIds = /* @__PURE__ */ new WeakMap<Skeleton, string>();
 
 /** Returns the Three UUID an imported skeleton was authored with. */
 export function threeSkeletonId(skeleton: Skeleton): string | undefined {
@@ -152,7 +152,7 @@ interface InstanceExport {
   /** r187 writes `instanceColor` only when the mesh allocated it; an all-white table still counts. */
   hasInstanceColor: boolean;
 }
-const instanceExports = new WeakMap<Node, InstanceExport>();
+const instanceExports = /* @__PURE__ */ new WeakMap<Node, InstanceExport>();
 
 /**
  * Compares a live weight with the serialized one at float32 precision — the

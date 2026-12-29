@@ -1,8 +1,5 @@
 import { FourError } from "@fourjs/core";
 
-/** SFNT version tags this decoder accepts: 1.0 TrueType, `OTTO` and `true`. */
-const SFNT_VERSIONS = [0x00010000, 0x4f54544f, 0x74727565];
-
 /** The most table-directory entries one font may declare. */
 const MAXIMUM_SFNT_TABLES = 4096;
 
@@ -29,7 +26,7 @@ export function readTableDirectory(
   }
   const view = new DataView(font.buffer, font.byteOffset, font.byteLength);
   const tag = view.getUint32(0);
-  if (!SFNT_VERSIONS.includes(tag)) {
+  if (tag !== 0x00010000 && tag !== 0x4f54544f && tag !== 0x74727565) {
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",
       "Font is not a TrueType or OpenType/CFF SFNT",
@@ -70,7 +67,12 @@ export function readTableDirectory(
       );
     }
     tables.set(
-      String.fromCharCode(...font.subarray(record, record + 4)),
+      String.fromCharCode(
+        font[record],
+        font[record + 1],
+        font[record + 2],
+        font[record + 3],
+      ),
       new DataView(font.buffer, font.byteOffset + offset, length),
     );
   }

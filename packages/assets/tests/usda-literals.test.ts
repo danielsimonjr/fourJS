@@ -55,3 +55,28 @@ two"""
     ]),
   );
 });
+
+it("parses signed, long and exponent decimals and preserves numeric-looking tokens", async () => {
+  const layer = await load(`#usda 1.0
+def "X" {
+  double[] numbers = [-.125, +12., +1.25E-3, -1e+2, 12345678901234567, 0.123456789012345678]
+  token[] names = [+, -, 2e, 2e+, 2e+x, 2.5foo]
+}`);
+  const properties = layer.roots[0].properties;
+  expect(properties.get("numbers")?.value).toEqual([
+    -0.125,
+    12,
+    0.00125,
+    -100,
+    Number("12345678901234567"),
+    Number("0.123456789012345678"),
+  ]);
+  expect(properties.get("names")?.value).toEqual([
+    "+",
+    "-",
+    "2e",
+    "2e+",
+    "2e+x",
+    "2.5foo",
+  ]);
+});

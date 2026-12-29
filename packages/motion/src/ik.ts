@@ -85,12 +85,6 @@ const DEGENERATE_LENGTH = 1e-12;
 /** Chain direction used when the target coincides with the root (see {@link solveTwoBoneIK}). */
 const FALLBACK_FORWARD_X = 1;
 
-/** Unit vector from the root towards the target; scratch, write-before-read. */
-const forward = new Vector3();
-
-/** Unit vector towards the pole side, perpendicular to {@link forward}; scratch. */
-const poleDirection = new Vector3();
-
 /**
  * The pose produced by {@link solveTwoBoneIK}.
  *
@@ -197,22 +191,65 @@ export function solveTwoBoneIK(
 
   // Chain frame: `forward` towards the target, `poleDirection` perpendicular to
   // it on the side of the pole hint.
-  const toTargetX = target.x - root.x;
-  const toTargetY = target.y - root.y;
-  const toTargetZ = target.z - root.z;
+  const rx = root.x;
+  const ry = root.y;
+  const rz = root.z;
+  const toTargetX = target.x - rx;
+  const toTargetY = target.y - ry;
+  const toTargetZ = target.z - rz;
   const distance = Math.sqrt(
     toTargetX * toTargetX + toTargetY * toTargetY + toTargetZ * toTargetZ,
   );
+  let fx: number;
+  let fy: number;
+  let fz: number;
   if (distance > DEGENERATE_LENGTH) {
-    forward.set(
-      toTargetX / distance,
-      toTargetY / distance,
-      toTargetZ / distance,
-    );
+    const invDist = 1 / distance;
+    fx = toTargetX * invDist;
+    fy = toTargetY * invDist;
+    fz = toTargetZ * invDist;
   } else {
-    forward.set(FALLBACK_FORWARD_X, 0, 0);
+    fx = FALLBACK_FORWARD_X;
+    fy = 0;
+    fz = 0;
   }
-  setPoleDirection(root, poleHint);
+
+  // Pole direction: `poleHint - root` with its `forward` component removed.
+  const hintX = poleHint.x - rx;
+  const hintY = poleHint.y - ry;
+  const hintZ = poleHint.z - rz;
+  const alongForward = hintX * fx + hintY * fy + hintZ * fz;
+  let px = hintX - fx * alongForward;
+  let py = hintY - fy * alongForward;
+  let pz = hintZ - fz * alongForward;
+  const poleLen = Math.sqrt(px * px + py * py + pz * pz);
+  if (poleLen > DEGENERATE_LENGTH) {
+    const invPole = 1 / poleLen;
+    px *= invPole;
+    py *= invPole;
+    pz *= invPole;
+  } else {
+    const absX = Math.abs(fx);
+    const absY = Math.abs(fy);
+    const absZ = Math.abs(fz);
+    if (absX <= absY && absX <= absZ) {
+      px = 0;
+      py = -fz;
+      pz = fy;
+    } else if (absY <= absZ) {
+      px = fz;
+      py = 0;
+      pz = -fx;
+    } else {
+      px = -fy;
+      py = fx;
+      pz = 0;
+    }
+    const invFallback = 1 / Math.sqrt(px * px + py * py + pz * pz);
+    px *= invFallback;
+    py *= invFallback;
+    pz *= invFallback;
+  }
 
   // Reach limits: the tip can only sit in the annulus between the folded and the
   // straightened chain.
@@ -230,14 +267,14 @@ export function solveTwoBoneIK(
 
   if (upperLength === 0) {
     // No first bone: the joint sits on the root.
-    solution.joint.copy(root);
+    solution.joint.set(rx, ry, rz);
   } else if (reach === 0) {
     // Root and tip coincide (equal bones, target at the root): the chain folds
     // flat and the pole hint alone decides where the joint goes.
     solution.joint.set(
-      root.x + poleDirection.x * upperLength,
-      root.y + poleDirection.y * upperLength,
-      root.z + poleDirection.z * upperLength,
+      rx + px * upperLength,
+      ry + py * upperLength,
+      rz + pz * upperLength,
     );
   } else {
     const cosine = clampToUnit(
@@ -248,17 +285,13 @@ export function solveTwoBoneIK(
     const along = upperLength * cosine;
     const aside = upperLength * sine;
     solution.joint.set(
-      root.x + forward.x * along + poleDirection.x * aside,
-      root.y + forward.y * along + poleDirection.y * aside,
-      root.z + forward.z * along + poleDirection.z * aside,
+      rx + fx * along + px * aside,
+      ry + fy * along + py * aside,
+      rz + fz * along + pz * aside,
     );
   }
 
-  solution.end.set(
-    root.x + forward.x * reach,
-    root.y + forward.y * reach,
-    root.z + forward.z * reach,
-  );
+  solution.end.set(rx + fx * reach, ry + fy * reach, rz + fz * reach);
   solution.reachable = reachable;
   return solution;
 }
@@ -275,46 +308,6 @@ function assertLength(value: number, what: string): void {
 /** `value` limited to `[-1, 1]`, undoing rounding on a fully folded chain. */
 function clampToUnit(value: number): number {
   return value < -1 ? -1 : value > 1 ? 1 : value;
-}
-
-/**
- * Writes the unit bend direction into {@link poleDirection}: `poleHint − root`
- * with its {@link forward} component removed. Falls back to a deterministic
- * perpendicular of `forward` when the hint carries no perpendicular component.
- */
-function setPoleDirection(root: Vector3, poleHint: Vector3): void {
-  const hintX = poleHint.x - root.x;
-  const hintY = poleHint.y - root.y;
-  const hintZ = poleHint.z - root.z;
-  const alongForward =
-    hintX * forward.x + hintY * forward.y + hintZ * forward.z;
-  const x = hintX - forward.x * alongForward;
-  const y = hintY - forward.y * alongForward;
-  const z = hintZ - forward.z * alongForward;
-  const length = Math.sqrt(x * x + y * y + z * z);
-  if (length > DEGENERATE_LENGTH) {
-    poleDirection.set(x / length, y / length, z / length);
-    return;
-  }
-
-  // The hint is on the root–target line (or at the root): cross `forward` with
-  // whichever world axis it is least aligned with, which is never parallel to it.
-  const absoluteX = Math.abs(forward.x);
-  const absoluteY = Math.abs(forward.y);
-  const absoluteZ = Math.abs(forward.z);
-  if (absoluteX <= absoluteY && absoluteX <= absoluteZ) {
-    poleDirection.set(0, -forward.z, forward.y); // +X × forward
-  } else if (absoluteY <= absoluteZ) {
-    poleDirection.set(forward.z, 0, -forward.x); // +Y × forward
-  } else {
-    poleDirection.set(-forward.y, forward.x, 0); // +Z × forward
-  }
-  const fallbackLength = poleDirection.length();
-  poleDirection.set(
-    poleDirection.x / fallbackLength,
-    poleDirection.y / fallbackLength,
-    poleDirection.z / fallbackLength,
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +421,25 @@ export function solveCCD(
   out?: Vector3[],
 ): IKSolveResult {
   const positions = prepareChain(chain, out);
-  const { tolerance, maxIterations, limits } = readSolveOptions(options);
+  const tolerance = options?.tolerance ?? DEFAULT_IK_TOLERANCE;
+  if (!Number.isFinite(tolerance) || tolerance <= 0) {
+    throw new RangeError(
+      `IK tolerance must be a finite number of world units > 0; received ${String(tolerance)}`,
+    );
+  }
+  const maxIterations = options?.maxIterations ?? DEFAULT_IK_MAX_ITERATIONS;
+  if (
+    !Number.isFinite(maxIterations) ||
+    maxIterations < 1 ||
+    !Number.isInteger(maxIterations)
+  ) {
+    throw new RangeError(
+      `IK maxIterations must be an integer >= 1; received ${String(maxIterations)}`,
+    );
+  }
+  const limits = options?.limits ?? EMPTY_LIMITS;
+  const hasLimits = limits.length > 0;
+  if (hasLimits) validateLimits(limits);
   const minAngle = options?.minAngle ?? 0;
   const maxAngle = options?.maxAngle ?? Math.PI;
   if (!(minAngle >= 0 && maxAngle <= Math.PI && minAngle <= maxAngle))
@@ -443,31 +454,56 @@ export function solveCCD(
     firstActiveJoint >= n
   )
     throw new RangeError("CCD firstActiveJoint must be a chain index.");
-  captureRestAndLengths(positions, n);
+  if (hasLimits) {
+    captureRestAndLengths(n);
+  }
 
-  let error = tipError(positions[n - 1], target);
-  if (error < tolerance || firstActiveJoint === n - 1) {
+  const tx = target.x;
+  const ty = target.y;
+  const tz = target.z;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  const tipIdx = n - 1;
+  const tolSq = tolerance * tolerance;
+  let dx = wx[tipIdx] - tx;
+  let dy = wy[tipIdx] - ty;
+  let dz = wz[tipIdx] - tz;
+  let errSq = dx * dx + dy * dy + dz * dz;
+  if (errSq < tolSq || firstActiveJoint === tipIdx) {
+    writePositions(positions, n);
+    const error = Math.sqrt(errSq);
     return { iterations: 0, error, converged: error < tolerance };
   }
 
+  const unclampedAngles = minAngle === 0 && maxAngle === Math.PI;
   let iterations = 0;
   for (let iter = 1; iter <= maxIterations; iter += 1) {
     iterations = iter;
     for (let j = n - 2; j >= firstActiveJoint; j -= 1) {
-      rotateJointToward(positions, j, n, target, minAngle, maxAngle);
-      applyJointLimit(positions, j, n, limits[j], true);
+      rotateJointToward(j, n, tx, ty, tz, minAngle, maxAngle, unclampedAngles);
+      if (hasLimits) {
+        applyJointLimit(j, n, limits[j], true);
+      }
     }
     // A parent rotation can move a previously clamped descendant out of
     // its world-space limits. Restore them root-first before measuring error.
-    for (let j = firstActiveJoint + 1; j < n - 1 && j < limits.length; j++) {
-      applyJointLimit(positions, j, n, limits[j], true);
+    if (hasLimits) {
+      for (let j = firstActiveJoint + 1; j < n - 1 && j < limits.length; j++) {
+        applyJointLimit(j, n, limits[j], true);
+      }
     }
-    error = tipError(positions[n - 1], target);
-    if (error < tolerance) {
-      return { iterations, error, converged: true };
+    dx = wx[tipIdx] - tx;
+    dy = wy[tipIdx] - ty;
+    dz = wz[tipIdx] - tz;
+    errSq = dx * dx + dy * dy + dz * dz;
+    if (errSq < tolSq) {
+      writePositions(positions, n);
+      return { iterations, error: Math.sqrt(errSq), converged: true };
     }
   }
-  return { iterations, error, converged: false };
+  writePositions(positions, n);
+  return { iterations, error: Math.sqrt(errSq), converged: false };
 }
 
 /**
@@ -499,17 +535,47 @@ export function solveFABRIK(
   out?: Vector3[],
 ): IKSolveResult {
   const positions = prepareChain(chain, out);
-  const { tolerance, maxIterations, limits } = readSolveOptions(options);
+  const tolerance = options?.tolerance ?? DEFAULT_IK_TOLERANCE;
+  if (!Number.isFinite(tolerance) || tolerance <= 0) {
+    throw new RangeError(
+      `IK tolerance must be a finite number of world units > 0; received ${String(tolerance)}`,
+    );
+  }
+  const maxIterations = options?.maxIterations ?? DEFAULT_IK_MAX_ITERATIONS;
+  if (
+    !Number.isFinite(maxIterations) ||
+    maxIterations < 1 ||
+    !Number.isInteger(maxIterations)
+  ) {
+    throw new RangeError(
+      `IK maxIterations must be an integer >= 1; received ${String(maxIterations)}`,
+    );
+  }
+  const limits = options?.limits ?? EMPTY_LIMITS;
+  const hasLimits = limits.length > 0;
+  if (hasLimits) validateLimits(limits);
   const n = chain.length;
-  captureRestAndLengths(positions, n);
+  captureRestAndLengths(n);
 
-  const rootX = positions[0].x;
-  const rootY = positions[0].y;
-  const rootZ = positions[0].z;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  const rootX = wx[0];
+  const rootY = wy[0];
+  const rootZ = wz[0];
+  const tx = target.x;
+  const ty = target.y;
+  const tz = target.z;
+  const tipIdx = n - 1;
+  const tolSq = tolerance * tolerance;
 
-  let error = tipError(positions[n - 1], target);
-  if (error < tolerance) {
-    return { iterations: 0, error, converged: true };
+  let dx = wx[tipIdx] - tx;
+  let dy = wy[tipIdx] - ty;
+  let dz = wz[tipIdx] - tz;
+  let errSq = dx * dx + dy * dy + dz * dz;
+  if (errSq < tolSq) {
+    writePositions(positions, n);
+    return { iterations: 0, error: Math.sqrt(errSq), converged: true };
   }
 
   let iterations = 0;
@@ -517,36 +583,89 @@ export function solveFABRIK(
     iterations = iter;
 
     // Forward: tip onto the target, then each previous joint toward the next.
-    positions[n - 1].set(target.x, target.y, target.z);
+    wx[tipIdx] = tx;
+    wy[tipIdx] = ty;
+    wz[tipIdx] = tz;
+    let ax = tx;
+    let ay = ty;
+    let az = tz;
     for (let i = n - 2; i >= 0; i -= 1) {
-      placeAtDistance(positions[i], positions[i + 1], boneLengths[i]);
+      const len = boneLengths[i];
+      const vx = wx[i] - ax;
+      const vy = wy[i] - ay;
+      const vz = wz[i] - az;
+      const cur = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (cur > DEGENERATE_LENGTH) {
+        const scale = len / cur;
+        ax += vx * scale;
+        ay += vy * scale;
+        az += vz * scale;
+      } else {
+        ax += len;
+      }
+      wx[i] = ax;
+      wy[i] = ay;
+      wz[i] = az;
     }
 
     // Backward: pin the root, then each next joint toward the previous.
-    positions[0].set(rootX, rootY, rootZ);
-    for (let i = 0; i < n - 1; i += 1) {
-      placeAtDistance(positions[i + 1], positions[i], boneLengths[i]);
-      applyJointLimit(positions, i, n, limits[i], false);
+    wx[0] = rootX;
+    wy[0] = rootY;
+    wz[0] = rootZ;
+    ax = rootX;
+    ay = rootY;
+    az = rootZ;
+    for (let i = 0; i < tipIdx; i += 1) {
+      const next = i + 1;
+      const len = boneLengths[i];
+      const vx = wx[next] - ax;
+      const vy = wy[next] - ay;
+      const vz = wz[next] - az;
+      const cur = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (cur > DEGENERATE_LENGTH) {
+        const scale = len / cur;
+        ax += vx * scale;
+        ay += vy * scale;
+        az += vz * scale;
+      } else {
+        ax += len;
+      }
+      wx[next] = ax;
+      wy[next] = ay;
+      wz[next] = az;
+      if (hasLimits) {
+        applyJointLimit(i, n, limits[i], false);
+        ax = wx[next];
+        ay = wy[next];
+        az = wz[next];
+      }
     }
 
-    error = tipError(positions[n - 1], target);
-    if (error < tolerance) {
-      return { iterations, error, converged: true };
+    dx = wx[tipIdx] - tx;
+    dy = wy[tipIdx] - ty;
+    dz = wz[tipIdx] - tz;
+    errSq = dx * dx + dy * dy + dz * dz;
+    if (errSq < tolSq) {
+      writePositions(positions, n);
+      return { iterations, error: Math.sqrt(errSq), converged: true };
     }
   }
-  return { iterations, error, converged: false };
+  writePositions(positions, n);
+  return { iterations, error: Math.sqrt(errSq), converged: false };
 }
 
+/** Grow-only working chain coordinates (x/y/z packed). Written every call before read. */
+let workX = new Float64Array(16);
+let workY = new Float64Array(16);
+let workZ = new Float64Array(16);
+
 /** Grow-only bone-length scratch. Written every call before it is read. */
-const boneLengths: number[] = [];
+let boneLengths = new Float64Array(16);
 
 /** Rest outgoing directions, one per moving joint (x/y/z packed). */
-const restOutX: number[] = [];
-const restOutY: number[] = [];
-const restOutZ: number[] = [];
-
-/** Empty options bag, so `readSolveOptions()` allocates nothing. */
-const EMPTY_IK_OPTIONS: IKSolveOptions = {};
+let restOutX = new Float64Array(16);
+let restOutY = new Float64Array(16);
+let restOutZ = new Float64Array(16);
 
 /** Shared empty limits list — `?? []` would allocate per unlimited solve. */
 const EMPTY_LIMITS: ReadonlyArray<JointLimit | undefined | null> = [];
@@ -558,9 +677,8 @@ const perpScratch = { x: 0, y: 0, z: 0 };
 const planeScratch = { x: 0, y: 0, z: 0 };
 
 /**
- * Reads `chain` into `out` (allocating `out` when omitted) and returns
- * the working positions. Nodes are sampled through their world matrix
- * and then forgotten.
+ * Validates `chain` and `out`, loads world positions into flat working arrays,
+ * and returns the output `Vector3[]`.
  */
 function prepareChain(chain: IKChain, out: Vector3[] | undefined): Vector3[] {
   const n = chain.length;
@@ -575,22 +693,45 @@ function prepareChain(chain: IKChain, out: Vector3[] | undefined): Vector3[] {
       `IK out must hold one Vector3 per chain entry; received ${String(positions.length)} for a chain of ${String(n)}`,
     );
   }
+  if (workX.length < n) {
+    let cap = workX.length;
+    while (cap < n) cap *= 2;
+    workX = new Float64Array(cap);
+    workY = new Float64Array(cap);
+    workZ = new Float64Array(cap);
+  }
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
   for (let i = 0; i < n; i += 1) {
     const point = chain[i];
-    const dest = positions[i];
-    if (dest === undefined) {
+    if (positions[i] === undefined) {
       throw new RangeError(
         `IK out[${String(i)}] is missing; pass a Vector3 per chain entry`,
       );
     }
     if (point instanceof Vector3) {
-      dest.copy(point);
+      wx[i] = point.x;
+      wy[i] = point.y;
+      wz[i] = point.z;
     } else {
       const elements = resolveWorldTransform(point).elements;
-      dest.set(elements[12], elements[13], elements[14]);
+      wx[i] = elements[12];
+      wy[i] = elements[13];
+      wz[i] = elements[14];
     }
   }
   return positions;
+}
+
+/** Copies flat working coordinates back into the caller's `out` vectors once. */
+function writePositions(positions: Vector3[], n: number): void {
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  for (let i = 0; i < n; i += 1) {
+    positions[i].set(wx[i], wy[i], wz[i]);
+  }
 }
 
 /** Allocates `n` fresh origin vectors. */
@@ -602,24 +743,31 @@ function allocatePositions(n: number): Vector3[] {
   return positions;
 }
 
-/** Records rest outgoing directions and bone lengths for this solve. */
-function captureRestAndLengths(positions: readonly Vector3[], n: number): void {
-  while (boneLengths.length < n - 1) {
-    boneLengths.push(0);
-    restOutX.push(0);
-    restOutY.push(0);
-    restOutZ.push(0);
+/** Records rest outgoing directions and bone lengths from flat working coordinates. */
+function captureRestAndLengths(n: number): void {
+  const count = n - 1;
+  if (boneLengths.length < count) {
+    let cap = boneLengths.length;
+    while (cap < count) cap *= 2;
+    boneLengths = new Float64Array(cap);
+    restOutX = new Float64Array(cap);
+    restOutY = new Float64Array(cap);
+    restOutZ = new Float64Array(cap);
   }
-  for (let i = 0; i < n - 1; i += 1) {
-    const ax = positions[i + 1].x - positions[i].x;
-    const ay = positions[i + 1].y - positions[i].y;
-    const az = positions[i + 1].z - positions[i].z;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  for (let i = 0; i < count; i += 1) {
+    const ax = wx[i + 1] - wx[i];
+    const ay = wy[i + 1] - wy[i];
+    const az = wz[i + 1] - wz[i];
     const length = Math.sqrt(ax * ax + ay * ay + az * az);
     boneLengths[i] = length;
     if (length > DEGENERATE_LENGTH) {
-      restOutX[i] = ax / length;
-      restOutY[i] = ay / length;
-      restOutZ[i] = az / length;
+      const inv = 1 / length;
+      restOutX[i] = ax * inv;
+      restOutY[i] = ay * inv;
+      restOutZ[i] = az * inv;
     } else {
       restOutX[i] = 1;
       restOutY[i] = 0;
@@ -628,30 +776,10 @@ function captureRestAndLengths(positions: readonly Vector3[], n: number): void {
   }
 }
 
-/** Validates and normalizes the shared options bag. */
-function readSolveOptions(options?: IKSolveOptions): {
-  tolerance: number;
-  maxIterations: number;
-  limits: ReadonlyArray<JointLimit | undefined | null>;
-} {
-  const resolved = options ?? EMPTY_IK_OPTIONS;
-  const tolerance = resolved.tolerance ?? DEFAULT_IK_TOLERANCE;
-  if (!Number.isFinite(tolerance) || tolerance <= 0) {
-    throw new RangeError(
-      `IK tolerance must be a finite number of world units > 0; received ${String(tolerance)}`,
-    );
-  }
-  const maxIterations = resolved.maxIterations ?? DEFAULT_IK_MAX_ITERATIONS;
-  if (
-    !Number.isFinite(maxIterations) ||
-    maxIterations < 1 ||
-    !Number.isInteger(maxIterations)
-  ) {
-    throw new RangeError(
-      `IK maxIterations must be an integer >= 1; received ${String(maxIterations)}`,
-    );
-  }
-  const limits = resolved.limits ?? EMPTY_LIMITS;
+/** Validates per-joint limit entries. */
+function validateLimits(
+  limits: ReadonlyArray<JointLimit | undefined | null>,
+): void {
   for (let i = 0; i < limits.length; i += 1) {
     const limit = limits[i];
     if (limit == null) {
@@ -668,63 +796,35 @@ function readSolveOptions(options?: IKSolveOptions): {
       );
     }
   }
-  return { tolerance, maxIterations, limits };
-}
-
-/** World-space distance from `tip` to `target`. */
-function tipError(tip: Vector3, target: Vector3): number {
-  const dx = tip.x - target.x;
-  const dy = tip.y - target.y;
-  const dz = tip.z - target.z;
-  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 /**
- * Places `point` on the sphere of radius `length` centred on `anchor`,
- * keeping the current direction from `anchor` to `point`. A coincident
- * pair falls back to `+X`.
- */
-function placeAtDistance(
-  point: Vector3,
-  anchor: Vector3,
-  length: number,
-): void {
-  const dx = point.x - anchor.x;
-  const dy = point.y - anchor.y;
-  const dz = point.z - anchor.z;
-  const current = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (current > DEGENERATE_LENGTH) {
-    const scale = length / current;
-    point.set(
-      anchor.x + dx * scale,
-      anchor.y + dy * scale,
-      anchor.z + dz * scale,
-    );
-    return;
-  }
-  point.set(anchor.x + length, anchor.y, anchor.z);
-}
-
-/**
- * Rotates the suffix `positions[j+1 … n)` about joint `j` so the tip
+ * Rotates the suffix `work[j+1 … n)` about joint `j` so the tip
  * swings toward `target`. A degenerate (parallel) pair is a no-op.
  */
 function rotateJointToward(
-  positions: Vector3[],
   j: number,
   n: number,
-  target: Vector3,
+  tx: number,
+  ty: number,
+  tz: number,
   minAngle: number,
   maxAngle: number,
+  unclampedAngles: boolean,
 ): void {
-  const joint = positions[j];
-  const tip = positions[n - 1];
-  const toTipX = tip.x - joint.x;
-  const toTipY = tip.y - joint.y;
-  const toTipZ = tip.z - joint.z;
-  const toTargetX = target.x - joint.x;
-  const toTargetY = target.y - joint.y;
-  const toTargetZ = target.z - joint.z;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  const jx = wx[j];
+  const jy = wy[j];
+  const jz = wz[j];
+  const tipIdx = n - 1;
+  const toTipX = wx[tipIdx] - jx;
+  const toTipY = wy[tipIdx] - jy;
+  const toTipZ = wz[tipIdx] - jz;
+  const toTargetX = tx - jx;
+  const toTargetY = ty - jy;
+  const toTargetZ = tz - jz;
   const tipLength = Math.sqrt(
     toTipX * toTipX + toTipY * toTipY + toTipZ * toTipZ,
   );
@@ -756,10 +856,11 @@ function rotateJointToward(
     }
     const perp = writePerpendicular(ux, uy, uz);
     rotateSuffix(
-      positions,
       j,
       n,
-      joint,
+      jx,
+      jy,
+      jz,
       perp.x,
       perp.y,
       perp.z,
@@ -769,17 +870,25 @@ function rotateJointToward(
     return;
   }
   const invAxis = 1 / axisLength;
-  const angle = Math.max(
-    minAngle,
-    Math.min(maxAngle, Math.atan2(axisLength, cos)),
-  );
-  const sin = Math.sin(angle);
-  const cosA = Math.cos(angle);
+  let sin: number;
+  let cosA: number;
+  if (unclampedAngles) {
+    sin = axisLength;
+    cosA = cos;
+  } else {
+    const angle = Math.max(
+      minAngle,
+      Math.min(maxAngle, Math.atan2(axisLength, cos)),
+    );
+    sin = Math.sin(angle);
+    cosA = Math.cos(angle);
+  }
   rotateSuffix(
-    positions,
     j,
     n,
-    joint,
+    jx,
+    jy,
+    jz,
     axisX * invAxis,
     axisY * invAxis,
     axisZ * invAxis,
@@ -827,7 +936,6 @@ function writePerpendicular(
  * on the following steps.
  */
 function applyJointLimit(
-  positions: Vector3[],
   j: number,
   n: number,
   limit: JointLimit | undefined | null,
@@ -836,11 +944,16 @@ function applyJointLimit(
   if (limit == null) {
     return;
   }
-  const joint = positions[j];
-  const child = positions[j + 1];
-  let ox = child.x - joint.x;
-  let oy = child.y - joint.y;
-  let oz = child.z - joint.z;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
+  const jx = wx[j];
+  const jy = wy[j];
+  const jz = wz[j];
+  const childIdx = j + 1;
+  let ox = wx[childIdx] - jx;
+  let oy = wy[childIdx] - jy;
+  let oz = wz[childIdx] - jz;
   const currentLength = Math.sqrt(ox * ox + oy * oy + oz * oz);
   if (currentLength <= DEGENERATE_LENGTH) {
     return;
@@ -889,10 +1002,11 @@ function applyJointLimit(
     const projectionSin = Math.sqrt(px * px + py * py + pz * pz);
     if (projectionSin > DEGENERATE_LENGTH) {
       rotateSuffix(
-        positions,
         j,
         rotateDescendants ? n : j + 2,
-        joint,
+        jx,
+        jy,
+        jz,
         px / projectionSin,
         py / projectionSin,
         pz / projectionSin,
@@ -942,11 +1056,18 @@ function applyJointLimit(
   }
   const cosA = Math.cos(delta);
   const sinA = Math.sin(delta);
-  if (rotateDescendants) {
-    rotateSuffix(positions, j, n, joint, rotX, rotY, rotZ, cosA, sinA);
-    return;
-  }
-  rotatePoint(child, joint.x, joint.y, joint.z, rotX, rotY, rotZ, cosA, sinA);
+  rotateSuffix(
+    j,
+    rotateDescendants ? n : j + 2,
+    jx,
+    jy,
+    jz,
+    rotX,
+    rotY,
+    rotZ,
+    cosA,
+    sinA,
+  );
 }
 
 /** Unit projection of `v` onto the plane ⊥ `axis`, or `null` if it collapses. */
@@ -972,36 +1093,10 @@ function writeProjected(
   return planeScratch;
 }
 
-/** Rodrigues-rotates `positions[j+1 … n)` about `joint`. */
+/** Rodrigues-rotates `work[j+1 … end)` about `(px, py, pz)`. */
 function rotateSuffix(
-  positions: Vector3[],
   j: number,
-  n: number,
-  joint: Vector3,
-  axisX: number,
-  axisY: number,
-  axisZ: number,
-  cosA: number,
-  sinA: number,
-): void {
-  for (let k = j + 1; k < n; k += 1) {
-    rotatePoint(
-      positions[k],
-      joint.x,
-      joint.y,
-      joint.z,
-      axisX,
-      axisY,
-      axisZ,
-      cosA,
-      sinA,
-    );
-  }
-}
-
-/** Rodrigues rotation of `point` about `(px, py, pz)` by a unit axis. */
-function rotatePoint(
-  point: Vector3,
+  end: number,
   px: number,
   py: number,
   pz: number,
@@ -1011,17 +1106,23 @@ function rotatePoint(
   cosA: number,
   sinA: number,
 ): void {
-  const vx = point.x - px;
-  const vy = point.y - py;
-  const vz = point.z - pz;
-  const dot = vx * axisX + vy * axisY + vz * axisZ;
-  const cx = axisY * vz - axisZ * vy;
-  const cy = axisZ * vx - axisX * vz;
-  const cz = axisX * vy - axisY * vx;
+  const wx = workX;
+  const wy = workY;
+  const wz = workZ;
   const omc = 1 - cosA;
-  point.set(
-    px + vx * cosA + cx * sinA + axisX * dot * omc,
-    py + vy * cosA + cy * sinA + axisY * dot * omc,
-    pz + vz * cosA + cz * sinA + axisZ * dot * omc,
-  );
+  const axOmc = axisX * omc;
+  const ayOmc = axisY * omc;
+  const azOmc = axisZ * omc;
+  for (let k = j + 1; k < end; k += 1) {
+    const vx = wx[k] - px;
+    const vy = wy[k] - py;
+    const vz = wz[k] - pz;
+    const dot = vx * axisX + vy * axisY + vz * axisZ;
+    const cx = axisY * vz - axisZ * vy;
+    const cy = axisZ * vx - axisX * vz;
+    const cz = axisX * vy - axisY * vx;
+    wx[k] = px + vx * cosA + cx * sinA + axOmc * dot;
+    wy[k] = py + vy * cosA + cy * sinA + ayOmc * dot;
+    wz[k] = pz + vz * cosA + cz * sinA + azOmc * dot;
+  }
 }

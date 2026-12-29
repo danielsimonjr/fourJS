@@ -165,17 +165,13 @@ export const UI_STAGED: readonly string[] = Object.freeze([
  * `copy`) and never replaced.
  */
 export class Insets {
-  /** Distance from the top edge, in layout units. */
-  top: number;
+  #top: number;
+  #right: number;
+  #bottom: number;
+  #left: number;
 
-  /** Distance from the right edge. */
-  right: number;
-
-  /** Distance from the bottom edge. */
-  bottom: number;
-
-  /** Distance from the left edge. */
-  left: number;
+  /** Optional change hook invoked whenever any edge changes. Engine-internal. */
+  onChanged?: () => void;
 
   /**
    * CSS's shorthand order — `(all)`, `(vertical, horizontal)`, or all four
@@ -183,18 +179,71 @@ export class Insets {
    * knows, and none of the four is more fundamental than the others.
    */
   constructor(top = 0, right = top, bottom = top, left = right) {
-    this.top = top;
-    this.right = right;
-    this.bottom = bottom;
-    this.left = left;
+    this.#top = top;
+    this.#right = right;
+    this.#bottom = bottom;
+    this.#left = left;
+  }
+
+  /** Distance from the top edge, in layout units. */
+  get top(): number {
+    return this.#top;
+  }
+
+  set top(value: number) {
+    if (value === this.#top) return;
+    this.#top = value;
+    this.onChanged?.();
+  }
+
+  /** Distance from the right edge. */
+  get right(): number {
+    return this.#right;
+  }
+
+  set right(value: number) {
+    if (value === this.#right) return;
+    this.#right = value;
+    this.onChanged?.();
+  }
+
+  /** Distance from the bottom edge. */
+  get bottom(): number {
+    return this.#bottom;
+  }
+
+  set bottom(value: number) {
+    if (value === this.#bottom) return;
+    this.#bottom = value;
+    this.onChanged?.();
+  }
+
+  /** Distance from the left edge. */
+  get left(): number {
+    return this.#left;
+  }
+
+  set left(value: number) {
+    if (value === this.#left) return;
+    this.#left = value;
+    this.onChanged?.();
   }
 
   /** Writes all four edges, in the constructor's shorthand order. Returns `this`. */
   set(top: number, right = top, bottom = top, left = right): this {
-    this.top = top;
-    this.right = right;
-    this.bottom = bottom;
-    this.left = left;
+    if (
+      top === this.#top &&
+      right === this.#right &&
+      bottom === this.#bottom &&
+      left === this.#left
+    ) {
+      return this;
+    }
+    this.#top = top;
+    this.#right = right;
+    this.#bottom = bottom;
+    this.#left = left;
+    this.onChanged?.();
     return this;
   }
 
@@ -205,12 +254,12 @@ export class Insets {
 
   /** `left + right` — the horizontal space these insets consume. */
   get horizontal(): number {
-    return this.left + this.right;
+    return this.#left + this.#right;
   }
 
   /** `top + bottom` — the vertical space these insets consume. */
   get vertical(): number {
-    return this.top + this.bottom;
+    return this.#top + this.#bottom;
   }
 }
 
@@ -540,6 +589,8 @@ export type AccessibilitySync = (widget: UIWidget) => void;
 
 const accessibilitySyncs = new Set<AccessibilitySync>();
 
+type TrackedNodeState = Pick<Node, "name" | "visible" | "enabled" | "opacity">;
+
 /**
  * Registers `sync` to be called when a widget's accessibility surface
  * changes. Returns the unsubscriber. Used by `installAccessibilityMirror`;
@@ -581,6 +632,45 @@ function clampSize(value: number, min: number, max: number): number {
   return value < lower ? lower : value > upper ? upper : value;
 }
 
+/** Monotonic revision counter shared by all retained UI widgets for subtree dirty checks. */
+let nextUiRevision = 1;
+
+/** Package-internal reader bound inside `UIWidget`'s static initializer. */
+let readSingleDirtyUiChild: (
+  widget: UIWidget,
+  fromVersion: number,
+) => UIWidget | null;
+
+/**
+ * Package-internal helper for retained browser projection: returns the sole
+ * direct UI child whose subtree changed since `fromVersion`, or `null` when
+ * multiple children (or this widget itself) changed.
+ */
+export function singleDirtyUiChild(
+  widget: UIWidget,
+  fromVersion: number,
+): UIWidget | null {
+  return readSingleDirtyUiChild(widget, fromVersion);
+}
+
+/** Built-in `measureIntrinsic` / `arrange` implementations whose inputs are fully tracked. */
+const trackedMeasureMethods = new WeakSet<object>();
+const trackedArrangeMethods = new WeakSet<object>();
+
+/**
+ * Registers a built-in widget prototype whose `measureIntrinsic` / `arrange`
+ * overrides call `markUiDirty` on every layout-affecting mutation. External
+ * subclasses that override layout methods without registering stay untracked so
+ * their custom hooks always run.
+ */
+export function registerTrackedLayoutPrototype(proto: {
+  measureIntrinsic: object;
+  arrange: object;
+}): void {
+  trackedMeasureMethods.add(proto.measureIntrinsic);
+  trackedArrangeMethods.add(proto.arrange);
+}
+
 /** Mutable twin of {@link WidgetStateSnapshot}, reused per widget. */
 interface MutableWidgetState {
   hovered: boolean;
@@ -596,6 +686,31 @@ interface MutableWidgetState {
  * picker can test (§71). Call `layout` to run one layout pass.
  */
 export abstract class UIWidget extends Node implements Disposable {
+  #width: number | null = null;
+  #height: number | null = null;
+  #minWidth = 0;
+  #maxWidth = Infinity;
+  #minHeight = 0;
+  #maxHeight = Infinity;
+  #grow = 0;
+  #focusable = false;
+
+  #uiVersion = ++nextUiRevision;
+  #subtreeUiVersion = this.#uiVersion;
+  #prevSubtreeUiVersion = -1;
+  #lastDirtyUiChild: UIWidget | null = null;
+  #subtreeHierarchyVersion = this.#uiVersion;
+  #layoutDirty = true;
+  #subtreeLayoutDirty = true;
+  #dirtyLayoutChild: UIWidget | null = null;
+  #allLayoutChildrenDirty = false;
+  #measuredOnce = false;
+  #arrangedOnce = false;
+  #arrangedWidth = -1;
+  #arrangedHeight = -1;
+  readonly #trackedLayout: boolean;
+  #untrackedSubtreeCount = 0;
+
   /**
    * Requested width in layout units, or `null` for the intrinsic width (§74's
    * "intrinsic text/image size" — see {@link UIWidget.measureIntrinsic}).
@@ -603,22 +718,70 @@ export abstract class UIWidget extends Node implements Disposable {
    * Requested, not resolved: {@link UIWidget.measuredWidth} is the answer, after
    * clamping and after a `"stretch"` or growing parent has had its say.
    */
-  width: number | null = null;
+  get width(): number | null {
+    return this.#width;
+  }
+
+  set width(value: number | null) {
+    if (value === this.#width) return;
+    this.#width = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /** Requested height in layout units, or `null` for the intrinsic height. */
-  height: number | null = null;
+  get height(): number | null {
+    return this.#height;
+  }
+
+  set height(value: number | null) {
+    if (value === this.#height) return;
+    this.#height = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /** Lower bound on {@link UIWidget.measuredWidth} (§74 minimum size). Default `0`. */
-  minWidth = 0;
+  get minWidth(): number {
+    return this.#minWidth;
+  }
+
+  set minWidth(value: number) {
+    if (value === this.#minWidth) return;
+    this.#minWidth = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /** Upper bound on {@link UIWidget.measuredWidth} (§74 maximum size). Default `Infinity`. */
-  maxWidth = Infinity;
+  get maxWidth(): number {
+    return this.#maxWidth;
+  }
+
+  set maxWidth(value: number) {
+    if (value === this.#maxWidth) return;
+    this.#maxWidth = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /** Lower bound on {@link UIWidget.measuredHeight}. Default `0`. */
-  minHeight = 0;
+  get minHeight(): number {
+    return this.#minHeight;
+  }
+
+  set minHeight(value: number) {
+    if (value === this.#minHeight) return;
+    this.#minHeight = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /** Upper bound on {@link UIWidget.measuredHeight}. Default `Infinity`. */
-  maxHeight = Infinity;
+  get maxHeight(): number {
+    return this.#maxHeight;
+  }
+
+  set maxHeight(value: number) {
+    if (value === this.#maxHeight) return;
+    this.#maxHeight = value;
+    this.markUiDirty(true, false, true);
+  }
 
   /**
    * Space **inside** this widget's box, between its edges and its content
@@ -661,7 +824,15 @@ export abstract class UIWidget extends Node implements Disposable {
    * (§74 flex). `0` — the default — never grows. Ignored by absolute and stack
    * layout.
    */
-  grow = 0;
+  get grow(): number {
+    return this.#grow;
+  }
+
+  set grow(value: number) {
+    if (value === this.#grow) return;
+    this.#grow = value;
+    this.markUiDirty(true, false, true);
+  }
 
   #accessibility: WidgetAccessibility | null = null;
   #accessibilityVersion = 0;
@@ -684,7 +855,15 @@ export abstract class UIWidget extends Node implements Disposable {
    * Whether a pointer press on this widget takes the focus. `false` by default:
    * a panel is not a focus target, a button is (see `Button`).
    */
-  focusable = false;
+  get focusable(): boolean {
+    return this.#focusable;
+  }
+
+  set focusable(value: boolean) {
+    if (value === this.#focusable) return;
+    this.#focusable = value;
+    this.markUiDirty(false);
+  }
 
   /** The scope this widget's focus is recorded under, or `null` when unfocused. */
   #focusScope: Node | null = null;
@@ -720,8 +899,41 @@ export abstract class UIWidget extends Node implements Disposable {
     // §42: the parent's layout owns this transform. See the module header for
     // why a root widget declaring this is harmless.
     this.transformAuthority = UI_LAYOUT_AUTHORITY;
+    const proto = Object.getPrototypeOf(this) as {
+      measureIntrinsic: object;
+      arrange: object;
+    };
+    this.#trackedLayout =
+      trackedMeasureMethods.has(proto.measureIntrinsic) &&
+      trackedArrangeMethods.has(proto.arrange);
+    if (!this.#trackedLayout) {
+      this.#untrackedSubtreeCount = 1;
+    }
+    const onPaddingChanged = (): void => {
+      this.markUiDirty(true);
+    };
+    const onOuterBoxChanged = (): void => {
+      this.markUiDirty(true, false, true);
+    };
+    this.padding.onChanged = onPaddingChanged;
+    this.margin.onChanged = onOuterBoxChanged;
+    this.anchor.onChanged = onOuterBoxChanged;
+    this.pivot.onChanged = onOuterBoxChanged;
+    this.offset.onChanged = onOuterBoxChanged;
 
     this.#subscriptions.push(
+      // Reparenting detaches the child inside Node.add(), even when its new
+      // parent is outside the UI tree. Observe the completed edits once each.
+      this.on("childadded", ({ node }) => {
+        if (node instanceof UIWidget)
+          this.#adjustUntrackedCount(node.#untrackedSubtreeCount);
+        this.markUiDirty(true, true);
+      }),
+      this.on("childremoved", ({ node }) => {
+        if (node instanceof UIWidget)
+          this.#adjustUntrackedCount(-node.#untrackedSubtreeCount);
+        this.markUiDirty(true, true);
+      }),
       this.on("pointerenter", () => {
         this.#handleEnter();
       }),
@@ -750,6 +962,7 @@ export abstract class UIWidget extends Node implements Disposable {
       // one root, the module's one-per-scope invariant broken. Mirroring the
       // DOM (moving an element blurs it), attachment drops the focus.
       this.on("added", () => {
+        this.#observeNodeState();
         if (this.#focused) this.blur();
       }),
     );
@@ -789,7 +1002,123 @@ export abstract class UIWidget extends Node implements Disposable {
     // `widget.skin` after construction (decision, WP-11.3).
   }
 
-  // --- resolved geometry ------------------------------------------------------
+  /** Monotonic revision of this widget's own visual/layout properties. */
+  get uiVersion(): number {
+    this.#observeNodeState();
+    return this.#uiVersion;
+  }
+
+  /** Monotonic revision of this widget and all its UI descendants. */
+  get subtreeUiVersion(): number {
+    this.#observeNodeState();
+    return this.#subtreeUiVersion;
+  }
+
+  /** Monotonic revision of child additions, removals, or disposals in this subtree. */
+  get subtreeHierarchyVersion(): number {
+    return this.#subtreeHierarchyVersion;
+  }
+
+  /** Marks this widget (and its UI ancestors) dirty for retained projection and/or layout. */
+  protected markUiDirty(
+    affectsLayout = false,
+    affectsHierarchy = false,
+    affectsParentLayout = false,
+  ): void {
+    const rev = ++nextUiRevision;
+    this.#prevSubtreeUiVersion = rev;
+    this.#lastDirtyUiChild = null;
+    this.#uiVersion = rev;
+    this.#subtreeUiVersion = rev;
+    if (affectsHierarchy) this.#subtreeHierarchyVersion = rev;
+    if (affectsLayout) {
+      this.#layoutDirty = true;
+      this.#subtreeLayoutDirty = true;
+    }
+    let previous: UIWidget | null = null;
+    let current = this.parent;
+    while (current instanceof UIWidget) {
+      const child: UIWidget = previous ?? this;
+      if (affectsHierarchy) {
+        current.#prevSubtreeUiVersion = rev;
+        current.#lastDirtyUiChild = null;
+        current.#subtreeHierarchyVersion = rev;
+      } else if (current.#lastDirtyUiChild !== child) {
+        current.#prevSubtreeUiVersion = current.#subtreeUiVersion;
+        current.#lastDirtyUiChild = child;
+      }
+      current.#subtreeUiVersion = rev;
+      if (affectsLayout) {
+        current.#subtreeLayoutDirty = true;
+        if (affectsParentLayout && child === this) current.#layoutDirty = true;
+        if (!current.#allLayoutChildrenDirty) {
+          if (current.#dirtyLayoutChild === null) {
+            current.#dirtyLayoutChild = child;
+          } else if (current.#dirtyLayoutChild !== child) {
+            current.#allLayoutChildrenDirty = true;
+            current.#dirtyLayoutChild = null;
+          }
+        }
+      }
+      previous = current;
+      current = current.parent;
+    }
+  }
+
+  static {
+    readSingleDirtyUiChild = (widget, fromVersion) =>
+      widget.#lastDirtyUiChild !== null &&
+      fromVersion >= widget.#prevSubtreeUiVersion
+        ? widget.#lastDirtyUiChild
+        : null;
+  }
+
+  // Scene nodes expose ordinary, enumerable fields. Only retained widgets
+  // need to observe writes. Wait until attachment, measurement or a revision
+  // read so derived class field initializers have installed their values.
+  #nodeState!: TrackedNodeState;
+
+  static #trackedField<K extends keyof TrackedNodeState>(
+    field: K,
+  ): PropertyDescriptor {
+    return {
+      enumerable: true,
+      configurable: true,
+      get(this: UIWidget) {
+        return this.#nodeState[field];
+      },
+      set(this: UIWidget, value: TrackedNodeState[K]) {
+        if (this.#nodeState[field] === value) return;
+        this.#nodeState[field] = value;
+        const enabled = field === "enabled";
+        this.markUiDirty(enabled, false, enabled);
+      },
+    };
+  }
+
+  static readonly #nodeFields = {
+    name: this.#trackedField("name"),
+    visible: this.#trackedField("visible"),
+    enabled: this.#trackedField("enabled"),
+    opacity: this.#trackedField("opacity"),
+  };
+
+  #observeNodeState(): void {
+    if (this.#nodeState) return;
+    const { name, visible, enabled, opacity } = this;
+    this.#nodeState = { name, visible, enabled, opacity };
+    Object.defineProperties(this, UIWidget.#nodeFields);
+  }
+
+  #adjustUntrackedCount(delta: number): void {
+    if (delta === 0) return;
+    this.#untrackedSubtreeCount += delta;
+    let current = this.parent;
+    while (current instanceof UIWidget) {
+      current.#untrackedSubtreeCount += delta;
+      current = current.parent;
+    }
+  }
 
   /** Width resolved by the last measure pass, in layout units. */
   get measuredWidth(): number {
@@ -1040,8 +1369,14 @@ export abstract class UIWidget extends Node implements Disposable {
 
   set skin(value: WidgetSkin | null) {
     if (value === this.#skin) return;
+    const wasSkinned = this.#skin !== null;
+    const willBeSkinned = value !== null;
+    if (wasSkinned !== willBeSkinned) {
+      this.#adjustUntrackedCount(willBeSkinned ? 1 : -1);
+    }
     this.#skin?.onDetach?.(this);
     this.#skin = value;
+    this.markUiDirty(true, false);
     if (value !== null) {
       value.onAttach?.(this);
       value.onLayout?.(this);
@@ -1060,9 +1395,34 @@ export abstract class UIWidget extends Node implements Disposable {
    * hit area, and every descendant are resolved.
    */
   layout(): void {
+    if (
+      !this.#subtreeLayoutDirty &&
+      this.#arrangedOnce &&
+      this.#untrackedSubtreeCount === 0
+    ) {
+      return;
+    }
     this.measure();
-    this.#finalize();
-    this.arrange();
+    const needsSelfArrange =
+      this.#layoutDirty ||
+      !this.#arrangedOnce ||
+      this.#measuredWidth !== this.#arrangedWidth ||
+      this.#measuredHeight !== this.#arrangedHeight ||
+      this.#untrackedSubtreeCount > 0 ||
+      this.#skin !== null;
+    if (needsSelfArrange) {
+      this.#finalize();
+      this.arrange();
+      this.#arrangedWidth = this.#measuredWidth;
+      this.#arrangedHeight = this.#measuredHeight;
+      this.#arrangedOnce = true;
+    } else {
+      this.#propagateDirtyOnly();
+    }
+    this.#layoutDirty = false;
+    this.#subtreeLayoutDirty = false;
+    this.#dirtyLayoutChild = null;
+    this.#allLayoutChildrenDirty = false;
   }
 
   /**
@@ -1074,27 +1434,81 @@ export abstract class UIWidget extends Node implements Disposable {
    * are clamped into `[min, max]`, and never below zero.
    */
   measure(): void {
-    const children = this.children;
-    const len = children.length;
-    for (let i = 0; i < len; i += 1) {
-      const child = children[i];
-      if (child instanceof UIWidget && child.enabled) {
+    this.#observeNodeState();
+    if (
+      !this.#subtreeLayoutDirty &&
+      this.#measuredOnce &&
+      this.#untrackedSubtreeCount === 0
+    ) {
+      return;
+    }
+    const canSkipSelfMeasure =
+      !this.#layoutDirty &&
+      this.#measuredOnce &&
+      this.#untrackedSubtreeCount === 0;
+    if (
+      canSkipSelfMeasure &&
+      !this.#allLayoutChildrenDirty &&
+      this.#dirtyLayoutChild !== null
+    ) {
+      const child = this.#dirtyLayoutChild;
+      if (child.parent === this && child.enabled) {
         child.measure();
+        if (
+          child.#measuredWidth === child.#arrangedWidth &&
+          child.#measuredHeight === child.#arrangedHeight
+        ) {
+          return;
+        }
+        this.#layoutDirty = true;
+      } else {
+        return;
+      }
+    } else {
+      const children = this.children;
+      const len = children.length;
+      let anyChildSizeChanged = false;
+      for (let i = 0; i < len; i += 1) {
+        const child = children[i];
+        if (child instanceof UIWidget && child.enabled) {
+          if (
+            child.#subtreeLayoutDirty ||
+            !child.#measuredOnce ||
+            child.#untrackedSubtreeCount > 0
+          ) {
+            child.measure();
+          }
+          if (
+            canSkipSelfMeasure &&
+            (child.#measuredWidth !== child.#arrangedWidth ||
+              child.#measuredHeight !== child.#arrangedHeight)
+          ) {
+            anyChildSizeChanged = true;
+          }
+        }
+      }
+      if (canSkipSelfMeasure) {
+        if (!anyChildSizeChanged) {
+          return;
+        }
+        this.#layoutDirty = true;
       }
     }
     if (
-      this.width !== null &&
-      this.height !== null &&
+      this.#width !== null &&
+      this.#height !== null &&
       this.measureIntrinsic === UIWidget.prototype.measureIntrinsic
     ) {
-      this.setMeasuredSize(this.width, this.height);
+      this.setMeasuredSize(this.#width, this.#height);
+      this.#measuredOnce = true;
       return;
     }
     this.measureIntrinsic(this.#intrinsic);
     this.setMeasuredSize(
-      this.width ?? this.#intrinsic.x,
-      this.height ?? this.#intrinsic.y,
+      this.#width ?? this.#intrinsic.x,
+      this.#height ?? this.#intrinsic.y,
     );
+    this.#measuredOnce = true;
   }
 
   /**
@@ -1115,8 +1529,8 @@ export abstract class UIWidget extends Node implements Disposable {
    * the cross axis. Applications set {@link UIWidget.width} instead.
    */
   setMeasuredSize(width: number, height: number): void {
-    this.#measuredWidth = clampSize(width, this.minWidth, this.maxWidth);
-    this.#measuredHeight = clampSize(height, this.minHeight, this.maxHeight);
+    this.#measuredWidth = clampSize(width, this.#minWidth, this.#maxWidth);
+    this.#measuredHeight = clampSize(height, this.#minHeight, this.#maxHeight);
   }
 
   /**
@@ -1145,8 +1559,70 @@ export abstract class UIWidget extends Node implements Disposable {
     } else {
       warnAuthorityConflict(this, UI_LAYOUT_AUTHORITY);
     }
-    this.#finalize();
-    this.arrange();
+    const sizeChanged =
+      !this.#arrangedOnce ||
+      this.#measuredWidth !== this.#arrangedWidth ||
+      this.#measuredHeight !== this.#arrangedHeight;
+    if (sizeChanged || this.#layoutDirty || this.#skin !== null) {
+      this.#finalize();
+    }
+    if (sizeChanged || this.#layoutDirty || this.#untrackedSubtreeCount > 0) {
+      this.arrange();
+      this.#arrangedWidth = this.#measuredWidth;
+      this.#arrangedHeight = this.#measuredHeight;
+      this.#arrangedOnce = true;
+    } else if (this.#subtreeLayoutDirty) {
+      this.#propagateDirtyOnly();
+    }
+    this.#layoutDirty = false;
+    this.#subtreeLayoutDirty = false;
+    this.#dirtyLayoutChild = null;
+    this.#allLayoutChildrenDirty = false;
+  }
+
+  /**
+   * Descends only into layout-dirty descendants when this container's own box
+   * and sibling placements did not change.
+   */
+  #propagateDirtyOnly(): void {
+    if (!this.#allLayoutChildrenDirty && this.#dirtyLayoutChild !== null) {
+      const child = this.#dirtyLayoutChild;
+      if (child.parent === this && child.enabled) {
+        child.#finishDirtyInPlace();
+      }
+      return;
+    }
+    const children = this.children;
+    const len = children.length;
+    for (let i = 0; i < len; i += 1) {
+      const child = children[i];
+      if (
+        child instanceof UIWidget &&
+        child.enabled &&
+        (child.#subtreeLayoutDirty || child.#untrackedSubtreeCount > 0)
+      ) {
+        child.#finishDirtyInPlace();
+      }
+    }
+  }
+
+  /** Finalizes a descendant whose outer size and position in its parent are unchanged. */
+  #finishDirtyInPlace(): void {
+    if (this.#layoutDirty || this.#skin !== null) {
+      this.#finalize();
+    }
+    if (this.#layoutDirty || this.#untrackedSubtreeCount > 0) {
+      this.arrange();
+      this.#arrangedWidth = this.#measuredWidth;
+      this.#arrangedHeight = this.#measuredHeight;
+      this.#arrangedOnce = true;
+    } else if (this.#subtreeLayoutDirty) {
+      this.#propagateDirtyOnly();
+    }
+    this.#layoutDirty = false;
+    this.#subtreeLayoutDirty = false;
+    this.#dirtyLayoutChild = null;
+    this.#allLayoutChildrenDirty = false;
   }
 
   /**
@@ -1183,6 +1659,7 @@ export abstract class UIWidget extends Node implements Disposable {
     this.skin = null;
     this.#disposed = true;
     this.notifyAccessibility();
+    this.markUiDirty(true, true);
   }
 
   // --- internals --------------------------------------------------------------
@@ -1256,24 +1733,37 @@ export abstract class UIWidget extends Node implements Disposable {
    */
   protected publishState(): void {
     const before = this.#stateBefore;
+    const checked = this.checked;
     if (
       before.hovered === this.#hovered &&
       before.pressed === this.#pressed &&
       before.focused === this.#focused &&
       before.disabled === this.#disabled &&
-      before.checked === this.checked
+      before.checked === checked
     ) {
       return;
     }
-    const previous: WidgetStateSnapshot = { ...before };
-    const current = this.state;
+    const a11yChanged =
+      before.disabled !== this.#disabled || before.checked !== checked;
+    const hasListeners = this.listenerCount("uistatechange") > 0;
+    const previous: WidgetStateSnapshot | null = hasListeners
+      ? { ...before }
+      : null;
     this.#skin?.onStateChange?.(this);
-    this.emit("uistatechange", { widget: this, previous, current });
+    if (hasListeners) {
+      this.emit("uistatechange", {
+        widget: this,
+        previous: previous!,
+        current: this.state,
+      });
+    }
     // Hover and press are not an accessibility surface; disabled and checked
     // are. A mirror that subscribed via registerAccessibilitySync is pushed
     // only for the latter so a pointer sweep does not rewrite the DOM.
-    if (before.disabled !== this.#disabled || before.checked !== this.checked) {
+    if (a11yChanged) {
       this.notifyAccessibility();
+    } else {
+      this.markUiDirty(false);
     }
   }
 
@@ -1300,8 +1790,11 @@ export abstract class UIWidget extends Node implements Disposable {
    */
   protected notifyAccessibility(): void {
     this.#accessibilityVersion += 1;
-    for (const sync of accessibilitySyncs) {
-      sync(this);
+    this.markUiDirty(false);
+    if (accessibilitySyncs.size > 0) {
+      for (const sync of accessibilitySyncs) {
+        sync(this);
+      }
     }
   }
 
@@ -1352,6 +1845,8 @@ export abstract class UIWidget extends Node implements Disposable {
     this.publishState();
   }
 }
+
+registerTrackedLayoutPrototype(UIWidget.prototype);
 
 /** Whether `node` is a widget — the narrowing every UI walk needs. */
 export function isUIWidget(node: Node): node is UIWidget {

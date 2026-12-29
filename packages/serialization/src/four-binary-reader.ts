@@ -66,7 +66,6 @@ import {
   FOUR_BINARY_MAXIMUM_BYTES,
   FOUR_BINARY_MAXIMUM_CHUNKS,
   FOUR_BINARY_RULES,
-  FOUR_BINARY_SECTION_ORDER,
   type FourBinaryPreservedChunk,
 } from "./binary.js";
 import { decodeSceneDocument, type SceneDocument } from "./format.js";
@@ -110,7 +109,7 @@ export interface FourBinaryDecodedPackage {
 }
 
 /** The strict UTF-8 decoder for section payloads — guide rule 5. */
-const strictText = new TextDecoder("utf-8", { fatal: true });
+const strictText = /* @__PURE__ */ new TextDecoder("utf-8", { fatal: true });
 
 /** A structural refusal — the bytes cannot describe a valid §79 package. */
 function refuse(message: string, context?: Record<string, unknown>): FourError {
@@ -242,17 +241,24 @@ function decodeManifest(payload: Uint8Array): FourBinaryAssetManifest {
   }
   const source = value as Record<string, unknown>;
   const manifest: Record<string, FourBinaryAssetEntry> = {};
-  for (const key of Object.keys(source)) {
+  let rowCount = 0;
+  for (const key in source) {
+    if (!Object.hasOwn(source, key)) continue;
     assertPackageKey(key, "manifest");
     const entry = prepareEntry(key, source[key]);
-    Object.defineProperty(manifest, key, {
-      value: entry,
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
+    if (key === "__proto__") {
+      Object.defineProperty(manifest, key, {
+        value: entry,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    } else {
+      manifest[key] = entry;
+    }
+    rowCount += 1;
   }
-  if (Object.keys(manifest).length === 0) {
+  if (rowCount === 0) {
     throw refuse(
       "A .four package's MANI payload declares no key; the canonical form writes no MANI chunk for an empty manifest, so a package carrying one could not be re-saved byte-identically.",
     );
@@ -262,7 +268,7 @@ function decodeManifest(payload: Uint8Array): FourBinaryAssetManifest {
 
 /** Whether `id` names a written section rather than a reserved or unknown one. */
 function isWrittenSectionId(id: string): boolean {
-  return (FOUR_BINARY_SECTION_ORDER as readonly string[]).includes(id);
+  return id === "SCEN" || id === "MANI" || id === "BLOB";
 }
 
 /**
@@ -600,9 +606,8 @@ export function decodeFourBinaryPackage(
     mani === undefined ? undefined : decodeManifest(payloadOf(bytes, mani));
   const manifestPayloadBytes =
     mani === undefined ? undefined : payloadOf(bytes, mani);
-  const declared = new Set(manifest === undefined ? [] : Object.keys(manifest));
   for (const blob of blobs) {
-    if (!declared.has(blob.key)) {
+    if (manifest === undefined || !Object.hasOwn(manifest, blob.key)) {
       throw refuse(
         `BLOB key ${JSON.stringify(blob.key)} is not declared by the manifest; a payload nothing refers to is dead weight a reader would silently keep.`,
         { key: blob.key },

@@ -790,3 +790,69 @@ it("isolates per-view custom sorts and retains disabled depth and layer boundari
   custom.sorting.opaqueSort = null;
   expect(order(custom)).toEqual(nodes.map((n) => n.renderOrder));
 });
+
+describe("frustum fast path parity", () => {
+  it("tests all six planes for both published and derived spheres", () => {
+    const { view, frustum } = orthoView();
+    const scene = new Scene();
+    scene.add(quad());
+    const [item] = frameList(scene);
+    for (const [x, y, z, visible] of [
+      [0, 0, 0, true],
+      [4, 0, 0, true],
+      [-6, 0, 0, false],
+      [6, 0, 0, false],
+      [0, 6, 0, false],
+      [0, -6, 0, false],
+      [0, 0, 30, false],
+      [0, 0, -1e8, false],
+    ] as const) {
+      const matrix = item.worldMatrix.elements;
+      matrix[12] = x;
+      matrix[13] = y;
+      matrix[14] = z;
+      const bounds = { center: new Vector3(x, y, z), radius: 1 };
+      for (const worldBounds of [bounds, null]) {
+        const result = buildViewRenderList(
+          [{ ...item, worldBounds }],
+          view,
+          [],
+          { frustum },
+        );
+        expect(result.length).toBe(visible ? 1 : 0);
+      }
+    }
+  });
+
+  it("matches custom culling for nonuniform, reflected and sheared transforms", () => {
+    const { view, frustum } = orthoView();
+    const scene = new Scene();
+    scene.add(quad());
+    const items = frameList(scene);
+    const e = items[0].worldMatrix.elements;
+    class Reference extends Frustum {
+      override intersectsSphere(center: Vector3, radius: number) {
+        return frustum.intersectsSphere(center, radius);
+      }
+    }
+    const reference = new Reference();
+    for (const sign of [-1, 1]) {
+      for (const shear of [0, 0.25]) {
+        for (const offset of [0, 4, 5, 6, 30]) {
+          e[0] = sign * 2;
+          e[5] = -sign * 3;
+          e[10] = sign * 4;
+          e[1] = e[4] = e[8] = sign * shear;
+          e[2] = e[6] = e[9] = -sign * shear;
+          e[12] = offset;
+          const visible = buildViewRenderList(items, view, [], {
+            frustum: reference,
+          });
+          expect(buildViewRenderList(items, view, [], { frustum })).toEqual(
+            visible,
+          );
+        }
+      }
+    }
+  });
+});

@@ -5787,6 +5787,32 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       ),
     ).toBe(true);
   });
+  it("samples packed anisotropy in the opaque background seen through glass", () => {
+    const background = Object.assign(new TestStandardMaterial(), {
+      anisotropy: 0.8,
+      anisotropyMap: new TestTexture(),
+    });
+    const glass = Object.assign(new TestStandardMaterial(), {
+      transmission: 1,
+    });
+    const root = createRoot();
+    root.add(new Renderable(uvTriangle().asGeometry, background.asMaterial));
+    root.add(new Renderable(uvTriangle().asGeometry, glass.asMaterial));
+    harness.renderer.render(root, [createView()]);
+
+    // The background capture and main draw both sample the packed direction
+    // field through the sheen-roughness binding.
+    const labels = moduleLabels(harness.gpu);
+    expect(labels.some((label) => label.includes("|transmission"))).toBe(true);
+    const backgroundVariants = labels.filter((label) =>
+      label.includes("|aniso-uv"),
+    );
+    expect(backgroundVariants.length).toBeGreaterThan(0);
+    expect(
+      backgroundVariants.every((label) => label.includes("|sheen-maps")),
+    ).toBe(true);
+  });
+
   it("captures an opaque view and binds scalar, mapped and UV-less transmission independently", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 0.75,

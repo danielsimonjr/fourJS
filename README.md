@@ -138,7 +138,7 @@ explains why the example passes elapsed seconds to `app.step`.
 
 After installing dependencies, run `bun run find-api Mesh` to see each public
 import, definition and test command. This works before the first build.
-After building, run `bun run test --package=scene` to test one of the 25 workspace packages.
+After building, run `bun run test --package=scene` to test one of the 26 workspace packages.
 
 [Contributor commands](CONTRIBUTING.md#2-commands) · [Package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) · [API by task](docs/Architecture/API.md)
 

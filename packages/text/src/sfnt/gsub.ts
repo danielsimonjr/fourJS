@@ -2,14 +2,17 @@
 import { matchContext, reverseSubstitution } from "./contextual.js";
 import type { readGdefClasses } from "./gdef.js";
 import {
+  cachedCoverageIndex,
   coverageIndex,
   ignoredGlyph,
   type LayoutGlyph,
   type LayoutLookup,
+  type SubtableCache,
 } from "./layout.js";
 import type { WorkBudget } from "./work-budget.js";
 
 type Classes = ReturnType<typeof readGdefClasses>;
+const EMPTY_CACHE = new Int32Array(0);
 const JOINING_FORMS = new Set([
   "isol",
   "init",
@@ -104,14 +107,39 @@ function substitute(
 ): number {
   const { type, flags, subtables } = lookup;
   const glyph = input[i];
-  for (const table of subtables) {
+  let caches = lookup._caches;
+  for (let s = 0; s < subtables.length; s += 1) {
+    const table = subtables[s];
     budget.spend(1);
-    const format = table.getUint16(0);
-    if (format !== 1 && !(type === 1 && format === 2))
-      throw new Error("Invalid GSUB subtable format");
-    const coverage = table.getUint16(2);
-    if (coverage < 6) throw new Error("Invalid GSUB coverage offset");
-    const index = coverageIndex(table, coverage, glyph.id);
+    let cache: SubtableCache | undefined = caches?.[s];
+    let format: number;
+    let coverage: number;
+    if (cache) {
+      format = cache.format;
+      coverage = cache.coverage;
+    } else {
+      format = table.getUint16(0);
+      if (format !== 1 && !(type === 1 && format === 2))
+        throw new Error("Invalid GSUB subtable format");
+      coverage = table.getUint16(2);
+      if (coverage < 6) throw new Error("Invalid GSUB coverage offset");
+      cache = {
+        format,
+        coverage,
+        covCache: new Int32Array(128).fill(-1),
+      };
+      if (!caches) {
+        caches = new Array(subtables.length);
+        lookup._caches = caches;
+      }
+      caches[s] = cache;
+    }
+    const index = cachedCoverageIndex(
+      table,
+      coverage,
+      glyph.id,
+      cache.covCache,
+    );
     if (index < 0) continue;
     if (type === 1) {
       if (format === 2 && index >= table.getUint16(4))
@@ -157,10 +185,18 @@ function substitute(
 
 interface Pass {
   glyphs: LayoutGlyph[];
+  privateCopy: boolean;
   budget: WorkBudget;
   gdef: Classes;
   glyphCount: number;
   limit: number;
+}
+
+function ensurePrivateCopy(pass: Pass): void {
+  if (!pass.privateCopy) {
+    pass.glyphs = pass.glyphs.slice();
+    pass.privateCopy = true;
+  }
 }
 
 // Commit a single targeted substitution to the private working run. Charge
@@ -171,6 +207,7 @@ function replace(
   next: number,
   output: LayoutGlyph[],
 ): number {
+  ensurePrivateCopy(pass);
   const { glyphs, budget } = pass;
   const end = start + output.length;
   const delta = end - next;
@@ -210,15 +247,52 @@ function applyAt(
     return next === start ? start : replace(pass, start, next, output);
   }
   const run = { glyphs, gdef, budget, flags };
-  for (const table of lookup.subtables) {
+  const subtables = lookup.subtables;
+  let caches = lookup._caches;
+  for (let s = 0; s < subtables.length; s += 1) {
+    const table = subtables[s];
     budget.spend(1);
     if (type === 8) {
       const id = reverseSubstitution(run, table, start);
       if (id === undefined) continue;
-      glyphs[start] = { ...glyphs[start], id: checkedId(id, glyphCount) };
+      ensurePrivateCopy(pass);
+      pass.glyphs[start] = {
+        ...pass.glyphs[start],
+        id: checkedId(id, glyphCount),
+      };
       return start + 1;
     }
-    const match = matchContext(run, table, start, type === 6);
+    let cache: SubtableCache | undefined = caches?.[s];
+    if (!cache) {
+      const format = table.getUint16(0);
+      if (format === 1 || format === 2) {
+        const covOff = table.getUint16(2);
+        if (!covOff) throw new Error("Missing OpenType sequence offset");
+        cache = {
+          format,
+          coverage: covOff,
+          covCache: new Int32Array(128).fill(-1),
+        };
+        if (!caches) {
+          caches = new Array(subtables.length);
+          lookup._caches = caches;
+        }
+        caches[s] = cache;
+      } else if (format === 3) {
+        cache = {
+          format,
+          coverage: 0,
+          covCache: EMPTY_CACHE,
+          fmt3CovCaches: new Map(),
+        };
+        if (!caches) {
+          caches = new Array(subtables.length);
+          lookup._caches = caches;
+        }
+        caches[s] = cache;
+      }
+    }
+    const match = matchContext(run, table, start, type === 6, cache);
     if (!match) continue;
     const { positions, count, records } = match;
     let end = positions[positions.length - 1] + 1;
@@ -233,17 +307,17 @@ function applyAt(
       // Reverse chaining lookups can only be used as top-level lookups.
       if (child.type < 1 || child.type > 6)
         throw new Error("Invalid nested GSUB type");
-      const length = glyphs.length;
+      const length = pass.glyphs.length;
       const childEnd = applyAt(pass, child, positions[index], depth + 1);
-      if (length !== glyphs.length) {
+      if (length !== pass.glyphs.length) {
         // Sequence indices in later records address the *modified* input,
         // excluding glyphs ignored by the parent lookup.
-        end = Math.max(end + glyphs.length - length, childEnd);
+        end = Math.max(end + pass.glyphs.length - length, childEnd);
         if (j + 1 < count) {
           budget.spend(end - start);
           positions.length = 0;
           for (let p = start; p < end; p++)
-            if (!ignoredGlyph(glyphs[p], flags, gdef)) positions.push(p);
+            if (!ignoredGlyph(pass.glyphs[p], flags, gdef)) positions.push(p);
         }
       }
     }
@@ -269,48 +343,184 @@ export function applyGsub(
   // before they can retain more than 65,536 additional glyph objects.
   const limit = glyphs.length + 65536;
   let input = glyphs;
-  for (const lookup of lookups) {
+  const subScratch: LayoutGlyph[] = [];
+  for (let l = 0; l < lookups.length; l += 1) {
+    const lookup = lookups[l];
     const { type, flags, features } = lookup;
     budget.spend(1 + features.length + input.length);
     if (type < 1 || (type > 6 && type !== 8)) continue;
-    const forms =
-      features.length && features.every((tag) => JOINING_FORMS.has(tag))
-        ? new Set(features)
-        : undefined;
+    const featureLen = features.length;
+    let singleForm: string | undefined;
+    let forms: ReadonlySet<string> | undefined;
+    if (featureLen === 1) {
+      if (JOINING_FORMS.has(features[0])) singleForm = features[0];
+    } else if (featureLen > 1) {
+      let allJoining = true;
+      for (let f = 0; f < featureLen; f += 1) {
+        if (!JOINING_FORMS.has(features[f])) {
+          allJoining = false;
+          break;
+        }
+      }
+      if (allJoining) forms = new Set(features);
+    }
     if (type >= 5) {
-      input = input.slice();
-      const pass = { glyphs: input, gdef, budget, glyphCount, limit };
+      const pass: Pass = {
+        glyphs: input,
+        privateCopy: input !== glyphs,
+        gdef,
+        budget,
+        glyphCount,
+        limit,
+      };
       if (type === 8) {
-        for (let i = input.length - 1; i >= 0; i--) {
-          if (!forms || forms.has(input[i].form ?? ""))
+        for (let i = pass.glyphs.length - 1; i >= 0; i--) {
+          const form = pass.glyphs[i].form ?? "";
+          if (
+            (singleForm === undefined || form === singleForm) &&
+            (forms === undefined || forms.has(form))
+          )
             applyAt(pass, lookup, i, 0);
         }
       } else {
-        for (let i = 0; i < input.length;) {
-          const next =
-            forms && !forms.has(input[i].form ?? "")
-              ? i
-              : applyAt(pass, lookup, i, 0);
+        for (let i = 0; i < pass.glyphs.length;) {
+          const form = pass.glyphs[i].form ?? "";
+          const blocked =
+            (singleForm !== undefined && form !== singleForm) ||
+            (forms !== undefined && !forms.has(form));
+          const next = blocked ? i : applyAt(pass, lookup, i, 0);
           i = Math.max(i + 1, next);
         }
       }
+      input = pass.glyphs;
       continue;
     }
-    const output: LayoutGlyph[] = [];
+    let output: LayoutGlyph[] | undefined;
+    // Fast path for warm single-subtable simple lookups: check cached coverage
+    // inline without calling `substitute()` on misses.
+    const fastCache =
+      lookup.subtables.length === 1 ? lookup._caches?.[0] : undefined;
+    if (fastCache !== undefined) {
+      const table = lookup.subtables[0];
+      const covOff = fastCache.coverage;
+      const covCache = fastCache.covCache;
+      const hasSkipFlags = (flags & 0xff1e) !== 0 && gdef !== undefined;
+      for (let i = 0; i < input.length;) {
+        const glyph = input[i];
+        const skip =
+          (hasSkipFlags && ignoredGlyph(glyph, flags, gdef)) ||
+          (singleForm !== undefined && (glyph.form ?? "") !== singleForm) ||
+          (forms !== undefined && !forms.has(glyph.form ?? ""));
+        if (skip) {
+          if (output) output.push(glyph);
+          i++;
+          continue;
+        }
+        const id = glyph.id;
+        const slot = (id & 63) << 1;
+        let idx: number;
+        if (covCache[slot] === id) {
+          idx = covCache[slot + 1];
+        } else {
+          idx = coverageIndex(table, covOff, id);
+          covCache[slot] = id;
+          covCache[slot + 1] = idx;
+        }
+        if (idx < 0) {
+          budget.spend(1);
+          if (output) output.push(glyph);
+          i++;
+          continue;
+        }
+        if (output) {
+          const next = substitute(
+            lookup,
+            input,
+            i,
+            output,
+            gdef,
+            budget,
+            glyphCount,
+            limit,
+          );
+          if (next === i) {
+            output.push(glyph);
+            i++;
+          } else i = next;
+        } else {
+          subScratch.length = 0;
+          const next = substitute(
+            lookup,
+            input,
+            i,
+            subScratch,
+            gdef,
+            budget,
+            glyphCount,
+            limit - i,
+          );
+          if (next === i) {
+            i++;
+          } else {
+            output = input.slice(0, i);
+            for (let k = 0; k < subScratch.length; k += 1)
+              output.push(subScratch[k]);
+            i = next;
+          }
+        }
+      }
+      if (output) input = output;
+      continue;
+    }
     for (let i = 0; i < input.length;) {
       const glyph = input[i];
       const skip =
         ignoredGlyph(glyph, flags, gdef) ||
-        (forms && !forms.has(glyph.form ?? ""));
-      const next = skip
-        ? i
-        : substitute(lookup, input, i, output, gdef, budget, glyphCount, limit);
-      if (next === i) {
-        output.push(glyph);
+        (singleForm !== undefined && (glyph.form ?? "") !== singleForm) ||
+        (forms !== undefined && !forms.has(glyph.form ?? ""));
+      if (skip) {
+        if (output) output.push(glyph);
         i++;
-      } else i = next;
+        continue;
+      }
+      if (output) {
+        const next = substitute(
+          lookup,
+          input,
+          i,
+          output,
+          gdef,
+          budget,
+          glyphCount,
+          limit,
+        );
+        if (next === i) {
+          output.push(glyph);
+          i++;
+        } else i = next;
+      } else {
+        subScratch.length = 0;
+        const next = substitute(
+          lookup,
+          input,
+          i,
+          subScratch,
+          gdef,
+          budget,
+          glyphCount,
+          limit - i,
+        );
+        if (next === i) {
+          i++;
+        } else {
+          output = input.slice(0, i);
+          for (let k = 0; k < subScratch.length; k += 1)
+            output.push(subScratch[k]);
+          i = next;
+        }
+      }
     }
-    input = output;
+    if (output) input = output;
   }
   if (input === glyphs) return;
   glyphs.length = input.length;

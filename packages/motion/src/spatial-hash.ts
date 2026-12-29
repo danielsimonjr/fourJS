@@ -84,6 +84,11 @@ interface StoredEntry<T> {
   data: T;
   /** Monotonic insertion sequence used for deterministic query ordering. */
   order: number;
+  /** Cached cell coordinates and bucket key for O(1) update/remove. */
+  ix: number;
+  iy: number;
+  iz: number;
+  bucketKey: number;
 }
 
 function assertCellSize(cellSize: number): void {
@@ -121,6 +126,43 @@ function byOrder(a: { order: number }, b: { order: number }): number {
   return a.order - b.order;
 }
 
+function sortMatches<T>(matches: StoredEntry<T>[]): StoredEntry<T>[] {
+  const len = matches.length;
+  if (len <= 1) {
+    return matches;
+  }
+  if (len <= 32) {
+    for (let i = 1; i < len; i += 1) {
+      const item = matches[i];
+      const order = item.order;
+      let j = i - 1;
+      while (j >= 0 && matches[j].order > order) {
+        matches[j + 1] = matches[j];
+        j -= 1;
+      }
+      matches[j + 1] = item;
+    }
+    return matches;
+  }
+  return matches.sort(byOrder);
+}
+
+/**
+ * Flat open-addressed hash table for integer cell keys (0..2^51-1) -> entry buckets.
+ * Uses a monotonic stamp so `clear()` is O(usedBuckets) with zero allocations.
+ */
+const EMPTY_KEY = -1;
+
+function hashCellKey(ix: number, iy: number, iz: number): number {
+  let h =
+    (Math.imul(ix, 73856093) ^
+      Math.imul(iy, 19349663) ^
+      Math.imul(iz, 83492791)) |
+    0;
+  h ^= h >>> 16;
+  return h;
+}
+
 /**
  * Fixed-capacity uniform grid for radius neighbour queries.
  *
@@ -135,8 +177,15 @@ export class SpatialHash<T> {
   /** Entries keyed by caller id. */
   readonly #entries = new Map<number, StoredEntry<T>>();
 
-  /** Grid buckets mapping cell coordinates to entry keys. */
-  readonly #buckets = new Map<number, number[]>();
+  /** Open-addressed cell table: flat keys + parallel bucket arrays. */
+  #tableMask: number;
+  #tableKeys: Float64Array;
+  #tableBuckets: Array<StoredEntry<T>[] | undefined>;
+  #usedSlots: number[] = [];
+
+  /** Pooled entry records retained across `clear()` to eliminate per-frame churn. */
+  readonly #entryPool: StoredEntry<T>[] = [];
+  #poolCursor = 0;
 
   /** Reusable match scratch for queries; emptied before and after each use. */
   readonly #matches: StoredEntry<T>[] = [];
@@ -148,9 +197,12 @@ export class SpatialHash<T> {
     assertCellSize(options.cellSize);
     this.cellSize = options.cellSize;
     const hint = options.capacityHint ?? 0;
-    if (hint > 0) {
-      this.#entries = new Map<number, StoredEntry<T>>();
-    }
+    let cap = 256;
+    const target = Math.max(256, hint * 2);
+    while (cap < target) cap <<= 1;
+    this.#tableMask = cap - 1;
+    this.#tableKeys = new Float64Array(cap).fill(EMPTY_KEY);
+    this.#tableBuckets = new Array<StoredEntry<T>[] | undefined>(cap);
   }
 
   /** Number of entries currently stored. */
@@ -161,9 +213,17 @@ export class SpatialHash<T> {
   /** Remove every entry and bucket while retaining allocated bucket arrays. */
   clear(): void {
     this.#entries.clear();
-    for (const bucket of this.#buckets.values()) {
-      bucket.length = 0;
+    const keys = this.#tableKeys;
+    const buckets = this.#tableBuckets;
+    const used = this.#usedSlots;
+    for (let i = 0; i < used.length; i += 1) {
+      const slot = used[i];
+      keys[slot] = EMPTY_KEY;
+      const b = buckets[slot];
+      if (b !== undefined) b.length = 0;
     }
+    used.length = 0;
+    this.#poolCursor = 0;
     this.#nextOrder = 0;
   }
 
@@ -175,25 +235,59 @@ export class SpatialHash<T> {
    * are updated in place via {@link SpatialHash.update}.
    */
   insert(key: number, x: number, y: number, z: number, data: T): void {
+    const cs = this.cellSize;
+    const ix = cellIndex(x, cs);
+    const iy = cellIndex(y, cs);
+    const iz = cellIndex(z, cs);
     const existing = this.#entries.get(key);
     if (existing !== undefined) {
-      this.#removeFromBucket(existing);
+      const sameCell =
+        existing.ix === ix && existing.iy === iy && existing.iz === iz;
+      if (!sameCell) {
+        this.#removeFromBucket(existing);
+        existing.ix = ix;
+        existing.iy = iy;
+        existing.iz = iz;
+        existing.bucketKey = cellKey(ix, iy, iz);
+        this.#addToBucket(existing);
+      }
       existing.x = x;
       existing.y = y;
       existing.z = z;
       existing.data = data;
-      this.#addToBucket(existing);
       return;
     }
 
-    const entry: StoredEntry<T> = {
-      key,
-      x,
-      y,
-      z,
-      data,
-      order: this.#nextOrder,
-    };
+    const bk = cellKey(ix, iy, iz);
+    let entry: StoredEntry<T>;
+    if (this.#poolCursor < this.#entryPool.length) {
+      entry = this.#entryPool[this.#poolCursor++];
+      entry.key = key;
+      entry.x = x;
+      entry.y = y;
+      entry.z = z;
+      entry.data = data;
+      entry.order = this.#nextOrder;
+      entry.ix = ix;
+      entry.iy = iy;
+      entry.iz = iz;
+      entry.bucketKey = bk;
+    } else {
+      entry = {
+        key,
+        x,
+        y,
+        z,
+        data,
+        order: this.#nextOrder,
+        ix,
+        iy,
+        iz,
+        bucketKey: bk,
+      };
+      this.#entryPool.push(entry);
+      this.#poolCursor += 1;
+    }
     this.#nextOrder += 1;
     this.#entries.set(key, entry);
     this.#addToBucket(entry);
@@ -211,12 +305,16 @@ export class SpatialHash<T> {
     // Same cell (compared by index, not by wrapped key): the bucket membership
     // is unchanged, so skip the remove + add.
     const cs = this.cellSize;
-    const sameCell =
-      cellIndex(entry.x, cs) === cellIndex(x, cs) &&
-      cellIndex(entry.y, cs) === cellIndex(y, cs) &&
-      cellIndex(entry.z, cs) === cellIndex(z, cs);
+    const ix = cellIndex(x, cs);
+    const iy = cellIndex(y, cs);
+    const iz = cellIndex(z, cs);
+    const sameCell = entry.ix === ix && entry.iy === iy && entry.iz === iz;
     if (!sameCell) {
       this.#removeFromBucket(entry);
+      entry.ix = ix;
+      entry.iy = iy;
+      entry.iz = iz;
+      entry.bucketKey = cellKey(ix, iy, iz);
     }
     entry.x = x;
     entry.y = y;
@@ -354,37 +452,51 @@ export class SpatialHash<T> {
           matches.push(entry);
         }
       }
-      return matches.sort(byOrder);
+      return sortMatches(matches);
     }
+    const tableKeys = this.#tableKeys;
+    const tableBuckets = this.#tableBuckets;
+    const mask = this.#tableMask;
     for (let iz = centerIz - cellRadius; iz <= centerIz + cellRadius; iz += 1) {
+      const zBits = iz & CELL_MASK;
+      const hz = Math.imul(zBits, 83492791);
       for (
         let iy = centerIy - cellRadius;
         iy <= centerIy + cellRadius;
         iy += 1
       ) {
+        const yBits = iy & CELL_MASK;
+        const hyz = Math.imul(yBits, 19349663) ^ hz;
+        const yzKey = yBits * CELL_SPAN + zBits;
         for (
           let ix = centerIx - cellRadius;
           ix <= centerIx + cellRadius;
           ix += 1
         ) {
-          const bucket = this.#buckets.get(cellKey(ix, iy, iz));
-          if (bucket === undefined) {
+          const xBits = ix & CELL_MASK;
+          const ck = xBits * (CELL_SPAN * CELL_SPAN) + yzKey;
+          let h = (Math.imul(xBits, 73856093) ^ hyz) | 0;
+          h ^= h >>> 16;
+          let slot = h & mask;
+          let k = tableKeys[slot];
+          while (k !== ck && k !== EMPTY_KEY) {
+            slot = (slot + 1) & mask;
+            k = tableKeys[slot];
+          }
+          if (k === EMPTY_KEY) {
             continue;
           }
-          for (let i = 0; i < bucket.length; i += 1) {
-            const key = bucket[i];
-            if (key === excludeKey) {
-              continue;
-            }
-            const entry = this.#entries.get(key);
-            if (entry === undefined) {
+          const bucket = tableBuckets[slot]!;
+          const bLen = bucket.length;
+          for (let i = 0; i < bLen; i += 1) {
+            const entry = bucket[i];
+            if (entry.key === excludeKey) {
               continue;
             }
             const dx = entry.x - cx;
             const dy = entry.y - cy;
             const dz = entry.z - cz;
-            const distSq = dx * dx + dy * dy + dz * dz;
-            if (distSq <= radiusSq) {
+            if (dx * dx + dy * dy + dz * dz <= radiusSq) {
               matches.push(entry);
             }
           }
@@ -392,35 +504,93 @@ export class SpatialHash<T> {
       }
     }
 
-    return matches.sort(byOrder);
+    return sortMatches(matches);
   }
 
-  #bucketFor(entry: StoredEntry<T>): number[] {
-    const ix = cellIndex(entry.x, this.cellSize);
-    const iy = cellIndex(entry.y, this.cellSize);
-    const iz = cellIndex(entry.z, this.cellSize);
-    const key = cellKey(ix, iy, iz);
-    let bucket = this.#buckets.get(key);
-    if (bucket === undefined) {
-      bucket = [];
-      this.#buckets.set(key, bucket);
+  #growTable(): void {
+    const oldKeys = this.#tableKeys;
+    const oldBuckets = this.#tableBuckets;
+    const oldUsed = this.#usedSlots;
+    const newCap = (this.#tableMask + 1) << 1;
+    const newMask = newCap - 1;
+    const newKeys = new Float64Array(newCap).fill(EMPTY_KEY);
+    const newBuckets = new Array<StoredEntry<T>[] | undefined>(newCap);
+    const newUsed: number[] = [];
+    for (let i = 0; i < oldUsed.length; i += 1) {
+      const oldSlot = oldUsed[i];
+      const bucket = oldBuckets[oldSlot];
+      if (bucket === undefined || bucket.length === 0) continue;
+      const ck = oldKeys[oldSlot];
+      const e0 = bucket[0];
+      let slot =
+        hashCellKey(e0.ix & CELL_MASK, e0.iy & CELL_MASK, e0.iz & CELL_MASK) &
+        newMask;
+      while (newKeys[slot] !== EMPTY_KEY) {
+        slot = (slot + 1) & newMask;
+      }
+      newKeys[slot] = ck;
+      newBuckets[slot] = bucket;
+      newUsed.push(slot);
     }
-    return bucket;
+    this.#tableMask = newMask;
+    this.#tableKeys = newKeys;
+    this.#tableBuckets = newBuckets;
+    this.#usedSlots = newUsed;
   }
 
   #addToBucket(entry: StoredEntry<T>): void {
-    this.#bucketFor(entry).push(entry.key);
+    if (this.#usedSlots.length * 2 >= this.#tableMask + 1) {
+      this.#growTable();
+    }
+    const ck = entry.bucketKey;
+    const mask = this.#tableMask;
+    const keys = this.#tableKeys;
+    const buckets = this.#tableBuckets;
+    let slot =
+      hashCellKey(
+        entry.ix & CELL_MASK,
+        entry.iy & CELL_MASK,
+        entry.iz & CELL_MASK,
+      ) & mask;
+    let k = keys[slot];
+    while (k !== ck && k !== EMPTY_KEY) {
+      slot = (slot + 1) & mask;
+      k = keys[slot];
+    }
+    if (k === EMPTY_KEY) {
+      keys[slot] = ck;
+      this.#usedSlots.push(slot);
+      let bucket = buckets[slot];
+      if (bucket === undefined) {
+        bucket = [];
+        buckets[slot] = bucket;
+      }
+      bucket.push(entry);
+    } else {
+      buckets[slot]!.push(entry);
+    }
   }
 
   #removeFromBucket(entry: StoredEntry<T>): void {
-    const ix = cellIndex(entry.x, this.cellSize);
-    const iy = cellIndex(entry.y, this.cellSize);
-    const iz = cellIndex(entry.z, this.cellSize);
-    const bucket = this.#buckets.get(cellKey(ix, iy, iz));
-    if (bucket === undefined) {
+    const ck = entry.bucketKey;
+    const mask = this.#tableMask;
+    const keys = this.#tableKeys;
+    let slot =
+      hashCellKey(
+        entry.ix & CELL_MASK,
+        entry.iy & CELL_MASK,
+        entry.iz & CELL_MASK,
+      ) & mask;
+    let k = keys[slot];
+    while (k !== ck && k !== EMPTY_KEY) {
+      slot = (slot + 1) & mask;
+      k = keys[slot];
+    }
+    if (k === EMPTY_KEY) {
       return;
     }
-    const index = bucket.indexOf(entry.key);
+    const bucket = this.#tableBuckets[slot]!;
+    const index = bucket.indexOf(entry);
     if (index === -1) {
       return;
     }

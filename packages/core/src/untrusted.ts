@@ -25,7 +25,7 @@
  * everything else. That is a denial of service reachable from a scene file.
  *
  * So the depth check runs **before** any recursive consumer sees the value, and
- * it is itself **iterative** — breadth-first over one level at a time
+ * it is itself **iterative** — depth-first over a stack of containers
  * ({@link parseUntrustedJson}). A recursive depth checker would be the same
  * defect wearing the guard's name: it would overflow on precisely the input it
  * exists to refuse.
@@ -145,7 +145,7 @@ function rejected(
 /**
  * Whether every value in `root` sits at or above `maximum` nesting levels.
  *
- * Breadth-first over an explicit level array, never recursive — see the module
+ * Depth-first over an explicit stack, never recursive — see the module
  * comment. Scalars end a branch; arrays and plain objects extend it. Returns as
  * soon as a level beyond `maximum` is reached, so a deep-and-narrow hostile
  * document is refused without walking whatever follows it.
@@ -157,32 +157,67 @@ function rejected(
  * floor on the true depth rather than a full measurement of a hostile document
  */
 function measureDepth(root: unknown, maximum: number): number {
-  let level: unknown[] = [root];
-  let depth = 0;
-  while (level.length > 0) {
-    depth += 1;
-    if (depth > maximum) {
-      return depth;
-    }
-    const next: unknown[] = [];
-    for (const value of level) {
-      if (typeof value !== "object" || value === null) {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        for (const entry of value as readonly unknown[]) {
-          next.push(entry);
-        }
-        continue;
-      }
-      const record = value as Record<string, unknown>;
-      for (const key of Object.keys(record)) {
-        next.push(record[key]);
-      }
-    }
-    level = next;
+  if (typeof root !== "object" || root === null) {
+    return 1;
   }
-  return depth;
+  if (maximum < 1) {
+    return 1;
+  }
+  // Iterative DFS over container objects only: primitives never enter the stack,
+  // avoiding huge intermediate arrays on numeric buffers (e.g. vertex arrays).
+  const objects: object[] = [root];
+  const depths: number[] = [1];
+  let top = 1;
+  let maxDepth = 1;
+  while (top > 0) {
+    top -= 1;
+    const value = objects[top];
+    const depth = depths[top];
+    const childDepth = depth + 1;
+    if (Array.isArray(value)) {
+      const len = value.length;
+      if (len > 0) {
+        if (childDepth > maximum) {
+          return childDepth;
+        }
+        if (childDepth > maxDepth) {
+          maxDepth = childDepth;
+        }
+        for (let i = 0; i < len; i += 1) {
+          const entry = (value as readonly unknown[])[i];
+          if (typeof entry === "object" && entry !== null) {
+            objects[top] = entry;
+            depths[top] = childDepth;
+            top += 1;
+          }
+        }
+      }
+      continue;
+    }
+    const record = value as Record<string, unknown>;
+    let hasKey = false;
+    for (const key in record) {
+      if (!Object.hasOwn(record, key)) {
+        continue;
+      }
+      if (!hasKey) {
+        hasKey = true;
+        if (childDepth > maximum) {
+          return childDepth;
+        }
+        if (childDepth > maxDepth) {
+          maxDepth = childDepth;
+        }
+      }
+      const entry = record[key];
+      if (typeof entry === "object" && entry !== null) {
+        objects[top] = entry;
+        depths[top] = childDepth;
+        top += 1;
+      }
+    }
+  }
+  return maxDepth;
 }
 
 /**
@@ -230,15 +265,17 @@ export function parseUntrustedJson(
     "maximumDepth",
   );
   const value = JSON.parse(text) as unknown;
-  const depth = measureDepth(value, maximumDepth);
-  if (depth > maximumDepth) {
-    throw rejected(
-      label,
-      `nests deeper than the ${String(maximumDepth)}-level limit`,
-      "maximumDepth",
-      maximumDepth,
-      depth,
-    );
+  if (Number.isFinite(maximumDepth)) {
+    const depth = measureDepth(value, maximumDepth);
+    if (depth > maximumDepth) {
+      throw rejected(
+        label,
+        `nests deeper than the ${String(maximumDepth)}-level limit`,
+        "maximumDepth",
+        maximumDepth,
+        depth,
+      );
+    }
   }
   return value;
 }

@@ -119,3 +119,18 @@ describe("assertManifestTextHasNoDuplicateKeys", () => {
     }
   });
 });
+
+it("matches escaped keys by their decoded text and rejects malformed escapes", () => {
+  for (const key of ["\b", "\r", "\f", "\n", "\t", "\\", '"']) {
+    const encoded = JSON.stringify(`a${key}b`);
+    const hex = key.charCodeAt(0).toString(16).padStart(4, "0");
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(`{${encoded}:{},"a\\u${hex}b":{}}`),
+    ).toThrow(/duplicate/i);
+  }
+  for (const escape of ["\\", "\\u1", "\\u0z00", "\\v", "\r"]) {
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(`{"a${escape}`),
+    ).toThrow();
+  }
+});

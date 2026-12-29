@@ -85,7 +85,11 @@ export class Vector3 {
 
   /** Multiplies every component by the scalar `s`. */
   scale(s: number): this {
-    return this.set(this.x * s, this.y * s, this.z * s);
+    this.x *= s;
+    this.y *= s;
+    this.z *= s;
+    this.onChanged?.();
+    return this;
   }
 
   /** Multiplies every component by a scalar. */
@@ -161,12 +165,15 @@ export class Vector3 {
    * magnitudes scales into range before normalizing.
    */
   normalize(): this {
-    const lengthSquared = this.x * this.x + this.y * this.y + this.z * this.z;
+    const x = this.x;
+    const y = this.y;
+    const z = this.z;
+    const lengthSquared = x * x + y * y + z * z;
     if (lengthSquared > 0) {
       const inverseLength = 1 / Math.sqrt(lengthSquared);
-      this.x *= inverseLength;
-      this.y *= inverseLength;
-      this.z *= inverseLength;
+      this.x = x * inverseLength;
+      this.y = y * inverseLength;
+      this.z = z * inverseLength;
     }
     this.onChanged?.();
     return this;
@@ -236,7 +243,11 @@ export class Vector3 {
 
   /** Adds `v * s` in place (`this += v * s`) — the fused step integrators need, with no temporary vector. */
   addScaled(v: Vector3, s: number): this {
-    return this.set(this.x + v.x * s, this.y + v.y * s, this.z + v.z * s);
+    this.x += v.x * s;
+    this.y += v.y * s;
+    this.z += v.z * s;
+    if (this.onChanged !== undefined) this.onChanged();
+    return this;
   }
 
   /**
@@ -253,7 +264,7 @@ export class Vector3 {
     this.x = e[0] * x + e[4] * y + e[8] * z + e[12];
     this.y = e[1] * x + e[5] * y + e[9] * z + e[13];
     this.z = e[2] * x + e[6] * y + e[10] * z + e[14];
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -270,7 +281,7 @@ export class Vector3 {
     this.x = e[0] * x + e[4] * y + e[8] * z;
     this.y = e[1] * x + e[5] * y + e[9] * z;
     this.z = e[2] * x + e[6] * y + e[10] * z;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -296,7 +307,7 @@ export class Vector3 {
       this.y = (e[1] * x + e[5] * y + e[9] * z + e[13]) * inverseW;
       this.z = (e[2] * x + e[6] * y + e[10] * z + e[14]) * inverseW;
     }
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 

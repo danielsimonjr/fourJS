@@ -322,7 +322,24 @@ export function collectPickCandidates(
 ): void {
   ids.length = 0;
   indexByMatrix.clear();
-  collectInto(root, ids, indexByMatrix);
+  collectInto(root, ids, indexByMatrix, 0);
+}
+
+/**
+ * Stamped variant of {@link collectPickCandidates} that writes `offset + index`
+ * into `indexByMatrix` without calling `indexByMatrix.clear()`, avoiding
+ * per-frame hash-table deallocation and rehashing in steady-state scenes.
+ * Callers must pass a strictly increasing `offset` (`>= ids.length` gap, e.g.
+ * `passSerial * 0x1000000`) and clear the map periodically if dead entries grow.
+ */
+export function collectPickCandidatesStamped(
+  root: Node,
+  ids: string[],
+  indexByMatrix: Map<Matrix4, number>,
+  offset: number,
+): void {
+  ids.length = 0;
+  collectInto(root, ids, indexByMatrix, offset);
 }
 
 /** {@link collectPickCandidates}'s walk, without the per-pass reset. */
@@ -330,20 +347,30 @@ function collectInto(
   node: Node,
   ids: string[],
   indexByMatrix: Map<Matrix4, number>,
+  offset: number,
 ): void {
   if (!node.visible || !node.enabled) {
     return;
   }
   // A boolean, not a narrowed union: `isParticleDrawable` would otherwise
   // drop `Node.transform` (the structural contract has no transform field).
-  const pickable = node instanceof Renderable || isParticleDrawable(node);
-  if (pickable) {
-    indexByMatrix.set(node.transform.worldMatrix, ids.length);
+  if (node instanceof Renderable || isParticleDrawable(node)) {
+    indexByMatrix.set(node.transform.worldMatrix, offset + ids.length);
     ids.push(node.id);
   }
   const children = node.children;
-  for (let i = 0; i < children.length; i += 1) {
-    collectInto(children[i], ids, indexByMatrix);
+  const len = children.length;
+  for (let i = 0; i < len; i += 1) {
+    const child = children[i];
+    if (!child.visible || !child.enabled) continue;
+    if (child.children.length === 0) {
+      if (child instanceof Renderable || isParticleDrawable(child)) {
+        indexByMatrix.set(child.transform.worldMatrix, offset + ids.length);
+        ids.push(child.id);
+      }
+    } else {
+      collectInto(child, ids, indexByMatrix, offset);
+    }
   }
 }
 

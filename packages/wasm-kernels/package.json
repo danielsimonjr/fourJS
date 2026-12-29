@@ -1,0 +1,54 @@
+{
+  "name": "@fourjs/wasm-kernels",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielsimonjr/fourJS.git",
+    "directory": "packages/wasm-kernels"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./geometry": {
+      "types": "./dist/geometry.d.ts",
+      "import": "./dist/geometry.js"
+    },
+    "./geometry-skinning": {
+      "types": "./dist/geometry-skinning.d.ts",
+      "import": "./dist/geometry-skinning.js"
+    },
+    "./geometry-transform": {
+      "types": "./dist/geometry-transform.d.ts",
+      "import": "./dist/geometry-transform.js"
+    },
+    "./geometry-normals": {
+      "types": "./dist/geometry-normals.d.ts",
+      "import": "./dist/geometry-normals.js"
+    },
+    "./particles": {
+      "types": "./dist/particles.d.ts",
+      "import": "./dist/particles.js"
+    },
+    "./physics-soft": {
+      "types": "./dist/physics-soft.d.ts",
+      "import": "./dist/physics-soft.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs assembly/geometry-skinning.ts assembly/geometry-transform.ts assembly/geometry-normals.ts assembly/particles.ts assembly/physics-soft.ts assembly/render.ts",
+    "build": "bun run build:wasm && node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

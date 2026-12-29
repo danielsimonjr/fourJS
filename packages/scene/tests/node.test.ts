@@ -13,6 +13,49 @@ import {
 const HALF_PI = Math.PI / 2;
 const AXIS_Z = new Vector3(0, 0, 1);
 
+describe("Node public state", () => {
+  it("keeps state as writable own fields during enumeration and JSON encoding", () => {
+    const node = new Group();
+    const defaults = { name: "", visible: true, enabled: true, opacity: 1 };
+    for (const [key, value] of Object.entries(defaults)) {
+      expect(Object.getOwnPropertyDescriptor(node, key)).toEqual({
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value,
+      });
+    }
+    const state = {
+      name: "ghost",
+      visible: false,
+      enabled: false,
+      opacity: 0.25,
+    };
+    Object.assign(node, state);
+    expect(Object.fromEntries(Object.entries(node))).toMatchObject(state);
+    expect(JSON.parse(JSON.stringify(node))).toMatchObject(state);
+  });
+
+  it("allows subclasses to initialize their inherited state with class fields", () => {
+    class CustomNode extends Node {
+      override name = "preview";
+      override visible = false;
+      override enabled = false;
+      override opacity = 0.5;
+    }
+    const node: Node = new CustomNode();
+    expect(Object.fromEntries(Object.entries(node))).toMatchObject({
+      name: "preview",
+      visible: false,
+      enabled: false,
+      opacity: 0.5,
+    });
+    node.visible = true;
+    node.opacity = 1;
+    expect(node).toMatchObject({ visible: true, opacity: 1 });
+  });
+});
+
 describe("Node transform aliases (§15/§97 idiom)", () => {
   it("returns the live transform members, never copies", () => {
     const node = new Group();

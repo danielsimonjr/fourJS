@@ -199,7 +199,7 @@ export const vector2Adapter: ValueAdapter<Vector2> = {
    * can alias `a`. `out` must not alias `b`. `t` is not clamped.
    */
   lerp(a: Vector2, b: Vector2, t: number, out: Vector2): Vector2 {
-    return out.copy(a).lerp(b, t);
+    return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
   },
   /**
    * Writes `a + b * weight` into `out` and returns `out`. Each component adds
@@ -227,7 +227,11 @@ export const vector3Adapter: ValueAdapter<Vector3> = {
    * can alias `a`. `out` must not alias `b`. `t` is not clamped.
    */
   lerp(a: Vector3, b: Vector3, t: number, out: Vector3): Vector3 {
-    return out.copy(a).lerp(b, t);
+    return out.set(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.z + (b.z - a.z) * t,
+    );
   },
   /**
    * Writes `a + b * weight` into `out` and returns `out`. Each component adds
@@ -255,7 +259,12 @@ export const vector4Adapter: ValueAdapter<Vector4> = {
    * can alias `a`. `out` must not alias `b`. `t` is not clamped.
    */
   lerp(a: Vector4, b: Vector4, t: number, out: Vector4): Vector4 {
-    return out.copy(a).lerp(b, t);
+    return out.set(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.z + (b.z - a.z) * t,
+      a.w + (b.w - a.w) * t,
+    );
   },
   /**
    * Writes `a + b * weight` into `out` and returns `out`. Each component adds
@@ -303,7 +312,7 @@ export const quaternionAdapter: ValueAdapter<Quaternion> = {
    * and returns `out`. `out` can alias `a`. `out` must not alias `b`.
    */
   lerp(a: Quaternion, b: Quaternion, t: number, out: Quaternion): Quaternion {
-    return out.copy(a).slerp(b, t);
+    return out.slerpQuaternions(a, b, t);
   },
   /**
    * Composes the delta `b` onto `a` and writes the result into `out`. The delta

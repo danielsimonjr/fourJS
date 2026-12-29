@@ -769,3 +769,35 @@ it("matches r187 on RLE packets that cross a row boundary under a top-origin des
   }
   expect(seen.size).toBe(5);
 });
+
+it.each([24, 32])(
+  "preserves %i-bit colors across four-pixel groups and row tails for every origin",
+  async (depth) => {
+    const width = 5;
+    const height = 3;
+    const rows = Array.from({ length: height }, (_, y) =>
+      Array.from({ length: width }, (_, x) => [
+        50 + x,
+        10 + y,
+        200 + y * width + x,
+        depth === 32 ? 90 + x + y : 255,
+      ]),
+    );
+    for (const descriptor of [0, 16, 32, 48]) {
+      const bytes = tgaFile({
+        width,
+        height,
+        depth,
+        descriptor,
+        payload: imagePayload(rows, descriptor, depth),
+      });
+      for (const flipY of [true, false]) {
+        const image = await createTgaTextureLoader({ flipY }).parse(
+          bytes.slice().buffer,
+        );
+        const expected = flipY ? [...rows].reverse() : rows;
+        expect([...image.data]).toEqual(expected.flat(2));
+      }
+    }
+  },
+);

@@ -500,3 +500,40 @@ it("skips a removed once listener and delivers its replacement only on the queue
     "regular 4",
   ]);
 });
+
+it("drops the remainder of a failed deferred dispatch after a nested event", () => {
+  const emitter = new TestEmitter();
+  const seen: number[] = [];
+  emitter.removeAllListeners();
+  emitter.once("pong", () => expect(emitter.listenerCountAll()).toBe(1));
+  emitter.on("ping", ({ value }) => {
+    seen.push(value);
+    if (value === 1) {
+      emitter.emit("pong", { value });
+      emitter.emit("ping", { value: 2 });
+      emitter.emit("ping", { value: 3 });
+    }
+    if (value === 2) throw new Error("deferred failure");
+  });
+  expect(() => emitter.emit("ping", { value: 1 })).toThrow("deferred failure");
+  emitter.emit("ping", { value: 4 });
+  expect(seen).toEqual([1, 2, 4]);
+});
+
+it("retains another type's queued calls during a nested teardown", () => {
+  const emitter = new TestEmitter();
+  const seen: number[] = [];
+  emitter.on("ping", ({ value }) => {
+    seen.push(value);
+    if (value === 1) {
+      emitter.emit("ping", { value: 2 });
+      emitter.emit("pong", { value: 3 });
+    }
+  });
+  emitter.on("pong", () => {
+    emitter.emit("pong", { value: 4 });
+    emitter.removeAllListeners("pong");
+  });
+  emitter.emit("ping", { value: 1 });
+  expect(seen).toEqual([1, 2]);
+});

@@ -5,6 +5,7 @@ import {
   heightFieldGeometry,
   simplifyGeometry,
 } from "../src/index.js";
+import { reduceMeshIndices } from "../src/simplify.js";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 
 const reference = recorded(import.meta.url);
@@ -116,6 +117,87 @@ function ellipsoid(): BufferGeometry {
 }
 
 describe("mesh simplification", () => {
+  it("tracks both displacements and surviving faces after local relocation", () => {
+    const source = ellipsoid();
+    const original = positions(source);
+    const faceCount = source.drawCount / 3;
+    const radii = new Float64Array(source.vertexCount);
+    const surviving: number[] = [];
+    const committed: number[] = [];
+    const draw = reduceMeshIndices(
+      source,
+      source.indices!,
+      faceCount - 2,
+      radii,
+      surviving,
+      {
+        accepts(a, _b, face) {
+          return face[0] === a;
+        },
+        relocate(keep, drop, neighbors) {
+          expect(neighbors.has(keep) || neighbors.has(drop)).toBe(false);
+          expect(neighbors.size).toBeGreaterThan(2);
+          return original[keep].clone().lerp(original[drop], 0.5);
+        },
+        commit(keep, drop) {
+          committed.push(keep, drop);
+        },
+      },
+    );
+    expect(committed).toHaveLength(2);
+    const [keep, drop] = committed;
+    expect(draw).toHaveLength(source.drawCount - 6);
+    expect(draw).not.toContain(drop);
+    expect(surviving).toHaveLength(faceCount - 2);
+    const reduced = surviving.flatMap((face) =>
+      Array.from(source.indices!.subarray(face * 3, face * 3 + 3), (v) =>
+        v === drop ? keep : v,
+      ),
+    );
+    expect(draw).toEqual(reduced);
+    expect(radii[keep]).toBeCloseTo(
+      original[keep].distanceTo(original[drop]) / 2,
+      10,
+    );
+    source.dispose();
+  });
+
+  it("rejects local moves onto a neighbor without changing error bounds", () => {
+    const source = heightFieldGeometry({
+      rows: 5,
+      columns: 5,
+      width: 4,
+      depth: 4,
+      heights: new Array<number>(25).fill(-0),
+    });
+    const original = positions(source);
+    const radii = new Float64Array(source.vertexCount);
+    let attempts = 0;
+    const draw = reduceMeshIndices(
+      source,
+      source.indices!,
+      0,
+      radii,
+      undefined,
+      {
+        accepts() {
+          return true;
+        },
+        relocate(_keep, _drop, neighbors) {
+          attempts++;
+          return original[Array.from(neighbors)[0]];
+        },
+        commit() {
+          throw new Error("A move producing a degenerate face was accepted");
+        },
+      },
+    );
+    expect(attempts).toBeGreaterThan(0);
+    expect(draw).toEqual(Array.from(source.indices!));
+    expect(radii).toEqual(new Float64Array(source.vertexCount));
+    source.dispose();
+  });
+
   it("reduces sampled terrain to a quarter of its faces and preserves its boundary", () => {
     const n = 25;
     const source = heightFieldGeometry({
@@ -201,8 +283,9 @@ describe("mesh simplification", () => {
     const weights = Float32Array.from({ length: count * 4 }, (_, i) =>
       i % 4 === 0 ? 1 : 0,
     );
-    const joints = Uint16Array.from({ length: count * 4 }, (_, i) =>
-      i % 4 === 0 ? Math.floor(i / 4) % 3 : 0,
+    const joints = Uint16Array.from(
+      { length: count * 4 },
+      (_, i) => (i % 4) * 3 + (Math.floor(i / 4) % 3),
     );
     const tangents = weights.slice();
     for (let i = 0; i < count; i++) tangents[i * 4 + 3] = i < 36 ? 1 : -1;
@@ -252,6 +335,19 @@ describe("mesh simplification", () => {
           ...expected.subarray(original * width, (original + 1) * width),
         ]);
     }
+  });
+
+  it("keeps the three incident faces of a nonmanifold edge intact", () => {
+    const indices = Uint16Array.of(0, 1, 2, 1, 0, 3, 0, 1, 4);
+    const source = new BufferGeometry({
+      positions: Float32Array.of(-0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1),
+      indices,
+    });
+    const surviving: number[] = [];
+    const draw = reduceMeshIndices(source, indices, 0, undefined, surviving);
+    expect(draw).toEqual(Array.from(indices));
+    expect(surviving).toEqual([0, 1, 2]);
+    source.dispose();
   });
 
   it("keeps a shared nonmanifold junction and separates its two incident fans", () => {

@@ -36,6 +36,72 @@ export interface UsdLayer {
   readonly prims: ReadonlyMap<string, UsdPrim>;
 }
 
+const USDA_POW10 = [
+  1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14,
+  1e15,
+];
+
+/** Single-pass USDA numeric token parser; returns `undefined` if not a valid numeric literal. */
+function parseUsdaNumber(s: string): number | undefined {
+  const len = s.length;
+  if (len === 0) return undefined;
+  let i = 0;
+  let neg = false;
+  let c = s.charCodeAt(0);
+  if (c === 45) {
+    neg = true;
+    i = 1;
+    if (i >= len) return undefined;
+    c = s.charCodeAt(1);
+  } else if (c === 43) {
+    i = 1;
+    if (i >= len) return undefined;
+    c = s.charCodeAt(1);
+  }
+  let mantissa = 0;
+  let digits = 0;
+  let fracDigits = 0;
+  while (i < len && c >= 48 && c <= 57) {
+    if (digits < 16) mantissa = mantissa * 10 + (c - 48);
+    digits++;
+    i++;
+    if (i < len) c = s.charCodeAt(i);
+  }
+  if (i < len && c === 46) {
+    i++;
+    while (i < len) {
+      c = s.charCodeAt(i);
+      if (c < 48 || c > 57) break;
+      if (digits < 16) {
+        mantissa = mantissa * 10 + (c - 48);
+        fracDigits++;
+      }
+      digits++;
+      i++;
+    }
+  }
+  if (digits === 0) return undefined;
+  if (i === len && digits <= 15 && fracDigits <= 15) {
+    const num = fracDigits === 0 ? mantissa : mantissa / USDA_POW10[fracDigits];
+    return neg ? -num : num;
+  }
+  if (i < len && (c === 69 || c === 101)) {
+    i++;
+    if (i >= len) return undefined;
+    c = s.charCodeAt(i);
+    if (c === 43 || c === 45) {
+      i++;
+      if (i >= len) return undefined;
+    }
+    if (i >= len) return undefined;
+    for (; i < len; i++) {
+      c = s.charCodeAt(i);
+      if (c < 48 || c > 57) return undefined;
+    }
+  }
+  return i === len ? Number(s) : undefined;
+}
+
 /** Parses a USDA 1.0 text layer under the shared package allocation budget. */
 export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   function fail(message: string): never {
@@ -49,19 +115,23 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   function next(): string {
     const previous = token;
     token = "";
-    while (cursor < text.length) {
+    const textLen = text.length;
+    while (cursor < textLen) {
       const end = lexer.end(cursor);
       if (end < 0) fail("Invalid USDA token at " + cursor);
       const code = text.charCodeAt(cursor);
-      const second = text.charCodeAt(cursor + 1);
       const start = cursor;
       cursor = end;
       // White space, comments and semicolons separate tokens.
       if (
+        code === 32 ||
+        (code >= 9 && code <= 13) ||
         code === 35 ||
         code === 59 ||
-        (code === 47 && (second === 47 || second === 42)) ||
-        /\s/.test(text[start])
+        (code === 47 &&
+          (text.charCodeAt(start + 1) === 47 ||
+            text.charCodeAt(start + 1) === 42)) ||
+        (code >= 128 && /\s/.test(text[start]))
       )
         continue;
       token = text.slice(start, end);
@@ -124,15 +194,19 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (token === "[" || token === "(") {
       const end = next() === "[" ? "]" : ")";
       const result: UsdValue[] = [];
-      while (String(token) !== end) {
+      while ((token as string) !== end) {
         result.push(value(depth + 1, integer64, arc));
-        if (String(token) === ",") next();
+        if ((token as string) === ",") next();
       }
       next();
       return result;
     }
     if (token === "{") return fields("{", "}", depth + 1, integer64);
-    if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
+    if (token.length === 1) {
+      const dc = token.charCodeAt(0);
+      if (dc === 125 || dc === 93 || dc === 41 || dc === 44 || dc === 61)
+        fail("Unexpected delimiter in USDA value.");
+    }
     const t = next();
     if (integer64 && t !== "None") {
       if (!/^[-+]?\d+$/.test(t)) return fail("Invalid 64-bit integer literal.");
@@ -177,14 +251,17 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         ]);
       return file || target;
     }
+    const c0 = t.charCodeAt(0);
+    if ((c0 >= 48 && c0 <= 57) || c0 === 45 || c0 === 43 || c0 === 46) {
+      const parsed = parseUsdaNumber(t);
+      if (parsed !== undefined) return parsed;
+    }
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
     if (t === "inf" || t === "+inf") return Infinity;
     if (t === "-inf") return -Infinity;
     if (t === "nan") return NaN;
-    return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
-      ? Number(t)
-      : literal(t);
+    return literal(t);
   }
   const operators: ReadonlyMap<string, keyof UsdListEdit> = new Map([
     ["prepend", "prepended"],

@@ -880,6 +880,42 @@ describe("WebglPickingService.update — the id pass", () => {
     expect(enables).toContain(GL.DEPTH_TEST);
   });
 
+  it.each([false, true])(
+    "restores the baseline when a pick draw throws (scissored %s)",
+    (scissored) => {
+      const { gl, service, view } = createRig();
+      const material = Object.assign(new PickMaterial(), {
+        depthTest: false,
+        depthWrite: false,
+        colorWrite: false,
+        depthFunc: "greater",
+      });
+      const mesh = drawable(triangleGeometry(), material);
+      if (scissored) mesh.scissor = { x: 4, y: 6, width: 8, height: 10 };
+      gl.drawArrays = () => {
+        throw new Error("draw failed");
+      };
+      expect(() => service.update(mesh, view)).toThrow("draw failed");
+      expect(gl.callsOf("bindVertexArray").at(-1)?.args).toEqual([null]);
+      expect(gl.callsOf("colorMask").map((call) => call.args[0])).toEqual([
+        false,
+        true,
+      ]);
+      expect(gl.callsOf("depthMask").map((call) => call.args[0])).toEqual([
+        false,
+        true,
+      ]);
+      expect(gl.callsOf("depthFunc").map((call) => call.args[0])).toEqual([
+        GL.GREATER,
+        GL.LEQUAL,
+      ]);
+      expect(gl.callsOf("enable").map((call) => call.args[0])).toContain(
+        GL.DEPTH_TEST,
+      );
+      expect(gl.callsOf("scissor").at(-1)?.args).toEqual([0, 0, 64, 64]);
+    },
+  );
+
   it("resolves a pixel-rect viewport against nothing — pixels are pixels", () => {
     const { gl, service, camera } = createRig();
     const root = createRoot();

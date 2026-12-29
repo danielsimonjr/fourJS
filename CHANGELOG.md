@@ -8,11 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-28 — `@fourjs/ui` Monaco editor parity
+### 2026-12-29 — `@fourjs/ui` Monaco editor parity
 
 - Added core code-editor text model primitives (`Position`, `Range`, `Selection`, `Uri`, `EventSignal`, `CancellationTokenSource`), Red-Black `PieceTreeBuffer` / `PieceTreeBuilder`, `UndoRedoStack` with typing coalescing, edit-tracked `DecorationStore`, and `TextModel` / `ModelRegistry` (`createModel`, `getModel`, `getModels`, `setModelLanguage`).
 - Added multiline `CursorController` (multi-cursor, column/box selection, grapheme-safe navigation, line/text editing commands), `KeybindingService` / `CommandRegistry` / `ActionRegistry` / `ContextKeyService` / `CommandPaletteModel`, and `ClipboardController` / `IMEController`.
 - Added editor options resolution (`resolveEditorOptions`, `mergeEditorOptions`, `diffComputedOptions`), virtualized `ViewportManager` with `WordWrapLayout` and sticky scroll, `MinimapModel` with overview ruler markers, headless `buildEditorViewSnapshot`, and duck-typed pooled `EditorDOMRenderer`.
+
+### 2026-12-29 — JavaScript and WebAssembly performance
+
+- Add six SIMD kernels for geometry, particles, rendering and soft-body simulation, with JavaScript fallbacks.
+- Optimize animation, scene traversal, rendering, picking, asset loading and text shaping.
+- Preserve scene document validation and isolate traversal counters during nested world matrix updates.
 
 ### 2026-12-28 — Workbench performance
 

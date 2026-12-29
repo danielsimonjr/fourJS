@@ -55,7 +55,11 @@
 import type { Vector2 } from "@fourjs/math";
 
 import { requireNonNegative } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  registerTrackedLayoutPrototype,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Construction options for an {@link ImageWidget}. */
 export interface ImageWidgetOptions extends UIWidgetOptions {
@@ -131,6 +135,7 @@ export class ImageWidget extends UIWidget {
     const next = requireNonNegative("ImageWidget", "naturalWidth", value);
     if (next === this.#naturalWidth) return;
     this.#naturalWidth = next;
+    this.markUiDirty(true);
     this.notifyContentChange();
   }
 
@@ -147,6 +152,7 @@ export class ImageWidget extends UIWidget {
     const next = requireNonNegative("ImageWidget", "naturalHeight", value);
     if (next === this.#naturalHeight) return;
     this.#naturalHeight = next;
+    this.markUiDirty(true);
     this.notifyContentChange();
   }
 
@@ -162,3 +168,5 @@ export class ImageWidget extends UIWidget {
     out.set(this.#naturalWidth, this.#naturalHeight);
   }
 }
+
+registerTrackedLayoutPrototype(ImageWidget.prototype);

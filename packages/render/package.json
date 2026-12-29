@@ -29,6 +29,7 @@
     "@fourjs/math": "workspace:*",
     "@fourjs/scene": "workspace:*",
     "@fourjs/geometry": "workspace:*",
-    "@fourjs/materials": "workspace:*"
+    "@fourjs/materials": "workspace:*",
+    "@fourjs/wasm-kernels": "workspace:*"
   }
 }
