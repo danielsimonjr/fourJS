@@ -565,6 +565,23 @@ export class WgpuTextureCache {
   #disposed = false;
 
   readonly #states = new WeakMap<WgpuTextureRecord, string>();
+  /** Fast-path lookup by texture object identity to avoid per-draw string hashing. */
+  readonly #recordsByObject = new Map<
+    WgpuCacheableTexture,
+    WgpuTextureRecord
+  >();
+  /** Tracks which texture object owns each record in `#recordsByObject`. */
+  readonly #ownerByRecord = new WeakMap<
+    WgpuTextureRecord,
+    WgpuCacheableTexture
+  >();
+  /** Whether a resident record is a 2D non-integer texture valid for `acquire()`. */
+  readonly #is2dFloatByRecord = new WeakMap<WgpuTextureRecord, boolean>();
+  /** One-entry MRU cache for consecutive draws sharing the same texture. */
+  #lastTexture: WgpuCacheableTexture | null = null;
+  #lastRecord: WgpuTextureRecord | null = null;
+  #lastVersion = -1;
+  #lastAny = false;
 
   constructor(device: GpuDevice) {
     this.#device = device;
@@ -666,6 +683,25 @@ export class WgpuTextureCache {
       return null;
     }
     if (
+      texture === this.#lastTexture &&
+      texture.version === this.#lastVersion &&
+      !texture.disposed &&
+      (any || !this.#lastAny)
+    ) {
+      return this.#lastRecord;
+    }
+    let existing = this.#recordsByObject.get(texture);
+    if (existing !== undefined) {
+      if (!texture.disposed && existing.version === texture.version) {
+        if (!any && !this.#is2dFloatByRecord.get(existing)) return null;
+        this.#lastTexture = texture;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
+        this.#lastAny = any;
+        return existing;
+      }
+    }
+    if (
       !any &&
       ((texture.dimension ?? "2d") !== "2d" ||
         integerSampleType(texture.format))
@@ -686,23 +722,53 @@ export class WgpuTextureCache {
     }
     if (texture.externalRecord)
       return texture.externalRecord(this.#device) as WgpuTextureRecord | null;
-    const existing = this.#records.get(texture.id);
+    if (existing === undefined) {
+      existing = this.#records.get(texture.id);
+    }
     if (existing !== undefined) {
       if (!texture.disposed && existing.version === texture.version) {
+        this.#lastTexture = texture;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
+        this.#lastAny = any;
         return existing;
       }
-      if (
-        !texture.disposed &&
-        this.#states.get(existing) === textureState(texture) &&
-        this.#patch(texture, existing)
-      ) {
-        const updated = { ...existing, version: texture.version };
-        this.#states.set(updated, textureState(texture));
-        this.#records.set(texture.id, updated);
-        return updated;
+      if (!texture.disposed) {
+        const nextState = textureState(texture);
+        if (
+          this.#states.get(existing) === nextState &&
+          this.#patch(texture, existing)
+        ) {
+          const updated = { ...existing, version: texture.version };
+          this.#states.set(updated, nextState);
+          this.#is2dFloatByRecord.set(
+            updated,
+            this.#is2dFloatByRecord.get(existing) === true,
+          );
+          this.#records.set(texture.id, updated);
+          const prevOwner = this.#ownerByRecord.get(existing);
+          if (prevOwner !== undefined && prevOwner !== texture) {
+            this.#recordsByObject.delete(prevOwner);
+          }
+          this.#recordsByObject.set(texture, updated);
+          this.#ownerByRecord.set(updated, texture);
+          this.#lastTexture = texture;
+          this.#lastRecord = updated;
+          this.#lastVersion = updated.version;
+          this.#lastAny = any;
+          return updated;
+        }
       }
       this.#destroyRecord(existing);
       this.#records.delete(texture.id);
+      const prevOwner = this.#ownerByRecord.get(existing);
+      if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
+      this.#recordsByObject.delete(texture);
+      if (this.#lastRecord === existing) {
+        this.#lastTexture = null;
+        this.#lastRecord = null;
+        this.#lastVersion = -1;
+      }
     }
 
     if (texture.disposed) {
@@ -712,7 +778,20 @@ export class WgpuTextureCache {
 
     const record = this.#upload(texture);
     this.#states.set(record, textureState(texture));
+    this.#is2dFloatByRecord.set(
+      record,
+      (texture.dimension ?? "2d") === "2d" &&
+        !integerSampleType(texture.format) &&
+        (texture.format !== "rgba32float" ||
+          this.#device.features?.has("float32-filterable") === true),
+    );
     this.#records.set(texture.id, record);
+    this.#recordsByObject.set(texture, record);
+    this.#ownerByRecord.set(record, texture);
+    this.#lastTexture = texture;
+    this.#lastRecord = record;
+    this.#lastVersion = record.version;
+    this.#lastAny = any;
     this.#byteLength += record.byteLength;
     return record;
   }
@@ -831,6 +910,13 @@ export class WgpuTextureCache {
     } catch (error) {
       if (this.#records.get(texture.id) === record) {
         this.#records.delete(texture.id);
+        const prevOwner = this.#ownerByRecord.get(record);
+        if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
+        if (this.#lastRecord === record) {
+          this.#lastTexture = null;
+          this.#lastRecord = null;
+          this.#lastVersion = -1;
+        }
         this.#destroyRecord(record);
       }
       throw error;
@@ -848,6 +934,10 @@ export class WgpuTextureCache {
    */
   forget(): void {
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastTexture = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
     this.#samplers.clear();
     this.#mipPipelines.clear();
     this.#bindGroupLayout = null;
@@ -1404,24 +1494,7 @@ export class WgpuTextureCache {
 
 /** Storage and sampler identity; a metadata edit requires a full upload. */
 function textureState(texture: WgpuCacheableTexture): string {
-  return [
-    texture.drawable !== undefined,
-    texture.width,
-    texture.height,
-    texture.dimension,
-    texture.format,
-    texture.depth,
-    texture.colorSpace,
-    texture.filter,
-    texture.minFilter,
-    texture.wrapS ?? texture.wrap,
-    texture.wrapT ?? texture.wrap,
-    texture.wrapR ?? texture.wrap,
-    texture.mipmaps,
-    texture.anisotropy,
-    texture.premultiplyAlpha === true,
-    texture.mipmapsAutoUpdate !== false,
-  ].join("|");
+  return `${texture.drawable !== undefined}|${texture.width}|${texture.height}|${texture.dimension ?? ""}|${texture.format ?? ""}|${texture.depth ?? ""}|${texture.colorSpace ?? ""}|${texture.filter ?? ""}|${texture.minFilter ?? ""}|${texture.wrapS ?? texture.wrap ?? ""}|${texture.wrapT ?? texture.wrap ?? ""}|${texture.wrapR ?? texture.wrap ?? ""}|${texture.mipmaps ?? ""}|${texture.anisotropy ?? ""}|${texture.premultiplyAlpha === true}|${texture.mipmapsAutoUpdate !== false}`;
 }
 
 function premultipliedUpload(

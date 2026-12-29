@@ -140,7 +140,7 @@ export const FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES = 65_535;
  * version-1 package carries one: they are spelled in
  * {@link FOUR_BINARY_RESERVED_SECTION_IDS} rather than in this list.
  */
-export const FOUR_BINARY_SECTION_ORDER = Object.freeze([
+export const FOUR_BINARY_SECTION_ORDER = /* @__PURE__ */ Object.freeze([
   "SCEN",
   "MANI",
   "BLOB",
@@ -160,7 +160,7 @@ export type FourBinarySectionId =
  * become a node, a resource, or code (§96).
  */
 export const FOUR_BINARY_RESERVED_SECTION_IDS: readonly FourBinarySectionId[] =
-  Object.freeze(["PHYS", "ANIM", "REPL"]);
+  /* @__PURE__ */ Object.freeze(["PHYS", "ANIM", "REPL"]);
 
 /**
  * Every section id this format names, written first in canonical order, then
@@ -171,7 +171,7 @@ export const FOUR_BINARY_RESERVED_SECTION_IDS: readonly FourBinarySectionId[] =
  * what version negotiation refuses.
  */
 export const FOUR_BINARY_SECTION_IDS: readonly FourBinarySectionId[] =
-  Object.freeze([
+  /* @__PURE__ */ Object.freeze([
     ...FOUR_BINARY_SECTION_ORDER,
     ...FOUR_BINARY_RESERVED_SECTION_IDS,
   ]);
@@ -183,9 +183,8 @@ export const FOUR_BINARY_SECTION_IDS: readonly FourBinarySectionId[] =
  * encoding: `0x46` is `F`, and the four values are the first four bytes of
  * every package.
  */
-export const FOUR_BINARY_MAGIC_BYTES: readonly number[] = Object.freeze([
-  0x46, 0x4f, 0x55, 0x52,
-]);
+export const FOUR_BINARY_MAGIC_BYTES: readonly number[] =
+  /* @__PURE__ */ Object.freeze([0x46, 0x4f, 0x55, 0x52]);
 
 /**
  * Whether `value` is a section id this format names.
@@ -214,7 +213,7 @@ export function isFourBinarySectionId(
  * the host's byte order would break §79 determinism, and a reader that ignored a
  * non-zero `flags` word would silently accept behaviour it does not implement.
  */
-export const FOUR_BINARY_RULES = Object.freeze({
+export const FOUR_BINARY_RULES = /* @__PURE__ */ Object.freeze({
   /** Every multi-byte integer is unsigned little-endian. */
   byteOrder: "little-endian",
   /** Any `flags` value other than this is refused, not ignored. */
@@ -277,8 +276,9 @@ export interface FourBinaryFormatStatus {
 }
 
 /** This build's `.four` support, read by `tools/generate-compatibility.mjs`. */
-export const FOUR_BINARY_STATUS: FourBinaryFormatStatus = Object.freeze({
-  formatVersion: FOUR_BINARY_FORMAT_VERSION,
-  reads: Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
-  writes: Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
-});
+export const FOUR_BINARY_STATUS: FourBinaryFormatStatus =
+  /* @__PURE__ */ Object.freeze({
+    formatVersion: FOUR_BINARY_FORMAT_VERSION,
+    reads: /* @__PURE__ */ Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
+    writes: /* @__PURE__ */ Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
+  });

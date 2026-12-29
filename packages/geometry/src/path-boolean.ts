@@ -574,6 +574,10 @@ function collectIntersections(
   subject: readonly Point2D[][],
   clip: readonly Point2D[][],
 ): EdgeSplits {
+  // Every edge pair incurs one intersection test and two vertex probes.
+  // Charge all three before starting the quadratic walks. Split and snap
+  // costs remain data-dependent and are counted when discovered.
+  spendBooleanWork(3 * pointCount(subject) * pointCount(clip));
   const subjectSplits = new Map<string, Point2D[]>();
   const clipSplits = new Map<string, Point2D[]>();
   const pool = new SnapPool();
@@ -614,7 +618,6 @@ function collectIntersections(
       const s1 = sRing[(se + 1) % sRing.length];
       for (let ci = 0; ci < clip.length; ci += 1) {
         const cRing = clip[ci];
-        spendBooleanWork(2 * cRing.length);
         for (let ce = 0; ce < cRing.length; ce += 1) {
           const c0 = cRing[ce];
           const c1 = cRing[(ce + 1) % cRing.length];
@@ -653,7 +656,6 @@ function collectIntersections(
       const c0 = cRing[ce];
       const c1 = cRing[(ce + 1) % cRing.length];
       for (const sRing of subject) {
-        spendBooleanWork(sRing.length);
         for (const vertex of sRing) {
           const t = parameterOnSegment(vertex, c0, c1);
           if (t !== undefined && t > 0 && t < 1) {

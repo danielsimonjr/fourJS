@@ -465,6 +465,9 @@ function geometryIdWord(geometry: BufferGeometry): number {
 }
 
 function isNegDetAffine(e: Float64Array): boolean {
+  const e0 = e[0],
+    e5 = e[5],
+    e10 = e[10];
   const e1 = e[1],
     e2 = e[2],
     e4 = e[4],
@@ -472,14 +475,60 @@ function isNegDetAffine(e: Float64Array): boolean {
     e8 = e[8],
     e9 = e[9];
   if (e1 === 0 && e2 === 0 && e4 === 0 && e6 === 0 && e8 === 0 && e9 === 0) {
-    return e[0] * e[5] * e[10] < 0;
+    if (e0 === 1 && e5 === 1 && e10 === 1) return false;
+    return e0 * e5 * e10 < 0;
   }
   return (
-    e[0] * (e[5] * e[10] - e9 * e6) -
-      e4 * (e1 * e[10] - e9 * e2) +
-      e8 * (e1 * e6 - e[5] * e2) <
+    e0 * (e5 * e10 - e9 * e6) -
+      e4 * (e1 * e10 - e9 * e2) +
+      e8 * (e1 * e6 - e5 * e2) <
     0
   );
+}
+
+function mixMatrixFast(hash: number, e: Float64Array): number {
+  const f = floatBits16;
+  const u = floatBitsView16;
+  const e0 = e[0],
+    e5 = e[5],
+    e10 = e[10];
+  if (
+    e[1] === 0 &&
+    e[2] === 0 &&
+    e[3] === 0 &&
+    e[4] === 0 &&
+    e[6] === 0 &&
+    e[7] === 0 &&
+    e[8] === 0 &&
+    e[9] === 0 &&
+    e[11] === 0 &&
+    e[15] === 1
+  ) {
+    if (e0 === 1 && e5 === 1 && e10 === 1) {
+      f[0] = e[12];
+      f[1] = e[13];
+      f[2] = e[14];
+      hash = Math.imul(hash ^ 0x5452414e, FNV_PRIME);
+      hash = Math.imul(hash ^ u[0], FNV_PRIME);
+      hash = Math.imul(hash ^ u[1], FNV_PRIME);
+      return Math.imul(hash ^ u[2], FNV_PRIME);
+    }
+    f[0] = e0;
+    f[1] = e5;
+    f[2] = e10;
+    f[3] = e[12];
+    f[4] = e[13];
+    f[5] = e[14];
+    hash = Math.imul(hash ^ 0x44494147, FNV_PRIME);
+    hash = Math.imul(hash ^ u[0], FNV_PRIME);
+    hash = Math.imul(hash ^ u[1], FNV_PRIME);
+    hash = Math.imul(hash ^ u[2], FNV_PRIME);
+    hash = Math.imul(hash ^ u[3], FNV_PRIME);
+    hash = Math.imul(hash ^ u[4], FNV_PRIME);
+    return Math.imul(hash ^ u[5], FNV_PRIME);
+  }
+  hash = Math.imul(hash ^ 0x46554c4c, FNV_PRIME);
+  return mixMatrix16(hash, e);
 }
 
 function mixMatrix16(hash: number, e: Float64Array): number {
@@ -549,7 +598,7 @@ function contentVersionOf(
       hash = Math.imul(hash ^ entry.width, FNV_PRIME);
       hash = Math.imul(hash ^ entry.height, FNV_PRIME);
     }
-    hash = mixMatrix16(hash, item.worldMatrix.elements);
+    hash = mixMatrixFast(hash, item.worldMatrix.elements);
   }
   const unsigned = hash >>> 0;
   return unsigned === 0 ? 1 : unsigned;
@@ -940,9 +989,342 @@ export class RenderBatcher {
     // until the run is known to be worth building, so the common "no batch
     // here" answer never touches the staging arrays.
     const firstColorSide = first.colorSide;
-    const firstDetNeg = isNegDetAffine(first.worldMatrix.elements);
+    const firstElements = first.worldMatrix.elements;
+    const firstDetNeg = isNegDetAffine(firstElements);
+    const maxVertices = this.maxVertices;
+    const itemLen = items.length;
+
+    // Single-pass fast path for the common non-atlas, non-vertex-color case:
+    // check `items[from + 1]` first so runs of length 1 return null without
+    // touching staging buffers, then scan + hash + bake vertices + indices in
+    // one pass so each item's geometry and matrix are loaded into cache once.
+    const hasColors = kind === "unlit" && first.material.vertexColors === true;
+    if (this.#atlas === null && !hasColors) {
+      const secondIndex = from + 1;
+      if (secondIndex >= itemLen) {
+        return null;
+      }
+      const second = items[secondIndex];
+      if (
+        second.material !== material ||
+        second.kind !== kind ||
+        (second.layers & layerMask) === 0 ||
+        second.colorSide !== firstColorSide ||
+        second.depthMode !== undefined ||
+        second.drawCount !== undefined ||
+        (second.clip ?? null) !== clip ||
+        (scissor === null
+          ? (second.scissor ?? null) !== null
+          : !scissorsEqual(second.scissor, scissor)) ||
+        isNegDetAffine(second.worldMatrix.elements) !== firstDetNeg
+      ) {
+        return null;
+      }
+      const secondGeom = second.geometry;
+      const secondVerts = secondGeom.vertexCount;
+      const secondDraws = secondGeom.drawCount;
+      if (
+        secondGeom.mode !== mode ||
+        secondVerts === 0 ||
+        secondDraws === 0 ||
+        vertexCount + secondVerts > maxVertices
+      ) {
+        return null;
+      }
+
+      const texture =
+        kind === "sprite"
+          ? first.material.texture
+          : (first.material.map ?? null);
+      const hasUvs = kind === "sprite" || texture !== null;
+      const floatsPerVertex = POSITION_FLOATS + (hasUvs ? UV_FLOATS : 0);
+
+      // Ensure at least a reasonable initial capacity on cold first call.
+      if (
+        this.#vertices.length <
+        (vertexCount + secondVerts) * floatsPerVertex
+      ) {
+        this.#reserve(
+          (vertexCount + secondVerts) * floatsPerVertex,
+          indexCount + secondDraws,
+        );
+      } else if (this.#indices.length < indexCount + secondDraws) {
+        this.#reserve(this.#vertices.length, indexCount + secondDraws);
+      }
+
+      let vertices = this.#vertices;
+      let indices = this.#indices;
+      let count = 0;
+      let totalVerts = 0;
+      let floatOffset = 0;
+      let indexOffset = 0;
+      let hash = FNV_OFFSET;
+      let hasVersions = true;
+
+      for (let idx = from; idx < itemLen; idx += 1) {
+        const item = items[idx];
+        const e = item.worldMatrix.elements;
+        let isPureTrans = false;
+        let isDiag = false;
+        const m0 = e[0],
+          m1 = e[1],
+          m2 = e[2],
+          m4 = e[4],
+          m5 = e[5],
+          m6 = e[6],
+          m8 = e[8],
+          m9 = e[9],
+          m10 = e[10];
+        if (
+          m1 === 0 &&
+          m2 === 0 &&
+          m4 === 0 &&
+          m6 === 0 &&
+          m8 === 0 &&
+          m9 === 0
+        ) {
+          isDiag = true;
+          isPureTrans = m0 === 1 && m5 === 1 && m10 === 1;
+        }
+
+        if (idx > from) {
+          const detNeg = isPureTrans
+            ? false
+            : isDiag
+              ? m0 * m5 * m10 < 0
+              : m0 * (m5 * m10 - m9 * m6) -
+                  m4 * (m1 * m10 - m9 * m2) +
+                  m8 * (m1 * m6 - m5 * m2) <
+                0;
+          if (
+            item.material !== material ||
+            item.kind !== kind ||
+            (item.layers & layerMask) === 0 ||
+            item.colorSide !== firstColorSide ||
+            item.depthMode !== undefined ||
+            item.drawCount !== undefined ||
+            (item.clip ?? null) !== clip ||
+            (scissor === null
+              ? (item.scissor ?? null) !== null
+              : !scissorsEqual(item.scissor, scissor)) ||
+            detNeg !== firstDetNeg
+          ) {
+            break;
+          }
+        }
+
+        const geometry = item.geometry;
+        if (idx > from && geometry.mode !== mode) {
+          break;
+        }
+        const positions = geometry.positions;
+        const vCount = positions.length / 3;
+        const srcIdx = geometry.indices;
+        const iCount = srcIdx === undefined ? vCount : srcIdx.length;
+        if (vCount === 0 || iCount === 0 || totalVerts + vCount > maxVertices) {
+          break;
+        }
+
+        const needFloats = floatOffset + vCount * floatsPerVertex;
+        if (needFloats > vertices.length) {
+          let nextLen = Math.max(1_024, vertices.length);
+          while (nextLen < needFloats) nextLen *= 2;
+          const grown = new Float32Array(nextLen);
+          grown.set(vertices.subarray(0, floatOffset));
+          vertices = grown;
+          this.#vertices = grown;
+        }
+        const needIndices = indexOffset + iCount;
+        if (needIndices > indices.length) {
+          let nextLen = Math.max(1_024, indices.length);
+          while (nextLen < needIndices) nextLen *= 2;
+          const grown = new Uint32Array(nextLen);
+          grown.set(indices.subarray(0, indexOffset));
+          indices = grown;
+          this.#indices = grown;
+        }
+
+        if (hasVersions) {
+          const tv = item.transformVersion;
+          if (tv === undefined) {
+            hasVersions = false;
+          } else {
+            hash = Math.imul(hash ^ geometryIdWord(geometry), FNV_PRIME);
+            hash = Math.imul(hash ^ (geometry.version | 0), FNV_PRIME);
+            hash = Math.imul(hash ^ (tv | 0), FNV_PRIME);
+            if (
+              isPureTrans &&
+              e[3] === 0 &&
+              e[7] === 0 &&
+              e[11] === 0 &&
+              e[15] === 1
+            ) {
+              floatBits16[0] = e[12];
+              floatBits16[1] = e[13];
+              floatBits16[2] = e[14];
+              hash = Math.imul(hash ^ 0x5452414e, FNV_PRIME);
+              hash = Math.imul(hash ^ floatBitsView16[0], FNV_PRIME);
+              hash = Math.imul(hash ^ floatBitsView16[1], FNV_PRIME);
+              hash = Math.imul(hash ^ floatBitsView16[2], FNV_PRIME);
+            } else {
+              hash = mixMatrixFast(hash, e);
+            }
+          }
+        }
+
+        const m12 = e[12],
+          m13 = e[13],
+          m14 = e[14];
+        if (hasUvs) {
+          const uvs = geometry.uvs;
+          if (uvs !== undefined) {
+            if (isPureTrans && vCount === 4) {
+              vertices[floatOffset] = positions[0] + m12;
+              vertices[floatOffset + 1] = positions[1] + m13;
+              vertices[floatOffset + 2] = positions[2] + m14;
+              vertices[floatOffset + 3] = uvs[0];
+              vertices[floatOffset + 4] = uvs[1];
+              vertices[floatOffset + 5] = positions[3] + m12;
+              vertices[floatOffset + 6] = positions[4] + m13;
+              vertices[floatOffset + 7] = positions[5] + m14;
+              vertices[floatOffset + 8] = uvs[2];
+              vertices[floatOffset + 9] = uvs[3];
+              vertices[floatOffset + 10] = positions[6] + m12;
+              vertices[floatOffset + 11] = positions[7] + m13;
+              vertices[floatOffset + 12] = positions[8] + m14;
+              vertices[floatOffset + 13] = uvs[4];
+              vertices[floatOffset + 14] = uvs[5];
+              vertices[floatOffset + 15] = positions[9] + m12;
+              vertices[floatOffset + 16] = positions[10] + m13;
+              vertices[floatOffset + 17] = positions[11] + m14;
+              vertices[floatOffset + 18] = uvs[6];
+              vertices[floatOffset + 19] = uvs[7];
+              floatOffset += 20;
+            } else if (isDiag) {
+              for (
+                let v = 0, p = 0, uv = 0;
+                v < vCount;
+                v += 1, p += 3, uv += 2
+              ) {
+                vertices[floatOffset] = m0 * positions[p] + m12;
+                vertices[floatOffset + 1] = m5 * positions[p + 1] + m13;
+                vertices[floatOffset + 2] = m10 * positions[p + 2] + m14;
+                vertices[floatOffset + 3] = uvs[uv];
+                vertices[floatOffset + 4] = uvs[uv + 1];
+                floatOffset += 5;
+              }
+            } else {
+              for (
+                let v = 0, p = 0, uv = 0;
+                v < vCount;
+                v += 1, p += 3, uv += 2
+              ) {
+                const x = positions[p];
+                const y = positions[p + 1];
+                const z = positions[p + 2];
+                vertices[floatOffset] = m0 * x + m4 * y + m8 * z + m12;
+                vertices[floatOffset + 1] = m1 * x + m5 * y + m9 * z + m13;
+                vertices[floatOffset + 2] = m2 * x + m6 * y + m10 * z + m14;
+                vertices[floatOffset + 3] = uvs[uv];
+                vertices[floatOffset + 4] = uvs[uv + 1];
+                floatOffset += 5;
+              }
+            }
+          } else {
+            for (let v = 0, p = 0; v < vCount; v += 1, p += 3) {
+              const x = positions[p];
+              const y = positions[p + 1];
+              const z = positions[p + 2];
+              vertices[floatOffset] = m0 * x + m4 * y + m8 * z + m12;
+              vertices[floatOffset + 1] = m1 * x + m5 * y + m9 * z + m13;
+              vertices[floatOffset + 2] = m2 * x + m6 * y + m10 * z + m14;
+              vertices[floatOffset + 3] = 0;
+              vertices[floatOffset + 4] = 0;
+              floatOffset += 5;
+            }
+          }
+        } else if (isPureTrans && vCount === 4) {
+          vertices[floatOffset] = positions[0] + m12;
+          vertices[floatOffset + 1] = positions[1] + m13;
+          vertices[floatOffset + 2] = positions[2] + m14;
+          vertices[floatOffset + 3] = positions[3] + m12;
+          vertices[floatOffset + 4] = positions[4] + m13;
+          vertices[floatOffset + 5] = positions[5] + m14;
+          vertices[floatOffset + 6] = positions[6] + m12;
+          vertices[floatOffset + 7] = positions[7] + m13;
+          vertices[floatOffset + 8] = positions[8] + m14;
+          vertices[floatOffset + 9] = positions[9] + m12;
+          vertices[floatOffset + 10] = positions[10] + m13;
+          vertices[floatOffset + 11] = positions[11] + m14;
+          floatOffset += 12;
+        } else if (isDiag) {
+          for (let v = 0, p = 0; v < vCount; v += 1, p += 3) {
+            vertices[floatOffset] = m0 * positions[p] + m12;
+            vertices[floatOffset + 1] = m5 * positions[p + 1] + m13;
+            vertices[floatOffset + 2] = m10 * positions[p + 2] + m14;
+            floatOffset += 3;
+          }
+        } else {
+          for (let v = 0, p = 0; v < vCount; v += 1, p += 3) {
+            const x = positions[p];
+            const y = positions[p + 1];
+            const z = positions[p + 2];
+            vertices[floatOffset] = m0 * x + m4 * y + m8 * z + m12;
+            vertices[floatOffset + 1] = m1 * x + m5 * y + m9 * z + m13;
+            vertices[floatOffset + 2] = m2 * x + m6 * y + m10 * z + m14;
+            floatOffset += 3;
+          }
+        }
+
+        if (srcIdx === undefined) {
+          for (let k = 0; k < iCount; k += 1) {
+            indices[indexOffset + k] = totalVerts + k;
+          }
+          indexOffset += iCount;
+        } else if (iCount === 6) {
+          indices[indexOffset] = totalVerts + srcIdx[0];
+          indices[indexOffset + 1] = totalVerts + srcIdx[1];
+          indices[indexOffset + 2] = totalVerts + srcIdx[2];
+          indices[indexOffset + 3] = totalVerts + srcIdx[3];
+          indices[indexOffset + 4] = totalVerts + srcIdx[4];
+          indices[indexOffset + 5] = totalVerts + srcIdx[5];
+          indexOffset += 6;
+        } else {
+          for (let k = 0; k < iCount; k += 1) {
+            indices[indexOffset + k] = totalVerts + srcIdx[k];
+          }
+          indexOffset += iCount;
+        }
+
+        totalVerts += vCount;
+        count += 1;
+      }
+
+      const batch = this.#batch;
+      batch.kind = kind;
+      batch.material = material;
+      batch.texture = texture;
+      batch.color =
+        kind === "sprite" ? first.material.tint : first.material.color;
+      batch.opacity = material.opacity ?? 1;
+      batch.mode = mode;
+      batch.clip = clip;
+      batch.scissor = scissor;
+      batch.items = count;
+      batch.vertexCount = totalVerts;
+      batch.indexCount = indexOffset;
+      batch.floatsPerVertex = floatsPerVertex;
+      batch.hasUvs = hasUvs;
+      batch.hasColors = false;
+      batch.vertices = vertices;
+      batch.indices = indices;
+      batch.contentVersion = hasVersions ? hash >>> 0 || 1 : 0;
+      batch.atlased = false;
+      return batch;
+    }
+
     let count = 1;
-    for (let i = from + 1; i < items.length; i += 1) {
+    for (let i = from + 1; i < itemLen; i += 1) {
       const item = items[i];
       if (
         item.material !== material ||
@@ -966,7 +1348,7 @@ export class RenderBatcher {
         geometry.mode !== mode ||
         gVerts === 0 ||
         gDraws === 0 ||
-        vertexCount + gVerts > this.maxVertices
+        vertexCount + gVerts > maxVertices
       ) {
         break;
       }
@@ -998,15 +1380,6 @@ export class RenderBatcher {
       return null;
     }
 
-    // §57's feature switches decide the layout, and they are material state —
-    // so one look at the shared material answers for the whole run. A sprite
-    // always samples (§55) and never carries per-vertex colour; an unlit
-    // material carries whichever of the two R-19 streams it declares.
-    // Read defensively, as `render-list.ts` reads §57's flags and for the same
-    // reason: a **structurally typed** material double predating §57's `map` or
-    // §53's `vertexColors` reports `undefined`, which must mean "samples
-    // nothing" and "carries no colour stream" rather than widening the layout
-    // with a stream no geometry will fill.
     const texture =
       atlasEntries !== null
         ? atlasEntries[0].page
@@ -1014,8 +1387,6 @@ export class RenderBatcher {
           ? first.material.texture
           : (first.material.map ?? null);
     const hasUvs = first.kind === "sprite" || texture !== null;
-    const hasColors =
-      first.kind === "unlit" && first.material.vertexColors === true;
     const floatsPerVertex =
       POSITION_FLOATS +
       (hasUvs ? UV_FLOATS : 0) +
@@ -1048,7 +1419,7 @@ export class RenderBatcher {
             hash = Math.imul(hash ^ entry.width, FNV_PRIME);
             hash = Math.imul(hash ^ entry.height, FNV_PRIME);
           }
-          hash = mixMatrix16(hash, item.worldMatrix.elements);
+          hash = mixMatrixFast(hash, item.worldMatrix.elements);
         }
       }
       floatOffset = this.#writeVertices(

@@ -431,3 +431,16 @@ describe("queries never perturb the simulation", () => {
     expect(new Set(checksumStream(false)).size).toBeGreaterThan(10);
   });
 });
+
+it("returns no first hit when the ray misses every fixture", () => {
+  const a = make();
+  add(a, 3, 2, BOX);
+  expect(
+    a.raycast({
+      origin: new Vector2(),
+      direction: new Vector2(1, 0),
+      mode: "first",
+    }),
+  ).toEqual([]);
+  a.dispose();
+});

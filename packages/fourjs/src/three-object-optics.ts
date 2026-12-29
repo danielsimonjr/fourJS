@@ -22,7 +22,7 @@ import {
 type RecordData = Readonly<Record<string, unknown>>;
 // Object3D.toJSON fields shared with ordinary scene containers. Unknown payload
 // fields may require rendering, resource resolution or application behavior.
-const containerFields = new Set([
+const containerFields = /* @__PURE__ */ new Set([
   "uuid",
   "type",
   "name",
@@ -45,10 +45,10 @@ const containerFields = new Set([
   "frustumCulled",
   "renderOrder",
 ]);
-const origin = new Vector3(),
-  eye = new Vector3(),
-  targetPosition = new Vector3(),
-  view = new Matrix4();
+const origin = /* @__PURE__ */ new Vector3(),
+  eye = /* @__PURE__ */ new Vector3(),
+  targetPosition = /* @__PURE__ */ new Vector3(),
+  view = /* @__PURE__ */ new Matrix4();
 function value(data: RecordData, key: string, fallback: number): number {
   const v = data[key] ?? fallback;
   if (typeof v !== "number" || !Number.isFinite(v))

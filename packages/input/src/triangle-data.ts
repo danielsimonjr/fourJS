@@ -111,6 +111,143 @@ const vertexA = new Vector3(),
   vertexC = new Vector3(),
   weights = new Vector3();
 
+/** Precomputed watertight ray parameters (Woop, Benthin & Wald, 2013) shared across a mesh. */
+export interface PreparedRay {
+  valid: boolean;
+  kx: number;
+  ky: number;
+  kz: number;
+  ox: number;
+  oy: number;
+  oz: number;
+  sx: number;
+  sy: number;
+  along: number;
+}
+
+/** Allocates a reusable {@link PreparedRay} record. */
+export function createPreparedRay(): PreparedRay {
+  return {
+    valid: false,
+    kx: 0,
+    ky: 1,
+    kz: 2,
+    ox: 0,
+    oy: 0,
+    oz: 0,
+    sx: 0,
+    sy: 0,
+    along: 0,
+  };
+}
+
+/** Precomputes dominant-axis shear parameters once per ray for exact triangle tests. */
+export function prepareRay(
+  origin: Vector3,
+  direction: Vector3,
+  out: PreparedRay,
+): boolean {
+  const dx = Math.abs(direction.x);
+  const dy = Math.abs(direction.y);
+  const dz = Math.abs(direction.z);
+  const kz = dx >= dy && dx >= dz ? 0 : dy >= dz ? 1 : 2;
+  const along = kz === 0 ? direction.x : kz === 1 ? direction.y : direction.z;
+  if (along === 0 || !Number.isFinite(along)) {
+    out.valid = false;
+    return false;
+  }
+  const next = kz === 0 ? 1 : kz === 1 ? 2 : 0;
+  const last = kz === 0 ? 2 : kz === 1 ? 0 : 1;
+  const kx = along > 0 ? next : last;
+  const ky = along > 0 ? last : next;
+  out.kx = kx;
+  out.ky = ky;
+  out.kz = kz;
+  out.ox = kx === 0 ? origin.x : kx === 1 ? origin.y : origin.z;
+  out.oy = ky === 0 ? origin.x : ky === 1 ? origin.y : origin.z;
+  out.oz = kz === 0 ? origin.x : kz === 1 ? origin.y : origin.z;
+  const dkx = kx === 0 ? direction.x : kx === 1 ? direction.y : direction.z;
+  const dky = ky === 0 ? direction.x : ky === 1 ? direction.y : direction.z;
+  out.sx = dkx / along;
+  out.sy = dky / along;
+  out.along = along;
+  out.valid = true;
+  return true;
+}
+
+/** Encodes {@link TrianglePickSide} as a small integer for tight inner loops. */
+export function encodeTriangleSide(side: TrianglePickSide): 0 | 1 | 2 {
+  return side === "front" ? 1 : side === "back" ? 2 : 0;
+}
+
+/**
+ * Watertight ray/triangle intersection using precomputed ray shear parameters.
+ * Bit-identical to `rayTriangleParameter` without `Vector3.fromArray` or
+ * dynamic axis property lookups.
+ */
+export function intersectTrianglePrepared(
+  ray: PreparedRay,
+  positions: Float32Array,
+  indices: Uint16Array | Uint32Array | undefined,
+  corner: number,
+  surface: TrianglePickSurface | undefined,
+  nearest: number,
+  sideCode: 0 | 1 | 2,
+): number {
+  const a = 3 * (indices === undefined ? corner : indices[corner]);
+  const b = 3 * (indices === undefined ? corner + 1 : indices[corner + 1]);
+  const c = 3 * (indices === undefined ? corner + 2 : indices[corner + 2]);
+  const kx = ray.kx;
+  const ky = ray.ky;
+  const kz = ray.kz;
+  const ox = ray.ox;
+  const oy = ray.oy;
+  const oz = ray.oz;
+  const sx = ray.sx;
+  const sy = ray.sy;
+  const az = positions[a + kz] - oz;
+  const bz = positions[b + kz] - oz;
+  const cz = positions[c + kz] - oz;
+  const ax = positions[a + kx] - ox - sx * az;
+  const ay = positions[a + ky] - oy - sy * az;
+  const bx = positions[b + kx] - ox - sx * bz;
+  const by = positions[b + ky] - oy - sy * bz;
+  const cx = positions[c + kx] - ox - sx * cz;
+  const cy = positions[c + ky] - oy - sy * cz;
+  const u = cx * by - cy * bx;
+  const v = ax * cy - ay * cx;
+  const w = bx * ay - by * ax;
+  if (
+    (u < 0 || v < 0 || w < 0) &&
+    (sideCode === 1 || u > 0 || v > 0 || w > 0)
+  ) {
+    return -1;
+  }
+  const det = u + v + w;
+  if (!Number.isFinite(det) || det === 0 || (sideCode === 2 && det > 0)) {
+    return -1;
+  }
+  const along = ray.along;
+  const t =
+    az === bz && bz === cz
+      ? az / along
+      : (u * az + v * bz + w * cz) / along / det;
+  if (!(t >= 0)) return -1;
+  if (surface !== undefined) {
+    surface.record(
+      t,
+      nearest,
+      Math.floor(corner / 3),
+      a,
+      b,
+      c,
+      v / det,
+      w / det,
+    );
+  }
+  return t;
+}
+
 /** Returns the forward ray parameter for one triangle, or -1 when it misses. */
 export function triangleParameter(
   triangles: PickableTriangles,

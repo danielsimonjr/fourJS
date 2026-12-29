@@ -56,8 +56,8 @@ interface LeakRecord {
   disposed: boolean;
 }
 
-const live = new WeakMap<object, LeakRecord>();
-const byId = new Map<number, LeakRecord>();
+const live = /* @__PURE__ */ new WeakMap<object, LeakRecord>();
+const byId = /* @__PURE__ */ new Map<number, LeakRecord>();
 const pending: LeakRecord[] = [];
 
 let nextId = 1;

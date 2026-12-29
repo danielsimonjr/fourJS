@@ -206,6 +206,12 @@ export interface PropertyClaim {
    * writer claims the same slot, and by the holder's own `stop`.
    */
   held: boolean;
+
+  /**
+   * Package-internal invalidation hook invoked only when another writer
+   * revokes this claim. Absent on claims that need no fast-plan invalidation.
+   */
+  onRevoke?: () => void;
 }
 
 /** Forwards a composite channel's claim changes to the corresponding member properties. */
@@ -263,6 +269,7 @@ export function claimProperty(
         "Timeline, to silence this warning.",
     );
     previous.held = false;
+    previous.onRevoke?.();
   }
   slots.set(key, claim);
   claim.held = true;

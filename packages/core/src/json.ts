@@ -66,7 +66,33 @@ export type JsonValue =
  * reports `true`.)
  */
 export function cloneJsonValue(value: unknown, path = "value"): JsonValue {
-  return cloneJson(value, path, new Set<object>(), 1);
+  if (value === null) {
+    return null;
+  }
+  if (typeof value === "boolean" || typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new TypeError(
+        `${path} is ${String(value)}, which JSON cannot represent (it would round-trip as null).`,
+      );
+    }
+    return value === 0 ? 0 : value;
+  }
+  if (typeof value !== "object") {
+    throw new TypeError(
+      `${path} is a ${typeof value}, which JSON cannot represent.`,
+    );
+  }
+  try {
+    return cloneJsonObject(value, new Set<object>(), 1);
+  } catch (error) {
+    if (error instanceof JsonPathError) {
+      throw error.materialize(path);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -79,9 +105,72 @@ export function cloneJsonValue(value: unknown, path = "value"): JsonValue {
  */
 const MAXIMUM_CLONE_DEPTH = 1024;
 
+type JsonPathErrorKind =
+  | "depth"
+  | "nonfinite"
+  | "type"
+  | "circular"
+  | "nonplain"
+  | "proto"
+  | "undefined";
+
+/** Deferred path builder: avoids allocating error path strings on valid JSON. */
+class JsonPathError extends Error {
+  readonly segments: (string | number)[] = [];
+  constructor(
+    readonly kind: JsonPathErrorKind,
+    readonly detail?: string,
+  ) {
+    super(kind);
+  }
+
+  materialize(rootPath: string): Error {
+    let fullPath = rootPath;
+    for (let i = this.segments.length - 1; i >= 0; i -= 1) {
+      const seg = this.segments[i];
+      fullPath += typeof seg === "number" ? `[${String(seg)}]` : `.${seg}`;
+    }
+    switch (this.kind) {
+      case "depth":
+        return new FourError(
+          "UNTRUSTED_INPUT_REJECTED",
+          `${fullPath} is nested deeper than ${String(MAXIMUM_CLONE_DEPTH)} levels (§96).`,
+          {
+            context: {
+              limitName: "maximumDepth",
+              limit: MAXIMUM_CLONE_DEPTH,
+              path: fullPath,
+            },
+          },
+        );
+      case "nonfinite":
+        return new TypeError(
+          `${fullPath} is ${this.detail ?? ""}, which JSON cannot represent (it would round-trip as null).`,
+        );
+      case "type":
+        return new TypeError(
+          `${fullPath} is a ${this.detail ?? ""}, which JSON cannot represent.`,
+        );
+      case "circular":
+        return new TypeError(`${fullPath} is a circular reference.`);
+      case "nonplain":
+        return new TypeError(
+          `${fullPath} is ${this.detail ?? ""}, not a plain object; JSON cannot represent it losslessly.`,
+        );
+      case "proto":
+        return new TypeError(
+          `${fullPath} has a "__proto__" key, which no fourJS document may carry (it would re-parent the object it was copied into).`,
+        );
+      case "undefined":
+        return new TypeError(
+          `${fullPath}.${this.detail ?? ""} is undefined; JSON would drop the key.`,
+        );
+    }
+  }
+}
+
 function cloneJson(
   value: unknown,
-  path: string,
   ancestors: Set<object>,
   depth: number,
 ): JsonValue {
@@ -89,78 +178,85 @@ function cloneJson(
     return null;
   }
   if (depth > MAXIMUM_CLONE_DEPTH) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      `${path} is nested deeper than ${String(MAXIMUM_CLONE_DEPTH)} levels (§96).`,
-      {
-        context: {
-          limitName: "maximumDepth",
-          limit: MAXIMUM_CLONE_DEPTH,
-          path,
-        },
-      },
-    );
+    throw new JsonPathError("depth");
   }
-  switch (typeof value) {
-    case "boolean":
-    case "string":
-      return value;
-    case "number":
-      if (!Number.isFinite(value)) {
-        throw new TypeError(
-          `${path} is ${String(value)}, which JSON cannot represent (it would round-trip as null).`,
-        );
-      }
-      return value === 0 ? 0 : value;
-    case "object":
-      break;
-    default:
-      throw new TypeError(
-        `${path} is a ${typeof value}, which JSON cannot represent.`,
-      );
+  if (typeof value === "boolean" || typeof value === "string") {
+    return value;
   }
-  // Narrowed to a non-null object by the switch above.
-  const object = value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new JsonPathError("nonfinite", String(value));
+    }
+    return value === 0 ? 0 : value;
+  }
+  if (typeof value !== "object") {
+    throw new JsonPathError("type", typeof value);
+  }
+  return cloneJsonObject(value, ancestors, depth);
+}
+
+function cloneJsonObject(
+  object: object,
+  ancestors: Set<object>,
+  depth: number,
+): JsonValue {
   if (ancestors.has(object)) {
-    throw new TypeError(`${path} is a circular reference.`);
+    throw new JsonPathError("circular");
   }
   ancestors.add(object);
-  try {
-    if (Array.isArray(object)) {
-      const source = object as readonly unknown[];
-      const copy: JsonValue[] = [];
-      for (let i = 0; i < source.length; i += 1) {
-        copy.push(
-          cloneJson(source[i], `${path}[${String(i)}]`, ancestors, depth + 1),
-        );
+  if (Array.isArray(object)) {
+    const source = object as readonly unknown[];
+    const length = source.length;
+    const copy = new Array<JsonValue>(length);
+    const nextDepth = depth + 1;
+    let index = 0;
+    try {
+      for (; index < length; index += 1) {
+        copy[index] = cloneJson(source[index], ancestors, nextDepth);
       }
       return Object.freeze(copy);
+    } catch (error) {
+      if (error instanceof JsonPathError) {
+        error.segments.push(index);
+      }
+      throw error;
+    } finally {
+      ancestors.delete(object);
     }
-    const prototype = Object.getPrototypeOf(object) as object | null;
-    if (prototype !== Object.prototype && prototype !== null) {
-      throw new TypeError(
-        `${path} is ${Object.prototype.toString.call(object)}, not a plain object; JSON cannot represent it losslessly.`,
-      );
-    }
-    const source = object as Record<string, unknown>;
-    const copy: Record<string, JsonValue> = {};
-    // Own enumerable string keys in insertion order (plan §1) — the same set
-    // and order `JSON.stringify` would emit.
-    for (const key of Object.keys(source)) {
+  }
+  const prototype = Object.getPrototypeOf(object) as object | null;
+  if (prototype !== Object.prototype && prototype !== null) {
+    ancestors.delete(object);
+    throw new JsonPathError("nonplain", Object.prototype.toString.call(object));
+  }
+  const source = object as Record<string, unknown>;
+  const copy: Record<string, JsonValue> = {};
+  const nextDepth = depth + 1;
+  let currentKey = "";
+  let inChild = false;
+  try {
+    for (const key in source) {
+      if (!Object.hasOwn(source, key)) {
+        continue;
+      }
       if (key === "__proto__") {
-        throw new TypeError(
-          `${path} has a "__proto__" key, which no fourJS document may carry (it would re-parent the object it was copied into).`,
-        );
+        throw new JsonPathError("proto");
       }
       const entry = source[key];
       if (entry === undefined) {
-        throw new TypeError(
-          `${path}.${key} is undefined; JSON would drop the key.`,
-        );
+        throw new JsonPathError("undefined", key);
       }
-      copy[key] = cloneJson(entry, `${path}.${key}`, ancestors, depth + 1);
+      currentKey = key;
+      inChild = true;
+      copy[key] = cloneJson(entry, ancestors, nextDepth);
+      inChild = false;
     }
     return Object.freeze(copy);
+  } catch (error) {
+    if (inChild && error instanceof JsonPathError) {
+      error.segments.push(currentKey);
+    }
+    throw error;
   } finally {
     ancestors.delete(object);
   }

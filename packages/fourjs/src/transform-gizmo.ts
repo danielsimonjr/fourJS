@@ -16,7 +16,7 @@ import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group, resolveWorldTransform } from "@fourjs/scene";
 
-const up = new Vector3(0, 1, 0);
+const up = /* @__PURE__ */ new Vector3(0, 1, 0);
 const directions = { X: new Vector3(1, 0, 0), Y: up, Z: new Vector3(0, 0, 1) };
 const colors: Record<TransformAxis, readonly [number, number, number, number]> =
   {

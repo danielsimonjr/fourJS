@@ -2,6 +2,18 @@
   "note": "Entries here are legitimately-independent own-definitions that detectDuplicateSymbols would otherwise flag as TRUE_DUPLICATE. Matched by (name, file) — `names` supports a trailing '*' wildcard or exact literal '*' for match-all; `filesGlob` supports a trailing '/**' prefix match or an exact repo-relative file path. A duplicate name is only fully explained away (tag ALLOWLISTED) when ALL of its non-alias-delegation, non-dispatch-variant definers match an entry here.",
   "entries": [
     {
+      "names": ["WASM_BASE64", "WASM_GZIP_BYTES", "WASM_RAW_BYTES"],
+      "filesGlob": [
+        "packages/wasm-kernels/src/geometry-normals-binary.ts",
+        "packages/wasm-kernels/src/geometry-skinning-binary.ts",
+        "packages/wasm-kernels/src/geometry-transform-binary.ts",
+        "packages/wasm-kernels/src/particles-binary.ts",
+        "packages/wasm-kernels/src/physics-soft-binary.ts",
+        "packages/wasm-kernels/src/render-binary.ts"
+      ],
+      "reason": "Each generated module embeds a different binary and its own byte counts. The common field names let each domain load independently."
+    },
+    {
       "names": ["clamp"],
       "filesGlob": [
         "packages/fourjs/src/compat/tsl.ts",

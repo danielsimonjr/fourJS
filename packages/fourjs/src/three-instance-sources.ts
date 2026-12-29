@@ -3,14 +3,14 @@ import type { PickPrimitiveKind } from "@fourjs/input";
 import type { Node } from "@fourjs/scene";
 
 /** Imported instanced meshes expand into native draws; these weak mappings retain authored hit IDs. */
-export const threeInstanceSources = new WeakMap<
+export const threeInstanceSources = /* @__PURE__ */ new WeakMap<
   Node,
   { host: Node; index: number }
 >();
-export const threeInstanceHosts = new WeakSet<Node>();
+export const threeInstanceHosts = /* @__PURE__ */ new WeakSet<Node>();
 
 /** Original topology and draw interval before strips, loops or dashed lines are expanded for GPU rendering. */
-export const threePrimitiveSources = new WeakMap<
+export const threePrimitiveSources = /* @__PURE__ */ new WeakMap<
   BufferGeometry,
   {
     geometry: BufferGeometry;
@@ -42,7 +42,7 @@ export function threeAuthoredGeometry(
  * the dashes into geometry, so a re-export needs them back to write the record
  * r187 would have written itself.
  */
-export const threeLineDashPatterns = new WeakMap<
+export const threeLineDashPatterns = /* @__PURE__ */ new WeakMap<
   object,
   readonly [number, number, number]
 >();

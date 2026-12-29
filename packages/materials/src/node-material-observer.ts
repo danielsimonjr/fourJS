@@ -31,85 +31,86 @@ type ObservableMaterial = object;
  * The material members r187's observer diffs, in r187's own order — its
  * `refreshUniforms` array, transcribed. A change to any of them is reported.
  */
-export const NODE_MATERIAL_REFRESH_UNIFORMS: readonly string[] = Object.freeze([
-  "alphaMap",
-  "alphaTest",
-  "anisotropy",
-  "anisotropyMap",
-  "anisotropyRotation",
-  "aoMap",
-  "aoMapIntensity",
-  "attenuationColor",
-  "attenuationDistance",
-  "bumpMap",
-  "bumpScale",
-  "clearcoat",
-  "clearcoatMap",
-  "clearcoatNormalMap",
-  "clearcoatNormalScale",
-  "clearcoatRoughness",
-  "clearcoatRoughnessMap",
-  "color",
-  "dashOffset",
-  "dashSize",
-  "diffuseRoughness",
-  "diffuseRoughnessMap",
-  "dispersion",
-  "displacementBias",
-  "displacementMap",
-  "displacementScale",
-  "emissive",
-  "emissiveIntensity",
-  "emissiveMap",
-  "envMap",
-  "envMapIntensity",
-  "envMapRotation",
-  "gapSize",
-  "gradientMap",
-  "ior",
-  "iridescence",
-  "iridescenceIOR",
-  "iridescenceMap",
-  "iridescenceThicknessMap",
-  "iridescenceThicknessMaximum",
-  "iridescenceThicknessMinimum",
-  "lightMap",
-  "lightMapIntensity",
-  "linewidth",
-  "map",
-  "matcap",
-  "metalness",
-  "metalnessMap",
-  "normalMap",
-  "normalScale",
-  "opacity",
-  "reflectivity",
-  "refractionRatio",
-  "retroreflectivity",
-  "rotation",
-  "roughness",
-  "roughnessMap",
-  "scale",
-  "sheen",
-  "sheenColor",
-  "sheenColorMap",
-  "sheenRoughness",
-  "sheenRoughnessMap",
-  "shininess",
-  "size",
-  "specular",
-  "specularColor",
-  "specularColorMap",
-  "specularIntensity",
-  "specularIntensityMap",
-  "specularMap",
-  "steps",
-  "thickness",
-  "thicknessMap",
-  "transmission",
-  "transmissionMap",
-  "wireframe",
-]);
+export const NODE_MATERIAL_REFRESH_UNIFORMS: readonly string[] =
+  /* @__PURE__ */ Object.freeze([
+    "alphaMap",
+    "alphaTest",
+    "anisotropy",
+    "anisotropyMap",
+    "anisotropyRotation",
+    "aoMap",
+    "aoMapIntensity",
+    "attenuationColor",
+    "attenuationDistance",
+    "bumpMap",
+    "bumpScale",
+    "clearcoat",
+    "clearcoatMap",
+    "clearcoatNormalMap",
+    "clearcoatNormalScale",
+    "clearcoatRoughness",
+    "clearcoatRoughnessMap",
+    "color",
+    "dashOffset",
+    "dashSize",
+    "diffuseRoughness",
+    "diffuseRoughnessMap",
+    "dispersion",
+    "displacementBias",
+    "displacementMap",
+    "displacementScale",
+    "emissive",
+    "emissiveIntensity",
+    "emissiveMap",
+    "envMap",
+    "envMapIntensity",
+    "envMapRotation",
+    "gapSize",
+    "gradientMap",
+    "ior",
+    "iridescence",
+    "iridescenceIOR",
+    "iridescenceMap",
+    "iridescenceThicknessMap",
+    "iridescenceThicknessMaximum",
+    "iridescenceThicknessMinimum",
+    "lightMap",
+    "lightMapIntensity",
+    "linewidth",
+    "map",
+    "matcap",
+    "metalness",
+    "metalnessMap",
+    "normalMap",
+    "normalScale",
+    "opacity",
+    "reflectivity",
+    "refractionRatio",
+    "retroreflectivity",
+    "rotation",
+    "roughness",
+    "roughnessMap",
+    "scale",
+    "sheen",
+    "sheenColor",
+    "sheenColorMap",
+    "sheenRoughness",
+    "sheenRoughnessMap",
+    "shininess",
+    "size",
+    "specular",
+    "specularColor",
+    "specularColorMap",
+    "specularIntensity",
+    "specularIntensityMap",
+    "specularMap",
+    "steps",
+    "thickness",
+    "thicknessMap",
+    "transmission",
+    "transmissionMap",
+    "wireframe",
+  ]);
 
 /** One observer pass: whether anything moved, and which members did. */
 export interface NodeMaterialObservation {
@@ -149,6 +150,8 @@ function readVec2(
   return fallback;
 }
 
+const ABSENT = /* @__PURE__ */ Symbol("absent");
+
 function snapshotTextureTransform(
   texture: Record<string, unknown>,
 ): TextureTransformSnapshot | null {
@@ -179,29 +182,6 @@ function isTextureObserverSnapshot(
     "cacheVersion" in value &&
     "transform" in value
   );
-}
-
-function sameTextureTransform(
-  a: TextureTransformSnapshot | null,
-  b: TextureTransformSnapshot | null,
-): boolean {
-  if (a === b) return true;
-  if (a === null || b === null) return false;
-  const samePair = (left: readonly number[], right: readonly number[]) =>
-    left.length === right.length &&
-    left.every((component, index) => component === right[index]);
-  // The current mode selects which state drives the UVs. Structural
-  // texture records without a mode still track both representations.
-  if (b.matrixAutoUpdate !== false) {
-    if (!samePair(a.offset, b.offset)) return false;
-    if (!samePair(a.repeat, b.repeat)) return false;
-    if (!samePair(a.center, b.center)) return false;
-    if (a.rotation !== b.rotation) return false;
-    if (b.matrixAutoUpdate) return true;
-  }
-  if (a.matrix === undefined && b.matrix === undefined) return true;
-  if (a.matrix === undefined || b.matrix === undefined) return false;
-  return samePair(a.matrix, b.matrix);
 }
 
 /**
@@ -246,22 +226,122 @@ function snapshotValue(value: unknown): unknown {
   return value;
 }
 
-/** Whether two snapshots of one member are the same value. */
-function sameSnapshot(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (isTextureObserverSnapshot(a) && isTextureObserverSnapshot(b)) {
+function matchesTextureTransform(
+  prior: TextureTransformSnapshot | null,
+  texture: Record<string, unknown>,
+): boolean {
+  const offset = texture["offset"];
+  if (!offset || typeof offset !== "object") return prior === null;
+  if (prior === null) return false;
+  const matAuto = texture["matrixAutoUpdate"];
+  const matrixAutoUpdate = typeof matAuto === "boolean" ? matAuto : undefined;
+  if (matrixAutoUpdate !== false) {
+    const offRec = offset as { x?: number; y?: number };
+    const ox = typeof offRec.x === "number" ? offRec.x : 0;
+    const oy =
+      typeof offRec.x === "number"
+        ? typeof offRec.y === "number"
+          ? offRec.y
+          : 0
+        : 0;
+    if (prior.offset[0] !== ox || prior.offset[1] !== oy) return false;
+    const rep = texture["repeat"] as { x?: number; y?: number } | undefined;
+    const rx = rep && typeof rep.x === "number" ? rep.x : 1;
+    const ry =
+      rep && typeof rep.x === "number"
+        ? typeof rep.y === "number"
+          ? rep.y
+          : 0
+        : 1;
+    if (prior.repeat[0] !== rx || prior.repeat[1] !== ry) return false;
+    const cen = texture["center"] as { x?: number; y?: number } | undefined;
+    const cx = cen && typeof cen.x === "number" ? cen.x : 0;
+    const cy =
+      cen && typeof cen.x === "number"
+        ? typeof cen.y === "number"
+          ? cen.y
+          : 0
+        : 0;
+    if (prior.center[0] !== cx || prior.center[1] !== cy) return false;
+    const rot =
+      typeof texture["rotation"] === "number" ? texture["rotation"] : 0;
+    if (prior.rotation !== rot) return false;
+    if (matrixAutoUpdate) return true;
+  }
+  const matrix = texture["matrix"] as
+    { elements?: readonly number[] } | undefined;
+  const els = matrix?.elements;
+  if (prior.matrix === undefined && els === undefined) return true;
+  if (prior.matrix === undefined || els === undefined) return false;
+  if (prior.matrix.length !== els.length) return false;
+  for (let i = 0; i < els.length; i += 1) {
+    if (prior.matrix[i] !== els[i]) return false;
+  }
+  return true;
+}
+
+/** Zero-allocation check comparing a live property value directly against its prior snapshot. */
+function matchesSnapshot(prior: unknown, raw: unknown): boolean {
+  if (raw === null || raw === undefined) return prior === null;
+  if (typeof raw !== "object") return prior === raw;
+  if (Array.isArray(raw)) {
+    if (!Array.isArray(prior) || prior.length !== raw.length) return false;
+    for (let i = 0; i < raw.length; i += 1) {
+      if (prior[i] !== raw[i]) return false;
+    }
+    return true;
+  }
+  if (ArrayBuffer.isView(raw) && "length" in raw) {
+    const view = raw as unknown as ArrayLike<number>;
+    if (!Array.isArray(prior) || prior.length !== view.length) return false;
+    for (let i = 0; i < view.length; i += 1) {
+      if (prior[i] !== Number(view[i])) return false;
+    }
+    return true;
+  }
+  const record = raw as Record<string, unknown>;
+  if (
+    record["isTexture"] === true ||
+    (typeof record["id"] === "string" &&
+      typeof record["version"] === "number" &&
+      "width" in record &&
+      "height" in record &&
+      "data" in record)
+  ) {
+    if (!isTextureObserverSnapshot(prior)) return false;
+    const cacheVersion =
+      typeof record["cacheVersion"] === "number" ? record["cacheVersion"] : 0;
     return (
-      a.id === b.id &&
-      a.version === b.version &&
-      a.cacheVersion === b.cacheVersion &&
-      sameTextureTransform(a.transform, b.transform)
+      prior.id === record["id"] &&
+      prior.version === record["version"] &&
+      prior.cacheVersion === cacheVersion &&
+      matchesTextureTransform(prior.transform, record)
     );
   }
-  if (Array.isArray(a) && Array.isArray(b))
+  if (
+    typeof record["r"] === "number" &&
+    typeof record["g"] === "number" &&
+    typeof record["b"] === "number"
+  ) {
     return (
-      a.length === b.length && a.every((component, i) => component === b[i])
+      Array.isArray(prior) &&
+      prior.length === 3 &&
+      prior[0] === record["r"] &&
+      prior[1] === record["g"] &&
+      prior[2] === record["b"]
     );
-  return false;
+  }
+  if (typeof record["x"] === "number") {
+    return (
+      Array.isArray(prior) &&
+      prior.length === 4 &&
+      prior[0] === record["x"] &&
+      prior[1] === (record["y"] ?? 0) &&
+      prior[2] === (record["z"] ?? 0) &&
+      prior[3] === (record["w"] ?? 0)
+    );
+  }
+  return prior === raw;
 }
 
 /**
@@ -294,7 +374,8 @@ export class NodeMaterialObserver {
   readonly hasAnimation: boolean;
 
   readonly #tracked: readonly string[];
-  readonly #snapshots = new WeakMap<object, Map<string, unknown>>();
+  readonly #colorIndex: number;
+  readonly #snapshots = new WeakMap<object, unknown[]>();
 
   /**
    * @param options.tracked Member names to observe; defaults to
@@ -310,6 +391,7 @@ export class NodeMaterialObserver {
     } = {},
   ) {
     this.#tracked = options.tracked ?? NODE_MATERIAL_REFRESH_UNIFORMS;
+    this.#colorIndex = this.#tracked.indexOf("color");
     this.hasNode = options.hasNode ?? false;
     this.hasAnimation = options.isSkinnedMesh ?? false;
   }
@@ -326,27 +408,35 @@ export class NodeMaterialObserver {
     // Read structurally: r187's list names members some materials do not have,
     // and an observer must not need the family's private fields to see them.
     if (renderId !== undefined) this.renderId = renderId;
+    const tracked = this.#tracked;
+    const len = tracked.length;
     let previous = this.#snapshots.get(material);
     const seed = previous === undefined;
     if (previous === undefined) {
-      previous = new Map();
+      previous = new Array<unknown>(len).fill(ABSENT);
       this.#snapshots.set(material, previous);
     }
     const record = material as Record<string, unknown>;
     const changed: string[] = [];
-    for (const name of this.#tracked) {
+    const colorIndex = this.#colorIndex;
+    const useBaseColor =
+      colorIndex >= 0 && record["color"] === undefined && !("color" in record);
+    for (let i = 0; i < len; i += 1) {
+      const name = tracked[i];
       // StandardMaterial exposes its albedo as baseColor. Report it under
       // r187's "color" name to preserve the ordered refresh list.
-      const key = name === "color" && !("color" in record) ? "baseColor" : name;
-      if (!(key in record) && !previous.has(name)) continue;
-      const value = snapshotValue(record[key]);
-      const prior = previous.get(name);
-      if (seed) {
-        previous.set(name, value);
+      const key = i === colorIndex && useBaseColor ? "baseColor" : name;
+      const raw = record[key];
+      const prior = previous[i];
+      if (raw === undefined && prior === ABSENT && !(key in record)) {
         continue;
       }
-      if (!previous.has(name) || !sameSnapshot(prior, value)) {
-        previous.set(name, value);
+      if (seed) {
+        previous[i] = snapshotValue(raw);
+        continue;
+      }
+      if (prior === ABSENT || !matchesSnapshot(prior, raw)) {
+        previous[i] = snapshotValue(raw);
         changed.push(name);
       }
     }

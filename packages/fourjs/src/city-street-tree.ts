@@ -30,7 +30,7 @@ const defaults = { trunkHeight: 2.6, trunkRadius: 0.18 };
 const TRUNK = 0,
   LEAF = 1,
   GRATE = 2;
-const crownCenter = new Vector3(0, 3.9, 0.1);
+const crownCenter = /* @__PURE__ */ new Vector3(0, 3.9, 0.1);
 function leafClump(radius: number, x: number, y: number, z: number): CityPart {
   const original = cityPrimitive.ico(radius, 1).scale(1, 0.82, 1);
   const canopy = new CityPart(mergeVertices(original.geometry));

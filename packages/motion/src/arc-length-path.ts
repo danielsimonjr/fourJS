@@ -107,48 +107,46 @@ export class ArcLengthPath {
 
   /** Returns a position at a fraction of total length, clamped to the endpoints. */
   getPointAt(fraction: number, out?: Vector3): Vector3 {
-    return this.sampleDistance(
-      this.length * Math.max(0, Math.min(1, fraction)),
-      out,
-    );
+    const clamped = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+    return this.sampleDistance(this.length * clamped, out);
   }
 
   /** Returns the unit tangent at a fraction of total length, or zero at a stationary point. */
   getTangentAt(fraction: number, out?: Vector3): Vector3 {
-    const distance = this.length * Math.max(0, Math.min(1, fraction));
-    const v = this.#sample(distance, "sampleVelocity", this.#velocity);
+    const clamped = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+    const distance = this.length * clamped;
+    const position = this.#locate(distance);
+    const index = position <= 0 ? 0 : Math.ceil(position) - 1;
+    const section = this.#sections[index];
+    const v = section.sampleVelocity(
+      (position - index) * section.duration,
+      this.#velocity,
+    );
     const length = Math.hypot(v.x, v.y, v.z) || 1;
     return (out ?? new Vector3()).set(v.x / length, v.y / length, v.z / length);
   }
 
   /** Returns a position at an absolute distance in world units; clamps outside the path. */
   sampleDistance(distance: number, out?: Vector3): Vector3 {
-    return this.#sample(distance, "samplePosition", out);
-  }
-
-  /** Evaluates a trajectory at the time determined by the distance table. */
-  #sample(
-    distance: number,
-    method: "samplePosition" | "sampleVelocity",
-    out?: Vector3,
-  ): Vector3 {
     const position = this.#locate(distance);
-    const index = Math.max(0, Math.ceil(position) - 1);
+    const index = position <= 0 ? 0 : Math.ceil(position) - 1;
     const section = this.#sections[index];
-    return section[method]((position - index) * section.duration, out);
+    return section.samplePosition((position - index) * section.duration, out);
   }
 
   /** Finds the section and local time fraction, encoded as index + fraction. */
   #locate(distance: number): number {
     if (Number.isNaN(distance))
       throw new RangeError("ArcLengthPath distance must not be NaN.");
-    if (distance <= 0 || this.length === 0) return 0;
-    if (distance >= this.length) return this.#sections.length;
     const lengths = this.#lengths;
+    const last = lengths.length - 1;
+    const totalLength = lengths[last];
+    if (distance <= 0 || totalLength === 0) return 0;
+    if (distance >= totalLength) return this.#sections.length;
     let low = 1;
-    let high = lengths.length - 1;
+    let high = last;
     while (low < high) {
-      const mid = Math.floor((low + high) / 2);
+      const mid = (low + high) >>> 1;
       if (lengths[mid] < distance) low = mid + 1;
       else high = mid;
     }

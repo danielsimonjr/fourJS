@@ -182,7 +182,15 @@
 import { FourError } from "@fourjs/core";
 import { Vector3, Vector4 } from "@fourjs/math";
 
-import { ParticlePool } from "./pool.js";
+import {
+  FIELD_DRAG,
+  FIELD_UNIFORM,
+  FIELD_VORTEX,
+  evalBuiltinFieldInto,
+  getBuiltinFieldDesc,
+  type BuiltinFieldDesc,
+} from "./fields.js";
+import { ParticlePool, copyPoolSlot, getPoolInternals } from "./pool.js";
 import { SeededRandom } from "./random.js";
 import {
   ParticleTrailStore,
@@ -399,6 +407,19 @@ export interface ParticleEmitterOptions {
 }
 
 /**
+ * Package-internal ramp flags for `ParticleRenderable` (not re-exported from
+ * package root). Keeps {@link ParticleEmitter}'s public surface unchanged.
+ */
+export interface EmitterRampInternals {
+  readonly hasSizeStops: boolean;
+  readonly hasColorStops: boolean;
+}
+
+let extractEmitterRampInternals!: (
+  emitter: ParticleEmitter,
+) => EmitterRampInternals;
+
+/**
  * A seeded, fixed-capacity CPU particle emitter. See the module documentation
  * for the step order, the closed forms, the draw-order contract, and the
  * determinism and allocation guarantees.
@@ -423,6 +444,16 @@ export class ParticleEmitter {
   readonly #endSize: number;
   readonly #startColor: ParticleColor;
   readonly #endColor: ParticleColor;
+  readonly #startR: number;
+  readonly #startG: number;
+  readonly #startB: number;
+  readonly #startA: number;
+  readonly #endR: number;
+  readonly #endG: number;
+  readonly #endB: number;
+  readonly #endA: number;
+  readonly #hasSizeStops: boolean;
+  readonly #hasColorStops: boolean;
 
   readonly #originX: number;
   readonly #originY: number;
@@ -443,8 +474,17 @@ export class ParticleEmitter {
   readonly #tanBY: number;
   readonly #tanBZ: number;
 
-  /** `cos(spreadAngle)`, precomputed for the cap mapping. */
-  readonly #cosSpread: number;
+  /** `1 - cos(spreadAngle)`, precomputed for the cap mapping. */
+  readonly #oneMinusCosSpread: number;
+
+  /** True when `spreadAngle === 0` and axis has no `-0` component (skips trig safely). */
+  readonly #zeroSpread: boolean;
+
+  /** True when `lifetime.min === lifetime.max`. */
+  readonly #constLifetime: boolean;
+
+  /** True when `initialSpeed.min === initialSpeed.max` without `-0`. */
+  readonly #constSpeed: boolean;
 
   readonly #gravityX: number;
   readonly #gravityY: number;
@@ -452,18 +492,27 @@ export class ParticleEmitter {
 
   readonly #fields: readonly ParticleForceField[];
 
+  /**
+   * Non-`undefined` when every configured field is a recognised built-in §27
+   * field (including 0 fields). Leading non-volumed uniform gravity fields are
+   * folded into `#fusedGravity*` in exact left-to-right order so the common
+   * stacks run in a single cache-friendly pass with zero accumulator buffer.
+   */
+  readonly #fusedFields: readonly BuiltinFieldDesc[] | undefined;
+  readonly #fusedGravityX: number;
+  readonly #fusedGravityY: number;
+  readonly #fusedGravityZ: number;
+
+  /** Package-internal pool fast-path hooks (cached once at construction). */
+  readonly #poolCustomValues: readonly Float32Array[];
+  readonly #setPoolAliveCount: (count: number) => void;
+  readonly #killPoolSlot: (index: number) => void;
+
   // --- R-34: §27 batched field sampling (begin) ---
   /**
    * Per-particle acceleration accumulator, in binary64, allocated **only** when
-   * at least one configured field offers `sampleAll` — otherwise `undefined`
-   * and the per-particle path below is unchanged, down to the branch it takes.
-   *
-   * `24 · maxParticles` bytes (2.4 MB at 100 000), which is the price of the
-   * batched path and is charged once at construction rather than per step. It
-   * is binary64 and not binary32 because the scalar path accumulates in
-   * JavaScript numbers; rounding each partial sum to float32 would make a
-   * batched run differ from a scalar one in the last bits, and §33 does not
-   * permit that (see `ParticleForceField.sampleAll`).
+   * the fused built-in path does not apply (custom fields present) and at least
+   * one configured field offers `sampleAll` — otherwise `undefined`.
    */
   readonly #fieldAccumulator: Float64Array | undefined;
   // --- R-34: §27 batched field sampling (end) ---
@@ -496,8 +545,6 @@ export class ParticleEmitter {
   readonly #samplePosition = new Vector3();
   readonly #sampleVelocity = new Vector3();
   readonly #sampleForce = new Vector3();
-  readonly #evaluateColorStart = new Vector4();
-  readonly #evaluateColorEnd = new Vector4();
   /** Ramp scratch for `evaluateColor` / `evaluateSize` stop paths (§7b). */
   readonly #colorRampScratch: {
     start: MutableParticleColor;
@@ -519,6 +566,15 @@ export class ParticleEmitter {
   #emittedCount = 0;
   #droppedCount = 0;
 
+  static {
+    extractEmitterRampInternals = (
+      emitter: ParticleEmitter,
+    ): EmitterRampInternals => ({
+      hasSizeStops: emitter.#hasSizeStops,
+      hasColorStops: emitter.#hasColorStops,
+    });
+  }
+
   /**
    * Validates and freezes the options into scalar fields, allocates the pool and
    * the scratch vectors, and seeds the stream. This is the only allocating
@@ -532,6 +588,10 @@ export class ParticleEmitter {
    */
   constructor(options: ParticleEmitterOptions) {
     this.pool = new ParticlePool(options.maxParticles);
+    const poolInternals = getPoolInternals(this.pool);
+    this.#poolCustomValues = poolInternals.customValues;
+    this.#setPoolAliveCount = poolInternals.setAliveCount;
+    this.#killPoolSlot = poolInternals.killUnchecked;
     this.random = new SeededRandom(options.seed ?? DEFAULT_PARTICLE_SEED);
 
     const simulation = options.simulation ?? "cpu";
@@ -655,13 +715,28 @@ export class ParticleEmitter {
       end: DEFAULT_PARTICLE_SIZE,
     };
     this.#sizeRamp = copySizeRamp(size);
+    this.#hasSizeStops =
+      this.#sizeRamp.stops !== undefined && this.#sizeRamp.stops.length > 0;
     this.#startSize = assertFinite(size.start, "size.start");
     this.#endSize = assertFinite(size.end, "size.end");
 
     const color = options.color;
     this.#colorRamp = copyColorRamp(color);
+    this.#hasColorStops =
+      this.#colorRamp.stops !== undefined && this.#colorRamp.stops.length > 0;
     this.#startColor = copyColor(color?.start, "color.start");
     this.#endColor = copyColor(color?.end, "color.end");
+    this.#startR = this.#startColor.r;
+    this.#startG = this.#startColor.g;
+    this.#startB = this.#startColor.b;
+    this.#startA = this.#startColor.a;
+    this.#endR = this.#endColor.r;
+    this.#endG = this.#endColor.g;
+    this.#endB = this.#endColor.b;
+    this.#endA = this.#endColor.a;
+    this.#constLifetime = this.#lifetimeMin === this.#lifetimeMax;
+    this.#constSpeed =
+      this.#speedMin === this.#speedMax && !Object.is(this.#speedMin, -0);
 
     const origin = options.position;
     this.#originX = assertFinite(origin?.x ?? 0, "position.x");
@@ -717,18 +792,62 @@ export class ParticleEmitter {
         `ParticleEmitter: spreadAngle must be a cone half-angle in [0, π] radians (§7a); received ${String(spreadAngle)}`,
       );
     }
-    this.#cosSpread = Math.cos(spreadAngle);
+    const cosSpread = Math.cos(spreadAngle);
+    this.#oneMinusCosSpread = 1 - cosSpread;
+    this.#zeroSpread =
+      cosSpread === 1 &&
+      !Object.is(axisX, -0) &&
+      !Object.is(axisY, -0) &&
+      !Object.is(axisZ, -0);
 
     this.#gravityX = assertFinite(options.gravity?.x ?? 0, "gravity.x");
     this.#gravityY = assertFinite(options.gravity?.y ?? 0, "gravity.y");
     this.#gravityZ = assertFinite(options.gravity?.z ?? 0, "gravity.z");
 
     this.#fields = options.fields === undefined ? [] : [...options.fields];
-    this.#fieldAccumulator = this.#fields.some(
-      (field) => field.sampleAll !== undefined,
-    )
-      ? new Float64Array(this.pool.capacity * 3)
-      : undefined;
+    const builtInDescs: BuiltinFieldDesc[] = [];
+    let allBuiltIn = true;
+    for (let i = 0; i < this.#fields.length; i += 1) {
+      const desc = getBuiltinFieldDesc(this.#fields[i]);
+      if (desc === undefined) {
+        allBuiltIn = false;
+        break;
+      }
+      builtInDescs.push(desc);
+    }
+    if (allBuiltIn) {
+      // Fold any contiguous leading prefix of non-volumed uniform fields into
+      // the starting gravity in exact left-to-right order (bit-identical §33).
+      let fgx = this.#gravityX;
+      let fgy = this.#gravityY;
+      let fgz = this.#gravityZ;
+      let start = 0;
+      while (
+        start < builtInDescs.length &&
+        builtInDescs[start].kind === FIELD_UNIFORM
+      ) {
+        const u = builtInDescs[start];
+        fgx += u.a;
+        fgy += u.b;
+        fgz += u.c;
+        start += 1;
+      }
+      this.#fusedGravityX = fgx;
+      this.#fusedGravityY = fgy;
+      this.#fusedGravityZ = fgz;
+      this.#fusedFields = start > 0 ? builtInDescs.slice(start) : builtInDescs;
+      this.#fieldAccumulator = undefined;
+    } else {
+      this.#fusedGravityX = this.#gravityX;
+      this.#fusedGravityY = this.#gravityY;
+      this.#fusedGravityZ = this.#gravityZ;
+      this.#fusedFields = undefined;
+      this.#fieldAccumulator = this.#fields.some(
+        (field) => field.sampleAll !== undefined,
+      )
+        ? new Float64Array(this.pool.capacity * 3)
+        : undefined;
+    }
 
     const planeY = options.collisionPlaneY;
     this.#hasPlane = planeY !== undefined;
@@ -862,8 +981,9 @@ export class ParticleEmitter {
   evaluateSize(index: number): number {
     const pool = this.pool;
     const t = pool.getNormalizedAge(index);
-    const start = pool.getStartSize(index);
-    const end = pool.getEndSize(index);
+    const sizeBase = index * 2;
+    const start = pool.sizes[sizeBase];
+    const end = pool.sizes[sizeBase + 1];
     const stops = this.#sizeRamp.stops;
     if (stops === undefined || stops.length === 0) {
       return start + (end - start) * t;
@@ -883,28 +1003,34 @@ export class ParticleEmitter {
   evaluateColor(index: number, out: Vector4): Vector4 {
     const pool = this.pool;
     const t = pool.getNormalizedAge(index);
-    pool.getStartColor(index, this.#evaluateColorStart);
-    pool.getEndColor(index, this.#evaluateColorEnd);
-    const s = this.#evaluateColorStart;
-    const e = this.#evaluateColorEnd;
+    const colors = pool.colors;
+    const base = index * 8;
+    const sr = colors[base];
+    const sg = colors[base + 1];
+    const sb = colors[base + 2];
+    const sa = colors[base + 3];
+    const er = colors[base + 4];
+    const eg = colors[base + 5];
+    const eb = colors[base + 6];
+    const ea = colors[base + 7];
     const stops = this.#colorRamp.stops;
     if (stops === undefined || stops.length === 0) {
       return out.set(
-        s.x + (e.x - s.x) * t,
-        s.y + (e.y - s.y) * t,
-        s.z + (e.z - s.z) * t,
-        s.w + (e.w - s.w) * t,
+        sr + (er - sr) * t,
+        sg + (eg - sg) * t,
+        sb + (eb - sb) * t,
+        sa + (ea - sa) * t,
       );
     }
     const scratch = this.#colorRampScratch;
-    scratch.start.r = s.x;
-    scratch.start.g = s.y;
-    scratch.start.b = s.z;
-    scratch.start.a = s.w;
-    scratch.end.r = e.x;
-    scratch.end.g = e.y;
-    scratch.end.b = e.z;
-    scratch.end.a = e.w;
+    scratch.start.r = sr;
+    scratch.start.g = sg;
+    scratch.start.b = sb;
+    scratch.start.a = sa;
+    scratch.end.r = er;
+    scratch.end.g = eg;
+    scratch.end.b = eb;
+    scratch.end.a = ea;
     scratch.stops = stops;
     const color = evaluateLifetimeRampColorInto(scratch, t, this.#colorOut);
     return out.set(color.r, color.g, color.b, color.a);
@@ -1060,42 +1186,174 @@ export class ParticleEmitter {
   /** Step phase 1 — integrate, collide, age, expire. See the module step order. */
   #simulate(deltaSeconds: number, time: number): void {
     const pool = this.pool;
+    const startAlive = pool.aliveCount;
+    if (startAlive === 0) {
+      return;
+    }
+
+    const fused = this.#fusedFields;
+    if (fused !== undefined) {
+      const positions = pool.positions;
+      const velocities = pool.velocities;
+      const ages = pool.ages;
+      const lifetimes = pool.lifetimes;
+      const sizes = pool.sizes;
+      const colors = pool.colors;
+      const customValues = this.#poolCustomValues;
+      const gx = this.#fusedGravityX;
+      const gy = this.#fusedGravityY;
+      const gz = this.#fusedGravityZ;
+      const fLen = fused.length;
+      const isSimple =
+        this.#collisions === "none" &&
+        !this.#hasPlane &&
+        this.#trail === undefined;
+
+      let alive: number;
+      if (isSimple) {
+        if (fLen === 0) {
+          alive = simulateZeroFieldSimple(
+            positions,
+            velocities,
+            ages,
+            lifetimes,
+            sizes,
+            colors,
+            customValues,
+            startAlive,
+            deltaSeconds,
+            gx,
+            gy,
+            gz,
+          );
+        } else if (fLen === 1 && fused[0].kind === FIELD_DRAG) {
+          alive = simulateDragSimple(
+            positions,
+            velocities,
+            ages,
+            lifetimes,
+            sizes,
+            colors,
+            customValues,
+            startAlive,
+            deltaSeconds,
+            gx,
+            gy,
+            gz,
+            -fused[0].a,
+          );
+        } else if (
+          fLen === 2 &&
+          fused[0].kind === FIELD_DRAG &&
+          fused[1].kind === FIELD_VORTEX
+        ) {
+          alive = simulateDragVortexSimple(
+            positions,
+            velocities,
+            ages,
+            lifetimes,
+            sizes,
+            colors,
+            customValues,
+            startAlive,
+            deltaSeconds,
+            gx,
+            gy,
+            gz,
+            -fused[0].a,
+            fused[1],
+          );
+        } else {
+          alive = simulateFusedGeneral(
+            positions,
+            velocities,
+            ages,
+            lifetimes,
+            sizes,
+            colors,
+            customValues,
+            startAlive,
+            deltaSeconds,
+            time,
+            gx,
+            gy,
+            gz,
+            fused,
+            false,
+            false,
+            0,
+            0,
+            undefined,
+            0,
+            this.#sampleForce,
+          );
+        }
+      } else {
+        alive = simulateFusedGeneral(
+          positions,
+          velocities,
+          ages,
+          lifetimes,
+          sizes,
+          colors,
+          customValues,
+          startAlive,
+          deltaSeconds,
+          time,
+          gx,
+          gy,
+          gz,
+          fused,
+          this.#collisions === "depth-buffer",
+          this.#hasPlane,
+          this.#planeY,
+          this.#restitution,
+          this.#trail,
+          this.#trailMinDistance,
+          this.#sampleForce,
+        );
+      }
+      if (alive !== startAlive) {
+        this.#setPoolAliveCount(alive);
+      }
+      return;
+    }
+
     const positions = pool.positions;
     const velocities = pool.velocities;
     const ages = pool.ages;
     const lifetimes = pool.lifetimes;
     const fields = this.#fields;
     const fieldCount = fields.length;
+    const gx = this.#gravityX;
+    const gy = this.#gravityY;
+    const gz = this.#gravityZ;
+    const hasDepthKill = this.#collisions === "depth-buffer";
+    const hasPlane = this.#hasPlane;
+    const planeY = this.#planeY;
+    const restitution = this.#restitution;
+    const trail = this.#trail;
+    const trailMinDistance = this.#trailMinDistance;
 
-    // --- R-34: §27 batched field sampling (begin) ---
-    // One pre-pass over the live range, engaged only when a field offered
-    // `sampleAll` at construction. It reads exactly the state the per-particle
-    // loop below would have read — nothing has been integrated yet, and a slot
-    // the loop later swap-removes into carries its own (still pre-step) values
-    // — and it sums in the same order, gravity first and then fields in
-    // declaration order, so the result is bit-identical to the scalar path.
+    // --- R-34: §27 batched field sampling (custom/mixed field fallback) ---
     const accumulator =
       fieldCount > 0 && this.#fieldAccumulator !== undefined
         ? this.#fieldAccumulator
         : undefined;
     if (accumulator !== undefined) {
-      const live = pool.aliveCount;
-      for (let i = 0; i < live; i += 1) {
+      for (let i = 0; i < startAlive; i += 1) {
         const base = i * 3;
-        accumulator[base] = this.#gravityX;
-        accumulator[base + 1] = this.#gravityY;
-        accumulator[base + 2] = this.#gravityZ;
+        accumulator[base] = gx;
+        accumulator[base + 1] = gy;
+        accumulator[base + 2] = gz;
       }
       for (let f = 0; f < fieldCount; f += 1) {
         const field = fields[f];
         if (field.sampleAll !== undefined) {
-          field.sampleAll(positions, velocities, live, time, accumulator);
+          field.sampleAll(positions, velocities, startAlive, time, accumulator);
           continue;
         }
-        // A field without the fast path is not penalised and does not disable
-        // it for its neighbours: it is sampled per particle, in its own place
-        // in the declaration order, into the same accumulator.
-        for (let i = 0; i < live; i += 1) {
+        for (let i = 0; i < startAlive; i += 1) {
           const base = i * 3;
           const position = this.#samplePosition.set(
             positions[base],
@@ -1119,21 +1377,20 @@ export class ParticleEmitter {
         }
       }
     }
-    // --- R-34: §27 batched field sampling (end) ---
 
     let index = 0;
     while (index < pool.aliveCount) {
       const base = index * 3;
 
-      let ax = this.#gravityX;
-      let ay = this.#gravityY;
-      let az = this.#gravityZ;
+      let ax = gx;
+      let ay = gy;
+      let az = gz;
 
       if (accumulator !== undefined) {
         ax = accumulator[base];
         ay = accumulator[base + 1];
         az = accumulator[base + 2];
-      } else if (fieldCount > 0) {
+      } else {
         const position = this.#samplePosition.set(
           positions[base],
           positions[base + 1],
@@ -1166,37 +1423,27 @@ export class ParticleEmitter {
       let py = positions[base + 1] + vy * deltaSeconds;
       const pz = positions[base + 2] + vz * deltaSeconds;
 
-      if (this.#collisions === "depth-buffer") {
-        // CPU fallback for §36 `collisions: "depth-buffer"`: kill below the
-        // ground plane (`collisionPlaneY`, or `y = 0`). True depth-texture
-        // collide-and-kill is a backend concern; this is the honest CPU
-        // contract so the option is never a silent no-op.
-        if (py < this.#planeY) {
+      if (hasDepthKill) {
+        if (py < planeY) {
           if (accumulator !== undefined) {
             const last = (pool.aliveCount - 1) * 3;
             accumulator[base] = accumulator[last];
             accumulator[base + 1] = accumulator[last + 1];
             accumulator[base + 2] = accumulator[last + 2];
           }
-          if (this.#trail !== undefined) {
+          if (trail !== undefined) {
             const last = pool.aliveCount - 1;
             if (index !== last) {
-              this.#trail.copySlot(last, index);
+              trail.copySlot(last, index);
             }
           }
-          pool.kill(index);
+          this.#killPoolSlot(index);
           continue;
         }
-      } else if (this.#hasPlane && py < this.#planeY) {
-        // §36 collision, MVP tier: a position projection plus a normal-velocity
-        // reflection, evaluated after the step. There is no time-of-impact
-        // split, so the particle loses the sub-step distance it would have
-        // travelled after the bounce, and no friction, so tangential velocity is
-        // untouched. Both are documented approximations, not oversights: a
-        // proper TOI split needs the collision solver coupling that P9-1 stages.
-        py = this.#planeY;
+      } else if (hasPlane && py < planeY) {
+        py = planeY;
         if (vy < 0) {
-          vy = -vy * this.#restitution;
+          vy = -vy * restitution;
         }
       }
 
@@ -1207,32 +1454,26 @@ export class ParticleEmitter {
       positions[base + 1] = py;
       positions[base + 2] = pz;
 
-      if (this.#trail !== undefined) {
-        this.#trail.pushSample(index, px, py, pz, this.#trailMinDistance);
+      if (trail !== undefined) {
+        trail.pushSample(index, px, py, pz, trailMinDistance);
       }
 
-      // Store first, then re-read: the expiry test must use the same float32
-      // value `getAge` reports, not the unrounded binary64 sum.
       ages[index] = ages[index] + deltaSeconds;
 
       if (ages[index] >= lifetimes[index]) {
-        // Swap-remove moves an as-yet-unprocessed particle into this slot, so
-        // the index is deliberately not advanced (see `pool.ts` on ordering).
-        // The accumulator is indexed by slot, so it takes the same swap — the
-        // particle that lands here brings the acceleration computed for it.
         if (accumulator !== undefined) {
           const last = (pool.aliveCount - 1) * 3;
           accumulator[base] = accumulator[last];
           accumulator[base + 1] = accumulator[last + 1];
           accumulator[base + 2] = accumulator[last + 2];
         }
-        if (this.#trail !== undefined) {
+        if (trail !== undefined) {
           const last = pool.aliveCount - 1;
           if (index !== last) {
-            this.#trail.copySlot(last, index);
+            trail.copySlot(last, index);
           }
         }
-        pool.kill(index);
+        this.#killPoolSlot(index);
       } else {
         index += 1;
       }
@@ -1311,7 +1552,7 @@ export class ParticleEmitter {
           // the CPU channels exactly (`types.ts` on chained moves).
           gpu.moveSlot(last, index);
         }
-        pool.kill(index);
+        this.#killPoolSlot(index);
       } else {
         index += 1;
       }
@@ -1360,90 +1601,175 @@ export class ParticleEmitter {
    * Spawns `min(count, free capacity)` particles and counts the remainder as
    * dropped. The clamp is computed up front so a saturated emitter costs O(1)
    * rather than O(count).
+   *
+   * Writes every pool channel directly in one pass without pre-zeroing or
+   * per-channel `#assertLive` checks, consuming exactly
+   * {@link PARTICLE_DRAWS_PER_SPAWN} draws per particle in the pinned order.
    */
   #spawnMany(count: number): number {
-    const free = this.pool.capacity - this.pool.aliveCount;
+    const pool = this.pool;
+    const start = pool.aliveCount;
+    const free = pool.capacity - start;
     const spawnable = count < free ? count : free;
-    for (let i = 0; i < spawnable; i += 1) {
-      this.#spawnOne();
+    if (spawnable === 0) {
+      this.#droppedCount += count;
+      return 0;
     }
+
+    const end = start + spawnable;
+    const customValues = this.#poolCustomValues;
+    const customLen = customValues.length;
+    if (customLen > 0) {
+      for (let c = 0; c < customLen; c += 1) {
+        customValues[c].fill(0, start, end);
+      }
+    }
+
+    const positions = pool.positions;
+    const velocities = pool.velocities;
+    const ages = pool.ages;
+    const lifetimes = pool.lifetimes;
+    const sizes = pool.sizes;
+    const colors = pool.colors;
+
+    const random = this.random;
+    const lifetimeMin = this.#lifetimeMin;
+    const lifetimeMax = this.#lifetimeMax;
+    const speedMin = this.#speedMin;
+    const speedMax = this.#speedMax;
+    const constLifetime = this.#constLifetime;
+    const constSpeed = this.#constSpeed;
+
+    const originX = this.#originX;
+    const originY = this.#originY;
+    const originZ = this.#originZ;
+    const dirX0 = this.#dirX;
+    const dirY0 = this.#dirY;
+    const dirZ0 = this.#dirZ;
+    const tanAX = this.#tanAX;
+    const tanAY = this.#tanAY;
+    const tanAZ = this.#tanAZ;
+    const tanBX = this.#tanBX;
+    const tanBY = this.#tanBY;
+    const tanBZ = this.#tanBZ;
+    const oneMinusCosSpread = this.#oneMinusCosSpread;
+    const zeroSpread = this.#zeroSpread;
+
+    const startSize = this.#startSize;
+    const endSize = this.#endSize;
+    const sr = this.#startR;
+    const sg = this.#startG;
+    const sb = this.#startB;
+    const sa = this.#startA;
+    const er = this.#endR;
+    const eg = this.#endG;
+    const eb = this.#endB;
+    const ea = this.#endA;
+
+    const trail = this.#trail;
+    const gpu = this.#gpu;
+    const hasTrail = trail !== undefined;
+    const hasGpu = gpu !== null;
+
+    if (!hasGpu) {
+      this.#setPoolAliveCount(end);
+    }
+
+    let vecBase = start * 3;
+    let sizeBase = start * 2;
+    let colorBase = start * 8;
+
+    for (let index = start; index < end; index += 1) {
+      // Draw order is a contract — see the module note. Always 4 draws per
+      // spawned particle in exact order: lifetime, speed, azimuth, polar.
+      let lifetime: number;
+      if (constLifetime) {
+        random.nextUint32();
+        lifetime = lifetimeMin;
+      } else {
+        lifetime = random.nextRange(lifetimeMin, lifetimeMax);
+      }
+      let speed: number;
+      if (constSpeed) {
+        random.nextUint32();
+        speed = speedMin;
+      } else {
+        speed = random.nextRange(speedMin, speedMax);
+      }
+
+      let dirX: number;
+      let dirY: number;
+      let dirZ: number;
+      if (zeroSpread) {
+        random.nextUint32();
+        random.nextUint32();
+        dirX = dirX0;
+        dirY = dirY0;
+        dirZ = dirZ0;
+      } else {
+        const azimuth = random.nextRange(0, TAU);
+        const polar = random.nextFloat01();
+        const cosTheta = 1 - polar * oneMinusCosSpread;
+        const sinThetaSq = 1 - cosTheta * cosTheta;
+        const sinTheta = sinThetaSq > 0 ? Math.sqrt(sinThetaSq) : 0;
+        const cosAzimuth = Math.cos(azimuth);
+        const sinAzimuth = Math.sin(azimuth);
+
+        dirX =
+          dirX0 * cosTheta +
+          (tanAX * cosAzimuth + tanBX * sinAzimuth) * sinTheta;
+        dirY =
+          dirY0 * cosTheta +
+          (tanAY * cosAzimuth + tanBY * sinAzimuth) * sinTheta;
+        dirZ =
+          dirZ0 * cosTheta +
+          (tanAZ * cosAzimuth + tanBZ * sinAzimuth) * sinTheta;
+      }
+
+      positions[vecBase] = originX;
+      positions[vecBase + 1] = originY;
+      positions[vecBase + 2] = originZ;
+      velocities[vecBase] = dirX * speed;
+      velocities[vecBase + 1] = dirY * speed;
+      velocities[vecBase + 2] = dirZ * speed;
+      ages[index] = 0;
+      lifetimes[index] = lifetime;
+      sizes[sizeBase] = startSize;
+      sizes[sizeBase + 1] = endSize;
+      colors[colorBase] = sr;
+      colors[colorBase + 1] = sg;
+      colors[colorBase + 2] = sb;
+      colors[colorBase + 3] = sa;
+      colors[colorBase + 4] = er;
+      colors[colorBase + 5] = eg;
+      colors[colorBase + 6] = eb;
+      colors[colorBase + 7] = ea;
+
+      if (hasTrail) {
+        trail.resetSlot(index);
+        trail.pushSample(index, originX, originY, originZ, 0);
+      }
+      if (hasGpu) {
+        this.#setPoolAliveCount(index + 1);
+        gpu.writeSpawn(
+          index,
+          positions[vecBase],
+          positions[vecBase + 1],
+          positions[vecBase + 2],
+          velocities[vecBase],
+          velocities[vecBase + 1],
+          velocities[vecBase + 2],
+        );
+      }
+
+      vecBase += 3;
+      sizeBase += 2;
+      colorBase += 8;
+    }
+
     this.#emittedCount += spawnable;
     this.#droppedCount += count - spawnable;
     return spawnable;
-  }
-
-  /**
-   * Spawns exactly one particle, consuming exactly
-   * {@link PARTICLE_DRAWS_PER_SPAWN} draws in the pinned order. The caller has
-   * already guaranteed there is a free slot.
-   */
-  #spawnOne(): void {
-    const random = this.random;
-    // Draw order is a contract — see the module note. Do not reorder, do not
-    // make a draw conditional.
-    const lifetime = random.nextRange(this.#lifetimeMin, this.#lifetimeMax);
-    const speed = random.nextRange(this.#speedMin, this.#speedMax);
-    const azimuth = random.nextRange(0, TAU);
-    const polar = random.nextFloat01();
-
-    // Uniform over the spherical cap of half-angle `spreadAngle`: cos θ is
-    // uniform in [cos spread, 1], which is Archimedes' theorem — sampling θ
-    // uniformly instead would crowd the cone's axis.
-    const cosTheta = 1 - polar * (1 - this.#cosSpread);
-    const sinThetaSq = 1 - cosTheta * cosTheta;
-    const sinTheta = sinThetaSq > 0 ? Math.sqrt(sinThetaSq) : 0;
-    const cosAzimuth = Math.cos(azimuth);
-    const sinAzimuth = Math.sin(azimuth);
-
-    const dirX =
-      this.#dirX * cosTheta +
-      (this.#tanAX * cosAzimuth + this.#tanBX * sinAzimuth) * sinTheta;
-    const dirY =
-      this.#dirY * cosTheta +
-      (this.#tanAY * cosAzimuth + this.#tanBY * sinAzimuth) * sinTheta;
-    const dirZ =
-      this.#dirZ * cosTheta +
-      (this.#tanAZ * cosAzimuth + this.#tanBZ * sinAzimuth) * sinTheta;
-
-    const index = this.pool.spawn();
-    this.pool.setPosition(index, this.#originX, this.#originY, this.#originZ);
-    this.pool.setVelocity(index, dirX * speed, dirY * speed, dirZ * speed);
-    this.#trail?.resetSlot(index);
-    this.#trail?.pushSample(
-      index,
-      this.#originX,
-      this.#originY,
-      this.#originZ,
-      0,
-    );
-    if (this.#gpu !== null) {
-      // GPU mode: the spawn state enters device residency here — read back
-      // from the pool so the device receives exactly the float32 values the
-      // CPU channels hold (`setVelocity` rounded the products above).
-      const base = index * 3;
-      this.#gpu.writeSpawn(
-        index,
-        this.pool.positions[base],
-        this.pool.positions[base + 1],
-        this.pool.positions[base + 2],
-        this.pool.velocities[base],
-        this.pool.velocities[base + 1],
-        this.pool.velocities[base + 2],
-      );
-    }
-    this.pool.setLifetime(index, lifetime);
-    this.pool.setSize(index, this.#startSize, this.#endSize);
-    this.pool.setColor(
-      index,
-      this.#startColor.r,
-      this.#startColor.g,
-      this.#startColor.b,
-      this.#startColor.a,
-      this.#endColor.r,
-      this.#endColor.g,
-      this.#endColor.b,
-      this.#endColor.a,
-    );
   }
 
   /**
@@ -1609,4 +1935,443 @@ function copyColorRamp(
     });
   }
   return { start, end, stops: copied };
+}
+
+/** Package-internal accessor wired via `ParticleEmitter`'s static block. */
+export function getEmitterRampInternals(
+  emitter: ParticleEmitter,
+): EmitterRampInternals {
+  return extractEmitterRampInternals(emitter);
+}
+
+/**
+ * Swap-removes expired slot `index` without `#assertLive` overhead.
+ */
+function expireSlot(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  trail: ParticleTrailStore | undefined,
+  index: number,
+  alive: number,
+): number {
+  const last = alive - 1;
+  if (index < last) {
+    copyPoolSlot(
+      positions,
+      velocities,
+      ages,
+      lifetimes,
+      sizes,
+      colors,
+      customValues,
+      last,
+      index,
+    );
+    if (trail !== undefined) {
+      trail.copySlot(last, index);
+    }
+  }
+  return last;
+}
+
+/**
+ * Fused single-pass simulation for constant acceleration only (0 fields or
+ * uniform gravity fields), no collision plane, no trail.
+ */
+function simulateZeroFieldSimple(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  startAlive: number,
+  dt: number,
+  gx: number,
+  gy: number,
+  gz: number,
+): number {
+  const gxDt = gx * dt;
+  const gyDt = gy * dt;
+  const gzDt = gz * dt;
+  let alive = startAlive;
+  let index = 0;
+  let base = 0;
+  while (index < alive) {
+    ages[index] = ages[index] + dt;
+    if (ages[index] >= lifetimes[index]) {
+      alive = expireSlot(
+        positions,
+        velocities,
+        ages,
+        lifetimes,
+        sizes,
+        colors,
+        customValues,
+        undefined,
+        index,
+        alive,
+      );
+      continue;
+    }
+    const vx = velocities[base] + gxDt;
+    const vy = velocities[base + 1] + gyDt;
+    const vz = velocities[base + 2] + gzDt;
+    velocities[base] = vx;
+    velocities[base + 1] = vy;
+    velocities[base + 2] = vz;
+    positions[base] = positions[base] + vx * dt;
+    positions[base + 1] = positions[base + 1] + vy * dt;
+    positions[base + 2] = positions[base + 2] + vz * dt;
+    index += 1;
+    base += 3;
+  }
+  return alive;
+}
+
+/**
+ * Fused single-pass simulation for constant acceleration + linear drag,
+ * no collision plane, no trail.
+ */
+function simulateDragSimple(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  startAlive: number,
+  dt: number,
+  gx: number,
+  gy: number,
+  gz: number,
+  negC: number,
+): number {
+  let alive = startAlive;
+  let index = 0;
+  let base = 0;
+  while (index < alive) {
+    ages[index] = ages[index] + dt;
+    if (ages[index] >= lifetimes[index]) {
+      alive = expireSlot(
+        positions,
+        velocities,
+        ages,
+        lifetimes,
+        sizes,
+        colors,
+        customValues,
+        undefined,
+        index,
+        alive,
+      );
+      continue;
+    }
+    const vx0 = velocities[base];
+    const vx = vx0 + (gx + negC * vx0) * dt;
+    velocities[base] = vx;
+    positions[base] = positions[base] + vx * dt;
+
+    const vy0 = velocities[base + 1];
+    const vy = vy0 + (gy + negC * vy0) * dt;
+    velocities[base + 1] = vy;
+    positions[base + 1] = positions[base + 1] + vy * dt;
+
+    const vz0 = velocities[base + 2];
+    const vz = vz0 + (gz + negC * vz0) * dt;
+    velocities[base + 2] = vz;
+    positions[base + 2] = positions[base + 2] + vz * dt;
+    index += 1;
+    base += 3;
+  }
+  return alive;
+}
+
+/**
+ * Fused single-pass simulation for constant acceleration + linear drag +
+ * vortex, no collision plane, no trail (§112 headline & churn stack).
+ */
+function simulateDragVortexSimple(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  startAlive: number,
+  dt: number,
+  gx: number,
+  gy: number,
+  gz: number,
+  negC: number,
+  vortex: BuiltinFieldDesc,
+): number {
+  const vcx = vortex.a;
+  const vcy = vortex.b;
+  const vcz = vortex.c;
+  const vax = vortex.d;
+  const vay = vortex.e;
+  const vaz = vortex.f;
+  const vs = vortex.g;
+  const vminDist = vortex.h;
+  let alive = startAlive;
+  let index = 0;
+  let base = 0;
+
+  if (
+    vax === 0 &&
+    vaz === 0 &&
+    vay === 1 &&
+    !Object.is(gx, -0) &&
+    !Object.is(gy, -0) &&
+    !Object.is(gz, -0)
+  ) {
+    // Fast path for +Y vertical vortex (§7a Y-up default): eliminates 6 live
+    // register constants so the loop stays completely in XMM registers while
+    // remaining 100% bit-identical to the general cross product.
+    while (index < alive) {
+      ages[index] = ages[index] + dt;
+      if (ages[index] >= lifetimes[index]) {
+        alive = expireSlot(
+          positions,
+          velocities,
+          ages,
+          lifetimes,
+          sizes,
+          colors,
+          customValues,
+          undefined,
+          index,
+          alive,
+        );
+        continue;
+      }
+      const px0 = positions[base];
+      const pz0 = positions[base + 2];
+      const rx = px0 - vcx;
+      const rz = pz0 - vcz;
+      const distSq = rz * rz + rx * rx;
+      let fx = 0;
+      let fz = 0;
+      if (distSq !== 0) {
+        const distance = Math.sqrt(distSq);
+        const clamped = distance < vminDist ? vminDist : distance;
+        const scale = vs / (clamped * distance);
+        fx = rz * scale;
+        fz = -rx * scale;
+      }
+
+      const vx0 = velocities[base];
+      const vx = vx0 + (gx + negC * vx0 + fx) * dt;
+      velocities[base] = vx;
+      positions[base] = px0 + vx * dt;
+
+      const vy0 = velocities[base + 1];
+      const vy = vy0 + (gy + negC * vy0) * dt;
+      velocities[base + 1] = vy;
+      positions[base + 1] = positions[base + 1] + vy * dt;
+
+      const vz0 = velocities[base + 2];
+      const vz = vz0 + (gz + negC * vz0 + fz) * dt;
+      velocities[base + 2] = vz;
+      positions[base + 2] = pz0 + vz * dt;
+      index += 1;
+      base += 3;
+    }
+    return alive;
+  }
+
+  while (index < alive) {
+    ages[index] = ages[index] + dt;
+    if (ages[index] >= lifetimes[index]) {
+      alive = expireSlot(
+        positions,
+        velocities,
+        ages,
+        lifetimes,
+        sizes,
+        colors,
+        customValues,
+        undefined,
+        index,
+        alive,
+      );
+      continue;
+    }
+    const px0 = positions[base];
+    const py0 = positions[base + 1];
+    const pz0 = positions[base + 2];
+    const rx = px0 - vcx;
+    const ry = py0 - vcy;
+    const rz = pz0 - vcz;
+    const tx = vay * rz - vaz * ry;
+    const ty = vaz * rx - vax * rz;
+    const tz = vax * ry - vay * rx;
+    const distSq = tx * tx + ty * ty + tz * tz;
+    let fx = 0;
+    let fy = 0;
+    let fz = 0;
+    if (distSq !== 0) {
+      const distance = Math.sqrt(distSq);
+      const clamped = distance < vminDist ? vminDist : distance;
+      const scale = vs / (clamped * distance);
+      fx = tx * scale;
+      fy = ty * scale;
+      fz = tz * scale;
+    }
+
+    const vx0 = velocities[base];
+    const vx = vx0 + (gx + negC * vx0 + fx) * dt;
+    velocities[base] = vx;
+    positions[base] = px0 + vx * dt;
+
+    const vy0 = velocities[base + 1];
+    const vy = vy0 + (gy + negC * vy0 + fy) * dt;
+    velocities[base + 1] = vy;
+    positions[base + 1] = py0 + vy * dt;
+
+    const vz0 = velocities[base + 2];
+    const vz = vz0 + (gz + negC * vz0 + fz) * dt;
+    velocities[base + 2] = vz;
+    positions[base + 2] = pz0 + vz * dt;
+    index += 1;
+    base += 3;
+  }
+  return alive;
+}
+
+/**
+ * General single-pass fused simulation for any stack of built-in §27 fields
+ * (including volumes, turbulence, wind, radial, spring) with optional plane
+ * collision, depth-buffer ground kill, and trails.
+ */
+function simulateFusedGeneral(
+  positions: Float32Array,
+  velocities: Float32Array,
+  ages: Float32Array,
+  lifetimes: Float32Array,
+  sizes: Float32Array,
+  colors: Float32Array,
+  customValues: readonly Float32Array[],
+  startAlive: number,
+  dt: number,
+  time: number,
+  gx: number,
+  gy: number,
+  gz: number,
+  fusedFields: readonly BuiltinFieldDesc[],
+  hasDepthKill: boolean,
+  hasPlane: boolean,
+  planeY: number,
+  restitution: number,
+  trail: ParticleTrailStore | undefined,
+  trailMinDistance: number,
+  scratchForce: Vector3,
+): number {
+  const fLen = fusedFields.length;
+  let alive = startAlive;
+  let index = 0;
+  let base = 0;
+  while (index < alive) {
+    ages[index] = ages[index] + dt;
+    if (ages[index] >= lifetimes[index]) {
+      alive = expireSlot(
+        positions,
+        velocities,
+        ages,
+        lifetimes,
+        sizes,
+        colors,
+        customValues,
+        trail,
+        index,
+        alive,
+      );
+      continue;
+    }
+
+    const px0 = positions[base];
+    const py0 = positions[base + 1];
+    const pz0 = positions[base + 2];
+    const vx0 = velocities[base];
+    const vy0 = velocities[base + 1];
+    const vz0 = velocities[base + 2];
+
+    let ax = gx;
+    let ay = gy;
+    let az = gz;
+    for (let f = 0; f < fLen; f += 1) {
+      evalBuiltinFieldInto(
+        fusedFields[f],
+        px0,
+        py0,
+        pz0,
+        vx0,
+        vy0,
+        vz0,
+        time,
+        scratchForce,
+      );
+      ax += scratchForce.x;
+      ay += scratchForce.y;
+      az += scratchForce.z;
+    }
+
+    const vx = vx0 + ax * dt;
+    let vy = vy0 + ay * dt;
+    const vz = vz0 + az * dt;
+    const px = px0 + vx * dt;
+    let py = py0 + vy * dt;
+    const pz = pz0 + vz * dt;
+
+    if (hasDepthKill) {
+      if (py < planeY) {
+        const last = alive - 1;
+        if (index !== last) {
+          copyPoolSlot(
+            positions,
+            velocities,
+            ages,
+            lifetimes,
+            sizes,
+            colors,
+            customValues,
+            last,
+            index,
+          );
+          if (trail !== undefined) {
+            trail.copySlot(last, index);
+          }
+        }
+        alive = last;
+        continue;
+      }
+    } else if (hasPlane && py < planeY) {
+      py = planeY;
+      if (vy < 0) {
+        vy = -vy * restitution;
+      }
+    }
+
+    velocities[base] = vx;
+    velocities[base + 1] = vy;
+    velocities[base + 2] = vz;
+    positions[base] = px;
+    positions[base + 1] = py;
+    positions[base + 2] = pz;
+    if (trail !== undefined) {
+      trail.pushSample(index, px, py, pz, trailMinDistance);
+    }
+    index += 1;
+    base += 3;
+  }
+  return alive;
 }

@@ -153,7 +153,9 @@
 import { FourError } from "@fourjs/core";
 import {
   Node,
-  runOwnedTransformWrite,
+  Transform,
+  beginOwnedTransformWrite,
+  endOwnedTransformWrite,
   warnAuthorityConflict,
 } from "@fourjs/scene";
 import type { TransformAuthority } from "@fourjs/scene";
@@ -166,10 +168,26 @@ import {
   type Blend2DRank,
   type BlendTree,
 } from "./blend-tree.js";
-import { createBinding, type PropertyBinding } from "./binding.js";
+import {
+  createBinding,
+  isPlainInPlaceBinding,
+  type PropertyBinding,
+} from "./binding.js";
 import { AnimationClip, MAXIMUM_ITERATIONS_PER_ADVANCE } from "./clip.js";
 import type { AnimationEventListener } from "./mixer.js";
-import type { AnimationTrackLike } from "./track.js";
+import {
+  applyRawSample,
+  buildTransformFastPlan,
+  executeTransformFastPlan,
+  getRawTrackState,
+  resolveRawSpan,
+  trackTimesEqual,
+  type AnimationTrackLike,
+  type FastPlanSlot,
+  type RawTrackState,
+  type SpanCursor,
+  type TransformFastPlan,
+} from "./track.js";
 import {
   claimProperty,
   isTransformOwner,
@@ -185,6 +203,14 @@ export const ANY_STATE = "*";
 
 /** Exclusive event-cursor value below clip time 0, matching `AnimationMixer`. */
 const CURSOR_BEFORE_START = -1;
+
+/** Reused span cursor for raw track sampling; module-level per §7b. */
+const sharedSpanCursor: SpanCursor = {
+  clamped: 0,
+  index: 0,
+  spanSeconds: 0,
+  u: 0,
+};
 
 /**
  * The §42 authority a controller writes transforms under — `"animation"`, the
@@ -474,6 +500,14 @@ interface Channel {
   readonly isTransform: boolean;
   /** Whether a write here bypasses a plan-D3 change hook and must re-fire it. */
   readonly notifyChange: boolean;
+  /** Whether the binding is a plain in-place property copy (`owner[key]`). */
+  readonly plainInPlace: boolean;
+  /** Direct immutable reference target (e.g. `transform.position`) when safe to sample directly into. */
+  readonly directTarget: unknown;
+  /** Owning `Transform` when `directTarget` uses the default coalescible `markDirty` hook. */
+  readonly transformOwner: Transform | undefined;
+  /** Default `onChanged` hook reference verified before skipping per-field notification. */
+  readonly expectedHook: (() => void) | undefined;
   /** This controller's §16 claim; `held` gates every write. */
   readonly claim: PropertyClaim;
 }
@@ -527,6 +561,14 @@ interface StateDefinition {
   readonly clip: AnimationClip;
   /** Prebuilt contribution for a single-clip state (no per-pose allocation). */
   readonly primary: CompiledClip;
+  /** Outgoing candidate transitions in declaration order (populated once at construction). */
+  bucket: readonly CompiledTransition[];
+  /** Packed raw track states per channel for single-clip fast sampling. */
+  rawStates: readonly (RawTrackState | undefined)[];
+  /** Whether `rawStates[i].times` equals `rawStates[i - 1].times` element-wise. */
+  sameTimesAsPrev: readonly boolean[];
+  /** Compiled TRS fast plan (populated at `play()` for eligible standalone states). */
+  fastPlan: TransformFastPlan | undefined;
 }
 
 /** A validated transition, with its destination resolved once. */
@@ -781,6 +823,16 @@ export class AnimationController implements Advanceable {
   #outgoingLocal = 0;
 
   /**
+   * True when the steady-state single-clip fast path wrote directly to target
+   * bindings without copying into `channel.evaluated`. Cleared on general poses;
+   * `evaluatedChannel()` computes on demand when dirty.
+   */
+  #evaluatedDirty = false;
+
+  /** Set to `true` if any claim held by this controller is revoked or stopped. */
+  #anyClaimRevoked = false;
+
+  /**
    * @throws FourError `INVALID_APPLICATION_STATE` — `states` is empty; a state
    * option is out of range; a transition names an undeclared state; a condition
    * names an undeclared parameter or tests it with the wrong kind of predicate;
@@ -811,20 +863,42 @@ export class AnimationController implements Advanceable {
       padTracks(tracks, channelSpecs.length);
     }
     for (const definition of this.#states.values()) {
-      if (definition.blend === undefined) {
+      if (definition.blend !== undefined) {
+        for (const clip of definition.blend.clips) {
+          padTracks(
+            clip.tracks as (AnimationTrackLike | undefined)[],
+            channelSpecs.length,
+          );
+        }
         continue;
       }
-      for (const clip of definition.blend.clips) {
-        padTracks(
-          clip.tracks as (AnimationTrackLike | undefined)[],
-          channelSpecs.length,
-        );
+      const rawStates = new Array<RawTrackState | undefined>(
+        channelSpecs.length,
+      );
+      const sameTimesAsPrev = new Array<boolean>(channelSpecs.length);
+      let prevRaw: RawTrackState | undefined;
+      for (let i = 0; i < channelSpecs.length; i += 1) {
+        const track = definition.tracks[i];
+        const raw = track !== undefined ? getRawTrackState(track) : undefined;
+        rawStates[i] = raw;
+        sameTimesAsPrev[i] =
+          raw !== undefined &&
+          prevRaw !== undefined &&
+          trackTimesEqual(prevRaw.times, raw.times);
+        prevRaw = raw;
       }
+      definition.rawStates = rawStates;
+      definition.sameTimesAsPrev = sameTimesAsPrev;
     }
     this.#channelSpecs = channelSpecs;
     this.#channelIndex = channelIndex;
     this.#transitions = this.#compileTransitions(options.transitions ?? []);
     this.#buckets = this.#bucketTransitions(this.#transitions);
+    for (const [name, definition] of this.#states) {
+      definition.bucket = this.#buckets.get(
+        name,
+      ) as readonly CompiledTransition[];
+    }
 
     const initialName = options.initialState ?? Object.keys(options.states)[0];
     const initial = this.#states.get(initialName);
@@ -940,7 +1014,17 @@ export class AnimationController implements Advanceable {
    * {@link AnimationController.play} / {@link AnimationController.advance}.
    */
   evaluatedChannel(index: number): unknown {
-    return this.#channels[index].evaluated;
+    const channel = this.#channels[index];
+    if (this.#evaluatedDirty) {
+      const def = this.#current.definition as StateDefinition;
+      const track = def.tracks[index];
+      const local = localTimeOf(def, this.#current.elapsed);
+      channel.evaluated =
+        track === undefined
+          ? channel.adapter.copy(channel.baseline, channel.evaluated)
+          : track.sample(local, channel.evaluated);
+    }
+    return channel.evaluated;
   }
 
   /**
@@ -1113,7 +1197,32 @@ export class AnimationController implements Advanceable {
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformChannels = hasTransformChannels || isTransform;
+      const plainInPlace = isPlainInPlaceBinding(binding);
       const current = binding.get();
+      let directTarget: unknown;
+      let transformOwner: Transform | undefined;
+      let expectedHook: (() => void) | undefined;
+      if (
+        plainInPlace &&
+        binding.owner instanceof Transform &&
+        (binding.key === "position" ||
+          binding.key === "rotation" ||
+          binding.key === "scale" ||
+          binding.key === "pivot")
+      ) {
+        directTarget = current;
+        const tf = binding.owner;
+        const hook = tf.position.onChanged;
+        if (
+          hook !== undefined &&
+          hook === tf.rotation.onChanged &&
+          hook === tf.scale.onChanged &&
+          hook === tf.pivot.onChanged
+        ) {
+          transformOwner = tf;
+          expectedHook = hook;
+        }
+      }
       channels.push({
         path: spec.path,
         binding,
@@ -1135,6 +1244,10 @@ export class AnimationController implements Advanceable {
         evaluated: adapter.clone(current),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
+        plainInPlace,
+        directTarget,
+        transformOwner,
+        expectedHook,
         claim: { writerKind: CONTROLLER_WRITER_KIND, held: false },
       });
     }
@@ -1142,6 +1255,7 @@ export class AnimationController implements Advanceable {
     this.#channels = channels;
     this.#hasTransformChannels = hasTransformChannels;
     this.#authorityNode = hasTransformChannels ? node : undefined;
+    this.#anyClaimRevoked = false;
     if (!this.#parented) {
       for (const channel of channels) {
         claimProperty(
@@ -1150,6 +1264,29 @@ export class AnimationController implements Advanceable {
           channel.path,
           channel.claim,
         );
+      }
+      if (channels.length > 0) {
+        const revokeAll = (): void => {
+          this.#anyClaimRevoked = true;
+        };
+        const planSlots = new Array<FastPlanSlot>(channels.length);
+        for (const definition of this.#states.values()) {
+          if (definition.blend !== undefined) {
+            definition.fastPlan = undefined;
+            continue;
+          }
+          for (let i = 0; i < channels.length; i += 1) {
+            const ch = channels[i];
+            planSlots[i] = {
+              transform: ch.transformOwner,
+              hook: ch.expectedHook,
+              key: ch.binding.key,
+              raw: definition.rawStates[i],
+              claim: ch.claim,
+            };
+          }
+          definition.fastPlan = buildTransformFastPlan(planSlots, revokeAll);
+        }
       }
     }
 
@@ -1206,6 +1343,7 @@ export class AnimationController implements Advanceable {
       );
       channel.claim.held = false;
     }
+    this.#anyClaimRevoked = true;
     this.#state = "stopped";
     return this;
   }
@@ -1245,28 +1383,60 @@ export class AnimationController implements Advanceable {
    * non-finite.
    */
   advance(deltaSeconds: number, options?: ControllerAdvanceOptions): this {
-    requireNonNegativeSeconds(
-      deltaSeconds,
-      "AnimationController advance delta",
-    );
+    if (!(deltaSeconds >= 0 && deltaSeconds < Infinity)) {
+      requireNonNegativeSeconds(
+        deltaSeconds,
+        "AnimationController advance delta",
+      );
+    }
     if (this.#state !== "running") {
       return this;
     }
     const step = deltaSeconds * this.#speed;
-    this.#advanceSlot(this.#current, step);
-    this.#advanceSlot(this.#outgoing, step);
-    this.#advanceSlot(this.#liveSource, step);
-    const completing =
-      this.#transitionDuration > 0 &&
-      this.#transitionTime + step >= this.#transitionDuration;
-    if (this.#transitionDuration > 0) {
-      this.#transitionTime += step;
+    const current = this.#current;
+    const curDef = current.definition as StateDefinition;
+    const nextElapsed = current.elapsed + step * curDef.speed;
+    current.elapsed =
+      nextElapsed > curDef.totalDuration ? curDef.totalDuration : nextElapsed;
+
+    const transitionDuration = this.#transitionDuration;
+    let completing = false;
+    if (transitionDuration > 0) {
+      if (this.#outgoing.definition !== undefined) {
+        this.#advanceSlot(this.#outgoing, step);
+      }
+      if (this.#liveActive && this.#liveSource.definition !== undefined) {
+        this.#advanceSlot(this.#liveSource, step);
+      }
+      const nextTransTime = this.#transitionTime + step;
+      this.#transitionTime = nextTransTime;
+      completing = nextTransTime >= transitionDuration;
     }
-    this.#dispatchClipEvents(options?.seek === true);
+
+    if (this.#clipListeners.length === 0) {
+      current.cursor = current.elapsed;
+      if (transitionDuration > 0) {
+        if (this.#outgoing.definition !== undefined) {
+          this.#outgoing.cursor = this.#outgoing.elapsed;
+        }
+        if (this.#liveActive && this.#liveSource.definition !== undefined) {
+          this.#liveSource.cursor = this.#liveSource.elapsed;
+        }
+      }
+    } else {
+      this.#dispatchClipEvents(options?.seek === true);
+    }
+
     if (completing) {
       this.#completeTransition();
     }
-    this.#evaluateTransitions();
+    if (this.#transitionDuration <= 0 || this.#interruptible) {
+      const activeDef = current.definition as StateDefinition;
+      const bucket = activeDef.bucket;
+      if (bucket.length > 0) {
+        this.#evaluateTransitions(activeDef, bucket);
+      }
+    }
     this.#writePose();
     return this;
   }
@@ -1394,6 +1564,10 @@ export class AnimationController implements Advanceable {
         tracks: primary.tracks,
         blend,
         primary,
+        bucket: [],
+        rawStates: [],
+        sameTimesAsPrev: [],
+        fastPlan: undefined,
       });
       trackLists.push(primary.tracks as (AnimationTrackLike | undefined)[]);
     }
@@ -1705,14 +1879,14 @@ export class AnimationController implements Advanceable {
    * A running cross-fade that declared `interruptible: false` suppresses the
    * scan entirely until it completes.
    */
-  #evaluateTransitions(): void {
-    if (this.#transitionDuration > 0 && !this.#interruptible) {
-      return;
-    }
-    const from = (this.#current.definition as StateDefinition).name;
+  #evaluateTransitions(
+    activeDef: StateDefinition,
+    bucket: readonly CompiledTransition[],
+  ): void {
+    const from = activeDef.name;
     const elapsed = this.#current.elapsed;
-    const bucket = this.#buckets.get(from) as readonly CompiledTransition[];
-    for (const transition of bucket) {
+    for (let i = 0; i < bucket.length; i += 1) {
+      const transition = bucket[i];
       if (elapsed < transition.exitTime) {
         continue;
       }
@@ -2057,7 +2231,8 @@ export class AnimationController implements Advanceable {
    */
   #writePose(): void {
     let allowTransform = true;
-    if (!this.#parented && this.#hasTransformChannels) {
+    const parented = this.#parented;
+    if (!parented && this.#hasTransformChannels) {
       // `#authorityNode` is defined whenever `#hasTransformChannels` is true: a
       // channel can only be a transform channel if a node was resolved.
       const node = this.#authorityNode as Node;
@@ -2066,32 +2241,183 @@ export class AnimationController implements Advanceable {
         allowTransform = false;
       }
     }
+
+    const curDef = this.#current.definition as StateDefinition;
+    if (
+      !parented &&
+      this.#transitionDuration <= 0 &&
+      curDef.blend === undefined
+    ) {
+      this.#writeSingleClipPose(curDef, allowTransform);
+      return;
+    }
+
+    this.#evaluatedDirty = false;
     this.#prepareBlend();
-    const writeChannels = (): void => {
-      const channels = this.#channels;
-      for (let index = 0; index < channels.length; index += 1) {
+    const channels = this.#channels;
+    const len = channels.length;
+    if (!parented && allowTransform) {
+      beginOwnedTransformWrite();
+      try {
+        for (let index = 0; index < len; index += 1) {
+          const channel = channels[index];
+          const value = this.#blend(channel, index);
+          channel.evaluated = channel.adapter.copy(value, channel.evaluated);
+          if (!channel.claim.held) {
+            continue;
+          }
+          channel.binding.set(value);
+          if (channel.notifyChange) {
+            (channel.binding.owner as { onChanged?: () => void }).onChanged?.();
+          }
+        }
+      } finally {
+        endOwnedTransformWrite();
+      }
+    } else if (parented) {
+      for (let index = 0; index < len; index += 1) {
         const channel = channels[index];
         const value = this.#blend(channel, index);
         channel.evaluated = channel.adapter.copy(value, channel.evaluated);
-        if (
-          this.#parented ||
-          !channel.claim.held ||
-          (channel.isTransform && !allowTransform)
-        ) {
+      }
+    } else {
+      for (let index = 0; index < len; index += 1) {
+        const channel = channels[index];
+        const value = this.#blend(channel, index);
+        channel.evaluated = channel.adapter.copy(value, channel.evaluated);
+        if (!channel.claim.held || channel.isTransform) {
           continue;
         }
         channel.binding.set(value);
         if (channel.notifyChange) {
-          // A primitive write is a direct field write and bypasses plan D3's
-          // change hook; re-fire it so `Transform.version` still advances.
           (channel.binding.owner as { onChanged?: () => void }).onChanged?.();
         }
       }
-    };
+    }
+  }
+
+  /**
+   * Steady-state single-clip fast path (no active transition, no blend tree,
+   * standalone): samples directly into target bindings with shared time-grid
+   * spans and coalesced `Transform.markDirty()`, skipping `toScratch` and
+   * `channel.evaluated` copies (the latter is computed lazily by
+   * `evaluatedChannel()` if queried).
+   */
+  #writeSingleClipPose(def: StateDefinition, allowTransform: boolean): void {
+    const local = localTimeOf(def, this.#current.elapsed);
+    this.#evaluatedDirty = true;
+    const tracks = def.tracks;
+    const rawStates = def.rawStates;
+    const sameTimes = def.sameTimesAsPrev;
+    const channels = this.#channels;
+    const len = channels.length;
     if (allowTransform) {
-      runOwnedTransformWrite(writeChannels);
+      const fastPlan = def.fastPlan;
+      if (
+        fastPlan !== undefined &&
+        !this.#anyClaimRevoked &&
+        executeTransformFastPlan(fastPlan, local)
+      ) {
+        return;
+      }
+      beginOwnedTransformWrite();
+      let pendingTransform: Transform | undefined;
+      let hasCachedSpan = false;
+      try {
+        for (let i = 0; i < len; i += 1) {
+          const channel = channels[i];
+          if (!channel.claim.held) {
+            hasCachedSpan = false;
+            continue;
+          }
+          const track = tracks[i];
+          if (track === undefined) {
+            hasCachedSpan = false;
+            channel.binding.set(channel.baseline);
+            if (channel.notifyChange) {
+              (
+                channel.binding.owner as { onChanged?: () => void }
+              ).onChanged?.();
+            }
+            continue;
+          }
+          const directTarget = channel.directTarget;
+          if (directTarget !== undefined) {
+            const raw = rawStates[i];
+            if (
+              raw !== undefined &&
+              channel.transformOwner !== undefined &&
+              (directTarget as { onChanged?: () => void }).onChanged ===
+                channel.expectedHook
+            ) {
+              if (!hasCachedSpan || !sameTimes[i]) {
+                resolveRawSpan(raw, local, sharedSpanCursor);
+                hasCachedSpan = true;
+              }
+              const tf = channel.transformOwner;
+              if (pendingTransform !== tf) {
+                if (pendingTransform !== undefined) {
+                  pendingTransform.markDirty();
+                }
+                pendingTransform = tf;
+              }
+              applyRawSample(raw, sharedSpanCursor, directTarget);
+            } else {
+              hasCachedSpan = false;
+              track.sample(local, directTarget);
+            }
+          } else if (channel.plainInPlace) {
+            hasCachedSpan = false;
+            const binding = channel.binding;
+            track.sample(
+              local,
+              (binding.owner as Record<string, unknown>)[binding.key],
+            );
+          } else {
+            hasCachedSpan = false;
+            const value = track.sample(local, channel.toScratch);
+            channel.binding.set(value);
+            if (channel.notifyChange) {
+              (
+                channel.binding.owner as { onChanged?: () => void }
+              ).onChanged?.();
+            }
+          }
+        }
+        if (pendingTransform !== undefined) {
+          pendingTransform.markDirty();
+        }
+      } finally {
+        endOwnedTransformWrite();
+      }
     } else {
-      writeChannels();
+      for (let i = 0; i < len; i += 1) {
+        const channel = channels[i];
+        if (!channel.claim.held || channel.isTransform) {
+          continue;
+        }
+        const track = tracks[i];
+        if (track === undefined) {
+          channel.binding.set(channel.baseline);
+          if (channel.notifyChange) {
+            (channel.binding.owner as { onChanged?: () => void }).onChanged?.();
+          }
+          continue;
+        }
+        if (channel.plainInPlace) {
+          const binding = channel.binding;
+          track.sample(
+            local,
+            (binding.owner as Record<string, unknown>)[binding.key],
+          );
+        } else {
+          const value = track.sample(local, channel.toScratch);
+          channel.binding.set(value);
+          if (channel.notifyChange) {
+            (channel.binding.owner as { onChanged?: () => void }).onChanged?.();
+          }
+        }
+      }
     }
   }
 

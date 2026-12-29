@@ -42,51 +42,68 @@ function readJsonString(
       "A MANI payload must be a JSON object whose keys are strings.",
     );
   }
+  const len = text.length;
   let value = "";
-  let i = start + 1;
-  while (i < text.length) {
+  let chunkStart = start + 1;
+  let i = chunkStart;
+  while (i < len) {
     const unit = text.charCodeAt(i);
     if (unit === 0x22) {
+      if (chunkStart === start + 1) {
+        return { value: text.slice(chunkStart, i), end: i + 1 };
+      }
+      if (i > chunkStart) {
+        value += text.slice(chunkStart, i);
+      }
       return { value, end: i + 1 };
     }
     if (unit === 0x5c) {
+      if (i > chunkStart) {
+        value += text.slice(chunkStart, i);
+      }
       i += 1;
-      if (i >= text.length) {
+      if (i >= len) {
         throw refuse("A MANI payload's JSON string literal is not closed.");
       }
       const esc = text.charCodeAt(i);
       if (esc === 0x22 || esc === 0x5c || esc === 0x2f) {
         value += String.fromCharCode(esc);
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x62) {
         value += "\b";
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x66) {
         value += "\f";
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x6e) {
         value += "\n";
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x72) {
         value += "\r";
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x74) {
         value += "\t";
         i += 1;
+        chunkStart = i;
         continue;
       }
       if (esc === 0x75) {
-        if (i + 4 >= text.length) {
+        if (i + 4 >= len) {
           throw refuse("A MANI payload's \\u escape is truncated.");
         }
         const hex = text.slice(i + 1, i + 5);
@@ -95,6 +112,7 @@ function readJsonString(
         }
         value += String.fromCharCode(Number.parseInt(hex, 16));
         i += 5;
+        chunkStart = i;
         continue;
       }
       throw refuse("A MANI payload's JSON string escape is not recognized.");
@@ -104,7 +122,6 @@ function readJsonString(
         "A MANI payload's JSON string contains a control character.",
       );
     }
-    value += String.fromCharCode(unit);
     i += 1;
   }
   throw refuse("A MANI payload's JSON string literal is not closed.");

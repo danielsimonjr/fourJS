@@ -36,7 +36,7 @@ type Token =
   | { readonly kind: "operator"; readonly value: string; readonly at: number };
 
 /** JavaScript words that are never a value or a name in this subset. */
-const RESERVED = new Set([
+const RESERVED = /* @__PURE__ */ new Set([
   "async",
   "await",
   "break",

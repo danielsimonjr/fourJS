@@ -1,4 +1,4 @@
-import { Quaternion, Vector2, Vector3 } from "@fourjs/math";
+import { Matrix3, Quaternion, Vector2, Vector3 } from "@fourjs/math";
 import { PhysicsWorld } from "@fourjs/physics";
 import type {
   CollisionShape,
@@ -429,5 +429,53 @@ it("restores a loaded stack from a cold contact cache on every replay", () => {
   };
   // Warm-start impulses are private. Compare two restores from the same bytes.
   expect(replay()).toEqual(replay());
+  a.dispose();
+});
+
+it("restores the latest queued kinematic target and authored mass data", () => {
+  const a = make(new Vector2());
+  const platform = add(a, 0, 0, BOX, "kinematic-position");
+  const load = add(a, 10, 0, BOX);
+  const inertia = new Matrix3();
+  inertia.elements[8] = 4;
+  a.setBodyMassProperties(load, 3, new Vector3(0.2, 0, 0), inertia);
+  a.setNextKinematicTransform(platform, new Vector2(0.1, 0));
+  a.setNextKinematicTransform(platform, new Vector2(0.25, 0.5), 0.2);
+  const snapshot = a.createSnapshot();
+  const expected = run(a, 2);
+  a.restoreSnapshot(snapshot);
+  expect(a.createSnapshot()).toEqual(snapshot);
+  expect(run(a, 2)).toEqual(expected);
+  expect(positions(a).slice(0, 2)).toEqual([0.25, 0.5]);
+  const center = new Vector3();
+  a.getBodyCenterOfMass(load, center);
+  expect(center.x).toBeCloseTo(10.2);
+  a.dispose();
+});
+
+it("discards destroyed and retyped targets without moving another body", () => {
+  const a = make(new Vector2());
+  const first = add(a, 0, 0, BOX, "kinematic-position");
+  const second = add(a, 3, 0, BOX, "kinematic-position");
+  a.setNextKinematicTransform(first, new Vector2(1, 1));
+  a.setNextKinematicTransform(second, new Vector2(4, 1));
+  a.destroyBody(first);
+  a.setBodyType(second, "static");
+  a.step(DT);
+  expect(positions(a).slice(0, 2)).toEqual([3, 0]);
+  a.dispose();
+});
+
+it("rejects copies of live handles even when their numeric IDs match", () => {
+  const a = make();
+  const bodyA = add(a, 0, 0, BOX, "static");
+  const bodyB = a.createBody({ type: "dynamic", position: new Vector2(3, 0) });
+  const collider = a.createCollider({ body: bodyB, shape: CIRCLE });
+  const joint = a.createJoint({ type: "fixed", bodyA, bodyB });
+  expect(() => a.getBodyId({ ...bodyB })).toThrow(/Body handle is not valid/);
+  expect(() => a.getColliderId({ ...collider })).toThrow(
+    /Collider handle is not valid/,
+  );
+  expect(() => a.getJointId({ ...joint })).toThrow(/Joint handle is not valid/);
   a.dispose();
 });

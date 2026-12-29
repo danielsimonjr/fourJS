@@ -57,7 +57,7 @@ import {
   type GpuRenderPassEncoder,
 } from "./webgpu-device.js";
 import type { WgpuComputeBuffer } from "./wgpu-compute.js";
-import { WgpuStagingRing } from "./wgpu-staging.js";
+import { alignedSize, WgpuStagingRing } from "./wgpu-staging.js";
 
 /** What this cache needs of a geometry: exactly `RenderItem["geometry"]`. */
 export type CacheableGeometry = RenderItem["geometry"];
@@ -204,90 +204,13 @@ type MutableRecord = {
   -readonly [Key in keyof WgpuGeometryRecord]: WgpuGeometryRecord[Key];
 };
 
-/** Fixed streams walked by `#rewriteInPlace`; extra morph buffers follow. */
-const STREAM_COUNT = 11;
-
-/** Record buffer for stream `k` (extra morph buffers from `STREAM_COUNT`). */
-function bufferAt(record: WgpuGeometryRecord, k: number): GpuBuffer | null {
-  switch (k) {
-    case 0:
-      return record.positionBuffer;
-    case 1:
-      return record.normalBuffer;
-    case 2:
-      return record.colorBuffer;
-    case 3:
-      return record.uvBuffer;
-    case 4:
-      return record.jointBuffer;
-    case 5:
-      return record.weightBuffer;
-    case 6:
-      return record.position1Buffer;
-    case 7:
-      return record.normal1Buffer;
-    case 8:
-      return record.indexBuffer;
-    case 9:
-      return record.uv1Buffer ?? null;
-    case 10:
-      return record.tangentBuffer ?? null;
-    default:
-      return record.extraMorphBuffers[k - STREAM_COUNT];
-  }
-}
-
-/** Geometry source for stream `k`, matching {@link bufferAt}. */
-function dataAt(
+/** Extra morph streams alternate positions and normals for each target. */
+function extraMorphData(
   geometry: CacheableGeometry,
-  k: number,
+  index: number,
 ): ArrayBufferView | undefined {
-  switch (k) {
-    case 0:
-      return geometry.positions;
-    case 1:
-      return geometry.normals;
-    case 2:
-      return geometry.colors;
-    case 3:
-      return geometry.uvs;
-    case 4:
-      return geometry.joints;
-    case 5:
-      return geometry.weights;
-    case 6:
-      return geometry.positions1;
-    case 7:
-      return geometry.normals1;
-    case 8:
-      return geometry.indices;
-    case 9:
-      return geometry.uvs1;
-    case 10:
-      return geometry.tangents;
-    default: {
-      const j = k - STREAM_COUNT;
-      const target = geometry.extraMorphTargets?.[j >> 1];
-      return target === undefined
-        ? undefined
-        : (j & 1) === 0
-          ? target.positions
-          : target.normals;
-    }
-  }
-}
-
-/**
- * Rounds a byte length up to a multiple of four.
- *
- * `createBuffer` requires a size that `writeBuffer` can fill, and
- * `writeBuffer`'s size must be a multiple of 4. A `Uint16Array` of odd length
- * — a line-list index buffer with an odd index count — is the case that hits
- * this, and padding it is correct: the pad bytes sit past `count` and are never
- * indexed.
- */
-function alignedSize(byteLength: number): number {
-  return Math.ceil(byteLength / 4) * 4;
+  const target = geometry.extraMorphTargets?.[index >> 1];
+  return (index & 1) === 0 ? target?.positions : target?.normals;
 }
 
 /**
@@ -305,6 +228,18 @@ export class WgpuGeometryCache {
   readonly #device: GpuDevice;
 
   readonly #records = new Map<string, WgpuGeometryRecord>();
+
+  /** Fast-path lookup by geometry object identity to avoid per-draw string hashing. */
+  readonly #recordsByObject = new Map<CacheableGeometry, WgpuGeometryRecord>();
+  /** Tracks which geometry object owns each record in `#recordsByObject`. */
+  readonly #ownerByRecord = new WeakMap<
+    WgpuGeometryRecord,
+    CacheableGeometry
+  >();
+  /** One-entry MRU cache for consecutive draws sharing the same geometry. */
+  #lastGeometry: CacheableGeometry | null = null;
+  #lastRecord: WgpuGeometryRecord | null = null;
+  #lastVersion = -1;
 
   readonly #commands = new Map<CacheableGeometry, IndirectCommand>();
 
@@ -414,10 +349,26 @@ export class WgpuGeometryCache {
     if (this.#disposed) {
       return null;
     }
-    const existing = this.#records.get(geometry.id);
+    if (
+      geometry === this.#lastGeometry &&
+      geometry.version === this.#lastVersion
+    ) {
+      const cached = this.#lastRecord!;
+      if ((normals && cached.normalBuffer === null) || skinning || morph) {
+        this.#upgrade(cached, geometry, normals, skinning, morph);
+      }
+      return cached;
+    }
+    const existing =
+      this.#recordsByObject.get(geometry) ?? this.#records.get(geometry.id);
     if (existing !== undefined) {
       if (existing.version === geometry.version) {
-        this.#upgrade(existing, geometry, normals, skinning, morph);
+        if ((normals && existing.normalBuffer === null) || skinning || morph) {
+          this.#upgrade(existing, geometry, normals, skinning, morph);
+        }
+        this.#lastGeometry = geometry;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
         return existing;
       }
       if (
@@ -431,11 +382,30 @@ export class WgpuGeometryCache {
         live.version = geometry.version;
         live.count = geometry.drawCount;
         live.topology = geometryTopology(geometry.mode);
-        this.#upgrade(existing, geometry, normals, skinning, morph);
+        if ((normals && existing.normalBuffer === null) || skinning || morph) {
+          this.#upgrade(existing, geometry, normals, skinning, morph);
+        }
+        const prevOwner = this.#ownerByRecord.get(existing);
+        if (prevOwner !== geometry) {
+          if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
+          this.#recordsByObject.set(geometry, existing);
+          this.#ownerByRecord.set(existing, geometry);
+        }
+        this.#lastGeometry = geometry;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
         return existing;
       }
       this.#destroyRecord(existing);
       this.#records.delete(geometry.id);
+      const prevOwner = this.#ownerByRecord.get(existing);
+      if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
+      this.#recordsByObject.delete(geometry);
+      if (this.#lastRecord === existing) {
+        this.#lastGeometry = null;
+        this.#lastRecord = null;
+        this.#lastVersion = -1;
+      }
     }
 
     if (geometry.drawCount === 0) {
@@ -448,6 +418,11 @@ export class WgpuGeometryCache {
     const record = this.#upload(geometry, normals, skinning, morph);
     record.indirect = this.#commands.get(geometry);
     this.#records.set(geometry.id, record);
+    this.#recordsByObject.set(geometry, record);
+    this.#ownerByRecord.set(record, geometry);
+    this.#lastGeometry = geometry;
+    this.#lastRecord = record;
+    this.#lastVersion = record.version;
     return record;
   }
 
@@ -459,6 +434,10 @@ export class WgpuGeometryCache {
   forget(): void {
     this.#commands.clear();
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastGeometry = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
   }
 
   /** Destroys every allocation and marks the cache disposed (§83). Idempotent. */
@@ -472,6 +451,10 @@ export class WgpuGeometryCache {
     }
     this.#commands.clear();
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastGeometry = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
     this.#staging.dispose();
   }
 
@@ -486,42 +469,141 @@ export class WgpuGeometryCache {
     record: WgpuGeometryRecord,
     geometry: CacheableGeometry,
   ): boolean {
-    const extraCount = record.extraMorphBuffers.length;
-    const total = STREAM_COUNT + extraCount;
-    for (let k = 0; k < total; k += 1) {
-      const buffer = bufferAt(record, k);
-      const data = dataAt(geometry, k);
-      if (buffer === null) {
-        // Colours, uvs and indices are uploaded with the record, so a stream
-        // that appeared since cannot be added in place. The lazily uploaded
-        // ones (normals, skinning, morph) are picked up by `#upgrade`.
-        if (
-          data !== undefined &&
-          (k === 2 || k === 3 || k === 8 || k === 9 || k === 10)
-        ) {
-          return false;
-        }
-        continue;
-      }
-      if (
-        data === undefined ||
-        this.#sizes.get(buffer) !== alignedSize(data.byteLength)
-      ) {
-        return false;
-      }
-    }
+    const sizes = this.#sizes;
+    const pos = geometry.positions;
     if (
-      record.indexBuffer !== null &&
-      (record.indexFormat === "uint16") !==
-        geometry.indices instanceof Uint16Array
+      pos === undefined ||
+      sizes.get(record.positionBuffer) !== alignedSize(pos.byteLength)
     ) {
       return false;
     }
-    for (let k = 0; k < total; k += 1) {
-      const buffer = bufferAt(record, k);
-      const data = dataAt(geometry, k);
-      if (buffer !== null && data !== undefined) {
-        this.#staging.write(buffer, data);
+    const nBuf = record.normalBuffer;
+    const nData = geometry.normals;
+    if (
+      nBuf !== null &&
+      (nData === undefined || sizes.get(nBuf) !== alignedSize(nData.byteLength))
+    ) {
+      return false;
+    }
+    const cBuf = record.colorBuffer;
+    const cData = geometry.colors;
+    if (cBuf === null) {
+      if (cData !== undefined) return false;
+    } else if (
+      cData === undefined ||
+      sizes.get(cBuf) !== alignedSize(cData.byteLength)
+    ) {
+      return false;
+    }
+    const uvBuf = record.uvBuffer;
+    const uvData = geometry.uvs;
+    if (uvBuf === null) {
+      if (uvData !== undefined) return false;
+    } else if (
+      uvData === undefined ||
+      sizes.get(uvBuf) !== alignedSize(uvData.byteLength)
+    ) {
+      return false;
+    }
+    const jBuf = record.jointBuffer;
+    const jData = geometry.joints;
+    if (
+      jBuf !== null &&
+      (jData === undefined || sizes.get(jBuf) !== alignedSize(jData.byteLength))
+    ) {
+      return false;
+    }
+    const wBuf = record.weightBuffer;
+    const wData = geometry.weights;
+    if (
+      wBuf !== null &&
+      (wData === undefined || sizes.get(wBuf) !== alignedSize(wData.byteLength))
+    ) {
+      return false;
+    }
+    const p1Buf = record.position1Buffer;
+    const p1Data = geometry.positions1;
+    if (
+      p1Buf !== null &&
+      (p1Data === undefined ||
+        sizes.get(p1Buf) !== alignedSize(p1Data.byteLength))
+    ) {
+      return false;
+    }
+    const n1Buf = record.normal1Buffer;
+    const n1Data = geometry.normals1;
+    if (
+      n1Buf !== null &&
+      (n1Data === undefined ||
+        sizes.get(n1Buf) !== alignedSize(n1Data.byteLength))
+    ) {
+      return false;
+    }
+    const iBuf = record.indexBuffer;
+    const iData = geometry.indices;
+    if (iBuf === null) {
+      if (iData !== undefined) return false;
+    } else if (
+      iData === undefined ||
+      sizes.get(iBuf) !== alignedSize(iData.byteLength) ||
+      (record.indexFormat === "uint16") !== iData instanceof Uint16Array
+    ) {
+      return false;
+    }
+    const uv1Buf = record.uv1Buffer ?? null;
+    const uv1Data = geometry.uvs1;
+    if (uv1Buf === null) {
+      if (uv1Data !== undefined) return false;
+    } else if (
+      uv1Data === undefined ||
+      sizes.get(uv1Buf) !== alignedSize(uv1Data.byteLength)
+    ) {
+      return false;
+    }
+    const tBuf = record.tangentBuffer ?? null;
+    const tData = geometry.tangents;
+    if (tBuf === null) {
+      if (tData !== undefined) return false;
+    } else if (
+      tData === undefined ||
+      sizes.get(tBuf) !== alignedSize(tData.byteLength)
+    ) {
+      return false;
+    }
+    const extraCount = record.extraMorphBuffers.length;
+    if (extraCount > 0) {
+      for (let k = 0; k < extraCount; k += 1) {
+        const buffer = record.extraMorphBuffers[k];
+        const data = extraMorphData(geometry, k);
+        if (buffer === null) continue;
+        if (
+          data === undefined ||
+          sizes.get(buffer) !== alignedSize(data.byteLength)
+        ) {
+          return false;
+        }
+      }
+    }
+    const staging = this.#staging;
+    staging.write(record.positionBuffer, pos);
+    if (nBuf !== null && nData !== undefined) staging.write(nBuf, nData);
+    if (cBuf !== null && cData !== undefined) staging.write(cBuf, cData);
+    if (uvBuf !== null && uvData !== undefined) staging.write(uvBuf, uvData);
+    if (jBuf !== null && jData !== undefined) staging.write(jBuf, jData);
+    if (wBuf !== null && wData !== undefined) staging.write(wBuf, wData);
+    if (p1Buf !== null && p1Data !== undefined) staging.write(p1Buf, p1Data);
+    if (n1Buf !== null && n1Data !== undefined) staging.write(n1Buf, n1Data);
+    if (iBuf !== null && iData !== undefined) staging.write(iBuf, iData);
+    if (uv1Buf !== null && uv1Data !== undefined)
+      staging.write(uv1Buf, uv1Data);
+    if (tBuf !== null && tData !== undefined) staging.write(tBuf, tData);
+    if (extraCount > 0) {
+      for (let k = 0; k < extraCount; k += 1) {
+        const buffer = record.extraMorphBuffers[k];
+        const data = extraMorphData(geometry, k);
+        if (buffer !== null && data !== undefined) {
+          staging.write(buffer, data);
+        }
       }
     }
     return true;
@@ -768,13 +850,14 @@ export class WgpuGeometryCache {
     usage: number,
     label: string,
   ): GpuBuffer {
+    const size = alignedSize(data.byteLength);
     const buffer = this.#device.createBuffer({
       label,
-      size: alignedSize(data.byteLength),
+      size,
       usage: usage | GPU_BUFFER_USAGE.COPY_DST,
     });
     this.#staging.writeDirect(buffer, data);
-    this.#sizes.set(buffer, alignedSize(data.byteLength));
+    this.#sizes.set(buffer, size);
     return buffer;
   }
 

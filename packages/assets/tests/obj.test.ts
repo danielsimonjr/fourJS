@@ -97,6 +97,18 @@ f 1/1 2//1 3`),
       "v 1 2",
       "v 1e+1000 0 0",
       "v 0xff 0 0",
+      "v + 0 0",
+      "v - 0 0",
+      "v . 0 0",
+      "v 1E 0 0",
+      "v 1e- 0 0",
+      "v +1.5e2x 0 0",
+      "f + 1 2",
+      "f 9007199254740993 1 2",
+      "f /1 1 2",
+      "f 1/ 1 2",
+      "vx 1 2",
+      "x 1 2",
       "v 0 0 0 100 0 0",
       "vn 0 0",
       "vt",
@@ -287,4 +299,34 @@ it("bounds temporary polygon data and reports degenerate polygon input with its 
       "flat.obj",
     ),
   ).rejects.toMatchObject({ context: { loader: "obj", line: 5 } });
+});
+
+it("parses signed decimal slices, Unicode whitespace and long index lists", async () => {
+  const points = Array.from({ length: 40 }, (_, i) => (i % 3) + 1);
+  const mesh = await createObjLoader().load(
+    new Response(`  v\u00a0-.125\u2003+1.5E+1\f-2.e-1
+v 12345678901234567 0.123456789012345678 +1
+v 0 0 0
+f +1 0000000000000002 -1
+p ${points.join(" ")}`),
+    "decimal.obj",
+  );
+  expect(mesh.positions).toEqual(
+    Float32Array.of(
+      -0.125,
+      15,
+      -0.2,
+      Number("12345678901234567"),
+      Number("0.123456789012345678"),
+      1,
+      0,
+      0,
+      0,
+    ),
+  );
+  expect(mesh.points?.positions).toEqual(
+    Float32Array.from(
+      points.flatMap((i) => [...mesh.positions.slice(3 * (i - 1), 3 * i)]),
+    ),
+  );
 });

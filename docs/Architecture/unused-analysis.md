@@ -4,17 +4,17 @@
 
 # Unused Files and Exports Analysis
 
-**Generated**: 2026-12-24
+**Generated**: 2026-12-29
 
 ## Summary
 
 - **Potentially unused files**: 0
-- **Dormant files** (runtime code on disk, unreachable from any entry/build root): 3
+- **Dormant files** (runtime code on disk, unreachable from any entry/build root): 4
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
-  - **Test-only (exercised by a test, ships nothing)**: 3
-- **Potentially unused exports**: 79
-  - **Unreferenced anywhere (deletion candidates)**: 6
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 73
+  - **Test-only (exercised by a test, ships nothing)**: 4
+- **Potentially unused exports**: 139
+  - **Unreferenced anywhere (deletion candidates)**: 8
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 131
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -34,6 +34,10 @@ directly. Not dead; not shipped. No action needed.
 ### `packages/diagnostics` (1)
 
 - `packages/diagnostics/src/dev-warnings.ts`
+
+### `packages/geometry` (1)
+
+- `packages/geometry/src/scanline-candidates.ts`
 
 ### `packages/text` (2)
 
@@ -56,6 +60,14 @@ parser can't see (dynamic access, docs examples, published-API contract) before 
 - `NEUTRAL_ISOLATE_TYPES` (constant)
 - `TRAILING_TYPES` (constant)
 
+### `packages/assets/src/jxl-vardct-transforms.ts`
+
+- `JxlAcStrategyId` (type)
+
+### `packages/assets/src/jxl-vardct-dequant.ts`
+
+- `JXL_DEFAULT_M_LF` (constant)
+
 ### `packages/render-webgl/src/gl-program.ts`
 
 - `JOINTS1_ATTRIBUTE_LOCATION` (constant)
@@ -67,26 +79,34 @@ Not imported cross-file, but referenced within their own module — they type or
 support exports that ARE used, so they cannot be deleted in isolation. Mostly
 interfaces typing live guards and per-package API completeness, not rot.
 
-### `packages/materials/src/shader-js.ts`
+### `packages/geometry/src/fill-work.ts`
 
-- `SHADER_JS_LANGUAGE` (constant) — 2 in-file refs
+- `FillRingsWork` (interface) — 3 in-file refs
 
-### `packages/materials/src/shader-code-wrappers.ts`
+### `packages/geometry/src/work-limit.ts`
 
-- `ShaderTslFnCall` (type) — 2 in-file refs
+- `MAXIMUM_GROUPED_INDICES` (constant) — 2 in-file refs
 
-### `packages/materials/src/shader-tsl-fn-call.ts`
+### `packages/geometry/src/tessellation.ts`
 
-- `ShaderTslFnHost` (interface) — 2 in-file refs
-- `ShaderTslFnResolved` (interface) — 3 in-file refs
+- `MAXIMUM_STROKE_VERTICES` (constant) — 1 in-file ref
 
-### `packages/materials/src/shader-tangent-frame.ts`
+### `packages/geometry/src/geometry.ts`
 
-- `shaderTangentViewFrame` (function) — 2 in-file refs
+- `nextGeometryIdentifier` (function) — 1 in-file ref
 
-### `packages/text/src/sfnt/charstring.ts`
+### `packages/geometry/src/svg-document.ts`
 
-- `CharstringContext` (interface) — 3 in-file refs
+- `parseTransform` (function) — 2 in-file refs
+
+### `packages/geometry/src/sculpt-relaxation.ts`
+
+- `SculptFace` (interface) — 2 in-file refs
+
+### `packages/geometry/src/path-boolean.ts`
+
+- `ringsContain` (function) — 2 in-file refs
+- `MAXIMUM_BOOLEAN_WORK` (constant) — 1 in-file ref
 
 ### `packages/text/src/bidi/char-types.ts`
 
@@ -94,19 +114,106 @@ interfaces typing live guards and per-package API completeness, not rot.
 - `ISOLATE_INIT_TYPES` (constant) — 1 in-file ref
 - `BN_LIKE_TYPES` (constant) — 1 in-file ref
 
+### `packages/text/src/sfnt/charstring.ts`
+
+- `CharstringContext` (interface) — 3 in-file refs
+
+### `packages/physics-rapier/src/snapshot-meta.ts`
+
+- `SnapshotTableRules` (interface) — 1 in-file ref
+- `RestoredSolverWorld` (interface) — 2 in-file refs
+- `SnapshotTables` (interface) — 2 in-file refs
+
+### `packages/assets/src/jxl-lf-global.ts`
+
+- `JxlQuantizer` (interface) — 2 in-file refs
+- `JxlLfChannelCorrelation` (interface) — 2 in-file refs
+
+### `packages/assets/src/jxl-vardct-transforms.ts`
+
+- `JxlAcStrategyInfo` (interface) — 1 in-file ref
+
+### `packages/assets/src/jxl-xyb.ts`
+
+- `JxlOpsinInverseParams` (interface) — 1 in-file ref
+- `JXL_DEFAULT_INVERSE_OPSIN_MATRIX` (constant) — 1 in-file ref
+- `JXL_DEFAULT_OPSIN_BIAS` (constant) — 1 in-file ref
+
+### `packages/assets/src/jxl-ma-tree.ts`
+
+- `FilteredMaTree` (interface) — 1 in-file ref
+
+### `packages/assets/src/bounded-raw-codec.ts`
+
+- `RawCodecSpec` (interface) — 1 in-file ref
+
+### `packages/assets/src/jxl-entropy.ts`
+
+- `HybridUintConfig` (interface) — 5 in-file refs
+- `AnsAliasTable` (interface) — 4 in-file refs
+
+### `packages/assets/src/rhino-subd-level.ts`
+
+- `SubDSavedPoints` (interface) — 1 in-file ref
+
+### `packages/assets/src/jxl-vardct-decode.ts`
+
+- `JxlHfPass` (interface) — 2 in-file refs
+- `JxlHfGlobal` (interface) — 4 in-file refs
+- `JxlVardctImage` (interface) — 8 in-file refs
+
+### `packages/assets/src/jxl-modular.ts`
+
+- `ModularDecodeOptions` (interface) — 2 in-file refs
+
+### `packages/assets/src/jxl-bit-reader.ts`
+
+- `U32Dist` (type) — 4 in-file refs
+
 ### `packages/assets/src/rhino-light.ts`
 
 - `RhinoLightRecord` (interface) — 1 in-file ref
 
-### `packages/assets/src/rhino-tables.ts`
+### `packages/assets/src/jxl-vardct-dequant.ts`
 
-- `RhinoLayerRecord` (interface) — 3 in-file refs
-- `RhinoTables` (interface) — 1 in-file ref
-- `RhinoColor` (type) — 9 in-file refs
+- `quantMult` (function) — 1 in-file ref
+- `quantInterpolate` (function) — 2 in-file refs
 
-### `packages/assets/src/rhino-curves.ts`
+### `packages/assets/src/legacy-texture-surface.ts`
 
-- `RhinoSegmentVisitor` (type) — 8 in-file refs
+- `LegacySurface` (interface) — 1 in-file ref
+
+### `packages/assets/src/jxl-render.ts`
+
+- `PATCH_ALPHA_WEIGHTED_ADD_ABOVE` (constant) — 6 in-file refs
+
+### `packages/assets/src/jxl-restoration.ts`
+
+- `JXL_DEFAULT_EPF_SHARP_LUT` (constant) — 1 in-file ref
+- `JXL_DEFAULT_EPF_QUANT_MUL` (constant) — 1 in-file ref
+
+### `packages/assets/src/vtk-data.ts`
+
+- `VtkCells` (interface) — 1 in-file ref
+
+### `packages/assets/src/jxl-frame-header.ts`
+
+- `JxlRestorationFilter` (interface) — 3 in-file refs
+- `JxlRect` (interface) — 3 in-file refs
+- `JxlToc` (interface) — 1 in-file ref
+- `JxlFrameType` (type) — 2 in-file refs
+
+### `packages/assets/src/jxl-modular-transforms.ts`
+
+- `MAX_MODULAR_CHANNELS` (constant) — 1 in-file ref
+
+### `packages/assets/src/jxl-decode.ts`
+
+- `downsamplingBracket` (function) — 1 in-file ref
+- `decodeFrame` (function) — 1 in-file ref
+- `JxlDecodedFrame` (interface) — 4 in-file refs
+- `JxlLfFrame` (interface) — 2 in-file refs
+- `JxlDisplayedFrame` (interface) — 1 in-file ref
 
 ### `packages/assets/src/rhino-archive.ts`
 
@@ -119,35 +226,50 @@ interfaces typing live guards and per-package API completeness, not rot.
 - `TCODE_OPENNURBS_CLASS_USERDATA_HEADER` (constant) — 1 in-file ref
 - `TCODE_OPENNURBS_CLASS_END` (constant) — 1 in-file ref
 
-### `packages/assets/src/rhino-subd-level.ts`
+### `packages/assets/src/rhino-curves.ts`
 
-- `SubDSavedPoints` (interface) — 1 in-file ref
+- `RhinoSegmentVisitor` (type) — 8 in-file refs
 
-### `packages/assets/src/vtk-data.ts`
+### `packages/assets/src/jxl-image-header.ts`
 
-- `VtkCells` (interface) — 1 in-file ref
+- `defaultColorEncoding` (function) — 2 in-file refs
+- `readColorEncoding` (function) — 1 in-file ref
+- `JxlSize` (interface) — 3 in-file refs
+- `JxlAnimationHeader` (interface) — 1 in-file ref
+- `JxlToneMapping` (interface) — 3 in-file refs
+- `JxlOpsinInverseMatrix` (interface) — 2 in-file refs
+- `JxlColorDescription` (interface) — 1 in-file ref
+- `JxlExtraChannelType` (type) — 2 in-file refs
+- `JxlColorSpace` (type) — 3 in-file refs
+- `JxlWhitePoint` (type) — 2 in-file refs
+- `JxlPrimaries` (type) — 2 in-file refs
+- `JxlRenderingIntent` (type) — 2 in-file refs
+- `JxlXy` (type) — 9 in-file refs
+
+### `packages/assets/src/rhino-tables.ts`
+
+- `RhinoLayerRecord` (interface) — 3 in-file refs
+- `RhinoTables` (interface) — 1 in-file ref
+- `RhinoColor` (type) — 9 in-file refs
+
+### `packages/assets/src/jxl-features.ts`
+
+- `JxlQuantizedSpline` (interface) — 3 in-file refs
+- `JxlSpline` (interface) — 1 in-file ref
+- `JxlNoiseOptions` (interface) — 1 in-file ref
 
 ### `packages/assets/src/rhino-geometry.ts`
 
 - `RhinoGeometryOptions` (interface) — 2 in-file refs
 
-### `packages/assets/src/bounded-raw-codec.ts`
+### `packages/render-webgl/src/gl-batch.ts`
 
-- `RawCodecSpec` (interface) — 1 in-file ref
+- `INSTANCE_MODEL_LOCATION` (constant) — 3 in-file refs
+- `INSTANCE_NORMAL_LOCATION` (constant) — 3 in-file refs
 
-### `packages/assets/src/legacy-texture-surface.ts`
+### `packages/render-webgl/src/gl-program.ts`
 
-- `LegacySurface` (interface) — 1 in-file ref
-
-### `packages/physics-soft/src/pbd.ts`
-
-- `PbdTuning` (interface) — 2 in-file refs
-
-### `packages/physics-rapier/src/snapshot-meta.ts`
-
-- `SnapshotTableRules` (interface) — 1 in-file ref
-- `RestoredSolverWorld` (interface) — 2 in-file refs
-- `SnapshotTables` (interface) — 2 in-file refs
+- `fogFragment` (function) — 1 in-file ref
 
 ### `packages/render-webgl/src/gl-probe-grid-registry.ts`
 
@@ -159,64 +281,23 @@ interfaces typing live guards and per-package API completeness, not rot.
 - `OCCLUSION_TEXTURE_UNIT` (constant) — 6 in-file refs
 - `SPECULAR_TEXTURE_UNIT` (constant) — 9 in-file refs
 
-### `packages/render-webgl/src/gl-program.ts`
+### `packages/particles/src/fields.ts`
 
-- `fogFragment` (function) — 1 in-file ref
+- `sampleTurbulenceInto` (function) — 3 in-file refs
+- `FIELD_WIND` (constant) — 2 in-file refs
+- `FIELD_RADIAL` (constant) — 2 in-file refs
+- `FIELD_TURBULENCE` (constant) — 2 in-file refs
+- `FIELD_SPRING` (constant) — 2 in-file refs
+- `FIELD_VOLUME_SPHERE` (constant) — 2 in-file refs
+- `FIELD_VOLUME_BOX` (constant) — 1 in-file ref
 
-### `packages/render-webgl/src/gl-batch.ts`
+### `packages/particles/src/emitter.ts`
 
-- `INSTANCE_MODEL_LOCATION` (constant) — 3 in-file refs
-- `INSTANCE_NORMAL_LOCATION` (constant) — 3 in-file refs
+- `EmitterRampInternals` (interface) — 3 in-file refs
 
-### `packages/geometry/src/tessellation.ts`
+### `packages/particles/src/pool.ts`
 
-- `MAXIMUM_TRIANGULATION_WORK` (constant) — 1 in-file ref
-- `MAXIMUM_STROKE_VERTICES` (constant) — 1 in-file ref
-
-### `packages/geometry/src/fill-work.ts`
-
-- `FillRingsWork` (interface) — 3 in-file refs
-- `MAXIMUM_FILL_WORK` (constant) — 1 in-file ref
-
-### `packages/geometry/src/path-boolean.ts`
-
-- `ringsContain` (function) — 2 in-file refs
-- `MAXIMUM_BOOLEAN_WORK` (constant) — 1 in-file ref
-
-### `packages/geometry/src/svg-document.ts`
-
-- `parseTransform` (function) — 2 in-file refs
-
-### `packages/geometry/src/geometry.ts`
-
-- `nextGeometryIdentifier` (function) — 1 in-file ref
-
-### `packages/geometry/src/work-limit.ts`
-
-- `MAXIMUM_GROUPED_INDICES` (constant) — 2 in-file refs
-
-### `packages/geometry/src/sculpt-relaxation.ts`
-
-- `SculptFace` (interface) — 2 in-file refs
-
-### `packages/render/src/texture.ts`
-
-- `textureChainBytes` (function) — 1 in-file ref
-
-### `packages/render/src/wood-shader-registration.ts`
-
-- `WoodShaderRegistration` (interface) — 2 in-file refs
-
-### `packages/render-webgpu/src/wgpu-skinning.ts`
-
-- `createJointPaletteTextureBindGroupLayout` (function) — 1 in-file ref
-- `JOINT_TEXTURE_BINDING` (constant) — 3 in-file refs
-- `JOINT_TEXTURE_INFO_BINDING` (constant) — 3 in-file refs
-- `JOINT_TEXTURE_INFO_STRIDE` (constant) — 5 in-file refs
-
-### `packages/render-webgpu/src/wgpu-texture.ts`
-
-- `compressedFeature` (function) — 3 in-file refs
+- `PoolInternals` (interface) — 3 in-file refs
 
 ### `packages/render-webgpu/src/wgpu-unlit.ts`
 
@@ -227,15 +308,14 @@ interfaces typing live guards and per-package API completeness, not rot.
 
 - `WgpuIesLighting` (interface) — 4 in-file refs
 
+### `packages/render-webgpu/src/wgpu-texture.ts`
+
+- `compressedFeature` (function) — 3 in-file refs
+
 ### `packages/render-webgpu/src/wgpu-pipeline-memo.ts`
 
 - `WgpuPipelineRequest` (interface) — 1 in-file ref
 - `MutableWgpuPipelineRequest` (interface) — 1 in-file ref
-
-### `packages/render-webgpu/src/wgpu-compute.ts`
-
-- `StorageAttributeDescriptor` (interface) — 2 in-file refs
-- `StorageAttributeUploadLayout` (interface) — 3 in-file refs
 
 ### `packages/render-webgpu/src/wgpu-lit.ts`
 
@@ -243,17 +323,29 @@ interfaces typing live guards and per-package API completeness, not rot.
 - `INSTANCE_STRIDE_BYTES` (constant) — 1 in-file ref
 - `INSTANCE_BUFFER_LAYOUT` (constant) — 1 in-file ref
 
-### `packages/fourjs/src/inspector-texture-display.ts`
+### `packages/render-webgpu/src/wgpu-skinning.ts`
 
-- `PreviewImage` (interface) — 3 in-file refs
+- `createJointPaletteTextureBindGroupLayout` (function) — 1 in-file ref
+- `JOINT_TEXTURE_BINDING` (constant) — 3 in-file refs
+- `JOINT_TEXTURE_INFO_BINDING` (constant) — 3 in-file refs
+- `JOINT_TEXTURE_INFO_STRIDE` (constant) — 5 in-file refs
 
-### `packages/fourjs/src/three-primitive-surface.ts`
+### `packages/render-webgpu/src/wgpu-compute.ts`
 
-- `MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES` (constant) — 1 in-file ref
+- `StorageAttributeDescriptor` (interface) — 2 in-file refs
+- `StorageAttributeUploadLayout` (interface) — 3 in-file refs
 
 ### `packages/fourjs/src/skyscraper-interior.ts`
 
 - `RoomRandom` (type) — 2 in-file refs
+
+### `packages/fourjs/src/scene-serializers.ts`
+
+- `CANVAS_VIEW_NODE_TYPE` (constant) — 2 in-file refs
+
+### `packages/fourjs/src/three-primitive-surface.ts`
+
+- `MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES` (constant) — 1 in-file ref
 
 ### `packages/fourjs/src/compat/json-resources.ts`
 
@@ -263,14 +355,61 @@ interfaces typing live guards and per-package API completeness, not rot.
 
 - `visibilityGeometryShader` (constant) — 2 in-file refs
 
+### `packages/fourjs/src/inspector-texture-display.ts`
+
+- `PreviewImage` (interface) — 3 in-file refs
+
 ### `packages/fourjs/src/three-shape.ts`
 
 - `sampleCurve` (function) — 1 in-file ref
 
-### `packages/fourjs/src/scene-serializers.ts`
+### `packages/input/src/triangle-data.ts`
 
-- `CANVAS_VIEW_NODE_TYPE` (constant) — 2 in-file refs
+- `PreparedRay` (interface) — 3 in-file refs
+
+### `packages/render/src/wood-shader-registration.ts`
+
+- `WoodShaderRegistration` (interface) — 2 in-file refs
+
+### `packages/render/src/texture.ts`
+
+- `textureChainBytes` (function) — 1 in-file ref
 
 ### `packages/serialization/src/four-binary-writer.ts`
 
 - `assertWellFormedKey` (function) — 1 in-file ref
+
+### `packages/math/src/quaternion.ts`
+
+- `setQuaternionFromBasis` (function) — 2 in-file refs
+
+### `packages/animation/src/track.ts`
+
+- `executeMultiTransformFastPlan` (function) — 1 in-file ref
+- `MultiTransformFastPlan` (interface) — 2 in-file refs
+- `RevocableClaim` (interface) — 1 in-file ref
+
+### `packages/physics-soft/src/pbd.ts`
+
+- `PbdTuning` (interface) — 2 in-file refs
+
+### `packages/materials/src/shader-code-wrappers.ts`
+
+- `ShaderTslFnCall` (type) — 2 in-file refs
+
+### `packages/materials/src/shader-tangent-frame.ts`
+
+- `shaderTangentViewFrame` (function) — 2 in-file refs
+
+### `packages/materials/src/shader-graph.ts`
+
+- `analyzeShaderNodeType` (function) — 2 in-file refs
+
+### `packages/materials/src/shader-js.ts`
+
+- `SHADER_JS_LANGUAGE` (constant) — 2 in-file refs
+
+### `packages/materials/src/shader-tsl-fn-call.ts`
+
+- `ShaderTslFnHost` (interface) — 2 in-file refs
+- `ShaderTslFnResolved` (interface) — 3 in-file refs

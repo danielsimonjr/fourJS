@@ -2087,3 +2087,33 @@ describe("setEventInterest (2026-09-11)", () => {
     adapter.dispose();
   });
 });
+
+it("requires the exact live handle for each registered solver object", async () => {
+  const adapter = await createAdapter();
+  const { body: bodyA, collider } = createFloor(adapter);
+  const bodyB = adapter.createBody({
+    type: "dynamic",
+    position: new Vector3(0, 2, 0),
+  });
+  const joint = adapter.createJoint({
+    type: "prismatic",
+    bodyA,
+    bodyB,
+    axis: new Vector3(0, 1, 0),
+  });
+  const unrelated = adapter.createBody({ type: "dynamic" });
+  adapter.destroyBody(unrelated);
+  expect(adapter.getJointId(joint)).toBe(1);
+  expect(() => adapter.getBodyId({ ...bodyA })).toThrow(
+    /Body handle is not valid/u,
+  );
+  expect(() => adapter.getColliderId({ ...collider })).toThrow(
+    /Collider handle is not valid/u,
+  );
+  expect(() => adapter.getJointId({ ...joint })).toThrow(
+    /Joint handle is not valid/u,
+  );
+  adapter.dispose();
+  expect(() => adapter.getColliderId(collider)).toThrow(FourError);
+  expect(() => adapter.getJointId(joint)).toThrow(FourError);
+});

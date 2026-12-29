@@ -32,3 +32,9 @@ it("supports typed buffers and rejects overlapping or undersized scratch", () =>
   expect([...values]).toEqual([0, 1, 0x80000000, 0xffffffff]);
   radixSort([]);
 });
+
+it("allocates scratch when sorting unsigned keys without options", () => {
+  const values = Uint32Array.of(0xffffffff, 0, 10, 3);
+  radixSort(values);
+  expect(values).toEqual(Uint32Array.of(0, 3, 10, 0xffffffff));
+});

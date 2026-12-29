@@ -594,3 +594,39 @@ describe("body tuning", () => {
     expect(a.getBodyMass(h)).toBeCloseTo(3, 6);
   });
 });
+
+it("validates planar joint directions and preserves a negative revolute axis", () => {
+  const a = make();
+  const bodyA = body(a, 0, 0, "static");
+  const bodyB = body(a, 1, 0);
+  expect(() =>
+    a.createJoint({ type: "prismatic", bodyA, bodyB, axis: new Vector3() }),
+  ).toThrow(/non-zero/);
+  for (const axis of [
+    new Vector2(1, 0),
+    new Vector3(0, 0, 0),
+    new Vector3(0, 0, Infinity),
+  ]) {
+    expect(() =>
+      a.createJoint({ type: "revolute", bodyA, bodyB, axis }),
+    ).toThrow(/axis/);
+  }
+  const first = a.createJoint({
+    type: "revolute",
+    bodyA,
+    bodyB,
+    axis: new Vector3(0, 0, 1),
+  });
+  a.destroyJoint(first);
+  a.createJoint({
+    type: "revolute",
+    bodyA,
+    bodyB,
+    axis: new Vector3(0, 0, -1),
+  });
+  a.createJoint({ type: "spring", bodyA, bodyB, stiffness: 1, restLength: 1 });
+  const snapshot = a.createSnapshot();
+  a.restoreSnapshot(snapshot);
+  expect(a.createSnapshot()).toEqual(snapshot);
+  a.dispose();
+});

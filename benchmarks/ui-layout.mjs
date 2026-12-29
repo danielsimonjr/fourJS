@@ -421,7 +421,10 @@ function runScenario(widgetCount) {
       cold.summary.medianMs - warm.summary.medianMs,
       MS_DIGITS,
     ),
-    coldOverWarmRatio: round(cold.summary.medianMs / warm.summary.medianMs, 2),
+    coldOverWarmRatio:
+      warm.summary.medianMs > 0
+        ? round(cold.summary.medianMs / warm.summary.medianMs, 2)
+        : 0,
     /**
      * `incremental` does strictly more work than `warm` — the same walk plus
      * {@link INCREMENTAL_LABELS} text re-measurements — so a ratio below 1 is
@@ -429,13 +432,14 @@ function runScenario(widgetCount) {
      * through. Published rather than smoothed: it is the scale below which no
      * two numbers in this row may be compared.
      */
-    incrementalOverWarmRatio: round(
-      incremental.summary.medianMs / warm.summary.medianMs,
-      3,
-    ),
-    widgetsPerSecondWarm: Math.round(
-      (widgetCount / warm.summary.medianMs) * 1000,
-    ),
+    incrementalOverWarmRatio:
+      warm.summary.medianMs > 0
+        ? round(incremental.summary.medianMs / warm.summary.medianMs, 3)
+        : 0,
+    widgetsPerSecondWarm:
+      warm.summary.medianMs > 0
+        ? Math.round((widgetCount / warm.summary.medianMs) * 1000)
+        : 0,
     warmInsideFrameBudgetAtP95: warm.summary.p95Ms <= FRAME_BUDGET_MS,
     coldInsideFrameBudgetAtP95: cold.summary.p95Ms <= FRAME_BUDGET_MS,
   };
@@ -506,11 +510,9 @@ const inversions = rows.filter((row) => row.incrementalOverWarmRatio < 1);
  * with O(1) work at each — so a value above 1 is a memory-hierarchy effect on
  * this host, not an algorithmic term. Recorded, not explained away.
  */
-const perWidgetSpread = round(
-  Math.max(...rows.map((row) => row.warmNanosecondsPerWidget)) /
-    Math.min(...rows.map((row) => row.warmNanosecondsPerWidget)),
-  2,
-);
+const minWarmNs = Math.min(...rows.map((row) => row.warmNanosecondsPerWidget));
+const maxWarmNs = Math.max(...rows.map((row) => row.warmNanosecondsPerWidget));
+const perWidgetSpread = minWarmNs > 0 ? round(maxWarmNs / minWarmNs, 2) : 1;
 
 // --- the record --------------------------------------------------------------
 

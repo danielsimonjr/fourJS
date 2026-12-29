@@ -1278,12 +1278,12 @@ export class Application extends EventEmitter<ApplicationEventMap> {
           // §84's `physicsStepTime`: seconds inside `world.step` — the solve
           // itself, summed over the frame's fixed steps — and not the event
           // dispatch, which is §39 step 9's delivery rather than the solver's
-          // work. `DEV ? … : null` for A-4's reason: the literal `null` in a
-          // production build makes the measuring branch unreachable.
-          const stats = DEV ? this.stats : null;
-          if (stats === null) {
+          // work. Guard directly on `DEV` so bundlers fold the measuring branch
+          // and drop `@fourjs/diagnostics` in production builds (A-4).
+          if (!DEV || this.stats === null) {
             world.step(context.time.fixedDeltaTime);
           } else {
+            const stats = this.stats;
             const now = this.#now ?? monotonicNowSeconds;
             const started = now();
             try {
@@ -1326,29 +1326,27 @@ export class Application extends EventEmitter<ApplicationEventMap> {
       // that is what the frame pays for simulating; the solver's own share is
       // `physicsStepTime`, which only the solver can report (staged).
       //
-      // `DEV ? … : null` rather than `this.stats` (A-4): in a production build
-      // the initializer is the literal `null`, so the measuring branch below is
-      // provably unreachable and the timing calls disappear with it. In
-      // development it is exactly `this.stats` and the behaviour is unchanged.
-      const stats = DEV ? this.stats : null;
-      if (stats === null) {
+      // Guard directly on `DEV` so bundlers fold the measuring branch and drop
+      // `@fourjs/diagnostics` in production builds (A-4).
+      if (DEV && this.stats !== null) {
+        const stats = this.stats;
+        // The default clock is resolved here rather than in the constructor so
+        // that `monotonicNowSeconds` — and with it `@fourjs/diagnostics` — is named
+        // only from code a production build deletes (A-4; see `#now`).
+        const now = this.#now ?? monotonicNowSeconds;
+        const started = now();
+        try {
+          runSystems?.(time);
+          this.emit("fixedUpdate", time);
+        } finally {
+          // In a `finally` so a throwing system leaves the accumulator holding
+          // the time it really spent rather than losing the step entirely; the
+          // exception propagates unchanged.
+          stats.simulationTime += now() - started;
+        }
+      } else {
         runSystems?.(time);
         this.emit("fixedUpdate", time);
-        return;
-      }
-      // The default clock is resolved here rather than in the constructor so
-      // that `monotonicNowSeconds` — and with it `@fourjs/diagnostics` — is named
-      // only from code a production build deletes (A-4; see `#now`).
-      const now = this.#now ?? monotonicNowSeconds;
-      const started = now();
-      try {
-        runSystems?.(time);
-        this.emit("fixedUpdate", time);
-      } finally {
-        // In a `finally` so a throwing system leaves the accumulator holding
-        // the time it really spent rather than losing the step entirely; the
-        // exception propagates unchanged.
-        stats.simulationTime += now() - started;
       }
     };
 
@@ -1712,13 +1710,12 @@ export class Application extends EventEmitter<ApplicationEventMap> {
         { context: { method: "step", reentrant: true } },
       );
     }
-    // A-4, as in `onFixedStep` above: `null` by construction in a production
-    // build, so both measuring blocks in this method fold away and with them
-    // every reference this module has to `@fourjs/diagnostics`,
-    // `geometryMemoryBytes`, and `textureMemoryBytes`.
-    const stats = DEV ? this.stats : null;
+    // A-4: guard directly on `DEV` so both measuring blocks fold away in
+    // production builds and drop `@fourjs/diagnostics`, `geometryMemoryBytes`,
+    // and `textureMemoryBytes`.
     let frameStarted = 0;
-    if (stats !== null) {
+    if (DEV && this.stats !== null) {
+      const stats = this.stats;
       // §84's frame boundary (A-1). Everything goes back to "not measured"
       // first, so a producer that does not run this frame cannot leave last
       // frame's number standing; the two accumulators this class owns then
@@ -1740,7 +1737,8 @@ export class Application extends EventEmitter<ApplicationEventMap> {
       frameStarted = (this.#now ?? monotonicNowSeconds)();
     }
     const droppedBefore = DEV ? this.scheduler.time.droppedTime : 0;
-    const mathAllocBefore = DEV && stats !== null ? constructionCount() : 0;
+    const mathAllocBefore =
+      DEV && this.stats !== null ? constructionCount() : 0;
     this.#stepping = true;
     try {
       withShaderFrame(this.renderer, () => this.scheduler.step(elapsedSeconds));
@@ -1768,13 +1766,14 @@ export class Application extends EventEmitter<ApplicationEventMap> {
             `TimeState.droppedTime is now ${dropped.toFixed(4)}s and is not recovered.`,
         );
       }
-      if (stats !== null) {
+      if (this.stats !== null) {
         auditFrameAllocations(mathAllocBefore, constructionCount(), {
           label: "Application.step",
         });
       }
     }
-    if (stats !== null) {
+    if (DEV && this.stats !== null) {
+      const stats = this.stats;
       if (this.#renderStatistics !== null) {
         recordRenderStatistics(stats, this.#renderStatistics);
       }

@@ -158,12 +158,15 @@ export interface UnitSystemInit {
  * precisely the behaviour it has today, at no cost, and
  * {@link resolveUnitSystem} returns this very object when called with nothing.
  */
-export const SI_UNITS: UnitSystem = Object.freeze({
+export const SI_UNITS: UnitSystem = /* @__PURE__ */ Object.freeze({
   length: "meter",
   mass: "kilogram",
   time: "second",
   angle: "radian",
-  scale: Object.freeze({ lengthToMeters: 1, massToKilograms: 1 }),
+  scale: /* @__PURE__ */ Object.freeze({
+    lengthToMeters: 1,
+    massToKilograms: 1,
+  }),
 });
 
 /** Radians in one degree. One constant, used in both directions (see header). */
@@ -173,33 +176,35 @@ const RADIANS_PER_DEGREE = Math.PI / 180;
 const SECONDS_PER_MILLISECOND = 0.001;
 
 /** Metres in one of each named §40 length unit. `"custom"` is resolved per system. */
-const METERS_PER_LENGTH_UNIT: Readonly<Record<string, number>> = Object.freeze({
-  meter: 1,
-  centimeter: 0.01,
-  millimeter: 0.001,
-});
+const METERS_PER_LENGTH_UNIT: Readonly<Record<string, number>> =
+  /* @__PURE__ */ Object.freeze({
+    meter: 1,
+    centimeter: 0.01,
+    millimeter: 0.001,
+  });
 
 /** Kilograms in one of each named §40 mass unit. */
-const KILOGRAMS_PER_MASS_UNIT: Readonly<Record<string, number>> = Object.freeze(
-  {
+const KILOGRAMS_PER_MASS_UNIT: Readonly<Record<string, number>> =
+  /* @__PURE__ */ Object.freeze({
     kilogram: 1,
     gram: 0.001,
-  },
-);
+  });
 
 /** Display symbols, for {@link unitSymbol}. `"custom"` has no name in §40. */
-const SYMBOLS: Readonly<Record<string, string>> = Object.freeze({
-  meter: "m",
-  centimeter: "cm",
-  millimeter: "mm",
-  kilogram: "kg",
-  gram: "g",
-  second: "s",
-  millisecond: "ms",
-  radian: "rad",
-  degree: "°",
-  custom: "",
-});
+const SYMBOLS: Readonly<Record<string, string>> = /* @__PURE__ */ Object.freeze(
+  {
+    meter: "m",
+    centimeter: "cm",
+    millimeter: "mm",
+    kilogram: "kg",
+    gram: "g",
+    second: "s",
+    millisecond: "ms",
+    radian: "rad",
+    degree: "°",
+    custom: "",
+  },
+);
 
 const LENGTH_UNITS: readonly LengthUnit[] = [
   "meter",

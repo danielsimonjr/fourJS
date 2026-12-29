@@ -980,6 +980,21 @@ describe("buffers (§96)", () => {
     );
   });
 
+  it.each(["éaaa", "aéaa", "aaéa", "aaaé", "éa==", "aé==", "aaé=", "a=aa"])(
+    "reports the first invalid byte in a full or padded base64 quartet (%s)",
+    async (quartet) => {
+      const payload = "AAAA" + quartet;
+      const document = corrupt(triangleDocument(), (c) => {
+        (c["buffers"] as { uri: string }[])[0].uri =
+          "data:application/octet-stream;base64," + payload;
+      });
+      await expect(load(document)).rejects.toMatchObject({
+        code: "ASSET_LOAD_FAILED",
+        context: { index: payload.search(/[^a-zA-Z]/) },
+      });
+    },
+  );
+
   it("refuses a base64 payload whose decoded size is over budget before allocating (§96)", async () => {
     // The declared byteLength (42) passes the 45-byte limit; the padded
     // payload decodes to 48 bytes and is refused before allocation.

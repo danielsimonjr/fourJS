@@ -215,6 +215,7 @@ export class Slider extends Panel {
       );
     }
     this.#min = value;
+    this.markUiDirty(false);
     this.value = this.#value;
   }
 
@@ -237,6 +238,7 @@ export class Slider extends Panel {
       );
     }
     this.#max = value;
+    this.markUiDirty(false);
     this.value = this.#value;
   }
 
@@ -264,6 +266,7 @@ export class Slider extends Panel {
       );
     }
     this.#step = value;
+    this.markUiDirty(false);
     this.value = this.#value;
   }
 
@@ -289,11 +292,13 @@ export class Slider extends Panel {
     const previous = this.#value;
     this.#value = resolved;
     this.notifyContentChange();
-    this.emit("uivaluechange", {
-      widget: this,
-      previous,
-      current: resolved,
-    });
+    if (this.listenerCount("uivaluechange") > 0) {
+      this.emit("uivaluechange", {
+        widget: this,
+        previous,
+        current: resolved,
+      });
+    }
   }
 
   /**

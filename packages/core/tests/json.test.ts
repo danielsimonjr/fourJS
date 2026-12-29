@@ -135,3 +135,21 @@ describe("cloneJsonValue depth ceiling (§96, 2026-09-11)", () => {
     expect(cloneJsonValue(deep)).toBeDefined();
   });
 });
+
+it("reports unsupported nested values with the full deferred field path", () => {
+  expect(() =>
+    cloneJsonValue({ groups: [{ entry: Symbol("key") }] }, "scene"),
+  ).toThrow("scene.groups[0].entry is a symbol, which JSON cannot represent.");
+});
+
+it("propagates exceptions from nested accessors without rewriting the error", () => {
+  const fault = new Error("unavailable field");
+  const source = [
+    {
+      get entry(): number {
+        throw fault;
+      },
+    },
+  ];
+  expect(() => cloneJsonValue(source)).toThrow(fault);
+});

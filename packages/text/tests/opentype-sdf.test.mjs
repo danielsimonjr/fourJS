@@ -154,6 +154,38 @@ const cases = [
 ];
 
 describe("the OpenType font-to-distance-field generator", () => {
+  it("encodes the same point distance for a collapsed contour and repeated vertices", () => {
+    const point = [250, 250, true];
+    const bytes = trueTypeFont({
+      glyphs: [[], simpleGlyph([point]), simpleGlyph(Array(9).fill(point))],
+    });
+    // A two-segment outline shares a distance field across channels. Repeating
+    // the point forces a spatial index with no extent and two empty wedges.
+    const atlas = createOpenTypeMsdfAtlas(bytes, {
+      characters: "AB",
+      pixelsPerEm: 32,
+      distanceRange: MSDF_RANGE,
+    });
+    for (const cell of atlas.glyphs.values()) {
+      let worst = 0;
+      for (let y = 0; y < cell.height; y++) {
+        for (let x = 0; x < cell.width; x++) {
+          const texel = ((cell.y + y) * atlas.width + cell.x + x) * 4;
+          const exact = -Math.min(
+            MSDF_RANGE,
+            Math.hypot(x + 0.5 - 8, y + 0.5 - 8 - atlas.descent),
+          );
+          for (let i = 0; i < 3; i++) {
+            const distance =
+              ((atlas.data[texel + i] / 255) * 2 - 1) * MSDF_RANGE;
+            worst = Math.max(worst, Math.abs(distance - exact));
+          }
+        }
+      }
+      expect(worst).toBeLessThanOrEqual(ENCODE_STEP);
+    }
+  });
+
   it.each(cases)(
     "encodes the exact outline distance behind the median for %s",
     (file, char) => {

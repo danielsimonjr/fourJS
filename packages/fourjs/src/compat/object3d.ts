@@ -26,11 +26,11 @@ import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "./math.js";
 import { EventDispatcher, Layers } from "./events.js";
 
 class PlainNode extends Node {}
-const owners = new WeakMap<Node, Object3D>();
+const owners = /* @__PURE__ */ new WeakMap<Node, Object3D>();
 let nextId = 0;
-const X = new Vector3(1, 0, 0),
-  Y = new Vector3(0, 1, 0),
-  Z = new Vector3(0, 0, 1);
+const X = /* @__PURE__ */ new Vector3(1, 0, 0),
+  Y = /* @__PURE__ */ new Vector3(0, 1, 0),
+  Z = /* @__PURE__ */ new Vector3(0, 0, 1);
 
 // Component assignment in Three is live. Native transform mutators already
 // invalidate matrices, but native scalar writes require explicit invalidation.

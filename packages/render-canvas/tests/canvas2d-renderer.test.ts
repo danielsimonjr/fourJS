@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Canvas2dRenderer,
   cssColor,
+  projectPoint,
   type PixelRect,
   resolveViewRect,
 } from "../src/index.js";
@@ -769,5 +770,67 @@ describe("review fixes", () => {
     expect(surface2.recording.named("globalAlpha=")).toEqual([
       "globalAlpha=0.25",
     ]);
+  });
+});
+
+describe("projected vertex paths", () => {
+  it("uses the viewport origin, flips y and keeps zero-w output finite", () => {
+    const rect = { x: 10, y: 20, width: 80, height: 40 };
+    const matrix = new TestCamera().projectionMatrix.elements;
+    const out = { x: 0, y: 0, w: 0 };
+    expect(projectPoint(matrix, 0.5, 1, 0, rect, 30, out)).toBe(out);
+    expect(out).toEqual({ x: 70, y: 30, w: 1 });
+    matrix[15] = 0;
+    projectPoint(matrix, 0.5, 1, 0, rect, 30, out);
+    expect(out).toEqual({ x: 50, y: 50, w: 0 });
+  });
+
+  it("rejects each behind-eye vertex in direct, sparse and shared meshes", async () => {
+    const { renderer, ctx, camera } = await make();
+    camera.projectionMatrix.elements[11] = 1;
+    for (const indices of [
+      undefined,
+      Uint16Array.of(0, 1, 2),
+      Uint16Array.of(0, 1, 2, 0, 2, 1),
+    ]) {
+      for (const behind of [0, 1, 2]) {
+        const positions = Float32Array.of(
+          -0.5,
+          -0.5,
+          0,
+          0,
+          0.5,
+          0,
+          0.5,
+          -0.5,
+          0,
+        );
+        positions[behind * 3 + 2] = -2;
+        const mesh = new Renderable(
+          new TestGeometry(positions, indices).asGeometry,
+          new TestMaterial([0, 1, 0, 1]).asMaterial,
+        );
+        renderer.render(root(mesh), [view(camera)]);
+        expect(ctx.named("moveTo")).toHaveLength(0);
+      }
+    }
+  });
+
+  it("normalizes a reversed sparse triangle's winding", async () => {
+    const { renderer, ctx, camera } = await make();
+    const geometry = new TestGeometry(
+      Float32Array.of(-0.5, -0.5, 0, 0.5, -0.5, 0, 0, 0.5, 0),
+      Uint16Array.of(0, 2, 1),
+    );
+    renderer.render(
+      root(
+        new Renderable(
+          geometry.asGeometry,
+          new TestMaterial([1, 1, 1, 1]).asMaterial,
+        ),
+      ),
+      [view(camera)],
+    );
+    expect(ctx.named("lineTo")).toEqual(["lineTo(50,25)", "lineTo(75,75)"]);
   });
 });

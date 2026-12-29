@@ -149,3 +149,20 @@ describe("parseUntrustedJson (§96 input-size and nesting limits)", () => {
     expect(() => parseUntrustedJson("{oops", "Doc")).toThrow(SyntaxError);
   });
 });
+
+it("tracks the deepest sibling when arrays and objects share a level", () => {
+  const text = '[[],[0],{"a":1},[null],{"b":[2]}]';
+  expect(parseUntrustedJson(text, "Doc", { maximumDepth: 4 })).toEqual([
+    [],
+    [0],
+    { a: 1 },
+    [null],
+    { b: [2] },
+  ]);
+  expect(() => parseUntrustedJson(text, "Doc", { maximumDepth: 3 })).toThrow(
+    /nests deeper/,
+  );
+  expect(() => parseUntrustedJson("{}", "Doc", { maximumDepth: 0.5 })).toThrow(
+    /nests deeper/,
+  );
+});

@@ -342,3 +342,28 @@ describe("SoftBodySystem host loss and dispose", () => {
     expect(system.bodies).toHaveLength(0);
   });
 });
+
+it("preserves constraint order when bends and stretches alternate", () => {
+  const solver = new PbdSolver(
+    {
+      rest: Float64Array.of(0, 0, 0, 2, 0, 0, 4, 0, 0, 0, 0, 0),
+      a: Uint32Array.of(0, 0, 0, 1),
+      b: Uint32Array.of(3, 1, 1, 2),
+      length: Float64Array.of(1, 1, 1, 1),
+      stretch: Uint8Array.of(1, 0, 1, 1),
+      pinned: Uint32Array.of(0, 3),
+    },
+    {
+      substeps: 1,
+      iterations: 1,
+      stiffness: 1,
+      bendingStiffness: 0.5,
+      damping: 0,
+      mass: 1,
+    },
+  );
+  solver.step(DT, 0, 0, 0, new Group().transform.worldMatrix.elements);
+  expect(Array.from(solver.positions)).toEqual([
+    0, 0, 0, 2, 0, 0, 3, 0, 0, 0, 0, 0,
+  ]);
+});

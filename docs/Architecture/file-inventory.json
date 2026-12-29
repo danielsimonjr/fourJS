@@ -1,50 +1,51 @@
 {
-  "generated": "2026-12-24",
-  "totalFiles": 3222,
+  "generated": "2026-12-29",
+  "totalFiles": 3350,
   "byDisposition": {
-    "reachable": 1298,
-    "build-entry": 68,
-    "test-only": 3,
+    "reachable": 1343,
+    "build-entry": 82,
+    "test-only": 4,
     "orphan": 0,
-    "test": 1758,
+    "test": 1825,
     "tool": 6,
     "config": 19,
-    "example": 70
+    "example": 71
   },
   "byArea": {
     "tools": 6,
-    "examples": 70,
+    "examples": 71,
     "config": 19,
-    "src": 1369,
-    "tests": 1758
+    "src": 1429,
+    "tests": 1825
   },
   "byPackage": {
-    "(root)": 767,
-    "@fourjs/animation": 68,
-    "@fourjs/assets": 306,
+    "(root)": 779,
+    "@fourjs/animation": 69,
+    "@fourjs/assets": 358,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 473,
-    "@fourjs/geometry": 199,
-    "@fourjs/input": 49,
+    "fourJS": 475,
+    "@fourjs/geometry": 203,
+    "@fourjs/input": 50,
     "@fourjs/materials": 178,
     "@fourjs/math": 84,
     "@fourjs/motion": 56,
-    "@fourjs/particles": 25,
+    "@fourjs/particles": 26,
     "@fourjs/physics-box2d": 13,
     "@fourjs/physics-physjs": 8,
     "@fourjs/physics-rapier": 26,
-    "@fourjs/physics-soft": 10,
+    "@fourjs/physics-soft": 12,
     "@fourjs/physics": 64,
     "@fourjs/render-canvas": 10,
     "@fourjs/render-svg": 11,
     "@fourjs/render-webgl": 106,
     "@fourjs/render-webgpu": 127,
-    "@fourjs/render": 372,
-    "@fourjs/scene": 75,
-    "@fourjs/serialization": 24,
-    "@fourjs/text": 59,
-    "@fourjs/ui": 37
+    "@fourjs/render": 373,
+    "@fourjs/scene": 76,
+    "@fourjs/serialization": 25,
+    "@fourjs/text": 74,
+    "@fourjs/ui": 48,
+    "@fourjs/wasm-kernels": 24
   },
   "files": [
     {
@@ -108,7 +109,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 687
+      "loc": 691
     },
     {
       "file": "examples/character-controller/vite.config.ts",
@@ -213,7 +214,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 3355
+      "loc": 3356
     },
     {
       "file": "examples/flagship/motor-digital-twin/vite.config.ts",
@@ -542,7 +543,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 451
+      "loc": 452
     },
     {
       "file": "examples/skyreef/pendants.ts",
@@ -664,6 +665,13 @@
       "loc": 34
     },
     {
+      "file": "examples/ui-demo/controls.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 221
+    },
+    {
       "file": "examples/ui-demo/main.ts",
       "package": "(root)",
       "area": "examples",
@@ -717,7 +725,7 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 362
+      "loc": 383
     },
     {
       "file": "packages/animation/src/blend-tree.ts",
@@ -745,7 +753,7 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 202
+      "loc": 206
     },
     {
       "file": "packages/animation/src/clip.ts",
@@ -759,7 +767,7 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2201
+      "loc": 2527
     },
     {
       "file": "packages/animation/src/easing.ts",
@@ -794,14 +802,14 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 431
+      "loc": 430
     },
     {
       "file": "packages/animation/src/mixer.ts",
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1326
+      "loc": 1525
     },
     {
       "file": "packages/animation/src/morph-sequence.ts",
@@ -843,7 +851,7 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 162
+      "loc": 177
     },
     {
       "file": "packages/animation/src/smooth-track.ts",
@@ -892,21 +900,21 @@
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 861
+      "loc": 1889
     },
     {
       "file": "packages/animation/src/tween.ts",
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1043
+      "loc": 1050
     },
     {
       "file": "packages/animation/src/values.ts",
       "package": "@fourjs/animation",
       "area": "src",
       "disposition": "reachable",
-      "loc": 560
+      "loc": 569
     },
     {
       "file": "packages/animation/src/when.ts",
@@ -969,7 +977,7 @@
       "package": "@fourjs/animation",
       "area": "tests",
       "disposition": "test",
-      "loc": 159
+      "loc": 166
     },
     {
       "file": "packages/animation/tests/clip.test.ts",
@@ -1011,7 +1019,7 @@
       "package": "@fourjs/animation",
       "area": "tests",
       "disposition": "test",
-      "loc": 468
+      "loc": 492
     },
     {
       "file": "packages/animation/tests/mixer.test.ts",
@@ -1060,7 +1068,7 @@
       "package": "@fourjs/animation",
       "area": "tests",
       "disposition": "test",
-      "loc": 141
+      "loc": 184
     },
     {
       "file": "packages/animation/tests/smoke.test.ts",
@@ -1102,7 +1110,7 @@
       "package": "@fourjs/animation",
       "area": "tests",
       "disposition": "test",
-      "loc": 48
+      "loc": 105
     },
     {
       "file": "packages/animation/tests/timeline.test.ts",
@@ -1117,6 +1125,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 839
+    },
+    {
+      "file": "packages/animation/tests/transform-sampling.test.ts",
+      "package": "@fourjs/animation",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 184
     },
     {
       "file": "packages/animation/tests/tween-sequence.test.ts",
@@ -1137,7 +1152,7 @@
       "package": "@fourjs/animation",
       "area": "tests",
       "disposition": "test",
-      "loc": 196
+      "loc": 194
     },
     {
       "file": "packages/animation/tests/values.test.ts",
@@ -1165,21 +1180,21 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 167
+      "loc": 170
     },
     {
       "file": "packages/assets/src/asset-manager.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2190
+      "loc": 2218
     },
     {
       "file": "packages/assets/src/asset-transport.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 619
+      "loc": 628
     },
     {
       "file": "packages/assets/src/asset-uri.ts",
@@ -1200,7 +1215,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 332
+      "loc": 329
     },
     {
       "file": "packages/assets/src/bounded-body.ts",
@@ -1221,21 +1236,21 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 220
+      "loc": 222
     },
     {
       "file": "packages/assets/src/bounded-png.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 327
+      "loc": 328
     },
     {
       "file": "packages/assets/src/bounded-raw-codec.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 197
+      "loc": 198
     },
     {
       "file": "packages/assets/src/bounded-webp.ts",
@@ -1354,7 +1369,14 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 204
+      "loc": 226
+    },
+    {
+      "file": "packages/assets/src/decode-failure.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 31
     },
     {
       "file": "packages/assets/src/draco.ts",
@@ -1368,7 +1390,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 136
+      "loc": 137
     },
     {
       "file": "packages/assets/src/etc1.ts",
@@ -1389,7 +1411,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 160
+      "loc": 163
     },
     {
       "file": "packages/assets/src/exr-dwa-dct.ts",
@@ -1431,7 +1453,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 998
+      "loc": 1023
     },
     {
       "file": "packages/assets/src/fbx-animation.ts",
@@ -1536,7 +1558,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 5313
+      "loc": 5578
     },
     {
       "file": "packages/assets/src/gzip.ts",
@@ -1581,6 +1603,104 @@
       "loc": 519
     },
     {
+      "file": "packages/assets/src/jxl-bit-reader.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 185
+    },
+    {
+      "file": "packages/assets/src/jxl-color.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 178
+    },
+    {
+      "file": "packages/assets/src/jxl-container.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 75
+    },
+    {
+      "file": "packages/assets/src/jxl-decode.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 531
+    },
+    {
+      "file": "packages/assets/src/jxl-entropy.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 633
+    },
+    {
+      "file": "packages/assets/src/jxl-features.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 834
+    },
+    {
+      "file": "packages/assets/src/jxl-frame-header.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 570
+    },
+    {
+      "file": "packages/assets/src/jxl-icc.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 211
+    },
+    {
+      "file": "packages/assets/src/jxl-image-header.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 825
+    },
+    {
+      "file": "packages/assets/src/jxl-lf-global.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 254
+    },
+    {
+      "file": "packages/assets/src/jxl-ma-tree.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 250
+    },
+    {
+      "file": "packages/assets/src/jxl-matrix.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 220
+    },
+    {
+      "file": "packages/assets/src/jxl-modular-transforms.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 677
+    },
+    {
+      "file": "packages/assets/src/jxl-modular.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 361
+    },
+    {
       "file": "packages/assets/src/jxl-native.ts",
       "package": "@fourjs/assets",
       "area": "src",
@@ -1588,18 +1708,81 @@
       "loc": 117
     },
     {
+      "file": "packages/assets/src/jxl-predictors.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 345
+    },
+    {
+      "file": "packages/assets/src/jxl-prefix.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 179
+    },
+    {
+      "file": "packages/assets/src/jxl-render.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 390
+    },
+    {
+      "file": "packages/assets/src/jxl-restoration.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 285
+    },
+    {
       "file": "packages/assets/src/jxl-size.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 74
+      "loc": 61
+    },
+    {
+      "file": "packages/assets/src/jxl-upsample.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 126
+    },
+    {
+      "file": "packages/assets/src/jxl-vardct-decode.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 856
+    },
+    {
+      "file": "packages/assets/src/jxl-vardct-dequant.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 597
+    },
+    {
+      "file": "packages/assets/src/jxl-vardct-transforms.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 633
+    },
+    {
+      "file": "packages/assets/src/jxl-xyb.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 116
     },
     {
       "file": "packages/assets/src/jxl.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 135
+      "loc": 112
     },
     {
       "file": "packages/assets/src/kmz.ts",
@@ -1627,7 +1810,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 137
+      "loc": 143
     },
     {
       "file": "packages/assets/src/ktx2-export.ts",
@@ -1641,7 +1824,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 249
+      "loc": 255
     },
     {
       "file": "packages/assets/src/ktx2-level.ts",
@@ -1676,7 +1859,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 62
+      "loc": 76
     },
     {
       "file": "packages/assets/src/legacy-texture-surface.ts",
@@ -1858,7 +2041,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 499
+      "loc": 1000
     },
     {
       "file": "packages/assets/src/pcd.ts",
@@ -1879,14 +2062,14 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 659
+      "loc": 897
     },
     {
       "file": "packages/assets/src/pvr.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 112
+      "loc": 117
     },
     {
       "file": "packages/assets/src/quoted-text.ts",
@@ -1956,7 +2139,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 358
+      "loc": 363
     },
     {
       "file": "packages/assets/src/rhino-sha1.ts",
@@ -1984,7 +2167,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 765
+      "loc": 877
     },
     {
       "file": "packages/assets/src/rhino-subd.ts",
@@ -2033,7 +2216,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 234
+      "loc": 452
     },
     {
       "file": "packages/assets/src/tds.ts",
@@ -2047,14 +2230,14 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 556
+      "loc": 565
     },
     {
       "file": "packages/assets/src/tga.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 110
+      "loc": 311
     },
     {
       "file": "packages/assets/src/three-mf-extension.ts",
@@ -2138,7 +2321,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 386
+      "loc": 406
     },
     {
       "file": "packages/assets/src/ultra-hdr.ts",
@@ -2180,21 +2363,21 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 121
+      "loc": 215
     },
     {
       "file": "packages/assets/src/usda.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 380
+      "loc": 457
     },
     {
       "file": "packages/assets/src/usdc-reader.ts",
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 164
+      "loc": 177
     },
     {
       "file": "packages/assets/src/usdc-values.ts",
@@ -2327,7 +2510,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 1011
+      "loc": 1051
     },
     {
       "file": "packages/assets/tests/abort-all.test.ts",
@@ -2348,7 +2531,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 149
+      "loc": 170
     },
     {
       "file": "packages/assets/tests/asset-graph-limit.test.ts",
@@ -2376,7 +2559,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 606
+      "loc": 633
     },
     {
       "file": "packages/assets/tests/bounded-draco.test.ts",
@@ -2390,21 +2573,21 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 283
+      "loc": 293
     },
     {
       "file": "packages/assets/tests/bounded-png.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 645
+      "loc": 656
     },
     {
       "file": "packages/assets/tests/bounded-raw-codecs.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 331
+      "loc": 354
     },
     {
       "file": "packages/assets/tests/bvh.test.ts",
@@ -2488,7 +2671,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 98
+      "loc": 115
     },
     {
       "file": "packages/assets/tests/content-hash.test.ts",
@@ -2509,7 +2692,14 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 135
+      "loc": 170
+    },
+    {
+      "file": "packages/assets/tests/decoder-errors.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 102
     },
     {
       "file": "packages/assets/tests/draco.test.ts",
@@ -2523,7 +2713,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 110
+      "loc": 125
     },
     {
       "file": "packages/assets/tests/exr-dwa.test.ts",
@@ -2544,7 +2734,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 549
+      "loc": 599
     },
     {
       "file": "packages/assets/tests/fbx-animation.test.ts",
@@ -2649,7 +2839,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 217
+      "loc": 215
     },
     {
       "file": "packages/assets/tests/gltf-instancing.test.ts",
@@ -2677,7 +2867,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 4623
+      "loc": 4638
     },
     {
       "file": "packages/assets/tests/gzip.test.ts",
@@ -2713,6 +2903,174 @@
       "area": "tests",
       "disposition": "test",
       "loc": 174
+    },
+    {
+      "file": "packages/assets/tests/jxl-bit-reader.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 111
+    },
+    {
+      "file": "packages/assets/tests/jxl-bit-writer.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 129
+    },
+    {
+      "file": "packages/assets/tests/jxl-color-reference.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 116
+    },
+    {
+      "file": "packages/assets/tests/jxl-container.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 62
+    },
+    {
+      "file": "packages/assets/tests/jxl-decode.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 290
+    },
+    {
+      "file": "packages/assets/tests/jxl-entropy.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 170
+    },
+    {
+      "file": "packages/assets/tests/jxl-features.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 807
+    },
+    {
+      "file": "packages/assets/tests/jxl-frame-header.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 557
+    },
+    {
+      "file": "packages/assets/tests/jxl-icc.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 204
+    },
+    {
+      "file": "packages/assets/tests/jxl-image-header.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 771
+    },
+    {
+      "file": "packages/assets/tests/jxl-lf-global.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 263
+    },
+    {
+      "file": "packages/assets/tests/jxl-ma-tree.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 141
+    },
+    {
+      "file": "packages/assets/tests/jxl-modular-transforms.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 625
+    },
+    {
+      "file": "packages/assets/tests/jxl-modular.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 135
+    },
+    {
+      "file": "packages/assets/tests/jxl-predictors.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 408
+    },
+    {
+      "file": "packages/assets/tests/jxl-prefix.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 70
+    },
+    {
+      "file": "packages/assets/tests/jxl-reference.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 106
+    },
+    {
+      "file": "packages/assets/tests/jxl-render.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 557
+    },
+    {
+      "file": "packages/assets/tests/jxl-restoration.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 174
+    },
+    {
+      "file": "packages/assets/tests/jxl-upsample.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 79
+    },
+    {
+      "file": "packages/assets/tests/jxl-vardct-decode.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 435
+    },
+    {
+      "file": "packages/assets/tests/jxl-vardct-dequant.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 153
+    },
+    {
+      "file": "packages/assets/tests/jxl-vardct-transforms.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 418
+    },
+    {
+      "file": "packages/assets/tests/jxl-xyb.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 105
     },
     {
       "file": "packages/assets/tests/jxl.test.ts",
@@ -2764,6 +3122,13 @@
       "loc": 221
     },
     {
+      "file": "packages/assets/tests/large-asset-acceptance.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 213
+    },
+    {
       "file": "packages/assets/tests/latin1.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
@@ -2775,7 +3140,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 144
+      "loc": 155
     },
     {
       "file": "packages/assets/tests/loaders.test.ts",
@@ -2866,14 +3231,14 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 291
+      "loc": 333
     },
     {
       "file": "packages/assets/tests/parser-complexity.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 105
+      "loc": 99
     },
     {
       "file": "packages/assets/tests/pcd.test.ts",
@@ -2894,14 +3259,14 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 296
+      "loc": 391
     },
     {
       "file": "packages/assets/tests/pvr.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 151
+      "loc": 155
     },
     {
       "file": "packages/assets/tests/quoted-text.test.ts",
@@ -2922,7 +3287,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 231
+      "loc": 238
     },
     {
       "file": "packages/assets/tests/rhino-archive.test.ts",
@@ -2950,7 +3315,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 290
+      "loc": 288
     },
     {
       "file": "packages/assets/tests/rhino-legacy.test.ts",
@@ -2958,6 +3323,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 356
+    },
+    {
+      "file": "packages/assets/tests/rhino-mesh-budget.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 74
     },
     {
       "file": "packages/assets/tests/rhino-records.test.ts",
@@ -2971,7 +3343,14 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 202
+      "loc": 247
+    },
+    {
+      "file": "packages/assets/tests/rhino-subd-sums.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 197
     },
     {
       "file": "packages/assets/tests/rhino-subd.test.ts",
@@ -3048,7 +3427,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 149
+      "loc": 174
     },
     {
       "file": "packages/assets/tests/stream-byte-limit.test.ts",
@@ -3090,7 +3469,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 753
+      "loc": 763
     },
     {
       "file": "packages/assets/tests/tiff-fax.test.ts",
@@ -3174,14 +3553,14 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 121
+      "loc": 125
     },
     {
       "file": "packages/assets/tests/usda-literals.test.ts",
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 58
+      "loc": 83
     },
     {
       "file": "packages/assets/tests/usdc-int64.test.ts",
@@ -3244,7 +3623,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 209
+      "loc": 218
     },
     {
       "file": "packages/assets/tests/vtk-grid.test.ts",
@@ -3286,7 +3665,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 57
+      "loc": 114
     },
     {
       "file": "packages/assets/tests/xyz.test.ts",
@@ -3307,7 +3686,7 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 237
+      "loc": 243
     },
     {
       "file": "packages/core/src/conventions.ts",
@@ -3321,7 +3700,7 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 273
+      "loc": 274
     },
     {
       "file": "packages/core/src/disposable.ts",
@@ -3335,7 +3714,7 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 51
+      "loc": 114
     },
     {
       "file": "packages/core/src/errors.ts",
@@ -3349,7 +3728,7 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 339
+      "loc": 400
     },
     {
       "file": "packages/core/src/extended-texture-blocks.ts",
@@ -3377,7 +3756,7 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 168
+      "loc": 264
     },
     {
       "file": "packages/core/src/leak-registry.ts",
@@ -3433,14 +3812,14 @@
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 678
+      "loc": 683
     },
     {
       "file": "packages/core/src/untrusted.ts",
       "package": "@fourjs/core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 245
+      "loc": 282
     },
     {
       "file": "packages/core/src/worker-pool.ts",
@@ -3461,7 +3840,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 379
+      "loc": 395
     },
     {
       "file": "packages/core/tests/dev.test.ts",
@@ -3475,7 +3854,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 20
+      "loc": 50
     },
     {
       "file": "packages/core/tests/errors.test.ts",
@@ -3489,7 +3868,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 503
+      "loc": 540
     },
     {
       "file": "packages/core/tests/float16.test.ts",
@@ -3503,7 +3882,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 138
+      "loc": 156
     },
     {
       "file": "packages/core/tests/leak-registry.test.ts",
@@ -3538,7 +3917,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 35
+      "loc": 41
     },
     {
       "file": "packages/core/tests/random.test.ts",
@@ -3587,7 +3966,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 152
+      "loc": 169
     },
     {
       "file": "packages/core/tests/worker-pool.test.ts",
@@ -3615,7 +3994,7 @@
       "package": "@fourjs/diagnostics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1504
+      "loc": 1506
     },
     {
       "file": "packages/diagnostics/src/debug-overlay.ts",
@@ -3699,7 +4078,7 @@
       "package": "@fourjs/diagnostics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 357
+      "loc": 358
     },
     {
       "file": "packages/diagnostics/tests/allocation-audit.test.ts",
@@ -3720,7 +4099,7 @@
       "package": "@fourjs/diagnostics",
       "area": "tests",
       "disposition": "test",
-      "loc": 1520
+      "loc": 1535
     },
     {
       "file": "packages/diagnostics/tests/debug-overlay.test.ts",
@@ -3818,7 +4197,7 @@
       "package": "@fourjs/diagnostics",
       "area": "tests",
       "disposition": "test",
-      "loc": 206
+      "loc": 240
     },
     {
       "file": "packages/fourjs/src/amf.ts",
@@ -3846,14 +4225,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 2093
+      "loc": 2092
     },
     {
       "file": "packages/fourjs/src/arcball-controls.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 835
+      "loc": 846
     },
     {
       "file": "packages/fourjs/src/arcball-gizmo.ts",
@@ -3979,7 +4358,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 419
+      "loc": 429
     },
     {
       "file": "packages/fourjs/src/city-part.ts",
@@ -4035,7 +4414,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 133
+      "loc": 137
     },
     {
       "file": "packages/fourjs/src/city-surface-color.ts",
@@ -4553,7 +4932,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1116
+      "loc": 1119
     },
     {
       "file": "packages/fourjs/src/graphics-availability-message.ts",
@@ -4672,7 +5051,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 321
+      "loc": 322
     },
     {
       "file": "packages/fourjs/src/inspector-grade-stages.ts",
@@ -5057,7 +5436,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 79
+      "loc": 83
     },
     {
       "file": "packages/fourjs/src/plugins.ts",
@@ -5225,7 +5604,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 4253
+      "loc": 4281
     },
     {
       "file": "packages/fourjs/src/scene-voxel-volume.ts",
@@ -5375,7 +5754,7 @@
       "loc": 297
     },
     {
-      "file": "packages/fourjs/src/text-harfbuzz.ts",
+      "file": "packages/fourjs/src/text-native.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
@@ -5386,7 +5765,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 710
+      "loc": 784
     },
     {
       "file": "packages/fourjs/src/text.ts",
@@ -5540,7 +5919,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 97
+      "loc": 100
     },
     {
       "file": "packages/fourjs/src/three-node-export.ts",
@@ -5596,7 +5975,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 464
+      "loc": 467
     },
     {
       "file": "packages/fourjs/src/three-scene-writer.ts",
@@ -5645,7 +6024,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 896
+      "loc": 902
     },
     {
       "file": "packages/fourjs/src/three-toon-node-material.ts",
@@ -6051,7 +6430,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 253
+      "loc": 271
     },
     {
       "file": "packages/fourjs/tests/arrow-guide.test.ts",
@@ -6149,7 +6528,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 126
     },
     {
       "file": "packages/fourjs/tests/city-pedestrian.test.ts",
@@ -6240,7 +6619,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 185
+      "loc": 212
     },
     {
       "file": "packages/fourjs/tests/curve-flow.test.ts",
@@ -6359,7 +6738,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 124
+      "loc": 120
     },
     {
       "file": "packages/fourjs/tests/hit-test-mode-serialization.test.ts",
@@ -6373,14 +6752,14 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 641
+      "loc": 636
     },
     {
       "file": "packages/fourjs/tests/hostile-side-files.test.ts",
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 124
+      "loc": 122
     },
     {
       "file": "packages/fourjs/tests/inspector-color-grade.test.ts",
@@ -6635,6 +7014,13 @@
       "loc": 145
     },
     {
+      "file": "packages/fourjs/tests/scene-point-counts.test.ts",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 189
+    },
+    {
       "file": "packages/fourjs/tests/scene-raycaster.test.ts",
       "package": "fourJS",
       "area": "tests",
@@ -6646,7 +7032,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 2529
+      "loc": 2531
     },
     {
       "file": "packages/fourjs/tests/scene-shape-limits.test.ts",
@@ -6821,7 +7207,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 260
+      "loc": 266
     },
     {
       "file": "packages/fourjs/tests/three-object-rigs.test.ts",
@@ -6906,6 +7292,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 35
+    },
+    {
+      "file": "packages/fourjs/tests/ui-composition.test.ts",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 27
     },
     {
       "file": "packages/fourjs/tests/unwrap-mesh-uvs.test.ts",
@@ -7024,7 +7417,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 72
+      "loc": 68
     },
     {
       "file": "packages/fourjs/tests/usdz-skin-export.test.ts",
@@ -7150,7 +7543,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1477
+      "loc": 1468
     },
     {
       "file": "packages/geometry/src/buffer-usage.ts",
@@ -7178,14 +7571,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 23
+      "loc": 27
     },
     {
       "file": "packages/geometry/src/convex-hull.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 365
+      "loc": 578
     },
     {
       "file": "packages/geometry/src/convex-impact.ts",
@@ -7199,14 +7592,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 361
+      "loc": 541
     },
     {
       "file": "packages/geometry/src/creased-normals.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 87
+      "loc": 267
     },
     {
       "file": "packages/geometry/src/curve-tube.ts",
@@ -7276,7 +7669,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 224
+      "loc": 235
     },
     {
       "file": "packages/geometry/src/float16-buffer-attribute.ts",
@@ -7318,14 +7711,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 232
+      "loc": 240
     },
     {
       "file": "packages/geometry/src/glb-export.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1482
+      "loc": 1533
     },
     {
       "file": "packages/geometry/src/glb-png.ts",
@@ -7346,7 +7739,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 81
+      "loc": 109
     },
     {
       "file": "packages/geometry/src/index.ts",
@@ -7388,14 +7781,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 444
+      "loc": 659
     },
     {
       "file": "packages/geometry/src/merge-geometries.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 183
+      "loc": 241
     },
     {
       "file": "packages/geometry/src/merge-groups.ts",
@@ -7409,14 +7802,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 110
+      "loc": 445
     },
     {
       "file": "packages/geometry/src/mesh-edges.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 117
+      "loc": 455
     },
     {
       "file": "packages/geometry/src/mesh-export-ranges.ts",
@@ -7444,7 +7837,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 983
+      "loc": 993
     },
     {
       "file": "packages/geometry/src/midpoint-streams.ts",
@@ -7479,7 +7872,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 197
+      "loc": 340
     },
     {
       "file": "packages/geometry/src/oct-normal.ts",
@@ -7500,14 +7893,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 63
+      "loc": 85
     },
     {
       "file": "packages/geometry/src/path-boolean.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 978
+      "loc": 991
     },
     {
       "file": "packages/geometry/src/path-points.ts",
@@ -7535,14 +7928,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 5088
+      "loc": 5832
     },
     {
       "file": "packages/geometry/src/ply-export.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 382
+      "loc": 797
     },
     {
       "file": "packages/geometry/src/polyhedron.ts",
@@ -7608,6 +8001,13 @@
       "loc": 142
     },
     {
+      "file": "packages/geometry/src/scanline-candidates.ts",
+      "package": "@fourjs/geometry",
+      "area": "src",
+      "disposition": "test-only",
+      "loc": 28
+    },
+    {
       "file": "packages/geometry/src/sculpt-relaxation.ts",
       "package": "@fourjs/geometry",
       "area": "src",
@@ -7633,7 +8033,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 244
+      "loc": 240
     },
     {
       "file": "packages/geometry/src/sculpt.ts",
@@ -7668,7 +8068,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 370
+      "loc": 802
     },
     {
       "file": "packages/geometry/src/skyscraper.ts",
@@ -7710,7 +8110,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 129
+      "loc": 397
     },
     {
       "file": "packages/geometry/src/storage-buffer-attribute.ts",
@@ -7794,7 +8194,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2056
+      "loc": 2207
     },
     {
       "file": "packages/geometry/src/three-geometry-json.ts",
@@ -7829,14 +8229,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 131
-    },
-    {
-      "file": "packages/geometry/src/transform-tangent.ts",
-      "package": "@fourjs/geometry",
-      "area": "src",
-      "disposition": "reachable",
-      "loc": 36
+      "loc": 318
     },
     {
       "file": "packages/geometry/src/tree-geometry.ts",
@@ -7864,14 +8257,14 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 379
+      "loc": 385
     },
     {
       "file": "packages/geometry/src/uv-charts.ts",
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 501
+      "loc": 552
     },
     {
       "file": "packages/geometry/src/uv-conformal.ts",
@@ -7955,7 +8348,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 287
+      "loc": 351
     },
     {
       "file": "packages/geometry/tests/core-attribute-operations.test.ts",
@@ -7969,14 +8362,14 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 233
+      "loc": 323
     },
     {
       "file": "packages/geometry/tests/creased-normals.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 38
+      "loc": 119
     },
     {
       "file": "packages/geometry/tests/dashed-line.test.ts",
@@ -8005,6 +8398,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 61
+    },
+    {
+      "file": "packages/geometry/tests/ear-filter.test.ts",
+      "package": "@fourjs/geometry",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 116
     },
     {
       "file": "packages/geometry/tests/extrude-path.test.ts",
@@ -8074,7 +8474,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 885
+      "loc": 897
     },
     {
       "file": "packages/geometry/tests/glb-png.test.ts",
@@ -8126,11 +8526,18 @@
       "loc": 118
     },
     {
+      "file": "packages/geometry/tests/merge-vertices.test.ts",
+      "package": "@fourjs/geometry",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 122
+    },
+    {
       "file": "packages/geometry/tests/mesh-edges.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 129
+      "loc": 194
     },
     {
       "file": "packages/geometry/tests/meshlet-lods.test.ts",
@@ -8158,7 +8565,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 60
+      "loc": 106
     },
     {
       "file": "packages/geometry/tests/morph-targets.test.ts",
@@ -8172,7 +8579,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 122
+      "loc": 221
     },
     {
       "file": "packages/geometry/tests/oct-normal.test.ts",
@@ -8200,14 +8607,14 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 291
+      "loc": 344
     },
     {
       "file": "packages/geometry/tests/path-bowtie.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 1646
+      "loc": 1809
     },
     {
       "file": "packages/geometry/tests/path-fringe.test.ts",
@@ -8249,7 +8656,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 139
+      "loc": 126
     },
     {
       "file": "packages/geometry/tests/path.test.ts",
@@ -8263,7 +8670,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 209
+      "loc": 407
     },
     {
       "file": "packages/geometry/tests/polyhedron.test.ts",
@@ -8284,7 +8691,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 111
+      "loc": 113
     },
     {
       "file": "packages/geometry/tests/primitives-3d.test.ts",
@@ -8312,21 +8719,21 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 181
+      "loc": 201
     },
     {
       "file": "packages/geometry/tests/simplify-meshopt.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 160
+      "loc": 182
     },
     {
       "file": "packages/geometry/tests/simplify.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 324
+      "loc": 420
     },
     {
       "file": "packages/geometry/tests/smoke.test.ts",
@@ -8368,7 +8775,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 59
+      "loc": 126
     },
     {
       "file": "packages/geometry/tests/storage-buffer-attribute.test.ts",
@@ -8382,7 +8789,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 636
+      "loc": 666
     },
     {
       "file": "packages/geometry/tests/surface-sampler.test.ts",
@@ -8403,7 +8810,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 163
+      "loc": 145
     },
     {
       "file": "packages/geometry/tests/svg-path.test.ts",
@@ -8438,7 +8845,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 399
+      "loc": 414
     },
     {
       "file": "packages/geometry/tests/three-geometry-json.test.ts",
@@ -8473,7 +8880,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 272
+      "loc": 287
     },
     {
       "file": "packages/geometry/tests/uv-layout.test.ts",
@@ -8483,11 +8890,25 @@
       "loc": 33
     },
     {
+      "file": "packages/geometry/tests/uv-overlap.test.ts",
+      "package": "@fourjs/geometry",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 164
+    },
+    {
       "file": "packages/geometry/tests/vertex-tangents.test.ts",
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
       "loc": 149
+    },
+    {
+      "file": "packages/geometry/tests/wasm-kernels-parity.test.ts",
+      "package": "@fourjs/geometry",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 330
     },
     {
       "file": "packages/geometry/tests/wave-deformer.test.ts",
@@ -8585,7 +9006,7 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 89
+      "loc": 105
     },
     {
       "file": "packages/input/src/pick-alpha.ts",
@@ -8606,7 +9027,7 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 788
+      "loc": 861
     },
     {
       "file": "packages/input/src/pointer-events.ts",
@@ -8620,7 +9041,7 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1060
+      "loc": 1053
     },
     {
       "file": "packages/input/src/primitive-pick.ts",
@@ -8662,7 +9083,7 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 390
+      "loc": 683
     },
     {
       "file": "packages/input/src/transform-controls.ts",
@@ -8676,7 +9097,7 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 150
+      "loc": 287
     },
     {
       "file": "packages/input/src/wide-line-pick.ts",
@@ -8781,7 +9202,7 @@
       "package": "@fourjs/input",
       "area": "tests",
       "disposition": "test",
-      "loc": 594
+      "loc": 611
     },
     {
       "file": "packages/input/tests/pointer-type.test.ts",
@@ -8795,7 +9216,7 @@
       "package": "@fourjs/input",
       "area": "tests",
       "disposition": "test",
-      "loc": 1952
+      "loc": 1972
     },
     {
       "file": "packages/input/tests/rectangle-selection.test.ts",
@@ -8854,6 +9275,13 @@
       "loc": 84
     },
     {
+      "file": "packages/input/tests/triangle-ray-parity.test.ts",
+      "package": "@fourjs/input",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 171
+    },
+    {
       "file": "packages/input/tests/wide-line-pick.test.ts",
       "package": "@fourjs/input",
       "area": "tests",
@@ -8886,7 +9314,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 143
+      "loc": 148
     },
     {
       "file": "packages/materials/src/depth-material.ts",
@@ -9005,21 +9433,21 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2056
+      "loc": 2105
     },
     {
       "file": "packages/materials/src/node-material-observer.ts",
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 356
+      "loc": 446
     },
     {
       "file": "packages/materials/src/node-material.ts",
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 336
+      "loc": 337
     },
     {
       "file": "packages/materials/src/normal-material.ts",
@@ -9061,7 +9489,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 52
+      "loc": 59
     },
     {
       "file": "packages/materials/src/shader-bsdf.ts",
@@ -9082,7 +9510,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1322
+      "loc": 1321
     },
     {
       "file": "packages/materials/src/shader-code-wrappers.ts",
@@ -9110,7 +9538,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 462
+      "loc": 467
     },
     {
       "file": "packages/materials/src/shader-curves.ts",
@@ -9173,7 +9601,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2400
+      "loc": 2649
     },
     {
       "file": "packages/materials/src/shader-input-overrides.ts",
@@ -9215,7 +9643,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 259
+      "loc": 264
     },
     {
       "file": "packages/materials/src/shader-mesh-normals.ts",
@@ -9432,7 +9860,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1438
+      "loc": 1512
     },
     {
       "file": "packages/materials/src/stencil-state.ts",
@@ -9726,7 +10154,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 520
+      "loc": 531
     },
     {
       "file": "packages/materials/tests/shader-color-adjustment.test.ts",
@@ -9761,7 +10189,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 215
+      "loc": 224
     },
     {
       "file": "packages/materials/tests/shader-curves.test.ts",
@@ -9824,7 +10252,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 809
+      "loc": 832
     },
     {
       "file": "packages/materials/tests/shader-hash-contract.test.ts",
@@ -10062,7 +10490,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 122
+      "loc": 147
     },
     {
       "file": "packages/materials/tests/stencil-state.test.ts",
@@ -10139,7 +10567,7 @@
       "package": "@fourjs/math",
       "area": "src",
       "disposition": "reachable",
-      "loc": 293
+      "loc": 397
     },
     {
       "file": "packages/math/src/capsule-triangle.ts",
@@ -10209,7 +10637,7 @@
       "package": "@fourjs/math",
       "area": "src",
       "disposition": "reachable",
-      "loc": 273
+      "loc": 336
     },
     {
       "file": "packages/math/src/geospatial.ts",
@@ -10279,7 +10707,7 @@
       "package": "@fourjs/math",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1142
+      "loc": 1412
     },
     {
       "file": "packages/math/src/obb.ts",
@@ -10321,7 +10749,7 @@
       "package": "@fourjs/math",
       "area": "src",
       "disposition": "reachable",
-      "loc": 743
+      "loc": 831
     },
     {
       "file": "packages/math/src/random-scalar.ts",
@@ -10433,7 +10861,7 @@
       "package": "@fourjs/math",
       "area": "src",
       "disposition": "reachable",
-      "loc": 645
+      "loc": 656
     },
     {
       "file": "packages/math/src/vector4.ts",
@@ -10706,7 +11134,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 160
+      "loc": 158
     },
     {
       "file": "packages/motion/src/camera-rigs.ts",
@@ -10755,7 +11183,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 720
+      "loc": 724
     },
     {
       "file": "packages/motion/src/classic-trajectories.ts",
@@ -10783,7 +11211,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1001
+      "loc": 1129
     },
     {
       "file": "packages/motion/src/index.ts",
@@ -10804,28 +11232,28 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 747
+      "loc": 750
     },
     {
       "file": "packages/motion/src/motion-component.ts",
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 456
+      "loc": 543
     },
     {
       "file": "packages/motion/src/nurbs.ts",
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 409
+      "loc": 482
     },
     {
       "file": "packages/motion/src/path-planning.ts",
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 174
+      "loc": 175
     },
     {
       "file": "packages/motion/src/pid.ts",
@@ -10874,7 +11302,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 434
+      "loc": 604
     },
     {
       "file": "packages/motion/src/spring-damper.ts",
@@ -10902,14 +11330,14 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1132
+      "loc": 1161
     },
     {
       "file": "packages/motion/src/waypoint-graph-planner.ts",
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 190
+      "loc": 443
     },
     {
       "file": "packages/motion/tests/arc-length-path.test.ts",
@@ -10958,7 +11386,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 573
+      "loc": 583
     },
     {
       "file": "packages/motion/tests/classic-trajectories.test.ts",
@@ -10979,7 +11407,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 697
+      "loc": 755
     },
     {
       "file": "packages/motion/tests/integrators.test.ts",
@@ -10993,7 +11421,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 798
+      "loc": 820
     },
     {
       "file": "packages/motion/tests/motion-component.test.ts",
@@ -11014,7 +11442,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 266
+      "loc": 274
     },
     {
       "file": "packages/motion/tests/pid.test.ts",
@@ -11056,7 +11484,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 77
+      "loc": 75
     },
     {
       "file": "packages/motion/tests/spatial-hash.test.ts",
@@ -11091,21 +11519,21 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 702
+      "loc": 708
     },
     {
       "file": "packages/particles/src/emitter.ts",
       "package": "@fourjs/particles",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1613
+      "loc": 2378
     },
     {
       "file": "packages/particles/src/fields.ts",
       "package": "@fourjs/particles",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1189
+      "loc": 1560
     },
     {
       "file": "packages/particles/src/index.ts",
@@ -11119,7 +11547,7 @@
       "package": "@fourjs/particles",
       "area": "src",
       "disposition": "reachable",
-      "loc": 452
+      "loc": 493
     },
     {
       "file": "packages/particles/src/particle-system.ts",
@@ -11133,7 +11561,7 @@
       "package": "@fourjs/particles",
       "area": "src",
       "disposition": "reachable",
-      "loc": 481
+      "loc": 571
     },
     {
       "file": "packages/particles/src/random.ts",
@@ -11182,7 +11610,7 @@
       "package": "@fourjs/particles",
       "area": "tests",
       "disposition": "test",
-      "loc": 290
+      "loc": 452
     },
     {
       "file": "packages/particles/tests/fields.test.ts",
@@ -11210,7 +11638,7 @@
       "package": "@fourjs/particles",
       "area": "tests",
       "disposition": "test",
-      "loc": 491
+      "loc": 510
     },
     {
       "file": "packages/particles/tests/particle-system.test.ts",
@@ -11259,7 +11687,7 @@
       "package": "@fourjs/particles",
       "area": "tests",
       "disposition": "test",
-      "loc": 46
+      "loc": 59
     },
     {
       "file": "packages/particles/tests/trail.test.ts",
@@ -11269,11 +11697,18 @@
       "loc": 541
     },
     {
+      "file": "packages/particles/tests/turbulence-wasm-parity.test.ts",
+      "package": "@fourjs/particles",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 43
+    },
+    {
       "file": "packages/physics-box2d/src/box2d-adapter.ts",
       "package": "@fourjs/physics-box2d",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2792
+      "loc": 2930
     },
     {
       "file": "packages/physics-box2d/src/index.ts",
@@ -11308,7 +11743,7 @@
       "package": "@fourjs/physics-box2d",
       "area": "tests",
       "disposition": "test",
-      "loc": 136
+      "loc": 169
     },
     {
       "file": "packages/physics-box2d/tests/helpers.ts",
@@ -11322,14 +11757,14 @@
       "package": "@fourjs/physics-box2d",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 66
     },
     {
       "file": "packages/physics-box2d/tests/joints.test.ts",
       "package": "@fourjs/physics-box2d",
       "area": "tests",
       "disposition": "test",
-      "loc": 597
+      "loc": 633
     },
     {
       "file": "packages/physics-box2d/tests/pair-restart.test.ts",
@@ -11343,7 +11778,7 @@
       "package": "@fourjs/physics-box2d",
       "area": "tests",
       "disposition": "test",
-      "loc": 434
+      "loc": 447
     },
     {
       "file": "packages/physics-box2d/tests/smoke.test.ts",
@@ -11357,7 +11792,7 @@
       "package": "@fourjs/physics-box2d",
       "area": "tests",
       "disposition": "test",
-      "loc": 434
+      "loc": 482
     },
     {
       "file": "packages/physics-physjs/src/index.ts",
@@ -11371,7 +11806,7 @@
       "package": "@fourjs/physics-physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2591
+      "loc": 2674
     },
     {
       "file": "packages/physics-physjs/src/register.ts",
@@ -11462,7 +11897,7 @@
       "package": "@fourjs/physics-rapier",
       "area": "src",
       "disposition": "reachable",
-      "loc": 3605
+      "loc": 3679
     },
     {
       "file": "packages/physics-rapier/src/register.ts",
@@ -11567,7 +12002,7 @@
       "package": "@fourjs/physics-rapier",
       "area": "tests",
       "disposition": "test",
-      "loc": 2090
+      "loc": 2120
     },
     {
       "file": "packages/physics-rapier/tests/rapier3d-joints.test.ts",
@@ -11609,21 +12044,28 @@
       "package": "@fourjs/physics-soft",
       "area": "src",
       "disposition": "reachable",
-      "loc": 564
+      "loc": 791
     },
     {
       "file": "packages/physics-soft/src/serializers.ts",
       "package": "@fourjs/physics-soft",
       "area": "src",
       "disposition": "reachable",
-      "loc": 173
+      "loc": 174
     },
     {
       "file": "packages/physics-soft/src/soft-body.ts",
       "package": "@fourjs/physics-soft",
       "area": "src",
       "disposition": "reachable",
-      "loc": 682
+      "loc": 724
+    },
+    {
+      "file": "packages/physics-soft/tests/pbd-wasm-parity.test.ts",
+      "package": "@fourjs/physics-soft",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 79
     },
     {
       "file": "packages/physics-soft/tests/pressure-coupling.test.ts",
@@ -11631,6 +12073,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 446
+    },
+    {
+      "file": "packages/physics-soft/tests/serializer-failure.test.ts",
+      "package": "@fourjs/physics-soft",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 26
     },
     {
       "file": "packages/physics-soft/tests/serializers.test.ts",
@@ -11665,7 +12114,7 @@
       "package": "@fourjs/physics-soft",
       "area": "tests",
       "disposition": "test",
-      "loc": 345
+      "loc": 370
     },
     {
       "file": "packages/physics/src/adapter.ts",
@@ -11735,14 +12184,14 @@
       "package": "@fourjs/physics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1319
+      "loc": 1333
     },
     {
       "file": "packages/physics/src/local-plane.ts",
       "package": "@fourjs/physics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 323
+      "loc": 326
     },
     {
       "file": "packages/physics/src/material.ts",
@@ -11840,7 +12289,7 @@
       "package": "@fourjs/physics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 731
+      "loc": 700
     },
     {
       "file": "packages/physics/src/world-checksum.ts",
@@ -11861,7 +12310,7 @@
       "package": "@fourjs/physics",
       "area": "src",
       "disposition": "reachable",
-      "loc": 4747
+      "loc": 4814
     },
     {
       "file": "packages/physics/tests/capabilities.test.ts",
@@ -11917,7 +12366,7 @@
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 114
+      "loc": 143
     },
     {
       "file": "packages/physics/tests/material.test.ts",
@@ -12015,7 +12464,7 @@
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 52
+      "loc": 64
     },
     {
       "file": "packages/physics/tests/swept-character-push.test.ts",
@@ -12064,7 +12513,7 @@
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 1234
+      "loc": 1266
     },
     {
       "file": "packages/physics/tests/world-properties.test.ts",
@@ -12092,14 +12541,14 @@
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 721
+      "loc": 724
     },
     {
       "file": "packages/physics/tests/world-units.test.ts",
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 194
+      "loc": 283
     },
     {
       "file": "packages/physics/tests/world-velocities.test.ts",
@@ -12113,14 +12562,14 @@
       "package": "@fourjs/physics",
       "area": "tests",
       "disposition": "test",
-      "loc": 1890
+      "loc": 1908
     },
     {
       "file": "packages/render-canvas/src/canvas2d-renderer.ts",
       "package": "@fourjs/render-canvas",
       "area": "src",
       "disposition": "reachable",
-      "loc": 605
+      "loc": 826
     },
     {
       "file": "packages/render-canvas/src/image-data-url.ts",
@@ -12162,7 +12611,7 @@
       "package": "@fourjs/render-canvas",
       "area": "tests",
       "disposition": "test",
-      "loc": 737
+      "loc": 837
     },
     {
       "file": "packages/render-canvas/tests/helpers.ts",
@@ -12197,7 +12646,7 @@
       "package": "@fourjs/render-svg",
       "area": "src",
       "disposition": "reachable",
-      "loc": 73
+      "loc": 113
     },
     {
       "file": "packages/render-svg/src/index.ts",
@@ -12225,14 +12674,14 @@
       "package": "@fourjs/render-svg",
       "area": "src",
       "disposition": "reachable",
-      "loc": 216
+      "loc": 1262
     },
     {
       "file": "packages/render-svg/src/svg-renderer.ts",
       "package": "@fourjs/render-svg",
       "area": "src",
       "disposition": "reachable",
-      "loc": 918
+      "loc": 1933
     },
     {
       "file": "packages/render-svg/src/svg-surface.ts",
@@ -12379,7 +12828,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 71
+      "loc": 76
     },
     {
       "file": "packages/render-webgl/src/gl-effect-registry.ts",
@@ -12400,7 +12849,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 867
+      "loc": 1136
     },
     {
       "file": "packages/render-webgl/src/gl-gpu-timer.ts",
@@ -12477,14 +12926,14 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1842
+      "loc": 1837
     },
     {
       "file": "packages/render-webgl/src/gl-node-uniform-block.ts",
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 115
+      "loc": 201
     },
     {
       "file": "packages/render-webgl/src/gl-particles-registry.ts",
@@ -12498,7 +12947,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1189
+      "loc": 1194
     },
     {
       "file": "packages/render-webgl/src/gl-picking-registry.ts",
@@ -12512,7 +12961,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1564
+      "loc": 1754
     },
     {
       "file": "packages/render-webgl/src/gl-polygon-offset.ts",
@@ -12547,7 +12996,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2659
+      "loc": 2675
     },
     {
       "file": "packages/render-webgl/src/gl-render-target.ts",
@@ -12603,21 +13052,21 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 185
+      "loc": 200
     },
     {
       "file": "packages/render-webgl/src/gl-skinning-registry.ts",
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 198
+      "loc": 205
     },
     {
       "file": "packages/render-webgl/src/gl-skinning.ts",
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 835
+      "loc": 837
     },
     {
       "file": "packages/render-webgl/src/gl-standard-clusters.ts",
@@ -12652,7 +13101,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1053
+      "loc": 1116
     },
     {
       "file": "packages/render-webgl/src/gl-variance-registry.ts",
@@ -12743,7 +13192,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 4757
+      "loc": 4758
     },
     {
       "file": "packages/render-webgl/tests/async-pixel-read.test.ts",
@@ -12806,7 +13255,7 @@
       "package": "@fourjs/render-webgl",
       "area": "tests",
       "disposition": "test",
-      "loc": 426
+      "loc": 536
     },
     {
       "file": "packages/render-webgl/tests/geometry-ring.test.ts",
@@ -12883,7 +13332,7 @@
       "package": "@fourjs/render-webgl",
       "area": "tests",
       "disposition": "test",
-      "loc": 1883
+      "loc": 1980
     },
     {
       "file": "packages/render-webgl/tests/gl-polygon-offset.test.ts",
@@ -12967,7 +13416,7 @@
       "package": "@fourjs/render-webgl",
       "area": "tests",
       "disposition": "test",
-      "loc": 153
+      "loc": 167
     },
     {
       "file": "packages/render-webgl/tests/texture-compressed.test.ts",
@@ -13002,7 +13451,7 @@
       "package": "@fourjs/render-webgl",
       "area": "tests",
       "disposition": "test",
-      "loc": 16839
+      "loc": 16999
     },
     {
       "file": "packages/render-webgpu/src/alpha-hash.ts",
@@ -13170,7 +13619,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 5970
+      "loc": 6031
     },
     {
       "file": "packages/render-webgpu/src/wgpu-batch.ts",
@@ -13198,7 +13647,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1508
+      "loc": 1510
     },
     {
       "file": "packages/render-webgpu/src/wgpu-cube-background.ts",
@@ -13240,7 +13689,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 798
+      "loc": 881
     },
     {
       "file": "packages/render-webgpu/src/wgpu-gpu-timer.ts",
@@ -13303,7 +13752,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 3228
+      "loc": 3252
     },
     {
       "file": "packages/render-webgpu/src/wgpu-node-registry.ts",
@@ -13359,7 +13808,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 394
+      "loc": 393
     },
     {
       "file": "packages/render-webgpu/src/wgpu-probe-grid-shader.ts",
@@ -13429,7 +13878,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 149
+      "loc": 162
     },
     {
       "file": "packages/render-webgpu/src/wgpu-standard-clusters.ts",
@@ -13478,7 +13927,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1469
+      "loc": 1542
     },
     {
       "file": "packages/render-webgpu/src/wgpu-unlit.ts",
@@ -13681,7 +14130,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 6814
+      "loc": 6873
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-batch-atlas.test.ts",
@@ -13709,7 +14158,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 1350
+      "loc": 1369
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-depth-bias.test.ts",
@@ -13779,7 +14228,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 3342
+      "loc": 3535
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-particle-simulation.test.ts",
@@ -13835,7 +14284,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 723
+      "loc": 745
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-shadow.test.ts",
@@ -13856,7 +14305,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 352
+      "loc": 412
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-standard-clusters.test.ts",
@@ -13940,7 +14389,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1271
+      "loc": 1758
     },
     {
       "file": "packages/render/src/batched-mesh.ts",
@@ -13968,7 +14417,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 191
+      "loc": 265
     },
     {
       "file": "packages/render/src/camera-facing-sprite.ts",
@@ -14248,7 +14697,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 102
+      "loc": 124
     },
     {
       "file": "packages/render/src/gaussian-raster.ts",
@@ -14290,14 +14739,14 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 585
+      "loc": 588
     },
     {
       "file": "packages/render/src/hemisphere-ambient-occlusion.ts",
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 277
+      "loc": 275
     },
     {
       "file": "packages/render/src/host-texture.ts",
@@ -14346,7 +14795,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1029
+      "loc": 1030
     },
     {
       "file": "packages/render/src/lensflare.ts",
@@ -14493,7 +14942,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 557
+      "loc": 560
     },
     {
       "file": "packages/render/src/photo-color-effects.ts",
@@ -14507,7 +14956,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 499
+      "loc": 526
     },
     {
       "file": "packages/render/src/pixelated-pass.ts",
@@ -14535,7 +14984,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 217
+      "loc": 221
     },
     {
       "file": "packages/render/src/poisson-sampling.ts",
@@ -14598,14 +15047,14 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1595
+      "loc": 1629
     },
     {
       "file": "packages/render/src/render-list.ts",
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2211
+      "loc": 2470
     },
     {
       "file": "packages/render/src/render-target-bytes.ts",
@@ -14619,7 +15068,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 718
+      "loc": 723
     },
     {
       "file": "packages/render/src/renderable.ts",
@@ -14731,7 +15180,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 438
+      "loc": 437
     },
     {
       "file": "packages/render/src/screen-symmetry.ts",
@@ -15018,7 +15467,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 154
+      "loc": 145
     },
     {
       "file": "packages/render/src/sprite-extensions.ts",
@@ -15088,7 +15537,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 89
+      "loc": 102
     },
     {
       "file": "packages/render/src/surface-size.ts",
@@ -15193,7 +15642,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 427
+      "loc": 654
     },
     {
       "file": "packages/render/src/viewport-pixels.ts",
@@ -15305,7 +15754,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 712
+      "loc": 794
     },
     {
       "file": "packages/render/tests/batched-mesh.test.ts",
@@ -15588,6 +16037,13 @@
       "loc": 48
     },
     {
+      "file": "packages/render/tests/gaussian-wasm-parity.test.ts",
+      "package": "@fourjs/render",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 83
+    },
+    {
       "file": "packages/render/tests/glitch-pass.test.ts",
       "package": "@fourjs/render",
       "area": "tests",
@@ -15613,14 +16069,14 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 619
+      "loc": 660
     },
     {
       "file": "packages/render/tests/ground-truth-ambient-occlusion.test.ts",
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 192
+      "loc": 195
     },
     {
       "file": "packages/render/tests/hash-chain-evaluator.ts",
@@ -15648,7 +16104,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 125
+      "loc": 129
     },
     {
       "file": "packages/render/tests/host-texture.test.ts",
@@ -15865,7 +16321,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 130
+      "loc": 139
     },
     {
       "file": "packages/render/tests/prefilter-environment.test.ts",
@@ -15942,7 +16398,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 443
+      "loc": 460
     },
     {
       "file": "packages/render/tests/renderer-capabilities-declaration.test.ts",
@@ -16362,7 +16818,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 81
+      "loc": 108
     },
     {
       "file": "packages/render/tests/texture-atlas.test.ts",
@@ -16425,7 +16881,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 459
+      "loc": 528
     },
     {
       "file": "packages/render/tests/transmission-capture.test.ts",
@@ -16453,7 +16909,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 778
+      "loc": 859
     },
     {
       "file": "packages/render/tests/viewport-pixels.test.ts",
@@ -16474,7 +16930,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 179
+      "loc": 217
     },
     {
       "file": "packages/render/tests/voxel-shadow-maps.test.ts",
@@ -16516,7 +16972,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 86
+      "loc": 90
     },
     {
       "file": "packages/scene/src/camera-framing.ts",
@@ -16537,7 +16993,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 18
+      "loc": 30
     },
     {
       "file": "packages/scene/src/group.ts",
@@ -16579,7 +17035,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 28
+      "loc": 36
     },
     {
       "file": "packages/scene/src/light-probe-grid.ts",
@@ -16593,7 +17049,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1550
+      "loc": 1521
     },
     {
       "file": "packages/scene/src/lod.ts",
@@ -16628,7 +17084,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 999
+      "loc": 1067
     },
     {
       "file": "packages/scene/src/oblique-camera.ts",
@@ -16642,7 +17098,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 151
+      "loc": 155
     },
     {
       "file": "packages/scene/src/pose-target.ts",
@@ -16691,7 +17147,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 497
+      "loc": 722
     },
     {
       "file": "packages/scene/src/spot-shadow-projection.ts",
@@ -16705,28 +17161,28 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 130
+      "loc": 135
     },
     {
       "file": "packages/scene/src/sun-light.ts",
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 57
+      "loc": 69
     },
     {
       "file": "packages/scene/src/trackball.ts",
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 392
+      "loc": 415
     },
     {
       "file": "packages/scene/src/transform.ts",
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 270
+      "loc": 378
     },
     {
       "file": "packages/scene/src/traversal.ts",
@@ -16754,7 +17210,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 244
+      "loc": 240
     },
     {
       "file": "packages/scene/tests/authority.test.ts",
@@ -16775,7 +17231,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 775
+      "loc": 837
     },
     {
       "file": "packages/scene/tests/child-operations.test.ts",
@@ -16783,6 +17239,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 73
+    },
+    {
+      "file": "packages/scene/tests/clear-children.test.ts",
+      "package": "@fourjs/scene",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 282
     },
     {
       "file": "packages/scene/tests/clip-flag.test.ts",
@@ -16803,7 +17266,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 36
+      "loc": 65
     },
     {
       "file": "packages/scene/tests/hit-test-mode.test.ts",
@@ -16831,7 +17294,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 53
+      "loc": 61
     },
     {
       "file": "packages/scene/tests/light-probe-grid.test.ts",
@@ -16866,7 +17329,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 82
+      "loc": 105
     },
     {
       "file": "packages/scene/tests/node-space.test.ts",
@@ -16880,7 +17343,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 243
+      "loc": 286
     },
     {
       "file": "packages/scene/tests/object-transform-operations.test.ts",
@@ -16901,14 +17364,14 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 134
+      "loc": 165
     },
     {
       "file": "packages/scene/tests/pose-target.test.ts",
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 368
+      "loc": 390
     },
     {
       "file": "packages/scene/tests/query.test.ts",
@@ -16964,14 +17427,14 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 203
+      "loc": 220
     },
     {
       "file": "packages/scene/tests/skeleton.test.ts",
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 511
+      "loc": 509
     },
     {
       "file": "packages/scene/tests/smoke.test.ts",
@@ -16985,14 +17448,14 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 99
+      "loc": 105
     },
     {
       "file": "packages/scene/tests/trackball.test.ts",
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 218
+      "loc": 251
     },
     {
       "file": "packages/scene/tests/transform.test.ts",
@@ -17020,7 +17483,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 481
+      "loc": 498
     },
     {
       "file": "packages/serialization/src/binary.ts",
@@ -17041,28 +17504,28 @@
       "package": "@fourjs/serialization",
       "area": "src",
       "disposition": "reachable",
-      "loc": 862
+      "loc": 1095
     },
     {
       "file": "packages/serialization/src/four-binary-manifest-payload.ts",
       "package": "@fourjs/serialization",
       "area": "src",
       "disposition": "reachable",
-      "loc": 210
+      "loc": 227
     },
     {
       "file": "packages/serialization/src/four-binary-reader.ts",
       "package": "@fourjs/serialization",
       "area": "src",
       "disposition": "reachable",
-      "loc": 637
+      "loc": 642
     },
     {
       "file": "packages/serialization/src/four-binary-writer.ts",
       "package": "@fourjs/serialization",
       "area": "src",
       "disposition": "reachable",
-      "loc": 750
+      "loc": 781
     },
     {
       "file": "packages/serialization/src/index.ts",
@@ -17083,7 +17546,7 @@
       "package": "@fourjs/serialization",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1038
+      "loc": 1436
     },
     {
       "file": "packages/serialization/tests/binary-format.test.ts",
@@ -17118,7 +17581,7 @@
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 122
+      "loc": 137
     },
     {
       "file": "packages/serialization/tests/four-binary-reader.test.ts",
@@ -17132,14 +17595,14 @@
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 1277
+      "loc": 1304
     },
     {
       "file": "packages/serialization/tests/lod.test.ts",
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 110
+      "loc": 108
     },
     {
       "file": "packages/serialization/tests/migration.test.ts",
@@ -17163,18 +17626,25 @@
       "loc": 59
     },
     {
+      "file": "packages/serialization/tests/scene-counts.test.ts",
+      "package": "@fourjs/serialization",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 95
+    },
+    {
       "file": "packages/serialization/tests/scene-depth.test.ts",
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 113
+      "loc": 114
     },
     {
       "file": "packages/serialization/tests/serializer.test.ts",
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 1145
+      "loc": 1290
     },
     {
       "file": "packages/serialization/tests/smoke.test.ts",
@@ -17188,7 +17658,7 @@
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 123
+      "loc": 124
     },
     {
       "file": "packages/text/src/bidi-class-lookup.ts",
@@ -17223,7 +17693,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 576
+      "loc": 563
     },
     {
       "file": "packages/text/src/font-coverage-segment.ts",
@@ -17237,28 +17707,14 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 346
+      "loc": 345
     },
     {
       "file": "packages/text/src/grapheme-cluster.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 24
-    },
-    {
-      "file": "packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts",
-      "package": "@fourjs/text",
-      "area": "src",
-      "disposition": "reachable",
-      "loc": 336
-    },
-    {
-      "file": "packages/text/src/harfbuzz/index.ts",
-      "package": "@fourjs/text",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 10
+      "loc": 27
     },
     {
       "file": "packages/text/src/identity-shaping.ts",
@@ -17286,7 +17742,21 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 85
+      "loc": 111
+    },
+    {
+      "file": "packages/text/src/native-shaping.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 534
+    },
+    {
+      "file": "packages/text/src/native.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 6
     },
     {
       "file": "packages/text/src/nsm-code-point.ts",
@@ -17300,14 +17770,14 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 914
+      "loc": 1554
     },
     {
       "file": "packages/text/src/sdf-atlas.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 58
+      "loc": 68
     },
     {
       "file": "packages/text/src/sfnt/cff-data.ts",
@@ -17335,7 +17805,14 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 143
+      "loc": 461
+    },
+    {
+      "file": "packages/text/src/sfnt/contextual.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 280
     },
     {
       "file": "packages/text/src/sfnt/cursor.ts",
@@ -17349,14 +17826,21 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 88
+      "loc": 90
     },
     {
       "file": "packages/text/src/sfnt/font.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 95
+      "loc": 107
+    },
+    {
+      "file": "packages/text/src/sfnt/gdef.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 122
     },
     {
       "file": "packages/text/src/sfnt/glyf.ts",
@@ -17364,6 +17848,48 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 337
+    },
+    {
+      "file": "packages/text/src/sfnt/gpos.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 504
+    },
+    {
+      "file": "packages/text/src/sfnt/gsub.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 529
+    },
+    {
+      "file": "packages/text/src/sfnt/joining.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 96
+    },
+    {
+      "file": "packages/text/src/sfnt/kern.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 48
+    },
+    {
+      "file": "packages/text/src/sfnt/layout-coverage.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 100
+    },
+    {
+      "file": "packages/text/src/sfnt/layout.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 260
     },
     {
       "file": "packages/text/src/sfnt/mac-roman.ts",
@@ -17384,7 +17910,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 35
+      "loc": 36
     },
     {
       "file": "packages/text/src/shaping-types.ts",
@@ -17405,7 +17931,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 314
+      "loc": 487
     },
     {
       "file": "packages/text/src/text-layout-support.ts",
@@ -17440,7 +17966,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 281
+      "loc": 299
     },
     {
       "file": "packages/text/tests/bidi-challenger-classes.test.ts",
@@ -17454,7 +17980,7 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 502
+      "loc": 497
     },
     {
       "file": "packages/text/tests/bidi-challenger-uax.test.ts",
@@ -17468,14 +17994,14 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 109
+      "loc": 105
     },
     {
       "file": "packages/text/tests/bidi-paragraph.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 201
+      "loc": 197
     },
     {
       "file": "packages/text/tests/bidi-resolution.test.ts",
@@ -17489,14 +18015,14 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 683
+      "loc": 678
     },
     {
       "file": "packages/text/tests/font-fallback.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 239
+      "loc": 236
     },
     {
       "file": "packages/text/tests/grapheme-cluster.test.ts",
@@ -17504,13 +18030,6 @@
       "area": "tests",
       "disposition": "test",
       "loc": 192
-    },
-    {
-      "file": "packages/text/tests/harfbuzz.test.ts",
-      "package": "@fourjs/text",
-      "area": "tests",
-      "disposition": "test",
-      "loc": 146
     },
     {
       "file": "packages/text/tests/left-bearing-challenger.test.ts",
@@ -17525,6 +18044,27 @@
       "area": "tests",
       "disposition": "test",
       "loc": 240
+    },
+    {
+      "file": "packages/text/tests/native-outlines.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 120
+    },
+    {
+      "file": "packages/text/tests/native-reference.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 196
+    },
+    {
+      "file": "packages/text/tests/native-shaping.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 252
     },
     {
       "file": "packages/text/tests/nsm-code-point.test.ts",
@@ -17545,7 +18085,7 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 259
+      "loc": 255
     },
     {
       "file": "packages/text/tests/sdf-atlas.test.ts",
@@ -17553,6 +18093,41 @@
       "area": "tests",
       "disposition": "test",
       "loc": 33
+    },
+    {
+      "file": "packages/text/tests/sfnt-contextual.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 160
+    },
+    {
+      "file": "packages/text/tests/sfnt-gdef.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 104
+    },
+    {
+      "file": "packages/text/tests/sfnt-gpos.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 485
+    },
+    {
+      "file": "packages/text/tests/sfnt-gsub.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 232
+    },
+    {
+      "file": "packages/text/tests/sfnt-layout.test.ts",
+      "package": "@fourjs/text",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 270
     },
     {
       "file": "packages/text/tests/shaped-layout-public-usage.test.ts",
@@ -17580,21 +18155,21 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 124
+      "loc": 121
     },
     {
       "file": "packages/text/tests/text.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 908
+      "loc": 953
     },
     {
       "file": "packages/text/tests/vertical-alignment.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 146
+      "loc": 143
     },
     {
       "file": "packages/text/tests/wrapping.test.ts",
@@ -17608,7 +18183,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 601
+      "loc": 606
+    },
+    {
+      "file": "packages/ui/src/browser.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 922
     },
     {
       "file": "packages/ui/src/button.ts",
@@ -17643,14 +18225,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 155
+      "loc": 170
     },
     {
       "file": "packages/ui/src/constraints.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 201
+      "loc": 216
     },
     {
       "file": "packages/ui/src/control-registry.ts",
@@ -17664,7 +18246,28 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 349
+      "loc": 405
+    },
+    {
+      "file": "packages/ui/src/dialogs.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 503
+    },
+    {
+      "file": "packages/ui/src/feedback.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 341
+    },
+    {
+      "file": "packages/ui/src/floating-window.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 468
     },
     {
       "file": "packages/ui/src/gauge.ts",
@@ -17678,14 +18281,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 165
+      "loc": 173
     },
     {
       "file": "packages/ui/src/index.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 141
+      "loc": 186
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -17699,7 +18302,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 474
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -17713,14 +18316,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 360
+      "loc": 423
     },
     {
       "file": "packages/ui/src/progress.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 187
+      "loc": 189
     },
     {
       "file": "packages/ui/src/radio.ts",
@@ -17730,25 +18333,46 @@
       "loc": 247
     },
     {
+      "file": "packages/ui/src/selection.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 260
+    },
+    {
       "file": "packages/ui/src/slider.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 383
+      "loc": 388
+    },
+    {
+      "file": "packages/ui/src/theme.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 175
     },
     {
       "file": "packages/ui/src/widget.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1402
+      "loc": 1906
     },
     {
       "file": "packages/ui/tests/accessibility.test.ts",
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 602
+      "loc": 616
+    },
+    {
+      "file": "packages/ui/tests/browser.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 677
     },
     {
       "file": "packages/ui/tests/button.test.ts",
@@ -17800,6 +18424,27 @@
       "loc": 69
     },
     {
+      "file": "packages/ui/tests/dialogs.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 336
+    },
+    {
+      "file": "packages/ui/tests/feedback.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 269
+    },
+    {
+      "file": "packages/ui/tests/floating-window.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 381
+    },
+    {
       "file": "packages/ui/tests/image.test.ts",
       "package": "@fourjs/ui",
       "area": "tests",
@@ -17818,7 +18463,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 214
+      "loc": 263
     },
     {
       "file": "packages/ui/tests/panel.test.ts",
@@ -17842,6 +18487,13 @@
       "loc": 302
     },
     {
+      "file": "packages/ui/tests/selection.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 212
+    },
+    {
       "file": "packages/ui/tests/slider.test.ts",
       "package": "@fourjs/ui",
       "area": "tests",
@@ -17861,6 +18513,174 @@
       "area": "tests",
       "disposition": "test",
       "loc": 829
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/geometry-normals.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 199
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/geometry-skinning.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 178
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/geometry-transform.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 144
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/particles.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 272
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/physics-soft.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 330
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/render.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 192
+    },
+    {
+      "file": "packages/wasm-kernels/assembly/scratch.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 5
+    },
+    {
+      "file": "packages/wasm-kernels/src/arena.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 335
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-normals-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-normals.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 102
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-skinning-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-skinning.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 136
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-transform-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry-transform.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 126
+    },
+    {
+      "file": "packages/wasm-kernels/src/geometry.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 25
+    },
+    {
+      "file": "packages/wasm-kernels/src/index.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 111
+    },
+    {
+      "file": "packages/wasm-kernels/src/particles-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/particles.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 97
+    },
+    {
+      "file": "packages/wasm-kernels/src/physics-soft-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/physics-soft.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 263
+    },
+    {
+      "file": "packages/wasm-kernels/src/render-binary.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 13
+    },
+    {
+      "file": "packages/wasm-kernels/src/render.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 121
+    },
+    {
+      "file": "packages/wasm-kernels/tests/kernels.test.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 338
+    },
+    {
+      "file": "packages/wasm-kernels/tests/runtime.test.ts",
+      "package": "@fourjs/wasm-kernels",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 334
     },
     {
       "file": "playwright.config.ts",
@@ -18042,7 +18862,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 320
+      "loc": 327
     },
     {
       "file": "tests/browser/blending.spec.ts",
@@ -18077,7 +18897,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 769
+      "loc": 776
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -18357,7 +19177,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 333
+      "loc": 362
     },
     {
       "file": "tests/browser/fixtures/bokeh-rings-page.ts",
@@ -19102,6 +19922,13 @@
       "loc": 198
     },
     {
+      "file": "tests/browser/fixtures/native-shaping-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 73
+    },
+    {
       "file": "tests/browser/fixtures/node-directional-shadow-page.ts",
       "package": "(root)",
       "area": "tests",
@@ -19380,6 +20207,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 228
+    },
+    {
+      "file": "tests/browser/fixtures/scene-depth-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 29
     },
     {
       "file": "tests/browser/fixtures/scene-fog-page.ts",
@@ -19977,6 +20811,13 @@
       "loc": 121
     },
     {
+      "file": "tests/browser/fixtures/ui-controls-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 2
+    },
+    {
       "file": "tests/browser/fixtures/ultra-hdr-float-page.ts",
       "package": "(root)",
       "area": "tests",
@@ -20219,7 +21060,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 176
+      "loc": 166
     },
     {
       "file": "tests/browser/inspector-grade-files.spec.ts",
@@ -20338,7 +21179,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1065
+      "loc": 1073
     },
     {
       "file": "tests/browser/mrt.spec.ts",
@@ -20353,6 +21194,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 3
+    },
+    {
+      "file": "tests/browser/native-shaping.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 82
     },
     {
       "file": "tests/browser/node-material.spec.ts",
@@ -20521,6 +21369,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 59
+    },
+    {
+      "file": "tests/browser/scene-depth.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 23
     },
     {
       "file": "tests/browser/screen-camera.spec.ts",
@@ -20695,7 +21550,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tests/browser/smoothness.spec.ts",
@@ -20787,6 +21642,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 80
+    },
+    {
+      "file": "tests/browser/ui-controls.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 94
     },
     {
       "file": "tests/browser/ui.spec.ts",
@@ -21073,7 +21935,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 36
+      "loc": 41
     },
     {
       "file": "tests/browser/webgpu/pass-node.spec.ts",
@@ -21675,7 +22537,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 493
+      "loc": 504
     },
     {
       "file": "tests/determinism/helpers/tessellation-scenario.ts",
@@ -21829,7 +22691,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 265
+      "loc": 274
     },
     {
       "file": "tests/determinism/tessellation.test.ts",
@@ -21979,6 +22841,13 @@
       "loc": 455
     },
     {
+      "file": "tests/integration/glb-validator-reference.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 318
+    },
+    {
       "file": "tests/integration/gltf-custom-attributes.test.ts",
       "package": "(root)",
       "area": "tests",
@@ -22039,14 +22908,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 220
+      "loc": 231
     },
     {
       "file": "tests/integration/helpers/recording-gpu.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 550
+      "loc": 548
     },
     {
       "file": "tests/integration/helpers/replay-scenarios.ts",
@@ -22061,6 +22930,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 612
+    },
+    {
+      "file": "tests/integration/helpers/scene-depth.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 151
     },
     {
       "file": "tests/integration/helpers/solver-joint-scenarios.ts",
@@ -22095,7 +22971,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 371
+      "loc": 430
     },
     {
       "file": "tests/integration/motion-advanced.test.ts",
@@ -22116,7 +22992,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 233
+      "loc": 266
     },
     {
       "file": "tests/integration/path-tessellation.test.ts",
@@ -22238,6 +23114,13 @@
       "loc": 185
     },
     {
+      "file": "tests/integration/recording-uploads.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 33
+    },
+    {
       "file": "tests/integration/render-batching.test.ts",
       "package": "(root)",
       "area": "tests",
@@ -22292,6 +23175,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 71
+    },
+    {
+      "file": "tests/integration/scene-depth.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 12
     },
     {
       "file": "tests/integration/scene-layers.test.ts",
@@ -22378,6 +23268,13 @@
       "loc": 104
     },
     {
+      "file": "tests/integration/solver-selection.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 39
+    },
+    {
       "file": "tests/integration/specification-defaults.test.ts",
       "package": "(root)",
       "area": "tests",
@@ -22445,7 +23342,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 55
+      "loc": 56
     },
     {
       "file": "tests/integration/texture-manifest.test.ts",
@@ -22466,7 +23363,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 160
+      "loc": 174
     },
     {
       "file": "tests/integration/units-display.test.ts",
@@ -22508,7 +23405,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 242
+      "loc": 275
     },
     {
       "file": "tests/integration/webgpu-particles.test.ts",
@@ -22578,7 +23475,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 5694
+      "loc": 5647
     },
     {
       "file": "tools/create-dependency-graph/yaml.ts",

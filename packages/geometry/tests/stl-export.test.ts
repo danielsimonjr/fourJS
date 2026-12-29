@@ -56,3 +56,70 @@ it("preserves outward facet winding under reflection in both output formats", ()
     1, -1,
   ]);
 });
+
+it("projects posed indexed triangles consistently in binary and ASCII", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    indices: Uint16Array.of(2, 0, 1),
+  });
+  const positions = Float32Array.of(2, 0, 0, 0, 2, 0, 0, 0, 0);
+  const transform = new Matrix4();
+  transform.elements[3] = 0.5;
+  transform.elements[7] = 1.5;
+  const posed = { geometry, positions, transform };
+  const plain = { geometry, positions };
+  const collapsed = { geometry, transform };
+  const meshes = [plain, posed, collapsed];
+  const binary = new DataView(exportBinaryStl(meshes));
+  expect(binary.getUint32(80, true)).toBe(3);
+  const ascii = exportAsciiStl(meshes);
+  const numbers = Array.from(
+    ascii.matchAll(/(?:vertex|normal) ([^\n]+)/g),
+    (row) => row[1].split(" ").map(Number),
+  ).flat();
+  const expected = [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0.5,
+    0,
+    ...Array<number>(12).fill(0),
+  ];
+  expect(numbers).toEqual(expected);
+  expect(
+    expected.map((_, i) =>
+      binary.getFloat32(84 + 50 * Math.floor(i / 12) + 4 * (i % 12), true),
+    ),
+  ).toEqual(expected);
+  for (const write of [exportAsciiStl, exportBinaryStl]) {
+    expect(() => write([{ geometry, positions: new Float32Array(3) }])).toThrow(
+      /posed/,
+    );
+    transform.elements[15] = 0;
+    expect(() => write([posed])).toThrow(/finite/);
+    transform.elements[15] = 1;
+    positions[8] = NaN;
+    expect(() => write([plain])).toThrow(/finite/);
+    positions[8] = 0;
+  }
+  geometry.dispose();
+});

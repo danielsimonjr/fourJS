@@ -33,7 +33,6 @@ let graph: ReturnType<typeof groundOpacity> | undefined;
 /** Ground receiver that filters mirrored scene depth by world Y before projecting the reflection. */
 export class SsrGroundReflector extends PlanarSurface {
   maxDistance = 180;
-  opacity = 0.5;
   distanceAttenuation = true;
   fresnel = true;
   private readonly filtered: RenderTarget;
@@ -61,6 +60,7 @@ export class SsrGroundReflector extends PlanarSurface {
       color: options.color,
     });
     this.filtered = filtered;
+    this.opacity = 0.5;
   }
   override resizeCapture(
     width: number,

@@ -224,6 +224,25 @@ it("preserves exact face membership for subnormal coordinates and mixed exponent
   }
 });
 
+it("keeps an outward unit normal when a thin face's exact cross product exceeds binary64", () => {
+  // The subnormal point lies on the x edge. It forces a common integer
+  // scale of 2^-1074 without changing the tetrahedron's four faces.
+  const hull = new ConvexHull([
+    point(),
+    point(0, 0, 1),
+    point(0.004, 0.003, 0),
+    point(1),
+    point(Number.MIN_VALUE),
+  ]);
+  expect(hull.faces).toHaveLength(4);
+  const side = hull.faces.find(({ normal }) => normal.x < 0);
+  expect(side?.normal.x).toBeCloseTo(-0.6, 14);
+  expect(side?.normal.y).toBeCloseTo(0.8, 14);
+  expect(side?.normal.z).toBe(0);
+  expect(hull.containsPoint(point(0.001, 0.001, 0.1))).toBe(false);
+  expect(hull.containsPoint(point(0.002, 0.001, 0.1))).toBe(true);
+});
+
 it("clips rays against the hull and matches r187 for inside and outside origins", () => {
   const hull = new ConvexHull(cube);
   const exits = reference<([number, number, number] | null)[]>("ray exits");

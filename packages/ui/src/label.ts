@@ -65,7 +65,11 @@ import {
   type TextLayout,
 } from "@fourjs/text";
 
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  registerTrackedLayoutPrototype,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Construction options for a {@link Label}. */
 export interface LabelOptions
@@ -112,6 +116,129 @@ function requireFinite(name: string, value: number): number {
     );
   }
   return value;
+}
+
+interface AsciiAdvanceCache {
+  readonly size: number;
+  readonly fallback: GlyphAtlas["fallback"];
+  readonly advances: Float64Array;
+}
+
+const asciiAdvanceCache = new WeakMap<GlyphAtlas, AsciiAdvanceCache>();
+
+function asciiAdvancesFor(atlas: GlyphAtlas): Float64Array {
+  const cached = asciiAdvanceCache.get(atlas);
+  if (
+    cached !== undefined &&
+    cached.size === atlas.glyphs.size &&
+    cached.fallback === atlas.fallback
+  ) {
+    return cached.advances;
+  }
+  const advances = new Float64Array(128);
+  const glyphs = atlas.glyphs;
+  const fallbackAdvance = atlas.fallback.advance;
+  for (let cp = 0; cp < 128; cp += 1) {
+    const entry = glyphs.get(String.fromCharCode(cp));
+    advances[cp] = entry !== undefined ? entry.advance : fallbackAdvance;
+  }
+  asciiAdvanceCache.set(atlas, {
+    size: glyphs.size,
+    fallback: atlas.fallback,
+    advances,
+  });
+  return advances;
+}
+
+function isWordSpace(cp: number): boolean {
+  return (
+    cp === 0x20 ||
+    cp === 0x09 ||
+    cp === 0xa0 ||
+    cp === 0x202f ||
+    cp === 0x1680 ||
+    (cp >= 0x2000 && cp <= 0x200a) ||
+    cp === 0x205f ||
+    cp === 0x3000
+  );
+}
+
+/**
+ * Computes `(width, height)` bit-identically to `@fourjs/text`'s
+ * `layoutPlainUnwrapped` without allocating or freezing `TextQuad` objects.
+ */
+function measurePlainUnwrapped(
+  text: string,
+  atlas: GlyphAtlas,
+  size: number,
+  spacing: number,
+  wordSpacing: number,
+  out: Vector2,
+): void {
+  const len = text.length;
+  if (len === 0) {
+    out.set(0, 0);
+    return;
+  }
+  const scale = size / atlas.lineHeight;
+  const hasWordSpacing = wordSpacing !== 0;
+  const ascii = asciiAdvancesFor(atlas);
+  const glyphsMap = atlas.glyphs;
+  const fallbackAdvance = atlas.fallback.advance;
+
+  let pen = 0;
+  let maxWidth = 0;
+  let lineCount = 0;
+  let hasGlyphOnLine = false;
+
+  for (let i = 0; i < len; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 10) {
+      if (pen > maxWidth) maxWidth = pen;
+      lineCount += 1;
+      pen = 0;
+      hasGlyphOnLine = false;
+      continue;
+    }
+    if (code === 13) {
+      continue;
+    }
+
+    let advanceRaw: number;
+    let cp = code;
+    if (code < 128) {
+      advanceRaw = ascii[code];
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < len) {
+      const low = text.charCodeAt(i + 1);
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        cp = ((code - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
+        const entry = glyphsMap.get(text.slice(i, i + 2));
+        advanceRaw = entry !== undefined ? entry.advance : fallbackAdvance;
+        i += 1;
+      } else {
+        const entry = glyphsMap.get(text[i]);
+        advanceRaw = entry !== undefined ? entry.advance : fallbackAdvance;
+      }
+    } else {
+      const entry = glyphsMap.get(text[i]);
+      advanceRaw = entry !== undefined ? entry.advance : fallbackAdvance;
+    }
+
+    if (hasGlyphOnLine) {
+      pen += spacing;
+    }
+    hasGlyphOnLine = true;
+
+    let advance = advanceRaw * scale;
+    if (hasWordSpacing && isWordSpace(cp)) {
+      advance = wordSpacing + advance;
+    }
+    pen += advance;
+  }
+
+  if (pen > maxWidth) maxWidth = pen;
+  lineCount += 1;
+  out.set(maxWidth, lineCount * size);
 }
 
 /**
@@ -177,6 +304,7 @@ export class Label extends UIWidget {
     if (value === this.#text) return;
     this.#text = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -195,6 +323,7 @@ export class Label extends UIWidget {
     if (value === this.#atlas) return;
     this.#atlas = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Layout units per line — `layoutText`'s `size`. Must be finite and positive. */
@@ -207,6 +336,7 @@ export class Label extends UIWidget {
     if (next === this.#size) return;
     this.#size = next;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Extra layout units **between** adjacent glyphs. May be negative. */
@@ -219,6 +349,7 @@ export class Label extends UIWidget {
     if (next === this.#letterSpacing) return;
     this.#letterSpacing = next;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Extra spacing per word separator in layout units. */
@@ -232,6 +363,7 @@ export class Label extends UIWidget {
     if (value === this.wordSpacing) return;
     this.#shaping.wordSpacing = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** The vertical anchor of the text block at y = 0. */
@@ -245,6 +377,7 @@ export class Label extends UIWidget {
     if (value === this.verticalAlign) return;
     this.#shaping.verticalAlign = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -259,6 +392,7 @@ export class Label extends UIWidget {
     if (value === this.#shaping.wrapWidth) return;
     this.#shaping = { ...this.#shaping, wrapWidth: value };
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -299,6 +433,34 @@ export class Label extends UIWidget {
 
   /** The text's own extent (§74 intrinsic size); `(0, 0)` when there is none. */
   override measureIntrinsic(out: Vector2): void {
+    const cached = this.#layout;
+    if (cached !== undefined) {
+      if (cached === null) {
+        out.set(0, 0);
+      } else {
+        out.set(cached.width, cached.height);
+      }
+      return;
+    }
+    const atlas = this.#atlas;
+    if (atlas === null || this.#text === "") {
+      out.set(0, 0);
+      return;
+    }
+    if (
+      this.#shaping.shaper === undefined &&
+      this.#shaping.wrapWidth === undefined
+    ) {
+      measurePlainUnwrapped(
+        this.#text,
+        atlas,
+        this.#size,
+        this.#letterSpacing,
+        this.#shaping.wordSpacing ?? 0,
+        out,
+      );
+      return;
+    }
     const layout = this.textLayout;
     if (layout === null) {
       out.set(0, 0);
@@ -307,3 +469,5 @@ export class Label extends UIWidget {
     out.set(layout.width, layout.height);
   }
 }
+
+registerTrackedLayoutPrototype(Label.prototype);

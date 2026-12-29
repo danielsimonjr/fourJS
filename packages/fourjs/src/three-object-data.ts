@@ -2,7 +2,7 @@ import type { ThreeAnimationClip } from "@fourjs/animation";
 import type { Node } from "@fourjs/scene";
 
 /** Imported clips follow their node when exporting a detached subtree. */
-export const importedNodeAnimations = new WeakMap<
+export const importedNodeAnimations = /* @__PURE__ */ new WeakMap<
   Node,
   readonly ThreeAnimationClip[]
 >();

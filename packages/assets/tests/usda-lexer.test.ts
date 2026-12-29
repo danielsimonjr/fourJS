@@ -69,6 +69,12 @@ it("splits generated text into the same tokens as the expression it replaces", (
   }
 });
 
+it("keeps non-whitespace control bytes inside plain tokens", () => {
+  const text = "a\0b\tname\x1fvalue\fkey\vfoo\u00a0bar";
+  const lexer = new UsdaLexer(text);
+  expect(ends(text, (start) => lexer.end(start))).toEqual(referenceEnds(text));
+});
+
 it("scans a quoted token of many megabytes without recursion", () => {
   const body = "a\\\"\\'b".repeat(1 << 21);
   for (const text of [

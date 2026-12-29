@@ -92,23 +92,23 @@ export interface WorldTransformStats {
 function resolveNode(node: Node): boolean {
   const transform = node.transform;
   const parent = node.parent;
-  const parentWorldVersion =
-    parent === null ? 0 : parent.transform.worldVersion;
-  if (transform.isWorldUpToDate(parent, parentWorldVersion)) {
-    return false;
-  }
-
   if (parent === null) {
+    if (transform.isWorldUpToDate(null, 0)) {
+      return false;
+    }
     transform.worldMatrix.copy(transform.localMatrix);
-  } else {
-    node.composeWorldMatrix(
-      parent.transform.worldMatrix,
-      transform.localMatrix,
-      transform.worldMatrix,
-    );
+    transform.markWorldResolved(null, 0);
+    return true;
   }
-  transform.markWorldResolved(parent, parentWorldVersion);
-  return true;
+  const pt = parent.transform;
+  return (
+    transform.resolveFromParent(
+      node,
+      parent,
+      pt.worldMatrix,
+      pt.worldVersion,
+    ) !== 0
+  );
 }
 
 /**
@@ -131,38 +131,31 @@ function resolveChain(node: Node, stats: WorldTransformStats | null): void {
   }
 }
 
-/** Resolves `node`'s subtree, depth-first in insertion order (§6). */
-function resolveSubtree(
-  node: Node,
-  parent: Node | null,
-  parentWorldMatrix: Matrix4 | null,
-  parentWorldVersion: number,
-  stats: WorldTransformStats,
-): void {
-  stats.visited += 1;
-  const transform = node.transform;
-  if (!transform.isWorldUpToDate(parent, parentWorldVersion)) {
-    if (parentWorldMatrix === null) {
-      transform.worldMatrix.copy(transform.localMatrix);
-    } else {
-      node.composeWorldMatrix(
-        parentWorldMatrix,
-        transform.localMatrix,
-        transform.worldMatrix,
-      );
-    }
-    transform.markWorldResolved(parent, parentWorldVersion);
-    stats.recomputed += 1;
-  }
+/** Resolves `node`'s children, depth-first in insertion order (§6). */
+function resolveChildren(node: Node, stats: WorldTransformStats): void {
   const children = node.children;
   const len = children.length;
-  if (len > 0) {
-    const worldMatrix = transform.worldMatrix;
-    const worldVersion = transform.worldVersion;
-    for (let i = 0; i < len; i += 1) {
-      resolveSubtree(children[i], node, worldMatrix, worldVersion, stats);
+  if (len === 0) return;
+  const transform = node.transform;
+  const worldMatrix = transform.worldMatrix;
+  const worldVersion = transform.worldVersion;
+  let visited = 0;
+  let recomputed = 0;
+  for (let i = 0; i < len; i += 1) {
+    const child = children[i];
+    visited += 1;
+    recomputed += child.transform.resolveFromParent(
+      child,
+      node,
+      worldMatrix,
+      worldVersion,
+    );
+    if (child.children.length > 0) {
+      resolveChildren(child, stats);
     }
   }
+  stats.visited += visited;
+  stats.recomputed += recomputed;
 }
 
 /**
@@ -200,16 +193,24 @@ export function resolveWorldTransforms(
   const parent = root.parent;
   if (parent !== null) {
     resolveChain(parent, stats);
-    resolveSubtree(
+    stats.visited += 1;
+    const pt = parent.transform;
+    stats.recomputed += root.transform.resolveFromParent(
       root,
       parent,
-      parent.transform.worldMatrix,
-      parent.transform.worldVersion,
-      stats,
+      pt.worldMatrix,
+      pt.worldVersion,
     );
   } else {
-    resolveSubtree(root, null, null, 0, stats);
+    stats.visited += 1;
+    const rt = root.transform;
+    if (!rt.isWorldUpToDate(null, 0)) {
+      rt.worldMatrix.copy(rt.localMatrix);
+      rt.markWorldResolved(null, 0);
+      stats.recomputed += 1;
+    }
   }
+  resolveChildren(root, stats);
 
   return stats;
 }

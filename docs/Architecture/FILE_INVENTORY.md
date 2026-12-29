@@ -4,68 +4,69 @@
 
 # Complete File Inventory
 
-**Generated**: 2026-12-24 (by tools/create-dependency-graph)
+**Generated**: 2026-12-29 (by tools/create-dependency-graph)
 
 Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-root cross-package `tests/`, `tools/`, `benchmarks/`, build/test `*.config.ts`, `examples/`, and `docs/` reference sources — tagged with a disposition. A completeness census: no `.ts` may be silently missing. The self-check gate (`verifyFileCensus`) does a MAXIMAL, location-agnostic repo walk (broader than this census’s enumerated discovery) and HARD-FAILS `npm run docs:deps` if any `.ts` on disk is unaccounted, or if any `orphan` exists.
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3222
+**Total files**: 3350
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1298 | A `src/` file in the module graph, reachable from a root.                                                    |
-| `build-entry` |       68 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
-| `test-only`   |        3 | A `src/` file not reachable from src roots but imported by a test.                                           |
+| `reachable`   |     1343 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `build-entry` |       82 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
+| `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1758 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1825 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |       70 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3222** |                                                                                                              |
+| `example`     |       71 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3350** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    19 |
-| `examples` |    70 |
-| `src`      |  1369 |
-| `tests`    |  1758 |
+| `examples` |    71 |
+| `src`      |  1429 |
+| `tests`    |  1825 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   767 |
-| `@fourjs/animation`      |    68 |
-| `@fourjs/assets`         |   306 |
+| `(root)`                 |   779 |
+| `@fourjs/animation`      |    69 |
+| `@fourjs/assets`         |   358 |
 | `@fourjs/core`           |    43 |
 | `@fourjs/diagnostics`    |    32 |
-| `@fourjs/geometry`       |   199 |
-| `@fourjs/input`          |    49 |
+| `@fourjs/geometry`       |   203 |
+| `@fourjs/input`          |    50 |
 | `@fourjs/materials`      |   178 |
 | `@fourjs/math`           |    84 |
 | `@fourjs/motion`         |    56 |
-| `@fourjs/particles`      |    25 |
+| `@fourjs/particles`      |    26 |
 | `@fourjs/physics`        |    64 |
 | `@fourjs/physics-box2d`  |    13 |
 | `@fourjs/physics-physjs` |     8 |
 | `@fourjs/physics-rapier` |    26 |
-| `@fourjs/physics-soft`   |    10 |
-| `@fourjs/render`         |   372 |
+| `@fourjs/physics-soft`   |    12 |
+| `@fourjs/render`         |   373 |
 | `@fourjs/render-canvas`  |    10 |
 | `@fourjs/render-svg`     |    11 |
 | `@fourjs/render-webgl`   |   106 |
 | `@fourjs/render-webgpu`  |   127 |
-| `@fourjs/scene`          |    75 |
-| `@fourjs/serialization`  |    24 |
-| `@fourjs/text`           |    59 |
-| `@fourjs/ui`             |    37 |
-| `fourJS`                 |   473 |
+| `@fourjs/scene`          |    76 |
+| `@fourjs/serialization`  |    25 |
+| `@fourjs/text`           |    74 |
+| `@fourjs/ui`             |    48 |
+| `@fourjs/wasm-kernels`   |    24 |
+| `fourJS`                 |   475 |
 
 ## All files
 
@@ -159,6 +160,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/terrain-atlas/main.ts`                                       | (root)                 | examples | example     |
 | `examples/tide-surface/main.ts`                                        | (root)                 | examples | example     |
 | `examples/trefoil-knot/main.ts`                                        | (root)                 | examples | example     |
+| `examples/ui-demo/controls.ts`                                         | (root)                 | examples | example     |
 | `examples/ui-demo/main.ts`                                             | (root)                 | examples | example     |
 | `examples/ui-demo/vite.config.ts`                                      | (root)                 | config   | config      |
 | `packages/animation/src/action-mixer.ts`                               | @fourjs/animation      | src      | reachable   |
@@ -224,6 +226,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/animation/tests/three-track-path-limit.test.ts`              | @fourjs/animation      | tests    | test        |
 | `packages/animation/tests/timeline.test.ts`                            | @fourjs/animation      | tests    | test        |
 | `packages/animation/tests/track.test.ts`                               | @fourjs/animation      | tests    | test        |
+| `packages/animation/tests/transform-sampling.test.ts`                  | @fourjs/animation      | tests    | test        |
 | `packages/animation/tests/tween-sequence.test.ts`                      | @fourjs/animation      | tests    | test        |
 | `packages/animation/tests/tween.test.ts`                               | @fourjs/animation      | tests    | test        |
 | `packages/animation/tests/untrusted-clip.test.ts`                      | @fourjs/animation      | tests    | test        |
@@ -258,6 +261,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/src/content-hash.ts`                                  | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/cube-lut.ts`                                      | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/dds.ts`                                           | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/decode-failure.ts`                                | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/draco.ts`                                         | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/equirectangular.ts`                               | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/etc1.ts`                                          | @fourjs/assets         | src      | reachable   |
@@ -290,8 +294,31 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/src/image-memory.ts`                                  | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/image-probe.ts`                                   | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/index.ts`                                         | @fourjs/assets         | src      | build-entry |
+| `packages/assets/src/jxl-bit-reader.ts`                                | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-color.ts`                                     | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-container.ts`                                 | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-decode.ts`                                    | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-entropy.ts`                                   | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-features.ts`                                  | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-frame-header.ts`                              | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-icc.ts`                                       | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-image-header.ts`                              | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-lf-global.ts`                                 | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-ma-tree.ts`                                   | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-matrix.ts`                                    | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-modular-transforms.ts`                        | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-modular.ts`                                   | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/jxl-native.ts`                                    | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-predictors.ts`                                | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-prefix.ts`                                    | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-render.ts`                                    | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-restoration.ts`                               | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/jxl-size.ts`                                      | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-upsample.ts`                                  | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-vardct-decode.ts`                             | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-vardct-dequant.ts`                            | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-vardct-transforms.ts`                         | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/jxl-xyb.ts`                                       | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/jxl.ts`                                           | @fourjs/assets         | src      | build-entry |
 | `packages/assets/src/kmz.ts`                                           | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/ksplat.ts`                                        | @fourjs/assets         | src      | reachable   |
@@ -423,6 +450,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/content-hash.test.ts`                           | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/corrupt-binary-typed-errors.test.ts`            | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/dds.test.ts`                                    | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/decoder-errors.test.ts`                         | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/draco.test.ts`                                  | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/exr-deep.test.ts`                               | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/exr-dwa.test.ts`                                | @fourjs/assets         | tests    | test        |
@@ -452,6 +480,30 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/ies.test.ts`                                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/image-memory.test.ts`                           | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/image-probe.test.ts`                            | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-bit-reader.test.ts`                         | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-bit-writer.ts`                              | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-color-reference.test.ts`                    | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-container.test.ts`                          | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-decode.test.ts`                             | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-entropy.test.ts`                            | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-features.test.ts`                           | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-frame-header.test.ts`                       | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-icc.test.ts`                                | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-image-header.test.ts`                       | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-lf-global.test.ts`                          | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-ma-tree.test.ts`                            | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-modular-transforms.test.ts`                 | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-modular.test.ts`                            | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-predictors.test.ts`                         | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-prefix.test.ts`                             | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-reference.test.ts`                          | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-render.test.ts`                             | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-restoration.test.ts`                        | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-upsample.test.ts`                           | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-vardct-decode.test.ts`                      | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-vardct-dequant.test.ts`                     | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-vardct-transforms.test.ts`                  | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/jxl-xyb.test.ts`                                | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/jxl.test.ts`                                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/kmz.test.ts`                                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/ksplat.test.ts`                                 | @fourjs/assets         | tests    | test        |
@@ -459,6 +511,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/ktx2-block.test.ts`                             | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/ktx2-export.test.ts`                            | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/ktx2-image.test.ts`                             | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/large-asset-acceptance.test.ts`                 | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/latin1.test.ts`                                 | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/ldraw.test.ts`                                  | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/loaders.test.ts`                                | @fourjs/assets         | tests    | test        |
@@ -487,8 +540,10 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/rhino-fixture.ts`                               | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-hostile.test.ts`                          | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-legacy.test.ts`                           | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/rhino-mesh-budget.test.ts`                      | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-records.test.ts`                          | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-subd-hostile.test.ts`                     | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/rhino-subd-sums.test.ts`                        | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-subd.test.ts`                             | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-variants.test.ts`                         | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/rhino-writer.ts`                                | @fourjs/assets         | tests    | test        |
@@ -832,7 +887,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/svg-solid-paint.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/tds-images.ts`                                    | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/tds.ts`                                           | fourJS                 | src      | reachable   |
-| `packages/fourjs/src/text-harfbuzz.ts`                                 | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/text-native.ts`                                   | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/text-node.ts`                                     | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/text.ts`                                          | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/text/opentype.ts`                                 | fourJS                 | src      | build-entry |
@@ -1012,6 +1067,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/tests/scene-copy-environment.test.ts`                 | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/scene-flow.test.ts`                             | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/scene-node-copy.test.ts`                        | fourJS                 | tests    | test        |
+| `packages/fourjs/tests/scene-point-counts.test.ts`                     | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/scene-raycaster.test.ts`                        | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/scene-serializers.test.ts`                      | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/scene-shape-limits.test.ts`                     | fourJS                 | tests    | test        |
@@ -1051,6 +1107,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/tests/transform-gizmo.test.ts`                        | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/tree.test.ts`                                   | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/tsl-functions-types.test.ts`                    | fourJS                 | tests    | test        |
+| `packages/fourjs/tests/ui-composition.test.ts`                         | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/unwrap-mesh-uvs.test.ts`                        | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/usd-hole-contours.test.ts`                      | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/usd-inbetweens.test.ts`                         | fourJS                 | tests    | test        |
@@ -1151,6 +1208,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/src/resource-memory.ts`                             | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/roller-coaster.ts`                              | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/rounded-box.ts`                                 | @fourjs/geometry       | src      | reachable   |
+| `packages/geometry/src/scanline-candidates.ts`                         | @fourjs/geometry       | src      | test-only   |
 | `packages/geometry/src/sculpt-relaxation.ts`                           | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/sculpt-selection.ts`                            | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/sculpt-smooth.ts`                               | @fourjs/geometry       | src      | reachable   |
@@ -1183,7 +1241,6 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/src/tiled-ground.ts`                                | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/torus-knot.ts`                                  | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/transform-geometry.ts`                          | @fourjs/geometry       | src      | reachable   |
-| `packages/geometry/src/transform-tangent.ts`                           | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/tree-geometry.ts`                               | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/tube-brush.ts`                                  | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/unsigned-normal.ts`                             | @fourjs/geometry       | src      | reachable   |
@@ -1208,6 +1265,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/tests/decal.test.ts`                                | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/draco-export.test.ts`                         | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/draw-groups.test.ts`                          | @fourjs/geometry       | tests    | test        |
+| `packages/geometry/tests/ear-filter.test.ts`                           | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/extrude-path.test.ts`                         | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/extrusion-bevel.test.ts`                      | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/float16-buffer-attribute.test.ts`             | @fourjs/geometry       | tests    | test        |
@@ -1225,6 +1283,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/tests/loft.test.ts`                                 | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/marching-cubes.test.ts`                       | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/merge-groups.test.ts`                         | @fourjs/geometry       | tests    | test        |
+| `packages/geometry/tests/merge-vertices.test.ts`                       | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/mesh-edges.test.ts`                           | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/meshlet-lods.test.ts`                         | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/meshlets.test.ts`                             | @fourjs/geometry       | tests    | test        |
@@ -1276,7 +1335,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/tests/unsigned-normal.test.ts`                      | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/unwrap-uvs.test.ts`                           | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/uv-layout.test.ts`                            | @fourjs/geometry       | tests    | test        |
+| `packages/geometry/tests/uv-overlap.test.ts`                           | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/vertex-tangents.test.ts`                      | @fourjs/geometry       | tests    | test        |
+| `packages/geometry/tests/wasm-kernels-parity.test.ts`                  | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/wave-deformer.test.ts`                        | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/wide-line-caps.test.ts`                       | @fourjs/geometry       | tests    | test        |
 | `packages/geometry/tests/wide-line-distance.test.ts`                   | @fourjs/geometry       | tests    | test        |
@@ -1329,6 +1390,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/input/tests/static-triangle-index.test.ts`                   | @fourjs/input          | tests    | test        |
 | `packages/input/tests/transform-controls.test.ts`                      | @fourjs/input          | tests    | test        |
 | `packages/input/tests/triangle-candidates.test.ts`                     | @fourjs/input          | tests    | test        |
+| `packages/input/tests/triangle-ray-parity.test.ts`                     | @fourjs/input          | tests    | test        |
 | `packages/input/tests/wide-line-pick.test.ts`                          | @fourjs/input          | tests    | test        |
 | `packages/input/tests/worker-canvas-input.test.ts`                     | @fourjs/input          | tests    | test        |
 | `packages/materials/src/capabilities.ts`                               | @fourjs/materials      | src      | reachable   |
@@ -1674,6 +1736,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/particles/tests/sprite-cell.test.ts`                         | @fourjs/particles      | tests    | test        |
 | `packages/particles/tests/trail-length-limit.test.ts`                  | @fourjs/particles      | tests    | test        |
 | `packages/particles/tests/trail.test.ts`                               | @fourjs/particles      | tests    | test        |
+| `packages/particles/tests/turbulence-wasm-parity.test.ts`              | @fourjs/particles      | tests    | test        |
 | `packages/physics-box2d/src/box2d-adapter.ts`                          | @fourjs/physics-box2d  | src      | reachable   |
 | `packages/physics-box2d/src/index.ts`                                  | @fourjs/physics-box2d  | src      | build-entry |
 | `packages/physics-box2d/src/register.ts`                               | @fourjs/physics-box2d  | src      | reachable   |
@@ -1725,7 +1788,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/physics-soft/src/pbd.ts`                                     | @fourjs/physics-soft   | src      | reachable   |
 | `packages/physics-soft/src/serializers.ts`                             | @fourjs/physics-soft   | src      | reachable   |
 | `packages/physics-soft/src/soft-body.ts`                               | @fourjs/physics-soft   | src      | reachable   |
+| `packages/physics-soft/tests/pbd-wasm-parity.test.ts`                  | @fourjs/physics-soft   | tests    | test        |
 | `packages/physics-soft/tests/pressure-coupling.test.ts`                | @fourjs/physics-soft   | tests    | test        |
+| `packages/physics-soft/tests/serializer-failure.test.ts`               | @fourjs/physics-soft   | tests    | test        |
 | `packages/physics-soft/tests/serializers.test.ts`                      | @fourjs/physics-soft   | tests    | test        |
 | `packages/physics-soft/tests/smoke.test.ts`                            | @fourjs/physics-soft   | tests    | test        |
 | `packages/physics-soft/tests/soft-body-limits.test.ts`                 | @fourjs/physics-soft   | tests    | test        |
@@ -2291,6 +2356,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/render/tests/gaussian-color.test.ts`                         | @fourjs/render         | tests    | test        |
 | `packages/render/tests/gaussian-mesh.test.ts`                          | @fourjs/render         | tests    | test        |
 | `packages/render/tests/gaussian-raster.test.ts`                        | @fourjs/render         | tests    | test        |
+| `packages/render/tests/gaussian-wasm-parity.test.ts`                   | @fourjs/render         | tests    | test        |
 | `packages/render/tests/glitch-pass.test.ts`                            | @fourjs/render         | tests    | test        |
 | `packages/render/tests/gpu-readback.test.ts`                           | @fourjs/render         | tests    | test        |
 | `packages/render/tests/graph-attachments.test.ts`                      | @fourjs/render         | tests    | test        |
@@ -2462,6 +2528,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/scene/tests/bind-pose.test.ts`                               | @fourjs/scene          | tests    | test        |
 | `packages/scene/tests/camera.test.ts`                                  | @fourjs/scene          | tests    | test        |
 | `packages/scene/tests/child-operations.test.ts`                        | @fourjs/scene          | tests    | test        |
+| `packages/scene/tests/clear-children.test.ts`                          | @fourjs/scene          | tests    | test        |
 | `packages/scene/tests/clip-flag.test.ts`                               | @fourjs/scene          | tests    | test        |
 | `packages/scene/tests/group-order.test.ts`                             | @fourjs/scene          | tests    | test        |
 | `packages/scene/tests/gyroscope.test.ts`                               | @fourjs/scene          | tests    | test        |
@@ -2516,6 +2583,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/serialization/tests/migration.test.ts`                       | @fourjs/serialization  | tests    | test        |
 | `packages/serialization/tests/parent-links.test.ts`                    | @fourjs/serialization  | tests    | test        |
 | `packages/serialization/tests/runtime-sections.test.ts`                | @fourjs/serialization  | tests    | test        |
+| `packages/serialization/tests/scene-counts.test.ts`                    | @fourjs/serialization  | tests    | test        |
 | `packages/serialization/tests/scene-depth.test.ts`                     | @fourjs/serialization  | tests    | test        |
 | `packages/serialization/tests/serializer.test.ts`                      | @fourjs/serialization  | tests    | test        |
 | `packages/serialization/tests/smoke.test.ts`                           | @fourjs/serialization  | tests    | test        |
@@ -2528,12 +2596,12 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/src/font-coverage-segment.ts`                           | @fourjs/text           | src      | reachable   |
 | `packages/text/src/glyph-atlas.ts`                                     | @fourjs/text           | src      | reachable   |
 | `packages/text/src/grapheme-cluster.ts`                                | @fourjs/text           | src      | reachable   |
-| `packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts`                | @fourjs/text           | src      | reachable   |
-| `packages/text/src/harfbuzz/index.ts`                                  | @fourjs/text           | src      | build-entry |
 | `packages/text/src/identity-shaping.ts`                                | @fourjs/text           | src      | reachable   |
 | `packages/text/src/index.ts`                                           | @fourjs/text           | src      | build-entry |
 | `packages/text/src/line-break.ts`                                      | @fourjs/text           | src      | reachable   |
 | `packages/text/src/msdf-atlas.ts`                                      | @fourjs/text           | src      | reachable   |
+| `packages/text/src/native-shaping.ts`                                  | @fourjs/text           | src      | reachable   |
+| `packages/text/src/native.ts`                                          | @fourjs/text           | src      | build-entry |
 | `packages/text/src/nsm-code-point.ts`                                  | @fourjs/text           | src      | test-only   |
 | `packages/text/src/opentype.ts`                                        | @fourjs/text           | src      | build-entry |
 | `packages/text/src/sdf-atlas.ts`                                       | @fourjs/text           | src      | reachable   |
@@ -2541,10 +2609,18 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/src/sfnt/cff.ts`                                        | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/charstring.ts`                                 | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/cmap.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/contextual.ts`                                 | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/cursor.ts`                                     | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/directory.ts`                                  | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/font.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/gdef.ts`                                       | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/glyf.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/gpos.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/gsub.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/joining.ts`                                    | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/kern.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/layout-coverage.ts`                            | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/layout.ts`                                     | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/mac-roman.ts`                                  | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/outline.ts`                                    | @fourjs/text           | src      | reachable   |
 | `packages/text/src/sfnt/work-budget.ts`                                | @fourjs/text           | src      | reachable   |
@@ -2565,13 +2641,20 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/tests/font-fallback-challenger.test.ts`                 | @fourjs/text           | tests    | test        |
 | `packages/text/tests/font-fallback.test.ts`                            | @fourjs/text           | tests    | test        |
 | `packages/text/tests/grapheme-cluster.test.ts`                         | @fourjs/text           | tests    | test        |
-| `packages/text/tests/harfbuzz.test.ts`                                 | @fourjs/text           | tests    | test        |
 | `packages/text/tests/left-bearing-challenger.test.ts`                  | @fourjs/text           | tests    | test        |
 | `packages/text/tests/msdf-atlas.test.ts`                               | @fourjs/text           | tests    | test        |
+| `packages/text/tests/native-outlines.test.ts`                          | @fourjs/text           | tests    | test        |
+| `packages/text/tests/native-reference.test.ts`                         | @fourjs/text           | tests    | test        |
+| `packages/text/tests/native-shaping.test.ts`                           | @fourjs/text           | tests    | test        |
 | `packages/text/tests/nsm-code-point.test.ts`                           | @fourjs/text           | tests    | test        |
 | `packages/text/tests/rich-span-challenger.test.ts`                     | @fourjs/text           | tests    | test        |
 | `packages/text/tests/rich-span.test.ts`                                | @fourjs/text           | tests    | test        |
 | `packages/text/tests/sdf-atlas.test.ts`                                | @fourjs/text           | tests    | test        |
+| `packages/text/tests/sfnt-contextual.test.ts`                          | @fourjs/text           | tests    | test        |
+| `packages/text/tests/sfnt-gdef.test.ts`                                | @fourjs/text           | tests    | test        |
+| `packages/text/tests/sfnt-gpos.test.ts`                                | @fourjs/text           | tests    | test        |
+| `packages/text/tests/sfnt-gsub.test.ts`                                | @fourjs/text           | tests    | test        |
+| `packages/text/tests/sfnt-layout.test.ts`                              | @fourjs/text           | tests    | test        |
 | `packages/text/tests/shaped-layout-public-usage.test.ts`               | @fourjs/text           | tests    | test        |
 | `packages/text/tests/shaping.test.ts`                                  | @fourjs/text           | tests    | test        |
 | `packages/text/tests/smoke.test.ts`                                    | @fourjs/text           | tests    | test        |
@@ -2580,6 +2663,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/tests/vertical-alignment.test.ts`                       | @fourjs/text           | tests    | test        |
 | `packages/text/tests/wrapping.test.ts`                                 | @fourjs/text           | tests    | test        |
 | `packages/ui/src/accessibility.ts`                                     | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/browser.ts`                                           | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/button.ts`                                            | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/canvas-view.ts`                                       | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/capabilities.ts`                                      | @fourjs/ui             | src      | reachable   |
@@ -2588,6 +2672,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/constraints.ts`                                       | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/control-registry.ts`                                  | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/controls.ts`                                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/dialogs.ts`                                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/feedback.ts`                                          | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/floating-window.ts`                                   | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/gauge.ts`                                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/image.ts`                                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/index.ts`                                             | @fourjs/ui             | src      | build-entry |
@@ -2597,9 +2684,12 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/panel.ts`                                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/progress.ts`                                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/radio.ts`                                             | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/selection.ts`                                         | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/slider.ts`                                            | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/theme.ts`                                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/widget.ts`                                            | @fourjs/ui             | src      | reachable   |
 | `packages/ui/tests/accessibility.test.ts`                              | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/browser.test.ts`                                    | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/button.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/canvas-view.test.ts`                                | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/capabilities.test.ts`                               | @fourjs/ui             | tests    | test        |
@@ -2607,15 +2697,43 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/constraints.test.ts`                                | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/controls.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/dashboard.test.ts`                                  | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/dialogs.test.ts`                                    | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/feedback.test.ts`                                   | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/floating-window.test.ts`                            | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/image.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/keyboard.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/label.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/panel.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/progress.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/radio.test.ts`                                      | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/selection.test.ts`                                  | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/slider.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/smoke.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/widget.test.ts`                                     | @fourjs/ui             | tests    | test        |
+| `packages/wasm-kernels/assembly/geometry-normals.ts`                   | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/geometry-skinning.ts`                  | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/geometry-transform.ts`                 | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/particles.ts`                          | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/physics-soft.ts`                       | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/render.ts`                             | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/assembly/scratch.ts`                            | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/arena.ts`                                   | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/geometry-normals-binary.ts`                 | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/geometry-normals.ts`                        | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/geometry-skinning-binary.ts`                | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/geometry-skinning.ts`                       | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/geometry-transform-binary.ts`               | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/geometry-transform.ts`                      | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/geometry.ts`                                | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/index.ts`                                   | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/particles-binary.ts`                        | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/particles.ts`                               | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/physics-soft-binary.ts`                     | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/physics-soft.ts`                            | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/src/render-binary.ts`                           | @fourjs/wasm-kernels   | src      | reachable   |
+| `packages/wasm-kernels/src/render.ts`                                  | @fourjs/wasm-kernels   | src      | build-entry |
+| `packages/wasm-kernels/tests/kernels.test.ts`                          | @fourjs/wasm-kernels   | tests    | test        |
+| `packages/wasm-kernels/tests/runtime.test.ts`                          | @fourjs/wasm-kernels   | tests    | test        |
 | `playwright.config.ts`                                                 | (root)                 | config   | config      |
 | `tests/browser/addon-blur.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/addon-color.spec.ts`                                    | (root)                 | tests    | test        |
@@ -2793,6 +2911,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/multiscale-bloom-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/named-attributes-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/narrow-texture-page.ts`                        | (root)                 | tests    | test        |
+| `tests/browser/fixtures/native-shaping-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/node-directional-shadow-page.ts`               | (root)                 | tests    | test        |
 | `tests/browser/fixtures/node-material-page.ts`                         | (root)                 | tests    | test        |
 | `tests/browser/fixtures/node-points-sprite-check.ts`                   | (root)                 | tests    | test        |
@@ -2833,6 +2952,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/rig-shadow-check.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/fixtures/room-environment-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/scalar-volume-page.ts`                         | (root)                 | tests    | test        |
+| `tests/browser/fixtures/scene-depth-page.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/fixtures/scene-fog-page.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/fixtures/scene-optimizer-page.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/scene-transition-page.ts`                      | (root)                 | tests    | test        |
@@ -2918,6 +3038,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/transmission-page.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/fixtures/tree-generator-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/triplanar-texture-page.ts`                     | (root)                 | tests    | test        |
+| `tests/browser/fixtures/ui-controls-page.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-float-page.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-jpeg.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/fixtures/ultra-hdr-page.ts`                             | (root)                 | tests    | test        |
@@ -2972,6 +3093,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/motor-digital-twin.spec.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/mrt.spec.ts`                                            | (root)                 | tests    | test        |
 | `tests/browser/msdf-text.spec.ts`                                      | (root)                 | tests    | test        |
+| `tests/browser/native-shaping.spec.ts`                                 | (root)                 | tests    | test        |
 | `tests/browser/node-material.spec.ts`                                  | (root)                 | tests    | test        |
 | `tests/browser/node-points-sprite.spec.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/node-wide-line-caps.spec.ts`                            | (root)                 | tests    | test        |
@@ -2996,6 +3118,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/rig-picking.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/rig-shadow.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/rockefeller.spec.ts`                                    | (root)                 | tests    | test        |
+| `tests/browser/scene-depth.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/screen-camera.spec.ts`                                  | (root)                 | tests    | test        |
 | `tests/browser/sdf-text.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/selection-helper.spec.ts`                               | (root)                 | tests    | test        |
@@ -3034,6 +3157,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/texture-upload.spec.ts`                                 | (root)                 | tests    | test        |
 | `tests/browser/three-mf.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/tiff-jpeg.spec.ts`                                      | (root)                 | tests    | test        |
+| `tests/browser/ui-controls.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/ui.spec.ts`                                             | (root)                 | tests    | test        |
 | `tests/browser/ultra-hdr-float.spec.ts`                                | (root)                 | tests    | test        |
 | `tests/browser/viewport-depth.spec.ts`                                 | (root)                 | tests    | test        |
@@ -3204,6 +3328,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/examples-build-coverage.test.ts`                    | (root)                 | tests    | test        |
 | `tests/integration/first-person-camera.test.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/frame-statistics.test.ts`                           | (root)                 | tests    | test        |
+| `tests/integration/glb-validator-reference.test.ts`                    | (root)                 | tests    | test        |
 | `tests/integration/gltf-custom-attributes.test.ts`                     | (root)                 | tests    | test        |
 | `tests/integration/gltf-scene.test.ts`                                 | (root)                 | tests    | test        |
 | `tests/integration/helpers/blending-scenarios.ts`                      | (root)                 | tests    | test        |
@@ -3216,6 +3341,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/helpers/recording-gpu.ts`                           | (root)                 | tests    | test        |
 | `tests/integration/helpers/replay-scenarios.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/helpers/roundtrip-scenarios.ts`                     | (root)                 | tests    | test        |
+| `tests/integration/helpers/scene-depth.ts`                             | (root)                 | tests    | test        |
 | `tests/integration/helpers/solver-joint-scenarios.ts`                  | (root)                 | tests    | test        |
 | `tests/integration/helpers/texture-offset-graphs.ts`                   | (root)                 | tests    | test        |
 | `tests/integration/interpolated-skin-palettes.test.ts`                 | (root)                 | tests    | test        |
@@ -3241,6 +3367,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/plugin-order.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/pointer-type.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/raster-display-only.test.ts`                        | (root)                 | tests    | test        |
+| `tests/integration/recording-uploads.test.ts`                          | (root)                 | tests    | test        |
 | `tests/integration/render-batching.test.ts`                            | (root)                 | tests    | test        |
 | `tests/integration/render-effects.test.ts`                             | (root)                 | tests    | test        |
 | `tests/integration/render-graph-transient.test.ts`                     | (root)                 | tests    | test        |
@@ -3249,6 +3376,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/renderer-context-loss.test.ts`                      | (root)                 | tests    | test        |
 | `tests/integration/retarget-bvh.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/rockefeller.test.ts`                                | (root)                 | tests    | test        |
+| `tests/integration/scene-depth.test.ts`                                | (root)                 | tests    | test        |
 | `tests/integration/scene-layers.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/scene-roundtrip.test.ts`                            | (root)                 | tests    | test        |
 | `tests/integration/screen-camera.test.ts`                              | (root)                 | tests    | test        |
@@ -3261,6 +3389,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/skinned-gpu-picking.test.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/skinning.test.ts`                                   | (root)                 | tests    | test        |
 | `tests/integration/skyreef.test.ts`                                    | (root)                 | tests    | test        |
+| `tests/integration/solver-selection.test.ts`                           | (root)                 | tests    | test        |
 | `tests/integration/specification-defaults.test.ts`                     | (root)                 | tests    | test        |
 | `tests/integration/sprite-frames.test.ts`                              | (root)                 | tests    | test        |
 | `tests/integration/standard-material.test.ts`                          | (root)                 | tests    | test        |

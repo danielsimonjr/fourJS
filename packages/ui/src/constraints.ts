@@ -1,6 +1,10 @@
 import type { Vector2 } from "@fourjs/math";
 import { requireNonNegative } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  registerTrackedLayoutPrototype,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Logical pixels or a percentage of the parent content box or grid cell. */
 export type LayoutLength = number | `${number}%`;
@@ -62,11 +66,19 @@ export function layoutDevicePixels(
 /** Parent-edge constraints. Percentage lengths contribute zero during intrinsic measurement. */
 export class ConstraintPanel extends UIWidget {
   readonly #edges = new WeakMap<UIWidget, ResolvedEdges>();
+  #rtl: boolean;
   /** Mirror start/end placement while preserving physical margins. */
-  rtl: boolean;
+  get rtl(): boolean {
+    return this.#rtl;
+  }
+  set rtl(value: boolean) {
+    if (value === this.#rtl) return;
+    this.#rtl = value;
+    this.markUiDirty(true);
+  }
   constructor(options: UIWidgetOptions & { rtl?: boolean } = {}) {
     super(options);
-    this.rtl = options.rtl ?? false;
+    this.#rtl = options.rtl ?? false;
   }
   /** Replace a child's constraints. The record is copied and remains local to this panel. */
   constrain(child: UIWidget, edges: EdgeConstraints): this {
@@ -83,6 +95,7 @@ export class ConstraintPanel extends UIWidget {
       if (length !== undefined) record[key] = parse(length);
     }
     this.#edges.set(child, record);
+    this.markUiDirty(true);
     return this;
   }
   /** Compute a minimum cell size from enabled children and fixed offsets. */
@@ -181,6 +194,8 @@ export class ConstraintPanel extends UIWidget {
     }
   }
 }
+
+registerTrackedLayoutPrototype(ConstraintPanel.prototype);
 
 /** Equal columns and rows, packed in scene order. Auto-sized children fill each cell. */
 export class GridPanel extends ConstraintPanel {

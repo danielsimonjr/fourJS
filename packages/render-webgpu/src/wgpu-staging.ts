@@ -35,6 +35,19 @@ export const STAGING_DIRECT_THRESHOLD = 64 * 1024;
 /** Frames in flight the ring rotates across. */
 export const STAGING_RING_FRAMES = 3;
 
+/**
+ * Rounds a byte length up to a multiple of four.
+ *
+ * `createBuffer` requires a size that `writeBuffer` can fill, and
+ * `writeBuffer`'s size must be a multiple of 4. A `Uint16Array` of odd length
+ * — a line-list index buffer with an odd index count — is the case that hits
+ * this, and padding it is correct: the pad bytes sit past `count` and are never
+ * indexed.
+ */
+export function alignedSize(byteLength: number): number {
+  return Math.ceil(byteLength / 4) * 4;
+}
+
 /** A ring of reusable `COPY_SRC` staging buffers. */
 export class WgpuStagingRing {
   readonly #device: GpuDevice;
@@ -87,7 +100,7 @@ export class WgpuStagingRing {
       this.#device.queue.writeBuffer(destination, 0, data);
       return;
     }
-    const padded = (bytes + 3) & ~3;
+    const padded = alignedSize(bytes);
     if (this.#scratch.byteLength < padded) {
       this.#scratch = new Uint8Array(padded);
     }
@@ -116,7 +129,7 @@ export class WgpuStagingRing {
       return;
     }
     this.#copySupported = true;
-    const size = Math.ceil(data.byteLength / 4) * 4;
+    const size = alignedSize(data.byteLength);
     const slot = this.#cursor;
     this.#cursor = (slot + 1) % STAGING_RING_FRAMES;
     let staging = this.#slots[slot];

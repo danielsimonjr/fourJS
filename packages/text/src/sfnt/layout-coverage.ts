@@ -67,3 +67,33 @@ export function classValue(
   const at = rangeRecord(table, offset, id);
   return at < 0 ? 0 : table.getUint16(at + 4);
 }
+
+/** 64-slot direct-mapped cache for `coverageIndex` on an immutable subtable. */
+export function cachedCoverageIndex(
+  table: DataView,
+  offset: number,
+  id: number,
+  cache: Int32Array,
+): number {
+  const slot = (id & 63) << 1;
+  if (cache[slot] === id) return cache[slot + 1];
+  const idx = coverageIndex(table, offset, id);
+  cache[slot] = id;
+  cache[slot + 1] = idx;
+  return idx;
+}
+
+/** 64-slot direct-mapped cache for `classValue` on an immutable subtable. */
+export function cachedClassValue(
+  table: DataView,
+  offset: number,
+  id: number,
+  cache: Int32Array,
+): number {
+  const slot = (id & 63) << 1;
+  if (cache[slot] === id) return cache[slot + 1];
+  const cls = classValue(table, offset, id);
+  cache[slot] = id;
+  cache[slot + 1] = cls;
+  return cls;
+}

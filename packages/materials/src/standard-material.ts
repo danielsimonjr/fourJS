@@ -584,19 +584,25 @@ export class StandardMaterial extends Material {
 
   constructor(options: StandardMaterialOptions = {}) {
     super(ID_PREFIX, options);
-    const baseColor = options.baseColor ?? [1, 1, 1, 1];
-    this.baseColor = [
-      requireFiniteColor("red", baseColor[0]),
-      requireFiniteColor("green", baseColor[1]),
-      requireFiniteColor("blue", baseColor[2]),
-      requireFiniteColor("alpha", baseColor[3]),
-    ];
-    const emissive = options.emissive ?? [0, 0, 0];
-    this.emissive = [
-      requireFiniteColor("emissive red", emissive[0]),
-      requireFiniteColor("emissive green", emissive[1]),
-      requireFiniteColor("emissive blue", emissive[2]),
-    ];
+    const baseColor = options.baseColor;
+    this.baseColor =
+      baseColor === undefined
+        ? [1, 1, 1, 1]
+        : [
+            requireFiniteColor("red", baseColor[0]),
+            requireFiniteColor("green", baseColor[1]),
+            requireFiniteColor("blue", baseColor[2]),
+            requireFiniteColor("alpha", baseColor[3]),
+          ];
+    const emissive = options.emissive;
+    this.emissive =
+      emissive === undefined
+        ? [0, 0, 0]
+        : [
+            requireFiniteColor("emissive red", emissive[0]),
+            requireFiniteColor("emissive green", emissive[1]),
+            requireFiniteColor("emissive blue", emissive[2]),
+          ];
     if (options.textureTransforms !== undefined) {
       for (const slot of [...STANDARD_TEXTURE_SLOTS, "roughnessMap"] as const) {
         const transform = options.textureTransforms[slot];
@@ -616,101 +622,169 @@ export class StandardMaterial extends Material {
     this.#emissiveMap = options.emissiveMap ?? null;
     this.#vertexColors = options.vertexColors ?? false;
     this.#unlit = options.unlit ?? false;
-    this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
+    this.#alphaCutoff =
+      options.alphaCutoff === undefined
+        ? null
+        : checkedAlphaCutoff(options.alphaCutoff);
     this.alphaHash = options.alphaHash ?? false;
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
     this.#lightMap = options.lightMap ?? null;
-    this.#lightMapIntensity = requireFiniteScalar(
-      "lightMapIntensity",
-      options.lightMapIntensity ?? 1,
-    );
-    this.#lightMapChannel = lightMapChannel(options.lightMapChannel ?? 0);
+    this.#lightMapIntensity =
+      options.lightMapIntensity === undefined
+        ? 1
+        : requireFiniteScalar("lightMapIntensity", options.lightMapIntensity);
+    this.#lightMapChannel =
+      options.lightMapChannel === undefined
+        ? 0
+        : lightMapChannel(options.lightMapChannel);
     this.#heightMapped = options.heightMapped ?? false;
     this.#flatShading = options.flatShading ?? false;
     this.#normalMapFlipY = options.normalMapFlipY ?? false;
     this.#clearcoatNormalMapFlipY = options.clearcoatNormalMapFlipY ?? false;
-    this.#normalScale = requireFiniteScalar(
-      "normalScale",
-      options.normalScale ?? 1,
-    );
-    this.#normalScaleY = requireFiniteScalar(
-      "normalScaleY",
-      options.normalScaleY ?? this.#normalScale,
-    );
-    this.#clearcoatNormalScale = requireFiniteScalar(
-      "clearcoatNormalScale",
-      options.clearcoatNormalScale ?? 1,
-    );
-    this.#clearcoatNormalScaleY = requireFiniteScalar(
-      "clearcoatNormalScaleY",
-      options.clearcoatNormalScaleY ?? this.#clearcoatNormalScale,
-    );
-    this.#occlusionStrength = requireFiniteScalar(
-      "occlusionStrength",
-      options.occlusionStrength ?? 1,
-    );
-    this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
-    this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
-    this.#anisotropy = physicalFactor(options.anisotropy ?? 0);
-    this.#anisotropyRotation = anisotropyAngle(options.anisotropyRotation ?? 0);
+    this.#normalScale =
+      options.normalScale === undefined
+        ? 1
+        : requireFiniteScalar("normalScale", options.normalScale);
+    this.#normalScaleY =
+      options.normalScaleY === undefined
+        ? this.#normalScale
+        : requireFiniteScalar("normalScaleY", options.normalScaleY);
+    this.#clearcoatNormalScale =
+      options.clearcoatNormalScale === undefined
+        ? 1
+        : requireFiniteScalar(
+            "clearcoatNormalScale",
+            options.clearcoatNormalScale,
+          );
+    this.#clearcoatNormalScaleY =
+      options.clearcoatNormalScaleY === undefined
+        ? this.#clearcoatNormalScale
+        : requireFiniteScalar(
+            "clearcoatNormalScaleY",
+            options.clearcoatNormalScaleY,
+          );
+    this.#occlusionStrength =
+      options.occlusionStrength === undefined
+        ? 1
+        : requireFiniteScalar("occlusionStrength", options.occlusionStrength);
+    this.#metalness =
+      options.metalness === undefined
+        ? 0
+        : requireFiniteScalar("metalness", options.metalness);
+    this.#roughness =
+      options.roughness === undefined
+        ? 1
+        : requireFiniteScalar("roughness", options.roughness);
+    this.#anisotropy =
+      options.anisotropy === undefined ? 0 : physicalFactor(options.anisotropy);
+    this.#anisotropyRotation =
+      options.anisotropyRotation === undefined
+        ? 0
+        : anisotropyAngle(options.anisotropyRotation);
     this.#anisotropyMap = options.anisotropyMap ?? null;
     this.anisotropyMapFlipY = options.anisotropyMapFlipY ?? false;
-    this.#iridescence = physicalFactor(options.iridescence ?? 0);
-    this.#iridescenceIOR = filmIor(options.iridescenceIOR ?? 1.3);
-    this.#iridescenceThicknessRange = filmThickness(
-      options.iridescenceThicknessRange ?? [100, 400],
-    );
+    this.#iridescence =
+      options.iridescence === undefined
+        ? 0
+        : physicalFactor(options.iridescence);
+    this.#iridescenceIOR =
+      options.iridescenceIOR === undefined
+        ? 1.3
+        : filmIor(options.iridescenceIOR);
+    this.#iridescenceThicknessRange =
+      options.iridescenceThicknessRange === undefined
+        ? [100, 400]
+        : filmThickness(options.iridescenceThicknessRange);
     this.#iridescenceMap = options.iridescenceMap ?? null;
     this.#iridescenceThicknessMap = options.iridescenceThicknessMap ?? null;
-    const sheen = options.sheenColor ?? [0, 0, 0];
-    this.sheenColor = [
-      physicalFactor(sheen[0]),
-      physicalFactor(sheen[1]),
-      physicalFactor(sheen[2]),
-    ];
-    this.#sheenRoughness = physicalFactor(options.sheenRoughness ?? 0);
+    const sheen = options.sheenColor;
+    this.sheenColor =
+      sheen === undefined
+        ? [0, 0, 0]
+        : [
+            physicalFactor(sheen[0]),
+            physicalFactor(sheen[1]),
+            physicalFactor(sheen[2]),
+          ];
+    this.#sheenRoughness =
+      options.sheenRoughness === undefined
+        ? 0
+        : physicalFactor(options.sheenRoughness);
     this.#sheenColorMap = options.sheenColorMap ?? null;
     this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
-    this.#transmission = physicalFactor(options.transmission ?? 0);
-    this.#diffuseTransmission = physicalFactor(
-      options.diffuseTransmission ?? 0,
-    );
-    const diffuseTint = options.diffuseTransmissionColor ?? [1, 1, 1];
-    this.diffuseTransmissionColor = [
-      physicalFactor(diffuseTint[0]),
-      physicalFactor(diffuseTint[1]),
-      physicalFactor(diffuseTint[2]),
-    ];
+    this.#transmission =
+      options.transmission === undefined
+        ? 0
+        : physicalFactor(options.transmission);
+    this.#diffuseTransmission =
+      options.diffuseTransmission === undefined
+        ? 0
+        : physicalFactor(options.diffuseTransmission);
+    const diffuseTint = options.diffuseTransmissionColor;
+    this.diffuseTransmissionColor =
+      diffuseTint === undefined
+        ? [1, 1, 1]
+        : [
+            physicalFactor(diffuseTint[0]),
+            physicalFactor(diffuseTint[1]),
+            physicalFactor(diffuseTint[2]),
+          ];
     this.#diffuseTransmissionMap = options.diffuseTransmissionMap ?? null;
     this.#diffuseTransmissionColorMap =
       options.diffuseTransmissionColorMap ?? null;
-    this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
-    this.#retroreflectivity = physicalFactor(options.retroreflectivity ?? 0);
-    this.#diffuseRoughness = physicalFactor(options.diffuseRoughness ?? 0);
+    this.#thickness =
+      options.thickness === undefined
+        ? 0
+        : nonnegative(options.thickness, "Thickness");
+    this.#retroreflectivity =
+      options.retroreflectivity === undefined
+        ? 0
+        : physicalFactor(options.retroreflectivity);
+    this.#diffuseRoughness =
+      options.diffuseRoughness === undefined
+        ? 0
+        : physicalFactor(options.diffuseRoughness);
     this.#diffuseRoughnessMap = options.diffuseRoughnessMap ?? null;
-    this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
+    this.#dispersion =
+      options.dispersion === undefined
+        ? 0
+        : nonnegative(options.dispersion, "Dispersion");
     this.#thicknessMap = options.thicknessMap ?? null;
-    const volumeTint = options.attenuationColor ?? [1, 1, 1];
-    this.attenuationColor = [
-      physicalFactor(volumeTint[0]),
-      physicalFactor(volumeTint[1]),
-      physicalFactor(volumeTint[2]),
-    ];
-    this.#attenuationDistance = validAttenuationDistance(
-      options.attenuationDistance ?? Infinity,
-    );
+    const volumeTint = options.attenuationColor;
+    this.attenuationColor =
+      volumeTint === undefined
+        ? [1, 1, 1]
+        : [
+            physicalFactor(volumeTint[0]),
+            physicalFactor(volumeTint[1]),
+            physicalFactor(volumeTint[2]),
+          ];
+    this.#attenuationDistance =
+      options.attenuationDistance === undefined
+        ? Infinity
+        : validAttenuationDistance(options.attenuationDistance);
     this.#transmissionMap = options.transmissionMap ?? null;
-    this.#clearcoat = physicalFactor(options.clearcoat ?? 0);
-    this.#clearcoatRoughness = physicalFactor(options.clearcoatRoughness ?? 0);
-    this.#ior = validIor(options.ior ?? 1.5);
-    this.#specularIntensity = physicalFactor(options.specularIntensity ?? 1);
-    const tint = options.specularColor ?? [1, 1, 1];
-    this.specularColor = [
-      tintComponent(tint[0]),
-      tintComponent(tint[1]),
-      tintComponent(tint[2]),
-    ];
+    this.#clearcoat =
+      options.clearcoat === undefined ? 0 : physicalFactor(options.clearcoat);
+    this.#clearcoatRoughness =
+      options.clearcoatRoughness === undefined
+        ? 0
+        : physicalFactor(options.clearcoatRoughness);
+    this.#ior = options.ior === undefined ? 1.5 : validIor(options.ior);
+    this.#specularIntensity =
+      options.specularIntensity === undefined
+        ? 1
+        : physicalFactor(options.specularIntensity);
+    const tint = options.specularColor;
+    this.specularColor =
+      tint === undefined
+        ? [1, 1, 1]
+        : [
+            tintComponent(tint[0]),
+            tintComponent(tint[1]),
+            tintComponent(tint[2]),
+          ];
     this.#specularIntensityMap = options.specularIntensityMap ?? null;
     this.#specularColorMap = options.specularColorMap ?? null;
     this.#clearcoatMap = options.clearcoatMap ?? null;

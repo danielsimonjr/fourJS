@@ -1,5 +1,5 @@
-const floats = new Float32Array(1);
-const words = new Uint32Array(floats.buffer);
+const floats = /* @__PURE__ */ new Float32Array(1);
+const words = /* @__PURE__ */ new Uint32Array(floats.buffer);
 
 /** Converts a float32 sample to binary16 with round-to-nearest-even and finite overflow saturation. */
 export function encodeFloat16(value: number): number {

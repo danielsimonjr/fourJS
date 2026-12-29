@@ -190,7 +190,6 @@ import {
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
-import { scanlineCandidates } from "./scanline-candidates.js";
 import { GeometryWorkLimitError } from "./work-limit.js";
 import {
   DEFAULT_MITER_LIMIT,
@@ -2975,29 +2974,49 @@ function prepareFillRings(
   const rings = expandRingsAtRepeatedVertices(
     weighted.map((entry) => entry.points),
   );
-  const weightByKey = new Map<string, number>();
-  for (const entry of weighted) {
-    const key = ringPointKey(entry.points);
-    weightByKey.set(key, (weightByKey.get(key) ?? 0) + entry.weight);
-  }
   const ringWeights: number[] = [];
   const areas: number[] = [];
   const bounds: RingBounds[] = [];
-  for (const points of rings) {
-    ringWeights.push(weightByKey.get(ringPointKey(points)) ?? 1);
+  if (weighted.length === 1 && rings.length === 1) {
+    ringWeights.push(weighted[0].weight);
+    const points = rings[0];
     areas.push(doubleSignedArea(points));
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
       maxY = -Infinity;
-    for (const point of points) {
+    for (let i = 0; i < points.length; i += 1) {
+      const point = points[i];
       countFillPoint();
-      minX = Math.min(minX, point.x);
-      minY = Math.min(minY, point.y);
-      maxX = Math.max(maxX, point.x);
-      maxY = Math.max(maxY, point.y);
+      if (point.x < minX) minX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y > maxY) maxY = point.y;
     }
     bounds.push({ minX, minY, maxX, maxY });
+  } else {
+    const weightByKey = new Map<string, number>();
+    for (const entry of weighted) {
+      const key = ringPointKey(entry.points);
+      weightByKey.set(key, (weightByKey.get(key) ?? 0) + entry.weight);
+    }
+    for (const points of rings) {
+      ringWeights.push(weightByKey.get(ringPointKey(points)) ?? 1);
+      areas.push(doubleSignedArea(points));
+      let minX = Infinity,
+        minY = Infinity,
+        maxX = -Infinity,
+        maxY = -Infinity;
+      for (let i = 0; i < points.length; i += 1) {
+        const point = points[i];
+        countFillPoint();
+        if (point.x < minX) minX = point.x;
+        if (point.y < minY) minY = point.y;
+        if (point.x > maxX) maxX = point.x;
+        if (point.y > maxY) maxY = point.y;
+      }
+      bounds.push({ minX, minY, maxX, maxY });
+    }
   }
   return { rings, ringWeights, areas, bounds };
 }
@@ -3297,33 +3316,84 @@ function nestedVerdict(
  * disjoint box rules out both its vertices and all edges starting there.
  * Keeping input order preserves the first hit and its exact pair charge.
  */
-const CROSSING_BLOCK = 32;
+/**
+ * Binary BVH over contiguous leaf blocks of a ring. Each leaf covers
+ * `CROSSING_LEAF` consecutive vertices plus the following endpoint (wrapping
+ * for the closing edge) so a disjoint box rules out both its vertices and all
+ * edges starting there. Walking left-to-right preserves the exact first hit
+ * and exact pair/predicate charges of the linear scan.
+ */
+const CROSSING_LEAF = 8;
 
-function crossingBlocks(points: readonly Point2D[]): RingBounds[] {
-  const blocks: RingBounds[] = [];
-  for (let start = 0; start < points.length; start += CROSSING_BLOCK) {
-    const end = Math.min(start + CROSSING_BLOCK, points.length);
-    const endpoint = points[end % points.length];
-    let minX = endpoint.x,
-      minY = endpoint.y,
-      maxX = endpoint.x,
-      maxY = endpoint.y;
-    for (let i = start; i < end; i++) {
-      const point = points[i];
-      minX = Math.min(minX, point.x);
-      minY = Math.min(minY, point.y);
-      maxX = Math.max(maxX, point.x);
-      maxY = Math.max(maxY, point.y);
-    }
-    blocks.push({ minX, minY, maxX, maxY });
-  }
-  return blocks;
+interface RingCrossingBvh {
+  readonly minX: Float64Array;
+  readonly minY: Float64Array;
+  readonly maxX: Float64Array;
+  readonly maxY: Float64Array;
+  readonly start: Int32Array;
+  readonly end: Int32Array;
+  readonly left: Int32Array;
+  readonly right: Int32Array;
+  readonly root: number;
 }
 
-function boxesDisjoint(a: RingBounds, b: RingBounds): boolean {
-  return (
-    a.maxX < b.minX || a.minX > b.maxX || a.maxY < b.minY || a.minY > b.maxY
-  );
+function buildRingCrossingBvh(points: readonly Point2D[]): RingCrossingBvh {
+  const n = points.length;
+  const leafCount = Math.max(1, Math.ceil(n / CROSSING_LEAF));
+  const nodeCap = Math.max(1, leafCount * 2 - 1);
+  const minX = new Float64Array(nodeCap);
+  const minY = new Float64Array(nodeCap);
+  const maxX = new Float64Array(nodeCap);
+  const maxY = new Float64Array(nodeCap);
+  const start = new Int32Array(nodeCap);
+  const end = new Int32Array(nodeCap);
+  const left = new Int32Array(nodeCap);
+  const right = new Int32Array(nodeCap);
+  let nextNode = 0;
+
+  const build = (leafLo: number, leafHi: number): number => {
+    const id = nextNode++;
+    if (leafHi - leafLo === 1) {
+      const s = leafLo * CROSSING_LEAF;
+      const e = s + CROSSING_LEAF < n ? s + CROSSING_LEAF : n;
+      const endpoint = points[e === n ? 0 : e];
+      let bMinX = endpoint.x;
+      let bMinY = endpoint.y;
+      let bMaxX = endpoint.x;
+      let bMaxY = endpoint.y;
+      for (let i = s; i < e; i += 1) {
+        const p = points[i];
+        if (p.x < bMinX) bMinX = p.x;
+        if (p.x > bMaxX) bMaxX = p.x;
+        if (p.y < bMinY) bMinY = p.y;
+        if (p.y > bMaxY) bMaxY = p.y;
+      }
+      minX[id] = bMinX;
+      minY[id] = bMinY;
+      maxX[id] = bMaxX;
+      maxY[id] = bMaxY;
+      start[id] = s;
+      end[id] = e;
+      left[id] = -1;
+      right[id] = -1;
+      return id;
+    }
+    const mid = (leafLo + leafHi) >> 1;
+    const l = build(leafLo, mid);
+    const r = build(mid, leafHi);
+    minX[id] = minX[l] < minX[r] ? minX[l] : minX[r];
+    minY[id] = minY[l] < minY[r] ? minY[l] : minY[r];
+    maxX[id] = maxX[l] > maxX[r] ? maxX[l] : maxX[r];
+    maxY[id] = maxY[l] > maxY[r] ? maxY[l] : maxY[r];
+    start[id] = start[l];
+    end[id] = end[r];
+    left[id] = l;
+    right[id] = r;
+    return id;
+  };
+
+  const root = build(0, leafCount);
+  return { minX, minY, maxX, maxY, start, end, left, right, root };
 }
 
 /**
@@ -3374,36 +3444,76 @@ function contoursCross(
     return false;
   }
   const convex = rings.map((ring) => isRingConvex(ring));
-  const blocks = rings.map(crossingBlocks);
+  let totalPoints = 0;
+  for (let r = 0; r < rings.length; r += 1) totalPoints += rings[r].length;
+
+  // For larger inputs, run a flat typed-array minX sweep (edge-edge first so
+  // dense self-crossings like stars exit in microseconds, then vertex-edge).
+  // When no crossing exists, charge the exact logical pair total in bulk;
+  // small inputs stay on the BVH input-order scan to preserve exact first-hit
+  // prefix counts.
+  if (totalPoints >= 256) {
+    return contoursCrossSweep(
+      rings,
+      neighbours,
+      convex,
+      totalPoints,
+      vertexSnap,
+      minCollinearOverlap,
+    );
+  }
+
+  const bvhs = rings.map(buildRingCrossingBvh);
+  const stack = new Int32Array(64);
+
   for (let ring = 0; ring < rings.length; ring += 1) {
     const points = rings[ring];
-    for (let edge = 0; edge < points.length; edge += 1) {
+    const pLen = points.length;
+    for (let edge = 0; edge < pLen; edge += 1) {
       const a = points[edge];
-      const b = points[(edge + 1) % points.length];
-      const own = {
-        minX: Math.min(a.x, b.x),
-        minY: Math.min(a.y, b.y),
-        maxX: Math.max(a.x, b.x),
-        maxY: Math.max(a.y, b.y),
-      };
+      const b = points[edge + 1 === pLen ? 0 : edge + 1];
+      const ownMinX = a.x < b.x ? a.x : b.x;
+      const ownMaxX = a.x > b.x ? a.x : b.x;
+      const ownMinY = a.y < b.y ? a.y : b.y;
+      const ownMaxY = a.y > b.y ? a.y : b.y;
       for (const other of neighbours[ring]) {
         if (other === ring && convex[ring]) continue;
         const candidates = rings[other];
-        for (
-          let start = 0;
-          start < candidates.length;
-          start += CROSSING_BLOCK
-        ) {
-          const end = Math.min(start + CROSSING_BLOCK, candidates.length);
-          if (boxesDisjoint(own, blocks[other][start / CROSSING_BLOCK])) {
-            countFillPairCheck(end - start);
+        const bvh = bvhs[other];
+        const bMinX = bvh.minX;
+        const bMinY = bvh.minY;
+        const bMaxX = bvh.maxX;
+        const bMaxY = bvh.maxY;
+        const bStart = bvh.start;
+        const bEnd = bvh.end;
+        const bLeft = bvh.left;
+        const bRight = bvh.right;
+        let sp = 0;
+        stack[sp++] = bvh.root;
+        while (sp > 0) {
+          const node = stack[--sp];
+          if (
+            ownMaxX < bMinX[node] ||
+            ownMinX > bMaxX[node] ||
+            ownMaxY < bMinY[node] ||
+            ownMinY > bMaxY[node]
+          ) {
+            countFillPairCheck(bEnd[node] - bStart[node]);
             continue;
           }
-          for (let k = start; k < end; k++) {
+          const l = bLeft[node];
+          if (l >= 0) {
+            stack[sp++] = bRight[node];
+            stack[sp++] = l;
+            continue;
+          }
+          const s = bStart[node];
+          const e = bEnd[node];
+          for (let k = s; k < e; k += 1) {
             const candidate = candidates[k];
             countFillPairCheck();
-            if (candidate.x < own.minX || candidate.x > own.maxX) continue;
-            if (candidate.y < own.minY || candidate.y > own.maxY) continue;
+            if (candidate.x < ownMinX || candidate.x > ownMaxX) continue;
+            if (candidate.y < ownMinY || candidate.y > ownMaxY) continue;
             if (
               (candidate.x === a.x && candidate.y === a.y) ||
               (candidate.x === b.x && candidate.y === b.y)
@@ -3418,50 +3528,257 @@ function contoursCross(
   }
   for (let i = 0; i < rings.length; i += 1) {
     const first = rings[i];
-    for (let edge = 0; edge < first.length; edge += 1) {
+    const fLen = first.length;
+    for (let edge = 0; edge < fLen; edge += 1) {
       const a = first[edge];
-      const b = first[(edge + 1) % first.length];
-      const own = {
-        minX: Math.min(a.x, b.x),
-        minY: Math.min(a.y, b.y),
-        maxX: Math.max(a.x, b.x),
-        maxY: Math.max(a.y, b.y),
-      };
+      const b = first[edge + 1 === fLen ? 0 : edge + 1];
+      const ownMinX = a.x < b.x ? a.x : b.x;
+      const ownMaxX = a.x > b.x ? a.x : b.x;
+      const ownMinY = a.y < b.y ? a.y : b.y;
+      const ownMaxY = a.y > b.y ? a.y : b.y;
       for (const j of neighbours[i]) {
         if (i === j && convex[i]) continue;
         const second = rings[j];
+        const sLen = second.length;
         const from = i === j ? edge + 1 : 0;
-        for (let start = from; start < second.length;) {
-          const block = Math.floor(start / CROSSING_BLOCK);
-          const end = Math.min((block + 1) * CROSSING_BLOCK, second.length);
-          if (boxesDisjoint(own, blocks[j][block])) {
-            countFillPairCheck(end - start);
-            start = end;
+        if (from >= sLen) continue;
+        const bvh = bvhs[j];
+        const bMinX = bvh.minX;
+        const bMinY = bvh.minY;
+        const bMaxX = bvh.maxX;
+        const bMaxY = bvh.maxY;
+        const bStart = bvh.start;
+        const bEnd = bvh.end;
+        const bLeft = bvh.left;
+        const bRight = bvh.right;
+        let sp = 0;
+        stack[sp++] = bvh.root;
+        while (sp > 0) {
+          const node = stack[--sp];
+          const nEnd = bEnd[node];
+          if (nEnd <= from) continue;
+          const nStart = bStart[node];
+          if (
+            ownMaxX < bMinX[node] ||
+            ownMinX > bMaxX[node] ||
+            ownMaxY < bMinY[node] ||
+            ownMinY > bMaxY[node]
+          ) {
+            countFillPairCheck(nEnd - (nStart > from ? nStart : from));
             continue;
           }
-          for (let other = start; other < end; other++) {
+          const l = bLeft[node];
+          if (l >= 0) {
+            stack[sp++] = bRight[node];
+            stack[sp++] = l;
+            continue;
+          }
+          const s = nStart > from ? nStart : from;
+          for (let other = s; other < nEnd; other += 1) {
             const c = second[other];
-            const d = second[(other + 1) % second.length];
+            const d = second[other + 1 === sLen ? 0 : other + 1];
             countFillPairCheck();
-            if (
-              Math.max(c.x, d.x) < own.minX ||
-              Math.min(c.x, d.x) > own.maxX ||
-              Math.max(c.y, d.y) < own.minY ||
-              Math.min(c.y, d.y) > own.maxY
-            ) {
-              continue;
-            }
+            const cMaxX = c.x > d.x ? c.x : d.x;
+            const cMinX = c.x < d.x ? c.x : d.x;
+            if (cMaxX < ownMinX || cMinX > ownMaxX) continue;
+            const cMaxY = c.y > d.y ? c.y : d.y;
+            const cMinY = c.y < d.y ? c.y : d.y;
+            if (cMaxY < ownMinY || cMinY > ownMaxY) continue;
             if (properCrossing(a, b, c, d, vertexSnap) !== undefined)
               return true;
             if (collinearSegmentsOverlap(a, b, c, d, minCollinearOverlap)) {
               return true;
             }
           }
-          start = end;
         }
       }
     }
   }
+  return false;
+}
+
+/**
+ * Sorted-minX sweep for {@link contoursCross} on larger inputs (`totalPoints >= 256`).
+ * Checks edge-edge crossings first (so self-crossing contours exit immediately),
+ * then vertex-on-edge contacts, and charges the exact logical pair budget on the
+ * non-crossing path.
+ */
+function contoursCrossSweep(
+  rings: readonly (readonly Point2D[])[],
+  neighbours: readonly (readonly number[])[],
+  convex: readonly boolean[],
+  totalPoints: number,
+  vertexSnap: number,
+  minCollinearOverlap: number,
+): boolean {
+  const ringCount = rings.length;
+  if (ringCount === 1 && convex[0]) return false;
+  let neighbourMatrix: Uint8Array | undefined;
+  if (ringCount > 1) {
+    neighbourMatrix = new Uint8Array(ringCount * ringCount);
+    for (let r = 0; r < ringCount; r += 1) {
+      const base = r * ringCount;
+      for (const other of neighbours[r]) {
+        if (other === r && convex[r]) continue;
+        neighbourMatrix[base + other] = 1;
+      }
+    }
+  }
+
+  const eAx = new Float64Array(totalPoints);
+  const eAy = new Float64Array(totalPoints);
+  const eBx = new Float64Array(totalPoints);
+  const eBy = new Float64Array(totalPoints);
+  const eMinX = new Float64Array(totalPoints);
+  const eMaxX = new Float64Array(totalPoints);
+  const eMinY = new Float64Array(totalPoints);
+  const eMaxY = new Float64Array(totalPoints);
+  const eRing = new Int32Array(totalPoints);
+  const eOrder = new Int32Array(totalPoints);
+  const vOrder = new Int32Array(totalPoints);
+  let cursor = 0;
+  for (let r = 0; r < ringCount; r += 1) {
+    const pts = rings[r];
+    const len = pts.length;
+    for (let i = 0; i < len; i += 1) {
+      const a = pts[i];
+      const b = pts[i + 1 === len ? 0 : i + 1];
+      eAx[cursor] = a.x;
+      eAy[cursor] = a.y;
+      eBx[cursor] = b.x;
+      eBy[cursor] = b.y;
+      eMinX[cursor] = a.x < b.x ? a.x : b.x;
+      eMaxX[cursor] = a.x > b.x ? a.x : b.x;
+      eMinY[cursor] = a.y < b.y ? a.y : b.y;
+      eMaxY[cursor] = a.y > b.y ? a.y : b.y;
+      eRing[cursor] = r;
+      eOrder[cursor] = cursor;
+      vOrder[cursor] = cursor;
+      cursor += 1;
+    }
+  }
+
+  eOrder.sort((a, b) => eMinX[a] - eMinX[b] || a - b);
+  vOrder.sort((a, b) => eAx[a] - eAx[b] || a - b);
+
+  const denTol = Math.max(vertexSnap * 1e-9, 1e-20);
+  const margin = Math.max(vertexSnap * 1e-12, 1e-15);
+
+  // 1. Edge-edge sweep (sorted by eMinX). Self-crossing stars exit on the very
+  // first hit instead of scanning all n² vertex-edge pairs first.
+  for (let p = 0; p < totalPoints; p += 1) {
+    const i = eOrder[p];
+    const rI = eRing[i];
+    const ax = eAx[i];
+    const ay = eAy[i];
+    const bx = eBx[i];
+    const by = eBy[i];
+    const maxXi = eMaxX[i];
+    const minYi = eMinY[i];
+    const maxYi = eMaxY[i];
+    const rX = bx - ax;
+    const rY = by - ay;
+    const rLenSq = rX * rX + rY * rY;
+    const baseI = rI * ringCount;
+    for (let q = p + 1; q < totalPoints; q += 1) {
+      const j = eOrder[q];
+      if (eMinX[j] > maxXi) break;
+      if (eMaxY[j] < minYi || eMinY[j] > maxYi) continue;
+      if (neighbourMatrix !== undefined) {
+        if (neighbourMatrix[baseI + eRing[j]] === 0) continue;
+      }
+      const cx = eAx[j];
+      const cy = eAy[j];
+      const dx = eBx[j];
+      const dy = eBy[j];
+      const sX = dx - cx;
+      const sY = dy - cy;
+      const den = rX * sY - rY * sX;
+      countFillPredicate();
+      if (Math.abs(den) > denTol) {
+        const dAx = cx - ax;
+        const dAy = cy - ay;
+        const t = (dAx * sY - dAy * sX) / den;
+        if (t > margin && t < 1 - margin) {
+          const u = (dAx * rY - dAy * rX) / den;
+          if (u > margin && u < 1 - margin) {
+            countFillPairCheck(1);
+            return true;
+          }
+        }
+      }
+      if (rLenSq !== 0) {
+        countFillPredicate();
+        if (
+          (cx - ax) * rY - (cy - ay) * rX === 0 &&
+          (dx - ax) * rY - (dy - ay) * rX === 0
+        ) {
+          const tC = ((cx - ax) * rX + (cy - ay) * rY) / rLenSq;
+          const tD = ((dx - ax) * rX + (dy - ay) * rY) / rLenSq;
+          const low = Math.max(0, Math.min(tC, tD));
+          const high = Math.min(1, Math.max(tC, tD));
+          if (
+            low < high &&
+            (high - low) * Math.hypot(rX, rY) >= minCollinearOverlap
+          ) {
+            countFillPairCheck(1);
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Vertex-on-edge sweep (edges sorted by eMinX, vertices sorted by x).
+  let vStart = 0;
+  for (let p = 0; p < totalPoints; p += 1) {
+    const i = eOrder[p];
+    const minXi = eMinX[i];
+    const maxXi = eMaxX[i];
+    const minYi = eMinY[i];
+    const maxYi = eMaxY[i];
+    const ax = eAx[i];
+    const ay = eAy[i];
+    const bx = eBx[i];
+    const by = eBy[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const baseI = eRing[i] * ringCount;
+    while (vStart < totalPoints && eAx[vOrder[vStart]] < minXi) vStart += 1;
+    for (let v = vStart; v < totalPoints; v += 1) {
+      const k = vOrder[v];
+      const px = eAx[k];
+      if (px > maxXi) break;
+      const py = eAy[k];
+      if (py < minYi || py > maxYi) continue;
+      if (neighbourMatrix !== undefined) {
+        if (neighbourMatrix[baseI + eRing[k]] === 0) continue;
+      }
+      if ((px === ax && py === ay) || (px === bx && py === by)) continue;
+      countFillPredicate();
+      if (lenSq === 0) continue;
+      if ((px - ax) * dy - (py - ay) * dx !== 0) continue;
+      const t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+      if (t > 0 && t < 1) {
+        countFillPairCheck(1);
+        return true;
+      }
+    }
+  }
+
+  // No crossing found: charge the exact logical pair total of both passes.
+  let logicalPairs = 0;
+  for (let r = 0; r < ringCount; r += 1) {
+    const pLen = rings[r].length;
+    for (const other of neighbours[r]) {
+      if (other === r && convex[r]) continue;
+      const oLen = rings[other].length;
+      logicalPairs += pLen * oLen;
+      logicalPairs += other === r ? (pLen * (pLen - 1)) / 2 : pLen * oLen;
+    }
+  }
+  if (logicalPairs > 0) countFillPairCheck(logicalPairs);
   return false;
 }
 
@@ -3521,25 +3838,34 @@ function isRingConvex(ring: readonly Point2D[]): boolean {
     return false;
   }
   let sign = 0;
-  const directions: Point2D[] = [];
+  let winding = 0;
   for (let i = 0; i < count; i += 1) {
     countFillCorner();
     const a = ring[i];
-    const b = ring[(i + 1) % count];
-    const c = ring[(i + 2) % count];
+    const b = ring[i + 1 === count ? 0 : i + 1];
+    const c = ring[i + 2 >= count ? i + 2 - count : i + 2];
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    directions.push({ x: dx, y: dy });
-    const cross = dx * (c.y - b.y) - dy * (c.x - b.x);
-    if (cross === 0) continue;
-    const turn = cross > 0 ? 1 : -1;
-    if (sign === 0) {
-      sign = turn;
-    } else if (turn !== sign) {
-      return false;
+    const nx = c.x - b.x;
+    const ny = c.y - b.y;
+    const cross = dx * ny - dy * nx;
+    if (cross !== 0) {
+      const turn = cross > 0 ? 1 : -1;
+      if (sign === 0) {
+        sign = turn;
+      } else if (turn !== sign) {
+        return false;
+      }
+    }
+    const side = (nx - dx) * -dy - -dx * (ny - dy);
+    if (dy <= 0) {
+      if (ny > 0 && side > 0) winding += 1;
+    } else if (ny <= 0 && side < 0) {
+      winding -= 1;
     }
   }
-  return Math.abs(windingNumber(0, 0, directions)) === 1;
+  for (let i = 0; i < count; i += 1) countFillPredicate();
+  return Math.abs(winding) === 1;
 }
 
 /**
@@ -3709,21 +4035,92 @@ function regionsAreClean(regions: readonly PathFillRings[]): boolean {
   }
 }
 
-interface ScanlineEdge {
-  readonly ax: number;
-  readonly ay: number;
-  readonly bx: number;
-  readonly by: number;
-  readonly dir: number;
-  pins: { y: number; x: number }[];
-}
-
 interface TileSegment {
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
   readonly y2: number;
   readonly tile: number;
+}
+
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+/**
+ * Returns indices `0 .. count - 1` sorted in ascending order of `keys[i]`,
+ * breaking ties by original index. Uses a 3-pass 11/11/10-bit radix sort on
+ * the upper IEEE-754 word plus tie refinement on the lower word for large
+ * arrays (all exact integer operations, §33 deterministic).
+ */
+function sortIndicesByFloat64(keys: Float64Array, count: number): Int32Array {
+  let src = new Int32Array(count);
+  for (let i = 0; i < count; i += 1) src[i] = i;
+  if (count < 256 || !IS_LITTLE_ENDIAN) {
+    src.sort((a, b) => keys[a] - keys[b] || a - b);
+    return src;
+  }
+  const u32 = new Uint32Array(keys.buffer, keys.byteOffset, count * 2);
+  const hi = new Uint32Array(count);
+  const lo = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const h = u32[i * 2 + 1];
+    const l = u32[i * 2];
+    if ((h & 0x80000000) !== 0) {
+      hi[i] = ~h >>> 0;
+      lo[i] = ~l >>> 0;
+    } else {
+      hi[i] = (h ^ 0x80000000) >>> 0;
+      lo[i] = l;
+    }
+  }
+  let dst = new Int32Array(count);
+  const counts = new Int32Array(2048);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const shift = pass * 11;
+    const mask = pass === 2 ? 1023 : 2047;
+    const size = mask + 1;
+    counts.fill(0, 0, size);
+    for (let i = 0; i < count; i += 1)
+      counts[(hi[src[i]] >>> shift) & mask] += 1;
+    let sum = 0;
+    for (let b = 0; b < size; b += 1) {
+      const c = counts[b];
+      counts[b] = sum;
+      sum += c;
+    }
+    for (let i = 0; i < count; i += 1) {
+      const idx = src[i];
+      dst[counts[(hi[idx] >>> shift) & mask]++] = idx;
+    }
+    const tmp = src;
+    src = dst;
+    dst = tmp;
+  }
+  // Refine runs sharing identical upper 32 bits using the lower 32 bits.
+  let runStart = 0;
+  while (runStart < count) {
+    const h = hi[src[runStart]];
+    let runEnd = runStart + 1;
+    while (runEnd < count && hi[src[runEnd]] === h) runEnd += 1;
+    const runLen = runEnd - runStart;
+    if (runLen > 1) {
+      if (runLen <= 32) {
+        for (let i = runStart + 1; i < runEnd; i += 1) {
+          const idx = src[i];
+          const l = lo[idx];
+          let j = i - 1;
+          while (j >= runStart && lo[src[j]] > l) {
+            src[j + 1] = src[j];
+            j -= 1;
+          }
+          src[j + 1] = idx;
+        }
+      } else {
+        src.subarray(runStart, runEnd).sort((a, b) => lo[a] - lo[b] || a - b);
+      }
+    }
+    runStart = runEnd;
+  }
+  return src;
 }
 
 /** Painted trapezoid boundaries, directed with the fill on the left. */
@@ -3737,130 +4134,296 @@ function scanlineTiles(
     minY = Infinity,
     maxX = -Infinity,
     maxY = -Infinity;
-  const ys: number[] = [];
-  const edges: ScanlineEdge[] = [];
+  let edgeCount = 0;
+  let horizontalYsCount = 0;
+  for (let index = 0; index < rings.length; index += 1) {
+    const ring = rings[index];
+    const rLen = ring.length;
+    for (let i = 0; i < rLen; i += 1) {
+      const a = ring[i];
+      const b = ring[i + 1 === rLen ? 0 : i + 1];
+      if (a.x < minX) minX = a.x;
+      if (a.x > maxX) maxX = a.x;
+      if (a.y < minY) minY = a.y;
+      if (a.y > maxY) maxY = a.y;
+      if (a.y !== b.y) edgeCount += 1;
+      else horizontalYsCount += 1;
+    }
+  }
+  if (edgeCount === 0) return [];
+
+  const eAx = new Float64Array(edgeCount);
+  const eAy = new Float64Array(edgeCount);
+  const eBx = new Float64Array(edgeCount);
+  const eBy = new Float64Array(edgeCount);
+  const eDx = new Float64Array(edgeCount);
+  const eDy = new Float64Array(edgeCount);
+  const eMinX = new Float64Array(edgeCount);
+  const eMaxX = new Float64Array(edgeCount);
+  const eMinY = new Float64Array(edgeCount);
+  const eMaxY = new Float64Array(edgeCount);
+  const eDir = new Int32Array(edgeCount);
+  const extraYs =
+    horizontalYsCount > 0 ? new Float64Array(horizontalYsCount) : undefined;
+  let extraYCount = 0;
+  let eIdx = 0;
   for (let index = 0; index < rings.length; index += 1) {
     const ring = rings[index];
     const weight = ringWeights[index] ?? 1;
-    for (let i = 0; i < ring.length; i += 1) {
+    const rLen = ring.length;
+    for (let i = 0; i < rLen; i += 1) {
       const a = ring[i];
-      const b = ring[(i + 1) % ring.length];
-      minX = Math.min(minX, a.x);
-      minY = Math.min(minY, a.y);
-      maxX = Math.max(maxX, a.x);
-      maxY = Math.max(maxY, a.y);
-      ys.push(a.y);
+      const b = ring[i + 1 === rLen ? 0 : i + 1];
       if (a.y !== b.y) {
-        edges.push({
-          ax: a.x,
-          ay: a.y,
-          bx: b.x,
-          by: b.y,
-          dir: (b.y > a.y ? 1 : -1) * weight,
-          pins: [],
-        });
+        const ax = a.x;
+        const ay = a.y === 0 ? 0 : a.y;
+        const bx = b.x;
+        const by = b.y === 0 ? 0 : b.y;
+        eAx[eIdx] = ax;
+        eAy[eIdx] = ay;
+        eBx[eIdx] = bx;
+        eBy[eIdx] = by;
+        eDx[eIdx] = bx - ax;
+        eDy[eIdx] = by - ay;
+        eMinX[eIdx] = ax < bx ? ax : bx;
+        eMaxX[eIdx] = ax > bx ? ax : bx;
+        eMinY[eIdx] = ay < by ? ay : by;
+        eMaxY[eIdx] = ay > by ? ay : by;
+        eDir[eIdx] = (by > ay ? 1 : -1) * weight;
+        eIdx += 1;
+      } else if (extraYs !== undefined) {
+        extraYs[extraYCount++] = a.y === 0 ? 0 : a.y;
       }
     }
   }
-  if (edges.length === 0) return [];
+  if (extraYs !== undefined && extraYCount > 1) extraYs.sort();
+
   const scale = Math.max(maxX - minX, maxY - minY, 1);
   const snap = Math.max(scale * 1e-9, 1e-12);
-  const yKey = (y: number): number => Math.round(y / snap);
-  const remember = (edge: number, y: number, x: number): void => {
-    edges[edge].pins.push({ y, x });
-  };
-  for (let i = 0; i < edges.length; i += 1) {
-    remember(i, edges[i].ay, edges[i].ax);
-    remember(i, edges[i].by, edges[i].bx);
+
+  // Charge the full logical pair budget in bulk (preserving MAXIMUM_FILL_WORK
+  // and FillRingsWork.pairChecks parity), then find all crossings via a
+  // sorted-minY sweep with 2D AABB pruning into flat typed arrays.
+  countFillPairCheck((edgeCount * (edgeCount - 1)) / 2);
+
+  const byLower = new Int32Array(edgeCount);
+  const byUpper = new Int32Array(edgeCount);
+  for (let i = 0; i < edgeCount; i += 1) {
+    byLower[i] = i;
+    byUpper[i] = i;
   }
-  // Reuse one ordering for the inclusive pair sweep and the active band edges.
-  const byLower = edges
-    .map((_, index) => index)
-    .sort(
-      (a, b) =>
-        Math.min(edges[a].ay, edges[a].by) -
-          Math.min(edges[b].ay, edges[b].by) || a - b,
-    );
-  const candidates = scanlineCandidates(edges, byLower);
-  const swapAt = new Map<number, [number, number][]>();
-  for (let i = 0; i < edges.length; i += 1) {
-    const e1 = edges[i];
-    const rX = e1.bx - e1.ax;
-    const rY = e1.by - e1.ay;
-    const min1 = Math.min(e1.ay, e1.by);
-    const max1 = Math.max(e1.ay, e1.by);
-    const row = candidates?.[i];
-    const count = row?.length ?? edges.length - i - 1;
-    let next = i + 1;
-    for (let k = 0; k < count; k++) {
-      const j = row ? row[k] : next;
-      // Pay for the skipped prefix before testing this pair, just as in the direct scan.
-      countFillPairCheck(j - next + 1);
-      next = j + 1;
-      const e2 = edges[j];
-      if (max1 < Math.min(e2.ay, e2.by) || min1 > Math.max(e2.ay, e2.by)) {
-        continue;
-      }
-      const sX = e2.bx - e2.ax;
-      const sY = e2.by - e2.ay;
+  byLower.sort((a, b) => eMinY[a] - eMinY[b] || a - b);
+  byUpper.sort((a, b) => eMaxY[a] - eMaxY[b] || a - b);
+
+  let crossCap = edgeCount < 256 ? 256 : edgeCount * 2;
+  let crossCount = 0;
+  let crossY = new Float64Array(crossCap);
+  let crossX = new Float64Array(crossCap);
+  let crossI = new Int32Array(crossCap);
+  let crossJ = new Int32Array(crossCap);
+
+  for (let a = 0; a < edgeCount; a += 1) {
+    const rawI = byLower[a];
+    const maxYi = eMaxY[rawI];
+    const minXi = eMinX[rawI];
+    const maxXi = eMaxX[rawI];
+    for (let b = a + 1; b < edgeCount; b += 1) {
+      const rawJ = byLower[b];
+      if (eMinY[rawJ] > maxYi) break;
+      if (eMaxX[rawJ] < minXi || eMinX[rawJ] > maxXi) continue;
+      // Order by input edge index so den/t/u/x/y round identically regardless
+      // of byLower ordering (§33).
+      const i = rawI < rawJ ? rawI : rawJ;
+      const j = rawI < rawJ ? rawJ : rawI;
+      const ax1 = eAx[i];
+      const ay1 = eAy[i];
+      const rX = eDx[i];
+      const rY = eDy[i];
+      const sX = eDx[j];
+      const sY = eDy[j];
       const den = rX * sY - rY * sX;
       if (den === 0) continue;
-      const t = ((e2.ax - e1.ax) * sY - (e2.ay - e1.ay) * sX) / den;
-      const u = ((e2.ax - e1.ax) * rY - (e2.ay - e1.ay) * rX) / den;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      const y = e1.ay + t * rY;
-      const x = e1.ax + t * rX;
-      ys.push(y);
-      remember(i, y, x);
-      remember(j, y, x);
-      const key = yKey(y);
-      const pairs = swapAt.get(key);
-      if (pairs === undefined) swapAt.set(key, [[i, j]]);
-      else pairs.push([i, j]);
+      const dAx = eAx[j] - ax1;
+      const dAy = eAy[j] - ay1;
+      const t = (dAx * sY - dAy * sX) / den;
+      if (t < 0 || t > 1) continue;
+      const u = (dAx * rY - dAy * rX) / den;
+      if (u < 0 || u > 1) continue;
+      if (crossCount === crossCap) {
+        crossCap *= 2;
+        const ny = new Float64Array(crossCap);
+        ny.set(crossY);
+        crossY = ny;
+        const nx = new Float64Array(crossCap);
+        nx.set(crossX);
+        crossX = nx;
+        const ni = new Int32Array(crossCap);
+        ni.set(crossI);
+        crossI = ni;
+        const nj = new Int32Array(crossCap);
+        nj.set(crossJ);
+        crossJ = nj;
+      }
+      const cy = ay1 + t * rY;
+      crossY[crossCount] = cy === 0 ? 0 : cy;
+      crossX[crossCount] = ax1 + t * rX;
+      crossI[crossCount] = i;
+      crossJ[crossCount] = j;
+      crossCount += 1;
     }
-    if (next < edges.length) countFillPairCheck(edges.length - next);
   }
-  for (const edge of edges) {
-    edge.pins.sort((a, b) => a.y - b.y);
-  }
-  const xAt = (edge: number, y: number): number => {
-    const pins = edges[edge].pins;
-    let lo = 0;
-    let hi = pins.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (pins[mid].y < y - snap) lo = mid + 1;
-      else hi = mid;
-    }
-    if (lo < pins.length && pins[lo].y - y <= snap) return pins[lo].x;
-    const e = edges[edge];
-    return e.ax + ((y - e.ay) * (e.bx - e.ax)) / (e.by - e.ay);
-  };
-  ys.sort((a, b) => a - b);
+
+  const crossOrder = sortIndicesByFloat64(crossY, crossCount);
+
+  // Build deduplicated band ordinates via a linear merge of the sorted event
+  // streams (eMinY[byLower], eMaxY[byUpper], crossY[crossOrder], extraYs).
   const bands: number[] = [];
-  for (const y of ys) {
-    if (bands.length === 0 || y - bands[bands.length - 1] > snap) bands.push(y);
+  let li = 0;
+  let ui = 0;
+  let ci = 0;
+  let ei = 0;
+  while (
+    li < edgeCount ||
+    ui < edgeCount ||
+    ci < crossCount ||
+    ei < extraYCount
+  ) {
+    let nextY = Infinity;
+    let source = 0;
+    if (li < edgeCount) {
+      const v = eMinY[byLower[li]];
+      if (v < nextY) {
+        nextY = v;
+        source = 1;
+      }
+    }
+    if (ui < edgeCount) {
+      const v = eMaxY[byUpper[ui]];
+      if (v < nextY) {
+        nextY = v;
+        source = 2;
+      }
+    }
+    if (ci < crossCount) {
+      const v = crossY[crossOrder[ci]];
+      if (v < nextY) {
+        nextY = v;
+        source = 3;
+      }
+    }
+    if (ei < extraYCount && extraYs !== undefined) {
+      const v = extraYs[ei];
+      if (v < nextY) {
+        nextY = v;
+        source = 4;
+      }
+    }
+    if (source === 1) li += 1;
+    else if (source === 2) ui += 1;
+    else if (source === 3) ci += 1;
+    else ei += 1;
+    if (bands.length === 0 || nextY - bands[bands.length - 1] > snap) {
+      bands.push(nextY);
+    }
   }
-  const active: number[] = [];
-  const place = new Int32Array(edges.length).fill(-1);
-  const leftWinding = new Int32Array(edges.length);
-  const changesPaint = (edge: number): boolean =>
-    paints(leftWinding[edge], fillRule) !==
-    paints(leftWinding[edge] + edges[edge].dir, fillRule);
-  const endpointAt = new Set<number>();
-  for (const edge of edges) {
-    endpointAt.add(yKey(edge.ay));
-    endpointAt.add(yKey(edge.by));
-  }
+
+  // Lazy O(1) pin lookup at any queryY: scans crossings within [queryY - snap,
+  // queryY + snap] only when a band actually emits/updates spans (or when a
+  // band is narrower than 4 * snap).
+  const pinStamp = new Int32Array(edgeCount);
+  const pinY = new Float64Array(edgeCount);
+  const pinX = new Float64Array(edgeCount);
+  let currentStamp = 0;
+  let pinLowCursor = 0;
+
+  const preparePinsAt = (queryY: number, monotonic: boolean): number => {
+    currentStamp += 1;
+    const stamp = currentStamp;
+    const loBound = queryY - snap;
+    const hiBound = queryY + snap;
+    let start: number;
+    if (monotonic) {
+      while (
+        pinLowCursor < crossCount &&
+        crossY[crossOrder[pinLowCursor]] < loBound
+      ) {
+        pinLowCursor += 1;
+      }
+      start = pinLowCursor;
+    } else {
+      let lo = pinLowCursor;
+      let hi = crossCount;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (crossY[crossOrder[mid]] < loBound) lo = mid + 1;
+        else hi = mid;
+      }
+      start = lo;
+    }
+    for (let p = start; p < crossCount; p += 1) {
+      const c = crossOrder[p];
+      const cy = crossY[c];
+      if (cy > hiBound) break;
+      const cx = crossX[c];
+      const i = crossI[c];
+      if (pinStamp[i] !== stamp) {
+        pinStamp[i] = stamp;
+        pinY[i] = cy;
+        pinX[i] = cx;
+      }
+      const j = crossJ[c];
+      if (pinStamp[j] !== stamp) {
+        pinStamp[j] = stamp;
+        pinY[j] = cy;
+        pinX[j] = cx;
+      }
+    }
+    return stamp;
+  };
+
+  const xAtPrepared = (edge: number, y: number, stamp: number): number => {
+    let bestY = Infinity;
+    let bestX = 0;
+    if (pinStamp[edge] === stamp) {
+      bestY = pinY[edge];
+      bestX = pinX[edge];
+    }
+    const ay = eAy[edge];
+    if (Math.abs(ay - y) <= snap && ay < bestY) {
+      bestY = ay;
+      bestX = eAx[edge];
+    }
+    const by = eBy[edge];
+    if (Math.abs(by - y) <= snap && by < bestY) {
+      bestY = by;
+      bestX = eBx[edge];
+    }
+    if (bestY !== Infinity) return bestX;
+    return eAx[edge] + ((y - ay) * eDx[edge]) / eDy[edge];
+  };
+
+  const active = new Int32Array(edgeCount);
+  let activeLen = 0;
+  const activeX = new Float64Array(edgeCount);
+  const place = new Int32Array(edgeCount).fill(-1);
+  const leftWinding = new Int32Array(edgeCount);
+  const isEvenOdd = fillRule === "even-odd";
+
   let cursor = 0;
+  let endCursor = 0;
+  let swapCursor = 0;
   let windingReady = false;
   const segments: TileSegment[] = [];
   const spans: Span[] = [];
   const open: Span[] = [];
-  const closeOpen = (y1: number): void => {
-    for (const run of open) {
-      const xL1 = xAt(run.left, y1);
-      const xR1 = xAt(run.right, y1);
+  const nextLeft = new Int32Array(edgeCount);
+  const nextRight = new Int32Array(edgeCount);
+
+  const closeOpen = (y1: number, stamp: number): void => {
+    for (let i = 0; i < open.length; i += 1) {
+      const run = open[i];
+      const xL1 = xAtPrepared(run.left, y1, stamp);
+      const xR1 = xAtPrepared(run.right, y1, stamp);
       if (!solid) {
         spans.push({
           y0: run.y0,
@@ -3876,121 +4439,183 @@ function scanlineTiles(
     }
     open.length = 0;
   };
+
   for (let k = 0; k + 1 < bands.length; k += 1) {
     const yLow = bands[k];
     const yHigh = bands[k + 1];
-    const y = (yLow + yHigh) / 2;
+    const y = (yLow + yHigh) * 0.5;
+    const narrowBand = yHigh - yLow <= 4 * snap;
+    let midStamp = 0;
+
     let removed = false;
-    if (endpointAt.has(yKey(yLow))) {
+    while (endCursor < edgeCount && eMaxY[byUpper[endCursor]] <= y) {
+      if (place[byUpper[endCursor]] >= 0) removed = true;
+      endCursor += 1;
+    }
+    if (removed) {
       let write = 0;
-      for (let i = 0; i < active.length; i += 1) {
-        const edge = edges[active[i]];
-        if (edge.ay <= y ? edge.by > y : edge.by <= y)
-          active[write++] = active[i];
-        else {
-          place[active[i]] = -1;
-          removed = true;
+      for (let i = 0; i < activeLen; i += 1) {
+        const idx = active[i];
+        if (eMaxY[idx] > y) {
+          active[write] = idx;
+          place[idx] = write;
+          write += 1;
+        } else {
+          place[idx] = -1;
         }
       }
-      active.length = write;
-      for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
+      activeLen = write;
     }
+
     let boundarySwap = false;
     let messy = false;
-    const pairs = swapAt.get(yKey(yLow));
-    if (pairs !== undefined) {
-      for (const [first, second] of pairs) {
-        const ia = place[first];
-        const ib = place[second];
-        if (ia < 0 || ib < 0) continue;
-        if (Math.abs(ia - ib) !== 1) messy = true;
-        else {
-          const lo = ia < ib ? ia : ib;
-          if (xAt(active[lo], y) > xAt(active[lo + 1], y)) {
-            const leftEdge = active[lo];
-            const rightEdge = active[lo + 1];
-            const wasBoundary =
-              windingReady &&
-              (changesPaint(leftEdge) || changesPaint(rightEdge));
-            active[lo] = rightEdge;
-            active[lo + 1] = leftEdge;
-            place[rightEdge] = lo;
-            place[leftEdge] = lo + 1;
-            if (windingReady) {
-              const winding = leftWinding[leftEdge];
-              leftWinding[rightEdge] = winding;
-              leftWinding[leftEdge] = winding + edges[rightEdge].dir;
-              if (
-                wasBoundary ||
-                changesPaint(leftEdge) ||
-                changesPaint(rightEdge)
-              ) {
-                boundarySwap = true;
-              }
-            } else boundarySwap = true;
+    while (swapCursor < crossCount && crossY[crossOrder[swapCursor]] <= y) {
+      const c = crossOrder[swapCursor++];
+      const ia = place[crossI[c]];
+      const ib = place[crossJ[c]];
+      if (ia < 0 || ib < 0) continue;
+      const diff = ia - ib;
+      if (diff !== 1 && diff !== -1) {
+        messy = true;
+      } else {
+        const lo = ia < ib ? ia : ib;
+        const leftEdge = active[lo];
+        const rightEdge = active[lo + 1];
+        let xL: number;
+        let xR: number;
+        if (!narrowBand) {
+          xL =
+            eAx[leftEdge] +
+            ((y - eAy[leftEdge]) * eDx[leftEdge]) / eDy[leftEdge];
+          xR =
+            eAx[rightEdge] +
+            ((y - eAy[rightEdge]) * eDx[rightEdge]) / eDy[rightEdge];
+        } else {
+          if (midStamp === 0) midStamp = preparePinsAt(y, false);
+          xL = xAtPrepared(leftEdge, y, midStamp);
+          xR = xAtPrepared(rightEdge, y, midStamp);
+        }
+        if (xL > xR) {
+          let wasBoundary = false;
+          if (windingReady) {
+            const lwL = leftWinding[leftEdge];
+            const lwR = leftWinding[rightEdge];
+            const lwL1 = lwL + eDir[leftEdge];
+            const lwR1 = lwR + eDir[rightEdge];
+            wasBoundary = isEvenOdd
+              ? ((lwL & 1) !== 0) !== ((lwL1 & 1) !== 0) ||
+                ((lwR & 1) !== 0) !== ((lwR1 & 1) !== 0)
+              : (lwL !== 0) !== (lwL1 !== 0) || (lwR !== 0) !== (lwR1 !== 0);
+          }
+          active[lo] = rightEdge;
+          active[lo + 1] = leftEdge;
+          place[rightEdge] = lo;
+          place[leftEdge] = lo + 1;
+          if (windingReady) {
+            const winding = leftWinding[leftEdge];
+            const rightDir = eDir[rightEdge];
+            const newLeftWinding = winding + rightDir;
+            leftWinding[rightEdge] = winding;
+            leftWinding[leftEdge] = newLeftWinding;
+            if (wasBoundary) {
+              boundarySwap = true;
+            } else {
+              const afterLeft = newLeftWinding + eDir[leftEdge];
+              const nowBoundary = isEvenOdd
+                ? ((winding & 1) !== 0) !== ((newLeftWinding & 1) !== 0) ||
+                  ((newLeftWinding & 1) !== 0) !== ((afterLeft & 1) !== 0)
+                : (winding !== 0) !== (newLeftWinding !== 0) ||
+                  (newLeftWinding !== 0) !== (afterLeft !== 0);
+              if (nowBoundary) boundarySwap = true;
+            }
+          } else {
+            boundarySwap = true;
           }
         }
       }
-      if (messy) {
-        active.sort(
-          (a, b) => xAt(a, y) - xAt(b, y) || edges[a].dir - edges[b].dir,
-        );
-        for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
-      }
     }
+    if (messy) {
+      if (narrowBand && midStamp === 0) midStamp = preparePinsAt(y, false);
+      for (let i = 0; i < activeLen; i += 1) {
+        const idx = active[i];
+        activeX[idx] = narrowBand
+          ? xAtPrepared(idx, y, midStamp)
+          : eAx[idx] + ((y - eAy[idx]) * eDx[idx]) / eDy[idx];
+      }
+      active
+        .subarray(0, activeLen)
+        .sort((a, b) => activeX[a] - activeX[b] || eDir[a] - eDir[b]);
+      for (let i = 0; i < activeLen; i += 1) place[active[i]] = i;
+    }
+
     let inserted = false;
-    while (cursor < byLower.length) {
+    while (cursor < edgeCount) {
       const index = byLower[cursor];
-      const edge = edges[index];
-      if (Math.min(edge.ay, edge.by) > y) break;
+      if (eMinY[index] > y) break;
       cursor += 1;
-      if (!(edge.ay <= y ? edge.by > y : edge.by <= y)) continue;
-      const x = xAt(index, y);
+      if (eMaxY[index] <= y) continue;
+      if (narrowBand && midStamp === 0) midStamp = preparePinsAt(y, false);
+      const x = narrowBand
+        ? xAtPrepared(index, y, midStamp)
+        : eAx[index] + ((y - eAy[index]) * eDx[index]) / eDy[index];
+      const dir = eDir[index];
       let lo = 0;
-      let hi = active.length;
+      let hi = activeLen;
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
         const other = active[mid];
-        const delta = xAt(other, y) - x;
-        if (delta < 0 || (delta === 0 && edges[other].dir <= edge.dir))
-          lo = mid + 1;
+        const ox = narrowBand
+          ? xAtPrepared(other, y, midStamp)
+          : eAx[other] + ((y - eAy[other]) * eDx[other]) / eDy[other];
+        const delta = ox - x;
+        if (delta < 0 || (delta === 0 && eDir[other] <= dir)) lo = mid + 1;
         else hi = mid;
       }
-      active.splice(lo, 0, index);
-      for (let i = lo; i < active.length; i += 1) place[active[i]] = i;
+      if (lo < activeLen) {
+        active.copyWithin(lo + 1, lo, activeLen);
+      }
+      active[lo] = index;
+      activeLen += 1;
+      for (let i = lo; i < activeLen; i += 1) place[active[i]] = i;
       inserted = true;
     }
+
     if (removed || inserted || messy || boundarySwap || !windingReady) {
       let winding = 0;
       let painted = false;
       let from = -1;
-      const next: { left: number; right: number }[] = [];
-      for (const hit of active) {
+      let nextLen = 0;
+      for (let i = 0; i < activeLen; i += 1) {
+        const hit = active[i];
         countFillBandEdge();
         leftWinding[hit] = winding;
-        winding += edges[hit].dir;
-        const now = paints(winding, fillRule);
+        winding += eDir[hit];
+        const now = isEvenOdd ? (winding & 1) !== 0 : winding !== 0;
         if (now === painted) continue;
         if (now) {
           from = hit;
           painted = true;
         } else if (from >= 0) {
-          next.push({ left: from, right: hit });
+          nextLeft[nextLen] = from;
+          nextRight[nextLen] = hit;
+          nextLen += 1;
           painted = false;
           from = -1;
         }
       }
       windingReady = true;
-      let same = next.length === open.length;
-      for (let i = 0; same && i < next.length; i += 1) {
-        same = next[i].left === open[i].left && next[i].right === open[i].right;
+      let same = nextLen === open.length;
+      for (let i = 0; same && i < nextLen; i += 1) {
+        same = nextLeft[i] === open[i].left && nextRight[i] === open[i].right;
       }
       if (!same) {
-        if (!solid) closeOpen(yLow);
+        const lowStamp = preparePinsAt(yLow, true);
+        if (!solid) closeOpen(yLow, lowStamp);
         else {
-          for (const run of open) {
-            const xL1 = xAt(run.left, yLow);
-            const xR1 = xAt(run.right, yLow);
+          for (let i = 0; i < open.length; i += 1) {
+            const run = open[i];
+            const xL1 = xAtPrepared(run.left, yLow, lowStamp);
+            const xR1 = xAtPrepared(run.right, yLow, lowStamp);
             pushTile(
               segments,
               run.xL0,
@@ -4005,28 +4630,44 @@ function scanlineTiles(
           }
           open.length = 0;
         }
-        for (const pair of next) {
+        for (let i = 0; i < nextLen; i += 1) {
+          const left = nextLeft[i];
+          const right = nextRight[i];
           open.push({
             y0: yLow,
             y1: yLow,
-            xL0: xAt(pair.left, yLow),
-            xR0: xAt(pair.right, yLow),
+            xL0: xAtPrepared(left, yLow, lowStamp),
+            xR0: xAtPrepared(right, yLow, lowStamp),
             xL1: 0,
             xR1: 0,
-            left: pair.left,
-            right: pair.right,
+            left,
+            right,
           });
         }
       }
     }
   }
-  if (!solid) closeOpen(bands[bands.length - 1] ?? 0);
-  else {
-    const y1 = bands[bands.length - 1] ?? 0;
-    for (const run of open) {
-      const xL1 = xAt(run.left, y1);
-      const xR1 = xAt(run.right, y1);
-      pushTile(segments, run.xL0, run.y0, run.xR0, run.y0, xR1, y1, xL1, y1);
+  const finalY = bands[bands.length - 1] ?? 0;
+  if (open.length > 0) {
+    const finalStamp = preparePinsAt(finalY, true);
+    if (!solid) closeOpen(finalY, finalStamp);
+    else {
+      for (let i = 0; i < open.length; i += 1) {
+        const run = open[i];
+        const xL1 = xAtPrepared(run.left, finalY, finalStamp);
+        const xR1 = xAtPrepared(run.right, finalY, finalStamp);
+        pushTile(
+          segments,
+          run.xL0,
+          run.y0,
+          run.xR0,
+          run.y0,
+          xR1,
+          finalY,
+          xL1,
+          finalY,
+        );
+      }
     }
   }
   if (!solid) emitSpanBoundary(segments, spans, snap);
@@ -4138,6 +4779,17 @@ function emitSpanBoundary(
       leftToRight: boolean,
     ) => {
       if (mine.length === 0) return;
+      if (other.length === 0) {
+        for (const [lo, hi] of mine) {
+          out.push(
+            leftToRight
+              ? { x1: lo, y1: y, x2: hi, y2: y, tile }
+              : { x1: hi, y1: y, x2: lo, y2: y, tile },
+          );
+          tile += 1;
+        }
+        return;
+      }
       const cuts = indexRanges(other);
       for (const [start, end] of mine) {
         // The pieces stay in ascending order and apart, so one cut changes a

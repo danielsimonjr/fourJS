@@ -32,22 +32,116 @@ export class UsdaLexer {
   /** Index after the token that starts at `start`, or -1 when none does. */
   end(start: number): number {
     const text = this.#text;
+    const len = text.length;
     const code = text.charCodeAt(start);
+
+    // Fast path for ASCII whitespace.
+    if (
+      code === 32 ||
+      code === 9 ||
+      code === 10 ||
+      code === 13 ||
+      code === 12 ||
+      code === 11
+    ) {
+      let at = start + 1;
+      while (at < len) {
+        const c = text.charCodeAt(at);
+        if (
+          c === 32 ||
+          c === 9 ||
+          c === 10 ||
+          c === 13 ||
+          c === 12 ||
+          c === 11
+        ) {
+          at++;
+        } else if (c >= 128) {
+          this.#plain.lastIndex = start;
+          return this.#plain.test(text) ? this.#plain.lastIndex : -1;
+        } else {
+          break;
+        }
+      }
+      return at;
+    }
+
+    // Fast path for single-character delimiters: { } ( ) [ ] = , ;
+    if (
+      code === 44 ||
+      code === 40 ||
+      code === 41 ||
+      code === 91 ||
+      code === 93 ||
+      code === 123 ||
+      code === 125 ||
+      code === 61 ||
+      code === 59
+    ) {
+      return start + 1;
+    }
+
     if (code === DOUBLE || code === SINGLE) return this.#quoted(start, code);
     if (code === AT) return this.#asset(start);
     if (code === LESS) {
       const close = text.indexOf(">", start + 1);
       return close < 0 ? -1 : close + 1;
     }
-    if (
-      code === SLASH &&
-      text.charCodeAt(start + 1) === STAR &&
-      !this.#noCommentEnd
-    ) {
-      const close = text.indexOf("*/", start + 2);
-      if (close >= 0) return close + 2;
-      this.#noCommentEnd = true;
+    if (code === 35) {
+      // '#' line comment
+      const nl = text.indexOf("\n", start + 1);
+      return nl < 0 ? len : nl;
     }
+    if (code === SLASH) {
+      const next = text.charCodeAt(start + 1);
+      if (next === SLASH) {
+        const nl = text.indexOf("\n", start + 2);
+        return nl < 0 ? len : nl;
+      }
+      if (next === STAR && !this.#noCommentEnd) {
+        const close = text.indexOf("*/", start + 2);
+        if (close >= 0) return close + 2;
+        this.#noCommentEnd = true;
+      }
+    }
+
+    // Fast path for plain ASCII numbers and identifiers (no ':' splitting ambiguity, no non-ASCII).
+    if (code > 32 && code < 127 && code !== 62) {
+      let at = start;
+      let sawColon = false;
+      while (at < len) {
+        const c = text.charCodeAt(at);
+        if (
+          c === 32 ||
+          (c >= 9 && c <= 13) ||
+          c === 44 ||
+          c === 40 ||
+          c === 41 ||
+          c === 91 ||
+          c === 93 ||
+          c === 123 ||
+          c === 125 ||
+          c === 61 ||
+          c === 59 ||
+          c === 35 ||
+          c === 34 ||
+          c === 39 ||
+          c === 64 ||
+          c === 60 ||
+          c === 62
+        ) {
+          break;
+        }
+        if (c >= 127) {
+          this.#plain.lastIndex = start;
+          return this.#plain.test(text) ? this.#plain.lastIndex : -1;
+        }
+        if (c === 58) sawColon = true;
+        at++;
+      }
+      if (!sawColon && at > start) return at;
+    }
+
     this.#plain.lastIndex = start;
     return this.#plain.test(text) ? this.#plain.lastIndex : -1;
   }
