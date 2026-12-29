@@ -1185,6 +1185,38 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(scanlineCandidates(edges, indices)).toBeUndefined();
   });
 
+  it("retains overlapping spans, gaps and logical charges in a dense integer star", () => {
+    const points: OracleRing = [
+      [10, 0],
+      [9, 4],
+      [7, 7],
+      [4, 9],
+      [0, 10],
+      [-4, 9],
+      [-7, 7],
+      [-9, 4],
+      [-10, 0],
+      [-9, -4],
+      [-7, -7],
+      [-4, -9],
+      [0, -10],
+      [4, -9],
+      [7, -7],
+      [9, -4],
+    ];
+    const ring = points.map((_, i) => points[(7 * i) % points.length]);
+    for (const rule of ["nonzero", "even-odd"] as const) {
+      const path = contours(rule, ring);
+      const { result, work } = measureFillRingsWork(() => path.fillRings());
+      expect(filledArea(path)).toBeCloseTo(scanlineFillArea([ring], rule), 6);
+      // Counts recorded at 6087dff, before skipping covered spans.
+      expect(work.pairChecks).toBe(378);
+      expect(result).toHaveLength(rule === "nonzero" ? 1 : 49);
+      expect(work.bandEdges).toBe(rule === "nonzero" ? 160 : 720);
+      expect(work.tileOps).toBe(rule === "nonzero" ? 127 : 1959);
+    }
+  });
+
   it("fills a 200-vertex self-crossing star through the arrangement pass", () => {
     // A regular 200-gon visited in step-97 order: every edge crosses many
     // others, so the arrangement runs at full size rather than the nesting pass.
@@ -1565,6 +1597,39 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
     expect(work.vertexPairs).toBe(2 * (259 + 130) + 130 * 129);
     ring.push(...ring.splice(0, 130));
     expect(contours("nonzero", ring).fillRings()).toHaveLength(2);
+  });
+
+  it("splits by first occurrence when a nested corner is revisited sooner", () => {
+    // Three rectangles sharing successive corners. Vertex 514 repeats at
+    // 518, but the original pair walk reaches (256, 520) before (514, 518).
+    const ring: [number, number][] = [];
+    for (let x = 0; x <= 256; x += 1) ring.push([x, 0]);
+    for (let y = 1; y <= 257; y += 1) ring.push([256, -y]);
+    ring.push(
+      [257, -257],
+      [257, -258],
+      [258, -258],
+      [258, -257],
+      [257, -257],
+      [257, 0],
+      [256, 0],
+      [256, 1],
+      [0, 1],
+    );
+    for (const rule of ["nonzero", "even-odd"] as const) {
+      const { result, work } = measureFillRingsWork(() =>
+        contours(rule, ring).fillRings(),
+      );
+      expect(result.map(({ outline }) => [outline.length, outline[0]])).toEqual(
+        [
+          [259, { x: 0, y: 0 }],
+          [260, { x: 256, y: 0 }],
+          [4, { x: 257, y: -257 }],
+        ],
+      );
+      // Both preflight passes and the searches in each nested subring.
+      expect(work.vertexPairs).toBe(304_304);
+    }
   });
 
   it("retains the fill limit when distinct pairs are charged together", () => {

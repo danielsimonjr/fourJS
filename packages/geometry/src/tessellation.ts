@@ -844,13 +844,14 @@ interface RingNode {
   readonly x: number;
   readonly y: number;
   block?: ProbeBlock;
+  reflex: boolean;
   prev: RingNode;
   next: RingNode;
 }
 
 /** Creates a one-node ring linked to itself. */
 function createNode(index: number, x: number, y: number): RingNode {
-  const node = { index, x, y } as RingNode;
+  const node = { index, x, y, reflex: false } as RingNode;
   node.prev = node;
   node.next = node;
   return node;
@@ -1147,10 +1148,27 @@ interface ProbeBlock {
   first: RingNode;
   last: RingNode;
   count: number;
+  reflexes: number;
   minX: number;
   maxX: number;
   minY: number;
   maxY: number;
+}
+
+/** Only the two neighbours of a removed ear can change their turn. */
+function updateTurn(probe: RingNode): void {
+  const reflex =
+    orient(
+      probe.prev.x,
+      probe.prev.y,
+      probe.x,
+      probe.y,
+      probe.next.x,
+      probe.next.y,
+    ) <= 0;
+  if (probe.reflex === reflex) return;
+  probe.reflex = reflex;
+  if (probe.block) probe.block.reflexes += reflex ? 1 : -1;
 }
 
 function indexProbes(ring: RingNode): void {
@@ -1160,6 +1178,7 @@ function indexProbes(ring: RingNode): void {
       first: probe,
       last: probe,
       count: 0,
+      reflexes: 0,
       minX: probe.x,
       maxX: probe.x,
       minY: probe.y,
@@ -1167,6 +1186,7 @@ function indexProbes(ring: RingNode): void {
     };
     do {
       probe.block = block;
+      if (probe.reflex) block.reflexes += 1;
       block.last = probe;
       block.count += 1;
       block.minX = Math.min(block.minX, probe.x);
@@ -1207,6 +1227,7 @@ function clipEars(rings: PreparedRings, ring: RingNode): GeometryIndexArray {
   let node = ring;
   do {
     remaining += 1;
+    updateTurn(node);
     node = node.next;
   } while (node !== ring);
 
@@ -1228,6 +1249,8 @@ function clipEars(rings: PreparedRings, ring: RingNode): GeometryIndexArray {
       cursor += 3;
       node.prev.next = node.next;
       node.next.prev = node.prev;
+      updateTurn(node.prev);
+      updateTurn(node.next);
       node = node.next;
       remaining -= 1;
       misses = 0;
@@ -1268,20 +1291,21 @@ function clipEars(rings: PreparedRings, ring: RingNode): GeometryIndexArray {
 function isEar(node: RingNode, remaining: number): boolean {
   const a = node.prev;
   const c = node.next;
-  if (orient(a.x, a.y, node.x, node.y, c.x, c.y) <= 0) {
+  if (node.reflex) {
     return false;
   }
   let probe = c.next;
   let probes = 0;
   while (probe !== a) {
-    // A full live span may be skipped only before reaching a. The first
-    // and last blocks of this cyclic walk may be partial.
+    // A full live span with no reflex turns cannot block any ear, even
+    // if its bounds overlap. The first and last blocks may be partial.
     const block = probe.block;
     if (
       block &&
       block.first === probe &&
       block.count <= remaining - 3 - probes &&
-      (outsideEdge(c, a, block) ||
+      (block.reflexes === 0 ||
+        outsideEdge(c, a, block) ||
         outsideEdge(a, node, block) ||
         outsideEdge(node, c, block))
     ) {
@@ -1303,15 +1327,8 @@ function isEar(node: RingNode, remaining: number): boolean {
     // the seam actually encloses shows up as one of *its* reflex vertices,
     // which are tested normally.
     if (
+      probe.reflex &&
       pointInTriangle(c.x, c.y, a.x, a.y, node.x, node.y, probe.x, probe.y) &&
-      orient(
-        probe.prev.x,
-        probe.prev.y,
-        probe.x,
-        probe.y,
-        probe.next.x,
-        probe.next.y,
-      ) <= 0 &&
       !(
         (probe.x === a.x && probe.y === a.y) ||
         (probe.x === node.x && probe.y === node.y) ||

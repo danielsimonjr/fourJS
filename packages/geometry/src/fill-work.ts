@@ -139,10 +139,15 @@ export function countIndexedRing(size: number): void {
   }
 }
 
-/** One vertex pair was compared by the repeated-vertex pre-pass. */
-export function countFillVertexPair(): void {
-  spend(1);
-  if (active !== undefined) active.vertexPairs += 1;
+/** Charge the ordered search through the first repeated vertex, or all pairs. */
+export function countFillVertexPair(count: number): void {
+  if (active !== undefined) {
+    active.vertexPairs += Math.min(
+      count,
+      Math.max(0, MAXIMUM_FILL_WORK - spent),
+    );
+  }
+  spend(count);
 }
 
 /** One lap-size trial or point compare in `decomposeRetracedLaps`. */
