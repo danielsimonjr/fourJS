@@ -1,3 +1,8 @@
+import type {
+  DracoAttributeIds,
+  DracoStreams,
+  DracoDecoder,
+} from "./bounded-draco.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import { readBoundedBytes } from "./bounded-body.js";
@@ -49,6 +54,11 @@ export interface DracoFileDecoderModule {
     ): Status;
     GetAttributeId(cloud: Cloud, kind: number): number;
     GetAttribute(cloud: Cloud, id: number): Attribute;
+    /** Required for compressed glTF, which references explicit attribute IDs. */
+    GetAttributeByUniqueId?(
+      cloud: Cloud,
+      id: number,
+    ): Attribute & { ptr: number };
     GetAttributeFloatForAllPoints(
       cloud: Cloud,
       attribute: Attribute,
@@ -92,121 +102,200 @@ export function createDracoLoader(
           throw invalid("Draco exceeds maximumBytes.");
         }),
       );
-      if (
-        bytes.length < 11 ||
-        String.fromCharCode(...bytes.subarray(0, 5)) !== "DRACO"
-      )
-        throw invalid("Invalid Draco header.");
-      const decoder = new module.Decoder();
-      const owned: object[] = [decoder];
-      function own<T extends object>(handle: T): T {
-        owned.push(handle);
-        return handle;
-      }
-      let remaining = maximumDecodedBytes;
-      function reserve(elements: number) {
-        if (
-          !Number.isSafeInteger(elements) ||
-          elements < 0 ||
-          elements > remaining / 4
-        )
-          throw invalid("Invalid Draco count or maximumDecodedBytes exceeded.");
-        remaining -= elements * 4;
-      }
-      try {
-        const kind = decoder.GetEncodedGeometryType(bytes);
-        if (kind !== module.TRIANGULAR_MESH && kind !== module.POINT_CLOUD)
-          throw invalid("Unknown Draco geometry type.");
-        const mesh =
-          kind === module.TRIANGULAR_MESH ? own(new module.Mesh()) : undefined;
-        const cloud = mesh ?? own(new module.PointCloud());
-        const status = mesh
-          ? decoder.DecodeArrayToMesh(bytes, bytes.length, mesh)
-          : decoder.DecodeArrayToPointCloud(bytes, bytes.length, cloud);
-        if (!status.ok()) throw invalid("Invalid Draco bitstream.");
-        const count = cloud.num_points();
-        if (!Number.isSafeInteger(count) || count < 1)
-          throw invalid("Invalid Draco point count.");
-        function stream(
-          semantic: number,
-          width: number,
-        ): Float32Array | undefined {
-          const id = decoder.GetAttributeId(cloud, semantic);
-          if (id < 0) return undefined;
-          const attribute = decoder.GetAttribute(cloud, id),
-            components = attribute.num_components();
-          const color = semantic === module.COLOR;
-          if (components !== width && !(color && components === 3))
-            throw invalid("Invalid Draco attribute width.");
-          reserve(count * width);
-          const values = new module.DracoFloat32Array();
-          try {
-            if (
-              !decoder.GetAttributeFloatForAllPoints(
-                cloud,
-                attribute,
-                values,
-              ) ||
-              values.size() !== count * components
-            )
-              throw invalid("Invalid Draco attribute.");
-            const out = new Float32Array(count * width);
-            const type = color ? attribute.data_type() : undefined;
-            const scale =
-              type === module.DT_UINT8
-                ? 255
-                : type === module.DT_UINT16
-                  ? 65535
-                  : 1;
-            for (let i = 0; i < count; i++)
-              for (let j = 0; j < width; j++) {
-                let value =
-                  j === components
-                    ? 1
-                    : values.GetValue(i * components + j) / scale;
-                if (!Number.isFinite(value))
-                  throw invalid("Non-finite Draco attribute.");
-                if (color && j < 3) value = linearMeshChannel(value);
-                out[i * width + j] = value;
-              }
-            return out;
-          } finally {
-            module.destroy(values);
-          }
-        }
-        const positions = stream(module.POSITION, 3);
-        if (!positions) throw invalid("Missing Draco positions.");
-        const normals = stream(module.NORMAL, 3),
-          uvs = stream(module.TEX_COORD, 2),
-          colors = stream(module.COLOR, 4);
-        let indices: Uint32Array | undefined;
-        if (mesh) {
-          const n = mesh.num_faces();
-          reserve(n * 3);
-          indices = new Uint32Array(n * 3);
-          const face = own(new module.DracoInt32Array());
-          for (let i = 0; i < n; i++) {
-            if (!decoder.GetFaceFromMesh(mesh, i, face))
-              throw invalid("Invalid Draco face.");
-            for (let j = 0; j < 3; j++) {
-              const index = face.GetValue(j);
-              if (!Number.isInteger(index) || index < 0 || index >= count)
-                throw invalid("Invalid Draco vertex index.");
-              indices[3 * i + j] = index;
-            }
-          }
-        }
-        return {
-          mode: mesh ? "triangles" : "points",
-          positions,
-          normals,
-          uvs,
-          colors,
-          indices,
-        };
-      } finally {
-        for (const handle of owned.reverse()) module.destroy(handle);
-      }
+      const { mode, positions, normals, uvs, colors, indices } = decode(
+        module,
+        bytes,
+        maximumDecodedBytes,
+      );
+      return { mode, positions, normals, uvs, colors, indices };
     },
   };
+}
+
+/**
+ * Adapt Google Draco bindings to the glTF loader. The host controls the
+ * codec heap, for example with limitWasmMemory. Color attributes are linear
+ * in glTF. Attribute IDs are unique IDs, independent of their storage order.
+ */
+export function createDracoPrimitiveDecoder(
+  module: DracoFileDecoderModule,
+  options: MeshLoaderOptions = {},
+): DracoDecoder {
+  const { maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
+    options,
+    "Draco",
+  );
+  return (data, ids) => {
+    if (data.length > maximumBytes)
+      throw invalid("Draco exceeds maximumBytes.");
+    if (ids.POSITION === undefined)
+      throw invalid("Draco requires unique attribute IDs.");
+    return decode(
+      module,
+      new Int8Array(data.buffer, data.byteOffset, data.byteLength),
+      maximumDecodedBytes,
+      ids,
+    );
+  };
+}
+
+function decode(
+  module: DracoFileDecoderModule,
+  bytes: Int8Array,
+  maximumDecodedBytes: number,
+  ids?: DracoAttributeIds,
+): DracoFileAsset & DracoStreams {
+  if (
+    bytes.length < 11 ||
+    String.fromCharCode(...bytes.subarray(0, 5)) !== "DRACO"
+  )
+    throw invalid("Invalid Draco header.");
+  const decoder = new module.Decoder();
+  const owned: object[] = [decoder];
+  function own<T extends object>(handle: T): T {
+    owned.push(handle);
+    return handle;
+  }
+  let remaining = maximumDecodedBytes;
+  function reserve(elements: number) {
+    if (
+      !Number.isSafeInteger(elements) ||
+      elements < 0 ||
+      elements > remaining / 4
+    )
+      throw invalid("Invalid Draco count or maximumDecodedBytes exceeded.");
+    remaining -= elements * 4;
+  }
+  try {
+    const kind = decoder.GetEncodedGeometryType(bytes);
+    if (kind !== module.TRIANGULAR_MESH && kind !== module.POINT_CLOUD)
+      throw invalid("Unknown Draco geometry type.");
+    const mesh =
+      kind === module.TRIANGULAR_MESH ? own(new module.Mesh()) : undefined;
+    const cloud = mesh ?? own(new module.PointCloud());
+    const status = mesh
+      ? decoder.DecodeArrayToMesh(bytes, bytes.length, mesh)
+      : decoder.DecodeArrayToPointCloud(bytes, bytes.length, cloud);
+    if (!status.ok()) throw invalid("Invalid Draco bitstream.");
+    const count = cloud.num_points();
+    if (!Number.isSafeInteger(count) || count < 1)
+      throw invalid("Invalid Draco point count.");
+    function stream(
+      semantic: number,
+      width: number,
+      key: keyof DracoAttributeIds,
+    ): Float32Array | undefined {
+      let attribute: Attribute;
+      if (ids) {
+        const id = ids[key];
+        if (id === undefined) return undefined;
+        if (!Number.isInteger(id) || id < 0 || id > 0xffffffff)
+          throw invalid("Invalid Draco attribute ID.");
+        const attr = decoder.GetAttributeByUniqueId?.(cloud, id);
+        if (!attr?.ptr) throw invalid("Missing Draco attribute.");
+        attribute = attr;
+      } else {
+        const id = decoder.GetAttributeId(cloud, semantic);
+        if (id < 0) return undefined;
+        attribute = decoder.GetAttribute(cloud, id);
+      }
+      const components = attribute.num_components();
+      const color = semantic === module.COLOR;
+      if (components !== width && !(color && components === 3))
+        throw invalid("Invalid Draco attribute width.");
+      reserve(count * width);
+      const values = new module.DracoFloat32Array();
+      try {
+        if (
+          !decoder.GetAttributeFloatForAllPoints(cloud, attribute, values) ||
+          values.size() !== count * components
+        )
+          throw invalid("Invalid Draco attribute.");
+        const out = new Float32Array(count * width);
+        const type =
+          color || key === "WEIGHTS_0" ? attribute.data_type() : undefined;
+        const scale =
+          type === module.DT_UINT8
+            ? 255
+            : type === module.DT_UINT16
+              ? 65535
+              : 1;
+        for (let i = 0; i < count; i++)
+          for (let j = 0; j < width; j++) {
+            let value =
+              j === components
+                ? 1
+                : values.GetValue(i * components + j) / scale;
+            if (!Number.isFinite(value))
+              throw invalid("Non-finite Draco attribute.");
+            if (!ids && color && j < 3) value = linearMeshChannel(value);
+            out[i * width + j] = value;
+          }
+        return out;
+      } finally {
+        module.destroy(values);
+      }
+    }
+    const positions = stream(module.POSITION, 3, "POSITION");
+    if (!positions) throw invalid("Missing Draco positions.");
+    const normals = stream(module.NORMAL, 3, "NORMAL"),
+      uvs = stream(module.TEX_COORD, 2, "TEXCOORD_0"),
+      colors = stream(module.COLOR, 4, "COLOR_0");
+    const tangents = ids ? stream(-1, 4, "TANGENT") : undefined;
+    const uvs1 = ids ? stream(module.TEX_COORD, 2, "TEXCOORD_1") : undefined;
+    const weights = ids ? stream(-1, 4, "WEIGHTS_0") : undefined;
+    const jointValues = ids ? stream(-1, 4, "JOINTS_0") : undefined;
+    if (jointValues?.some((n) => n < 0 || n > 65535 || !Number.isInteger(n)))
+      throw invalid("Invalid Draco joint index.");
+    const joints = jointValues ? Uint16Array.from(jointValues) : undefined;
+    const customAttributes = new Map<string, Float32Array>();
+    if (ids) {
+      for (const key of Object.keys(ids)) {
+        if (!key.startsWith("_")) continue;
+        const id = ids[key as `_${string}`];
+        if (!Number.isInteger(id) || id < 0 || id > 0xffffffff)
+          throw invalid("Invalid Draco attribute ID.");
+        const attr = decoder.GetAttributeByUniqueId?.(cloud, id);
+        if (
+          !attr?.ptr ||
+          attr.num_components() < 1 ||
+          attr.num_components() > 4
+        )
+          throw invalid("Invalid Draco attribute.");
+        customAttributes.set(
+          key,
+          stream(-1, attr.num_components(), key as `_${string}`)!,
+        );
+      }
+    }
+    let indices: Uint32Array | undefined;
+    if (mesh) {
+      const n = mesh.num_faces();
+      reserve(n * 3);
+      indices = new Uint32Array(n * 3);
+      const face = own(new module.DracoInt32Array());
+      for (let i = 0; i < n; i++) {
+        if (!decoder.GetFaceFromMesh(mesh, i, face))
+          throw invalid("Invalid Draco face.");
+        for (let j = 0; j < 3; j++) {
+          const index = face.GetValue(j);
+          if (!Number.isInteger(index) || index < 0 || index >= count)
+            throw invalid("Invalid Draco vertex index.");
+          indices[3 * i + j] = index;
+        }
+      }
+    }
+    return {
+      mode: mesh ? "triangles" : "points",
+      vertexCount: count,
+      ...(ids ? { tangents, uvs1, joints, weights, customAttributes } : {}),
+      positions,
+      normals,
+      uvs,
+      colors,
+      indices,
+    };
+  } finally {
+    for (const handle of owned.reverse()) module.destroy(handle);
+  }
 }

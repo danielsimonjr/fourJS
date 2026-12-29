@@ -3,6 +3,8 @@ import { runInNewContext } from "node:vm";
 import { beforeAll, expect, it } from "vitest";
 import {
   createDracoLoader,
+  createDracoPrimitiveDecoder,
+  limitWasmMemory,
   type DracoFileDecoderModule,
 } from "../src/index.js";
 
@@ -82,4 +84,47 @@ it.each([
   await expect(
     createDracoLoader(module).load(new Response(fixture(name)), name + ".drc"),
   ).rejects.toThrow(reason);
+});
+
+it("honors explicit Draco IDs, including linear glTF colors and secondary UVs", () => {
+  const unpack = createDracoPrimitiveDecoder(module);
+  const streams = unpack(fixture("triangle"), {
+    POSITION: 1,
+    NORMAL: 2,
+    COLOR_0: 0,
+    TEXCOORD_1: 3,
+    _EXTRA: 1,
+  });
+  expect(streams.vertexCount).toBe(3);
+  expect(streams.colors?.[0]).toBeCloseTo(128 / 255);
+  expect(streams.normals).toHaveLength(9);
+  expect(streams.uvs1).toHaveLength(6);
+  expect(streams.uvs).toBeUndefined();
+  expect(streams.customAttributes?.get("_EXTRA")).toEqual(streams.positions);
+  expect(streams.indices).toHaveLength(3);
+  expect(() => unpack(fixture("triangle"), { POSITION: 99 })).toThrow(
+    /Missing/,
+  );
+  expect(() => unpack(fixture("triangle"), { POSITION: -1 })).toThrow(
+    /Invalid/,
+  );
+  expect(() =>
+    unpack(fixture("triangle"), { POSITION: 1, TANGENT: 2 }),
+  ).toThrow(/width/);
+  for (const options of [{ maximumBytes: 1 }, { maximumDecodedBytes: 1 }]) {
+    expect(() =>
+      createDracoPrimitiveDecoder(module, options)(fixture("triangle"), {
+        POSITION: 1,
+      }),
+    ).toThrow();
+  }
+});
+
+it("accepts a capped decoder module", () => {
+  const binary = readFileSync(
+    new URL("./fixtures/draco/draco_decoder.wasm", import.meta.url),
+  );
+  expect(WebAssembly.validate(limitWasmMemory(binary, 128 * 1024 * 1024))).toBe(
+    true,
+  );
 });
