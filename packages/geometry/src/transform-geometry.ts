@@ -1,4 +1,3 @@
-import { transformTangent } from "./transform-tangent.js";
 import { Matrix3, Matrix4, Vector3 } from "@fourjs/math";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
@@ -8,14 +7,31 @@ export function transformGeometry(
   matrix: Matrix4,
 ): BufferGeometry {
   const m = matrix.elements;
-  if (
-    !m.every(Number.isFinite) ||
-    m[3] !== 0 ||
-    m[7] !== 0 ||
-    m[11] !== 0 ||
-    m[15] !== 1
-  )
+  for (let i = 0; i < 16; i++) {
+    const v = m[i];
+    if (v - v !== 0)
+      throw new RangeError("Geometry baking requires a finite affine matrix.");
+  }
+  if (m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1)
     throw new RangeError("Geometry baking requires a finite affine matrix.");
+
+  const m0 = m[0],
+    m1 = m[1],
+    m2 = m[2];
+  const m4 = m[4],
+    m5 = m[5],
+    m6 = m[6];
+  const m8 = m[8],
+    m9 = m[9],
+    m10 = m[10];
+  const m12 = m[12],
+    m13 = m[13],
+    m14 = m[14];
+  const det =
+    m0 * (m5 * m10 - m9 * m6) -
+    m4 * (m1 * m10 - m9 * m2) +
+    m8 * (m1 * m6 - m5 * m2);
+
   const hasNormals =
     source.normals ||
     source.normals1 ||
@@ -23,84 +39,178 @@ export function transformGeometry(
   const normalMatrix = hasNormals
     ? new Matrix3().getNormalMatrix(matrix)
     : undefined;
-  const singular = hasNormals && matrix.determinant() === 0;
-  const vector = new Vector3();
-  const restNormal = new Vector3();
-  function bake(
-    stream: Float32Array | undefined,
-    normal: boolean,
-    rest?: Float32Array,
-  ): void {
+  const singular = hasNormals && det === 0;
+  const nm = normalMatrix?.elements;
+
+  function bakePositions(stream: Float32Array | undefined): void {
     if (!stream) return;
-    if (normal && singular) {
-      stream.fill(0);
-      return;
-    }
-    for (let i = 0; i < stream.length; i += 3) {
-      vector.set(stream[i], stream[i + 1], stream[i + 2]);
-      if (normal && normalMatrix && rest) {
-        // One scale per vertex preserves weighted sums across absolute poses.
-        const length = restNormal
-          .fromArray(rest, i)
-          .applyMatrix3(normalMatrix)
-          .length();
-        vector.applyMatrix3(normalMatrix).scale(1 / (length || 1));
-      } else if (normal && normalMatrix) vector.applyNormalMatrix(normalMatrix);
-      else vector.applyMatrix4(matrix);
-      vector.toArray(stream, i);
-      if (
-        !Number.isFinite(stream[i]) ||
-        !Number.isFinite(stream[i + 1]) ||
-        !Number.isFinite(stream[i + 2])
-      )
+    const len = stream.length;
+    for (let i = 0; i < len; i += 3) {
+      const x = stream[i];
+      const y = stream[i + 1];
+      const z = stream[i + 2];
+      stream[i] = m0 * x + m4 * y + m8 * z + m12;
+      stream[i + 1] = m1 * x + m5 * y + m9 * z + m13;
+      stream[i + 2] = m2 * x + m6 * y + m10 * z + m14;
+      const ox = stream[i];
+      const oy = stream[i + 1];
+      const oz = stream[i + 2];
+      if (ox - ox !== 0 || oy - oy !== 0 || oz - oz !== 0) {
         throw new RangeError(
           "Transformed coordinates exceed finite Float32 storage.",
         );
+      }
     }
   }
+
+  function bakeNormals(
+    stream: Float32Array | undefined,
+    rest?: Float32Array,
+  ): void {
+    if (!stream) return;
+    if (singular) {
+      stream.fill(0);
+      return;
+    }
+    const n0 = nm![0],
+      n1 = nm![1],
+      n2 = nm![2];
+    const n3 = nm![3],
+      n4 = nm![4],
+      n5 = nm![5];
+    const n6 = nm![6],
+      n7 = nm![7],
+      n8 = nm![8];
+    const len = stream.length;
+    if (rest) {
+      // One scale per vertex preserves weighted sums across absolute poses.
+      for (let i = 0; i < len; i += 3) {
+        const rx = rest[i],
+          ry = rest[i + 1],
+          rz = rest[i + 2];
+        const rtx = n0 * rx + n3 * ry + n6 * rz;
+        const rty = n1 * rx + n4 * ry + n7 * rz;
+        const rtz = n2 * rx + n5 * ry + n8 * rz;
+        const length = Math.sqrt(rtx * rtx + rty * rty + rtz * rtz) || 1;
+        const inv = 1 / length;
+        const x = stream[i],
+          y = stream[i + 1],
+          z = stream[i + 2];
+        stream[i] = (n0 * x + n3 * y + n6 * z) * inv;
+        stream[i + 1] = (n1 * x + n4 * y + n7 * z) * inv;
+        stream[i + 2] = (n2 * x + n5 * y + n8 * z) * inv;
+        const ox = stream[i];
+        const oy = stream[i + 1];
+        const oz = stream[i + 2];
+        if (ox - ox !== 0 || oy - oy !== 0 || oz - oz !== 0) {
+          throw new RangeError(
+            "Transformed coordinates exceed finite Float32 storage.",
+          );
+        }
+      }
+    } else {
+      for (let i = 0; i < len; i += 3) {
+        const x = stream[i],
+          y = stream[i + 1],
+          z = stream[i + 2];
+        const tx = n0 * x + n3 * y + n6 * z;
+        const ty = n1 * x + n4 * y + n7 * z;
+        const tz = n2 * x + n5 * y + n8 * z;
+        const lenSq = tx * tx + ty * ty + tz * tz;
+        const inv = lenSq > 0 ? 1 / Math.sqrt(lenSq) : 0;
+        stream[i] = tx * inv;
+        stream[i + 1] = ty * inv;
+        stream[i + 2] = tz * inv;
+        const ox = stream[i];
+        const oy = stream[i + 1];
+        const oz = stream[i + 2];
+        if (ox - ox !== 0 || oy - oy !== 0 || oz - oz !== 0) {
+          throw new RangeError(
+            "Transformed coordinates exceed finite Float32 storage.",
+          );
+        }
+      }
+    }
+  }
+
   // Scale every absolute tangent pose by its transformed rest length so
   // blending commutes with a nonuniform affine transform at partial weights.
   function bakeTangent(stream: Float32Array | undefined): void {
     if (!stream) return;
     const base = source.tangents!;
-    for (let i = 0, j = 0; i < stream.length; i += 3, j += 4) {
+    const len = stream.length;
+    for (let i = 0, j = 0; i < len; i += 3, j += 4) {
       const x = base[j],
         y = base[j + 1],
         z = base[j + 2];
-      const length = Math.hypot(
-        m[0] * x + m[4] * y + m[8] * z,
-        m[1] * x + m[5] * y + m[9] * z,
-        m[2] * x + m[6] * y + m[10] * z,
-      );
+      const bx = m0 * x + m4 * y + m8 * z;
+      const by = m1 * x + m5 * y + m9 * z;
+      const bz = m2 * x + m6 * y + m10 * z;
+      const lenSq = bx * bx + by * by + bz * bz;
+      const length =
+        lenSq > 1e-300 && lenSq < 1e300
+          ? Math.sqrt(lenSq)
+          : Math.hypot(bx, by, bz);
       const scale = length === 0 ? 1 : 1 / length;
       const tx = stream[i],
         ty = stream[i + 1],
         tz = stream[i + 2];
-      stream[i] = (m[0] * tx + m[4] * ty + m[8] * tz) * scale;
-      stream[i + 1] = (m[1] * tx + m[5] * ty + m[9] * tz) * scale;
-      stream[i + 2] = (m[2] * tx + m[6] * ty + m[10] * tz) * scale;
+      stream[i] = (m0 * tx + m4 * ty + m8 * tz) * scale;
+      stream[i + 1] = (m1 * tx + m5 * ty + m9 * tz) * scale;
+      stream[i + 2] = (m2 * tx + m6 * ty + m10 * tz) * scale;
     }
   }
+
   const output = source.clone();
   try {
-    bake(output.positions, false);
-    bake(output.normals, true);
-    if (output.tangents)
-      for (let v = 0; v < output.vertexCount; v++)
-        transformTangent(
-          output.tangents,
-          output.tangents,
-          v,
-          m,
-          output.normals,
-        );
+    bakePositions(output.positions);
+    bakeNormals(output.normals);
+    const outTangents = output.tangents;
+    if (outTangents) {
+      const outNormals = output.normals;
+      const flipW = det < 0;
+      const vc = output.vertexCount;
+      for (let v = 0, i = 0, n = 0; v < vc; v++, i += 4, n += 3) {
+        const x = outTangents[i],
+          y = outTangents[i + 1],
+          z = outTangents[i + 2];
+        let tx = m0 * x + m4 * y + m8 * z;
+        let ty = m1 * x + m5 * y + m9 * z;
+        let tz = m2 * x + m6 * y + m10 * z;
+        if (outNormals) {
+          const nx = outNormals[n],
+            ny = outNormals[n + 1],
+            nz = outNormals[n + 2];
+          const dot = tx * nx + ty * ny + tz * nz;
+          tx -= dot * nx;
+          ty -= dot * ny;
+          tz -= dot * nz;
+        }
+        const lenSq = tx * tx + ty * ty + tz * tz;
+        const length =
+          lenSq > 1e-300 && lenSq < 1e300
+            ? Math.sqrt(lenSq)
+            : Math.hypot(tx, ty, tz);
+        if (length) {
+          const inv = 1 / length;
+          outTangents[i] = tx * inv;
+          outTangents[i + 1] = ty * inv;
+          outTangents[i + 2] = tz * inv;
+        } else {
+          outTangents[i] = 0;
+          outTangents[i + 1] = 0;
+          outTangents[i + 2] = 0;
+        }
+        if (flipW) outTangents[i + 3] = -outTangents[i + 3];
+      }
+    }
     bakeTangent(output.tangents1);
-    bake(output.positions1, false);
-    bake(output.normals1, true, source.normals);
+    bakePositions(output.positions1);
+    bakeNormals(output.normals1, source.normals);
     for (const target of output.extraMorphTargets ?? []) {
       bakeTangent(target.tangents);
-      bake(target.positions, false);
-      bake(target.normals, true, source.normals);
+      bakePositions(target.positions);
+      bakeNormals(target.normals, source.normals);
     }
     output.markDirty();
     return output;

@@ -1,4 +1,3 @@
-import { transformTangent } from "./transform-tangent.js";
 import { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 
 /** Adds one absolute morph target relative to the untouched bind stream. */
@@ -8,8 +7,8 @@ function accumulateMorph(
   out: Float32Array,
   weight: number,
 ): void {
-  for (let i = 0; i < base.length; i++)
-    out[i] += (target[i] - base[i]) * weight;
+  const len = base.length;
+  for (let i = 0; i < len; i++) out[i] += (target[i] - base[i]) * weight;
 }
 
 // Draw ranges and groups can be edited without invalidating vertex buffers.
@@ -78,9 +77,13 @@ function writeMorphPose(
     if (normals && source.normals && output.normals)
       accumulateMorph(source.normals, normals, output.normals, weight);
     if (tangents && source.tangents && output.tangents) {
-      for (let n = 0; n < tangents.length; n++) {
-        const j = Math.floor(n / 3) * 4 + (n % 3);
-        output.tangents[j] += (tangents[n] - source.tangents[j]) * weight;
+      const srcT = source.tangents;
+      const outT = output.tangents;
+      const len = tangents.length;
+      for (let n = 0, j = 0; n < len; n += 3, j += 4) {
+        outT[j] += (tangents[n] - srcT[j]) * weight;
+        outT[j + 1] += (tangents[n + 1] - srcT[j + 1]) * weight;
+        outT[j + 2] += (tangents[n + 2] - srcT[j + 2]) * weight;
       }
     }
   }
@@ -99,8 +102,10 @@ export class CpuMorphing {
   update(weights: Float32Array): BufferGeometry {
     const source = this.#source;
     if (source.disposed) throw new TypeError("Cannot pose disposed geometry.");
-    if (!weights.every(Number.isFinite))
-      throw new TypeError("CPU morph weights must be finite.");
+    for (let i = 0; i < weights.length; i++) {
+      const w = weights[i];
+      if (w - w !== 0) throw new TypeError("CPU morph weights must be finite.");
+    }
     if (
       this.#version !== source.version ||
       !this.#output ||
@@ -113,11 +118,18 @@ export class CpuMorphing {
     }
     const output = this.#output;
     syncPoseDrawState(source, output);
-    if (
+    let changed =
       this.#outputVersion !== output.version ||
-      weights.length !== this.#weights.length ||
-      weights.some((v, i) => v !== this.#weights[i])
-    ) {
+      weights.length !== this.#weights.length;
+    if (!changed) {
+      for (let i = 0; i < weights.length; i++) {
+        if (weights[i] !== this.#weights[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
       writeMorphPose(source, output, weights);
       if (this.#weights.length !== weights.length)
         this.#weights = weights.slice();
@@ -201,6 +213,7 @@ export class CpuSkinning {
     const weights = source.weights;
     const normals = source.normals;
     const outNormals = output.normals;
+    const palLen = palette.length;
     if (
       source.disposed ||
       output.disposed ||
@@ -209,19 +222,23 @@ export class CpuSkinning {
       (normals === undefined) !== (outNormals === undefined) ||
       joints === undefined ||
       weights === undefined ||
-      palette.length === 0 ||
-      palette.length % 16 !== 0
+      palLen === 0 ||
+      (palLen & 15) !== 0
     ) {
       throw new TypeError("CPU skinning topology or palette is invalid.");
     }
     // Validate before writing so a bad input cannot leave a partially updated mesh.
-    for (let i = 0; i < palette.length; i += 1) {
-      if (!Number.isFinite(palette[i])) {
+    for (let i = 0; i < palLen; i += 1) {
+      const v = palette[i];
+      if (v - v !== 0) {
         throw new TypeError("CPU skinning palette must be finite.");
       }
     }
-    for (let i = 0; i < joints.length; i += 1) {
-      if (joints[i] >= palette.length / 16 || !Number.isFinite(weights[i])) {
+    const jointCount = palLen >>> 4;
+    const jLen = joints.length;
+    for (let i = 0; i < jLen; i += 1) {
+      const w = weights[i];
+      if (joints[i] >= jointCount || w - w !== 0) {
         throw new TypeError(
           "CPU skinning influence is outside the palette or nonfinite.",
         );
@@ -231,7 +248,7 @@ export class CpuSkinning {
     let hasMorph = false;
     for (let i = 0; i < MAX_MORPH_TARGETS; i++) {
       const weight = morphWeights?.[i] ?? 0;
-      if (!Number.isFinite(weight))
+      if (weight - weight !== 0)
         throw new TypeError("CPU morph weights must be finite.");
       if (this.#lastWeights[i] !== weight) weightsChanged = true;
       if (weight !== 0) hasMorph = true;
@@ -241,12 +258,12 @@ export class CpuSkinning {
     if (
       !weightsChanged &&
       last !== null &&
-      last.length === palette.length &&
+      last.length === palLen &&
       this.#lastSourceVersion === source.version &&
       this.#lastOutputVersion === output.version
     ) {
       let same = true;
-      for (let i = 0; i < palette.length; i += 1) {
+      for (let i = 0; i < palLen; i += 1) {
         if (last[i] !== palette[i]) {
           same = false;
           break;
@@ -270,79 +287,206 @@ export class CpuSkinning {
     let positions = source.positions;
     let inputNormals = normals;
     let inputTangents = source.tangents;
+    const outPositions = output.positions;
+    const outTangents = output.tangents;
     if (hasMorph && morphWeights) {
       writeMorphPose(source, output, morphWeights);
-      positions = output.positions;
+      positions = outPositions;
       inputNormals = outNormals;
-      inputTangents = output.tangents;
+      inputTangents = outTangents;
     }
-    const m = this.#matrix;
-    for (let vertex = 0; vertex < source.vertexCount; vertex += 1) {
-      m.fill(0);
-      for (let influence = 0; influence < 4; influence += 1) {
-        const index = vertex * 4 + influence;
-        const offset = joints[index] * 16;
-        const weight = weights[index];
-        for (let element = 0; element < 16; element += 1) {
-          m[element] = m[element] + palette[offset + element] * weight;
+
+    const vertexCount = source.vertexCount;
+    const customDirections = this.directions;
+    if (customDirections) {
+      const m = this.#matrix;
+      for (let vertex = 0, p = 0, jBase = 0; vertex < vertexCount; vertex += 1, p += 3, jBase += 4) {
+        m.fill(0);
+        for (let influence = 0; influence < 4; influence += 1) {
+          const weight = weights[jBase + influence];
+          if (weight === 0) continue;
+          const offset = joints[jBase + influence] << 4;
+          for (let element = 0; element < 16; element += 1) {
+            m[element] = m[element] + palette[offset + element] * weight;
+          }
         }
-      }
-      const p = vertex * 3;
-      const x = positions[p];
-      const y = positions[p + 1];
-      const z = positions[p + 2];
-      output.positions[p] = m[0] * x + m[4] * y + m[8] * z + m[12];
-      output.positions[p + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
-      output.positions[p + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-      if (this.directions) {
-        this.directions(
+        const x = positions[p];
+        const y = positions[p + 1];
+        const z = positions[p + 2];
+        outPositions[p] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        outPositions[p + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        outPositions[p + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        customDirections(
           m,
           vertex,
           inputNormals,
           outNormals,
           inputTangents,
-          output.tangents,
+          outTangents,
         );
-        continue;
       }
-      if (inputNormals !== undefined && outNormals !== undefined) {
-        // Cofactor matrix / determinant is the inverse transpose. A singular
-        // blend has no normal transform: use zero instead of propagating NaN.
-        const a = m[0],
-          b = m[4],
-          c = m[8];
-        const d = m[1],
-          e = m[5],
-          f = m[9];
-        const g = m[2],
-          h = m[6],
-          i = m[10];
-        const determinant =
-          a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-        const inverse = determinant === 0 ? 0 : 1 / determinant;
-        const nx = inputNormals[p],
-          ny = inputNormals[p + 1],
-          nz = inputNormals[p + 2];
-        const tx =
-          ((e * i - f * h) * nx + (f * g - d * i) * ny + (d * h - e * g) * nz) *
-          inverse;
-        const ty =
-          ((c * h - b * i) * nx + (a * i - c * g) * ny + (b * g - a * h) * nz) *
-          inverse;
-        const tz =
-          ((b * f - c * e) * nx + (c * d - a * f) * ny + (a * e - b * d) * nz) *
-          inverse;
-        const length = Math.sqrt(tx * tx + ty * ty + tz * tz);
-        const scale = length === 0 ? 0 : 1 / length;
-        outNormals[p] = tx * scale;
-        outNormals[p + 1] = ty * scale;
-        outNormals[p + 2] = tz * scale;
+    } else {
+      const hasNormals = inputNormals !== undefined && outNormals !== undefined;
+      const hasTangents =
+        inputTangents !== undefined && outTangents !== undefined;
+      for (
+        let vertex = 0, p = 0, jBase = 0;
+        vertex < vertexCount;
+        vertex += 1, p += 3, jBase += 4
+      ) {
+        let m0 = 0,
+          m1 = 0,
+          m2 = 0;
+        let m4 = 0,
+          m5 = 0,
+          m6 = 0;
+        let m8 = 0,
+          m9 = 0,
+          m10 = 0;
+        let m12 = 0,
+          m13 = 0,
+          m14 = 0;
+
+        const w0 = weights[jBase];
+        if (w0 !== 0) {
+          const o = joints[jBase] << 4;
+          m0 += palette[o] * w0;
+          m1 += palette[o + 1] * w0;
+          m2 += palette[o + 2] * w0;
+          m4 += palette[o + 4] * w0;
+          m5 += palette[o + 5] * w0;
+          m6 += palette[o + 6] * w0;
+          m8 += palette[o + 8] * w0;
+          m9 += palette[o + 9] * w0;
+          m10 += palette[o + 10] * w0;
+          m12 += palette[o + 12] * w0;
+          m13 += palette[o + 13] * w0;
+          m14 += palette[o + 14] * w0;
+        }
+        const w1 = weights[jBase + 1];
+        if (w1 !== 0) {
+          const o = joints[jBase + 1] << 4;
+          m0 += palette[o] * w1;
+          m1 += palette[o + 1] * w1;
+          m2 += palette[o + 2] * w1;
+          m4 += palette[o + 4] * w1;
+          m5 += palette[o + 5] * w1;
+          m6 += palette[o + 6] * w1;
+          m8 += palette[o + 8] * w1;
+          m9 += palette[o + 9] * w1;
+          m10 += palette[o + 10] * w1;
+          m12 += palette[o + 12] * w1;
+          m13 += palette[o + 13] * w1;
+          m14 += palette[o + 14] * w1;
+        }
+        const w2 = weights[jBase + 2];
+        if (w2 !== 0) {
+          const o = joints[jBase + 2] << 4;
+          m0 += palette[o] * w2;
+          m1 += palette[o + 1] * w2;
+          m2 += palette[o + 2] * w2;
+          m4 += palette[o + 4] * w2;
+          m5 += palette[o + 5] * w2;
+          m6 += palette[o + 6] * w2;
+          m8 += palette[o + 8] * w2;
+          m9 += palette[o + 9] * w2;
+          m10 += palette[o + 10] * w2;
+          m12 += palette[o + 12] * w2;
+          m13 += palette[o + 13] * w2;
+          m14 += palette[o + 14] * w2;
+        }
+        const w3 = weights[jBase + 3];
+        if (w3 !== 0) {
+          const o = joints[jBase + 3] << 4;
+          m0 += palette[o] * w3;
+          m1 += palette[o + 1] * w3;
+          m2 += palette[o + 2] * w3;
+          m4 += palette[o + 4] * w3;
+          m5 += palette[o + 5] * w3;
+          m6 += palette[o + 6] * w3;
+          m8 += palette[o + 8] * w3;
+          m9 += palette[o + 9] * w3;
+          m10 += palette[o + 10] * w3;
+          m12 += palette[o + 12] * w3;
+          m13 += palette[o + 13] * w3;
+          m14 += palette[o + 14] * w3;
+        }
+
+        const x = positions[p];
+        const y = positions[p + 1];
+        const z = positions[p + 2];
+        outPositions[p] = m0 * x + m4 * y + m8 * z + m12;
+        outPositions[p + 1] = m1 * x + m5 * y + m9 * z + m13;
+        outPositions[p + 2] = m2 * x + m6 * y + m10 * z + m14;
+
+        let determinant = 0;
+        if (hasNormals || hasTangents) {
+          const ei_fh = m5 * m10 - m9 * m6;
+          const di_fg = m1 * m10 - m9 * m2;
+          const dh_eg = m1 * m6 - m5 * m2;
+          determinant = m0 * ei_fh - m4 * di_fg + m8 * dh_eg;
+          if (inputNormals !== undefined && outNormals !== undefined) {
+            const inverse = determinant === 0 ? 0 : 1 / determinant;
+            const nx = inputNormals[p];
+            const ny = inputNormals[p + 1];
+            const nz = inputNormals[p + 2];
+            const tx = (ei_fh * nx + -di_fg * ny + dh_eg * nz) * inverse;
+            const ty =
+              ((m8 * m6 - m4 * m10) * nx +
+                (m0 * m10 - m8 * m2) * ny +
+                (m4 * m2 - m0 * m6) * nz) *
+              inverse;
+            const tz =
+              ((m4 * m9 - m8 * m5) * nx +
+                (m8 * m1 - m0 * m9) * ny +
+                (m0 * m5 - m4 * m1) * nz) *
+              inverse;
+            const length = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            const scale = length === 0 ? 0 : 1 / length;
+            outNormals[p] = tx * scale;
+            outNormals[p + 1] = ty * scale;
+            outNormals[p + 2] = tz * scale;
+          }
+          if (inputTangents !== undefined && outTangents !== undefined) {
+            const ti = jBase;
+            const sx = inputTangents[ti];
+            const sy = inputTangents[ti + 1];
+            const sz = inputTangents[ti + 2];
+            let tx = m0 * sx + m4 * sy + m8 * sz;
+            let ty = m1 * sx + m5 * sy + m9 * sz;
+            let tz = m2 * sx + m6 * sy + m10 * sz;
+            if (outNormals !== undefined) {
+              const nx = outNormals[p];
+              const ny = outNormals[p + 1];
+              const nz = outNormals[p + 2];
+              const dot = tx * nx + ty * ny + tz * nz;
+              tx -= dot * nx;
+              ty -= dot * ny;
+              tz -= dot * nz;
+            }
+            const lenSq = tx * tx + ty * ty + tz * tz;
+            const length =
+              lenSq > 1e-300 && lenSq < 1e300
+                ? Math.sqrt(lenSq)
+                : Math.hypot(tx, ty, tz);
+            if (length) {
+              const invLen = 1 / length;
+              outTangents[ti] = tx * invLen;
+              outTangents[ti + 1] = ty * invLen;
+              outTangents[ti + 2] = tz * invLen;
+            } else {
+              outTangents[ti] = 0;
+              outTangents[ti + 1] = 0;
+              outTangents[ti + 2] = 0;
+            }
+            outTangents[ti + 3] =
+              determinant < 0 ? -inputTangents[ti + 3] : inputTangents[ti + 3];
+          }
+        }
       }
-      if (inputTangents && output.tangents)
-        transformTangent(inputTangents, output.tangents, vertex, m, outNormals);
     }
-    if (last === null || last.length !== palette.length) {
-      this.#lastPalette = new Float32Array(palette.length);
+    if (last === null || last.length !== palLen) {
+      this.#lastPalette = new Float32Array(palLen);
     }
     (this.#lastPalette as Float32Array).set(palette);
     for (let i = 0; i < MAX_MORPH_TARGETS; i++)

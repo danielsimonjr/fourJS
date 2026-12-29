@@ -506,11 +506,36 @@ function copyVertexStream<T extends Float32Array | Uint16Array>(
     copy.set(source);
     return copy;
   }
-  const result = new ArrayType(indices.length * width);
-  for (let i = 0; i < indices.length; i++) {
-    const offset = indices[i] * width;
-    for (let component = 0; component < width; component++) {
-      result[i * width + component] = source[offset + component];
+  const len = indices.length;
+  const result = new ArrayType(len * width);
+  if (width === 3) {
+    for (let i = 0, out = 0; i < len; i++, out += 3) {
+      const offset = indices[i] * 3;
+      result[out] = source[offset];
+      result[out + 1] = source[offset + 1];
+      result[out + 2] = source[offset + 2];
+    }
+  } else if (width === 2) {
+    for (let i = 0, out = 0; i < len; i++, out += 2) {
+      const offset = indices[i] * 2;
+      result[out] = source[offset];
+      result[out + 1] = source[offset + 1];
+    }
+  } else if (width === 4) {
+    for (let i = 0, out = 0; i < len; i++, out += 4) {
+      const offset = indices[i] * 4;
+      result[out] = source[offset];
+      result[out + 1] = source[offset + 1];
+      result[out + 2] = source[offset + 2];
+      result[out + 3] = source[offset + 3];
+    }
+  } else {
+    for (let i = 0; i < len; i++) {
+      const offset = indices[i] * width;
+      const out = i * width;
+      for (let component = 0; component < width; component++) {
+        result[out + component] = source[offset + component];
+      }
     }
   }
   return result;
