@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-29",
-  "totalFiles": 3350,
+  "totalFiles": 3442,
   "byDisposition": {
-    "reachable": 1343,
-    "build-entry": 82,
+    "reachable": 1406,
+    "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1825,
+    "test": 1852,
     "tool": 6,
     "config": 19,
     "example": 71
@@ -15,16 +15,16 @@
     "tools": 6,
     "examples": 71,
     "config": 19,
-    "src": 1429,
-    "tests": 1825
+    "src": 1494,
+    "tests": 1852
   },
   "byPackage": {
-    "(root)": 779,
+    "(root)": 781,
     "@fourjs/animation": 69,
     "@fourjs/assets": 358,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 475,
+    "fourJS": 476,
     "@fourjs/geometry": 203,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 48,
+    "@fourjs/ui": 137,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -6090,6 +6090,13 @@
       "loc": 2
     },
     {
+      "file": "packages/fourjs/src/ui/editor.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 2
+    },
+    {
       "file": "packages/fourjs/src/unwrap-mesh-uvs.ts",
       "package": "fourJS",
       "area": "src",
@@ -6479,7 +6486,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 61
+      "loc": 62
     },
     {
       "file": "packages/fourjs/tests/buffer-audio.test.ts",
@@ -18256,6 +18263,454 @@
       "loc": 503
     },
     {
+      "file": "packages/ui/src/editor/code-editor-actions.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 898
+    },
+    {
+      "file": "packages/ui/src/editor/code-editor-dom-bridge.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 626
+    },
+    {
+      "file": "packages/ui/src/editor/code-editor-session.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 517
+    },
+    {
+      "file": "packages/ui/src/editor/code-editor-types.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 526
+    },
+    {
+      "file": "packages/ui/src/editor/code-editor.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1988
+    },
+    {
+      "file": "packages/ui/src/editor/diff-editor-helpers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 646
+    },
+    {
+      "file": "packages/ui/src/editor/diff-editor.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 981
+    },
+    {
+      "file": "packages/ui/src/editor/index.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 662
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/accessibility.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 696
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/clipboard-ime.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1041
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/context-keys.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 412
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/cursor-edits.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1210
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/cursor-helpers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1071
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/cursor.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1138
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/find-helpers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 414
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/find-replace.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 764
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/keybindings.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 997
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/keycodes.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 627
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/options-types.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 709
+    },
+    {
+      "file": "packages/ui/src/editor/interaction/options.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 380
+    },
+    {
+      "file": "packages/ui/src/editor/language/auto-edit.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1065
+    },
+    {
+      "file": "packages/ui/src/editor/language/brackets.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 505
+    },
+    {
+      "file": "packages/ui/src/editor/language/folding-indent.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 428
+    },
+    {
+      "file": "packages/ui/src/editor/language/folding.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 983
+    },
+    {
+      "file": "packages/ui/src/editor/language/language-config.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 720
+    },
+    {
+      "file": "packages/ui/src/editor/language/language-registry-store.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 573
+    },
+    {
+      "file": "packages/ui/src/editor/language/language-registry.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1080
+    },
+    {
+      "file": "packages/ui/src/editor/language/languages-facade.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 378
+    },
+    {
+      "file": "packages/ui/src/editor/language/monarch-grammars.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 986
+    },
+    {
+      "file": "packages/ui/src/editor/language/monarch-tokenizer.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1018
+    },
+    {
+      "file": "packages/ui/src/editor/language/provider-types.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1044
+    },
+    {
+      "file": "packages/ui/src/editor/language/semantic-tokens.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 390
+    },
+    {
+      "file": "packages/ui/src/editor/language/snippets.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 906
+    },
+    {
+      "file": "packages/ui/src/editor/language/themes.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 906
+    },
+    {
+      "file": "packages/ui/src/editor/language/tokenization-controller.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 367
+    },
+    {
+      "file": "packages/ui/src/editor/model/decorations.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 709
+    },
+    {
+      "file": "packages/ui/src/editor/model/diff-algorithm.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 997
+    },
+    {
+      "file": "packages/ui/src/editor/model/markers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 701
+    },
+    {
+      "file": "packages/ui/src/editor/model/model-registry.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 173
+    },
+    {
+      "file": "packages/ui/src/editor/model/piece-tree-node.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1220
+    },
+    {
+      "file": "packages/ui/src/editor/model/piece-tree.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1237
+    },
+    {
+      "file": "packages/ui/src/editor/model/primitives.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 971
+    },
+    {
+      "file": "packages/ui/src/editor/model/text-model-types.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1093
+    },
+    {
+      "file": "packages/ui/src/editor/model/text-model.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1172
+    },
+    {
+      "file": "packages/ui/src/editor/model/undo-redo.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 575
+    },
+    {
+      "file": "packages/ui/src/editor/model/uri-events.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 525
+    },
+    {
+      "file": "packages/ui/src/editor/view/dom-renderer.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 971
+    },
+    {
+      "file": "packages/ui/src/editor/view/editor-styles.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 596
+    },
+    {
+      "file": "packages/ui/src/editor/view/minimap.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 776
+    },
+    {
+      "file": "packages/ui/src/editor/view/view-snapshot-helpers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 769
+    },
+    {
+      "file": "packages/ui/src/editor/view/view-snapshot.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 643
+    },
+    {
+      "file": "packages/ui/src/editor/view/viewport-layout.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 793
+    },
+    {
+      "file": "packages/ui/src/editor/view/viewport.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1285
+    },
+    {
+      "file": "packages/ui/src/editor/view/word-wrap.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 550
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/code-features-controllers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 752
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/context-menu.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 312
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/dom-find-palette.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 558
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/dom-markdown.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 176
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/dom-peek-context.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 636
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/dom-suggest-hover.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 528
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/editor-widgets-host.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 703
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/intellisense-controllers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1055
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/navigation-controllers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 912
+    },
+    {
+      "file": "packages/ui/src/editor/widgets/widget-managers.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 748
+    },
+    {
       "file": "packages/ui/src/feedback.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -18431,6 +18886,181 @@
       "loc": 336
     },
     {
+      "file": "packages/ui/tests/editor-accessibility.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 843
+    },
+    {
+      "file": "packages/ui/tests/editor-brackets-indent.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1742
+    },
+    {
+      "file": "packages/ui/tests/editor-clipboard-ime.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1003
+    },
+    {
+      "file": "packages/ui/tests/editor-code-editor.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 2057
+    },
+    {
+      "file": "packages/ui/tests/editor-cursor.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1608
+    },
+    {
+      "file": "packages/ui/tests/editor-decorations.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 898
+    },
+    {
+      "file": "packages/ui/tests/editor-diff-algorithm.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1142
+    },
+    {
+      "file": "packages/ui/tests/editor-diff-editor.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1011
+    },
+    {
+      "file": "packages/ui/tests/editor-find-replace.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 909
+    },
+    {
+      "file": "packages/ui/tests/editor-folding.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1033
+    },
+    {
+      "file": "packages/ui/tests/editor-interactive-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1513
+    },
+    {
+      "file": "packages/ui/tests/editor-keybindings.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 969
+    },
+    {
+      "file": "packages/ui/tests/editor-languages.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1956
+    },
+    {
+      "file": "packages/ui/tests/editor-markers.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1175
+    },
+    {
+      "file": "packages/ui/tests/editor-minimap.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1101
+    },
+    {
+      "file": "packages/ui/tests/editor-monarch.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1236
+    },
+    {
+      "file": "packages/ui/tests/editor-options.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 691
+    },
+    {
+      "file": "packages/ui/tests/editor-piece-tree.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 913
+    },
+    {
+      "file": "packages/ui/tests/editor-text-model.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1645
+    },
+    {
+      "file": "packages/ui/tests/editor-themes.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 649
+    },
+    {
+      "file": "packages/ui/tests/editor-types.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 574
+    },
+    {
+      "file": "packages/ui/tests/editor-undo-redo.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 770
+    },
+    {
+      "file": "packages/ui/tests/editor-view-renderer.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1294
+    },
+    {
+      "file": "packages/ui/tests/editor-viewport.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1175
+    },
+    {
+      "file": "packages/ui/tests/editor-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1923
+    },
+    {
       "file": "packages/ui/tests/feedback.test.ts",
       "package": "@fourjs/ui",
       "area": "tests",
@@ -18505,7 +19135,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 10
+      "loc": 31
     },
     {
       "file": "packages/ui/tests/widget.test.ts",
@@ -20818,6 +21448,13 @@
       "loc": 2
     },
     {
+      "file": "tests/browser/fixtures/ui-editor-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 242
+    },
+    {
       "file": "tests/browser/fixtures/ultra-hdr-float-page.ts",
       "package": "(root)",
       "area": "tests",
@@ -21649,6 +22286,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 94
+    },
+    {
+      "file": "tests/browser/ui-editor.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 287
     },
     {
       "file": "tests/browser/ui.spec.ts",

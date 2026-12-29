@@ -347,7 +347,7 @@ test("a staged package that carries CHANGELOG.md lists it in `files`, so npm pac
   }
 });
 
-test("the editable stroke example works as a strict TypeScript consumer of staged exports", () => {
+test("strict TypeScript consumers can use staged stroke and editor exports", () => {
   const dir = mkdtempSync(join(tmpdir(), "fourjs-consumer-"));
   try {
     const outDir = join(dir, "stage");
@@ -383,6 +383,23 @@ test("the editable stroke example works as a strict TypeScript consumer of stage
       if (meshes.some((mesh) => !mesh.geometry.disposed)) throw Error("leaked geometry");
     `,
     );
+    writeFileSync(
+      join(dir, "editor.mts"),
+      `
+      import * as ui from "@danielsimonjr/fourjs-ui";
+      import { CodeEditor, createEditor } from "@danielsimonjr/fourjs-ui/editor";
+      import { createDiffEditor, createEditor as fromUmbrella } from "@danielsimonjr/fourjs/ui/editor";
+
+      if ("CodeEditor" in ui) throw Error("editor leaked into the default UI exports");
+      if (createEditor !== fromUmbrella) throw Error("editor factory identity changed");
+      const host = typeof document === "undefined" ? null : document.createElement("div");
+      const editor = fromUmbrella(host, { value: "hello" });
+      if (!(editor instanceof CodeEditor) || editor.getValue() !== "hello") throw Error("broken editor");
+      const diff = createDiffEditor(host);
+      diff.dispose();
+      editor.dispose();
+    `,
+    );
     execFileSync(
       process.execPath,
       [
@@ -395,9 +412,14 @@ test("the editable stroke example works as a strict TypeScript consumer of stage
         "--target",
         "esnext",
         "stroke.mts",
+        "editor.mts",
       ],
       { cwd: dir, stdio: "inherit" },
     );
+    execFileSync(process.execPath, ["editor.mjs"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
     execFileSync(process.execPath, ["stroke.mjs"], {
       cwd: dir,
       stdio: "inherit",

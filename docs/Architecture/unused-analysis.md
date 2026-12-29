@@ -12,9 +12,9 @@
 - **Dormant files** (runtime code on disk, unreachable from any entry/build root): 4
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
   - **Test-only (exercised by a test, ships nothing)**: 4
-- **Potentially unused exports**: 139
+- **Potentially unused exports**: 174
   - **Unreferenced anywhere (deletion candidates)**: 8
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 131
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 166
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -117,6 +117,71 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/text/src/sfnt/charstring.ts`
 
 - `CharstringContext` (interface) — 3 in-file refs
+
+### `packages/ui/src/editor/interaction/cursor-helpers.ts`
+
+- `shouldMergeSortedSelections` (function) — 1 in-file ref
+- `mergeTwoTaggedEntries` (function) — 1 in-file ref
+- `TaggedCursorEntry` (interface) — 5 in-file refs
+
+### `packages/ui/src/editor/model/piece-tree-node.ts`
+
+- `createSentinel` (function) — 1 in-file ref
+- `isHighSurrogate` (function) — 3 in-file refs
+- `computeLineStarts` (function) — 2 in-file refs
+- `getLineFeedCnt` (function) — 1 in-file ref
+- `charCodeAtOffset` (function) — 2 in-file refs
+- `LineStartsResult` (interface) — 1 in-file ref
+- `NodePosition` (interface) — 1 in-file ref
+- `LineStartNodeResult` (interface) — 1 in-file ref
+- `SnapshotEntry` (interface) — 1 in-file ref
+- `BuiltPieceTreeChunks` (interface) — 1 in-file ref
+- `NodeColor` (type) — 2 in-file refs
+- `NODE_BLACK` (constant) — 29 in-file refs
+- `NODE_RED` (constant) — 18 in-file refs
+
+### `packages/ui/src/editor/model/text-model-types.ts`
+
+- `escapeRegExp` (function) — 1 in-file ref
+- `buildLineStartsLF` (function) — 1 in-file ref
+- `lfIndexToPosition` (function) — 2 in-file refs
+- `isWordBoundaryChar` (function) — 2 in-file refs
+- `matchesWordBoundaries` (function) — 1 in-file ref
+- `IndexedValidatedEdit` (interface) — 2 in-file refs
+
+### `packages/ui/src/editor/code-editor-dom-bridge.ts`
+
+- `CodeEditorDOMBridgeHost` (interface) — 2 in-file refs
+- `CodeEditorWidgetWiringHost` (interface) — 1 in-file ref
+
+### `packages/ui/src/editor/code-editor-session.ts`
+
+- `CodeEditorSessionHost` (interface) — 2 in-file refs
+
+### `packages/ui/src/editor/widgets/widget-managers.ts`
+
+- `FuzzyMatch` (interface) — 1 in-file ref
+
+### `packages/ui/src/editor/diff-editor-helpers.ts`
+
+- `createSpacerZoneNode` (function) — 2 in-file refs
+- `createInlineDeletedZoneNode` (function) — 1 in-file ref
+- `MIN_SPLIT_RATIO` (constant) — 1 in-file ref
+- `MAX_SPLIT_RATIO` (constant) — 1 in-file ref
+
+### `packages/ui/src/editor/view/viewport-layout.ts`
+
+- `isModelLineHiddenInIndex` (function) — 1 in-file ref
+- `getSafeZoneHeight` (function) — 2 in-file refs
+
+### `packages/ui/src/editor/code-editor-actions.ts`
+
+- `CodeEditorActionHost` (interface) — 1 in-file ref
+
+### `packages/ui/src/editor/language/language-registry-store.ts`
+
+- `selectorMatches` (function) — 1 in-file ref
+- `isDefinitionArray` (function) — 1 in-file ref
 
 ### `packages/physics-rapier/src/snapshot-meta.ts`
 

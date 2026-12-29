@@ -190,6 +190,11 @@ export const SUITE = Object.freeze(
       record: "fill-rings",
       what: "§51 Path.fillRings complexity by input size; convex fast path as a count (#1516)",
     },
+    {
+      file: "editor-performance.mjs",
+      record: "editor-performance",
+      what: "Monaco-parity code editor hot paths (100k PieceTree, typing/undo, viewport, Monarch, find/regex, Myers diff)",
+    },
   ].map((entry) => Object.freeze(entry)),
 );
 

@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — `@fourjs/ui/editor` Monaco editor parity
+
+- Exposed the code-editor and diff-editor subsystem through dedicated `@fourjs/ui/editor` and `fourJS/ui/editor` subpath entry points, keeping `@fourjs/ui`'s main API surface unchanged.
+- Added core code-editor text model primitives (`Position`, `Range`, `Selection`, `Uri`, `EventSignal`, `CancellationTokenSource`), Red-Black `PieceTreeBuffer` / `PieceTreeBuilder`, `UndoRedoStack` with typing coalescing, edit-tracked `DecorationStore`, and `TextModel` / `ModelRegistry` (`createModel`, `getModel`, `getModels`, `setModelLanguage`).
+- Added multiline `CursorController` (multi-cursor, column/box selection, grapheme-safe navigation, line/text editing commands), `KeybindingService` / `CommandRegistry` / `ActionRegistry` / `ContextKeyService` / `CommandPaletteModel`, and `ClipboardController` / `IMEController`.
+- Added editor options resolution (`resolveEditorOptions`, `mergeEditorOptions`, `diffComputedOptions`), virtualized `ViewportManager` with `WordWrapLayout` and sticky scroll, `MinimapModel` with overview ruler markers, headless `buildEditorViewSnapshot`, and duck-typed pooled `EditorDOMRenderer`.
+- Added `ThemeService` with built-in `vs`, `vs-dark`, `hc-black`, and `hc-light` themes (`defineTheme`, `setTheme`), `MonarchTokenizer` / `TokenizationController` with 10 built-in grammars (`plaintext`, `javascript`, `typescript`, `json`, `html`, `css`, `markdown`, `python`, `glsl`, `wgsl`) and `SemanticTokensController`, `FoldingController` (indent, `#region`, and provider ranges), and `BracketController` / `AutoClosingController` / `AutoIndentController`.
+- Added `FindController` (regex, capture groups, preserve-case replace, whole word, in-selection scope), `MarkerService` (`setModelMarkers`, `getModelMarkers`, `removeAllMarkers`, squiggle projection), and `LanguageRegistry` / `languages` facade with 22 language provider families and `SnippetController`.
+- Added interactive editor widget controllers (`ContentWidgetManager`, `OverlayWidgetManager`, `ViewZoneManager`, `SuggestController`, `HoverController`, `SignatureHelpController`, `CodeActionController`, `CodeLensController`, `InlayHintsController`, `PeekController`, `RenameController`, `CommandPaletteController`, `ContextMenuController`) together with default visible, interactive, zero-`innerHTML` browser DOM views (`EditorWidgetsHost`, `CodeEditorDOMBridge`, `renderMarkdownToElement`) and fourJS `UIWidget`/`WidgetSkin` popup surfaces (`EditorPopupSurfaceWidget`), `EditorAccessibilityController`, and Myers `computeLineDiff` / `computeUnchangedRegions`.
+- Added `CodeEditor` (extending `UIWidget`, implementing `IStandaloneCodeEditor`) and `createEditor(container, options)` unifying models, cursors, keybindings, clipboard/IME, virtualized viewport, minimap, syntax/semantic tokens, folding, brackets, find/replace, markers, language widgets, and accessibility.
+- Added `DiffEditor` (extending `UIWidget`, implementing `IStandaloneDiffEditor`) and `createDiffEditor(container, options)` with side-by-side and inline views, synchronized scrolling, alignment spacers, unchanged-region collapsing, hunk navigation/revert, and the Monaco-compatible `editor` namespace facade.
+- Preserve selections during IME input, clipboard operations and undo, release editor-owned models on replacement, and enforce read-only mode for language actions.
+
 ### 2026-12-29 — JavaScript and WebAssembly performance
 
 - Add six SIMD kernels for geometry, particles, rendering and soft-body simulation, with JavaScript fallbacks.

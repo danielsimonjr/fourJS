@@ -1,6 +1,6 @@
 # Benchmarks
 
-Use the 20 isolated workloads below to locate CPU, memory and data-transfer costs. Then check the effect in an integrated browser scene. [§86](../docs/SPECIFICATION.md#86-performance-targets) describes engineering targets on suitable hardware. [§92](../docs/SPECIFICATION.md#92-testing-strategy) lists the measurements. A shared runner can check correctness and identify promising investigations. It cannot certify a desktop frame rate.
+Use the 21 isolated workloads below to locate CPU, memory and data-transfer costs. Then check the effect in an integrated browser scene. [§86](../docs/SPECIFICATION.md#86-performance-targets) describes engineering targets on suitable hardware. [§92](../docs/SPECIFICATION.md#92-testing-strategy) lists the measurements. A shared runner can check correctness and identify promising investigations. It cannot certify a desktop frame rate.
 
 ## Run the suite
 
@@ -49,6 +49,7 @@ The [runner](run-all.mjs) starts each workload in a separate process using the i
 | [skinning-resolve.mjs](skinning-resolve.mjs)         | Controller, resolve and palette work on multiple rigs                                  | Use measured populations and p95. A one-rig extrapolation is only a search hint.                                      |
 | [pick-latency.mjs](pick-latency.mjs)                 | ID pass, dispatch and completed readback including delayed and queued fences           | The WebGL double validates returned IDs and frame identity. Browser measurements count displayed frame opportunities. |
 | [fill-rings.mjs](fill-rings.mjs)                     | Convex, concave and crossing paths by input size                                       | Verify regions and crossing checks. Use operation counts to investigate algorithmic scaling.                          |
+| [editor-performance.mjs](editor-performance.mjs)     | 100k piece-tree edits, 40-line viewport, Monarch tokenization, regex find, 5k diff     | Verify line counts, undo/redo round-trip, 1-line incremental convergence, exact match counts and 25 diff hunks.       |
 
 ### Native text shaping
 

@@ -154,4 +154,111 @@ The root now measures 800 × 450 logical pixels. Call `layoutDevicePixels` when 
 
 Unit tests are colocated in `tests/` per §92.
 
+## Code Editor and Diff Editor (Monaco-compatible API)
+
+Use `@fourjs/ui/editor` or `fourJS/ui/editor` in the workspace. The published entry points are `@danielsimonjr/fourjs-ui/editor` and `@danielsimonjr/fourjs/ui/editor`. Both provide the same editor classes and factories. Applications that import only the main UI entry point leave out the editor.
+
+Pass an HTML element to mount an editor in the browser, or `null` for a headless editor. Both editors extend `UIWidget`. The [compatibility matrix](../../docs/ui/MONACO_PARITY.md) lists the supported Monaco APIs. When you replace an editor-created model or dispose its editor, the editor releases the model. You own any models you supply explicitly and can share them across views.
+
+```ts
+import {
+  CompletionItemKind,
+  MarkerSeverity,
+  Position,
+  Range,
+  createDiffEditor,
+  createEditor,
+  createModel,
+  defineTheme,
+  editor,
+  languages,
+  setModelMarkers,
+} from "@fourjs/ui/editor";
+
+// Create a standalone code editor (pass a DOM container or null for headless/scene mode)
+const codeEditor = createEditor(null, {
+  value: "function greet(name: string) {\n  return `Hello, ${name}`;\n}\n",
+  language: "typescript",
+  theme: "vs-dark",
+  minimap: { enabled: true },
+  wordWrap: "on",
+  bracketPairColorization: { enabled: true },
+});
+
+const model = codeEditor.getModel()!;
+model.pushEditOperations(
+  codeEditor.getSelections(),
+  [{ range: new Range(2, 11, 2, 16), text: "Hi" }],
+  () => null,
+);
+
+const contentSub = codeEditor.onDidChangeModelContent((event) => {
+  console.log("version", event.versionId, "changes", event.changes.length);
+});
+
+// Register language providers using the Monaco-familiar languages API
+const completionSub = languages.registerCompletionItemProvider("typescript", {
+  provideCompletionItems() {
+    return {
+      suggestions: [
+        {
+          label: "console.log",
+          kind: CompletionItemKind.Snippet,
+          insertText: "console.log(${1:value});$0",
+          range: new Range(1, 1, 1, 1),
+        },
+      ],
+    };
+  },
+});
+
+// Define custom themes and attach diagnostics with squiggles
+defineTheme("fourjs-midnight", {
+  base: "vs-dark",
+  inherit: true,
+  rules: [{ token: "keyword", foreground: "C586C0" }],
+  colors: { "editor.background": "#10131A" },
+});
+editor.setTheme("fourjs-midnight");
+
+setModelMarkers(model, "typecheck", [
+  {
+    severity: MarkerSeverity.Warning,
+    message: "Unused parameter",
+    startLineNumber: 1,
+    startColumn: 16,
+    endLineNumber: 1,
+    endColumn: 20,
+  },
+]);
+
+// Side-by-side or inline DiffEditor
+const diff = createDiffEditor(null, { renderSideBySide: true });
+const original = createModel("const a = 1;\n", "typescript");
+const modified = createModel("const a = 2;\n", "typescript");
+diff.setModel({ original, modified });
+diff.goToDiff("next");
+
+contentSub.dispose();
+completionSub.dispose();
+diff.dispose();
+original.dispose();
+modified.dispose();
+codeEditor.dispose();
+```
+
+### Capabilities overview
+
+- **Text model & piece-tree buffer**: Red-Black `PieceTreeBuffer` / `PieceTreeBuilder` with $O(\log N)$ line/offset mapping and edits on 100k+ line files, `TextModel` (`getValue`, `setValue`, `getLineContent`, `getOffsetAt`, `getPositionAt`, `pushEditOperations`, `applyEdits`, `findMatches`, `detectIndentation`), `ModelRegistry` with URIs, and `UndoRedoStack` with typing coalescing and cursor restoration.
+- **Cursors, keybindings, clipboard & IME**: `CursorController` (multi-cursor, rectangular `columnSelect`, grapheme-safe movement, line/text editing commands), `KeyCode`/`KeyMod`/`KeybindingService` (chords and `when` context-key evaluator), `CommandRegistry`, `ActionRegistry`, `CommandPaletteModel`, `ClipboardController` (line-copy and multi-cursor paste), and `IMEController` (atomic composition commit/cancel).
+- **Viewport virtualization, rendering & minimap**: `ViewportManager` with $O(1)$ virtualization on 100k+ lines, `WordWrapLayout` (`off`/`on`/`wordWrapColumn`/`bounded`), sticky scroll, `MinimapModel` and overview ruler markers, headless `buildEditorViewSnapshot` (line numbers, gutter, glyph margin, rulers, whitespace, indentation guides), and pooled `EditorDOMRenderer`.
+- **Syntax, theming, folding & brackets**: `ThemeService` (`vs`, `vs-dark`, `hc-black`, `hc-light`), `MonarchTokenizer` + incremental `TokenizationController` with 10 built-in grammars (`plaintext`, `javascript`, `typescript`, `json`, `html`, `css`, `markdown`, `python`, `glsl`, `wgsl`), `SemanticTokensController`, `FoldingController` (indent, `#region`, and range providers), `BracketController` (matching & rainbow pair colorization), `AutoClosingController`, and `AutoIndentController` + formatting hooks.
+- **Find/replace, decorations, markers, language features & default interactive widgets**: `FindController` (regex, capture groups, preserve-case, whole word, in-selection), `DecorationStore` with `TrackedRangeStickiness`, `MarkerService` with squiggles, `LanguageRegistry` (`languages` facade covering 22 provider families + `SnippetController`), default visible and interactive browser DOM widgets (suggest list + docs pane, hover card with safe zero-`innerHTML` Markdown, signature help with overload switching, find/replace bar, command palette, inline peek panel, right-click/`Shift+F10` `ContextMenuController`, inline `F2` rename, `Ctrl+.` quick-fix menu, content/overlay widgets, view zones) plus `UIWidget`/`WidgetSkin`-ready `editor.widgetSurfaces`, live `CodeEditorDOMBridge`, `EditorAccessibilityController` (ARIA, paged screen-reader mode, live announcements, high-contrast sync), and Myers `computeLineDiff` / `DiffEditor` with interactive split sash and inline deleted zones.
+
+See [`docs/ui/MONACO_PARITY.md`](../../docs/ui/MONACO_PARITY.md) for the full feature parity matrix and [`benchmarks/editor-performance.mjs`](../../benchmarks/editor-performance.mjs) for 100k-line performance benchmarks.
+
+### Attribution
+
+The Red-Black piece-tree data structure in `packages/ui/src/editor/model/piece-tree.ts` is an original clean-room TypeScript implementation for fourJS inspired by the piece-tree text buffer design of Microsoft Visual Studio Code (MIT License).
+
 Workspace name `@fourjs/ui`; publishes as `@danielsimonjr/fourjs-ui`.

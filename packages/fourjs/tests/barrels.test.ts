@@ -25,6 +25,7 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
         "./text/sdf",
         "./text/native",
         "./text/opentype",
+        "./ui/editor",
         "./compat/aliases",
         ...Object.values(threeAliases(".")),
       ]),
