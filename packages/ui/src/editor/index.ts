@@ -481,3 +481,17 @@ export {
   type ILineChange,
   type UnchangedRegion,
 } from "./diff-algorithm.js";
+
+export {
+  CodeEditor,
+  createEditor,
+  type CodeEditorServices,
+  type EditorDimension,
+  type EditorGetValueOptions,
+  type EditorMouseEventOptions,
+  type ICodeEditorViewState,
+  type IConfigurationChangedEvent,
+  type IEditorMouseEvent,
+  type IModelChangedEvent,
+  type IStandaloneCodeEditor,
+} from "./code-editor.js";
