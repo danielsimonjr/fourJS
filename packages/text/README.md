@@ -100,11 +100,19 @@ headers, oversized table counts and tables lying outside the file, and anything
 the font reader refuses inside a table surfaces as the same code. Application-side
 options (`pixelsPerEm`, `distanceRange`, `padding`, character count, atlas side
 and area) are validated and refused with `RangeError` before any allocation.
-Outlines that would flatten into more than 2^23 segments, or need more than 2^34
-distance measurements, are refused with `RangeError` too. A small hostile font
-can ask for that many measurements, which take minutes, so an application that
-builds atlases from fonts it does not trust should pass a lower
-`maximumFieldWork` (2^28 is a few seconds).
+The builder refuses more than 2^23 flattened segments. Before allocating the
+field it also checks the total segment count for the requested glyphs times
+the texels in one cell. The inclusive `maximumFieldWork` default is 2^34.
+Skipping distant segments during rasterization leaves this charge unchanged.
+
+For uploaded fonts, generate off the UI thread and set `maximumFieldWork`
+to 2^28 or less after measuring on the target device. This is a per-atlas
+work budget. Even a small font can require seconds of work. On a budget
+`RangeError`, reduce the character set or density and bound retries and pages.
+The [atlas measurements](../../benchmarks/text-atlas.md) explain the compatibility
+cost of lowering the default. For example, 512 mapped Noto Sans Arabic characters
+at the default density cost 450,275,532 pairs, above 2^28.
+
 TTC, WOFF and WOFF2 need application-side conversion, as in the shaping entry
 point. `openTypeGlyphOutline(bytes, char)` reads one character's raw outline
 commands back for oracles and diagnostics.

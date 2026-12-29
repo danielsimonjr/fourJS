@@ -3074,86 +3074,62 @@ function expandRingsAtRepeatedVertices(
   return out;
 }
 
-/** Split at the first repeated vertex pair in input order. */
-function splitInputRingAtRepeatedVertices(
+/**
+ * Return the first pair in (i,j) order, even if a later vertex repeats sooner.
+ * A pair starting after 32,769 distinct vertices would already exceed the work
+ * limit. Still check the entire tail for repeats of an indexed vertex.
+ */
+function firstRepeatedPair(
   ring: readonly Point2D[],
-): Point2D[][] {
-  // The first 32,769 distinct vertices alone exceed the pair budget.
-  // Check the tail against this bounded index too. A repeat involving
-  // the prefix must still use the original lexicographic split order.
-  if (ring.length >= 256) {
-    const limit = Math.min(
-      ring.length,
-      Math.floor((1 + Math.sqrt(1 + 8 * MAXIMUM_FILL_WORK)) / 2) + 1,
-    );
-    const keys = new Set<string>();
-    let repeated = false;
+): [number, number] | undefined {
+  if (ring.length < 256) {
     for (let i = 0; i < ring.length; i += 1) {
-      const p = ring[i];
-      const key = `${String(p.x)},${String(p.y)}`;
-      if (keys.has(key)) {
-        repeated = true;
-        break;
-      }
-      if (i < limit) keys.add(key);
-    }
-    if (!repeated) {
-      countIndexedRing(limit);
-      return [ring as Point2D[]];
-    }
-  }
-  let splitAt = -1;
-  outer: for (let i = 0; i < ring.length; i += 1) {
-    for (let j = i + 1; j < ring.length; j += 1) {
-      countFillVertexPair();
-      if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) {
-        splitAt = j;
-        break outer;
+      for (let j = i + 1; j < ring.length; j += 1) {
+        if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) return [i, j];
       }
     }
+    return undefined;
   }
-  if (splitAt < 0) {
-    return ring.length >= 3 ? [ring as Point2D[]] : [];
+  const index = new Map<string, number>();
+  let first = Math.floor((1 + Math.sqrt(1 + 8 * MAXIMUM_FILL_WORK)) / 2) + 1;
+  let split = -1;
+  for (let j = 0; j < ring.length && first > 0; j += 1) {
+    const p = ring[j];
+    const key = `${String(p.x)},${String(p.y)}`;
+    const i = index.get(key);
+    if (i === undefined) {
+      if (j < first) index.set(key, j);
+    } else if (i < first) {
+      first = i;
+      split = j;
+    }
   }
+  return split < 0 ? undefined : [first, split];
+}
+
+/** Split the rest before the loop, preserving the original depth-first walk. */
+function splitInputRingAtRepeatedVertices(ring: Point2D[]): Point2D[][] {
   const simple: Point2D[][] = [];
-  const pending: Point2D[][] = [ring.slice()];
-  for (
-    let guard = ring.length + 4;
-    guard >= 0 && pending.length > 0;
-    guard -= 1
-  ) {
-    const current = pending.pop();
-    if (current === undefined) {
-      break;
-    }
-    let innerFirst = -1;
-    let innerSplit = -1;
-    inner: for (let i = 0; i < current.length; i += 1) {
-      for (let j = i + 1; j < current.length; j += 1) {
-        countFillVertexPair();
-        if (current[i].x === current[j].x && current[i].y === current[j].y) {
-          innerFirst = i;
-          innerSplit = j;
-          break inner;
-        }
-      }
-    }
-    if (innerSplit < 0) {
-      if (current.length >= 3) {
-        simple.push(current);
-      }
+  const pending = [ring];
+  while (pending.length > 0) {
+    const current = pending.pop() as Point2D[];
+    const n = current.length;
+    const pair = firstRepeatedPair(current);
+    if (pair === undefined) {
+      if (current === ring && n >= 256) countIndexedRing(n);
+      else countFillVertexPair((n * (n - 1)) / 2);
+      if (n >= 3) simple.push(current);
       continue;
     }
-    const loop = current.slice(innerFirst, innerSplit);
-    const rest = current
-      .slice(0, innerFirst + 1)
-      .concat(current.slice(innerSplit + 1));
-    if (loop.length >= 3) {
-      pending.push(loop);
-    }
-    if (rest.length >= 3) {
-      pending.push(rest);
-    }
+    // Rows 0 through i-1 are complete, then row i reaches j. The original
+    // preflight and first split both charged this prefix of the input.
+    const [i, j] = pair;
+    const probes = (i * (2 * n - i - 1)) / 2 + (j - i);
+    countFillVertexPair(current === ring ? 2 * probes : probes);
+    const loop = current.slice(i, j);
+    const rest = current.slice(0, i + 1).concat(current.slice(j + 1));
+    if (loop.length >= 3) pending.push(loop);
+    if (rest.length >= 3) pending.push(rest);
   }
   return simple;
 }
@@ -4790,8 +4766,28 @@ function emitSpanBoundary(
         }
         return;
       }
-      const cuts = indexRanges(other);
+      let cuts: ReturnType<typeof indexRanges> | undefined;
+      let cursor = 0;
+      let previous = -Infinity;
       for (const [start, end] of mine) {
+        // Adjacent bands often cover the same spans. While starts advance,
+        // earlier cuts ending before this span remain irrelevant. If the
+        // first possible cut consumes it, the ordered subtraction is done.
+        // Keep the indexed walk for gaps, partial cuts and backtracking.
+        if (start >= previous) {
+          previous = start;
+          while (cursor < other.length && other[cursor][1] <= start + snap)
+            cursor += 1;
+          const cut = other[cursor];
+          if (
+            cut &&
+            cut[0] < end - snap &&
+            cut[0] <= start + snap &&
+            cut[1] >= end - snap
+          )
+            continue;
+        }
+        cuts ??= indexRanges(other);
         // The pieces stay in ascending order and apart, so one cut changes a
         // run of neighbours that a binary search finds.
         const pieces: [number, number][] = [[start, end]];

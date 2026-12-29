@@ -1,6 +1,7 @@
 /** Font bytes are untrusted input (§96): damage must be refused quickly. */
 import { describe, expect, it } from "vitest";
 import { isFourError } from "@fourjs/core";
+import { readSfntFont } from "../src/sfnt/font.js";
 import {
   createOpenTypeMsdfAtlas,
   openTypeGlyphOutline,
@@ -193,6 +194,25 @@ describe("small files that ask for much work", () => {
       expect(build(work).glyphs.has("C")).toBe(true);
     },
   );
+
+  it("keeps a default-density Arabic atlas above the upload budget", () => {
+    // The 512-character row of benchmarks/text-atlas.md. The work charge
+    // is independent of the distance tests skipped by the rasterizer.
+    const bytes = fixtureFont("NotoSansArabic-Regular.ttf");
+    const codes = [...readSfntFont(bytes).characters.keys()]
+      .filter((c) => c >= 32 && (c < 127 || c >= 160))
+      .sort((a, b) => a - b);
+    const characters = String.fromCodePoint(...codes.slice(0, 512));
+    expect(() =>
+      createOpenTypeMsdfAtlas(bytes, {
+        characters,
+        maximumFieldWork: 2 ** 28,
+      }),
+    ).toThrow("315319 segments × 1428 texels per cell");
+    expect(createOpenTypeMsdfAtlas(bytes, { characters }).glyphs.size).toBe(
+      512,
+    );
+  }, 30_000);
 
   it("refuses an atlas past a step limit the application lowered", () => {
     const bytes = trueTypeFont({ glyphs: [[], dense] });

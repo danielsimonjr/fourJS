@@ -55,14 +55,12 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
     readonly fontId: string;
   }[];
   /**
-   * The most pairs of a texel and an outline piece the atlas may measure;
-   * defaults to {@link DEFAULT_MAXIMUM_ATLAS_FIELD_WORK}, 2^34. Every texel of
-   * a cell visits every straight piece of the outlines, so this bounds the
-   * time: about ten nanoseconds a pair, which is minutes at the default. A
-   * small font can ask for that much, so an application that builds atlases
-   * from fonts it does not trust should pass a lower limit. 2^28 is a few
-   * seconds, and holds a few hundred glyphs of an ordinary text font at the
-   * default density.
+   * Inclusive work budget for requested glyphs, measured as the flattened
+   * segment count times the texels in one cell. The charge precedes field
+   * allocation and includes pairs the rasterizer can skip. Elapsed time varies
+   * by font and device. The default is {@link DEFAULT_MAXIMUM_ATLAS_FIELD_WORK}.
+   * For uploaded fonts, start with 2^28 or less and handle a `RangeError` by
+   * reducing the density or character set. Limit the number of retries too.
    */
   readonly maximumFieldWork?: number;
 }
@@ -141,9 +139,8 @@ const MAXIMUM_ATLAS_TEXELS = 1 << 22;
 const MAXIMUM_ATLAS_SEGMENTS = 1 << 23;
 
 /**
- * The most pairs of a texel and an outline piece one atlas may measure unless
- * `maximumFieldWork` says otherwise. Every texel of a cell visits every piece
- * of the outlines, so this bounds the time.
+ * Default logical budget for {@link createOpenTypeMsdfAtlas}. A lower
+ * `maximumFieldWork` can refuse valid atlases even at the default density.
  */
 export const DEFAULT_MAXIMUM_ATLAS_FIELD_WORK = 2 ** 34;
 

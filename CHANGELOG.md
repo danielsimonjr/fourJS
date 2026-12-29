@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — Path geometry and font atlas budgets
+
+- Index repeated vertices in split order, skip covered spans during dense fills and cache the turns that can block an ear during triangulation. The existing work limits and output order remain unchanged.
+- Document how to set a font atlas budget for uploaded fonts. Keep the default compatible with larger scripts, including the 512-character Arabic example.
+
 ### 2026-12-29 — `@fourjs/ui/editor` Monaco editor parity
 
 - Exposed the code-editor and diff-editor subsystem through dedicated `@fourjs/ui/editor` and `fourJS/ui/editor` subpath entry points, keeping `@fourjs/ui`'s main API surface unchanged.

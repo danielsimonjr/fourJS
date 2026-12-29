@@ -113,3 +113,33 @@ it("charges the live span across a bridge in an indexed ring", () => {
   expect([...indices.slice(-6)]).toEqual([3, 14, 11, 3, 11, 10]);
   expect(triangulationWork).toBe(69182);
 });
+
+it.each([
+  [255, 64_263],
+  [256, 64_771],
+  [257, 65_281],
+])(
+  "refreshes a reflex corner and charges the first blocker at %i vertices",
+  (length, work) => {
+    const last = length - 1;
+    // At 256 vertices the index switches on and position 128 starts a block.
+    // A shallow notch becomes convex as soon as 127 is clipped. A deeper one
+    // lies exactly on the diagonal from 127 to the last point.
+    for (const depth of [4, last - 128]) {
+      const ring = Array.from({ length }, (_, x) => ({
+        x,
+        y: x * x + (x === 128 ? depth : 0),
+      }));
+      const expected: number[] = [];
+      const fanEnd = depth === 4 ? last - 1 : 126;
+      for (let i = 0; i < fanEnd; i += 1) expected.push(last, i, i + 1);
+      if (depth !== 4) {
+        expected.push(126, 127, 128);
+        for (let i = 129; i < last; i += 1) expected.push(128, i, i + 1);
+        expected.push(128, last, 126);
+      }
+      expect([...triangulatePolygon(ring)]).toEqual(expected);
+      expect(triangulationWork).toBe(depth === 4 ? work : work + 1);
+    }
+  },
+);

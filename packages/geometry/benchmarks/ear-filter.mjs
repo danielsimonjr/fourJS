@@ -22,7 +22,12 @@ for (let x = 1024; x > 0; x -= 2) {
     { x: x - 2, y: 1 },
   );
 }
-for (const ring of [star, comb]) {
+// One inward notch interrupts a long run of convex vertices.
+const notch = Array.from({ length: 2049 }, (_, x) => ({
+  x,
+  y: x * x + (x === 1024 ? 1024 : 0),
+}));
+for (const ring of [star, comb, notch]) {
   const samples = [];
   for (let i = 0; i < 14; i++) {
     const start = performance.now();
