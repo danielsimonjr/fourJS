@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-28 — `@fourjs/ui` Monaco editor parity
 
 - Added core code-editor text model primitives (`Position`, `Range`, `Selection`, `Uri`, `EventSignal`, `CancellationTokenSource`), Red-Black `PieceTreeBuffer` / `PieceTreeBuilder`, `UndoRedoStack` with typing coalescing, edit-tracked `DecorationStore`, and `TextModel` / `ModelRegistry` (`createModel`, `getModel`, `getModels`, `setModelLanguage`).
+- Added multiline `CursorController` (multi-cursor, column/box selection, grapheme-safe navigation, line/text editing commands), `KeybindingService` / `CommandRegistry` / `ActionRegistry` / `ContextKeyService` / `CommandPaletteModel`, and `ClipboardController` / `IMEController`.
 
 ### 2026-12-28 — Workbench performance
 

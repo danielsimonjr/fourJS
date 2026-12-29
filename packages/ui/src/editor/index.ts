@@ -83,3 +83,51 @@ export {
   type ITextModel,
   type ITextModelOptions,
 } from "./text-model.js";
+
+export {
+  CursorChangeReason,
+  CursorController,
+  DEFAULT_WORD_SEPARATORS,
+  type CursorControllerOptions,
+  type ICursorPositionChangedEvent,
+  type ICursorSelectionChangedEvent,
+} from "./cursor.js";
+
+export {
+  ActionRegistry,
+  CommandPaletteModel,
+  CommandRegistry,
+  ContextKeyService,
+  KeyCode,
+  KeyMod,
+  KeybindingService,
+  decodeKeybinding,
+  encodeKeybinding,
+  formatKeybinding,
+  keyCodeFromKey,
+  type CommandHandler,
+  type CommandPaletteItem,
+  type ContextKeyValue,
+  type DecodedKeybinding,
+  type IActionDescriptor,
+  type ICommandExecutedEvent,
+  type IContextKey,
+  type IEditorAction,
+  type IKeybindingRule,
+  type KeyEventLike,
+  type KeybindingModifierFlags,
+  type KeybindingResolution,
+} from "./keybindings.js";
+
+export {
+  ClipboardController,
+  IMEController,
+  MemoryClipboardAdapter,
+  type ClipboardAdapter,
+  type ClipboardPasteEdits,
+  type ClipboardPayloadMetadata,
+  type ClipboardResult,
+  type IMECompositionCommitResult,
+  type IMECompositionEvent,
+  type IMECompositionState,
+} from "./clipboard-ime.js";
