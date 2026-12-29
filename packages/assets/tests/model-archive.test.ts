@@ -14,12 +14,25 @@ describe("local model archives", () => {
     const bytes = writeModelArchive(files);
     expect(bytes).toEqual(writeModelArchive(files));
     const archive = readModelArchive(bytes);
+    const header = new DataView(bytes.buffer);
+    let offset = 0;
+    for (const file of files) {
+      const payload =
+        offset +
+        30 +
+        header.getUint16(offset + 26, true) +
+        header.getUint16(offset + 28, true);
+      expect(payload % 64).toBe(0);
+      offset = payload + file.data.length;
+    }
     bytes.fill(0);
     expect(archive.names).toEqual(files.map((f) => f.name));
     for (const file of files) {
       const output = await archive.read(file.name);
-      expect(output.byteOffset % 64).toBe(0);
+      expect(output.buffer.byteLength).toBe(output.byteLength);
       expect(output).toEqual(file.data);
+      output.fill(0);
+      expect(await archive.read(file.name)).toEqual(file.data);
     }
     expect(readModelArchive(writeModelArchive([])).names).toEqual([]);
   });

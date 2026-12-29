@@ -45,11 +45,19 @@ export function readModelArchive(
       "ZIP",
       "Model ZIP exceeds the input limit or lacks a text decoder.",
     );
-  return packageReader(
+  const archive = packageReader(
     new Uint8Array(bytes),
     decode,
     new ModelBudget(maximumDecodedBytes, "ZIP"),
   );
+  return {
+    names: archive.names,
+    /** Stored records are views into the private archive. Return owned bytes for every read. */
+    async read(name) {
+      const data = await archive.read(name);
+      return data.byteLength === data.buffer.byteLength ? data : data.slice();
+    },
+  };
 }
 
 /**
