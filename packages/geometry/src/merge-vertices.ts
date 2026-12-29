@@ -146,6 +146,9 @@ export function weldGeometryStreams(
   }
 
   const vertexCount = source.vertexCount;
+  // The table reserves two slots per vertex and uses signed 32-bit masks.
+  if (vertexCount > 2 ** 30)
+    throw new RangeError("Vertex table exceeds the signed slot range.");
   const drawCount = source.drawCount;
   const srcIndices = source.indices;
   const remap = new Int32Array(vertexCount).fill(-1);
@@ -155,7 +158,7 @@ export function weldGeometryStreams(
 
   let tableSize = 16;
   const targetSize = vertexCount * 2;
-  while (tableSize < targetSize) tableSize <<= 1;
+  while (tableSize < targetSize) tableSize *= 2;
   const mask = tableSize - 1;
   const table = new Int32Array(tableSize).fill(-1);
   const uniqueHashes = new Int32Array(vertexCount);
@@ -283,7 +286,6 @@ export function weldGeometryStreams(
               )
                 bits = 0x7fc00000;
               curQ[qIdx++] = bits | 0;
-              if ((bits | 0) === INT32_SENTINEL) hasSentinel = true;
               h = Math.imul(h ^ bits, 0x9e3779b1);
             }
           } else {
@@ -374,16 +376,16 @@ export function weldGeometryStreams(
                   if (curQ[k] !== INT32_SENTINEL) continue;
                   const va = data[aBase + c];
                   const vb = data[bBase + c];
-                  const eq = stream.quantize
-                    ? quantizedEqual(
-                        va,
-                        vb,
-                        tolerance,
-                        multiplier,
-                        truncateBuckets,
-                      )
-                    : exactEqual(va, vb);
-                  if (!eq) {
+                  // Exact floats normalize -0, so only a quantized stream can have this sentinel.
+                  if (
+                    !quantizedEqual(
+                      va,
+                      vb,
+                      tolerance,
+                      multiplier,
+                      truncateBuckets,
+                    )
+                  ) {
                     match = false;
                     break;
                   }

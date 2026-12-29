@@ -5,11 +5,12 @@
  * justification is recorded here and referenced from that file by path.
  *
  * SIMD kernels and JavaScript optimizations (#1866), gzip kB on Node 22.22,
- * Bun 1.4.2 and Vite 8.4.6 against 105e16e. First 3D 61.44 → 69.62,
- * particles 61.27 → 72.62, UI 69.69 → 80.11, Canvas 21.00 → 27.65 and
- * soft-body 59.52 → 71.20. These apps retain specialized JavaScript paths
+ * Bun 1.4.2 and Vite 8.4.6 against 105e16e. First 3D 61.44 → 69.60,
+ * particles 61.27 → 72.62, UI 69.69 → 80.21, Canvas 21.00 → 27.66 and
+ * soft-body 59.52 → 71.24. These apps retain specialized JavaScript paths
  * and the embedded SIMD modules reachable from their geometry, particle
- * and solver APIs. The minimal 2D app is still below its 150 kB limit.
+ * and solver APIs. The minimal 2D app grew from 82.52 to 96.46 kB,
+ * within the unchanged 150 kB limit.
  *
  * Workbench optimizations (#1864), gzip kB against 9b87fe6 with Bun 1.4.2
  * and Vite 8.4.5. First 3D 61.12 → 61.81, particles 60.99 → 61.70,

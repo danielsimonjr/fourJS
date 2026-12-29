@@ -1,10 +1,7 @@
 // @fourjs/wasm-kernels/physics-soft — WebAssembly SIMD micro-module for @fourjs/physics-soft.
 // Compiled with: asc --optimizeLevel 3 --shrinkLevel 0 --converge --noAssert --runtime stub --enable simd
 
-/** Returns the 16-byte aligned start of the host-managed scratch region. */
-export function getScratchBase(): usize {
-  return (__heap_base + 15) & ~(<usize>15);
-}
+export { getScratchBase } from "./scratch";
 
 // ============================================================================
 // 1. Exact F64 PBD Distance-Constraint Projection & Full Step

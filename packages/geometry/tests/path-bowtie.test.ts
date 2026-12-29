@@ -1110,6 +1110,46 @@ function regularRing(
   return points;
 }
 
+describe("large contour sweeps", () => {
+  it("preserves crossing, shared-edge and point contact areas under both fill rules", () => {
+    // A disjoint contour moves each pair past the 256-vertex sweep threshold.
+    const ring = regularRing(256);
+    const area = filledArea(contour("nonzero", ring));
+    const square: [number, number][] = [
+      [20, 0],
+      [24, 0],
+      [24, 4],
+      [20, 4],
+    ];
+    for (const rule of ["nonzero", "even-odd"] as const) {
+      const path = () => addContour(contour(rule, ring), square);
+      const crossing = addContour(path(), [
+        [22, 2],
+        [26, 2],
+        [26, 6],
+        [22, 6],
+      ]);
+      expect(filledArea(crossing) - area).toBeCloseTo(
+        rule === "nonzero" ? 28 : 24,
+        7,
+      );
+      const edge = addContour(path(), [
+        [21, 4],
+        [23, 4],
+        [23, 6],
+        [21, 6],
+      ]);
+      expect(filledArea(edge) - area).toBeCloseTo(20, 7);
+      const tip = addContour(path(), [
+        [22, 4],
+        [23, 6],
+        [21, 6],
+      ]);
+      expect(filledArea(tip) - area).toBeCloseTo(18, 7);
+    }
+  });
+});
+
 describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516)", () => {
   // These guards used to be wall-clock budgets ("convex 2000-gon within
   // 100 ms"). A shared CI runner is not a repeatable instrument — the same code

@@ -10,6 +10,8 @@ import {
   type GpuDevice,
 } from "../src/index.js";
 
+import { alignedSize } from "../src/wgpu-staging.js";
+
 function setup() {
   const gpu = createRecordingGpu();
   return { gpu, device: gpu.device as GpuDevice };
@@ -113,6 +115,64 @@ describe("WgpuStagingRing", () => {
 });
 
 describe("WgpuGeometryCache dynamic updates (§65)", () => {
+  it("aligns buffers crossing the signed 32-bit boundary", () => {
+    expect(alignedSize(2 ** 31 - 2)).toBe(2 ** 31);
+    expect(alignedSize(2 ** 31 + 2)).toBe(2 ** 31 + 4);
+  });
+
+  it("upgrades a cached draw and refreshes all streams including sparse morph normals", () => {
+    const { device, gpu } = setup();
+    const cache = new WgpuGeometryCache(device);
+    const g = Object.assign(geo(9), {
+      normals: new Float32Array(9),
+      colors: new Float32Array(12),
+      uvs: new Float32Array(6),
+      uvs1: new Float32Array(6),
+      tangents: new Float32Array(12),
+      joints: new Float32Array(12),
+      weights: new Float32Array(12),
+      positions1: new Float32Array(9),
+      normals1: new Float32Array(9),
+      extraMorphTargets: [
+        { positions: new Float32Array(9), normals: new Float32Array(9) },
+        { positions: new Float32Array(9) },
+      ],
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    const record = cache.acquire(g)!;
+    expect(record.normalBuffer).toBeNull();
+    expect(cache.acquire(g, true, true, true)).toBe(record);
+    expect(record.extraMorphBuffers).toHaveLength(4);
+    expect(record.extraMorphBuffers[3]).toBeNull();
+    gpu.reset();
+    bump(g, 1);
+    expect(cache.acquire(g, true, true, true)).toBe(record);
+    expect(gpu.countOf("device.createBuffer")).toBe(0);
+    expect(gpu.countOf("queue.writeBuffer")).toBe(14);
+    g.extraMorphTargets.pop();
+    bump(g, 2);
+    const next = cache.acquire(g, true, true, true)!;
+    expect(next).not.toBe(record);
+    expect(next.extraMorphBuffers).toHaveLength(2);
+    expect(gpu.countOf("buffer.destroy")).toBe(14);
+  });
+
+  it("transfers ownership when a replacement object refreshes the same geometry ID", () => {
+    const { device, gpu } = setup();
+    const cache = new WgpuGeometryCache(device);
+    const original = geo(9);
+    const alias = Object.assign(geo(9), { id: original.id });
+    const first = cache.acquire(original)!;
+    expect(cache.acquire(alias)).toBe(first);
+    bump(alias, 1);
+    expect(cache.acquire(alias)).toBe(first);
+    Object.assign(alias, { positions: new Float32Array(18), drawCount: 6 });
+    bump(alias, 2);
+    expect(cache.acquire(alias)).not.toBe(first);
+    expect(cache.acquire(original)).not.toBe(first);
+    expect(gpu.countOf("buffer.destroy")).toBe(2);
+  });
+
   it("reuses buffers across version bumps: no create or destroy", () => {
     const { device, gpu } = setup();
     const cache = new WgpuGeometryCache(device);

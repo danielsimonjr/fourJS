@@ -87,7 +87,7 @@ export function reduceMeshIndices(
   {
     let tableSize = 16;
     const desired = count * 2;
-    while (tableSize < desired) tableSize <<= 1;
+    while (tableSize < desired) tableSize *= 2;
     const mask = tableSize - 1;
     const table = new Int32Array(tableSize).fill(-1);
     const u32 = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
@@ -232,7 +232,7 @@ export function reduceMeshIndices(
 
   let edgeTableSize = 16;
   const desiredEdges = Math.max(16, maxFaces * 4);
-  while (edgeTableSize < desiredEdges) edgeTableSize <<= 1;
+  while (edgeTableSize < desiredEdges) edgeTableSize *= 2;
   const edgeMask = edgeTableSize - 1;
   const edgeSlotIdx = new Int32Array(edgeTableSize);
   const maxEdgeCount = maxFaces * 3;
@@ -263,6 +263,30 @@ export function reduceMeshIndices(
     candCost[i] - candCost[j] ||
     candKeep[i] - candKeep[j] ||
     candDrop[i] - candDrop[j];
+
+  /** Reject degenerate faces and rotations over 60° from either reference normal. */
+  function preservesFace(
+    fi: number,
+    na: number,
+    nb: number,
+    nc: number,
+  ): boolean {
+    const abx = px[nb] - px[na];
+    const aby = py[nb] - py[na];
+    const abz = pz[nb] - pz[na];
+    const acx = px[nc] - px[na];
+    const acy = py[nc] - py[na];
+    const acz = pz[nc] - pz[na];
+    const nnx = aby * acz - abz * acy;
+    const nny = abz * acx - abx * acz;
+    const nnz = abx * acy - aby * acx;
+    const dotCur = nnx * fNx[fi] + nny * fNy[fi] + nnz * fNz[fi];
+    const dotOrig = nnx * fONx[fi] + nny * fONy[fi] + nnz * fONz[fi];
+    return (
+      Math.min(dotCur, dotOrig) >
+      0.5 * Math.sqrt(nnx * nnx + nny * nny + nnz * nnz)
+    );
+  }
 
   while (faceCount > target) {
     // 1. Build CSR incident faces per vertex and flat open-addressing edge table.
@@ -503,20 +527,7 @@ export function reduceMeshIndices(
         const na = va === drop ? keep : va;
         const nb = vb === drop ? keep : vb;
         const nc = vc === drop ? keep : vc;
-        const abx = px[nb] - px[na];
-        const aby = py[nb] - py[na];
-        const abz = pz[nb] - pz[na];
-        const acx = px[nc] - px[na];
-        const acy = py[nc] - py[na];
-        const acz = pz[nc] - pz[na];
-        const nnx = aby * acz - abz * acy;
-        const nny = abz * acx - abx * acz;
-        const nnz = abx * acy - aby * acx;
-        const dotCur = nnx * fNx[fi] + nny * fNy[fi] + nnz * fNz[fi];
-        const dotOrig = nnx * fONx[fi] + nny * fONy[fi] + nnz * fONz[fi];
-        const minDot = dotCur < dotOrig ? dotCur : dotOrig;
-        const nLen = Math.sqrt(nnx * nnx + nny * nny + nnz * nnz);
-        if (minDot <= 0.5 * nLen) {
+        if (!preservesFace(fi, na, nb, nc)) {
           valid = false;
           break;
         }
@@ -546,14 +557,6 @@ export function reduceMeshIndices(
       }
 
       if (!valid || faceCount - removedCount - disCount < target) continue;
-
-      if (radii) {
-        const dx = px[drop] - px[keep];
-        const dy = py[drop] - py[keep];
-        const dz = pz[drop] - pz[keep];
-        const cand = radii[drop] + Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (cand > radii[keep]) radii[keep] = cand;
-      }
 
       if (local) {
         const ring = new Set<number>();
@@ -589,43 +592,15 @@ export function reduceMeshIndices(
             }
           }
           if (isDis) continue;
-          const na = fA[fi] === drop ? keep : fA[fi];
-          const nb = fB[fi] === drop ? keep : fB[fi];
-          const nc = fC[fi] === drop ? keep : fC[fi];
-          const abx = px[nb] - px[na];
-          const aby = py[nb] - py[na];
-          const abz = pz[nb] - pz[na];
-          const acx = px[nc] - px[na];
-          const acy = py[nc] - py[na];
-          const acz = pz[nc] - pz[na];
-          const nnx = aby * acz - abz * acy;
-          const nny = abz * acx - abx * acz;
-          const nnz = abx * acy - aby * acx;
-          const dotCur = nnx * fNx[fi] + nny * fNy[fi] + nnz * fNz[fi];
-          const dotOrig = nnx * fONx[fi] + nny * fONy[fi] + nnz * fONz[fi];
-          const minDot = dotCur < dotOrig ? dotCur : dotOrig;
-          if (minDot <= 0.5 * Math.sqrt(nnx * nnx + nny * nny + nnz * nnz))
-            safe = false;
+          // The only faces containing both endpoints were discarded.
+          safe = preservesFace(fi, fA[fi], fB[fi], fC[fi]);
         }
         for (let ri = 0; ri < repCount && safe; ri++) {
           const fi = replacements[ri];
           const na = fA[fi] === drop ? keep : fA[fi];
           const nb = fB[fi] === drop ? keep : fB[fi];
           const nc = fC[fi] === drop ? keep : fC[fi];
-          const abx = px[nb] - px[na];
-          const aby = py[nb] - py[na];
-          const abz = pz[nb] - pz[na];
-          const acx = px[nc] - px[na];
-          const acy = py[nc] - py[na];
-          const acz = pz[nc] - pz[na];
-          const nnx = aby * acz - abz * acy;
-          const nny = abz * acx - abx * acz;
-          const nnz = abx * acy - aby * acx;
-          const dotCur = nnx * fNx[fi] + nny * fNy[fi] + nnz * fNz[fi];
-          const dotOrig = nnx * fONx[fi] + nny * fONy[fi] + nnz * fONz[fi];
-          const minDot = dotCur < dotOrig ? dotCur : dotOrig;
-          if (minDot <= 0.5 * Math.sqrt(nnx * nnx + nny * nny + nnz * nnz))
-            safe = false;
+          safe = preservesFace(fi, na, nb, nc);
         }
         if (!safe) {
           px[keep] = origX;
@@ -634,6 +609,21 @@ export function reduceMeshIndices(
           continue;
         }
         local.commit(keep, drop, position);
+        // The retained cluster moves with its center. A rejected relocation
+        // must leave both clusters' error bounds untouched.
+        if (radii)
+          radii[keep] += Math.hypot(
+            px[keep] - origX,
+            py[keep] - origY,
+            pz[keep] - origZ,
+          );
+      }
+      if (radii) {
+        const dx = px[drop] - px[keep];
+        const dy = py[drop] - py[keep];
+        const dz = pz[drop] - pz[keep];
+        const cand = radii[drop] + Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (cand > radii[keep]) radii[keep] = cand;
       }
 
       for (let di = 0; di < disCount; di++) {

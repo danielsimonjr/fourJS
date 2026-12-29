@@ -64,7 +64,7 @@ export function creasedNormalsGeometry(
   // Group corners by position into flat singly-linked lists preserving ascending order.
   let tableSize = 16;
   const target = vertexCount * 2;
-  while (tableSize < target) tableSize <<= 1;
+  while (tableSize < target) tableSize *= 2;
   const mask = tableSize - 1;
   const table = new Int32Array(tableSize).fill(-1);
   const groupVert = new Int32Array(vertexCount);

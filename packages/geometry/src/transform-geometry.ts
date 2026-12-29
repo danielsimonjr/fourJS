@@ -5,6 +5,27 @@ import {
 } from "@fourjs/wasm-kernels/geometry-transform";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
+function directionLength(x: number, y: number, z: number): number {
+  const squared = x * x + y * y + z * z;
+  return squared > 1e-300 && squared < 1e300
+    ? Math.sqrt(squared)
+    : Math.hypot(x, y, z);
+}
+
+// The SIMD kernel stores its matrices in Float32. Preserve tiny coefficients
+// and very large scales until after the final divide in the JS implementation.
+function fitsKernelMatrix(elements: Float64Array): boolean {
+  for (const value of elements) {
+    const magnitude = Math.abs(value);
+    if (
+      magnitude > 3.4028234663852886e38 ||
+      (magnitude !== 0 && magnitude < 2 ** -126)
+    )
+      return false;
+  }
+  return true;
+}
+
 /** Returns an independent mesh with an affine transform baked into base and absolute morph positions and normals. */
 export function transformGeometry(
   source: BufferGeometry,
@@ -31,7 +52,7 @@ export function transformGeometry(
   const m12 = m[12],
     m13 = m[13],
     m14 = m[14];
-  const det =
+  let det =
     m0 * (m5 * m10 - m9 * m6) -
     m4 * (m1 * m10 - m9 * m2) +
     m8 * (m1 * m6 - m5 * m2);
@@ -40,16 +61,45 @@ export function transformGeometry(
     source.normals ||
     source.normals1 ||
     source.extraMorphTargets?.some((t) => t.normals);
-  const normalMatrix = hasNormals
-    ? new Matrix3().getNormalMatrix(matrix)
-    : undefined;
+  let normalMatrix: Matrix3 | undefined;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-300) {
+    // A cube of a finite scale can overflow or round to zero. Factor the
+    // positive column scales out before computing handedness and the inverse.
+    const linear = new Matrix4();
+    const scales = [
+      Math.max(Math.abs(m0), Math.abs(m1), Math.abs(m2)) || 1,
+      Math.max(Math.abs(m4), Math.abs(m5), Math.abs(m6)) || 1,
+      Math.max(Math.abs(m8), Math.abs(m9), Math.abs(m10)) || 1,
+    ];
+    for (let col = 0; col < 3; col++)
+      for (let row = 0; row < 3; row++) {
+        const i = col * 4 + row;
+        linear.elements[i] = m[i] / scales[col];
+      }
+    det = linear.determinant();
+    if (hasNormals) {
+      normalMatrix = new Matrix3().getNormalMatrix(linear);
+      for (let col = 0; col < 3; col++)
+        for (let row = 0; row < 3; row++)
+          normalMatrix.elements[col * 3 + row] /= scales[col];
+    }
+  } else if (hasNormals) {
+    normalMatrix = new Matrix3().getNormalMatrix(matrix);
+  }
   const singular = hasNormals && det === 0;
   const nm = normalMatrix?.elements;
+  const useKernel =
+    source.vertexCount >= GEOMETRY_TRANSFORM_WASM_THRESHOLD &&
+    fitsKernelMatrix(m) &&
+    (!nm || fitsKernelMatrix(nm));
 
-  function bakePositions(stream: Float32Array | undefined): void {
+  function bakePositions(
+    stream: Float32Array | undefined,
+    tryKernel = useKernel,
+  ): void {
     if (!stream) return;
     const vc = stream.length / 3;
-    if (vc >= GEOMETRY_TRANSFORM_WASM_THRESHOLD) {
+    if (tryKernel) {
       const status = runWasmTransformGeometryF32(
         stream,
         undefined,
@@ -61,11 +111,8 @@ export function transformGeometry(
         false,
       );
       if (status === "ok") return;
-      if (status === "non-finite") {
-        throw new RangeError(
-          "Transformed coordinates exceed finite Float32 storage.",
-        );
-      }
+      // A failed kernel leaves the stream untouched. Recheck in binary64:
+      // large intermediate products may cancel to a finite final coordinate.
     }
     const len = stream.length;
     for (let i = 0; i < len; i += 3) {
@@ -114,7 +161,7 @@ export function transformGeometry(
         const rtx = n0 * rx + n3 * ry + n6 * rz;
         const rty = n1 * rx + n4 * ry + n7 * rz;
         const rtz = n2 * rx + n5 * ry + n8 * rz;
-        const length = Math.sqrt(rtx * rtx + rty * rty + rtz * rtz) || 1;
+        const length = directionLength(rtx, rty, rtz) || 1;
         const inv = 1 / length;
         const x = stream[i],
           y = stream[i + 1],
@@ -139,8 +186,8 @@ export function transformGeometry(
         const tx = n0 * x + n3 * y + n6 * z;
         const ty = n1 * x + n4 * y + n7 * z;
         const tz = n2 * x + n5 * y + n8 * z;
-        const lenSq = tx * tx + ty * ty + tz * tz;
-        const inv = lenSq > 0 ? 1 / Math.sqrt(lenSq) : 0;
+        const length = directionLength(tx, ty, tz);
+        const inv = length > 0 ? 1 / length : 0;
         stream[i] = tx * inv;
         stream[i + 1] = ty * inv;
         stream[i + 2] = tz * inv;
@@ -169,11 +216,7 @@ export function transformGeometry(
       const bx = m0 * x + m4 * y + m8 * z;
       const by = m1 * x + m5 * y + m9 * z;
       const bz = m2 * x + m6 * y + m10 * z;
-      const lenSq = bx * bx + by * by + bz * bz;
-      const length =
-        lenSq > 1e-300 && lenSq < 1e300
-          ? Math.sqrt(lenSq)
-          : Math.hypot(bx, by, bz);
+      const length = directionLength(bx, by, bz);
       const scale = length === 0 ? 1 : 1 / length;
       const tx = stream[i],
         ty = stream[i + 1],
@@ -187,26 +230,20 @@ export function transformGeometry(
   const output = source.clone();
   try {
     const baseVc = output.vertexCount;
-    const baseWasm =
-      baseVc >= GEOMETRY_TRANSFORM_WASM_THRESHOLD
-        ? runWasmTransformGeometryF32(
-            output.positions,
-            output.normals,
-            output.tangents,
-            m,
-            nm,
-            baseVc,
-            Boolean(singular),
-            det < 0,
-          )
-        : "unavailable";
-    if (baseWasm === "non-finite") {
-      throw new RangeError(
-        "Transformed coordinates exceed finite Float32 storage.",
-      );
-    }
-    if (baseWasm === "unavailable") {
-      bakePositions(output.positions);
+    const baseWasm = useKernel
+      ? runWasmTransformGeometryF32(
+          output.positions,
+          output.normals,
+          output.tangents,
+          m,
+          nm,
+          baseVc,
+          Boolean(singular),
+          det < 0,
+        )
+      : "unavailable";
+    if (baseWasm !== "ok") {
+      bakePositions(output.positions, false);
       bakeNormals(output.normals);
       const outTangents = output.tangents;
       if (outTangents) {
@@ -229,11 +266,7 @@ export function transformGeometry(
             ty -= dot * ny;
             tz -= dot * nz;
           }
-          const lenSq = tx * tx + ty * ty + tz * tz;
-          const length =
-            lenSq > 1e-300 && lenSq < 1e300
-              ? Math.sqrt(lenSq)
-              : Math.hypot(tx, ty, tz);
+          const length = directionLength(tx, ty, tz);
           if (length) {
             const inv = 1 / length;
             outTangents[i] = tx * inv;

@@ -119,3 +119,102 @@ it("preserves distinct world vertices of a triangle far from the origin like r18
   ]);
   expect(new Set(written).size).toBe(3);
 });
+
+it("reverses indexed triangles in every face layout and validates the reordered indices", () => {
+  const transform = new Matrix4().makeScale(-2, 1, 1);
+  const meshes = [{}, { normals }, { uvs }, { normals, uvs }].map(
+    (attributes) => ({
+      transform,
+      geometry: new BufferGeometry({
+        ...attributes,
+        positions,
+        indices: Uint16Array.of(2, 0, 1),
+      }),
+    }),
+  );
+  const records = exportObj(meshes, ["parts.mtl"]).split("\n");
+  expect(records[0]).toBe("mtllib parts.mtl");
+  expect(records.filter((record) => record.startsWith("f "))).toEqual([
+    "f 3 2 1",
+    "f 6//3 5//2 4//1",
+    "f 9/3 8/2 7/1",
+    "f 12/6/6 11/5/5 10/4/4",
+  ]);
+  for (const mesh of meshes) {
+    mesh.geometry.indices![1] = 3;
+    expect(() => exportObj([mesh])).toThrow(/index/);
+    mesh.geometry.dispose();
+  }
+});
+
+it("writes independent indexed line, texture and point references and rejects stale indices", () => {
+  const points = positions.slice(0, 6);
+  const lines = [true, false].map(
+    (textured) =>
+      new BufferGeometry({
+        positions: points,
+        indices: Uint16Array.of(1, 0),
+        mode: "lines",
+        uvs: textured ? uvs.slice(0, 4) : undefined,
+      }),
+  );
+  const samples = new BufferGeometry({
+    positions: points,
+    indices: Uint16Array.of(1, 1, 0),
+    mode: "points",
+  });
+  const geometries = [...lines, samples];
+  const meshes = geometries.flatMap((geometry) => [
+    { geometry },
+    { geometry: geometry.toNonIndexed() },
+  ]);
+  expect(
+    exportObj(meshes)
+      .split("\n")
+      .filter((line) => /^[lp] /.test(line)),
+  ).toEqual([
+    "l 2/2 1/1",
+    "l 3/3 4/4",
+    "l 6 5",
+    "l 7 8",
+    "p 10",
+    "p 10",
+    "p 9",
+    "p 11",
+    "p 12",
+    "p 13",
+  ]);
+  for (const geometry of geometries) {
+    geometry.indices![1] = 2;
+    expect(() => exportObj([{ geometry }])).toThrow(/index/);
+  }
+  for (const { geometry } of meshes) geometry.dispose();
+});
+
+it("preserves zero normals, promotes linear colors to sRGB and rejects nonfinite stream data", () => {
+  const geometry = new BufferGeometry({
+    positions,
+    uvs: uvs.slice(),
+    normals: new Float32Array(9),
+    colors: Float32Array.of(0, 0.5, 1, 0.25, 0, 0, 0, 1, 1, 1, 1, 1),
+  });
+  const mesh = { geometry, transform: new Matrix4() };
+  const text = exportObj([mesh]);
+  expect(text).toContain("vn 0 0 0");
+  expect(text).toContain(
+    "v 0 0 0 0 " + Math.fround(1.055 * 0.5 ** (1 / 2.4) - 0.055) + " 1 0.25",
+  );
+  for (const [stream, index] of [
+    [geometry.colors!, 3],
+    [geometry.colors!, 0],
+    [geometry.normals!, 2],
+    [geometry.uvs!, 1],
+    [mesh.transform.elements, 5],
+  ] as const) {
+    const previous = stream[index];
+    stream[index] = NaN;
+    expect(() => exportObj([mesh])).toThrow(/finite/);
+    stream[index] = previous;
+  }
+  geometry.dispose();
+});

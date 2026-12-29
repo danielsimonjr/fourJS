@@ -1,10 +1,7 @@
 // @fourjs/wasm-kernels/particles — WebAssembly SIMD micro-module for @fourjs/particles.
 // Compiled with: asc --optimizeLevel 3 --shrinkLevel 0 --converge --noAssert --runtime stub --enable simd
 
-/** Returns the 16-byte aligned start of the host-managed scratch region. */
-export function getScratchBase(): usize {
-  return (__heap_base + 15) & ~(<usize>15);
-}
+export { getScratchBase } from "./scratch";
 
 // Exact bit-identical hash + trilinear quintic value noise matching packages/particles/src/fields.ts (§33).
 const HASH_MUL_X: i32 = 0x27d4eb2d;

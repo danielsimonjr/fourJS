@@ -4,6 +4,13 @@ import {
 } from "@fourjs/wasm-kernels/geometry-skinning";
 import { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 
+// The kernel accumulates four weighted palette terms in Float32. Keep their
+// products in the normal range and leave two bits of headroom for the sum.
+function safeBlendCoefficient(value: number): boolean {
+  const magnitude = Math.abs(value);
+  return magnitude === 0 || (magnitude >= 2 ** -62 && magnitude <= 2 ** 62);
+}
+
 /** Adds one absolute morph target relative to the untouched bind stream. */
 function accumulateMorph(
   base: Float32Array,
@@ -134,6 +141,8 @@ export class CpuMorphing {
       }
     }
     if (changed) {
+      if (this.#outputVersion !== output.version)
+        syncPoseAttributes(source, output);
       writeMorphPose(source, output, weights);
       if (this.#weights.length !== weights.length)
         this.#weights = weights.slice();
@@ -231,12 +240,14 @@ export class CpuSkinning {
     ) {
       throw new TypeError("CPU skinning topology or palette is invalid.");
     }
+    let useKernel = source.vertexCount >= GEOMETRY_SKINNING_WASM_THRESHOLD;
     // Validate before writing so a bad input cannot leave a partially updated mesh.
     for (let i = 0; i < palLen; i += 1) {
       const v = palette[i];
       if (v - v !== 0) {
         throw new TypeError("CPU skinning palette must be finite.");
       }
+      if (useKernel && !safeBlendCoefficient(v)) useKernel = false;
     }
     const jointCount = palLen >>> 4;
     const jLen = joints.length;
@@ -247,6 +258,7 @@ export class CpuSkinning {
           "CPU skinning influence is outside the palette or nonfinite.",
         );
       }
+      if (useKernel && !safeBlendCoefficient(w)) useKernel = false;
     }
     let weightsChanged = false;
     let hasMorph = false;
@@ -334,7 +346,7 @@ export class CpuSkinning {
         );
       }
     } else if (
-      vertexCount >= GEOMETRY_SKINNING_WASM_THRESHOLD &&
+      useKernel &&
       runWasmVertexSkinningF32(
         positions,
         inputNormals,

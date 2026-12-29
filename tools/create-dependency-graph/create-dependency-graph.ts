@@ -374,8 +374,10 @@ function exportsSubpathEntries(
   const allScripts = Object.values(pkg.scripts ?? {});
   for (const script of allScripts) {
     if (!script) continue;
-    // Direct tsup/build entry args: `... src/foo.ts src/bar.ts ...`
-    for (const m of script.matchAll(/(?:^|\s)(src\/[\w./-]+\.ts)\b/g)) {
+    // Direct TypeScript and AssemblyScript build entry arguments.
+    for (const m of script.matchAll(
+      /(?:^|\s)((?:src|assembly)\/[\w./-]+\.ts)\b/g,
+    )) {
       addIfExists(join(pkgDir, m[1]));
     }
     // Secondary `tsc -p <tsconfig>` builds (e.g. AssemblyScript JS bindings via
@@ -5009,6 +5011,9 @@ async function main(): Promise<void> {
       const srcDir = join(ROOT_DIR, ws.srcDir);
       const pkgFiles = getAllTsFiles(srcDir);
       tsFiles.push(...pkgFiles);
+      // Only declared entry arguments become roots. Shared AssemblyScript
+      // sources must still be reachable through an import or re-export.
+      tsFiles.push(...getAllTsFiles(join(ROOT_DIR, ws.directory, "assembly")));
       console.log(`  ${ws.directory}/src: ${pkgFiles.length} files`);
     }
   } else {

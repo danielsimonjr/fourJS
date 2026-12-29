@@ -1537,8 +1537,9 @@ export class WebgpuRenderer implements Renderer {
       targetRecord?.height ??
       Math.max(1, Math.round(this.#height * this.#resolution));
 
-    let hasTransmissionCaptures = false;
-    if (this.#transmission.renderingItems === null) {
+    // The recursive opaque pass already has the projected material fields.
+    let hasTransmissionCaptures = this.#transmission.renderingItems !== null;
+    if (!hasTransmissionCaptures) {
       hasTransmissionCaptures = this.#transmission.prepare(
         originalItems,
         views,

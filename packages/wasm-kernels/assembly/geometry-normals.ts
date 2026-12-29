@@ -1,10 +1,7 @@
 // @fourjs/wasm-kernels/geometry-normals — WebAssembly micro-module for BufferGeometry.computeVertexNormals.
 // Compiled with: asc --optimizeLevel 3 --shrinkLevel 0 --converge --noAssert --runtime stub --enable simd
 
-/** Returns the 16-byte aligned start of the host-managed scratch region. */
-export function getScratchBase(): usize {
-  return (__heap_base + 15) & ~(<usize>15);
-}
+export { getScratchBase } from "./scratch";
 
 /** Accumulates face normals in double precision and writes normalized vertex normals. */
 export function computeVertexNormalsF64Acc(

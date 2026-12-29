@@ -47,7 +47,7 @@
     "dist"
   ],
   "scripts": {
-    "build:wasm": "node scripts/build-wasm.mjs",
+    "build:wasm": "node scripts/build-wasm.mjs assembly/geometry-skinning.ts assembly/geometry-transform.ts assembly/geometry-normals.ts assembly/particles.ts assembly/physics-soft.ts assembly/render.ts",
     "build": "bun run build:wasm && node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
     "test": "vitest run --passWithNoTests"
   }

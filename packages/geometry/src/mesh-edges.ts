@@ -1,22 +1,25 @@
 import { BufferGeometry } from "./buffer-geometry.js";
+import { requireGroupedIndexTotal } from "./work-limit.js";
 
 const F64_SCRATCH = new Float64Array(1);
 const U32_SCRATCH = new Uint32Array(F64_SCRATCH.buffer);
 const INT32_SENTINEL = -2147483648;
 
-function hashDouble(h: number, value: number): number {
-  if (value === 0) return Math.imul(h ^ 0x13579bdf, 0x9e3779b1);
-  if (value !== value) return Math.imul(h ^ 0x7fc00000, 0x9e3779b1);
+/** Hashes only rounded values that could not fit the signed position cache. */
+function hashQuantized(h: number, value: number): number {
+  if (Number.isNaN(value)) return Math.imul(h ^ 0x7fc00000, 0x9e3779b1);
   F64_SCRATCH[0] = value;
   h = Math.imul(h ^ U32_SCRATCH[0], 0x9e3779b1);
   return Math.imul(h ^ U32_SCRATCH[1], 0x9e3779b1);
 }
 
-function hashQuantized(h: number, q: number): number {
-  if (q >= -2147483648 && q <= 2147483647) {
-    return Math.imul(h ^ (q | 0), 0x9e3779b1);
-  }
-  return hashDouble(h ^ 0x5a5a5a5a, q);
+/** Leave half the slots empty and keep every slot addressable by a signed bit mask. */
+function edgeTableSize(count: number): number {
+  if (count > 2 ** 30)
+    throw new RangeError("Edge table exceeds the signed slot range.");
+  let size = 16;
+  while (size < count * 2) size *= 2;
+  return size;
 }
 
 function quantEqual(a: number, b: number): boolean {
@@ -31,10 +34,8 @@ function buildPositionIds(
   vertexCount: number,
   quantize: boolean,
 ): Int32Array {
+  const tableSize = edgeTableSize(vertexCount);
   const posIds = new Int32Array(vertexCount);
-  let tableSize = 16;
-  const target = vertexCount * 2;
-  while (tableSize < target) tableSize <<= 1;
   const mask = tableSize - 1;
   const table = new Int32Array(tableSize).fill(-1);
   const uniqueVert = new Int32Array(vertexCount);
@@ -149,7 +150,10 @@ function buildPositionIds(
   return posIds;
 }
 
-/** Extracts distinct triangle edges in first-encounter order, honoring authored material groups on indexed input. */
+/**
+ * Extracts distinct triangle edges in first-encounter order, honoring authored material groups on indexed input.
+ * @throws GeometryWorkLimitError when the groups draw more than 2^26 indices in all.
+ */
 export function wireframeGeometry(source: BufferGeometry): BufferGeometry {
   return extractEdges(source);
 }
@@ -179,11 +183,6 @@ function extractEdges(
   const { positions, indices } = source;
   const vertexCount = source.vertexCount;
   const count = indices?.length ?? vertexCount;
-  const posIds = buildPositionIds(
-    positions,
-    vertexCount,
-    threshold !== undefined,
-  );
 
   const groups =
     threshold === undefined && indices && source.groups.length
@@ -197,10 +196,19 @@ function extractEdges(
     if (end > start) maxEdges += end - start;
   }
 
-  let tableSize = 16;
-  const targetSize = maxEdges * 2;
-  while (tableSize < targetSize) tableSize <<= 1;
+  if (groups === source.groups) {
+    requireGroupedIndexTotal(maxEdges);
+    // Even overlapping, unaligned groups can only connect offsets one or two apart.
+    maxEdges = Math.min(maxEdges, count * 2);
+  }
+  const tableSize = edgeTableSize(maxEdges);
   const mask = tableSize - 1;
+
+  const posIds = buildPositionIds(
+    positions,
+    vertexCount,
+    threshold !== undefined,
+  );
 
   if (threshold === undefined) {
     // Wireframe: undirected unique edges, emitted directly in first-encounter order.

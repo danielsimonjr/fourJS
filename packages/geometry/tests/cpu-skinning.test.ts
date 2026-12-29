@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { BufferGeometry, CpuSkinning } from "../src/index.js";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CpuMorphing,
+  CpuSkinning,
+} from "../src/index.js";
 
 function source(normals = true): BufferGeometry {
   return new BufferGeometry({
@@ -19,6 +24,91 @@ function palette(): Float32Array {
 }
 
 describe("CPU skinning", () => {
+  it("resynchronizes groups, draw limits and named inputs on cached poses", () => {
+    const bind = source();
+    const field = new BufferAttribute(new Float32Array([0.5]), 1);
+    bind.setAttribute("brightness", field);
+    bind.drawRange.instanceCount = 3;
+    bind.addGroup(0, 3, 2);
+    const skin = new CpuSkinning(bind);
+    const out = skin.update(palette());
+    expect(out.getAttribute("brightness")).toBe(field);
+    expect(out.drawRange.instanceCount).toBe(3);
+    expect(out.groups).toEqual(bind.groups);
+    expect(out.groups[0]).not.toBe(bind.groups[0]);
+    const version = out.version;
+    bind.clearGroups();
+    delete bind.drawRange.instanceCount;
+    bind.setDrawRange(0, 0);
+    skin.update(palette());
+    expect(out.groups).toEqual([]);
+    expect(out.drawRange).toEqual({ start: 0, count: 0 });
+    expect(out.version).toBe(version);
+    bind.deleteAttribute("brightness");
+    skin.update(palette());
+    expect(out.getAttribute("brightness")).toBeUndefined();
+    skin.dispose();
+    bind.dispose();
+  });
+
+  it("recovers a cached morph pose after weight, consumer and source edits", () => {
+    const bind = source();
+    const field = new BufferAttribute(new Float32Array([42]), 1);
+    bind.setAttribute("label", field);
+    bind.tangents = new Float32Array([1, 0, 0, -1]);
+    bind.positions1 = new Float32Array([5, 2, 3]);
+    bind.tangents1 = new Float32Array([0, 1, 0]);
+    bind.extraMorphTargets = [
+      {
+        positions: new Float32Array([1, 6, 3]),
+        tangents: new Float32Array([0, 0, 1]),
+      },
+    ];
+    const morph = new CpuMorphing(bind);
+    const weights = new Float32Array([0.5, 0.25]);
+    const out = morph.update(weights);
+    expect([...out.positions]).toEqual([3, 3, 3]);
+    expect([...out.tangents!]).toEqual([0.25, 0.5, 0.25, -1]);
+    const version = out.version;
+    expect(morph.update(weights).version).toBe(version);
+    weights[1] = 0.5;
+    expect([...morph.update(weights).positions]).toEqual([3, 4, 3]);
+    out.deleteAttribute("label");
+    expect(morph.update(weights).getAttribute("label")).toBe(field);
+    expect([...morph.update(new Float32Array([1])).positions]).toEqual([
+      5, 2, 3,
+    ]);
+    expect(() => morph.update(new Float32Array([Infinity]))).toThrow(/finite/);
+    out.dispose();
+    const next = morph.update(weights);
+    expect(next).not.toBe(out);
+    bind.markDirty();
+    expect(morph.update(weights)).not.toBe(next);
+    expect(next.disposed).toBe(true);
+    morph.dispose();
+    bind.dispose();
+    expect(() => morph.update(weights)).toThrow(/disposed/);
+  });
+
+  it("preserves reflected tangent handedness with and without an authored normal", () => {
+    for (const hasNormals of [true, false]) {
+      const bind = source(hasNormals);
+      bind.normals?.set([0, 0, 1]);
+      bind.tangents = new Float32Array([1, 0, 1, -1]);
+      bind.weights!.set([0, 0, 0, 1]);
+      const skin = new CpuSkinning(bind);
+      const pose = palette();
+      pose[0] = -1;
+      const result = skin.update(pose);
+      expect(result.tangents![0]).toBeCloseTo(hasNormals ? -1 : -Math.SQRT1_2);
+      expect(result.tangents![2]).toBeCloseTo(hasNormals ? 0 : Math.SQRT1_2);
+      expect(result.tangents![3]).toBe(1);
+      pose.fill(0);
+      expect([...skin.update(pose).tangents!]).toEqual([0, 0, 0, -1]);
+      skin.dispose();
+      bind.dispose();
+    }
+  });
   it("blends absolute morph positions and normals before skinning and invalidates on weight-only edits", () => {
     const bind = source();
     bind.positions1 = new Float32Array([3, 2, 3]);

@@ -1,10 +1,7 @@
 // @fourjs/wasm-kernels/render — WebAssembly micro-module for @fourjs/render.
 // Compiled with: asc --optimizeLevel 3 --shrinkLevel 0 --converge --noAssert --runtime stub --enable simd
 
-/** Returns the 16-byte aligned start of the host-managed scratch region. */
-export function getScratchBase(): usize {
-  return (__heap_base + 15) & ~(<usize>15);
-}
+export { getScratchBase } from "./scratch";
 
 // ============================================================================
 // 1. Stable O(N) LSD Radix Sort on Float64 Keys + Uint32 Payload Indices

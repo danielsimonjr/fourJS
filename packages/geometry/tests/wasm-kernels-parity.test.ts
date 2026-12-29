@@ -23,6 +23,116 @@ function makeRng(seed: number): () => number {
 }
 
 describe("@fourjs/geometry WASM vs JS fallback parity", () => {
+  it("preserves tiny and large weighted palette terms before normalizing directions", () => {
+    const vc = 300;
+    const positions = new Float32Array(vc * 3);
+    const normals = new Float32Array(vc * 3);
+    const tangents = new Float32Array(vc * 4);
+    const weights = new Float32Array(vc * 4);
+    const bind = new BufferGeometry({
+      positions,
+      normals,
+      tangents,
+      weights,
+      joints: new Uint16Array(vc * 4),
+    });
+    for (const [scale, weight, x] of [
+      [2e38, 2, 0.5],
+      [1e-30, 1e-20, 1e30],
+      [2, 2e38, 0.5],
+      [2, 1e-25, 1],
+    ]) {
+      for (let i = 0; i < vc; i++) {
+        positions[i * 3] = x;
+        normals[i * 3 + 1] = 1;
+        tangents.set([1, 0, 0, -1], i * 4);
+        weights[i * 4] = weight;
+      }
+      const palette = new Float32Array(
+        new Matrix4().makeScale(scale, 1, 1).elements,
+      );
+      for (const enabled of [false, true]) {
+        setWasmEnabled(enabled);
+        const skin = new CpuSkinning(bind);
+        const result = skin.update(palette);
+        expect(result.positions[0]).toBe(
+          Math.fround(palette[0] * weights[0] * positions[0]),
+        );
+        expect([...result.normals!.slice(0, 3)]).toEqual([0, 1, 0]);
+        expect([...result.tangents!.slice(0, 4)]).toEqual([1, 0, 0, -1]);
+        skin.dispose();
+      }
+    }
+    bind.dispose();
+  });
+
+  it("bakes extreme scales into base and morph directions without losing their lengths", () => {
+    const vc = 300;
+    const positions = new Float32Array(vc * 3);
+    const normals = new Float32Array(vc * 3);
+    const tangents = new Float32Array(vc * 4);
+    const tangents1 = new Float32Array(vc * 3);
+    normals[0] = 1;
+    tangents.set([0, 1, 0, 1]);
+    tangents.set([1, 0, 0, 1], 4);
+    tangents1[1] = 2;
+    tangents1[3] = 2;
+    const source = new BufferGeometry({
+      positions,
+      normals,
+      tangents,
+      positions1: positions.slice(),
+      normals1: normals.slice(),
+      tangents1,
+      extraMorphTargets: [
+        {
+          positions: positions.slice(),
+          normals: normals.slice(),
+          tangents: tangents1.slice(),
+        },
+      ],
+    });
+    for (const enabled of [false, true]) {
+      setWasmEnabled(enabled);
+      for (const x of [1e-180, 1e180, 2]) {
+        const out = transformGeometry(source, new Matrix4().makeScale(x, 1, 1));
+        expect(out.normals![0]).toBe(1);
+        expect(out.normals1![0]).toBe(1);
+        expect(out.extraMorphTargets![0].normals![0]).toBe(1);
+        expect(out.tangents![4]).toBe(1);
+        expect(out.tangents1![3]).toBe(2);
+        expect(out.extraMorphTargets![0].tangents![1]).toBe(2);
+        out.dispose();
+      }
+      const flat = transformGeometry(source, new Matrix4().makeScale(0, 0, 0));
+      expect(flat.normals!.every((value) => value === 0)).toBe(true);
+      expect(flat.tangents![4]).toBe(0);
+      flat.dispose();
+    }
+    source.dispose();
+  });
+
+  it("retries overflowing intermediate products when a finite final position is representable", () => {
+    const positions = new Float32Array(300 * 3);
+    positions.set([2e38, 2e38, 0]);
+    const source = new BufferGeometry({
+      positions,
+      positions1: positions.slice(),
+    });
+    const matrix = new Matrix4().makeScale(2, 1, 1);
+    matrix.elements[4] = -2;
+    matrix.elements[12] = 3;
+    for (const enabled of [true, false]) {
+      setWasmEnabled(enabled);
+      const out = transformGeometry(source, matrix);
+      expect(out.positions[0]).toBe(3);
+      expect(out.positions1![0]).toBe(3);
+      expect(source.positions[0]).toBe(Math.fround(2e38));
+      out.dispose();
+    }
+    source.dispose();
+  });
+
   it("CpuSkinning.update matches JS fallback for positions, normals, tangents and morph targets above threshold", () => {
     const vc = 513; // > GEOMETRY_SKINNING_WASM_THRESHOLD (128), multiple of 3
     const rng = makeRng(42);

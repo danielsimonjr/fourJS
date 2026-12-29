@@ -1,10 +1,7 @@
 // @fourjs/wasm-kernels/geometry-skinning — WebAssembly SIMD micro-module for CpuSkinning.
 // Compiled with: asc --optimizeLevel 3 --shrinkLevel 0 --converge --noAssert --runtime stub --enable simd
 
-/** Returns the 16-byte aligned start of the host-managed scratch region. */
-export function getScratchBase(): usize {
-  return (__heap_base + 15) & ~(<usize>15);
-}
+export { getScratchBase } from "./scratch";
 
 /** Applies the joint palette to positions and optional normals and tangents. */
 export function batchVertexSkinningF32(
