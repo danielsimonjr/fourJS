@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-28 — `@fourjs/ui` Monaco editor parity
+
+- Added core code-editor text model primitives (`Position`, `Range`, `Selection`, `Uri`, `EventSignal`, `CancellationTokenSource`), Red-Black `PieceTreeBuffer` / `PieceTreeBuilder`, `UndoRedoStack` with typing coalescing, edit-tracked `DecorationStore`, and `TextModel` / `ModelRegistry` (`createModel`, `getModel`, `getModels`, `setModelLanguage`).
+
 ### 2026-12-28 — Workbench performance
 
 - Cache world transform updates, reuse projected Canvas vertices and reduce allocations in geometry, rendering, scene serialization and UI layout.
