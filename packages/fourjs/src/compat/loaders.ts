@@ -6,7 +6,12 @@ import {
 } from "@fourjs/assets";
 import { Loader } from "./file-loader.js";
 import { Material } from "./material.js";
-import { MeshNormalMaterial, MeshDepthMaterial } from "./surface-materials.js";
+import { MeshMatcapMaterial } from "./matcap.js";
+import {
+  MeshNormalMaterial,
+  MeshDepthMaterial,
+  MeshDistanceMaterial,
+} from "./surface-materials.js";
 import {
   parseThreeBufferGeometry,
   type WebglBufferUsage,
@@ -470,7 +475,16 @@ function textureSlots(type: unknown): readonly string[] {
   if (type === "ShadowMaterial") return [];
   if (type === "MeshNormalMaterial")
     return ["normalMap", "bumpMap", "displacementMap"];
-  if (type === "MeshDepthMaterial")
+  if (type === "MeshMatcapMaterial")
+    return [
+      "matcap",
+      "map",
+      "normalMap",
+      "bumpMap",
+      "alphaMap",
+      "displacementMap",
+    ];
+  if (type === "MeshDepthMaterial" || type === "MeshDistanceMaterial")
     return ["map", "alphaMap", "displacementMap"];
   return ["map"];
 }
@@ -487,7 +501,9 @@ function materialFrom(
     points = type === "PointsMaterial",
     sprite = type === "SpriteMaterial",
     normal = type === "MeshNormalMaterial",
-    depth = type === "MeshDepthMaterial",
+    distance = type === "MeshDistanceMaterial",
+    matcap = type === "MeshMatcapMaterial",
+    depth = type === "MeshDepthMaterial" || distance,
     physical = type === "MeshPhysicalMaterial";
   if (
     !bare &&
@@ -498,6 +514,7 @@ function materialFrom(
     !sprite &&
     !normal &&
     !depth &&
+    !matcap &&
     !physical &&
     type !== "MeshStandardMaterial"
   )
@@ -505,7 +522,7 @@ function materialFrom(
   const supported = textureSlots(type);
   for (const key of Object.keys(d))
     if (
-      (key === "map" || key.endsWith("Map")) &&
+      (key === "map" || key === "matcap" || key.endsWith("Map")) &&
       d[key] != null &&
       !supported.includes(key)
     )
@@ -523,7 +540,7 @@ function materialFrom(
         d.flatShading ||
         (d.fog !== undefined && d.fog !== true))) ||
     d.stencilWrite ||
-    (!sprite && !depth && d.alphaHash) ||
+    (!sprite && !depth && !matcap && d.alphaHash) ||
     ((normal || depth) && (d.vertexColors || d.color !== undefined)) ||
     (depth && d.flatShading) ||
     d.premultipliedAlpha ||
@@ -610,7 +627,7 @@ function materialFrom(
   let material: Material;
   if (bare) material = new Material(options);
   else if (shadow) material = new ShadowMaterial(options);
-  else if (normal || depth) {
+  else if (normal || depth || matcap) {
     const resolve = (key: string) =>
       d[key] == null ? undefined : byId(textures, d[key]);
     const surface = {
@@ -620,25 +637,47 @@ function materialFrom(
       displacementBias: number(d, "displacementBias"),
       wireframeLinewidth: number(d, "wireframeLinewidth"),
     };
-    material = normal
-      ? new MeshNormalMaterial({
-          ...surface,
-          normalMap: resolve("normalMap"),
-          normalMapType: number(d, "normalMapType"),
-          normalScale:
-            d.normalScale === undefined
-              ? undefined
-              : new Vector2().fromArray(vector(d.normalScale, 2)),
-          bumpMap: resolve("bumpMap"),
-          bumpScale: number(d, "bumpScale"),
-        })
-      : new MeshDepthMaterial({
-          ...surface,
-          map: resolve("map"),
-          alphaMap: resolve("alphaMap"),
-          alphaHash: d.alphaHash === undefined ? undefined : bool(d.alphaHash),
-          depthPacking: number(d, "depthPacking"),
-        });
+    const coverage = {
+      ...surface,
+      map: resolve("map"),
+      alphaMap: resolve("alphaMap"),
+      alphaHash: d.alphaHash === undefined ? undefined : bool(d.alphaHash),
+    };
+    if (depth) {
+      material = distance
+        ? new MeshDistanceMaterial({
+            ...coverage,
+            referencePosition:
+              d.referencePosition === undefined
+                ? undefined
+                : new Vector3().fromArray(vector(d.referencePosition, 3)),
+            nearDistance: number(d, "nearDistance"),
+            farDistance: number(d, "farDistance"),
+          })
+        : new MeshDepthMaterial({
+            ...coverage,
+            depthPacking: number(d, "depthPacking"),
+          });
+    } else {
+      const mapped = {
+        ...surface,
+        normalMap: resolve("normalMap"),
+        normalMapType: number(d, "normalMapType"),
+        normalScale:
+          d.normalScale === undefined
+            ? undefined
+            : new Vector2().fromArray(vector(d.normalScale, 2)),
+        bumpMap: resolve("bumpMap"),
+        bumpScale: number(d, "bumpScale"),
+      };
+      material = matcap
+        ? new MeshMatcapMaterial({
+            ...mapped,
+            ...coverage,
+            matcap: resolve("matcap"),
+          })
+        : new MeshNormalMaterial(mapped);
+    }
   } else if (sprite)
     material = new SpriteMaterial({
       ...options,
@@ -1082,6 +1121,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               material.type === "Material" ||
               material instanceof ShadowMaterial ||
               material instanceof MeshDepthMaterial ||
+              material instanceof MeshDistanceMaterial ||
+              material instanceof MeshMatcapMaterial ||
               material instanceof MeshNormalMaterial)
           ) {
             // A JSON Mesh always names a surface. Only explicit native

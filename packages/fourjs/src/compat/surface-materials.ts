@@ -1,5 +1,6 @@
 import {
   createDepthMaterial,
+  createDistanceMaterial,
   createNormalMaterial,
   type NodeMaterial,
 } from "@fourjs/materials";
@@ -12,7 +13,7 @@ import {
 import { GraphMaterial } from "./graph-material.js";
 import { libraries, resourceTables } from "./json-resources.js";
 import type { MaterialParameters } from "./material.js";
-import { Vector2 } from "./math.js";
+import { Vector2, Vector3 } from "./math.js";
 import {
   Texture,
   UVMapping,
@@ -231,37 +232,21 @@ export abstract class SurfaceMaterial extends GraphMaterial {
   }
 }
 
-/** Projected depth visualization with alpha-tested coverage and optional displacement. */
-export interface MeshDepthMaterialParameters extends SurfaceParameters {
-  depthPacking?: number;
+interface CoverageParameters extends SurfaceParameters {
   map?: Texture | null;
   alphaMap?: Texture | null;
   alphaTest?: number;
   alphaHash?: boolean;
 }
 
-/** Inverse grayscale depth or projected depth packed into RG, RGB or RGBA bytes. */
-export class MeshDepthMaterial extends SurfaceMaterial {
-  override readonly type = "MeshDepthMaterial";
-  readonly isMeshDepthMaterial = true;
+abstract class CoverageSurface extends SurfaceMaterial {
   readonly #map = new TextureBinding("map");
   readonly #alpha = new TextureBinding("alphaMap");
-  #packing = BasicDepthPacking;
   #test = 0;
   #hash = false;
-  constructor(options: MeshDepthMaterialParameters = {}) {
+  protected constructor() {
     super();
     this.maps.push(this.#map, this.#alpha);
-    this.setValues(options);
-  }
-  get depthPacking(): number {
-    return this.#packing;
-  }
-  set depthPacking(value: number) {
-    if (!Number.isInteger(value) || !packings[value - BasicDepthPacking])
-      throw new RangeError("Invalid depth packing.");
-    this.rebuild ||= value !== this.#packing;
-    this.#packing = value;
   }
   get alphaTest() {
     return this.#test;
@@ -292,25 +277,66 @@ export class MeshDepthMaterial extends SurfaceMaterial {
     this.#alpha.value = value;
   }
 
-  override setValues(options: MeshDepthMaterialParameters) {
+  override setValues(options: CoverageParameters) {
     super.setValues(options);
-    if (options.depthPacking !== undefined)
-      this.depthPacking = options.depthPacking;
     if (options.alphaTest !== undefined) this.alphaTest = options.alphaTest;
     if (options.alphaHash !== undefined) this.alphaHash = options.alphaHash;
     if (options.map !== undefined) this.map = options.map;
     if (options.alphaMap !== undefined) this.alphaMap = options.alphaMap;
   }
-  protected override build() {
-    return createDepthMaterial({
+
+  protected coverageInputs() {
+    return {
       ...this.graphOptions(),
-      packing: packings[this.#packing - BasicDepthPacking],
       alphaCutoff: this.#test,
       alphaHash: this.#hash,
       map: this.#map.native,
       mapTransform: this.#map.transform,
       alphaMap: this.#alpha.native,
       alphaMapTransform: this.#alpha.transform,
+    };
+  }
+  override toJSON(meta?: unknown): Record<string, unknown> {
+    return {
+      ...super.toJSON(meta),
+      alphaTest: this.#test,
+      alphaHash: this.#hash,
+    };
+  }
+}
+
+/** Projected depth visualization with alpha-tested coverage and optional displacement. */
+export interface MeshDepthMaterialParameters extends CoverageParameters {
+  depthPacking?: number;
+}
+
+/** Inverse grayscale depth or projected depth packed into RG, RGB or RGBA bytes. */
+export class MeshDepthMaterial extends CoverageSurface {
+  override readonly type = "MeshDepthMaterial";
+  readonly isMeshDepthMaterial = true;
+  #packing = BasicDepthPacking;
+  constructor(options: MeshDepthMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  get depthPacking(): number {
+    return this.#packing;
+  }
+  set depthPacking(value: number) {
+    if (!Number.isInteger(value) || !packings[value - BasicDepthPacking])
+      throw new RangeError("Invalid depth packing.");
+    this.rebuild ||= value !== this.#packing;
+    this.#packing = value;
+  }
+  override setValues(options: MeshDepthMaterialParameters) {
+    super.setValues(options);
+    if (options.depthPacking !== undefined)
+      this.depthPacking = options.depthPacking;
+  }
+  protected override build() {
+    return createDepthMaterial({
+      ...this.coverageInputs(),
+      packing: packings[this.#packing - BasicDepthPacking],
     });
   }
   override get native() {
@@ -320,11 +346,77 @@ export class MeshDepthMaterial extends SurfaceMaterial {
     return new MeshDepthMaterial(this);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
+    return { ...super.toJSON(meta), depthPacking: this.#packing };
+  }
+}
+
+/** Alpha and displacement controls plus an optional world-space radial interval. */
+export interface MeshDistanceMaterialParameters extends CoverageParameters {
+  referencePosition?: Vector3;
+  nearDistance?: number;
+  farDistance?: number;
+}
+
+/** Encode normalized world-space distance to a reference point in the red channel. */
+export class MeshDistanceMaterial extends CoverageSurface {
+  override readonly type = "MeshDistanceMaterial";
+  readonly isMeshDistanceMaterial = true;
+  readonly referencePosition = new Vector3();
+  nearDistance = 0.5;
+  farDistance = 500;
+  readonly #center: [number, number, number] = [0, 0, 0];
+  readonly #range: [number, number] = [0.5, 500];
+  constructor(options: MeshDistanceMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  override setValues(options: MeshDistanceMaterialParameters) {
+    const near = options.nearDistance ?? this.nearDistance;
+    const far = options.farDistance ?? this.farDistance;
+    const point = options.referencePosition ?? this.referencePosition;
+    this.#validate(near, far, point);
+    super.setValues(options);
+    this.referencePosition.copy(point);
+    this.nearDistance = near;
+    this.farDistance = far;
+  }
+  #validate(near: number, far: number, point: Vector3) {
+    if (scalar(near) < 0 || Math.fround(scalar(far)) <= Math.fround(near))
+      throw new RangeError(
+        "Expected distinct increasing nonnegative float distances.",
+      );
+    scalar(point.x);
+    scalar(point.y);
+    scalar(point.z);
+  }
+  protected override build() {
+    return createDistanceMaterial({
+      ...this.coverageInputs(),
+      referencePosition: this.#center,
+      nearDistance: this.nearDistance,
+      farDistance: this.farDistance,
+    });
+  }
+  override get native() {
+    this.#validate(this.nearDistance, this.farDistance, this.referencePosition);
+    this.referencePosition.toArray(this.#center);
+    this.#range[0] = this.nearDistance;
+    this.#range[1] = this.farDistance;
+    const graph = this.surface(1);
+    graph.setUniform("referencePosition", this.#center);
+    graph.setUniform("distanceRange", this.#range);
+    return graph;
+  }
+  override clone() {
+    return new MeshDistanceMaterial(this);
+  }
+  override toJSON(meta?: unknown): Record<string, unknown> {
+    this.#validate(this.nearDistance, this.farDistance, this.referencePosition);
     return {
       ...super.toJSON(meta),
-      depthPacking: this.#packing,
-      alphaTest: this.#test,
-      alphaHash: this.#hash,
+      referencePosition: this.referencePosition.toArray(),
+      nearDistance: this.nearDistance,
+      farDistance: this.farDistance,
     };
   }
 }

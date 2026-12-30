@@ -33,6 +33,12 @@ export function registerSurfaceTest(gpu: boolean) {
       [218, 128, 218, 255],
       [128, 128, 255, 255],
       [218, 128, 218, 255],
+      [64, 0, 0, 255],
+      [191, 0, 0, 255],
+      [255, 0, 0, 255],
+      [255, 0, 255, 255],
+      [0, 0, 255, 255],
+      [255, 0, 0, 255],
     ];
     expect(frames).toHaveLength(expected.length);
     expected.forEach((sample, index) =>

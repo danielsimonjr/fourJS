@@ -78,6 +78,12 @@ export { TextureUtils } from "./texture-utils.js";
 export {
   MeshNormalMaterial,
   MeshDepthMaterial,
+  MeshDistanceMaterial,
+  type MeshDistanceMaterialParameters,
   type MeshNormalMaterialParameters,
   type MeshDepthMaterialParameters,
 } from "./surface-materials.js";
+export {
+  MeshMatcapMaterial,
+  type MeshMatcapMaterialParameters,
+} from "./matcap.js";

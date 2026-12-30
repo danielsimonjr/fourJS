@@ -7,6 +7,11 @@ window.compatSurfacePasses = async (gpu) => {
   const camera = new F.OrthographicCamera(-1, 1, 1, -1, 1, 5);
   const scene = new F.Scene();
   const normal = new F.MeshNormalMaterial();
+  const distance = new F.MeshDistanceMaterial({
+    nearDistance: 1,
+    farDistance: 5,
+  });
+  const capture = new F.MeshMatcapMaterial();
   const depth = new F.MeshDepthMaterial({ opacity: 0.5 });
   const geometry = new F.PlaneGeometry(4, 4);
   const mesh = new F.Mesh(geometry, depth);
@@ -68,12 +73,31 @@ window.compatSurfacePasses = async (gpu) => {
     await read();
     normal.normalMapType = F.ObjectSpaceNormalMap;
     await read();
+    mesh.position.z = -3;
+    mesh.material = distance;
+    distance.referencePosition.z = -1;
+    await read();
+    distance.referencePosition.z = 1;
+    await read();
+    distance.alphaMap = mask;
+    distance.alphaTest = 0.5;
+    await read();
+    mesh.material = capture;
+    capture.matcap = mask;
+    await read();
+    capture.color.setHex(0x0000ff);
+    await read();
+    capture.alphaMap = mask;
+    capture.alphaTest = 0.5;
+    await read();
     return pixels;
   } finally {
     mesh.native.dispose();
     geometry.dispose();
     depth.dispose();
     normal.dispose();
+    distance.dispose();
+    capture.dispose();
     normals.dispose();
     mask.dispose();
     target.dispose();
