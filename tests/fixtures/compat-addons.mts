@@ -1,9 +1,47 @@
 // Compiled with the exact fourJS aliases only, without ambient Node declarations.
 import { FileLoader, LoadingManager, PerspectiveCamera, Scene } from "three";
+import {
+  DataUtils,
+  InstancedBufferAttribute,
+  Float16BufferAttribute,
+  Uint8ClampedBufferAttribute,
+  Shape,
+  Path,
+  ShapeGeometry,
+  Vector2,
+  LineCurve,
+  CurvePath,
+} from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+
+export function drawPanel() {
+  const curve = new LineCurve(new Vector2(), new Vector2(2, 2));
+  const section = new CurvePath<Vector2>().add(curve);
+  const outline = new Shape()
+    .moveTo(0, 0)
+    .lineTo(4, 0)
+    .lineTo(4, 4)
+    .lineTo(0, 4)
+    .closePath();
+  outline.holes.push(new Path().absarc(2, 2, 1, 0, Math.PI * 2));
+  const geometry = new ShapeGeometry(outline);
+  const bytes: Uint8ClampedArray = new Uint8ClampedBufferAttribute([1, 2], 2)
+    .array;
+  const words: Uint16Array = new Float16BufferAttribute(
+    [DataUtils.toHalfFloat(0.5)],
+    1,
+  ).array;
+  const offsets = new InstancedBufferAttribute(
+    new Float32Array([1]),
+    1,
+    false,
+    3,
+  );
+  return { geometry, bytes, words, offsets, midpoint: section.getPoint(0.5) };
+}
 
 export async function editModel(canvas: HTMLCanvasElement, url: string) {
   const manager = new LoadingManager();

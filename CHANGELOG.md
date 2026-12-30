@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Curves, geometry attributes and animation editing
+
+- Add typed paths, curve controls, hole extraction and triangulation to the compatibility APIs. Expose native contour grouping with fill-rule validation.
+- Preserve typed attributes through geometry edits and import. Add binary16 conversion, clamped views and per-instance named streams.
+- Add animation utilities, packed interpolants and editable smooth and Bézier tracks. Preserve their handles through clip edits and serialization.
+
 ### 2026-12-30 — Scene controls and model exchange for existing applications
 
 - Add compatibility imports for map and transform controls, glTF loading and export, shared loading managers and file requests. Enable PCF shadows through renderer settings. The [migration guide](docs/guides/three-compatibility.md) covers the supported operations.

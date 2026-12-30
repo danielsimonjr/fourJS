@@ -14,6 +14,7 @@ export {
   type MeshBasicMaterialParameters,
 } from "./basic.js";
 export * from "./geometry.js";
+export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";

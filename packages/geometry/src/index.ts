@@ -139,6 +139,7 @@ export {
   Path,
   PathStrokeSegments,
   booleanOp,
+  groupPathRings,
 } from "./path.js";
 export { appendPathSpline } from "./path-spline.js";
 export { samplePathContours, sampleSpacedPathPoints } from "./path-points.js";
