@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Editable geometry transforms
+
+- Transform and center geometry, measure morph bounds and generate grouped tangent frames. Copy decal vertices without sharing the original vectors.
+
 ### 2026-12-30 — Working color operations
 
 - Edit HSL components, mix RGB colors, apply matrices and read vertex attributes through Color. Share 148 CSS color names with the native parser.

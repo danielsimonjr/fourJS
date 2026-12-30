@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Compare geometry edits, morph bounds, tangent frames and decal cloning with native and recorded cases.
+
 - [x] Check all 36 recorded Color operations on both renderer import paths, including typed arrays, interpolation and live color updates.
 
 - [x] Verify cube orientation, individual face refresh, HDR mip levels, readback limits and target restoration on both graphics backends.
