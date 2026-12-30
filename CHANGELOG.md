@@ -31,6 +31,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Index repeated vertices in split order, skip covered spans during dense fills and cache the turns that can block an ear during triangulation. The existing work limits and output order remain unchanged.
 - Document how to set a font atlas budget for uploaded fonts. Keep the default compatible with larger scripts, including the 512-character Arabic example.
 
+### 2026-12-29 — CI on the EVO-X2 runners
+
+- CI jobs that ran on `ubuntu-latest` now run on the runner named by the `CI_RUNNER` repository variable (the EVO-X2 self-hosted runners, label `evo-x2`), falling back to `ubuntu-latest` when the variable is unset. Pull requests from forks always use GitHub-hosted runners. Concurrent Linux runners use separate loopback addresses for browser previews. Self-hosted runners provide the Playwright system libraries. Publishing jobs stay on GitHub-hosted runners.
+
 ### 2026-12-29 — Draco decoder bindings
 
 - Read compressed glTF attributes by unique ID with application-supplied Google Draco bindings. Expose the existing Wasm memory limiter for codec initialization.

@@ -76,14 +76,10 @@
  * the workspace pins no image library, and this packet's file scope forbids
  * editing a sibling spec to share one.
  *
- * **The instrument is slower than the effect.** One `canvas.screenshot()` costs
- * about 284 ms under SwiftShader at 800 × 600 (measured), so a burst that lived
- * half a second would be a race between the effect and the camera rather than a
- * test of the effect. Two things follow, and both are design rather than
- * tolerance: the example's burst lifetime is 1.6–2.4 s, and the burst assertion
- * **polls** — it screenshots until the cool pixels appear or a budget expires,
- * and asserts on the peak — instead of sleeping a guessed interval and
- * screenshotting once.
+ * A SwiftShader screenshot can cost most of a burst's lifetime under load.
+ * The population and pixel tests advance the browser clock between captures,
+ * running the page's own animation callbacks and checking the published frame
+ * count. The startup and R-33 timing tests use the real clock.
  */
 
 import { inflateSync } from "node:zlib";
@@ -430,7 +426,11 @@ function statusNumber(value: string | undefined): number {
  * console error would otherwise need an allowlist that would also excuse a real
  * 404.
  */
-async function openDemo(page: Page): Promise<ErrorLog> {
+async function openDemo(page: Page, warmupSeconds = 0): Promise<ErrorLog> {
+  if (warmupSeconds > 0) {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+  }
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error")
@@ -448,17 +448,25 @@ async function openDemo(page: Page): Promise<ErrorLog> {
   // "running" after the first completed `app.step` (fixed steps + draw), and
   // `data-fountain` is non-zero once the emitter has actually spawned. The
   // probe measured 126 ms; 20 s is the budget for a cold software-GL start.
-  await page.waitForFunction(
-    () => {
-      const status = document.querySelector<HTMLElement>("#status");
-      return (
-        status?.dataset["state"] === "running" &&
-        Number(status.dataset["fountain"] ?? "0") > 0
-      );
-    },
-    undefined,
-    { timeout: 20_000 },
-  );
+  await expect
+    .poll(
+      async () => {
+        // Seed the demo's rAF timestamp and give the emitter its first steps.
+        if (warmupSeconds > 0) await page.clock.runFor(64);
+        const status = await readStatus(page);
+        return status.state === "running" && statusNumber(status.fountain) > 0;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  if (warmupSeconds > 0) {
+    // runFor delivers each rAF. Verify the actual completed demo frames,
+    // including all 180 or 240 callbacks required for a steady fountain.
+    const first = statusNumber((await readStatus(page)).frames);
+    await page.clock.runFor(warmupSeconds * 1000);
+    const last = statusNumber((await readStatus(page)).frames);
+    expect(last - first).toBeGreaterThanOrEqual(framesFor(warmupSeconds));
+  }
   return errors;
 }
 
@@ -494,10 +502,9 @@ test.describe("examples/particles-demo (§112, §36)", () => {
   test("simulates a steady population and never drops a spawn (§36)", async ({
     page,
   }) => {
-    await openDemo(page);
     // Two mean lifetimes in, the population is at its steady state rather than
     // still filling.
-    await waitForFrames(page, framesFor(4));
+    await openDemo(page, 4);
 
     const status = await readStatus(page);
     const live = statusNumber(status.fountain);
@@ -519,8 +526,7 @@ test.describe("examples/particles-demo (§112, §36)", () => {
   });
 
   test("draws the fountain and keeps it moving", async ({ page }) => {
-    await openDemo(page);
-    await waitForFrames(page, framesFor(3));
+    await openDemo(page, 3);
 
     const first = await grab(page.locator("#scene"));
     const firstStats = measure(first);
@@ -529,7 +535,7 @@ test.describe("examples/particles-demo (§112, §36)", () => {
       "the fountain drew nothing — the batched particle draw never reached the framebuffer",
     ).toBeGreaterThanOrEqual(MINIMUM_FOUNTAIN_PIXELS);
 
-    await waitForFrames(page, framesFor(FRAME_GAP_SECONDS));
+    await page.clock.runFor(FRAME_GAP_SECONDS * 1000);
     const second = await grab(page.locator("#scene"));
 
     expect(
@@ -541,8 +547,7 @@ test.describe("examples/particles-demo (§112, §36)", () => {
   test("the collision plane holds the spray up (§36 collision, MVP tier)", async ({
     page,
   }) => {
-    await openDemo(page);
-    await waitForFrames(page, framesFor(3));
+    await openDemo(page, 3);
 
     const stats = measure(await grab(page.locator("#scene")));
     expect(stats.fountain).toBeGreaterThanOrEqual(MINIMUM_FOUNTAIN_PIXELS);
@@ -561,9 +566,8 @@ test.describe("examples/particles-demo (§112, §36)", () => {
   test("a click bursts, and the burst expires on its own (§36 bursts)", async ({
     page,
   }) => {
-    await openDemo(page);
+    await openDemo(page, 3);
     const canvas = page.locator("#scene");
-    await waitForFrames(page, framesFor(3));
 
     // The burst emitter has `emissionRate: 0`, so before a click there is not
     // one burst-coloured pixel anywhere — which is also what makes the
@@ -579,33 +583,18 @@ test.describe("examples/particles-demo (§112, §36)", () => {
       position: { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 },
     });
 
-    // The engine's own account of the click. Waited for rather than read
-    // immediately, and the distinction is a real property of the page rather
-    // than flake tolerance: `emit()` happens in the `pointerdown` listener, but
-    // `#status` is rewritten after `app.step` returns — once per host frame.
-    // So between the click returning and the next frame publishing, the DOM
-    // still says zero bursts. One frame under SwiftShader is tens of
-    // milliseconds against a burst lifetime of 1.6 s, so the count read
-    // afterwards is still the full 900.
-    await page.waitForFunction(
-      () =>
-        Number(
-          document.querySelector<HTMLElement>("#status")?.dataset["bursts"] ??
-            "0",
-        ) === 1,
-      undefined,
-      { timeout: 10_000 },
-    );
+    // emit() runs on pointerdown. The next animation callbacks publish
+    // the full pool to #status, well before the first particle expires.
+    await page.clock.runFor(32);
     const clicked = await readStatus(page);
     expect(statusNumber(clicked.bursts)).toBe(1);
     expect(statusNumber(clicked.burst)).toBe(BURST_COUNT);
 
-    // …and the pixels' account of the same click. Polled rather than slept: one
-    // screenshot costs ~284 ms here, so the peak is found by sampling, and the
-    // *peak* is what is asserted.
+    // Capture every 100 ms of animation until the burst clears the threshold.
+    // The paused clock keeps the GPU readback from consuming the next sample.
     let peakBurstPixels = 0;
-    const deadline = Date.now() + BURST_POLL_SECONDS * 1000;
-    while (Date.now() < deadline) {
+    for (let ms = 0; ms < BURST_POLL_SECONDS * 1000; ms += 100) {
+      await page.clock.runFor(100);
       const stats = measure(await grab(canvas));
       if (stats.burst > peakBurstPixels) peakBurstPixels = stats.burst;
       if (peakBurstPixels >= MINIMUM_BURST_PIXELS) break;
@@ -617,15 +606,8 @@ test.describe("examples/particles-demo (§112, §36)", () => {
 
     // §36 lifetimes: the burst is a burst, not a leak. Wait for the pool to
     // drain — the longest lifetime is 2.4 s — and confirm the screen agrees.
-    await page.waitForFunction(
-      () =>
-        Number(
-          document.querySelector<HTMLElement>("#status")?.dataset["burst"] ??
-            "1",
-        ) === 0,
-      undefined,
-      { timeout: 15_000 },
-    );
+    await page.clock.runFor(2500);
+    expect(statusNumber((await readStatus(page)).burst)).toBe(0);
     const after = measure(await grab(canvas));
     expect(after.burst).toBeLessThanOrEqual(MAXIMUM_RESIDUAL_BURST_PIXELS);
 

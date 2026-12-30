@@ -589,34 +589,44 @@ test.describe("§12: the character-controller family in the browser", () => {
     );
     const restY = await readNumber(page, "py");
 
+    // The 0.92 s flight can finish between Playwright round trips, or take
+    // longer than two wall-clock seconds on a busy software renderer. Record
+    // every published frame in the page, starting before the real key press.
+    const flight = await page.locator("#status").evaluateHandle((status) => {
+      const sample = { airborne: false, apex: 0 };
+      const observer = new MutationObserver(() => {
+        if (status.getAttribute("data-grounded") === "false") {
+          sample.airborne = true;
+          sample.apex = Math.max(
+            sample.apex,
+            Number(status.getAttribute("data-py") ?? NaN),
+          );
+        } else if (sample.airborne) observer.disconnect();
+      });
+      observer.observe(status, { attributeFilter: ["data-frames"] });
+      return sample;
+    });
     await page.keyboard.press("Space");
-    // Sample the flight. The whole arc is 0.92 s; polling as fast as the
-    // attributes can be read catches several frames near the apex.
-    const deadline = Date.now() + 2000;
-    let apex = restY;
-    let wasAirborne = false;
-    while (Date.now() < deadline) {
-      const y = await readNumber(page, "py");
-      if (y > apex) apex = y;
-      const grounded = await page
-        .locator("#status")
-        .getAttribute("data-grounded");
-      if (grounded === "false") wasAirborne = true;
-      await waitForFrames(page, framesFor(0.04));
-    }
-
-    expect(wasAirborne, "the character never left the ground").toBe(true);
-    expect(
-      apex - restY,
-      `the jump peaked ${(apex - restY).toFixed(2)} above rest — not a jump`,
-    ).toBeGreaterThanOrEqual(JUMP_RISE_MINIMUM);
+    await expect
+      .poll(async () => (await flight.jsonValue()).airborne, {
+        message: "the character never left the ground",
+        timeout: 10_000,
+      })
+      .toBe(true);
 
     // What goes up comes down, onto the same floor.
     await expect(page.locator("#status")).toHaveAttribute(
       "data-grounded",
       "true",
-      { timeout: 3000 },
+      { timeout: 10_000 },
     );
+    const { apex } = await flight.jsonValue();
+    await flight.dispose();
+    expect(
+      apex - restY,
+      `the jump peaked ${(apex - restY).toFixed(2)} above rest — not a jump`,
+    ).toBeGreaterThanOrEqual(JUMP_RISE_MINIMUM);
+
     const landedY = await readNumber(page, "py");
     expect(Math.abs(landedY - restY)).toBeLessThanOrEqual(STANDING_TOLERANCE);
 
