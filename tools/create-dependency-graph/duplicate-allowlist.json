@@ -1282,6 +1282,22 @@
         "packages/geometry/src/convex-hull.ts"
       ],
       "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
+    },
+    {
+      "names": ["FilmPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts",
+        "packages/render/src/dot-film.ts"
+      ],
+      "reason": "The FilmPass add-on adapts composer buffers and time uniforms to the native render FilmPass. The native class owns the grain effect."
+    },
+    {
+      "names": ["DotScreenPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
+        "packages/render/src/dot-film.ts"
+      ],
+      "reason": "The DotScreenPass add-on adapts composer targets and mutable uniforms to the native render DotScreenPass. Only the native class computes the halftone effect."
     }
   ]
 }
