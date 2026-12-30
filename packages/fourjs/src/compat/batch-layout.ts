@@ -12,6 +12,7 @@ export interface BatchRange {
   start: number;
   count: number;
 }
+/** A reserved span keeps its allocation until compaction even after deletion. */
 export type BatchSlot = BatchRange & { active: boolean };
 
 // fourJS stages one transformed copy per instance. Bound both the reserved
@@ -19,6 +20,7 @@ export type BatchSlot = BatchRange & { active: boolean };
 export const vertexLimit = 1_048_576;
 export const indexLimit = 3 * vertexLimit;
 export const slotLimit = 100_000;
+/** Check a requested batch capacity against the applicable allocation limit. */
 export function capacity(n: number, max: number) {
   if (!Number.isSafeInteger(n) || n < 0 || n > max)
     throw new RangeError("Invalid batch capacity or reservation.");
