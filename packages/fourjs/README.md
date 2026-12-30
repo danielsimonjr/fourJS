@@ -706,6 +706,48 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### WebXR controllers and WebGL presentation
+
+`fourJS/compat/three` and `fourJS/compat/webgpu` expose `WebXRController`. For a live session, use `WebGLRenderer.xr` in a secure browser context. Attach the camera and input spaces to a common group. Moving or turning that group moves the eyes, hands and pointing rays together. The runtime continues to supply local poses in meters.
+
+```js
+import { Group, Raycaster } from "fourJS/compat/three";
+
+// Start with a WebGLRenderer, a scene, a camera and an Enter VR button.
+const rig = new Group();
+const xr = renderer.xr;
+xr.enabled = true;
+xr.setReferenceSpaceType("local-floor");
+const ray = xr.getController(0);
+const grip = xr.getControllerGrip(0);
+const hand = xr.getHand(0);
+rig.add(camera, ray, grip, hand);
+scene.add(rig);
+
+const picker = new Raycaster();
+ray.addEventListener("select", () => {
+  if (!ray.visible) return;
+  picker.setFromXRController(ray);
+  const [hit] = picker.intersectObjects(scene.children);
+  if (hit) hit.object.dispatchEvent({ type: "picked", point: hit.point });
+});
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+
+enterVR.onclick = async () => {
+  const session = await navigator.xr.requestSession("immersive-vr", {
+    requiredFeatures: ["local-floor"],
+    optionalFeatures: ["hand-tracking"],
+  });
+  await xr.setSession(session);
+};
+```
+
+The controller groups survive disconnection. Attach a model to the grip and a pointer to the target ray. Connection, selection and squeeze events expose the source in `event.data`. Read `hasLinearVelocity` and `hasAngularVelocity` before using a velocity. When the device grants hand tracking, `hand.joints["index-finger-tip"]` exposes a tracked group with a `jointRadius` in meters. Check the joint's visibility before using its pose. A pinch starts at 15 mm and ends above 25 mm between the thumb and index tips. Listen for `pinchstart` and `pinchend` or read `hand.inputState.pinching`.
+
+To teleport, pass an offset reference space to `xr.setReferenceSpace()`. Pass `null` to return to the original space. The animation callback receives the XR frame as its second argument during tracked frames. The desktop loop resumes when the session ends. Calling `await xr.setSession(null)` ends the active session. Renderer disposal also ends it.
+
+The compatibility renderer draws directly to the WebGL base layer with each eye's projection and viewport. It skips the desktop output-conversion pass. The aggregate camera uses the viewer pose and the first eye's projection. For asymmetric projection work use `xr.getCamera().cameras`. For layers, depth sensing, anchors and environmental hit tests, use the native `startWebXRPresentation` API instead. WebGPU headset presentation is unavailable.
+
 ### Compatibility controls and glTF
 
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.

@@ -21,6 +21,8 @@ import {
   WebglRenderer,
 } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
+import { WebXRManager } from "./xr-manager.js";
+import type { WebXRFrame } from "../webxr-types.js";
 import { Color, type ColorRepresentation } from "./basic.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
 import { InstancedMesh } from "./instanced-mesh.js";
@@ -45,6 +47,7 @@ interface Surface {
   style?: { width: string; height: string };
   getContext(id: "webgl2"): unknown;
 }
+type Loop = (time: number, frame?: WebXRFrame) => void;
 type BrowserCanvas = typeof globalThis extends {
   HTMLCanvasElement: { prototype: infer T };
 }
@@ -112,7 +115,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #target: RenderTarget | null = null;
   #output?: NativeTarget;
   #frame?: number;
-  #loop: ((time: number) => void) | null = null;
+  #loop: Loop | null = null;
   #generation = 0;
   #ready = false;
   #disposed = false;
@@ -222,16 +225,31 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     return this.#target;
   }
   protected abstract enableInstances(): void;
-  render(scene: Object3D, camera: Camera): void {
+  protected get presentation(): WebXRManager | undefined {
+    return undefined;
+  }
+  render(scene: Object3D, source: Camera): void {
     if (this.#disposed || !this.#ready)
       throw new Error(
         "Expected a live initialized renderer. Await init() before rendering.",
       );
+    const manager = this.presentation;
+    const xr =
+      !this.#target && manager?.enabled && manager.isPresenting
+        ? manager
+        : undefined;
+    if (xr) {
+      if (!xr.getFrame()) return;
+      if (xr.cameraAutoUpdate) xr.updateCamera(source);
+    }
+    const camera = xr?.getCamera() ?? source;
     const { width, height } = this.domElement;
-    if (!this.#target && (!width || !height)) return;
+    if (!this.#target && !xr && (!width || !height)) return;
     const array = camera instanceof ArrayCamera;
     if (array && camera.cameras.length === 0) return;
     const background = scene instanceof Scene ? scene.background : null;
+    const blendMode = xr?.getEnvironmentBlendMode();
+    const passthrough = blendMode === "alpha-blend" || blendMode === "additive";
     let videos: Set<VideoTexture> | undefined;
     function refresh(map: unknown) {
       if (map instanceof VideoTexture && !map.disposed && !videos?.has(map)) {
@@ -288,14 +306,16 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
           )
             throw new RangeError("Invalid ArrayCamera viewport.");
           Object.assign(view, { x, y, width, height, normalized: false });
-          if (index === 0 && this.autoClear) view.clearSurface = true;
+          if (!xr && index === 0 && this.autoClear) view.clearSurface = true;
         }
       }
       if (background || this.autoClear)
         view.clearColor =
           background && "isColor" in background
             ? [...background.native, 1]
-            : [...this.#clear.native, this.#alpha];
+            : passthrough && !background
+              ? [0, 0, 0, 0]
+              : [...this.#clear.native, this.#alpha];
       return view;
     });
     const lights: ShadowLight[] = [];
@@ -320,7 +340,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     // Render transparencies in linear light and perform the transfer once,
     // after blending. Off-screen targets stay in linear working space.
     let target = this.#target?.native;
-    const convert = !target && this.outputColorSpace === SRGBColorSpace;
+    const convert = !xr && !target && this.outputColorSpace === SRGBColorSpace;
     if (convert) {
       this.#output ??= new NativeTarget({
         width,
@@ -332,9 +352,11 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         this.#output.resize(width, height);
       target = this.#output;
     }
-    drawWithShadows(this.shadowMap, lights, () =>
-      this.native.render(scene.native, views, undefined, target),
-    );
+    drawWithShadows(this.shadowMap, lights, () => {
+      if (xr && this.native instanceof WebglRenderer)
+        this.native.render(scene.native, views, undefined, xr.surface());
+      else this.native.render(scene.native, views, undefined, target);
+    });
     if (convert && target) {
       this.native.renderEffect({
         kind: "effect",
@@ -372,12 +394,16 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getAnimationLoop() {
     return this.#loop;
   }
-  protected scheduleLoop(callback: ((time: number) => void) | null) {
+  protected scheduleLoop(callback: Loop | null) {
     const generation = ++this.#generation;
     if (this.#frame !== undefined) host.cancelAnimationFrame?.(this.#frame);
     this.#frame = undefined;
     this.#loop = null;
     if (!callback) return;
+    if (!this.#disposed && this.presentation?.isPresenting) {
+      this.#loop = callback;
+      return;
+    }
     if (!host.requestAnimationFrame || this.#disposed)
       throw new Error(
         "A live renderer and animation frame scheduler are required.",
@@ -390,13 +416,12 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     this.#frame = host.requestAnimationFrame(tick);
     this.#loop = callback;
   }
-  abstract setAnimationLoop(
-    callback: ((time: number) => void) | null,
-  ): void | Promise<void>;
+  abstract setAnimationLoop(callback: Loop | null): void | Promise<void>;
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
     void this.setAnimationLoop(null);
+    this.presentation?.dispose();
     this.#output?.dispose();
     this.native.dispose();
   }
@@ -405,6 +430,10 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
 /** Synchronous WebGL2 initialization, with explicit failure on unsupported canvases. */
 export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   readonly isWebGLRenderer = true;
+  readonly xr: WebXRManager;
+  protected override get presentation() {
+    return this.xr;
+  }
   protected override enableInstances(): void {
     this.native.batching ??= instanceBatching(new GlBatching());
   }
@@ -415,13 +444,24 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
     registerGlShadowAtlas();
     registerNodeMaterialPipeline();
     super(new WebglRenderer(), options);
+    this.xr = new WebXRManager(
+      this.native,
+      () =>
+        this.scheduleLoop(
+          this.xr.isPresenting || host.requestAnimationFrame
+            ? this.getAnimationLoop()
+            : null,
+        ),
+      (time, frame) => this.getAnimationLoop()?.(time, frame),
+      options,
+    );
     const ready = this.init();
     if (!this.native.initialized) {
       void ready.catch(() => undefined);
       throw new Error("WebGL2 initialization failed.");
     }
   }
-  setAnimationLoop(callback: ((time: number) => void) | null) {
+  setAnimationLoop(callback: Loop | null) {
     this.scheduleLoop(callback);
   }
   getContext() {

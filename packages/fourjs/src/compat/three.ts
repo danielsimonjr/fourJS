@@ -51,6 +51,7 @@ export {
   RenderTarget,
   type RendererOptions,
 } from "./renderer.js";
+export { WebXRController } from "./xr-controller.js";
 export { Raycaster, type Intersection } from "./raycaster.js";
 export * from "./animation.js";
 export * from "./standard.js";
