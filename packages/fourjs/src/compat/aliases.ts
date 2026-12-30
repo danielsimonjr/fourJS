@@ -16,6 +16,12 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/loaders/GLTFLoader.js",
     "three/addons/exporters/GLTFExporter.js":
       prefix + "addons/exporters/GLTFExporter.js",
+    "three/addons/exporters/OBJExporter.js":
+      prefix + "addons/exporters/OBJExporter.js",
+    "three/addons/exporters/PLYExporter.js":
+      prefix + "addons/exporters/PLYExporter.js",
+    "three/addons/exporters/STLExporter.js":
+      prefix + "addons/exporters/STLExporter.js",
     "three/tsl": prefix + "tsl",
     "three/addons/math/ImprovedNoise.js":
       prefix + "addons/math/ImprovedNoise.js",

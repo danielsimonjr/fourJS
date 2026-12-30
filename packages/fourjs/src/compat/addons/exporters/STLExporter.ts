@@ -1,0 +1,52 @@
+import {
+  exportAsciiStl,
+  exportBinaryStl,
+  type StlMesh,
+} from "@fourjs/geometry";
+import { exportDrawGroups } from "../../../export-draw-groups.js";
+import { posedPositions } from "../../../posed-positions.js";
+import type { Object3D } from "../../object3d.js";
+import { visitMeshes } from "./mesh-export.js";
+
+export interface STLExporterOptions {
+  binary?: boolean;
+}
+export interface STLExporterOptionsBinary extends STLExporterOptions {
+  binary: true;
+}
+export interface STLExporterOptionsString extends STLExporterOptions {
+  binary?: false;
+}
+
+/** Write world-space triangles as ASCII or a little-endian binary STL view. */
+export class STLExporter {
+  parse(
+    object: Object3D,
+    options: STLExporterOptionsBinary,
+  ): DataView<ArrayBuffer>;
+  parse(object: Object3D, options?: STLExporterOptionsString): string;
+  parse(
+    object: Object3D,
+    options: STLExporterOptions,
+  ): string | DataView<ArrayBuffer>;
+  parse(
+    object: Object3D,
+    options: STLExporterOptions = {},
+  ): string | DataView<ArrayBuffer> {
+    const meshes: StlMesh[] = [];
+    visitMeshes(object, (mesh) => {
+      const geometry = mesh.geometry.native;
+      if (geometry.mode !== "triangles") return;
+      meshes.push({
+        geometry,
+        transform: mesh.matrixWorld,
+        groups: exportDrawGroups(geometry, mesh.material),
+        // Deform the authored triangles even if the renderer bound wireframe edges.
+        positions: posedPositions(mesh.native, geometry),
+      });
+    });
+    return options.binary
+      ? new DataView(exportBinaryStl(meshes))
+      : exportAsciiStl(meshes, "exported");
+  }
+}

@@ -19,6 +19,23 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
+import { PLYExporter } from "three/addons/exporters/PLYExporter.js";
+import { STLExporter } from "three/addons/exporters/STLExporter.js";
+
+export function exportSurfaces(scene: Scene) {
+  const obj: string = new OBJExporter().parse(scene);
+  const ascii: string = new STLExporter().parse(scene);
+  const stl: DataView = new STLExporter().parse(scene, { binary: true });
+  const ply = new PLYExporter();
+  const text: string = ply.parse(scene, (data) => data.startsWith("ply"));
+  const binary: ArrayBuffer = ply.parse(scene, (data) => new DataView(data), {
+    binary: true,
+    littleEndian: true,
+    excludeAttributes: ["color"],
+  });
+  return { obj, ascii, stl, text, binary };
+}
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);

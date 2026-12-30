@@ -3,9 +3,11 @@ import type { Material } from "@fourjs/materials";
 import type { Mesh } from "@fourjs/render";
 
 /** Returns posed local coordinates when skinning or morph weights deform the authored mesh. */
-export function posedPositions(node: Mesh<Material>): Float32Array | undefined {
-  const geometry = node.bindGeometry,
-    weights = node.morphTargetWeights;
+export function posedPositions(
+  node: Mesh<Material>,
+  geometry = node.bindGeometry,
+): Float32Array | undefined {
+  const weights = node.morphTargetWeights;
   let positions: Float32Array | undefined;
   if (node.skeleton && geometry.joints && geometry.weights) {
     const pose = new CpuSkinning(geometry);

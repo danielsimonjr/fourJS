@@ -193,6 +193,18 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/exporters/OBJExporter.js": {
+      "types": "./dist/compat/addons/exporters/OBJExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/OBJExporter.js"
+    },
+    "./compat/addons/exporters/PLYExporter.js": {
+      "types": "./dist/compat/addons/exporters/PLYExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/PLYExporter.js"
+    },
+    "./compat/addons/exporters/STLExporter.js": {
+      "types": "./dist/compat/addons/exporters/STLExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/STLExporter.js"
     }
   },
   "files": [
