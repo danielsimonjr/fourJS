@@ -1,3 +1,4 @@
+import { firstTime, playbackFrame } from "./clip-playback.js";
 import { pose } from "./motion.ts";
 import { load } from "./project.ts";
 import { initialSettings } from "./types.ts";
@@ -30,7 +31,9 @@ async function mount() {
       ...settings,
       helpers: false,
     });
-  show(items);
+  const at = (time: number) => items.map((it) => pose(it, time));
+  const initial = settings.activeClip ? at(firstTime(settings)) : items;
+  show(initial);
   await viewport.ready();
   if (settings.editable) {
     const edit = document.querySelector("a")!;
@@ -41,12 +44,12 @@ async function mount() {
   document.title = name;
   let raf = 0;
   let scripts: Awaited<ReturnType<typeof startScripts>> | undefined;
-  function stop() {
+  function stop(scene = initial) {
     cancelAnimationFrame(raf);
     scripts?.stop();
     scripts = undefined;
     play.textContent = "Play";
-    show(items);
+    show(scene);
   }
   play.disabled = false;
   play.onclick = async () => {
@@ -60,23 +63,16 @@ async function mount() {
       play.textContent = "Stop";
       const start = performance.now();
       function frame(now: number) {
-        const elapsed = Math.max(
-          0,
-          ((now - start) / 1000) * settings.timeScale,
+        const { elapsed, time, done } = playbackFrame(
+          settings,
+          (now - start) / 1000,
         );
-        if (!settings.loop && elapsed >= settings.duration) {
-          stop();
+        if (done) {
+          stop(settings.activeClip ? at(time) : initial);
           return;
         }
-        const time = elapsed % settings.duration;
         if (!scripts) return;
-        show(
-          scripts.step(
-            time,
-            items.map((it) => pose(it, time)),
-            elapsed,
-          ),
-        );
+        show(scripts.step(time, at(time), elapsed));
         raf = requestAnimationFrame(frame);
       }
       raf = requestAnimationFrame(frame);

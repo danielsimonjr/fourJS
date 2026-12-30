@@ -1,5 +1,11 @@
 import { presentXR, xrSupported, type XRMode } from "./xr-preview.js";
-import { OrbitControls, TransformGizmo, exportMeshSceneGlb } from "fourJS";
+import {
+  OrbitControls,
+  TransformGizmo,
+  exportMeshSceneGlb,
+  createAnimationPathGuide,
+} from "fourJS";
+import type { AnimationClip } from "fourJS/animation";
 import { Application } from "fourJS/application";
 import {
   PointerInput,
@@ -27,6 +33,8 @@ import {
   PerspectiveCamera,
   createFullscreenViewport,
   getNodeWorldPosition,
+  resolveWorldTransform,
+  setNodeWorldMatrix,
   type Node,
 } from "fourJS/scene";
 import { background, shadowTexture, workspaceGrid } from "./studio.ts";
@@ -202,7 +210,8 @@ export async function createViewport(
     getScene: () => current.getScene(),
     activeCamera: () => current.activeCamera(),
     glb: () => current.glb(),
-    withScene: <T>(fn: (group: Group) => T) => current.withScene(fn),
+    withScene: <T>(fn: (group: Group) => T, restoreBindWeights = false) =>
+      current.withScene(fn, restoreBindWeights),
     object: (id: string) => current.object(id),
     geometryInfo: (id: string) => current.geometryInfo(id),
     xrSupported: (mode: XRMode) =>
@@ -251,6 +260,8 @@ async function startViewport(
   let gridVisible = true;
   let settings = defaults;
   const effects = new Group();
+  let guideClip: AnimationClip | undefined;
+  let pathGuide: ReturnType<typeof createAnimationPathGuide> | undefined;
   const sun = new DirectionalLight({ intensity: 0.72 });
   sun.position.set(4, 8, 5);
   sun.lookAt(new Vector3());
@@ -325,6 +336,13 @@ async function startViewport(
     const editor = isEditor();
     grid.visible = gridVisible && !clean;
     effects.visible = true;
+    if (pathGuide) {
+      const parent = active?.root.parent;
+      pathGuide.scene.visible =
+        !!parent && !!active?.visible && editor && !clean && settings.helpers;
+      if (pathGuide.scene.visible && parent)
+        setNodeWorldMatrix(pathGuide.scene, resolveWorldTransform(parent));
+    }
     for (const assembly of items.values()) {
       const { root, item, guide, visible } = assembly;
       updateLens(root, item, camera.aspect);
@@ -530,7 +548,22 @@ async function startViewport(
     tool: Tool,
     showGrid: boolean,
     preferences: ViewSettings = defaults,
+    positionTrack?: AnimationClip,
   ) {
+    // Keep helper geometry outside the exported subtree. Reuse it while scrubbing.
+    if (positionTrack !== guideClip) {
+      pathGuide?.dispose();
+      guideClip = positionTrack;
+      pathGuide = positionTrack
+        ? createAnimationPathGuide(positionTrack, "position", {
+            divisions: positionTrack.duration,
+            color: [0.15, 0.06, 0.8, 1],
+            markerColor: [1, 0.29, 0.02, 1],
+            markerSize: 8,
+          })
+        : undefined;
+      if (pathGuide) effects.add(pathGuide.scene);
+    }
     settings = preferences;
     gridVisible = showGrid;
     const overImage =
@@ -676,6 +709,7 @@ async function startViewport(
       throw Error("Choose WebGL 2 in Project → Renderer to enter XR.");
     if (immersive) throw Error("An XR preview is already running.");
     immersive = mode;
+    if (pathGuide) pathGuide.scene.visible = false;
     cancelAnimationFrame(frame);
     frame = 0;
     grid.visible = gizmo.visible = false;
@@ -751,10 +785,13 @@ async function startViewport(
     });
   }
   // Exporters run synchronously, so the renderer never sees the material swap.
-  function withScene<T>(callback: (group: Group) => T): T {
+  function withScene<T>(
+    callback: (group: Group) => T,
+    restoreBindWeights = false,
+  ): T {
     const surfaces = Array.from(items.values()).flatMap((i) => i.surfaces);
     try {
-      for (const part of surfaces) part.display(true);
+      for (const part of surfaces) part.display(true, restoreBindWeights);
       return callback(content);
     } finally {
       for (const part of surfaces) part.display(false);
@@ -793,6 +830,7 @@ async function startViewport(
       tools.gizmo.dispose();
     }
     for (const assembly of items.values()) assembly.dispose();
+    pathGuide?.dispose();
     grid.geometry.dispose();
     grid.material.dispose();
     grid.dispose();

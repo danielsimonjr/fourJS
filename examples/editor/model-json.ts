@@ -56,7 +56,7 @@ export function textureImage(texture: Texture) {
  * A shared indexed vertex can occur at multiple distances in the draw order. */
 export function sceneJson(
   scene: Group,
-  animation?: AnimationClip,
+  animations: readonly AnimationClip[] = [],
   items: readonly Item[] = [],
 ) {
   const styles = new Map(items.map((item) => [item.id, item.surface]));
@@ -92,7 +92,7 @@ export function sceneJson(
       });
       node.geometry = computeLineDistances(copy);
     });
-    return writeScene(scene, animation, dashed);
+    return writeScene(scene, animations, dashed);
   } finally {
     for (const reset of restore) reset();
   }
@@ -100,11 +100,11 @@ export function sceneJson(
 
 function writeScene(
   scene: Group,
-  animation: AnimationClip | undefined,
+  animations: readonly AnimationClip[],
   dashed: Map<Material, ReturnType<typeof dashPattern>>,
 ) {
-  const nodeAnimations = animation
-    ? new Map([[scene, [animation]]])
+  const nodeAnimations = animations.length
+    ? new Map([[scene, animations]])
     : undefined;
   const meta: ThreeTextureJSONMeta = { images: {}, textures: {} };
   const mapped = new Map<Material, Record<string, unknown>>();

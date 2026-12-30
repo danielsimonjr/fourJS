@@ -6949,3 +6949,7 @@ Use the [editor workflow checks](examples/editor/COVERAGE.md) and run the Chromi
 ### 2026-12-30 — Editor installation
 
 Keep Electron in the private `examples/editor/desktop` project with its own npm lockfile. The desktop shell serves the same Vite output as Pages through `fourjs://editor/`. The production web app registers a worker scoped to the editor directory. Preserve the app markup delimiters in `index.html` so website export can remove installation code from a published project.
+
+### 2026-12-30 — Editor animation ranges
+
+Keep clip ranges in project seconds and rebase keys to zero for each exported clip. Legacy version 2 documents without ranges use the full timeline. Playback evaluates transforms and optional weights into temporary poses. Keep mesh buffers shared and export the authored rest weights with the animation channels. The position guide belongs to viewport helpers, outside the exported scene.

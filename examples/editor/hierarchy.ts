@@ -1,6 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "fourJS/math";
 import { checkCapacity, newId, object } from "./project.js";
-import { pose } from "./motion.js";
+import { authoredPose, pose } from "./motion.js";
 import type { Item, Session, Vec, Keyframe } from "./types.js";
 import { notify } from "./controls.js";
 
@@ -126,10 +126,14 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
   if (times.size) {
     next.keyframes = Array.from(times)
       .sort((a, b) => a - b)
-      .map((time): Keyframe => ({
-        time,
-        ...rebase(from, to, pose(item, time), time),
-      }));
+      .map((time): Keyframe => {
+        const sample = pose(item, time);
+        return {
+          time,
+          ...rebase(from, to, sample, time),
+          ...(sample.sampledWeights && { weights: sample.sampledWeights }),
+        };
+      });
   }
   return next;
 }
@@ -421,7 +425,8 @@ export function hierarchy(session: Session, redraw: () => void) {
     }
   }
 
-  function moveTogether(next: Item) {
+  function moveTogether(preview: Item) {
+    const next = authoredPose(preview);
     const current = session.selected;
     if (!current || !extra.size) {
       session.update(next, "Transform " + next.name);
@@ -433,7 +438,7 @@ export function hierarchy(session: Session, redraw: () => void) {
     const items = session.items.map((it) =>
       set.includes(it)
         ? {
-            ...it,
+            ...(it === current ? next : it),
             position: delta(it.position, "position"),
             rotation: delta(it.rotation, "rotation"),
             scale: delta(it.scale, "scale"),

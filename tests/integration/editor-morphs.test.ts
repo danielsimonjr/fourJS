@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { StandardMaterial } from "fourJS/materials";
 import { Mesh } from "fourJS/render";
+import { Bone, Skeleton } from "fourJS/scene";
+import { SceneEditorSession } from "fourJS/ui/editor";
 import { exportModel, importModels } from "../../examples/editor/formats.js";
 import { modifyGeometry } from "../../examples/editor/geometry-modifiers.js";
+import { hierarchy } from "../../examples/editor/hierarchy.js";
 import {
   buildImportedMesh,
   meshBuffers,
@@ -10,10 +13,17 @@ import {
 import {
   bakeMorphs,
   editMorph,
+  morphPlayback,
   rememberMorphs,
 } from "../../examples/editor/morph-targets.js";
+import { authoredPose, keyed, pose } from "../../examples/editor/motion.js";
 import { load, object, readItem, save } from "../../examples/editor/project.js";
-import type { MeshData } from "../../examples/editor/types.js";
+import {
+  initialSettings,
+  type EditorSettings,
+  type Item,
+  type MeshData,
+} from "../../examples/editor/types.js";
 
 function triangle(): MeshData {
   return {
@@ -27,6 +37,148 @@ function triangle(): MeshData {
     ],
   };
 }
+
+function animatedMesh() {
+  const start = keyed({ ...object("Mesh", [0, 0, 0]), mesh: triangle() }, 0);
+  return keyed(
+    { ...start, position: [2, 0, 0], sampledWeights: [1.25, -0.5] },
+    2,
+  );
+}
+
+describe("animated editor morphs", () => {
+  it("interpolates the full pose and keys the preview without changing the bind weights", () => {
+    const item = animatedMesh();
+    expect(pose(item, -1).sampledWeights).toEqual([0.25, 0.5]);
+    expect(pose(item, 3).sampledWeights).toEqual([1.25, -0.5]);
+    const preview = pose(item, 1);
+    expect(preview.position).toEqual([1, 0, 0]);
+    expect(preview.sampledWeights).toEqual([0.75, 0]);
+    expect(preview.mesh).toBe(item.mesh);
+    const saved = keyed(preview, 1.00023, true);
+    expect(saved.keyframes?.[1]).toMatchObject({
+      time: 1.00023,
+      weights: [0.75, 0],
+      position: [1, 0, 0],
+    });
+    expect(saved).not.toHaveProperty("sampledWeights");
+    expect(saved.mesh).toBe(item.mesh);
+    expect(saved.mesh?.morphs?.map((m) => m.weight)).toEqual([0.25, 0.5]);
+    expect(item.keyframes).toHaveLength(2);
+    expect(save({ name: "Preview", items: [preview] })).not.toContain(
+      "sampledWeights",
+    );
+    const [copy] = load(save({ name: "Animated", items: [saved] })).items;
+    expect(copy.keyframes).toEqual(saved.keyframes);
+    expect(pose(copy, 1.00023).sampledWeights).toEqual([0.75, 0]);
+  });
+
+  it("retains static defaults for legacy transform-only keys and rejects mismatched targets", () => {
+    const item = animatedMesh();
+    const [first, last] = item.keyframes!;
+    const legacy = { ...first, weights: undefined };
+    expect(
+      pose({ ...item, keyframes: [legacy] }, 1).sampledWeights,
+    ).toBeUndefined();
+    expect(
+      pose({ ...item, keyframes: [legacy, last] }, 1).sampledWeights,
+    ).toEqual([0.75, 0]);
+    for (const weights of [
+      [0],
+      [0, 0, 0],
+      [11, 0],
+      [0, NaN],
+      [-Infinity, 0],
+      ["1", 0],
+    ])
+      expect(() =>
+        readItem({ ...item, keyframes: [{ ...first, weights }] }),
+      ).toThrow();
+    expect(() =>
+      readItem({ ...item, mesh: { positions: triangle().positions } }),
+    ).toThrow();
+  });
+
+  it("keeps sampled weights when moving a child out of an animated group and undoing edits", () => {
+    const parent = keyed(object("Group", [3, 0, 0]), 1);
+    const item = { ...animatedMesh(), parentId: parent.id };
+    const session = new SceneEditorSession<Item, EditorSettings>({
+      name: "Parent",
+      settings: initialSettings,
+      items: [parent, item],
+    });
+    const edit = hierarchy(session, () => {});
+    edit.reparent(item);
+    const child = session.selected!;
+    expect(child.keyframes?.[1]).toMatchObject({
+      time: 1,
+      position: [4, 0, 0],
+      weights: [0.75, 0],
+    });
+    const current = pose(child, 1);
+    const next = authoredPose({ ...current, sampledWeights: [0.75, 0.6] });
+    expect(next.mesh?.morphs?.[0].positions).toBe(
+      child.mesh?.morphs?.[0].positions,
+    );
+    expect(next.mesh?.morphs?.map((m) => m.weight)).toEqual([0.75, 0.6]);
+    expect(next).not.toHaveProperty("sampledWeights");
+    edit.moveTogether({ ...current, position: [4, 1, 0] });
+    expect(session.selected).not.toHaveProperty("sampledWeights");
+    expect(session.selected?.mesh?.morphs?.map((m) => m.weight)).toEqual([
+      0.75, 0,
+    ]);
+    session.undo();
+    expect(session.selected?.mesh?.morphs?.map((m) => m.weight)).toEqual([
+      0.25, 0.5,
+    ]);
+    session.undo();
+    expect(session.items[1]).toEqual(item);
+  });
+
+  it.each([false, true])(
+    "reuses live weights through scrub, export and stop (skin = %s)",
+    (skinned) => {
+      const item = animatedMesh();
+      if (skinned)
+        item.mesh!.skin = {
+          bones: ["Joint"],
+          inverseBindMatrices: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          joints: Array(12).fill(0),
+          weights: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+        };
+      const [mesh] = buildImportedMesh(item).children;
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh.");
+      if (skinned) mesh.skeleton = new Skeleton([new Bone()]);
+      const live = mesh.morphTargetWeights;
+      const runtime = morphPlayback(mesh)!;
+      const positions = () =>
+        Array.from(
+          (skinned ? mesh.geometry : runtime.source).positions.slice(0, 3),
+        );
+      try {
+        expect(positions()).toEqual([0.5, 2, 0]);
+        runtime.update(pose(item, 1).sampledWeights);
+        expect(positions()).toEqual([1.5, 0, 0]);
+        expect(runtime.update(pose(item, 1).sampledWeights)).toBe(false);
+        runtime.useBindWeights(true);
+        expect(Array.from(live!)).toEqual([0.25, 0.5]);
+        expect(mesh.bindGeometry.positions[0]).toBe(0);
+        runtime.useBindWeights(false);
+        expect(Array.from(live!)).toEqual([0.75, 0]);
+        runtime.update(pose(item, 2).sampledWeights);
+        expect(positions()).toEqual([2.5, -2, 0]);
+        runtime.update();
+        expect(positions()).toEqual([0.5, 2, 0]);
+        expect(mesh.morphTargetWeights).toBe(live);
+      } finally {
+        runtime.dispose();
+        mesh.bindGeometry.dispose();
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+});
 
 describe("editor morph targets", () => {
   it.each(["glb", "gltf"])(

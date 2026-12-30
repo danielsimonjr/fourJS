@@ -25,6 +25,67 @@ function state(items: Item[]) {
   });
 }
 describe("portable scene editing", () => {
+  it("keeps named ranges, reverse playback and morph keys separate from a transient pose", () => {
+    const mesh = object("Mesh", [0, 0, 0]);
+    const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    mesh.mesh = {
+      positions,
+      morphs: [{ name: "Smile", weight: 0.25, positions }],
+    };
+    const { position, rotation, scale } = mesh;
+    const frame = { position, rotation, scale, time: 2, weights: [-0.5] };
+    mesh.keyframes = [frame];
+    mesh.sampledWeights = [0.5];
+    const settings = {
+      ...initialSettings,
+      clips: [{ name: "Smile", start: 1, end: 2 }],
+      activeClip: "Smile",
+      timeScale: -0.5,
+    };
+    const source = save({ name: "Pose", items: [mesh], settings });
+    expect(source).not.toContain("sampledWeights");
+    const project = load(source);
+    expect(project.settings).toEqual(settings);
+    expect(project.items[0].mesh?.morphs?.[0].weight).toBe(0.25);
+    expect(project.items[0].keyframes).toEqual([frame]);
+    for (const weights of [[], [0, 1], [-11], [11], [null], "invalid"]) {
+      const doc = JSON.parse(source);
+      doc.items[0].keyframes[0].weights = weights;
+      expect(() => load(JSON.stringify(doc))).toThrow();
+    }
+    delete mesh.mesh.morphs;
+    expect(() => load(save({ name: "Pose", items: [mesh] }))).toThrow();
+  });
+
+  it("rejects malformed or ambiguous clip selections before loading a project", () => {
+    const clip = { name: "Out", start: 1, end: 2 };
+    const base = JSON.parse(save(sample()));
+    for (const settings of [
+      { clips: [clip, clip] },
+      {
+        clips: Array.from({ length: 65 }, (_, n) => ({
+          ...clip,
+          name: String(n),
+        })),
+      },
+      { activeClip: "Missing" },
+      { activeClip: "In", clips: [clip] },
+      { timeScale: -11 },
+      { clips: "Out" },
+      ...[
+        { name: "" },
+        { name: " Out" },
+        { name: "x".repeat(129) },
+        { start: -1 },
+        { end: 1 },
+        { end: 0 },
+        { end: 11 },
+        { end: null },
+      ].map((patch) => ({ clips: [{ ...clip, ...patch }] })),
+    ]) {
+      expect(() => load(JSON.stringify({ ...base, settings }))).toThrow();
+    }
+  });
   it("migrates version one projects, preserving settings, IDs and scripts in version two", () => {
     const document = JSON.parse(save(sample())) as Record<string, unknown>;
     document.version = 1;

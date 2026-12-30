@@ -139,12 +139,13 @@ export interface MeshData {
     tangents?: number[];
   }[];
 }
-/** Local transform at a specific time, measured in seconds. */
+/** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {
   time: number;
   position: Vec;
   rotation: Vec;
   scale: Vec;
+  weights?: number[];
 }
 /** Editable scene object. Angles are in degrees. */
 export interface Item extends MaterialFields {
@@ -173,6 +174,8 @@ export interface Item extends MaterialFields {
   showNormals?: boolean;
   geometry?: Record<string, string | number | boolean>;
   mesh?: MeshData;
+  /** Evaluated by playback only. Mesh weights remain the editable rest pose. */
+  sampledWeights?: number[];
   light?: {
     intensity?: number;
     distance?: number;
@@ -201,9 +204,19 @@ export interface Item extends MaterialFields {
   scripts?: { name: string; source: string }[];
 }
 
+/** A named interval on the project timeline, in seconds. */
+export interface ClipRange {
+  name: string;
+  start: number;
+  end: number;
+}
+
 /** Persisted timeline and publication choices for this document. */
 export interface EditorSettings extends ViewSettings {
   duration: number;
+  clips?: ClipRange[];
+  /** An absent name plays the complete timeline. */
+  activeClip?: string;
   loop: boolean;
   timeScale: number;
   editable: boolean;

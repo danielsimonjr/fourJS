@@ -15,6 +15,7 @@ import {
   buildImportedMesh,
 } from "../../examples/editor/imported-mesh.js";
 import { load, object, save } from "../../examples/editor/project.js";
+import type { ClipRange } from "../../examples/editor/types.js";
 
 const triangle =
   "mtllib shape.mtl\no Triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl red\nf 1 2 3\n";
@@ -72,6 +73,33 @@ afterEach(() => {
 });
 
 describe("scene editor model interchange", () => {
+  it("bounds repeated interior keys before expanding overlapping clips into tracks", () => {
+    const { root, dispose } = model();
+    const item = object("Mesh", [0, 0, 0]);
+    root.children[0].metadata.editorId = item.id;
+    item.keyframes = Array.from({ length: 315 }, (_, time) => ({
+      time,
+      position: [time, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    }));
+    const clips = Array.from({ length: 64 }, (_, i) => ({
+      name: String(i),
+      start: 0,
+      end: 314,
+    }));
+    try {
+      expect(() => exportModel(root, "glb", [item], undefined, clips)).toThrow(
+        /reduce their overlap/,
+      );
+      expect(
+        exportModel(root, "glb", [item], undefined, clips.slice(0, 2)).size,
+      ).toBeGreaterThan(0);
+    } finally {
+      dispose();
+    }
+  });
+
   it.each(["glb", "gltf", "json"])(
     "preserves transform tracks in %s",
     async (ext) => {
@@ -99,6 +127,165 @@ describe("scene editor model interchange", () => {
       }
     },
   );
+  it.each(["glb", "gltf", "json"])(
+    "cuts and rebases named transform and weight clips in %s without changing the bind blend",
+    async (ext) => {
+      const item = object("Mesh", [0, 0, 0]);
+      item.mesh = {
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+        morphs: [
+          {
+            name: "Smile",
+            weight: 0.25,
+            positions: [0, 0, 0, 1, 0, 0, 0, 2, 0],
+          },
+          {
+            name: "Blink",
+            weight: 0.5,
+            positions: [0, 0, 0, 1, 0, 0, 0, 1, 1],
+          },
+        ],
+      };
+      item.keyframes = [
+        [0, 0.5],
+        [1, 0.25],
+        [0, 0.75],
+      ].map((weights, time) => ({
+        time,
+        position: [time, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        weights,
+      }));
+      const root = new Group();
+      const branch = buildImportedMesh(item);
+      branch.metadata.editorId = item.id;
+      root.add(branch);
+      const [mesh] = branch.children;
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh.");
+      try {
+        const blob = exportModel(root, ext, [item], undefined, [
+          { name: "Up", start: 0.5, end: 1 },
+          { name: "Down", start: 1, end: 1.5 },
+        ]);
+        const ranges: ClipRange[] = [];
+        const imported = await importModels(
+          [new File([blob], "blend." + ext)],
+          ranges,
+        );
+        expect(ranges).toEqual([
+          { name: "Up", start: 0, end: 0.5 },
+          { name: "Down", start: 0.501, end: 1.001 },
+        ]);
+        const { items } = load(save({ name: "Blend", items: imported }));
+        const draw = items.find((i) => i.kind === "Mesh");
+        expect(
+          draw?.mesh?.morphs?.map(({ name, weight }) => [name, weight]),
+        ).toEqual([
+          ["Smile", 0.25],
+          ["Blink", 0.5],
+        ]);
+        expect(
+          draw?.keyframes?.map(({ time, weights }) => [time, weights]),
+        ).toEqual([
+          [0, [0.5, 0.375]],
+          [0.5, [1, 0.25]],
+          [0.501, [1, 0.25]],
+          [1.001, [0.5, 0.5]],
+        ]);
+        expect(
+          items
+            .find((i) => i.id === draw?.parentId)
+            ?.keyframes?.map((k) => k.position[0]),
+        ).toEqual([0.5, 1, 1, 1.5]);
+        expect(Array.from(mesh.morphTargetWeights ?? [])).toEqual([0.25, 0.5]);
+      } finally {
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.bindGeometry.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+  it("applies packed glTF weights only to the target primitives and restores their bind blend for other clips", async () => {
+    const streams = [
+      [0, 0, 0, 1, 0, 0, 0, 1, 0], // bind triangle
+      [0, 0, 0, 0, 0, 0, 0, 1, 0], // first target deltas
+      [0, 0, 0, 0, 0, 0, 0, 0, 1], // second target deltas
+      [0, 1],
+      [0, 1, 1, 0],
+      [0, 0, 0, 2, 0, 0], // time, packed weights, translation
+    ];
+    const bytes = new Float32Array(streams.flat());
+    let offset = 0;
+    const primitive = {
+      attributes: { POSITION: 0 },
+      targets: [{ POSITION: 1 }, { POSITION: 2 }],
+    };
+    const name = "a".repeat(130);
+    const model = {
+      asset: { version: "2.0" },
+      buffers: [{ uri: "packed.bin", byteLength: bytes.byteLength }],
+      bufferViews: streams.map((stream) => {
+        const view = {
+          buffer: 0,
+          byteOffset: offset,
+          byteLength: stream.length * 4,
+        };
+        offset += view.byteLength;
+        return view;
+      }),
+      accessors: streams.map((stream, bufferView) => {
+        const scalar = bufferView === 3 || bufferView === 4;
+        return {
+          bufferView,
+          componentType: 5126,
+          count: stream.length / (scalar ? 1 : 3),
+          type: scalar ? "SCALAR" : "VEC3",
+          min: scalar ? [0] : [0, 0, 0],
+          max: scalar ? [1] : [Math.max(...stream), 1, 1],
+        };
+      }),
+      meshes: [
+        { primitives: [primitive, primitive], weights: [0.25, 0.5] },
+        { primitives: [primitive] },
+      ],
+      nodes: [
+        { mesh: 0, children: [1] },
+        { mesh: 1, name: "Child" },
+      ],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+      animations: ["weights", "translation"].map((path, i) => ({
+        name,
+        samplers: [{ input: 3, output: 4 + i }],
+        channels: [{ sampler: 0, target: { node: i, path } }],
+      })),
+    };
+    const clips: ClipRange[] = [];
+    const items = await importModels(
+      [
+        new File([JSON.stringify(model)], "packed.gltf"),
+        new File([bytes], "packed.bin"),
+      ],
+      clips,
+    );
+    expect(clips.map((c) => c.name)).toEqual([
+      name.slice(0, 128),
+      name.slice(0, 124) + " (2)",
+    ]);
+    const draws = items.filter((i) => i.mesh && i.name !== "Child");
+    expect(draws).toHaveLength(2);
+    for (const draw of draws)
+      expect(draw.keyframes?.map((k) => k.weights)).toEqual([
+        [0, 1],
+        [1, 0],
+        [0.25, 0.5],
+        [0.25, 0.5],
+      ]);
+    const child = items.find((i) => i.name === "Child");
+    expect(child?.keyframes?.at(-1)?.position).toEqual([2, 0, 0]);
+    expect(child?.keyframes?.some((k) => k.weights)).toBe(false);
+  });
   it.each(["glb", "gltf", "json"])(
     "round trips physical material and transparency through %s",
     async (ext) => {
@@ -234,9 +421,23 @@ describe("scene editor model interchange", () => {
         },
       },
     };
-    const items = await importModels([
-      new File([JSON.stringify(data)], "app.js"),
+    const ranges: ClipRange[] = [{ name: "Slide", start: 0, end: 1 }];
+    const source = new File([JSON.stringify(data)], "app.js");
+    const items = await importModels([source], ranges);
+    expect(ranges).toEqual([
+      { name: "Slide", start: 0, end: 1 },
+      { name: "Slide (2)", start: 0, end: 2 },
+      { name: "Pan", start: 2.001, end: 2.001 + 3 },
     ]);
+    const full = Array.from({ length: 63 }, (_, i) => ({
+      name: String(i),
+      start: 0,
+      end: 1,
+    }));
+    await expect(importModels([source], full)).rejects.toThrow(
+      /64 animation clips/,
+    );
+    expect(full).toHaveLength(63);
     const lens = items.find((it) => it.name === "Lens");
     expect(
       lens?.keyframes?.map((frame) => Math.round(frame.time * 1000)),

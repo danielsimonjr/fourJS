@@ -57,7 +57,7 @@ import { ModelFiles } from "./model-files.js";
 import { importedAnimation, threeAnimation } from "./model-animation.js";
 import { ModelSnapshot } from "./model-snapshot.js";
 import { checkCapacity, readItem } from "./project.js";
-import type { Item, Keyframe } from "./types.js";
+import type { ClipRange, Item, Keyframe } from "./types.js";
 
 const limits = {
   maximumBytes: 64 * 1024 * 1024,
@@ -167,7 +167,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-async function threeJson(file: File, local: ModelFiles) {
+async function threeJson(file: File, local: ModelFiles, ranges: ClipRange[]) {
   let data: unknown;
   try {
     data = JSON.parse(await file.text());
@@ -221,7 +221,7 @@ async function threeJson(file: File, local: ModelFiles) {
     }
     return {
       scene: asset.root,
-      frames: threeAnimation(asset),
+      frames: threeAnimation(asset, ranges),
       lineMaterials: asset.materials,
       dispose,
     };
@@ -235,6 +235,7 @@ async function readModel(
   file: File,
   files: File[],
   local: ModelFiles,
+  ranges: ClipRange[],
 ): Promise<{
   scene: Node;
   frames?: Map<Node, Keyframe[]>;
@@ -295,7 +296,7 @@ async function readModel(
         if (!scene) throw new Error("The glTF contains no scene.");
         return {
           scene,
-          frames: importedAnimation(instance),
+          frames: importedAnimation(instance, ranges),
           dispose() {
             for (const material of instance.materials) material.dispose();
             asset.dispose();
@@ -350,7 +351,7 @@ async function readModel(
       return surface(await read(createPcdLoader(limits)));
     case "js":
     case "json":
-      return threeJson(file, local);
+      return threeJson(file, local, ranges);
     case "svg":
       return svg(await file.text());
     case "dae":
@@ -438,8 +439,10 @@ async function readModel(
 export async function readModels(
   files: File[],
   extensions: string[],
+  ranges?: ClipRange[],
 ): Promise<Item[]> {
   const snapshot = new ModelSnapshot();
+  const pending = ranges?.slice() ?? [];
   if (files.some((file) => extension(file) === "zip")) {
     const loose = files.filter((file) => extension(file) !== "zip");
     const archiveFile = files.find((file) => extension(file) === "zip");
@@ -474,7 +477,7 @@ export async function readModels(
   if (!models.length)
     throw new Error("Select a supported model file and its local companions.");
   for (const file of models) {
-    const model = await readModel(file, files, local);
+    const model = await readModel(file, files, local, pending);
     const start = snapshot.items.length;
     try {
       if (model.lineMaterials)
@@ -490,5 +493,7 @@ export async function readModels(
     }
   }
   checkCapacity(snapshot.items);
-  return snapshot.items.map(readItem);
+  const items = snapshot.items.map(readItem);
+  if (ranges) ranges.push(...pending.slice(ranges.length));
+  return items;
 }

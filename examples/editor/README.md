@@ -47,23 +47,27 @@ Drag the divider to resize the desktop inspector. Double-click it to restore the
 
 Drag an object onto another object to parent it, or onto the Scene heading to move it to the root. Use **Object → Parent** for the same operation without dragging. Ctrl or ⌘ click extends a selection. Grouping, duplicating, pasting and deleting include descendants and create one history entry per operation. A parent change that would introduce shear or a cycle is refused. Reparenting animated objects preserves poses at sampled key times. Interpolation between keys can differ under a rotating or scaling parent.
 
-| Action                      | Default control                   |
-| --------------------------- | --------------------------------- |
-| Orbit, pan, zoom            | Drag, right drag, scroll or pinch |
-| Select, move, rotate, scale | Q, W, E, R                        |
-| Focus selection             | F or double-click an object name  |
-| Toggle the grid             | G                                 |
-| Group, ungroup              | Ctrl/⌘ G, Ctrl/⌘ Shift G          |
-| Copy, cut, paste            | Ctrl/⌘ C, X, V                    |
-| Duplicate, delete           | Ctrl/⌘ D, Delete                  |
-| Undo, redo                  | Ctrl/⌘ Z, Ctrl/⌘ Shift Z          |
-| Open, save, import          | Ctrl/⌘ O, S, I                    |
-| Add a transform key         | K                                 |
-| Play, stop                  | P, Escape                         |
+| Action                           | Default control                   |
+| -------------------------------- | --------------------------------- |
+| Orbit, pan, zoom                 | Drag, right drag, scroll or pinch |
+| Select, move, rotate, scale      | Q, W, E, R                        |
+| Focus selection                  | F or double-click an object name  |
+| Toggle the grid                  | G                                 |
+| Group, ungroup                   | Ctrl/⌘ G, Ctrl/⌘ Shift G          |
+| Copy, cut, paste                 | Ctrl/⌘ C, X, V                    |
+| Duplicate, delete                | Ctrl/⌘ D, Delete                  |
+| Undo, redo                       | Ctrl/⌘ Z, Ctrl/⌘ Shift Z          |
+| Open, save, import               | Ctrl/⌘ O, S, I                    |
+| Key transforms and morph weights | K                                 |
+| Play, stop                       | P, Escape                         |
 
 ## Animate and render
 
 Select a shape and click **Add keyframe** at zero seconds. Set the clock to two seconds, move the shape, then add another key. Drag the playhead to preview the motion, or jump between keys. Use **Stop** to return to the editable scene. **Project → Animation** sets duration, speed and looping. The **Camera move** template is a working example.
+
+- Click **Animation tracks** at the right end of the timeline. Each row shows the selected object's keys. Click a graph to seek or use the left and right arrow keys on it to jump between key times and the ends of the range. Hover over **Position** or turn on **Motion path** to see the path in the parent object's coordinate system. The dots include the range endpoints.
+- In **Project → Animation**, enter a clip name, start and end in project seconds and choose **Add clip**. Choose a clip to limit playback, scrubbing and video rendering. **Update clip** changes its name or bounds. **Delete clip** removes only the range. Choose **Full timeline** to access all keys. A negative speed plays backward, and zero holds the pose.
+- On a mesh with morph targets, change a weight and press **K** to key the blend alongside the transform. Drag the playhead to preview the blend. **Stop** restores the editable pose. Remove weight keys before baking the targets into the mesh.
 
 Use **Scripts** on an object for interactive behavior. The [scripting guide](SCRIPTING.md) describes the available object methods and events. Loading or saving projects never runs scripts. Playback and video rendering ask for permission before running project code in an isolated worker. Allow only code you trust. Cancel to preview the keyframes alone.
 

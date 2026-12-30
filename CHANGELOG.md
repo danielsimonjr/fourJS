@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Editor animation
+
+- Create and edit named clips, preview motion paths and scrub individual track graphs. Play a clip in either direction or render it to video.
+- Key morph weights alongside transforms. Exchange named animation clips and animated blends through GLB, glTF and Object JSON.
+
 ### 2026-12-30 — Installable fourJS Editor
 
 - Install the [web editor](https://danielsimonjr.com/fourJS/editor/) for offline editing and website exports. Complete updates wait for open editor windows to close.
