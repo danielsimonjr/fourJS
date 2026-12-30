@@ -25,6 +25,7 @@ type Track = { name: string; ValueTypeName: string; getValueSize(): number };
 type Format = { type: string; size: number; adapter: ValueAdapter<unknown> };
 type Channel = Format & { parsed: ThreeTrackPath; field: string };
 type Output = { readonly length: number; [index: number]: unknown };
+/** A single scene object or a set of objects sharing one animation. */
 export type AnimationRoot = Object3D | AnimationObjectGroup;
 
 function parse(path: string) {
@@ -138,7 +139,10 @@ function offsetOf(index: number, size: number) {
   if (!Number.isSafeInteger(index) || index < 0 || index + size > 0xffff_ffff)
     throw new RangeError("Invalid animation buffer offset.");
 }
-/** @internal Convert the public packed layout to the native adapter's logical value. */
+/**
+ * Convert the public packed layout to the native adapter's logical value.
+ * @internal
+ */
 export function unpackSample(
   info: Format,
   array: ArrayLike<unknown>,
@@ -245,7 +249,10 @@ export class PropertyBinding {
   }
 }
 
-/** @internal Keep each validated binding stable through hierarchy reordering. */
+/**
+ * Keep each validated binding stable through hierarchy reordering.
+ * @internal
+ */
 export class AnimationTargets implements AnimationBindingTarget {
   readonly slots = new Map<string, PropertyBinding>();
   [animationBinding](
@@ -259,7 +266,10 @@ export class AnimationTargets implements AnimationBindingTarget {
   }
 }
 
-/** @internal Validate track layout before a clip or group receives any subscriptions. */
+/**
+ * Validate track layout before a clip or group receives any subscriptions.
+ * @internal
+ */
 function trackChannel(track: Track) {
   const info = channel(track.name);
   if (track.ValueTypeName !== info.type || track.getValueSize() !== info.size)
@@ -275,7 +285,10 @@ type Subscription = {
 };
 const slotKey = (path: string) => "channel[" + JSON.stringify(path) + "]";
 const maxSlots = 100_000;
-/** @internal Channel leases are shared by actions and direct composite bindings. */
+/**
+ * Channel leases are shared by actions and direct composite bindings.
+ * @internal
+ */
 export const retainChannels = Symbol("retainChannels");
 export const releaseChannels = Symbol("releaseChannels");
 function checkSlots(objects: number, paths: number) {
@@ -416,7 +429,10 @@ export class AnimationObjectGroup {
     sub.bindings.length = 0;
     this.#channels.delete(path);
   }
-  /** @internal Retain the union of channels for one cached action. */
+  /**
+   * Retain the union of channels for one cached action.
+   * @internal
+   */
   [retainChannels](paths: readonly string[]) {
     const added: string[] = [];
     let bindings: PropertyBinding[] = [];
@@ -433,7 +449,10 @@ export class AnimationObjectGroup {
       throw error;
     }
   }
-  /** @internal Release only the last cached subscriber's slots. */
+  /**
+   * Release only the last cached subscriber's slots.
+   * @internal
+   */
   [releaseChannels](paths: readonly string[]) {
     for (const path of paths) {
       const sub = this.#channels.get(path)!;
@@ -474,7 +493,10 @@ export class CompositeBinding {
   }
 }
 
-/** @internal Stable mixer path and binding for one validated channel. */
+/**
+ * Stable mixer path and binding for one validated channel.
+ * @internal
+ */
 export function prepareTrack(root: AnimationRoot, track: Track) {
   const info = trackChannel(track);
   if (root instanceof AnimationObjectGroup) return { key: slotKey(track.name) };
@@ -483,7 +505,10 @@ export function prepareTrack(root: AnimationRoot, track: Track) {
   return { key: "node" + String(binding.node!.id) + "." + info.field, binding };
 }
 
-/** @internal Validate the layout of a public manual mixer's input lanes. */
+/**
+ * Validate the layout of a public manual mixer's input lanes.
+ * @internal
+ */
 export function mixerFormat(path: string, type: string, size: number): Format {
   const info = channel(path);
   if (info.type !== type || info.size !== size)

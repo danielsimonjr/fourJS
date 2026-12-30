@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4495,
-    "e": 15078,
-    "re": 5458
+    "f": 4508,
+    "e": 15114,
+    "re": 5470
   },
   "s": {
-    "loc": 1164188,
-    "cls": 879,
-    "int": 2001,
-    "fn": 3848,
+    "loc": 1166910,
+    "cls": 887,
+    "int": 2003,
+    "fn": 3860,
     "tg": 77,
     "en": 25,
-    "co": 2254,
-    "toi": 2236
+    "co": 2256,
+    "toi": 2242
   },
-  "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
+  "c": { "rtc": 0, "toc": 14, "rtf": 0, "tof": 33, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 89,
+      "f": 94,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -531,6 +531,7 @@
         "Sphere",
         "Triangle",
         "Frustum",
+        "FrustumArray",
         "Mesh",
         "Object3D",
         "Group",
@@ -542,12 +543,17 @@
         "LineLoop",
         "LineSegments",
         "Points",
+        "PropertyBinding",
+        "AnimationTargets",
+        "AnimationObjectGroup",
+        "CompositeBinding",
+        "PropertyMixer",
         "Raycaster",
         "RenderTarget",
         "WebGLRenderTarget",
         "WebGLRenderer",
         "ShadowMap",
-        "ShadowSettings",
+        "LightShadow",
         "Path",
         "Shape",
         "ShapeUtils",
@@ -561,6 +567,8 @@
         "Sprite",
         "MeshStandardMaterial",
         "MeshPhysicalMaterial",
+        "MeshDepthMaterial",
+        "MeshNormalMaterial",
         "TextureUtils",
         "TextureSource",
         "Texture",

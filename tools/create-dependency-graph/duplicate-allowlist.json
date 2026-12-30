@@ -1107,6 +1107,14 @@
         "packages/render/src/frustum-array.ts"
       ],
       "reason": "Compatibility cameras expose ordered, editable planes through individual Frustum objects. Native render views keep packed culling coefficients in their own pool."
+    },
+    {
+      "names": ["log"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/console.ts",
+        "packages/fourjs/src/compat/tsl-core.ts"
+      ],
+      "reason": "The core console function emits a diagnostic. The TSL module exposes the natural logarithm of a shader expression. Exact module imports distinguish the two functions."
     }
   ]
 }
