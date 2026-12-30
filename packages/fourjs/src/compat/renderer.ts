@@ -170,9 +170,14 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     return target.set(this.domElement.width, this.domElement.height);
   }
   #resize() {
+    // Compatibility sizes truncate fractional device pixels. Supply the
+    // matching logical length to the native round-to-nearest backend while
+    // retaining the actual pixel ratio for screen graph uniforms.
+    const ratio = this.#pixelRatio;
     this.native.resize(
-      Math.floor(this.#width * this.#pixelRatio),
-      Math.floor(this.#height * this.#pixelRatio),
+      Math.floor(this.#width * ratio) / ratio,
+      Math.floor(this.#height * ratio) / ratio,
+      ratio,
     );
   }
   setSize(width: number, height: number, updateStyle = true) {
@@ -282,6 +287,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
           )
             throw new RangeError("Invalid ArrayCamera viewport.");
           Object.assign(view, { x, y, width, height, normalized: false });
+          if (index === 0 && this.autoClear) view.clearSurface = true;
         }
       }
       if (background || this.autoClear)

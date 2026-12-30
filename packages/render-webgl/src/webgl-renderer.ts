@@ -2395,7 +2395,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         const viewScissor = { ...rect };
         const { x, y, width, height } = viewScissor;
         let itemScissorActive = false;
-        setViewRectangle(gl, x, y, width, height);
+        // Only the scissor affects gl.clear. A surface clear must still
+        // restore this eye's rectangle before drawing its background or items.
+        if (view.clearSurface) gl.scissor(0, 0, surfaceWidth, surfaceHeight);
+        else setViewRectangle(gl, x, y, width, height);
 
         let mask = GL.DEPTH_BUFFER_BIT;
         const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
@@ -2420,6 +2423,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         gl.clearDepth(view.clearDepth ?? (reversed ? 0 : 1));
         gl.clear(mask);
+        if (view.clearSurface) {
+          setViewRectangle(gl, x, y, width, height);
+          // Camera-facing geometry needs nonzero pixel dimensions.
+          if (width === 0 || height === 0) continue;
+        }
 
         const camera = view.camera;
         const projection = glProjection(camera, clipProjection, reversed);

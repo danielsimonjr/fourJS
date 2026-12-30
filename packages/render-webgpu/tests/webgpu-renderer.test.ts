@@ -968,6 +968,41 @@ describe("WebgpuRenderer.render", () => {
     expect(harness.gpu.calls).toHaveLength(0);
   });
 
+  it("clears the entire surface and restores an inset viewport before drawing", () => {
+    harness.renderer.resize(101, 55);
+    harness.renderer.render(createRoot(), [
+      createView({
+        x: 0.5,
+        y: 0.5,
+        width: 0.5,
+        height: 0.5,
+        clearDepth: 0.25,
+        clearSurface: true,
+        clearColor: [0, 1, 0, 1],
+      }),
+    ]);
+    expect(harness.gpu.callsOf("pass.setViewport").map((c) => c.args)).toEqual([
+      [0, 0, 101, 55, 0.25, 0.25],
+      [51, 0, 50, 27, 0, 1],
+    ]);
+    expect(
+      harness.gpu.callsOf("pass.setScissorRect").map((c) => c.args),
+    ).toEqual([
+      [0, 0, 101, 55],
+      [51, 0, 50, 27],
+    ]);
+  });
+
+  it("honors an explicit surface clear even when the first eye clips to zero", () => {
+    const root = createRoot();
+    root.add(renderable(triangle()));
+    harness.renderer.render(root, [
+      createView({ width: 0, clearSurface: true, clearColor: [1, 0, 0, 1] }),
+    ]);
+    expect(harness.gpu.countOf("pass.draw")).toBe(1);
+    expect(harness.gpu.countOf("pass.setScissorRect")).toBe(1);
+  });
+
   it("restricts §48 clear depth to the clear draw", () => {
     harness.renderer.render(createRoot(), [createView({ clearDepth: 0.25 })]);
     expect(

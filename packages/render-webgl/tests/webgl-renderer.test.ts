@@ -2551,6 +2551,46 @@ describe("WebglRenderer.render — viewport and clear semantics (§61, §48)", (
     }
   });
 
+  it("clears the entire surface before restoring a partial eye's scissor", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(101, 55);
+    gl.reset();
+    renderer.render(createRoot(), [
+      createView(camera, {
+        x: 0.5,
+        y: 0.5,
+        width: 0.5,
+        height: 0.5,
+        clearSurface: true,
+        clearColor: [0, 1, 0, 1],
+      }),
+    ]);
+    expect(gl.callsOf("scissor").map((c) => c.args)).toEqual([
+      [0, 0, 101, 55],
+      [51, 28, 50, 27],
+    ]);
+    expect(gl.callsOf("viewport").map((c) => c.args)).toEqual([
+      [51, 28, 50, 27],
+    ]);
+    expect(indexOf(gl, "clear")).toBeLessThan(indexOf(gl, "viewport"));
+  });
+
+  it("clears an empty first eye without preparing view-dependent draws", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    root.add(renderable(triangleGeometry()));
+    gl.reset();
+    renderer.render(root, [
+      createView(camera, {
+        width: 0,
+        clearSurface: true,
+        clearColor: [1, 0, 0, 1],
+      }),
+    ]);
+    expect(gl.countOf("clear")).toBe(1);
+    expect(gl.countOf("drawArrays")).toBe(0);
+  });
+
   it("resolves a normalized rectangle against the drawing-buffer size", async () => {
     const { renderer, gl, camera } = await initialized();
     renderer.resize(400, 300, 2);

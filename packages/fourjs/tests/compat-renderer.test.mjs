@@ -35,10 +35,12 @@ function device(Backend, element, floatRenderTargets = false) {
   if (Backend === WebglRenderer)
     vi.spyOn(b, "initialized", "get").mockReturnValue(true);
   vi.spyOn(b, "capabilities", "get").mockReturnValue({ floatRenderTargets });
-  const resize = vi.spyOn(b, "resize").mockImplementation((w, h) => {
-    element.width = w;
-    element.height = h;
-  });
+  const resize = vi
+    .spyOn(b, "resize")
+    .mockImplementation((w, h, resolution = 1) => {
+      element.width = Math.round(w * resolution);
+      element.height = Math.round(h * resolution);
+    });
   const render = vi.spyOn(b, "render").mockImplementation(() => {});
   const effect = vi.spyOn(b, "renderEffect").mockImplementation(() => {});
   const read = vi
@@ -68,6 +70,7 @@ it("synchronizes canvas dimensions, resolves sRGB once and keeps linear targets 
   r.setSize(17, 11);
   expect(c.style).toEqual({ width: "17px", height: "11px" });
   r.setPixelRatio(1.5);
+  expect(d.resize).toHaveBeenLastCalledWith(25 / 1.5, 16 / 1.5, 1.5);
   expect(r.getSize(new Vector2()).toArray()).toEqual([17, 11]);
   expect(r.getDrawingBufferSize(new Vector2()).toArray()).toEqual([25, 16]);
   expect(() => r.setPixelRatio(0)).toThrow(RangeError);
@@ -128,7 +131,7 @@ it("waits for WebGPU initialization once across async renders and cancels old fr
   expect(c.width).toBe(10);
   await Promise.all([r.renderAsync(s, camera), r.renderAsync(s, camera)]);
   expect(d.initialize).toHaveBeenCalledTimes(1);
-  expect(d.resize).toHaveBeenCalledWith(10, 20);
+  expect(d.resize).toHaveBeenCalledWith(10, 20, 1);
   expect(d.effect).toHaveBeenCalledTimes(2);
   await expect(r.setAnimationLoop(() => {})).rejects.toThrow(/scheduler/);
   expect(r.getAnimationLoop()).toBeNull();

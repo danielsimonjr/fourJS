@@ -90,6 +90,11 @@ export interface Viewport {
    */
   clearColor?: [number, number, number, number];
 
+  /** On WebGL and WebGPU, apply this view's clears to the whole destination
+   * before drawing inside the view rectangle. Defaults to rectangle-only clears.
+   * Use this on the first inset view to reset the gaps around a set of cameras. */
+  clearSurface?: boolean;
+
   /** Depth buffer value clamped to [0,1]. Defaults to the far plane, including reversed depth. */
   clearDepth?: number;
 

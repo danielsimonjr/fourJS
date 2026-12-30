@@ -105,3 +105,6 @@ canvasTest(
     }
   },
 );
+
+import { registerViewClearsTest } from "../fixtures/compat-view-clears-check.js";
+registerViewClearsTest(true);

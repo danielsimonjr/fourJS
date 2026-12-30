@@ -1950,9 +1950,8 @@ export class WebgpuRenderer implements Renderer {
         surfaceHeight,
         this.#rect,
       );
-      if (rect.width === 0 || rect.height === 0) {
-        continue;
-      }
+      const empty = rect.width === 0 || rect.height === 0;
+      if (empty && !view.clearSurface) continue;
       // §48's rectangle is bottom-left with +Y up; WebGPU's pass rectangles are
       // top-left. The flip happens here and never leaks into `Viewport` — the
       // clause §61 writes for "a backend whose native scissor rectangle is
@@ -1967,15 +1966,21 @@ export class WebgpuRenderer implements Renderer {
         view.clearDepth === undefined
           ? undefined
           : Math.min(1, Math.max(0, view.clearDepth || 0));
+      // The clear is a draw, so both viewport and scissor must span the
+      // destination for a whole-surface clear, including offscreen targets.
+      const clearX = view.clearSurface ? 0 : rect.x;
+      const clearY = view.clearSurface ? 0 : top;
+      const clearWidth = view.clearSurface ? surfaceWidth : rect.width;
+      const clearHeight = view.clearSurface ? surfaceHeight : rect.height;
       pass.setViewport(
-        rect.x,
-        top,
-        rect.width,
-        rect.height,
+        clearX,
+        clearY,
+        clearWidth,
+        clearHeight,
         clearDepth ?? 0,
         clearDepth ?? 1,
       );
-      pass.setScissorRect(rect.x, top, rect.width, rect.height);
+      pass.setScissorRect(clearX, clearY, clearWidth, clearHeight);
 
       const camera = view.camera;
       const range = this.#reversedDepth
@@ -2063,8 +2068,11 @@ export class WebgpuRenderer implements Renderer {
         block += 1;
       }
 
-      if (clearDepth !== undefined)
+      if (empty) continue;
+      if (view.clearSurface || clearDepth !== undefined)
         pass.setViewport(rect.x, top, rect.width, rect.height, 0, 1);
+      if (view.clearSurface)
+        pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
       if (screen && image) {
         this.#screenBackground ??= new WgpuCubeBackground(

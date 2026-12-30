@@ -149,6 +149,7 @@ it("submits all drawing-buffer rectangles together, clears each and resolves out
   expect(submitted).toHaveLength(2);
   expect(submitted[0]).toMatchObject({
     cameraIndex: 0,
+    clearSurface: true,
     x: 0,
     y: 0,
     width: 100,
@@ -165,6 +166,7 @@ it("submits all drawing-buffer rectangles together, clears each and resolves out
     normalized: false,
     clearColor: [1, 0, 0, 0.75],
   });
+  expect(submitted[1].clearSurface).toBeUndefined();
   expect(submitted[0].camera).toBe(left.native);
   expect(submitted[1].camera).toBe(right.native);
   expect(submitted[0].id).not.toBe(submitted[1].id);
@@ -188,6 +190,12 @@ it("submits all drawing-buffer rectangles together, clears each and resolves out
   lod.autoUpdate = true;
   renderer.render(scene, views);
   expect(lod.getCurrentLevel()).toBe(0);
+  renderer.autoClear = false;
+  renderer.render(scene, views);
+  for (const view of draw.mock.calls.at(-1)[1]) {
+    expect(view.clearSurface).toBeUndefined();
+    expect(view.clearColor).toBeUndefined();
+  }
   left.viewport.w = -1;
   expect(() => renderer.render(scene, views)).toThrow(RangeError);
 });
