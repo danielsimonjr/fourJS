@@ -18,6 +18,7 @@ import { DirectionalLight, SpotLight } from "../../lights.js";
 import { Quaternion, Vector3 } from "../../math.js";
 import type { BufferGeometry } from "../../geometry.js";
 import { InstancedMesh } from "../../instanced-mesh.js";
+import { SkinnedMesh } from "../../skinning.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
 import { type Object3D, Scene } from "../../object3d.js";
@@ -312,6 +313,9 @@ export class GLTFExporter {
           throw new TypeError(
             "Expand InstancedMesh before exporting this format.",
           );
+        // Publish edits to the bind mode or inverse matrices before export,
+        // even when the application hasn't rendered a frame yet.
+        if (object instanceof SkinnedMesh) object.syncResources();
         objects.set(object.native, object);
         if (
           object instanceof DirectionalLight ||

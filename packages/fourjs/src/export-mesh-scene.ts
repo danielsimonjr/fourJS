@@ -15,6 +15,7 @@ import {
   type MaterialTexture,
   type Material,
 } from "@fourjs/materials";
+import { Matrix4 } from "@fourjs/math";
 import { Mesh, PointCloud } from "@fourjs/render";
 import {
   Camera,
@@ -33,6 +34,7 @@ import {
   type MeshSceneClip,
 } from "./export-transform-clips.js";
 import { materialTextureWriter } from "./glb-material-textures.js";
+import { threeSkinBinding } from "./three-object-rigs.js";
 import {
   textureConversions,
   type DecompressTexture,
@@ -420,7 +422,7 @@ function prepareScene(
       .filter((n) => !options.onlyVisible || n.visible)
       .map((n) => append(n, source)),
   }));
-  const skins = new Map<Skeleton, GlbSkin>();
+  const skins = new Map<Skeleton | Node, GlbSkin>();
   const nodes: GlbMeshNode[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const node = ordered[i];
@@ -475,7 +477,16 @@ function prepareScene(
     let skin: GlbSkin | undefined;
     if (node instanceof Mesh && node.skeleton) {
       const rig = node.skeleton;
-      skin = skins.get(rig);
+      // A single joint hierarchy may drive multiple mesh-local bind frames.
+      // glTF has no equivalent of a detached mesh's independently animated
+      // transform outside the bone palette.
+      const binding = threeSkinBinding(rig, node);
+      if (binding?.detached)
+        throw new RangeError(
+          "glTF requires an attached skin. Rebind the detached mesh before exporting.",
+        );
+      const key = binding ? node : rig;
+      skin = skins.get(key);
       if (!skin) {
         const joints = rig.bones.map((bone) => {
           const index = indices.get(bone);
@@ -485,8 +496,19 @@ function prepareScene(
             );
           return pivotContents.get(index) ?? index;
         });
-        skin = { joints, inverseBindMatrices: rig.inverseBindMatrices };
-        skins.set(rig, skin);
+        let inverseBindMatrices = rig.inverseBindMatrices;
+        if (binding) {
+          // glTF applies inverse binds directly to mesh-local positions.
+          // Fold in the Three bind frame without modifying a live skeleton.
+          inverseBindMatrices = inverseBindMatrices.slice();
+          const joint = new Matrix4();
+          for (let i = 0; i < inverseBindMatrices.length; i += 16) {
+            joint.fromArray(inverseBindMatrices, i).multiply(binding.matrix);
+            inverseBindMatrices.set(joint.elements, i);
+          }
+        }
+        skin = { joints, inverseBindMatrices };
+        skins.set(key, skin);
       }
     }
     let surface: GlbSurface | undefined;
