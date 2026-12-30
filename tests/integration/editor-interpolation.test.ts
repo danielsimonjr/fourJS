@@ -186,3 +186,231 @@ describe("animation channel interpolation", () => {
     },
   );
 });
+
+function curvedGltf() {
+  // Equal incoming/outgoing tangents and equal endpoints create a cubic whose
+  // midpoint is also on the chord. A midpoint-only check throws away both bends.
+  const curve = (base: number[], tangent: number[]) => {
+    const zero = base.map(() => 0);
+    return [...zero, ...base, ...tangent, ...tangent, ...base, ...zero];
+  };
+  const paths = ["translation", "scale", "rotation", "weights"];
+  const streams = [
+    [0, 0, 0, 1, 0, 0, 0, 1, 0],
+    [0, 2],
+    curve([0, 0, 0], [4, 0, 0]),
+    curve([1, 1, 1], [0, 1, 0]),
+    curve([0, 0, 0, 1], [0, 0, 1, 0]),
+    curve([0.5], [-1]),
+    [1, 1, 1, 2, 2, 2],
+  ];
+  const bytes = new Float32Array(streams.flat());
+  let offset = 0;
+  const doc = {
+    asset: { version: "2.0" },
+    buffers: [{ uri: "curve.bin", byteLength: bytes.byteLength }],
+    bufferViews: streams.map((stream) => {
+      const view = {
+        buffer: 0,
+        byteOffset: offset,
+        byteLength: stream.length * 4,
+      };
+      offset += view.byteLength;
+      return view;
+    }),
+    accessors: streams.map((stream, bufferView) => {
+      const width =
+        bufferView === 1 || bufferView === 5 ? 1 : bufferView === 4 ? 4 : 3;
+      return {
+        bufferView,
+        componentType: 5126,
+        count: stream.length / width,
+        type: width === 1 ? "SCALAR" : "VEC" + String(width),
+        ...(bufferView === 0
+          ? { min: [0, 0, 0], max: [1, 1, 0] }
+          : bufferView === 1
+            ? { min: [0], max: [2] }
+            : {}),
+      };
+    }),
+    meshes: [
+      {
+        primitives: [
+          { attributes: { POSITION: 0 }, targets: [{ POSITION: 0 }] },
+        ],
+      },
+    ],
+    nodes: paths.map((name) => ({ name, mesh: 0 })),
+    scenes: [{ nodes: [0, 1, 2, 3] }],
+    scene: 0,
+    animations: [
+      {
+        name: "Curve",
+        samplers: [
+          ...paths.map((_, i) => ({
+            input: 1,
+            output: i + 2,
+            interpolation: "CUBICSPLINE",
+          })),
+          { input: 1, output: 6, interpolation: "STEP" },
+        ],
+        channels: [
+          ...paths.map((path, node) => ({
+            sampler: node,
+            target: { node, path },
+          })),
+          { sampler: 4, target: { node: 0, path: "scale" } },
+        ],
+      },
+    ],
+  };
+  return [
+    new File([JSON.stringify(doc)], "curve.gltf"),
+    new File([bytes], "curve.bin"),
+  ];
+}
+
+function smoothSource(
+  amplitude: number,
+  count = 1,
+  times = [0, 1, 2],
+  extra: unknown[] = [],
+) {
+  const nodes = Array.from({ length: count }, (_, i) => ({
+    type: "PerspectiveCamera",
+    name: "Move" + String(i),
+    uuid: "camera" + String(i),
+    fov: 45,
+    near: 0.1,
+    far: 100,
+    aspect: 1,
+  }));
+  const doc = {
+    metadata: { type: "Object" },
+    object: {
+      type: "Scene",
+      uuid: "stage",
+      children: nodes,
+      animations: ["clip"],
+    },
+    animations: [
+      {
+        uuid: "clip",
+        name: "Arch",
+        duration: 2,
+        tracks: [
+          ...nodes.map(({ name }) => ({
+            name: name + ".position[x]",
+            type: "number",
+            interpolation: 2302,
+            times,
+            values: [0, amplitude, 0],
+          })),
+          ...extra,
+        ],
+      },
+    ],
+  };
+  return new File([JSON.stringify(doc)], "Animation" + String(count) + ".json");
+}
+
+describe("adaptive curve import", () => {
+  it("bakes independent CUBICSPLINE transforms and weights with matching endpoints and midpoint", async () => {
+    const items = await importModels(curvedGltf());
+    const restored = load(save({ name: "Bends", items })).items;
+    const find = (name: string) => restored.find((it) => it.name === name)!;
+    const move = find("translation"),
+      resize = find("scale"),
+      spin = find("rotation"),
+      blend = find("weights");
+    for (const item of [move, resize, spin, blend]) {
+      const keys = item.keyframes!;
+      expect(keys.length).toBeGreaterThan(3);
+      expect(keys[0].time).toBe(0);
+      expect(keys.at(-1)!.time).toBe(2);
+    }
+    expect(spin.keyframes![0].interpolation?.rotation).toBe("spherical");
+    expect(pose(move, 1.999).scale).toEqual([1, 1, 1]);
+    expect(pose(move, 2).scale).toEqual([2, 2, 2]);
+    // Two-second intervals multiply each glTF derivative by two.
+    for (let i = 0; i <= 75; i++) {
+      const u = i / 75,
+        t = 2 * u,
+        bend = 2 * u * (1 - u) * (1 - 2 * u);
+      expect(Math.abs(pose(move, t).position[0] - 4 * bend)).toBeLessThan(
+        0.0011,
+      );
+      expect(Math.abs(pose(resize, t).scale[1] - 1 - bend)).toBeLessThan(
+        0.0011,
+      );
+      expect(
+        Math.abs(pose(blend, t).sampledWeights![0] - 0.5 + bend),
+      ).toBeLessThan(0.0011);
+      const q = new Quaternion(0, 0, bend, 1).normalize();
+      expect(rotation(pose(spin, t).rotation).angleTo(q)).toBeLessThan(0.0011);
+    }
+  });
+  it("keeps smooth component and Bézier angle tracks editable without densifying flat segments", async () => {
+    const flat = await importModels([smoothSource(0)]);
+    expect(
+      flat.find((i) => i.keyframes)?.keyframes?.map((k) => k.time),
+    ).toEqual([0, 1, 2]);
+    const items = await importModels([
+      smoothSource(
+        1,
+        1,
+        [0, 1, 2],
+        [
+          {
+            name: "Move0.rotation[z]",
+            type: "number",
+            interpolation: 2303,
+            times: [0, 2],
+            values: [0, 0],
+            settings: {
+              inTangents: [0, 0, 4 / 3, -1],
+              outTangents: [2 / 3, 1, 2, 0],
+            },
+          },
+        ],
+      ),
+    ]);
+    const node = items.find((i) => i.keyframes)!;
+    expect(node.keyframes!.some((k) => k.time === 1)).toBe(true);
+    expect(node.keyframes![0].interpolation?.rotation).toBeUndefined();
+    for (let i = 0; i <= 75; i++) {
+      const u = i / 75,
+        t = 2 * u,
+        s = Math.min(t, 2 - t);
+      const sample = pose(node, t);
+      expect(Math.abs(sample.position[0] - (s + s * s * (1 - s)))).toBeLessThan(
+        0.0011,
+      );
+      expect(
+        Math.abs(
+          (sample.rotation[2] * Math.PI) / 180 - 3 * u * (1 - u) * (1 - 2 * u),
+        ),
+      ).toBeLessThan(0.0011);
+    }
+  });
+  it("charges added curve keys against object and shared project limits before committing clip names", async () => {
+    const previous = { name: "Keep", start: 0, end: 1 };
+    const ranges = [previous];
+    await expect(importModels([smoothSource(4000)], ranges)).rejects.toThrow(
+      /2,000 keys on one object/,
+    );
+    await expect(
+      importModels([smoothSource(2000, 13)], ranges),
+    ).rejects.toThrow(/20,000 project keys/);
+    await expect(
+      importModels([smoothSource(2000, 6), smoothSource(2000, 7)], ranges),
+    ).rejects.toThrow(/20,000 project keys/);
+    await expect(
+      importModels(
+        [smoothSource(1, 1, [1, 1 + 2 ** -23, 1 + 2 ** -22])],
+        ranges,
+      ),
+    ).rejects.toThrow(/precision/);
+    expect(ranges).toEqual([previous]);
+  });
+});

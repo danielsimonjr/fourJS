@@ -112,10 +112,15 @@ export class ModelSnapshot {
   #vertices = 0;
   #indices = 0;
   #textureChars = 0;
+  #keys = 0;
 
   #append(item: Item, name: string, parentId?: string) {
     if (this.items.length >= 256)
       throw new Error("The imported scene exceeds 256 objects.");
+    // Include extra material-group draws and all models in a multi-file import.
+    this.#keys += item.keyframes?.length ?? 0;
+    if (this.#keys > 20000)
+      throw new Error("The imported scene exceeds 20,000 project keys.");
     item.name = name.trim().slice(0, 64) || item.kind;
     if (parentId) item.parentId = parentId;
     this.items.push(item);

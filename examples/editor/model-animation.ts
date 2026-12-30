@@ -337,9 +337,99 @@ function modesFor(channels?: Channels) {
     }
   }
   for (const [key, held] of grouped) if (held) modes[key] = "step";
-  if (!euler && channels.get("rotation")?.interpolation === "linear")
+  const rotation = channels.get("rotation");
+  if (!euler && rotation && rotation.interpolation !== "step")
     modes.rotation = "spherical";
   return Object.keys(modes).length ? modes : undefined;
+}
+
+// Compare the native curve against the interpolation used for its editor keys.
+// Reuse the adapter's typed scratch values throughout subdivision. Quaternion
+// lerp is shortest-arc slerp and angleTo treats opposite signs as the same pose.
+function curveProbe(track: AnimationTrackLike) {
+  const { adapter } = track;
+  const scratch = () => adapter.clone(track.values[0]);
+  const left = scratch(),
+    right = scratch(),
+    expected = scratch(),
+    actual = scratch();
+  return (start: number, end: number) => {
+    if (start >= track.endTime || end <= track.startTime) return false;
+    const a = track.sample(start, left),
+      b = track.sample(end, right);
+    // A cubic can cross its chord at the midpoint while overshooting on both sides.
+    for (let i = 1; i <= 3; i++) {
+      const u = i / 4;
+      const linear = adapter.lerp(a, b, u, expected);
+      const value = track.sample(start + (end - start) * u, actual);
+      const error =
+        typeof value === "number"
+          ? Math.abs(value - Number(linear))
+          : value instanceof Quaternion
+            ? value.angleTo(linear as Quaternion)
+            : (value as Vector3).distanceTo(linear as Vector3);
+      if (!Number.isFinite(error)) throw new Error("Invalid animation curve.");
+      if (error > 0.001) return true;
+    }
+    return false;
+  };
+}
+
+// Union the authored times before refining. All channels on an object share
+// each added key, including stepped channels whose values must stay held.
+function importTimes(
+  channels: Channels | undefined,
+  duration: number,
+  start: number,
+  itemKeys: number,
+  projectKeys: number,
+) {
+  const times = new Set<number>([0, duration]);
+  const probes: ReturnType<typeof curveProbe>[] = [];
+  const check = () => {
+    if (itemKeys + times.size > 2000)
+      throw new Error(
+        "The animation exceeds 2,000 keys on one object. Simplify the curves or shorten the clips.",
+      );
+    if (projectKeys + times.size > 20000)
+      throw new Error(
+        "The animation exceeds 20,000 project keys. Simplify the curves or shorten the clips.",
+      );
+  };
+  check();
+  for (const track of channels?.values() ?? []) {
+    for (const time of track.times) {
+      if (time < 0 || time > 3600)
+        throw new Error("Key times must be within the editor timeline.");
+      times.add(time);
+      check();
+    }
+    if (track.interpolation !== "linear" && track.interpolation !== "step")
+      probes.push(curveProbe(track));
+  }
+  const ordered = () => [...times].sort((a, b) => a - b);
+  const authored = ordered();
+  if (!probes.length) return authored;
+  function refine(a: number, b: number, depth: number) {
+    if (!probes.some((probe) => probe(a, b))) return;
+    const mid = a + (b - a) / 2;
+    // Keep new times distinct when a model round-trips through float32 glTF.
+    if (
+      depth >= 16 ||
+      Math.fround(start + mid) <= Math.fround(start + a) ||
+      Math.fround(start + mid) >= Math.fround(start + b)
+    )
+      throw new Error(
+        "Animation curve is too sharp for the timeline precision.",
+      );
+    times.add(mid);
+    check();
+    refine(a, mid, depth + 1);
+    refine(mid, b, depth + 1);
+  }
+  for (let i = 1; i < authored.length; i++)
+    refine(authored[i - 1], authored[i], 0);
+  return ordered();
 }
 
 function nameFor(take: string, ranges: readonly ClipRange[]) {
@@ -381,19 +471,15 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
     for (const [node, frames] of result) {
       const channels = targets.get(node);
       const modes = modesFor(channels);
-      const times = new Set<number>([0, duration]);
-      for (const track of channels?.values() ?? []) {
-        for (const time of track.times) {
-          if (time < 0 || time > 3600)
-            throw new Error("Key times must be within the editor timeline.");
-          times.add(time);
-          if (times.size > 2000) throw new Error("Too many animation keys.");
-        }
-      }
-      count += times.size;
-      if (count > 20000 || frames.length + times.size > 2000)
-        throw new Error("The animation exceeds the editor keyframe limit.");
-      for (const time of [...times].sort((a, b) => a - b)) {
+      const times = importTimes(
+        channels,
+        duration,
+        start,
+        frames.length,
+        count,
+      );
+      count += times.length;
+      for (const time of times) {
         const frame: Keyframe = {
           time: start + time,
           ...sample(node, channels, time, frames.at(-1)?.rotation),
