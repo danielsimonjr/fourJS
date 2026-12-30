@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4524
+**Total files**: 4525
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` |       91 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2672 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2673 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      150 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4524** |                                                                                              |
+| **Total**     | **4525** |                                                                                              |
 
 ## Per-area counts
 
@@ -33,7 +33,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config`     |    22 |
 | `examples`   |   150 |
 | `src`        |  1574 |
-| `tests`      |  2672 |
+| `tests`      |  2673 |
 | `tools`      |    73 |
 
 ## Per-package counts
@@ -67,7 +67,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/text`           |    90 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    25 |
-| `fourJS`                 |   781 |
+| `fourJS`                 |   782 |
 
 ## All files
 
@@ -953,7 +953,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/standard.ts`                                | fourJS                 | src        | reachable   |   435 |
 | `packages/fourjs/src/compat/surface-materials.ts`                       | fourJS                 | src        | reachable   |   560 |
 | `packages/fourjs/src/compat/texture-utils.ts`                           | fourJS                 | src        | reachable   |   167 |
-| `packages/fourjs/src/compat/texture.ts`                                 | fourJS                 | src        | reachable   |   751 |
+| `packages/fourjs/src/compat/texture.ts`                                 | fourJS                 | src        | reachable   |   912 |
 | `packages/fourjs/src/compat/three.ts`                                   | fourJS                 | src        | build-entry |    91 |
 | `packages/fourjs/src/compat/time.ts`                                    | fourJS                 | src        | reachable   |    78 |
 | `packages/fourjs/src/compat/tsl-attribute-bindings.ts`                  | fourJS                 | src        | reachable   |    98 |
@@ -1283,6 +1283,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-interleaved.test.mjs`                     | fourJS                 | tests      | test        |   251 |
 | `packages/fourjs/tests/compat-interpolants.test.mjs`                    | fourJS                 | tests      | test        |   430 |
 | `packages/fourjs/tests/compat-json-loaders.test.mjs`                    | fourJS                 | tests      | test        |   251 |
+| `packages/fourjs/tests/compat-layer-textures.test.mjs`                  | fourJS                 | tests      | test        |   152 |
 | `packages/fourjs/tests/compat-light-resources.test.mjs`                 | fourJS                 | tests      | test        |   176 |
 | `packages/fourjs/tests/compat-light-shadow.test.mjs`                    | fourJS                 | tests      | test        |   266 |
 | `packages/fourjs/tests/compat-lights.test.mjs`                          | fourJS                 | tests      | test        |   202 |
@@ -4037,7 +4038,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/surface-lighting-model-page.mjs`                | (root)                 | tests      | test        |   134 |
 | `tests/browser/fixtures/tds-page.ts`                                    | (root)                 | tests      | test        |   134 |
 | `tests/browser/fixtures/temporal-aa-page.ts`                            | (root)                 | tests      | test        |   152 |
-| `tests/browser/fixtures/texel-load-page.ts`                             | (root)                 | tests      | test        |   166 |
+| `tests/browser/fixtures/texel-load-page.ts`                             | (root)                 | tests      | test        |   184 |
 | `tests/browser/fixtures/text-page.ts`                                   | (root)                 | tests      | test        |   180 |
 | `tests/browser/fixtures/texture-accessors-check.ts`                     | (root)                 | tests      | test        |    78 |
 | `tests/browser/fixtures/texture-computation-page.mjs`                   | (root)                 | tests      | test        |   105 |

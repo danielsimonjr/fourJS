@@ -957,6 +957,8 @@
       "DIRECTIONAL_LIGHT_NODE_TYPE",
       "D_GGX",
       "D_GGX_Anisotropic",
+      "Data3DTexture",
+      "DataArrayTexture",
       "DataTexture",
       "DataTextureLoader",
       "DataUtils",

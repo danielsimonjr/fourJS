@@ -2,14 +2,14 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4524,
-    "e": 15172,
+    "f": 4525,
+    "e": 15175,
     "re": 5487
   },
   "s": {
-    "loc": 1171048,
-    "cls": 897,
-    "int": 2010,
+    "loc": 1171379,
+    "cls": 899,
+    "int": 2011,
     "fn": 3875,
     "tg": 77,
     "en": 25,
@@ -582,6 +582,8 @@
         "TextureSource",
         "Texture",
         "DataTexture",
+        "Data3DTexture",
+        "DataArrayTexture",
         "CubeTexture",
         "CanvasTexture",
         "VideoTexture",

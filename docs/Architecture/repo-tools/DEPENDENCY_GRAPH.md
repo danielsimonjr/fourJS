@@ -12587,11 +12587,11 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/math`      | `Matrix3, Vector2, Vector3`                                                                                                                                             |
-| `@fourjs/materials` | `mapTextureUv`                                                                                                                                                          |
-| `@fourjs/render`    | `Texture, VideoTexture, VideoFrameTexture, VideoTextureSource, DEFAULT_RASTER_MAXIMUM_BYTES, createPrefilteredEnvironment, createRadianceCube, markTextureUpdateRanges` |
+| Package             | Import                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`      | `Matrix3, Vector2, Vector3`                                                                                                                                                           |
+| `@fourjs/materials` | `mapTextureUv`                                                                                                                                                                        |
+| `@fourjs/render`    | `Texture, ArrayTexture, VideoTexture, VideoFrameTexture, VideoTextureSource, DEFAULT_RASTER_MAXIMUM_BYTES, createPrefilteredEnvironment, createRadianceCube, markTextureUpdateRanges` |
 
 **Internal Dependencies:**
 
@@ -12607,8 +12607,14 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Classes: `TextureSource`, `Texture`, `DataTexture`, `CubeTexture`, `CanvasTexture`, `VideoTexture`, `VideoFrameTexture`
-- Interfaces: `TextureMeta`
+- Classes:
+
+  ```text
+  TextureSource, Texture, DataTexture, Data3DTexture, DataArrayTexture, CubeTexture, CanvasTexture,
+  VideoTexture, VideoFrameTexture
+  ```
+
+- Interfaces: `TextureMeta`, `LayerImage`
 - Types: `CubeImage`
 - Constants:
 
@@ -34695,13 +34701,13 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4524    |
+| Total Source Files          | 4525    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1171048 |
-| Total Exports               | 15172   |
+| Total Lines of Code         | 1171379 |
+| Total Exports               | 15175   |
 | Total Re-exports            | 5487    |
-| Total Classes               | 897     |
-| Total Interfaces            | 2010    |
+| Total Classes               | 899     |
+| Total Interfaces            | 2011    |
 | Total Functions             | 3875    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |

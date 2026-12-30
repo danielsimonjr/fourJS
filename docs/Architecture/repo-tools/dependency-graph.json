@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4524,
+    "totalFiles": 4525,
     "totalModules": 6,
-    "totalExports": 15172
+    "totalExports": 15175
   },
   "modules": {
     "benchmarks": {
@@ -15735,6 +15735,28 @@
           {
             "file": "packages/fourjs/tests/three-export.mjs",
             "imports": ["readByThree"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-layer-textures.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveTextureCount", "ArrayTexture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -72435,6 +72457,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "Data3DTexture",
+              "DataArrayTexture",
+              "LinearFilter",
+              "LinearMipmapLinearFilter"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/materials/src/index.ts",
             "imports": ["NodeMaterialBuilder", "shaderBlurredTexture"],
             "typeOnly": false
@@ -101430,6 +101462,7 @@
             "file": "packages/render/src/index.ts",
             "imports": [
               "Texture",
+              "ArrayTexture",
               "VideoTexture",
               "VideoFrameTexture",
               "VideoTextureSource",
@@ -101527,6 +101560,9 @@
           "TextureSource",
           "Texture",
           "DataTexture",
+          "LayerImage",
+          "Data3DTexture",
+          "DataArrayTexture",
           "CubeTexture",
           "CanvasTexture",
           "VideoTexture",
@@ -102064,11 +102100,14 @@
               "CubeReflectionMapping",
               "CubeRefractionMapping",
               "CubeTexture",
+              "Data3DTexture",
+              "DataArrayTexture",
               "DataTexture",
               "EquirectangularReflectionMapping",
               "EquirectangularRefractionMapping",
               "FrameImage",
               "ImageUtils",
+              "LayerImage",
               "LinearFilter",
               "LinearMipmapLinearFilter",
               "LinearMipmapNearestFilter",
@@ -103910,6 +103949,8 @@
               "CustomToneMapping",
               "CylinderGeometry",
               "Cylindrical",
+              "Data3DTexture",
+              "DataArrayTexture",
               "DataTexture",
               "DataTextureLoader",
               "DataUtils",
@@ -103996,6 +104037,7 @@
               "LOD",
               "LODLevel",
               "LatheGeometry",
+              "LayerImage",
               "Layers",
               "LessCompare",
               "LessDepth",
@@ -158102,11 +158144,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4524,
-    "totalSourceFiles": 4524,
+    "totalTypeScriptFiles": 4525,
+    "totalSourceFiles": 4525,
     "totalModules": 6,
-    "totalLinesOfCode": 1171048,
-    "totalExports": 15172,
+    "totalLinesOfCode": 1171379,
+    "totalExports": 15175,
     "entryRoots": 91,
     "reachableFiles": 1558,
     "dormantFiles": 16,
@@ -158122,8 +158164,8 @@
     "typeOnlyCyclicComponents": 15,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 36,
-    "totalClasses": 897,
-    "totalInterfaces": 2010,
+    "totalClasses": 899,
+    "totalInterfaces": 2011,
     "totalFunctions": 3875,
     "totalTypeGuards": 77,
     "totalEnums": 25,

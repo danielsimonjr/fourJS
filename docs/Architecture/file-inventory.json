@@ -5555,7 +5555,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 752
+      "loc": 913
     },
     {
       "file": "packages/fourjs/src/compat/three.ts",
@@ -22369,7 +22369,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 167
+      "loc": 185
     },
     {
       "file": "tests/browser/fixtures/text-page.ts",

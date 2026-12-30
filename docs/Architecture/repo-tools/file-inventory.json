@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4524,
+  "totalFiles": 4525,
   "byDisposition": {
     "reachable": 1467,
     "build-entry": 91,
     "test-only": 4,
     "orphan": 12,
-    "test": 2672,
+    "test": 2673,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,7 +15,7 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2672,
+    "tests": 2673,
     "src": 1574,
     "tools": 73
   },
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 781,
+    "fourJS": 782,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -6215,7 +6215,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 751
+      "loc": 912
     },
     {
       "file": "packages/fourjs/src/compat/three.ts",
@@ -8519,6 +8519,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 251
+    },
+    {
+      "file": "packages/fourjs/tests/compat-layer-textures.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 152
     },
     {
       "file": "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -27803,7 +27810,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 184
     },
     {
       "file": "tests/browser/fixtures/text-page.ts",

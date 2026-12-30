@@ -26603,6 +26603,7 @@
             "directory": "packages/render",
             "imports": [
               "Texture",
+              "ArrayTexture",
               "VideoTexture",
               "VideoFrameTexture",
               "VideoTextureSource",
@@ -26645,6 +26646,8 @@
           "TextureSource",
           "Texture",
           "DataTexture",
+          "Data3DTexture",
+          "DataArrayTexture",
           "CubeTexture",
           "CanvasTexture",
           "VideoTexture",
@@ -26661,12 +26664,14 @@
           "TextureSource",
           "Texture",
           "DataTexture",
+          "Data3DTexture",
+          "DataArrayTexture",
           "CubeTexture",
           "CanvasTexture",
           "VideoTexture",
           "VideoFrameTexture"
         ],
-        "interfaces": ["TextureMeta"],
+        "interfaces": ["TextureMeta", "LayerImage"],
         "constants": [
           "UVMapping",
           "CubeReflectionMapping",
