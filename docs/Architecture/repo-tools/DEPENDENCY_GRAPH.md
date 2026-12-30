@@ -6428,9 +6428,9 @@ The codebase is organized into the following modules:
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/assets`    | `GltfAsset, GltfCameraRecord, GltfChannelRecord, GltfMaterialRecord`                                                                |
 | `@fourjs/animation` | `AnimationClip, AnimationTrack, numberAdapter, quaternionAdapter, vector3Adapter, AnimationTrackLike, ValueAdapter`                 |
-| `@fourjs/core`      | `FourError, JsonValue`                                                                                                              |
+| `@fourjs/core`      | `disposeAll, FourError, Disposable, JsonValue`                                                                                      |
 | `@fourjs/geometry`  | `BufferAttribute, BufferGeometry`                                                                                                   |
-| `@fourjs/materials` | `StandardMaterial, StandardTextureSlot, TextureUvTransform`                                                                         |
+| `@fourjs/materials` | `StandardMaterial, StandardMaterialOptions, StandardTextureSlot, TextureUvTransform`                                                |
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                                                                      |
 | `@fourjs/render`    | `GaussianSplatMesh, Mesh, Texture`                                                                                                  |
 | `@fourjs/scene`     | `Bone, Group, MorphWeights, Skeleton, PerspectiveCamera, OrthographicCamera, Camera, DirectionalLight, PointLight, SpotLight, Node` |
@@ -32860,7 +32860,7 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4397    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1140230 |
+| Total Lines of Code         | 1140416 |
 | Total Exports               | 14507   |
 | Total Re-exports            | 5304    |
 | Total Classes               | 770     |

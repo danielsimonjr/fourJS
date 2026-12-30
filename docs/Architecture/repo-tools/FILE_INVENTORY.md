@@ -154,7 +154,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/model-files.ts`                                        | (root)                 | examples   | example     |   136 |
 | `examples/editor/model-images.ts`                                       | (root)                 | examples   | example     |    74 |
 | `examples/editor/model-json.ts`                                         | (root)                 | examples   | example     |   200 |
-| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   514 |
+| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   504 |
 | `examples/editor/model-snapshot.ts`                                     | (root)                 | examples   | example     |   427 |
 | `examples/editor/morph-controls.ts`                                     | (root)                 | examples   | example     |   119 |
 | `examples/editor/morph-targets.ts`                                      | (root)                 | examples   | example     |   148 |
@@ -940,7 +940,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/frame-timer.ts`                                    | fourJS                 | src        | reachable   |    76 |
 | `packages/fourjs/src/geometry.ts`                                       | fourJS                 | src        | build-entry |     2 |
 | `packages/fourjs/src/glb-material-textures.ts`                          | fourJS                 | src        | reachable   |   259 |
-| `packages/fourjs/src/gltf.ts`                                           | fourJS                 | src        | reachable   |  1118 |
+| `packages/fourjs/src/gltf.ts`                                           | fourJS                 | src        | reachable   |  1195 |
 | `packages/fourjs/src/graphics-availability-message.ts`                  | fourJS                 | src        | reachable   |    31 |
 | `packages/fourjs/src/grounded-skybox.ts`                                | fourJS                 | src        | reachable   |    59 |
 | `packages/fourjs/src/hemisphere-light-helper.ts`                        | fourJS                 | src        | reachable   |    71 |
@@ -1247,7 +1247,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/gltf-pivot.test.mjs`                             | fourJS                 | tests      | test        |   136 |
 | `packages/fourjs/tests/gltf-scene-metadata.test.mjs`                    | fourJS                 | tests      | test        |    40 |
 | `packages/fourjs/tests/gltf-shared-scenes.test.mjs`                     | fourJS                 | tests      | test        |    46 |
-| `packages/fourjs/tests/gltf.test.ts`                                    | fourJS                 | tests      | test        |  1620 |
+| `packages/fourjs/tests/gltf.test.ts`                                    | fourJS                 | tests      | test        |  1697 |
 | `packages/fourjs/tests/graphics-availability-message.test.ts`           | fourJS                 | tests      | test        |    26 |
 | `packages/fourjs/tests/grounded-skybox.test.ts`                         | fourJS                 | tests      | test        |    54 |
 | `packages/fourjs/tests/group-order-roundtrip.test.mjs`                  | fourJS                 | tests      | test        |    90 |
@@ -2659,7 +2659,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/framebuffer-copy.ts`                               | @fourjs/render         | src        | reachable   |    59 |
 | `packages/render/src/frustum-array.ts`                                  | @fourjs/render         | src        | reachable   |   113 |
 | `packages/render/src/gaussian-color.ts`                                 | @fourjs/render         | src        | reachable   |    87 |
-| `packages/render/src/gaussian-mesh.ts`                                  | @fourjs/render         | src        | reachable   |   163 |
+| `packages/render/src/gaussian-mesh.ts`                                  | @fourjs/render         | src        | reachable   |   168 |
 | `packages/render/src/gaussian-projection.ts`                            | @fourjs/render         | src        | reachable   |   123 |
 | `packages/render/src/gaussian-raster.ts`                                | @fourjs/render         | src        | reachable   |    84 |
 | `packages/render/src/gaussian-source.ts`                                | @fourjs/render         | src        | reachable   |    14 |
@@ -2857,7 +2857,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/tests/frustum-array.test.ts`                           | @fourjs/render         | tests      | test        |   119 |
 | `packages/render/tests/frustum-skinned-reference.test.mjs`              | @fourjs/render         | tests      | test        |    63 |
 | `packages/render/tests/gaussian-color.test.ts`                          | @fourjs/render         | tests      | test        |   115 |
-| `packages/render/tests/gaussian-mesh.test.ts`                           | @fourjs/render         | tests      | test        |    55 |
+| `packages/render/tests/gaussian-mesh.test.ts`                           | @fourjs/render         | tests      | test        |    83 |
 | `packages/render/tests/gaussian-raster.test.ts`                         | @fourjs/render         | tests      | test        |    47 |
 | `packages/render/tests/gaussian-wasm-parity.test.ts`                    | @fourjs/render         | tests      | test        |    82 |
 | `packages/render/tests/ggx-energy.test.mjs`                             | @fourjs/render         | tests      | test        |    71 |
@@ -4245,7 +4245,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/editor-interpolation.test.ts`                        | (root)                 | tests      | test        |   188 |
 | `tests/integration/editor-lines.test.ts`                                | (root)                 | tests      | test        |   200 |
 | `tests/integration/editor-meshopt.test.ts`                              | (root)                 | tests      | test        |    59 |
-| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   713 |
+| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   722 |
 | `tests/integration/editor-morphs.test.ts`                               | (root)                 | tests      | test        |   304 |
 | `tests/integration/editor-offline.test.ts`                              | (root)                 | tests      | test        |   116 |
 | `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   211 |

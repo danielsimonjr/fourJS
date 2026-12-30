@@ -14281,10 +14281,18 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - StandardMaterial
+            - liveMaterialCount
+          typeOnly: false
+        - file: packages/geometry/src/index.ts
+          imports:
+            - boxGeometry
+            - liveGeometryCount
           typeOnly: false
         - file: packages/render/src/index.ts
           imports:
             - Mesh
+            - Texture
+            - liveTextureCount
           typeOnly: false
         - file: packages/scene/src/index.ts
           imports:
@@ -31585,6 +31593,14 @@ modules:
         - vitest
       nodeDependencies: []
       internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
         - file: packages/math/src/index.ts
           imports:
             - Ray
@@ -66104,6 +66120,7 @@ modules:
           imports:
             - BufferGeometry
             - boxGeometry
+            - liveGeometryCount
           typeOnly: false
         - file: packages/fourjs/src/materials.ts
           imports:
@@ -66113,6 +66130,7 @@ modules:
         - file: packages/fourjs/src/render.ts
           imports:
             - Mesh
+            - liveTextureCount
           typeOnly: false
         - file: packages/fourjs/src/scene.ts
           imports:
@@ -84831,7 +84849,9 @@ modules:
           typeOnly: false
         - file: packages/core/src/index.ts
           imports:
+            - disposeAll
             - FourError
+            - Disposable
             - JsonValue
           typeOnly: false
         - file: packages/fourjs/src/hierarchy-limit.ts
@@ -84846,6 +84866,7 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - StandardMaterial
+            - StandardMaterialOptions
             - StandardTextureSlot
             - TextureUvTransform
           typeOnly: false
@@ -129003,7 +129024,7 @@ statistics:
   totalTypeScriptFiles: 4397
   totalSourceFiles: 4397
   totalModules: 6
-  totalLinesOfCode: 1140230
+  totalLinesOfCode: 1140416
   totalExports: 14507
   entryRoots: 78
   reachableFiles: 1490

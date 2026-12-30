@@ -14175,7 +14175,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["FourError", "JsonValue"]
+            "imports": ["disposeAll", "FourError", "Disposable", "JsonValue"]
           },
           {
             "package": "@fourjs/geometry",
@@ -14187,6 +14187,7 @@
             "directory": "packages/materials",
             "imports": [
               "StandardMaterial",
+              "StandardMaterialOptions",
               "StandardTextureSlot",
               "TextureUvTransform"
             ]

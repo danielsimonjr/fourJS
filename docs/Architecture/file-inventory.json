@@ -354,7 +354,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 515
+      "loc": 505
     },
     {
       "file": "examples/editor/model-snapshot.ts",
@@ -5457,7 +5457,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1119
+      "loc": 1196
     },
     {
       "file": "packages/fourjs/src/graphics-availability-message.ts",
@@ -7242,7 +7242,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 1621
+      "loc": 1698
     },
     {
       "file": "packages/fourjs/tests/graphics-availability-message.test.ts",
@@ -15222,7 +15222,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 164
+      "loc": 169
     },
     {
       "file": "packages/render/src/gaussian-projection.ts",
@@ -16559,7 +16559,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 56
+      "loc": 84
     },
     {
       "file": "packages/render/tests/gaussian-raster.test.ts",
@@ -24084,7 +24084,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 714
+      "loc": 723
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",
