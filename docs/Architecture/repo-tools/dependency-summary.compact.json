@@ -2,15 +2,15 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4530,
-    "e": 15182,
-    "re": 5489
+    "f": 4535,
+    "e": 15196,
+    "re": 5492
   },
   "s": {
-    "loc": 1172021,
-    "cls": 900,
-    "int": 2011,
-    "fn": 3879,
+    "loc": 1172747,
+    "cls": 906,
+    "int": 2014,
+    "fn": 3882,
     "tg": 77,
     "en": 25,
     "co": 2266,
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 100,
+      "f": 104,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -374,11 +374,11 @@
         "STLExporter",
         "visitMeshes",
         "withDraws",
+        "DDSLoader",
         "GLTF",
         "GLTFLoader",
-        "MTLLoader",
-        "OBJLoader",
-        "PLYLoader"
+        "KTXLoader",
+        "MTLLoader"
       ],
       "cls": [
         "FirstPersonControls",
@@ -393,7 +393,9 @@
         "OBJExporter",
         "PLYExporter",
         "STLExporter",
+        "DDSLoader",
         "GLTFLoader",
+        "KTXLoader",
         "MTLLoader",
         "OBJLoader",
         "PLYLoader",
@@ -442,6 +444,10 @@
         "MeshLambertMaterial",
         "MeshPhongMaterial",
         "MeshToonMaterial",
+        "CompressedTextureLoader",
+        "CompressedTexture",
+        "CompressedArrayTexture",
+        "CompressedCubeTexture",
         "Controls",
         "LineCurve",
         "LineCurve3",

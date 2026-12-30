@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4530,
+  "totalFiles": 4535,
   "byDisposition": {
-    "reachable": 1467,
-    "build-entry": 91,
+    "reachable": 1469,
+    "build-entry": 93,
     "test-only": 4,
     "orphan": 12,
-    "test": 2678,
+    "test": 2679,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2678,
-    "src": 1574,
+    "tests": 2679,
+    "src": 1578,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 783,
+    "fourJS": 788,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5714,11 +5714,25 @@
       "loc": 91
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 14
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 219
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 14
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts",
@@ -5795,7 +5809,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 51
+      "loc": 53
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -5873,6 +5887,20 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 186
+    },
+    {
+      "file": "packages/fourjs/src/compat/compressed-loader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 199
+    },
+    {
+      "file": "packages/fourjs/src/compat/compressed-texture.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 235
     },
     {
       "file": "packages/fourjs/src/compat/console.ts",
@@ -6208,21 +6236,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 167
+      "loc": 168
     },
     {
       "file": "packages/fourjs/src/compat/texture.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 912
+      "loc": 937
     },
     {
       "file": "packages/fourjs/src/compat/three.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 91
+      "loc": 96
     },
     {
       "file": "packages/fourjs/src/compat/time.ts",
@@ -7657,7 +7685,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 901
+      "loc": 909
     },
     {
       "file": "packages/fourjs/src/three-toon-node-material.ts",
@@ -8372,6 +8400,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 105
+    },
+    {
+      "file": "packages/fourjs/tests/compat-block-textures.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 204
     },
     {
       "file": "packages/fourjs/tests/compat-cameras.test.mjs",
@@ -25108,14 +25143,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 129
+      "loc": 124
     },
     {
       "file": "tests/browser/fixtures/compressed-texture-page.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 304
+      "loc": 328
     },
     {
       "file": "tests/browser/fixtures/compute-atomics-page.mjs",

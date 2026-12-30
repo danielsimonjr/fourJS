@@ -20007,6 +20007,7 @@
         ],
         "exports": [
           "textureSource",
+          "sampledSource",
           "threeImageSourceUuid",
           "threeImageURL",
           "writeThreeTexture",
@@ -20025,6 +20026,7 @@
         ],
         "functions": [
           "textureSource",
+          "sampledSource",
           "threeImageSourceUuid",
           "threeImageURL",
           "writeThreeTexture",
@@ -22563,6 +22565,26 @@
         "exports": ["visitMeshes", "withDraws"],
         "functions": ["visitMeshes", "withDraws"]
       },
+      "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts": {
+        "description": "DDSLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "decodedBlocks"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createDdsBlockLoader"]
+          }
+        ],
+        "exports": ["DDSLoader"],
+        "classes": ["DDSLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": {
         "description": "The native loader checks the probed size and expansion ratio before this",
         "externalDependencies": [],
@@ -22607,6 +22629,26 @@
         "exports": ["GLTF", "GLTFLoader"],
         "reExported": ["GLTF"],
         "classes": ["GLTFLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts": {
+        "description": "KTXLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "decodedBlocks"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createKtx1BlockLoader"]
+          }
+        ],
+        "exports": ["KTXLoader"],
+        "classes": ["KTXLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts": {
         "description": "MTLLoader module",
@@ -23648,6 +23690,124 @@
         "exports": ["authoredColors", "ColorManagement"],
         "interfaces": ["ColorSpaceDefinition"],
         "constants": ["authoredColors", "ColorManagement"]
+      },
+      "packages/fourjs/src/compat/compressed-loader.ts": {
+        "description": "compressed-loader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./compressed-texture.js",
+            "imports": ["CompressedTexture", "CompressedCubeTexture"]
+          },
+          {
+            "file": "./console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "LinearFilter",
+              "SRGBColorSpace",
+              "BlockFace",
+              "BlockMip"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "binaryLoader",
+              "createDdsBlockLoader",
+              "createKtx1BlockLoader",
+              "BlockTextureAsset"
+            ]
+          },
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["textureBlockLayouts"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["DEFAULT_RASTER_MAXIMUM_BYTES"]
+          }
+        ],
+        "exports": ["decodedBlocks", "CompressedTextureLoader"],
+        "classes": ["CompressedTextureLoader"],
+        "interfaces": ["DecodedBlocks"],
+        "functions": ["decodedBlocks"]
+      },
+      "packages/fourjs/src/compat/compressed-texture.ts": {
+        "description": "compressed-texture module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../three-texture.js",
+            "imports": ["sampledSource"]
+          },
+          {
+            "file": "../three-texture-sampling.js",
+            "imports": ["wraps"]
+          },
+          {
+            "file": "./texture-utils.js",
+            "imports": ["blockTextureFormat"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "Texture",
+              "ClampToEdgeWrapping",
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "RGBAFormat",
+              "UnsignedByteType",
+              "UVMapping",
+              "CubeReflectionMapping",
+              "CubeRefractionMapping",
+              "NoColorSpace",
+              "BlockFace",
+              "BlockMip",
+              "LayerImage",
+              "TextureMeta"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["textureBlockLayouts"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "compressedLevelBytes",
+              "DEFAULT_RASTER_MAXIMUM_BYTES",
+              "TextureSource"
+            ]
+          }
+        ],
+        "exports": [
+          "CompressedTexture",
+          "CompressedArrayTexture",
+          "CompressedCubeTexture"
+        ],
+        "classes": [
+          "CompressedTexture",
+          "CompressedArrayTexture",
+          "CompressedCubeTexture"
+        ]
       },
       "packages/fourjs/src/compat/console.ts": {
         "description": "Keep this callback independent from development-only diagnostics so an",
@@ -26534,8 +26694,9 @@
             "imports": ["compressedLevelBytes"]
           }
         ],
-        "exports": ["TextureUtils"],
-        "classes": ["TextureUtils"]
+        "exports": ["blockTextureFormat", "TextureUtils"],
+        "classes": ["TextureUtils"],
+        "functions": ["blockTextureFormat"]
       },
       "packages/fourjs/src/compat/texture.ts": {
         "description": "Validate all six dimensions and the total expanded byte budget before",
@@ -26673,7 +26834,7 @@
           "VideoTexture",
           "VideoFrameTexture"
         ],
-        "interfaces": ["TextureMeta", "LayerImage"],
+        "interfaces": ["TextureMeta", "BlockMip", "BlockFace", "LayerImage"],
         "constants": [
           "UVMapping",
           "CubeReflectionMapping",
@@ -26881,6 +27042,16 @@
             "reExport": true
           },
           {
+            "file": "./compressed-texture.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "DecodedBlocks"],
+            "reExport": true
+          },
+          {
             "file": "./pmrem.js",
             "imports": ["PMREMGenerator", "PMREMTarget"],
             "reExport": true
@@ -27010,6 +27181,8 @@
           "RendererOptions",
           "Raycaster",
           "Intersection",
+          "CompressedTextureLoader",
+          "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
           "ObjectLoader",
@@ -27092,6 +27265,9 @@
           "* from ./animation.js",
           "* from ./standard.js",
           "* from ./texture.js",
+          "* from ./compressed-texture.js",
+          "CompressedTextureLoader",
+          "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
           "ObjectLoader",
@@ -82828,7 +83004,9 @@
         "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/STLExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/mesh-export.ts",
+        "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/OBJLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -82851,6 +83029,8 @@
         "packages/fourjs/src/compat/classic-lights.ts",
         "packages/fourjs/src/compat/classic-materials.ts",
         "packages/fourjs/src/compat/color-management.ts",
+        "packages/fourjs/src/compat/compressed-loader.ts",
+        "packages/fourjs/src/compat/compressed-texture.ts",
         "packages/fourjs/src/compat/console.ts",
         "packages/fourjs/src/compat/constants.ts",
         "packages/fourjs/src/compat/controls.ts",

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4530
+  totalFiles: 4535
   totalModules: 6
-  totalExports: 15182
+  totalExports: 15196
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -12871,6 +12871,32 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-block-textures.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveTextureCount
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - CompressedCubeTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/DDSLoader.ts
+          imports:
+            - DDSLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/KTXLoader.ts
+          imports:
+            - KTXLoader
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-cameras.test.mjs:
@@ -48291,7 +48317,13 @@ modules:
           imports:
             - Mesh
             - RenderTarget
-            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - CompressedCubeTexture
+            - RGBA_S3TC_DXT1_Format
+            - NearestFilter
+            - NearestMipmapNearestFilter
           typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
@@ -48321,6 +48353,15 @@ modules:
         - file: packages/core/src/index.ts
           imports:
             - registerExtendedTextureFormats
+            - textureBlockLayouts
+            - TextureBlockFormat
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - CompressedArrayTexture
+            - CompressedTexture
+            - NearestFilter
+            - NearestMipmapNearestFilter
           typeOnly: false
         - file: packages/geometry/src/index.ts
           imports:
@@ -48334,10 +48375,8 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - Mesh
-            - ArrayTexture
             - RenderTarget
             - Texture
-            - TextureFormat
           typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
@@ -82778,6 +82817,21 @@ modules:
       exports:
         - visitMeshes
         - withDraws
+    packages/fourjs/src/compat/addons/loaders/DDSLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createDdsBlockLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-loader.ts
+          imports:
+            - CompressedTextureLoader
+            - decodedBlocks
+          typeOnly: false
+      exports:
+        - DDSLoader
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82814,6 +82868,21 @@ modules:
       exports:
         - GLTF
         - GLTFLoader
+    packages/fourjs/src/compat/addons/loaders/KTXLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createKtx1BlockLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-loader.ts
+          imports:
+            - CompressedTextureLoader
+            - decodedBlocks
+          typeOnly: false
+      exports:
+        - KTXLoader
     packages/fourjs/src/compat/addons/loaders/MTLLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83667,6 +83736,96 @@ modules:
         - authoredColors
         - ColorSpaceDefinition
         - ColorManagement
+    packages/fourjs/src/compat/compressed-loader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createDdsBlockLoader
+            - createKtx1BlockLoader
+            - BlockTextureAsset
+          typeOnly: false
+        - file: packages/core/src/index.ts
+          imports:
+            - textureBlockLayouts
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - DEFAULT_RASTER_MAXIMUM_BYTES
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-texture.ts
+          imports:
+            - CompressedTexture
+            - CompressedCubeTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/console.ts
+          imports:
+            - reportLoadFailure
+          typeOnly: false
+        - file: packages/fourjs/src/compat/file-loader.ts
+          imports:
+            - Loader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - LinearFilter
+            - SRGBColorSpace
+            - BlockFace
+            - BlockMip
+          typeOnly: false
+      exports:
+        - DecodedBlocks
+        - decodedBlocks
+        - CompressedTextureLoader
+    packages/fourjs/src/compat/compressed-texture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - textureBlockLayouts
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - compressedLevelBytes
+            - DEFAULT_RASTER_MAXIMUM_BYTES
+            - TextureSource
+          typeOnly: false
+        - file: packages/fourjs/src/three-texture.ts
+          imports:
+            - sampledSource
+          typeOnly: false
+        - file: packages/fourjs/src/three-texture-sampling.ts
+          imports:
+            - wraps
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture-utils.ts
+          imports:
+            - blockTextureFormat
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+            - ClampToEdgeWrapping
+            - LinearFilter
+            - LinearMipmapLinearFilter
+            - RGBAFormat
+            - UnsignedByteType
+            - UVMapping
+            - CubeReflectionMapping
+            - CubeRefractionMapping
+            - NoColorSpace
+            - BlockFace
+            - BlockMip
+            - LayerImage
+            - TextureMeta
+          typeOnly: false
+      exports:
+        - CompressedTexture
+        - CompressedArrayTexture
+        - CompressedCubeTexture
     packages/fourjs/src/compat/console.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -85918,6 +86077,7 @@ modules:
             - Texture
           typeOnly: false
       exports:
+        - blockTextureFormat
         - TextureUtils
     packages/fourjs/src/compat/texture.ts:
       externalDependencies: []
@@ -86016,6 +86176,8 @@ modules:
         - SRGBColorSpace
         - LinearSRGBColorSpace
         - TextureMeta
+        - BlockMip
+        - BlockFace
         - CubeImage
         - TextureSource
         - Texture
@@ -86500,6 +86662,8 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/compat/texture.ts
           imports:
+            - BlockFace
+            - BlockMip
             - BrowserImage
             - ByteImage
             - CanvasTexture
@@ -86540,6 +86704,17 @@ modules:
             - UnsignedByteType
             - VideoFrameTexture
             - VideoTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-texture.ts
+          imports:
+            - CompressedArrayTexture
+            - CompressedCubeTexture
+            - CompressedTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-loader.ts
+          imports:
+            - CompressedTextureLoader
+            - DecodedBlocks
           typeOnly: false
         - file: packages/fourjs/src/compat/pmrem.ts
           imports:
@@ -86673,6 +86848,8 @@ modules:
         - RendererOptions
         - Raycaster
         - Intersection
+        - CompressedTextureLoader
+        - DecodedBlocks
         - PMREMGenerator
         - PMREMTarget
         - ObjectLoader
@@ -88157,6 +88334,8 @@ modules:
             - BezierInterpolant
             - BezierSettings
             - BitmapDecodeOptions
+            - BlockFace
+            - BlockMip
             - Bone
             - BooleanKeyframeTrack
             - Box2
@@ -88186,6 +88365,10 @@ modules:
             - ColorRepresentation
             - ColorSpaceDefinition
             - Compatibility
+            - CompressedArrayTexture
+            - CompressedCubeTexture
+            - CompressedTexture
+            - CompressedTextureLoader
             - ConeGeometry
             - ConstantAlphaFactor
             - ConstantColorFactor
@@ -88212,6 +88395,7 @@ modules:
             - DataTexture
             - DataTextureLoader
             - DataUtils
+            - DecodedBlocks
             - DecodedTexture
             - DecrementStencilOp
             - DecrementWrapStencilOp
@@ -95257,6 +95441,7 @@ modules:
         - ThreeTextureBinding
         - ThreeTextureResources
         - textureSource
+        - sampledSource
         - threeImageSourceUuid
         - threeImageURL
         - ThreeTextureUv
@@ -134708,13 +134893,13 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4530
-  totalSourceFiles: 4530
+  totalTypeScriptFiles: 4535
+  totalSourceFiles: 4535
   totalModules: 6
-  totalLinesOfCode: 1172021
-  totalExports: 15182
-  entryRoots: 91
-  reachableFiles: 1558
+  totalLinesOfCode: 1172747
+  totalExports: 15196
+  entryRoots: 93
+  reachableFiles: 1562
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
@@ -134728,13 +134913,13 @@ statistics:
   typeOnlyCyclicComponents: 16
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 38
-  totalClasses: 900
-  totalInterfaces: 2011
-  totalFunctions: 3879
+  totalClasses: 906
+  totalInterfaces: 2014
+  totalFunctions: 3882
   totalTypeGuards: 77
   totalEnums: 25
   totalConstants: 2266
-  totalReExports: 5489
+  totalReExports: 5492
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -134781,6 +134966,8 @@ reachability:
     - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
     - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
     - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/DDSLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/KTXLoader.ts
     - packages/fourjs/src/compat/addons/loaders/OBJLoader.ts
     - packages/fourjs/src/compat/addons/loaders/MTLLoader.ts
     - packages/fourjs/src/compat/addons/loaders/PLYLoader.ts
@@ -134828,7 +135015,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1558
+  reachableCount: 1562
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

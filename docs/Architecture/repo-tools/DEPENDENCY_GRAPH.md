@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 100 files
+- **packages/fourjs/compat**: 104 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -9414,7 +9414,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Interfaces: `ThreeHostImage`, `ThreeTextureImportOptions`, `ThreeTextureBinding`, `ThreeTextureResources`, `ThreeTextureUv`, `ThreeTextureWriteOptions`, `ThreeTextureJSONMeta`
-- Functions: `textureSource`, `threeImageSourceUuid`, `threeImageURL`, `writeThreeTexture`, `writeThreeTextureRecord`, `parseThreeTextureResources`, `createThreeTextureLoader`
+- Functions: `textureSource`, `sampledSource`, `threeImageSourceUuid`, `threeImageURL`, `writeThreeTexture`, `writeThreeTextureRecord`, `parseThreeTextureResources`, `createThreeTextureLoader`
 
 ---
 
@@ -10846,6 +10846,26 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/DDSLoader.ts` - DDSLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/assets` | `createDdsBlockLoader` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                  | Type   |
+| ---------------------------- | ---------------------------------------- | ------ |
+| `../../compressed-loader.js` | `CompressedTextureLoader, decodedBlocks` | Import |
+
+**Exports:**
+
+- Classes: `DDSLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts` - The native loader checks the probed size and expansion ratio before this
 
 **Workspace Dependencies:**
@@ -10867,6 +10887,26 @@ The codebase is organized into the following modules:
 
 - Classes: `GLTFLoader`
 - Re-exports: `GLTF`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/KTXLoader.ts` - KTXLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/assets` | `createKtx1BlockLoader` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                  | Type   |
+| ---------------------------- | ---------------------------------------- | ------ |
+| `../../compressed-loader.js` | `CompressedTextureLoader, decodedBlocks` | Import |
+
+**Exports:**
+
+- Classes: `KTXLoader`
 
 ---
 
@@ -11376,6 +11416,57 @@ The codebase is organized into the following modules:
 
 - Interfaces: `ColorSpaceDefinition`
 - Constants: `authoredColors`, `ColorManagement`
+
+---
+
+### `packages/fourjs/src/compat/compressed-loader.ts` - compressed-loader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                         |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `@fourjs/assets` | `binaryLoader, createDdsBlockLoader, createKtx1BlockLoader, BlockTextureAsset` |
+| `@fourjs/core`   | `textureBlockLayouts`                                                          |
+| `@fourjs/render` | `DEFAULT_RASTER_MAXIMUM_BYTES`                                                 |
+
+**Internal Dependencies:**
+
+| File                      | Imports                                             | Type   |
+| ------------------------- | --------------------------------------------------- | ------ |
+| `./compressed-texture.js` | `CompressedTexture, CompressedCubeTexture`          | Import |
+| `./console.js`            | `reportLoadFailure`                                 | Import |
+| `./file-loader.js`        | `Loader`                                            | Import |
+| `./texture.js`            | `LinearFilter, SRGBColorSpace, BlockFace, BlockMip` | Import |
+
+**Exports:**
+
+- Classes: `CompressedTextureLoader`
+- Interfaces: `DecodedBlocks`
+- Functions: `decodedBlocks`
+
+---
+
+### `packages/fourjs/src/compat/compressed-texture.ts` - compressed-texture module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| `@fourjs/core`   | `textureBlockLayouts`                                               |
+| `@fourjs/render` | `compressedLevelBytes, DEFAULT_RASTER_MAXIMUM_BYTES, TextureSource` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                   | Type   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../three-texture.js`          | `sampledSource`                                                                                                                                                                                                           | Import |
+| `../three-texture-sampling.js` | `wraps`                                                                                                                                                                                                                   | Import |
+| `./texture-utils.js`           | `blockTextureFormat`                                                                                                                                                                                                      | Import |
+| `./texture.js`                 | `Texture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, UVMapping, CubeReflectionMapping, CubeRefractionMapping, NoColorSpace, BlockFace, BlockMip, LayerImage, TextureMeta` | Import |
+
+**Exports:**
+
+- Classes: `CompressedTexture`, `CompressedArrayTexture`, `CompressedCubeTexture`
 
 ---
 
@@ -12580,6 +12671,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `TextureUtils`
+- Functions: `blockTextureFormat`
 
 ---
 
@@ -12614,7 +12706,7 @@ The codebase is organized into the following modules:
   VideoTexture, VideoFrameTexture
   ```
 
-- Interfaces: `TextureMeta`, `LayerImage`
+- Interfaces: `TextureMeta`, `BlockMip`, `BlockFace`, `LayerImage`
 - Types: `CubeImage`
 - Constants:
 
@@ -12666,6 +12758,8 @@ The codebase is organized into the following modules:
 | `./animation.js`           | `*`                                                                                                                                                      | Re-export |
 | `./standard.js`            | `*`                                                                                                                                                      | Re-export |
 | `./texture.js`             | `*`                                                                                                                                                      | Re-export |
+| `./compressed-texture.js`  | `*`                                                                                                                                                      | Re-export |
+| `./compressed-loader.js`   | `CompressedTextureLoader, DecodedBlocks`                                                                                                                 | Re-export |
 | `./pmrem.js`               | `PMREMGenerator, PMREMTarget`                                                                                                                            | Re-export |
 | `./loaders.js`             | `ObjectLoader, MaterialLoader, BufferGeometryLoader, AnimationLoader`                                                                                    | Re-export |
 | `./controls.js`            | `Controls`                                                                                                                                               | Re-export |
@@ -12696,13 +12790,14 @@ The codebase is organized into the following modules:
   * from ./sprite.js, Bone, Skeleton, SkinnedMesh, * from ./helpers.js, * from ./light-helpers.js,
   CameraHelper, ArrowHelper, * from ./primitive-materials.js, WebGLRenderer, WebGLRenderTarget,
   RenderTarget, RendererOptions, Raycaster, Intersection, * from ./animation.js, * from ./standard.js,
-  * from ./texture.js, PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader,
-  BufferGeometryLoader, AnimationLoader, Controls, LoadingManager, DefaultLoadingManager, Loader,
-  FileLoader, * from ./image-loaders.js, * from ./audio.js, * from ./time.js,
-  * from ./loader-utils.js, ColorManagement, ColorSpaceDefinition, createCanvasElement, TextureUtils,
-  MeshNormalMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshDistanceMaterialParameters,
-  MeshNormalMaterialParameters, MeshDepthMaterialParameters, MeshMatcapMaterial,
-  MeshMatcapMaterialParameters, * from ./classic-materials.js
+  * from ./texture.js, * from ./compressed-texture.js, CompressedTextureLoader, DecodedBlocks,
+  PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader, BufferGeometryLoader, AnimationLoader,
+  Controls, LoadingManager, DefaultLoadingManager, Loader, FileLoader, * from ./image-loaders.js,
+  * from ./audio.js, * from ./time.js, * from ./loader-utils.js, ColorManagement,
+  ColorSpaceDefinition, createCanvasElement, TextureUtils, MeshNormalMaterial, MeshDepthMaterial,
+  MeshDistanceMaterial, MeshDistanceMaterialParameters, MeshNormalMaterialParameters,
+  MeshDepthMaterialParameters, MeshMatcapMaterial, MeshMatcapMaterialParameters,
+  * from ./classic-materials.js
   ```
 
 ---
@@ -34141,8 +34236,8 @@ The codebase is organized into the following modules:
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
+| `packages/fourjs/src/compat/three`              | 47 files     | 1 file     |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/fourjs/src/compat/three`              | 45 files     | 1 file     |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
@@ -34164,7 +34259,7 @@ The codebase is organized into the following modules:
 | `packages/math/src/vector3`                     | 5 files      | 24 files   |
 | `packages/motion/src/index`                     | 29 files     | 0 files    |
 | `packages/fourjs/src/compat/geometry`           | 8 files      | 20 files   |
-| `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/texture`            | 6 files      | 22 files   |
 
 ---
 
@@ -34292,7 +34387,7 @@ graph TD
         N62[GLTFExporter]
         N63[OBJExporter]
         N64[PLYExporter]
-        N65[...90 more]
+        N65[...94 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -34703,14 +34798,14 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4530    |
+| Total Source Files          | 4535    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1172021 |
-| Total Exports               | 15182   |
-| Total Re-exports            | 5489    |
-| Total Classes               | 900     |
-| Total Interfaces            | 2011    |
-| Total Functions             | 3879    |
+| Total Lines of Code         | 1172747 |
+| Total Exports               | 15196   |
+| Total Re-exports            | 5492    |
+| Total Classes               | 906     |
+| Total Interfaces            | 2014    |
+| Total Functions             | 3882    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2248    |
