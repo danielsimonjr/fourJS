@@ -13013,7 +13013,9 @@ modules:
         - package: "@fourjs/core"
           directory: packages/core
           imports:
+            - disposeAll
             - FourError
+            - Disposable
             - JsonValue
         - package: "@fourjs/geometry"
           directory: packages/geometry
@@ -13024,6 +13026,7 @@ modules:
           directory: packages/materials
           imports:
             - StandardMaterial
+            - StandardMaterialOptions
             - StandardTextureSlot
             - TextureUvTransform
         - package: "@fourjs/math"
@@ -63072,6 +63075,7 @@ modules:
           typeOnly: true
         - file: ./view/dom-renderer.js
           imports:
+            - EditorDOMElementLike
             - EditorDOMRenderer
           typeOnly: true
         - file: ./widgets/context-menu.js
@@ -70565,7 +70569,7 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1492
   totalModules: 33
-  totalLinesOfCode: 470351
+  totalLinesOfCode: 470969
   totalExports: 9748
   totalClasses: 747
   totalInterfaces: 1806

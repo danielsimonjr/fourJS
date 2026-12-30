@@ -6290,9 +6290,9 @@ graph LR
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/assets`    | `GltfAsset, GltfCameraRecord, GltfChannelRecord, GltfMaterialRecord`                                                                |
 | `@fourjs/animation` | `AnimationClip, AnimationTrack, numberAdapter, quaternionAdapter, vector3Adapter, AnimationTrackLike, ValueAdapter`                 |
-| `@fourjs/core`      | `FourError, JsonValue`                                                                                                              |
+| `@fourjs/core`      | `disposeAll, FourError, Disposable, JsonValue`                                                                                      |
 | `@fourjs/geometry`  | `BufferAttribute, BufferGeometry`                                                                                                   |
-| `@fourjs/materials` | `StandardMaterial, StandardTextureSlot, TextureUvTransform`                                                                         |
+| `@fourjs/materials` | `StandardMaterial, StandardMaterialOptions, StandardTextureSlot, TextureUvTransform`                                                |
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                                                                      |
 | `@fourjs/render`    | `GaussianSplatMesh, Mesh, Texture`                                                                                                  |
 | `@fourjs/scene`     | `Bone, Group, MorphWeights, Skeleton, PerspectiveCamera, OrthographicCamera, Camera, DirectionalLight, PointLight, SpotLight, Node` |
@@ -28503,7 +28503,7 @@ graph LR
 | `./model/primitives.js`               | `Position, Range`                          | Import (type-only) |
 | `./model/text-model-types.js`         | `ITextModel`                               | Import (type-only) |
 | `./model/uri-events.js`               | `EditorDisposable`                         | Import (type-only) |
-| `./view/dom-renderer.js`              | `EditorDOMRenderer`                        | Import (type-only) |
+| `./view/dom-renderer.js`              | `EditorDOMElementLike, EditorDOMRenderer`  | Import (type-only) |
 | `./widgets/context-menu.js`           | `ContextMenuController`                    | Import (type-only) |
 | `./widgets/editor-widgets-host.js`    | `EditorWidgetsHostCallbacks`               | Import (type-only) |
 | `./widgets/navigation-controllers.js` | `CommandPaletteController, PeekResultItem` | Import (type-only) |
@@ -30741,7 +30741,7 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1492   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 470351 |
+| Total Lines of Code     | 470969 |
 | Total Exports           | 9748   |
 | Total Re-exports        | 5225   |
 | Total Classes           | 747    |

@@ -30300,7 +30300,7 @@ The codebase is organized into the following modules:
 | `./model/primitives.js`               | `Position, Range`                          | Import (type-only) |
 | `./model/text-model-types.js`         | `ITextModel`                               | Import (type-only) |
 | `./model/uri-events.js`               | `EditorDisposable`                         | Import (type-only) |
-| `./view/dom-renderer.js`              | `EditorDOMRenderer`                        | Import (type-only) |
+| `./view/dom-renderer.js`              | `EditorDOMElementLike, EditorDOMRenderer`  | Import (type-only) |
 | `./widgets/context-menu.js`           | `ContextMenuController`                    | Import (type-only) |
 | `./widgets/editor-widgets-host.js`    | `EditorWidgetsHostCallbacks`               | Import (type-only) |
 | `./widgets/navigation-controllers.js` | `CommandPaletteController, PeekResultItem` | Import (type-only) |
@@ -32858,9 +32858,9 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4413    |
+| Total Source Files          | 4414    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1151660 |
+| Total Lines of Code         | 1152601 |
 | Total Exports               | 14592   |
 | Total Re-exports            | 5304    |
 | Total Classes               | 771     |

@@ -14167,7 +14167,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["FourError", "JsonValue"]
+            "imports": ["disposeAll", "FourError", "Disposable", "JsonValue"]
           },
           {
             "package": "@fourjs/geometry",
@@ -14179,6 +14179,7 @@
             "directory": "packages/materials",
             "imports": [
               "StandardMaterial",
+              "StandardMaterialOptions",
               "StandardTextureSlot",
               "TextureUvTransform"
             ]
@@ -69934,7 +69935,7 @@
           },
           {
             "file": "./view/dom-renderer.js",
-            "imports": ["EditorDOMRenderer"],
+            "imports": ["EditorDOMElementLike", "EditorDOMRenderer"],
             "typeOnly": true
           },
           {
@@ -78254,7 +78255,7 @@
   "statistics": {
     "totalTypeScriptFiles": 1492,
     "totalModules": 33,
-    "totalLinesOfCode": 470351,
+    "totalLinesOfCode": 470969,
     "totalExports": 9748,
     "totalClasses": 747,
     "totalInterfaces": 1806,

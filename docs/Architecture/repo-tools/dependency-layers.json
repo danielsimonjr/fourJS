@@ -70566,7 +70566,7 @@
           },
           {
             "file": "./view/dom-renderer.js",
-            "imports": ["EditorDOMRenderer"],
+            "imports": ["EditorDOMElementLike", "EditorDOMRenderer"],
             "typeOnly": true
           },
           {

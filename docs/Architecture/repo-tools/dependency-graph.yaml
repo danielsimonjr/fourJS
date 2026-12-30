@@ -2,7 +2,7 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4413
+  totalFiles: 4414
   totalModules: 6
   totalExports: 14592
 modules:
@@ -42559,6 +42559,25 @@ modules:
         - file: packages/ui/src/widget.ts
           imports:
             - UIWidget
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-dom-pointer-polish.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CodeActionKind
+            - LanguageRegistry
+            - ModelRegistry
+            - Position
+            - Range
+            - Uri
+            - createEditor
+            - EditorDOMDocumentLike
+            - EditorDOMElementLike
+            - EditorDOMStyleLike
           typeOnly: false
       exports: []
     packages/ui/tests/editor-find-replace.test.ts:
@@ -123514,6 +123533,7 @@ modules:
           typeOnly: true
         - file: packages/ui/src/editor/view/dom-renderer.ts
           imports:
+            - EditorDOMElementLike
             - EditorDOMRenderer
           typeOnly: true
         - file: packages/ui/src/editor/widgets/context-menu.ts
@@ -130028,10 +130048,10 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4413
-  totalSourceFiles: 4413
+  totalTypeScriptFiles: 4414
+  totalSourceFiles: 4414
   totalModules: 6
-  totalLinesOfCode: 1151660
+  totalLinesOfCode: 1152601
   totalExports: 14592
   entryRoots: 78
   reachableFiles: 1490

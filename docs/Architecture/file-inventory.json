@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3556,
+  "totalFiles": 3557,
   "byDisposition": {
     "reachable": 1408,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1879,
+    "test": 1880,
     "tool": 6,
     "config": 19,
     "example": 156
@@ -16,7 +16,7 @@
     "examples": 156,
     "config": 19,
     "src": 1496,
-    "tests": 1879
+    "tests": 1880
   },
   "byPackage": {
     "(root)": 891,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 140,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -18883,7 +18883,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 626
+      "loc": 848
     },
     {
       "file": "packages/ui/src/editor/code-editor-session.ts",
@@ -18904,7 +18904,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1988
+      "loc": 2084
     },
     {
       "file": "packages/ui/src/editor/diff-editor-helpers.ts",
@@ -19205,14 +19205,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 971
+      "loc": 1117
     },
     {
       "file": "packages/ui/src/editor/view/editor-styles.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 596
+      "loc": 644
     },
     {
       "file": "packages/ui/src/editor/view/minimap.ts",
@@ -19556,6 +19556,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1011
+    },
+    {
+      "file": "packages/ui/tests/editor-dom-pointer-polish.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 430
     },
     {
       "file": "packages/ui/tests/editor-find-replace.test.ts",

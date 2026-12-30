@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4413
+**Total files**: 4414
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` |       79 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2612 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2613 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      167 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4413** |                                                                                              |
+| **Total**     | **4414** |                                                                                              |
 
 ## Per-area counts
 
@@ -33,7 +33,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config`     |    22 |
 | `examples`   |   167 |
 | `src`        |  1506 |
-| `tests`      |  2612 |
+| `tests`      |  2613 |
 | `tools`      |    73 |
 
 ## Per-package counts
@@ -65,7 +65,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/scene`          |    83 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    90 |
-| `@fourjs/ui`             |   139 |
+| `@fourjs/ui`             |   140 |
 | `@fourjs/wasm-kernels`   |    25 |
 | `fourJS`                 |   661 |
 
@@ -3240,10 +3240,10 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/controls.ts`                                           | @fourjs/ui             | src        | reachable   |   404 |
 | `packages/ui/src/dialogs.ts`                                            | @fourjs/ui             | src        | reachable   |   502 |
 | `packages/ui/src/editor/code-editor-actions.ts`                         | @fourjs/ui             | src        | reachable   |   897 |
-| `packages/ui/src/editor/code-editor-dom-bridge.ts`                      | @fourjs/ui             | src        | reachable   |   625 |
+| `packages/ui/src/editor/code-editor-dom-bridge.ts`                      | @fourjs/ui             | src        | reachable   |   847 |
 | `packages/ui/src/editor/code-editor-session.ts`                         | @fourjs/ui             | src        | reachable   |   516 |
 | `packages/ui/src/editor/code-editor-types.ts`                           | @fourjs/ui             | src        | reachable   |   525 |
-| `packages/ui/src/editor/code-editor.ts`                                 | @fourjs/ui             | src        | reachable   |  1987 |
+| `packages/ui/src/editor/code-editor.ts`                                 | @fourjs/ui             | src        | reachable   |  2083 |
 | `packages/ui/src/editor/diff-editor-helpers.ts`                         | @fourjs/ui             | src        | reachable   |   645 |
 | `packages/ui/src/editor/diff-editor.ts`                                 | @fourjs/ui             | src        | reachable   |   980 |
 | `packages/ui/src/editor/index.ts`                                       | @fourjs/ui             | src        | build-entry |   667 |
@@ -3286,8 +3286,8 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/model/undo-redo.ts`                             | @fourjs/ui             | src        | reachable   |   574 |
 | `packages/ui/src/editor/model/uri-events.ts`                            | @fourjs/ui             | src        | reachable   |   524 |
 | `packages/ui/src/editor/scene-editor.ts`                                | @fourjs/ui             | src        | reachable   |   298 |
-| `packages/ui/src/editor/view/dom-renderer.ts`                           | @fourjs/ui             | src        | reachable   |   970 |
-| `packages/ui/src/editor/view/editor-styles.ts`                          | @fourjs/ui             | src        | reachable   |   595 |
+| `packages/ui/src/editor/view/dom-renderer.ts`                           | @fourjs/ui             | src        | reachable   |  1116 |
+| `packages/ui/src/editor/view/editor-styles.ts`                          | @fourjs/ui             | src        | reachable   |   643 |
 | `packages/ui/src/editor/view/minimap.ts`                                | @fourjs/ui             | src        | reachable   |   775 |
 | `packages/ui/src/editor/view/view-snapshot-helpers.ts`                  | @fourjs/ui             | src        | reachable   |   768 |
 | `packages/ui/src/editor/view/view-snapshot.ts`                          | @fourjs/ui             | src        | reachable   |   642 |
@@ -3337,6 +3337,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-decorations.test.ts`                          | @fourjs/ui             | tests      | test        |   897 |
 | `packages/ui/tests/editor-diff-algorithm.test.ts`                       | @fourjs/ui             | tests      | test        |  1141 |
 | `packages/ui/tests/editor-diff-editor.test.ts`                          | @fourjs/ui             | tests      | test        |  1010 |
+| `packages/ui/tests/editor-dom-pointer-polish.test.ts`                   | @fourjs/ui             | tests      | test        |   429 |
 | `packages/ui/tests/editor-find-replace.test.ts`                         | @fourjs/ui             | tests      | test        |   908 |
 | `packages/ui/tests/editor-folding.test.ts`                              | @fourjs/ui             | tests      | test        |  1032 |
 | `packages/ui/tests/editor-interactive-widgets.test.ts`                  | @fourjs/ui             | tests      | test        |  1512 |
