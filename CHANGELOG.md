@@ -12,7 +12,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Edit interleaved geometry and skin poses. Exchange attached rigs through glTF and keep skinned parametric geometry in scene JSON. Reject incomplete triangle edits before exporting meshes.
 - Read Wavefront material libraries and import triangle, line and point groups with bounded OBJ and MTL readers.
-- Release imported glTF resources on failure or disposal. Keep caller-supplied Gaussian splat resources alive when the originating mesh is disposed.
 - Clear unused space around inset views when automatic clearing is enabled. Pass fractional device pixel ratios to screen shaders. Keep the previous texture and UV matrix together when a replacement fails validation.
 
 ### 2026-12-30 — Scene authoring
@@ -38,6 +37,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-30 — Shader expressions
 
 - Animate material values and read camera and object transforms with the opt-in shader API. Add typed integer operations, UV mapping, color conversion, blend modes and oscillators.
+
+### 2026-12-30 — Imported scene ownership
+
+- Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.
 
 ### 2026-12-30 — Browser resources and timing
 

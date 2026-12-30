@@ -6962,6 +6962,10 @@ Keep spatial and planar curve inputs distinct when restoring Object JSON. The ed
 
 Keep decoding behind native byte and dimension checks, and publish results only after the final cancellation check. Browser textures, audio contexts and cache entries have separate lifetimes. Test frame changes by comparing WebGL target pixels and audio by rendering an offline context in Chromium.
 
+### 2026-12-30 — Editable glTF resources
+
+The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
 ### 2026-12-30 — Deferred shader inputs
 
 Compile compatibility expressions through the existing typed graph. Reflect only the uniforms reachable in the final material. Update those values at the frame boundary and read camera and object attributes per draw. Use the renderer frame ordinal even if a material skipped several frames. Keep arbitrary shader source outside the API per RFC 0012.
