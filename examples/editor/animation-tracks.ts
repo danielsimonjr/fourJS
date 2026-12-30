@@ -186,7 +186,11 @@ export function animationTracks(
     });
     path.ariaPressed = String(pinned);
     path.disabled = !clip;
-    heading.append(title, path);
+    if (range.layers?.length && !range.layersMuted) {
+      path.disabled = true;
+      clip = undefined;
+      heading.append(title, ui("span", "", "Base keys"));
+    } else heading.append(title, path);
     panel.append(heading);
     const x = (time: number) => 1000 * ((time - start) / (end - start));
     const xs = display.map(x);

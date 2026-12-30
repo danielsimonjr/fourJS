@@ -1,3 +1,4 @@
+import { maxLayers, validateLayers } from "./clip-layers.js";
 import { checkCurves } from "./transform-curves.js";
 import { hasPaint, restoreAppearance } from "./motion.js";
 import { readMaterial, materialImageBytes } from "./material-options.js";
@@ -5,6 +6,7 @@ import { validateGeometry } from "./primitives.js";
 import {
   kinds,
   initialSettings,
+  type ClipRange,
   type EditorSettings,
   type MeshData,
   type Item,
@@ -636,8 +638,35 @@ export function load(source: string): Project {
       )
         throw Error(invalid);
       seen.add(clip.name);
-      return { name: clip.name, start, end };
+      const value: ClipRange = { name: clip.name, start, end };
+      if (clip.layers !== undefined) {
+        if (!Array.isArray(clip.layers) || clip.layers.length > maxLayers)
+          throw Error(invalid);
+        value.layers = clip.layers.map((entry: unknown) => {
+          const layer = record(entry);
+          if (
+            typeof layer.source !== "string" ||
+            Object.keys(layer).length !== 5
+          )
+            throw Error(invalid);
+          return {
+            source: layer.source,
+            from: numberIn(layer.from, 0, 1),
+            to: numberIn(layer.to, 0, 1),
+            startWeight: numberIn(layer.startWeight, 0, 1),
+            endWeight: numberIn(layer.endWeight, 0, 1),
+          };
+        });
+      }
+      if (clip.layersMuted !== undefined) {
+        if (!value.layers || typeof clip.layersMuted !== "boolean")
+          throw Error(invalid);
+        value.layersMuted = clip.layersMuted;
+      }
+      return value;
     });
+    for (const clip of settings.clips)
+      if (clip.layers) validateLayers(settings.clips, clip.name, clip.layers);
   }
   if (raw.activeClip !== undefined) {
     if (

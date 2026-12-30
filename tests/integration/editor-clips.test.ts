@@ -1,3 +1,10 @@
+import { Group } from "fourJS/scene";
+import {
+  clipSampler,
+  updateLayers,
+  relinkLayers,
+} from "../../examples/editor/clip-layers.js";
+import { sceneAnimations } from "../../examples/editor/model-animation.js";
 import { describe, expect, it } from "vitest";
 import {
   drawClip,
@@ -12,7 +19,11 @@ import {
 } from "../../examples/editor/clip-playback.js";
 import { keyed, pose } from "../../examples/editor/motion.js";
 import { load, object, save } from "../../examples/editor/project.js";
-import { initialSettings } from "../../examples/editor/types.js";
+import {
+  initialSettings,
+  type ClipLayer,
+  type EditorSettings,
+} from "../../examples/editor/types.js";
 
 const take = { name: "Walk", start: 2, end: 5 };
 const settings = { ...initialSettings, clips: [take], activeClip: take.name };
@@ -233,5 +244,219 @@ describe("editing clip ranges", () => {
       activeClip: text,
     };
     expect(splitClip(named, 3).activeClip).toBe("x".repeat(125) + " 2");
+  });
+});
+
+describe("ordered clip layers", () => {
+  const source = { name: "Leap", start: 6, end: 10 };
+  const layer = {
+    source: source.name,
+    from: 0,
+    to: 1,
+    startWeight: 0.5,
+    endWeight: 0.5,
+  };
+  const raw = {
+    ...settings,
+    clips: [
+      take,
+      source,
+      { name: "Rest", start: 0, end: 1 },
+      { name: "Spin", start: 5, end: 7 },
+    ],
+  };
+  function project(layers: ClipLayer[] = [layer]): EditorSettings {
+    return { ...raw, ...updateLayers(raw, layers) };
+  }
+  const item = keyed(
+    { ...keyed(object("Box", [0, 0, 0]), 0), position: [10, 0, 0] },
+    10,
+  );
+
+  it("synchronizes independent clip lengths, handles reverse playback and uses normalized weights", () => {
+    const scene = {
+      ...project([{ ...layer, startWeight: 0, endWeight: 1 }]),
+      timeScale: -1,
+    };
+    const sample = clipSampler(scene);
+    expect(sample(item, 2).position[0]).toBe(2);
+    expect(sample(item, 5).position[0]).toBe(10);
+    expect(sample(item, playbackFrame(scene, 1.5).time).position[0]).toBe(5.75);
+    expect(sample(item, playbackFrame(scene, 3).time).position[0]).toBe(10);
+    const stopped = clipSampler(
+      project([
+        { ...layer, from: 0.25, to: 0.25, startWeight: 1, endWeight: 1 },
+      ]),
+    );
+    expect([2, 3, 5].map((t) => stopped(item, t).position[0])).toEqual([
+      7, 7, 7,
+    ]);
+    const untouched = object("Group", [3, 1, 0]);
+    expect(sample(untouched, 5)).toBe(untouched);
+    expect(clipSampler({ ...scene, activeClip: undefined })).toBe(pose);
+    expect(clipSampler(raw)).toBe(pose);
+    const muted = { ...scene, ...updateLayers(scene, [layer], true) };
+    expect(clipSampler(muted)).toBe(pose);
+    expect(clipSampler({ ...muted, ...updateLayers(muted, []) })).toBe(pose);
+    expect(item.position[0]).toBe(10);
+    expect(item.keyframes).toHaveLength(2);
+  });
+
+  it("composes layers top to bottom without following indirect references", () => {
+    const other = { ...layer, source: "Rest" };
+    const spin = { ...layer, source: "Spin" };
+    const a = project([layer, other, spin]);
+    const b = project([other, layer, spin]);
+    expect(clipSampler(a)(item, 2).position[0]).toBe(3.5);
+    expect(clipSampler(b)(item, 2).position[0]).toBe(4.25);
+    const reciprocal = {
+      ...a,
+      ...updateLayers({ ...a, activeClip: source.name }, [
+        { ...layer, source: take.name },
+      ]),
+    };
+    const loaded = load(
+      save({ name: "Cycles", items: [item], settings: reciprocal }),
+    );
+    expect(loaded.settings!.clips).toEqual(reciprocal.clips);
+    expect(clipSampler(loaded.settings!)(item, 2).position[0]).toBe(3.5);
+    expect(
+      clipSampler({ ...loaded.settings!, activeClip: "Leap" })(item, 6)
+        .position[0],
+    ).toBe(4);
+  });
+
+  it("mixes linear appearance, local transforms and morphs while respecting visibility and shortest arcs", () => {
+    const mesh = object("Mesh", [0, 0, 0]);
+    mesh.mesh = {
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+      morphs: [
+        { name: "Lift", weight: 0.2, positions: [0, 0, 0, 1, 0, 0, 0, 2, 0] },
+      ],
+    };
+    mesh.keyframes = [2, 5, 6, 10].map((time) => {
+      const first = time < 6;
+      return {
+        time,
+        position: [0, time, 0],
+        rotation: [0, 0, first ? 170 : -170],
+        scale: [1, first ? 2 : 4, 5],
+        appearance: {
+          visible: first,
+          opacity: first ? 1 : 0,
+          color: first ? [1, 0, 0] : [0, 0, 1],
+        },
+        ...(!first && { weights: [1] }),
+      };
+    });
+    const mixed = clipSampler(project())(mesh, 2);
+    expect(mixed.position).toEqual([0, 4, 0]);
+    expect(Math.abs(mixed.rotation[2])).toBeCloseTo(180);
+    expect(mixed.scale).toEqual([1, 3, 5]);
+    expect(mixed.sampledAppearance?.rgb).toEqual([0.5, 0, 0.5]);
+    expect(mixed.color).toBe("#bc00bc");
+    expect(mixed.visible).toBe(false);
+    expect(
+      clipSampler(project([{ ...layer, startWeight: 0.49 }]))(mesh, 2).visible,
+    ).toBe(true);
+    expect(mixed.opacity).toBe(0.5);
+    expect(mixed.sampledWeights![0]).toBeCloseTo(0.6);
+    expect(mixed.mesh).toBe(mesh.mesh);
+    expect(mesh.mesh.morphs![0].weight).toBe(0.2);
+    expect(mesh.sampledAppearance).toBeUndefined();
+  });
+
+  it("slices both source phase and fade, preserving both halves and a muted state", () => {
+    const scene = project([
+      { ...layer, from: 1, to: 0, startWeight: 0.25, endWeight: 1 },
+    ]);
+    const samplers = [false, true].map((muted) => {
+      const original = muted
+        ? { ...scene, ...updateLayers(scene, scene.clips![0].layers!, true) }
+        : scene;
+      const divided = { ...original, ...splitClip(original, 3) };
+      const left = clipSampler({ ...divided, activeClip: take.name });
+      const right = clipSampler(divided);
+      for (const t of [2, 2.5, 3, 4, 5])
+        expect((t < 3 ? left : right)(item, t).position[0]).toBeCloseTo(
+          clipSampler(original)(item, t).position[0],
+          12,
+        );
+      expect(right(item, 3).position).toEqual(left(item, 3).position);
+      return divided.clips[1];
+    });
+    expect(samplers[1].layersMuted).toBe(true);
+    expect(samplers[1].layers).toEqual(samplers[0].layers);
+  });
+
+  it("keeps layer references intact across edits and drops only removed sources", () => {
+    const a = project([layer, { ...layer, source: "Rest" }]);
+    const changed = saveClip(
+      { ...a, activeClip: source.name },
+      { ...source, name: "Jump" },
+      true,
+    );
+    expect(changed.clips[0].layers![0].source).toBe("Jump");
+    expect(a.clips![0].layers![0].source).toBe("Leap");
+    const after = relinkLayers(
+      changed.clips.filter((c) => c.name !== "Jump"),
+      "Jump",
+    );
+    expect(after[0].layers).toEqual([{ ...layer, source: "Rest" }]);
+    expect(relinkLayers(after, "Rest")[0]).toEqual(take);
+    expect(saveClip(a, { ...take, end: 4 }, true).clips[0].layers).toBe(
+      a.clips![0].layers,
+    );
+  });
+
+  it("exports only the underlying keyed ranges, even when a layer fully replaces the visible pose", () => {
+    const scene = project([{ ...layer, startWeight: 1, endWeight: 1 }]);
+    const root = new Group(),
+      node = new Group();
+    node.metadata.editorId = item.id;
+    root.add(node);
+    const { clip } = sceneAnimations(root, [item], scene.clips)[0];
+    const motion = clip.tracks.find((entry) =>
+      entry.path.endsWith(".position"),
+    )!;
+    expect(motion.times).toEqual([0, 3]);
+    expect(motion.values.map((v) => (v as { x: number }).x)).toEqual([2, 5]);
+    expect(clipSampler(scene)(item, 2).position[0]).toBe(6);
+  });
+
+  it("rejects malformed, excessive, stale and repeated layers before playback", () => {
+    const doc = JSON.parse(
+      save({ name: "Unsafe", items: [item], settings: project() }),
+    );
+    const clip = doc.settings.clips[0];
+    expect(() => updateLayers(initialSettings, [layer])).toThrow();
+    for (const layers of [
+      null,
+      [],
+      [null],
+      [layer, layer],
+      {},
+      [layer, layer, layer, layer],
+      ...[
+        { source: take.name },
+        { source: "unknown" },
+        { from: -1 },
+        { to: 1.001 },
+        { endWeight: "0" },
+        { startWeight: null },
+        { to: undefined },
+        { unknown: true },
+      ].map((patch) => [{ ...layer, ...patch }]),
+    ]) {
+      clip.layers = layers;
+      expect(() => load(JSON.stringify(doc))).toThrow();
+    }
+    clip.layers = [layer];
+    clip.layersMuted = 1;
+    expect(() => load(JSON.stringify(doc))).toThrow();
+    delete clip.layers;
+    clip.layersMuted = true;
+    expect(() => load(JSON.stringify(doc))).toThrow();
+    expect(() => updateLayers(raw, [{ ...layer, from: NaN }])).toThrow();
   });
 });

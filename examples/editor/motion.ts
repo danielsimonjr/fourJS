@@ -54,7 +54,7 @@ export function rotationQuaternion([x, y, z]: Vec) {
 }
 
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
-function spherical(a: Vec, b: Vec, u: number): Vec {
+export function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
   const q = rotationQuaternion(a).slerp(rotationQuaternion(b), u);
   const { x, y, z } = new Euler().setFromQuaternion(q, "XYZ");

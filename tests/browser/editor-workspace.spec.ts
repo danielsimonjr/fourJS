@@ -24,6 +24,39 @@ async function download(page: Page, label: string) {
   await menu(page, "Export", label);
   return readFile(await (await pending).path());
 }
+async function serveWebsite(
+  page: Page,
+  zip: ReturnType<typeof readModelArchive>,
+) {
+  const prefix = site + "nested/site/";
+  const missing: string[] = [];
+  await page.route("**/*", async (route) => {
+    const url = route.request().url();
+    const name = url.startsWith(prefix)
+      ? url.slice(prefix.length) || "index.html"
+      : "";
+    if (!zip.names.includes(name)) {
+      missing.push(url);
+      await route.abort();
+      return;
+    }
+    const ext = name.split(".").at(-1)!;
+    const mime: Record<string, string> = {
+      html: "text/html",
+      js: "text/javascript",
+      css: "text/css",
+      json: "application/json",
+      svg: "image/svg+xml",
+      wasm: "application/wasm",
+    };
+    await route.fulfill({
+      contentType: mime[ext] ?? "application/octet-stream",
+      body: Buffer.from(await zip.read(name)),
+    });
+  });
+  await page.goto(prefix);
+  return missing;
+}
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1320, height: 800 });
   await page.goto(site);
@@ -287,33 +320,7 @@ test("round trips a local Draco mesh and runs the editable web export below a ne
   expect(editable).not.toMatch(
     /manifest\.webmanifest|install\.js|apple-touch-icon/,
   );
-  const prefix = site + "nested/site/";
-  const missing: string[] = [];
-  await page.route("**/*", async (route) => {
-    const url = route.request().url();
-    const name = url.startsWith(prefix)
-      ? url.slice(prefix.length) || "index.html"
-      : "";
-    if (!zip.names.includes(name)) {
-      missing.push(url);
-      await route.abort();
-      return;
-    }
-    const ext = name.split(".").at(-1)!;
-    const mime: Record<string, string> = {
-      html: "text/html",
-      js: "text/javascript",
-      css: "text/css",
-      json: "application/json",
-      svg: "image/svg+xml",
-      wasm: "application/wasm",
-    };
-    await route.fulfill({
-      contentType: mime[ext] ?? "application/octet-stream",
-      body: Buffer.from(await zip.read(name)),
-    });
-  });
-  await page.goto(prefix);
+  const missing = await serveWebsite(page, zip);
   await expect(page.getByRole("status")).toHaveText("Untitled", {
     timeout: 30000,
   });
@@ -988,5 +995,183 @@ test("draws, trims, splits and reorders named clips with reversible marker edits
   await button(page, "Animation tracks").click();
   await expect(panel).toBeHidden();
   await expect(page.locator("#tracks")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("edits synchronized clip layers, renders a blend, exports raw tracks and plays the published fade", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const object = {
+    visible: true,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#ff0000",
+    roughness: 0.5,
+    metalness: 0,
+  };
+  const frame = (time: number, x: number, color: number[]) => ({
+    time,
+    position: [x, 0, 0],
+    rotation: object.rotation,
+    scale: object.scale,
+    appearance: { color },
+  });
+  const keyframes = [
+    frame(0, 0.2, [1, 0, 0]),
+    frame(1, 0.2, [1, 0, 0]),
+    frame(3, -0.2, [0, 0, 1]),
+    frame(5, -0.4, [0, 0, 1]),
+    frame(6, 0, [0, 1, 0]),
+    frame(7, 0, [0, 1, 0]),
+  ];
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Blend",
+    settings: {
+      duration: 7,
+      cameraId: "camera",
+      background: "#000000",
+      activeClip: "Base",
+      loop: false,
+      clips: [
+        { name: "Base", start: 0, end: 1 },
+        { name: "Rise", start: 3, end: 5 },
+        { name: "Rest", start: 6, end: 7 },
+      ],
+    },
+    items: [
+      {
+        ...object,
+        id: "box",
+        kind: "Box",
+        name: "Box",
+        material: "basic",
+        position: [0, 0, 0],
+        keyframes,
+      },
+      {
+        ...object,
+        id: "camera",
+        kind: "Perspective Camera",
+        name: "Camera",
+        position: [0, 0, 4],
+        camera: { fov: 50, near: 0.1, far: 100 },
+      },
+    ],
+  };
+  const open = (buffer: Buffer) =>
+    page.locator("#file").setInputFiles({
+      name: "Blend.json",
+      mimeType: "application/json",
+      buffer,
+    });
+  await open(Buffer.from(JSON.stringify(project)));
+  await expect(button(page, "Box")).toBeVisible();
+  await button(page, "Box").click();
+  const tab = (name: string) =>
+    page.getByRole("tab", { name, exact: true }).click();
+  await tab("Project");
+  const source = page.getByLabel("New layer source");
+  await source.selectOption("Rise");
+  await button(page, "Add layer").click();
+  await number(page, "Start weight", "1");
+  await number(page, "End weight", "0");
+  await number(page, "Source start (0–1)", "1");
+  await number(page, "Source end (0–1)", "0");
+  await button(page, "Add layer").click();
+  const groups = page.locator(".clip-layer legend");
+  await expect(groups).toHaveText(["Rise", "Rest"]);
+  await button(page, "Move layer up").last().click();
+  await expect(groups).toHaveText(["Rest", "Rise"]);
+  await button(page, "Undo").click();
+  await expect(groups).toHaveText(["Rise", "Rest"]);
+  await button(page, "Redo").click();
+  await button(page, "Remove layer").first().click();
+  await expect(groups).toHaveText(["Rise"]);
+  await tab("Scene");
+  const x = page.getByLabel("Position X", { exact: true });
+  await expect(x).toHaveValue("-0.400");
+  await expect(x).toBeDisabled();
+  await expect(button(page, "Add keyframe")).toBeDisabled();
+  await button(page, "Edit base clip").click();
+  await expect(x).toBeEnabled();
+  await expect(x).toHaveValue("0.200");
+  await button(page, "Preview layers").click();
+  await number(page, "Time in seconds", "0.5");
+  await expect(x).toHaveValue("-0.050");
+  await expect(page.getByLabel("Hex color")).toHaveValue("#BC00BC");
+  await page.getByLabel("Time in seconds").blur();
+  await page.keyboard.press("k");
+  await expect(page.locator("#toast")).toContainText("Edit base clip");
+  await button(page, "Animation tracks").click();
+  await expect(page.locator("#tracks")).toContainText("Base keys");
+  await button(page, "Animation tracks").click();
+  const doc = JSON.parse((await download(page, "Object (.json)")).toString());
+  await expect(page.locator("#toast")).toContainText(
+    "Model export omits layers",
+  );
+  expect(doc.animations.map((clip: { name: string }) => clip.name)).toEqual([
+    "Base",
+    "Rise",
+    "Rest",
+  ]);
+  expect(doc.animations[0].tracks).toContainEqual(
+    expect.objectContaining({ type: "color", values: [1, 0, 0, 1, 0, 0] }),
+  );
+  await expect(x).toHaveValue("-0.050");
+  const saved = await download(page, "Project (.json)");
+  const restored = JSON.parse(saved.toString());
+  expect(restored.items[0].keyframes).toEqual(keyframes);
+  expect(restored.settings.clips[0].layers).toEqual([
+    { source: "Rise", from: 1, to: 0, startWeight: 1, endWeight: 0 },
+  ]);
+  const pixel = (png: Buffer) =>
+    page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(bytes)], { type: "image/png" }),
+      );
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.drawImage(
+        image,
+        -Math.floor(image.width / 2),
+        -Math.floor(image.height / 2),
+      );
+      image.close();
+      return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    }, Array.from(png));
+  await menu(page, "Render", "Image…");
+  const dialog = page.getByRole("dialog", { name: "Render image" });
+  await dialog.getByLabel("Width").fill("64");
+  await dialog.getByLabel("Height").fill("64");
+  const pending = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Render", exact: true }).click();
+  const purple = await pixel(await readFile(await (await pending).path()));
+  expect(purple[0]).toBeGreaterThan(100);
+  expect(purple[2]).toBeGreaterThan(100);
+  expect(purple[1]).toBeLessThan(30);
+  await menu(page, "File", "New scene");
+  await open(saved);
+  await expect(x).toHaveValue("-0.400");
+  const zip = readModelArchive(
+    new Uint8Array(await download(page, "Website (.zip)")),
+  );
+  const missing = await serveWebsite(page, zip);
+  await expect(page.getByRole("status")).toHaveText("Blend", {
+    timeout: 30000,
+  });
+  const center = async () =>
+    pixel(
+      await page.screenshot({ clip: { x: 658, y: 398, width: 4, height: 4 } }),
+    );
+  await expect.poll(async () => (await center())[2]).toBeGreaterThan(180);
+  await button(page, "Play").click();
+  await expect(button(page, "Play")).toBeVisible({ timeout: 10000 });
+  await expect
+    .poll(async () => (await center())[0], { timeout: 10000 })
+    .toBeGreaterThan(180);
+  expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });

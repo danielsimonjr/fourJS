@@ -236,11 +236,23 @@ export interface Item extends MaterialFields {
   scripts?: { name: string; source: string }[];
 }
 
+/** Ordered overlay. Source endpoints and blend weights are normalized to [0, 1]. */
+export interface ClipLayer {
+  source: string;
+  from: number;
+  to: number;
+  startWeight: number;
+  endWeight: number;
+}
+
 /** A named interval on the project timeline, in seconds. */
 export interface ClipRange {
   name: string;
   start: number;
   end: number;
+  /** Overlay raw named ranges in order. Referenced layers are never evaluated recursively. */
+  layers?: ClipLayer[];
+  layersMuted?: boolean;
 }
 
 /** Persisted timeline and publication choices for this document. */

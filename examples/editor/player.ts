@@ -1,5 +1,5 @@
 import { firstTime, playbackFrame } from "./clip-playback.js";
-import { pose } from "./motion.ts";
+import { clipSampler } from "./clip-layers.js";
 import { load } from "./project.ts";
 import { initialSettings } from "./types.ts";
 import { createViewport } from "./viewport.ts";
@@ -31,6 +31,7 @@ async function mount() {
       ...settings,
       helpers: false,
     });
+  const pose = clipSampler(settings);
   const at = (time: number) => items.map((it) => pose(it, time));
   const initial = settings.activeClip ? at(firstTime(settings)) : items;
   show(initial);

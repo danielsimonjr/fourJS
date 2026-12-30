@@ -1,3 +1,4 @@
+import { layerExportNotice } from "./clip-layers.js";
 import { droppedFiles, folderFiles, inCollection } from "./model-folders.ts";
 import { readResource } from "./resources.ts";
 import { rendererOptions } from "./world-controls.ts";
@@ -172,23 +173,34 @@ async function exportScene(format: string) {
       return;
     }
     await viewport.ready();
-    const data =
-      format === "png"
-        ? await viewport.png()
-        : viewport.withScene(
-            (scene) =>
-              exportModel(
-                scene,
-                format,
-                session.items,
-                format === "obj" ? session.selected?.id : undefined,
-                settings().clips,
-                { ...settings(), sceneName: session.name },
-                viewport?.worldTexture,
-              ),
-            ["gltf", "glb", "usdz", "json"].includes(format),
-          );
-    download(data, format === "json" ? "object.json" : format.split("-")[0]);
+    if (format === "png") {
+      download(await viewport.png(), format);
+      return;
+    }
+    const animation = ["gltf", "glb", "usdz", "json"].includes(format);
+    // Do not imprint a layer on the model's rest transform or visibility.
+    const restore = animation && player.mixed();
+    try {
+      if (restore) show([...session.items]);
+      const data = viewport.withScene(
+        (scene) =>
+          exportModel(
+            scene,
+            format,
+            session.items,
+            format === "obj" ? session.selected?.id : undefined,
+            settings().clips,
+            { ...settings(), sceneName: session.name },
+            viewport?.worldTexture,
+          ),
+        animation,
+      );
+      download(data, format === "json" ? "object.json" : format.split("-")[0]);
+      if (animation && settings().clips?.some((clip) => clip.layers?.length))
+        notify(layerExportNotice);
+    } finally {
+      if (restore) sync();
+    }
   } catch (e) {
     fail(e);
   }
@@ -410,10 +422,10 @@ function show(items: Item[], playing = false) {
   viewport?.sync(
     items,
     playing ? null : (session.selected?.id ?? null),
-    playing ? "select" : tool,
+    playing || player.mixed() ? "select" : tool,
     grid && !playing,
     playing ? { ...s, helpers: false } : s,
-    playing ? undefined : tracks.path(),
+    playing || player.mixed() ? undefined : tracks.path(),
   );
 }
 function sync(preview?: Item) {
@@ -528,7 +540,7 @@ const editMenu = (): Entry[] => [
       edit.center(info.min, info.max, player.time());
     },
     undefined,
-    !session.selected,
+    !session.selected || player.mixed(),
   ],
   ["Delete", remove, shortcuts.keys.Delete.toUpperCase(), !session.selected],
 ];

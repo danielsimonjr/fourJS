@@ -1,3 +1,4 @@
+import { clipSampler, updateLayers } from "./clip-layers.js";
 import { editCurve, removeKey, type CurveEdit } from "./transform-curves.js";
 import { action, byId, icon, notify, ui } from "./controls.ts";
 import { firstTime, playbackFrame, playbackRange } from "./clip-playback.js";
@@ -62,6 +63,7 @@ export function timeline(
   bar.append(play, stopButton, clock, prev, rail, next, total, key, erase);
   const settings = () => session.settings ?? initialSettings;
   let range = playbackRange(settings());
+  let sample = clipSampler(settings());
   let first = firstTime(settings());
   let time = first,
     raf = 0;
@@ -70,6 +72,29 @@ export function timeline(
     preview = !!range.name;
   let scripts: ScriptPlayback | undefined;
   let startup: AbortController | undefined;
+  // Keep the inspected sample visible, but never bake it into an authored key.
+  const mixed = () => preview && !!range.layers?.length && !range.layersMuted;
+  const properties = byId<HTMLFieldSetElement>("properties");
+  const layerBar = ui("div", "layer-bar");
+  function mute(muted: boolean) {
+    session.configure(
+      { ...settings(), ...updateLayers(settings(), range.layers!, muted) },
+      "Toggle clip layers",
+    );
+  }
+  const editBase = action("Edit base clip", () => mute(true), "edit", true);
+  const previewLayers = action(
+    "Preview layers",
+    () => {
+      if (range.layersMuted) mute(false);
+      else seek(time);
+    },
+    "layers",
+    true,
+  );
+  layerBar.append(editBase, previewLayers);
+  properties.before(layerBar);
+  let previousMix: boolean | undefined;
   function clamp(t: number) {
     return Math.max(range.start, Math.min(t, range.end));
   }
@@ -81,9 +106,16 @@ export function timeline(
     scrub.value = String(time);
     clock.value = time.toFixed(3);
     const frames = session.selected?.keyframes ?? [];
-    key.disabled = starting || running || !session.selected;
+    const readOnly = mixed();
+    if (previousMix !== readOnly) {
+      properties.disabled = readOnly;
+      editBase.hidden = !readOnly;
+      previewLayers.hidden = readOnly;
+      previousMix = readOnly;
+    }
+    key.disabled = starting || running || readOnly || !session.selected;
     erase.disabled =
-      starting || running || !frames.some((k) => k.time === time);
+      starting || running || readOnly || !frames.some((k) => k.time === time);
     prev.disabled = !frames.some((k) => k.time >= range.start && k.time < time);
     next.disabled = !frames.some((k) => k.time > time && k.time <= range.end);
     const progress = percent(time);
@@ -95,6 +127,7 @@ export function timeline(
     );
   }
   function refresh() {
+    layerBar.hidden = !range.layers?.length;
     scrub.min = clock.min = String(range.start);
     scrub.max = clock.max = String(range.end);
     // Preserve arbitrary imported boundaries on the slider.
@@ -125,7 +158,7 @@ export function timeline(
     if (frame) seek(frame.time);
   }
   function poseAt(elapsed = time) {
-    const data = session.items.map((it) => pose(it, time));
+    const data = session.items.map((it) => sample(it, time));
     const items = scripts?.step(time, data, elapsed) ?? data;
     show(items, running);
     if (!running)
@@ -135,8 +168,8 @@ export function timeline(
     halt();
     // Navigation retains imported key times even when the clock displays milliseconds.
     time = clamp(t);
-    update();
     preview = true;
+    update();
     poseAt();
   }
   function pause() {
@@ -173,6 +206,9 @@ export function timeline(
     if (session.items !== previousItems) preview = editingTrack;
     previousItems = session.items;
     const next = playbackRange(settings());
+    sample = clipSampler(settings());
+    if (range.layers !== next.layers || range.layersMuted !== next.layersMuted)
+      preview = true;
     const entry = firstTime(settings());
     if (
       range.name !== next.name ||
@@ -247,6 +283,7 @@ export function timeline(
   function record(edit?: AppearanceEdit | CurveEdit) {
     const current = session.selected;
     if (!current) return;
+    if (mixed()) return notify("Choose Edit base clip before changing keys.");
     if (edit && (running || starting)) halt();
     if (running || starting) return;
     const at =
@@ -270,7 +307,7 @@ export function timeline(
       );
     } catch (e) {
       notify(String(e));
-      inspect(preview ? pose(current, time) : current);
+      inspect(preview ? sample(current, time) : current);
     } finally {
       editingTrack = false;
     }
@@ -292,6 +329,7 @@ export function timeline(
     editTrack: record,
     seek,
     playing: () => running || starting,
-    current: (item: Item) => (preview ? pose(item, time) : item),
+    mixed,
+    current: (item: Item) => (preview ? sample(item, time) : item),
   };
 }

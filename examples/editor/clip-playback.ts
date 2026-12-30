@@ -1,7 +1,8 @@
+import { relinkLayers, sliceLayers } from "./clip-layers.js";
 import type { ClipRange, EditorSettings } from "./types.js";
 
 /** Use absolute project times, including for keys interpolated across clip boundaries. */
-export function playbackRange(settings: EditorSettings) {
+export function playbackRange(settings: EditorSettings): ClipRange {
   return (
     settings.clips?.find((clip) => clip.name === settings.activeClip) ?? {
       name: "",
@@ -82,8 +83,20 @@ export function saveClip(
     throw Error("Clip names must be unique.");
   if (index < 0 && clips.length >= 64)
     throw Error("A project can have up to 64 clips.");
-  clips[index < 0 ? clips.length : index] = { ...draft, name };
-  return { clips, activeClip: name };
+  const previous = clips[index];
+  clips[index < 0 ? clips.length : index] = {
+    ...previous,
+    start: draft.start,
+    end: draft.end,
+    name,
+  };
+  return {
+    clips:
+      previous && previous.name !== name
+        ? relinkLayers(clips, previous.name, name)
+        : clips,
+    activeClip: name,
+  };
 }
 
 /** Generate a distinct, bounded name without rewriting any existing names. */
@@ -117,12 +130,14 @@ export function splitClip(settings: EditorSettings, time: number) {
     throw Error("Place the playhead inside a clip.");
   const clips = settings.clips!;
   if (clips.length >= 64) throw Error("A project can have up to 64 clips.");
-  const left = { ...current, end: time };
+  const phase = (time - current.start) / (current.end - current.start);
+  const left = { ...current, end: time, ...sliceLayers(current, 0, phase) };
   const generated = /^Clip [1-9]\d*$/.test(current.name);
   const right = {
     name: clipName(clips, generated ? "Clip" : current.name, 2),
     start: time,
     end: current.end,
+    ...sliceLayers(current, phase, 1),
   };
   return {
     clips: clips.flatMap((clip) => (clip === current ? [left, right] : [clip])),

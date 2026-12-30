@@ -1,6 +1,6 @@
 import { action, row, ui } from "./controls.js";
 import { firstTime, playbackFrame, videoDuration } from "./clip-playback.js";
-import { pose } from "./motion.js";
+import { clipSampler } from "./clip-layers.js";
 import { startScripts } from "./script-runtime.js";
 import { initialSettings, type Session, type ViewSettings } from "./types.js";
 import type { createViewport } from "./viewport.js";
@@ -73,6 +73,7 @@ export function renderDialog(
 ): void {
   const video = format === "video";
   const settings = session.settings ?? initialSettings;
+  const pose = clipSampler(settings);
   const title = video ? "Render video" : "Render image";
   const dialog = ui("dialog", "render-dialog");
   dialog.setAttribute("aria-label", title);

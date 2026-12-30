@@ -1,9 +1,20 @@
+import {
+  layerExportNotice,
+  maxLayers,
+  relinkLayers,
+  updateLayers,
+} from "./clip-layers.js";
 import { textureLibrary } from "./texture-library.ts";
 import { worldControls, rendererControls } from "./world-controls.ts";
 import { action, byId, input, notify, row, ui } from "./controls.ts";
 import { toggle } from "./inspector.ts";
 import { preference, remember, type openSession } from "./preferences.ts";
-import { initialSettings, type EditorSettings, type Item } from "./types.ts";
+import {
+  initialSettings,
+  type EditorSettings,
+  type Item,
+  type ClipLayer,
+} from "./types.ts";
 import { fold, numeric, options, refreshSections, swatch } from "./widgets.ts";
 import { checkCapacity } from "./project.ts";
 import { playbackRange, saveClip } from "./clip-playback.js";
@@ -141,6 +152,123 @@ function resource(source: Item, selected: Item, geometry: boolean): Item {
   };
 }
 
+function layerControls(
+  settings: EditorSettings,
+  set: (patch: Partial<EditorSettings>) => void,
+) {
+  const current = playbackRange(settings);
+  const clips = settings.clips ?? [];
+  if (!current.name || clips.length < 2) return [];
+  const layers = current.layers ?? [];
+  const available = clips.filter(
+    (clip) =>
+      clip !== current && !layers.some((layer) => layer.source === clip.name),
+  );
+  const section = ui("div", "clip-layers");
+  section.append(ui("h3", "", "Clip layers"));
+  function sources(value?: string) {
+    const choices = ui("select");
+    choices.ariaLabel = "Layer source";
+    for (const { name } of clips) {
+      if (name !== value && !available.some((clip) => clip.name === name))
+        continue;
+      const option = new Option(name, name);
+      option.translate = false;
+      choices.append(option);
+    }
+    if (value) choices.value = value;
+    return choices;
+  }
+  function apply(next: ClipLayer[]) {
+    set(updateLayers(settings, next, current.layersMuted));
+  }
+  if (layers.length)
+    section.append(
+      row(
+        "Enable layers",
+        toggle("Enable layers", !current.layersMuted, (enabled) =>
+          set(updateLayers(settings, layers, !enabled)),
+        ),
+      ),
+      ui("p", "layer-notice", layerExportNotice),
+    );
+  for (const [index, layer] of layers.entries()) {
+    const group = ui("fieldset", "clip-layer");
+    const legend = ui("legend", "", layer.source);
+    legend.translate = false;
+    group.append(legend);
+    function change(patch: Partial<ClipLayer>) {
+      const next = [...layers];
+      next[index] = { ...layer, ...patch };
+      apply(next);
+    }
+    if (available.length) {
+      const source = sources(layer.source);
+      source.onchange = () => change({ source: source.value });
+      group.append(row("Layer source", source));
+    }
+    function move(to: number) {
+      const next = [...layers];
+      [next[index], next[to]] = [next[to], next[index]];
+      apply(next);
+    }
+    const tools = ui("div", "inline");
+    if (layers.length > 1) {
+      const up = action("Move layer up", () => move(index - 1), "up");
+      const down = action("Move layer down", () => move(index + 1), "down");
+      up.disabled = index === 0;
+      down.disabled = index === layers.length - 1;
+      tools.append(up, down);
+    }
+    tools.append(
+      action(
+        "Remove layer",
+        () => apply(layers.filter((entry) => entry !== layer)),
+        "trash",
+        true,
+      ),
+    );
+    group.append(
+      numeric("Start weight", layer.startWeight, 0, 1, (startWeight) =>
+        change({ startWeight }),
+      ),
+      numeric("End weight", layer.endWeight, 0, 1, (endWeight) =>
+        change({ endWeight }),
+      ),
+      numeric("Source start (0–1)", layer.from, 0, 1, (from) =>
+        change({ from }),
+      ),
+      numeric("Source end (0–1)", layer.to, 0, 1, (to) => change({ to })),
+      tools,
+    );
+    section.append(group);
+  }
+  if (available.length && layers.length < maxLayers) {
+    const choice = sources();
+    choice.ariaLabel = "New layer source";
+    section.append(
+      row("New layer source", choice),
+      action(
+        "Add layer",
+        () =>
+          apply([
+            ...layers,
+            {
+              source: choice.value,
+              from: 0,
+              to: 1,
+              startWeight: 0.5,
+              endWeight: 0.5,
+            },
+          ]),
+        "plus",
+        true,
+      ),
+    );
+  }
+  return [section];
+}
+
 function clipControls(
   settings: EditorSettings,
   set: (patch: Partial<EditorSettings>) => void,
@@ -215,7 +343,10 @@ function clipControls(
       action("Delete clip", () =>
         set({
           activeClip: undefined,
-          clips: clips.filter((clip) => clip.name !== current.name),
+          clips: relinkLayers(
+            clips.filter((clip) => clip.name !== current.name),
+            current.name,
+          ),
         }),
       ),
     );
@@ -225,6 +356,7 @@ function clipControls(
     row("Start (s)", marker(start, "Use playhead for start")),
     row("End (s)", marker(end, "Use playhead for end")),
     buttons,
+    ...layerControls(settings, set),
   ];
 }
 
