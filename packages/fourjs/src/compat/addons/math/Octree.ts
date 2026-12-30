@@ -57,12 +57,18 @@ export class Octree {
   readonly subTrees: Octree[] = [];
   readonly triangles: Triangle[] = [];
   #count = 0;
+  // Preserve insertion order across rebuilds, independently of leaf traversal.
+  #source: Triangle[] = [];
   constructor(public box = new Box3()) {}
 
   clear() {
     this.bounds.makeEmpty();
     this.box = new Box3();
-    this.subTrees.length = this.triangles.length = this.#count = 0;
+    this.#source.length =
+      this.subTrees.length =
+      this.triangles.length =
+      this.#count =
+        0;
     return this;
   }
   addTriangle(triangle: Triangle) {
@@ -82,7 +88,7 @@ export class Octree {
 
   /** Refit and partition all triangles, including additions to a previously built tree. */
   build() {
-    const all = new Set<Triangle>();
+    const all = new Set<Triangle>(this.#source);
     this.#collect(all);
     const bounds = new Box3();
     for (const triangle of all) expand(bounds, triangle);
@@ -108,7 +114,8 @@ export class Octree {
   }
   split(level = 0) {
     this.#validate(level);
-    if (this.subTrees.length) return this;
+    if (this.subTrees.length || this.#source.length) return this;
+    this.#source = this.triangles.slice();
     this.#partition(level, {
       nodes: 32768,
       references: 8 * this.triangles.length + 512,
@@ -132,14 +139,14 @@ export class Octree {
       const child = new Octree(
         new Box3(
           new Vector3(
-            i & 1 ? center.x : min.x,
+            i & 4 ? center.x : min.x,
             i & 2 ? center.y : min.y,
-            i & 4 ? center.z : min.z,
+            i & 1 ? center.z : min.z,
           ),
           new Vector3(
-            i & 1 ? max.x : center.x,
+            i & 4 ? max.x : center.x,
             i & 2 ? max.y : center.y,
-            i & 4 ? max.z : center.z,
+            i & 1 ? max.z : center.z,
           ),
         ),
       );
@@ -148,7 +155,9 @@ export class Octree {
       children.push(child);
     }
     let references = 0;
-    for (const triangle of this.triangles) {
+    // Split in reverse insertion order, matching the order-sensitive native box resolver.
+    for (let i = this.triangles.length - 1; i >= 0; i--) {
+      const triangle = this.triangles[i];
       let found = false;
       for (const child of children) {
         if (!child.box.intersectsTriangle(triangle)) continue;
@@ -161,7 +170,10 @@ export class Octree {
     }
     const occupied = children.filter((child) => child.triangles.length);
     const count = this.triangles.length;
-    if (occupied.every((child) => child.triangles.length === count)) return;
+    if (occupied.every((child) => child.triangles.length === count)) {
+      this.triangles.reverse();
+      return;
+    }
     budget.nodes -= occupied.length;
     budget.references -= references;
     this.triangles.length = 0;
@@ -191,7 +203,7 @@ export class Octree {
 
   #collect(
     seen: Set<Triangle>,
-    shape?: Ray | Sphere | Capsule,
+    shape?: Ray | Sphere | Capsule | Box3,
     out?: Triangle[],
     scratch?: Box3,
   ) {
@@ -200,7 +212,12 @@ export class Octree {
       seen.add(triangle);
       // A large overlapping leaf can use up the subdivision budget. Retain
       // a tight broad phase in that case, using one temporary box per query.
-      if (shape && scratch && this.triangles.length > this.trianglesPerLeaf) {
+      if (
+        shape &&
+        !(shape instanceof Box3) &&
+        scratch &&
+        this.triangles.length > this.trianglesPerLeaf
+      ) {
         scratch
           .makeEmpty()
           .expandByPoint(triangle.a)
@@ -214,10 +231,13 @@ export class Octree {
       if (!shape || shape.intersectsBox(child.box))
         child.#collect(seen, shape, out, scratch);
   }
-  #candidates(shape: Ray | Sphere | Capsule, out: Triangle[]) {
+  #candidates(shape: Ray | Sphere | Capsule | Box3, out: Triangle[]) {
     if (this.box.isEmpty() || shape.intersectsBox(this.box))
       this.#collect(new Set(out), shape, out, new Box3());
     return out;
+  }
+  getBoxTriangles(box: Box3, out: Triangle[] = []) {
+    return box.isEmpty() ? out : this.#candidates(box, out);
   }
   getRayTriangles(ray: Ray, out: Triangle[] = []) {
     return this.#candidates(ray, out);
@@ -243,6 +263,35 @@ export class Octree {
         hit = { triangle, position: new Vector3().copy(point), distance };
     }
     return hit;
+  }
+  /** Project the support corner opposite the triangle normal onto its plane. */
+  triangleBoxIntersect(box: Box3, triangle: Triangle): Contact | false {
+    if (!box.intersectsTriangle(triangle)) return false;
+    const normal = new Vector3();
+    triangle.getNormal(normal);
+    const point = new Vector3(
+      normal.x > 0 ? box.min.x : box.max.x,
+      normal.y > 0 ? box.min.y : box.max.y,
+      normal.z > 0 ? box.min.z : box.max.z,
+    );
+    const depth = Math.max(0, normal.dot(triangle.a) - normal.dot(point));
+    return { normal, point: point.addScaledVector(normal, depth), depth };
+  }
+  /** Resolve ordered contacts, preserving tangent hits and the input box. */
+  boxIntersect(box: Box3): Hit | false {
+    const current = box.clone(),
+      offset = new Vector3();
+    let touched = false;
+    for (const triangle of this.getBoxTriangles(box)) {
+      const hit = this.triangleBoxIntersect(current, triangle);
+      if (!hit) continue;
+      touched = true;
+      current.translate(hit.normal.multiplyScalar(hit.depth));
+      offset.add(hit.normal);
+    }
+    return touched
+      ? { depth: offset.length(), normal: offset.normalize() }
+      : false;
   }
   triangleSphereIntersect(sphere: Sphere, triangle: Triangle): Contact | false {
     const { center, radius } = sphere,

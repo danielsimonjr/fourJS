@@ -419,7 +419,7 @@ export function primitiveNodes(geometry: BufferGeometry) {
   ];
 }
 
-import { Ray, Sphere, Triangle, Vector3 } from "three";
+import { Box3, Ray, Sphere, Triangle, Vector3 } from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { Octree } from "three/addons/math/Octree.js";
 
@@ -442,6 +442,7 @@ export function queryScene(
     entry,
     candidates,
     point,
+    box: tree.boxIntersect(new Box3()),
     sphere: tree.sphereIntersect(new Sphere()),
     capsule: tree.capsuleIntersect(capsule),
   };

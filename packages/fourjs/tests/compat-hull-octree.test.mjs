@@ -262,3 +262,55 @@ it("reports face, edge and tangent witnesses and culls back-facing capsule conta
     false,
   );
 });
+
+it("matches recorded r187 triangle witnesses and order-sensitive box separations", () => {
+  const reference = recorded(
+    new URL("../../input/tests/static-box-query.test.ts", import.meta.url).href,
+  );
+  let state = 720184;
+  const random = () =>
+    (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const tree = new Octree();
+  const faces = Array.from({ length: 36 }, (_, i) => {
+    const x = Math.round(10 * random()),
+      y = Math.round(7 * random()),
+      z = Math.round(6 * random()),
+      d = i % 2 ? -1 : 1;
+    const t = new F.Triangle(
+      v(x - 1, y, z),
+      v(x + 2, y + d, z - (i % 3)),
+      v(x + d, y - 1, z + 2),
+    );
+    tree.addTriangle(t);
+    return t;
+  });
+  tree.build().build();
+  for (let i = 0; i < 100; i++) {
+    const min = v(12 * random() - 1, 9 * random() - 1, 8 * random() - 1),
+      size = 0.1 + 2 * random();
+    const box = new F.Box3(min, min.clone().addScalar(size)),
+      saved = box.clone();
+    const ref = reference("box " + i);
+    const result = tree.boxIntersect(box);
+    if (ref.correction)
+      xyz(result.normal.multiplyScalar(result.depth), ref.correction);
+    else expect(result).toBe(false);
+    expect(box.equals(saved)).toBe(true);
+    const candidates = tree.getBoxTriangles(box);
+    for (const expected of ref.contacts) {
+      const face = faces[expected.face];
+      expect(candidates).toContain(face);
+      const hit = tree.triangleBoxIntersect(box, face);
+      xyz(hit.point, expected.point);
+      xyz(hit.normal, expected.normal);
+      expect(hit.depth).toBeCloseTo(expected.depth, 9);
+    }
+  }
+  expect(tree.boxIntersect(new F.Box3())).toBe(false);
+  const contact = new Octree()
+    .addTriangle(floor())
+    .build()
+    .boxIntersect(new F.Box3(v(), v(1, 1, 1)));
+  expect(contact.depth).toBe(0);
+  xyz(contact.normal, [0, 0, 0]);
+});
