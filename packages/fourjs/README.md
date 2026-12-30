@@ -770,6 +770,37 @@ Use a JavaScript `return` or an arrow expression to return a scalar, vector or m
 
 Use numeric or Boolean literals and typed nodes as arguments. Read a texture in a closure or pass its sampled value. Calls inline into the closed graph. Function bodies are trusted application code and stay out of serialized graphs. Statement blocks with output parameters, shader source strings and runtime expression text are unsupported. Recursive builds fail at the native depth limit.
 
+### Conditional shader values
+
+Inside an `Fn` body, `If` and `Switch` can update several `toVar()` locals or return a value. This material assigns a base color by stripe, then highlights one stripe. Changing the uniform moves the highlight without rebuilding the graph.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { Fn, If, Stack, Switch, uniform, uv, vec3 } from "fourJS/compat/tsl";
+
+const highlight = uniform(2);
+const stripe = Fn(([index]) => {
+  const tint = vec3(0.1, 0.3, 0.8).toVar();
+  If(index.lessThan(1), () => {
+    tint.assign(vec3(0.9, 0.2, 0.1));
+  }).ElseIf(index.lessThan(2), () => {
+    tint.assign(vec3(0.8, 0.6, 0.1));
+  });
+  const base = Stack(tint);
+  return Switch(index)
+    .Case(highlight, () => base.add(0.2))
+    .Case(0, 3, () => base.mul(0.8))
+    .Default(() => base);
+});
+const material = new MeshBasicNodeMaterial({
+  colorNode: stripe(uv().x.mul(4).floor()),
+});
+```
+
+The first matching condition or case wins. A missing `Else` or `Default` preserves unmatched locals. `Stack(local)` captures a read before later writes. To use the chain as an expression, return matching scalar or vector types from every arm, including the fallback. A switch accepts fractional and live scalar labels. Signed and unsigned integer selectors compare all 32 bits and require matching integer labels or in-range integer literals.
+
+All callbacks run synchronously during graph construction. The graph selects between their results per shader invocation, so both alternatives must be safe to evaluate. Only assign to locals created in the current `Fn`. Keep JavaScript side effects, uniform edits and asynchronous work outside the callbacks. Branches can nest up to 64 levels within the native 1,024-node graph budget.
+
 ### Typed surface helpers
 
 Use the functions from `fourJS/compat/tsl` with a `MeshBasicNodeMaterial` from `fourJS/compat/webgpu`. This example projects a texture onto a mesh and blends it toward a haze color with increasing view depth.

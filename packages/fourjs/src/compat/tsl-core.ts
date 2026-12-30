@@ -1,5 +1,6 @@
-// Deferred TSL authoring over the closed fourJS graph. No ambient builder,
-// shader text, dynamically resolved calls, or changes to expression prototypes.
+// Deferred TSL authoring over the closed fourJS graph. No shader text,
+// dynamically resolved calls, or changes to expression prototypes.
+import { checkUniformWrite, Local } from "./tsl-scope.js";
 import {
   isShaderIntegerType,
   MAX_SHADER_GRAPH_NODES,
@@ -400,15 +401,24 @@ function node(
   accessors?: Readonly<Record<string, unknown>>,
 ): TslNode {
   let current = recipe(build);
+  const local = variable
+    ? new Local((read) => {
+        current = read;
+      })
+    : undefined;
   function write(next: Build): TslNode {
-    if (!variable) throw new TypeError("TSL assignment requires toVar().");
+    if (!local) throw new TypeError("TSL assignment requires toVar().");
     const previous = current;
-    current = recipe((b) => convert(b, next(b), b.typeOf(previous(b))));
+    local.write(
+      previous,
+      recipe((b) => convert(b, next(b), b.typeOf(previous(b)))),
+    );
     return proxy;
   }
   const proxy: TslNode = new Proxy({} as TslNode, {
     set(_, key, value: unknown) {
       if (!uniform || key !== "value") return false;
+      checkUniformWrite();
       uniform.value = value;
       return true;
     },

@@ -13,6 +13,7 @@ import {
   type ShaderTslFnParameters,
   type ShaderValueType,
 } from "@fourjs/materials";
+import { author } from "./tsl-scope.js";
 import {
   node,
   snapshot,
@@ -197,7 +198,10 @@ export function Fn(
       const layout = current;
       const call = shaderTslFn(
         b,
-        (values) => snapshot(body(parameters(values, args.length, layout)))(b),
+        (values) =>
+          author(b, () =>
+            snapshot(body(parameters(values, args.length, layout)))(b),
+          ),
         layout && {
           inputs: layout.inputs,
           return: layout.returnType ?? undefined,

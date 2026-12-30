@@ -341,7 +341,40 @@ export function propertyClip() {
     buffer,
   };
 }
-import { Fn, overloadingFn, oscSquare, uniform, vec3 } from "three/tsl";
+import {
+  Fn,
+  If,
+  Switch,
+  Stack,
+  overloadingFn,
+  oscSquare,
+  uniform,
+  vec3,
+} from "three/tsl";
+
+/** Exercise narrowing of complete return chains and statement callbacks. */
+export function conditionalSurface() {
+  const phase = uniform(0.25);
+  const choose = Fn(([key]) => {
+    const tint = vec3(0).toVar();
+    If(key.lessThan(0.25), () => {
+      tint.assign(vec3(1, 0, 0));
+    })
+      .ElseIf(key.lessThan(0.5), () => {
+        tint.assign(vec3(0, 1, 0));
+      })
+      .Else(() => {
+        tint.assign(vec3(0, 0, 1));
+      });
+    const saved = Stack(tint);
+    const scale = Switch(key)
+      .Case(0, phase, () => 1)
+      .Case(0.75, () => phase)
+      .Default(() => 0.5);
+    return If(key.greaterThan(0), () => saved.mul(scale)).Else(() => vec3(1));
+  });
+  return new MeshBasicNodeMaterial({ colorNode: choose(phase) });
+}
 
 /** Compile scalar and vector Fn signatures using only the public TSL imports. */
 export function functionSurface() {

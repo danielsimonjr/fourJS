@@ -107,6 +107,7 @@ export {
   transformDirection,
 } from "./tsl-core.js";
 export * from "./tsl-functions.js";
+export * from "./tsl-control.js";
 export * from "./tsl-math.js";
 export {
   uniform,
