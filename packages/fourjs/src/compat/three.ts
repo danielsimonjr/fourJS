@@ -87,3 +87,4 @@ export {
   MeshMatcapMaterial,
   type MeshMatcapMaterialParameters,
 } from "./matcap.js";
+export * from "./classic-materials.js";

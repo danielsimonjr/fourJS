@@ -520,3 +520,59 @@ it("builds masked panoramic and cube environments even without a supplied lighti
     }
   }
 });
+
+it.each(["lambert", "phong"] as const)(
+  "adds opt-in hemisphere diffuse uniforms to %s without changing existing graphs",
+  (model) => {
+    const ordinary = createClassicLightingMaterial({ model });
+    const disabled = createClassicLightingMaterial({
+      model,
+      hemisphereLighting: false,
+    });
+    const lit = createClassicLightingMaterial({
+      model,
+      hemisphereLighting: true,
+      transparent: true,
+    });
+    try {
+      expect(disabled.graph).toEqual(ordinary.graph);
+      for (const name of [
+        "hemisphereConstant",
+        "hemisphereY",
+        "hemisphereZ",
+        "hemisphereX",
+      ]) {
+        expect(
+          ordinary.reflection.uniforms.some((entry) => entry.name === name),
+        ).toBe(false);
+        expect(lit.getUniform(name)).toEqual(new Float32Array(3));
+        lit.setUniform(name, [1, 0.5, -0.25]);
+        expect([...lit.getUniform(name)]).toEqual([1, 0.5, -0.25]);
+      }
+    } finally {
+      ordinary.dispose();
+      disabled.dispose();
+      lit.dispose();
+    }
+  },
+);
+
+it("displaces the lit position and rejects conflicting authored positions", () => {
+  const options: ClassicLightingOptions = {
+    model: "lambert",
+    displacementMap: {} as MaterialTexture,
+    displacementScale: 2,
+    displacementBias: -0.25,
+  };
+  const lit = createClassicLightingMaterial(options);
+  expect(lit.getTexture("displacementMap")).toBe(options.displacementMap);
+  expect([...lit.getUniform("displacement")]).toEqual([2, -0.25]);
+  expect(lit.reflection.attributes).toContain("uv");
+  expect(lit.graph.positionOffset).toBeDefined();
+  lit.dispose();
+  expect(() =>
+    createClassicLightingMaterial(options, (b) => ({
+      position: b.attribute("position"),
+    })),
+  ).toThrow(/authored position/);
+});

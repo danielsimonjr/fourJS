@@ -180,3 +180,89 @@ window.compatShadowPasses = async (gpu) => {
 };
 
 document.body.dataset.compatSurface = "ready";
+
+/** Linear light probes test the live classic material bindings without display transfer. */
+window.compatClassicPasses = async (gpu) => {
+  const renderer = gpu ? new F.WebGPURenderer() : new F.WebGLRenderer();
+  const target = new F.RenderTarget(16, 16);
+  const camera = new F.OrthographicCamera(-1, 1, 1, -1, 1, 5);
+  const scene = new F.Scene();
+  const diffuse = new F.MeshLambertMaterial({
+    color: new F.Color(0.25, 0.125, 0.0625),
+  });
+  const glossy = new F.MeshPhongMaterial({
+    color: 0,
+    specular: new F.Color(0.125, 0.25, 0),
+    shininess: 6,
+  });
+  const geometry = new F.PlaneGeometry(4, 4);
+  const mesh = new F.Mesh(geometry, diffuse);
+  const texel = new F.DataTexture(Uint8Array.of(128, 0, 255, 32), 1, 1);
+  const sky = new F.HemisphereLight(0xff0000, 0x0000ff, Math.PI);
+  const ambient = new F.AmbientLight(0xffffff, Math.PI * 0.5);
+  const sun = new F.DirectionalLight(0xffffff, Math.PI);
+  sun.position.set(0, 0, 2);
+  mesh.position.z = -2;
+  scene.add(mesh, sun);
+  const pixels = [];
+  async function read() {
+    renderer.render(scene, camera);
+    pixels.push(
+      Array.from(
+        await renderer.readRenderTargetPixelsAsync(target, 8, 8, 1, 1),
+      ),
+    );
+  }
+  try {
+    await renderer.init();
+    renderer.setClearColor(0x00ff00);
+    renderer.setRenderTarget(target);
+    await read();
+    diffuse.map = texel;
+    await read();
+    diffuse.setValues({ alphaTest: 0.5 });
+    await read();
+    diffuse.setValues({ map: null, alphaTest: 0 });
+    sun.visible = false;
+    scene.add(ambient);
+    await read();
+    ambient.visible = false;
+    diffuse.color.setHex(0xffffff);
+    scene.add(sky);
+    sky.position.set(0, 0, 1);
+    await read();
+    sky.position.z = -1;
+    await read();
+    sky.position.set(0, 1, 0);
+    await read();
+    sky.layers.set(1);
+    await read();
+    sun.visible = true;
+    mesh.material = glossy;
+    await read();
+    glossy.shininess = 14;
+    await read();
+    glossy.specularMap = texel;
+    await read();
+    glossy.specular.setRGB(0, 0, 0);
+    glossy.setValues({
+      emissive: new F.Color(0.25, 0.25, 0.125),
+      emissiveIntensity: 2,
+      emissiveMap: texel,
+    });
+    await read();
+    glossy.setValues({ displacementMap: texel, displacementScale: 3 });
+    await read();
+    glossy.displacementBias = -1;
+    await read();
+    return pixels;
+  } finally {
+    mesh.native.dispose();
+    geometry.dispose();
+    diffuse.dispose();
+    glossy.dispose();
+    texel.dispose();
+    target.dispose();
+    renderer.dispose();
+  }
+};

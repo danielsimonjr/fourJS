@@ -83,4 +83,49 @@ export function registerSurfaceTest(gpu: boolean) {
       expect(Math.abs(dimmed[0][channel] - value)).toBeLessThanOrEqual(1),
     );
   });
+  test("Lambert and Phong surfaces respond to scene lights, material edits and maps", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-surface-page.mjs",
+      "[data-compat-surface=ready]",
+    );
+    const frames = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatClassicPasses(gpu: boolean): Promise<number[][]>;
+          }
+        ).compatClassicPasses(enabled),
+      gpu,
+    );
+    const expected = [
+      [64, 32, 16, 255],
+      [32, 0, 16, 255],
+      [0, 255, 0, 255],
+      [32, 16, 8, 255],
+      [255, 0, 0, 255],
+      [0, 0, 255, 255],
+      [128, 0, 128, 255],
+      [0, 0, 0, 255],
+      // At normal incidence and intensity π the normalized specular lobe
+      // contributes (shininess / 2 + 1) / 4 times the Fresnel color.
+      [32, 64, 0, 255],
+      [64, 128, 0, 255],
+      [32, 64, 0, 255],
+      [64, 0, 64, 255],
+      [0, 255, 0, 255],
+      [64, 0, 64, 255],
+    ];
+    expect(frames).toHaveLength(expected.length);
+    expected.forEach((sample, index) =>
+      sample.forEach((value, channel) =>
+        expect(
+          Math.abs(value - frames[index][channel]),
+          JSON.stringify(frames),
+        ).toBeLessThanOrEqual(1),
+      ),
+    );
+  });
 }

@@ -1,4 +1,8 @@
 import {
+  graphDisplacedPosition,
+  type GraphDisplacementOptions,
+} from "./graph-displacement.js";
+import {
   graphSurfaceNormal,
   graphWorldSurfaceNormal,
   type SurfaceNormalMaps,
@@ -54,8 +58,15 @@ export interface IndirectLightingInputs {
 
 /** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
 export interface ClassicLightingOptions
-  extends MaterialOptions, SurfaceNormalMaps {
+  extends MaterialOptions, SurfaceNormalMaps, GraphDisplacementOptions {
   model: "lambert" | "phong" | "toon";
+  /**
+   * Accumulate diffuse hemisphere light before material occlusion. Supply the
+   * four vec3 uniforms hemisphereConstant, hemisphereY, hemisphereZ and
+   * hemisphereX in native diffuse units, in HemisphereLight coefficient order.
+   * Omitted or false keeps the graph and uniform layout unchanged.
+   */
+  hemisphereLighting?: boolean;
   /** Authors indirect lighting for this opaque surface. Transparent variants skip the callback. */
   indirectLighting?: (builder: NodeMaterialBuilder) => IndirectLightingInputs;
   /** Red-channel toon irradiance across the signed incoming light angle. */
@@ -338,7 +349,20 @@ function buildLighting(
       : classic?.side === "double"
         ? g.faceDirection()
         : one;
-  let localPosition = g.attribute("position");
+  const displacementTextures: Record<string, MaterialTexture> = {};
+  const displacementUniforms: Record<string, readonly number[]> = {};
+  if (inputs?.position && classic?.displacementMap)
+    throw new RangeError(
+      "An authored position cannot also use a displacement map.",
+    );
+  let localPosition = classic?.displacementMap
+    ? graphDisplacedPosition(
+        g,
+        classic,
+        displacementTextures,
+        displacementUniforms,
+      )
+    : g.attribute("position");
   if (inputs?.position) {
     g.output.positionOffset = inputs.position.subtract(localPosition);
     localPosition = g.interpolate(inputs.position);
@@ -467,6 +491,15 @@ function buildLighting(
     return surface.add(thickness.multiply(backlight)).multiply(radiance);
   }
   let indirect = g.light("ambient");
+  if (classic?.hemisphereLighting) {
+    // Each hemisphere is a constant plus a linear function of the final
+    // world normal. One coefficient set represents any number of lights.
+    indirect = indirect
+      .add(g.uniform("hemisphereConstant", "vec3"))
+      .add(g.uniform("hemisphereY", "vec3").multiply(normal.swizzle("y")))
+      .add(g.uniform("hemisphereZ", "vec3").multiply(normal.swizzle("z")))
+      .add(g.uniform("hemisphereX", "vec3").multiply(normal.swizzle("x")));
+  }
   if (classic?.lightMap)
     indirect = indirect.add(
       sample("lightMap")
@@ -627,6 +660,7 @@ function buildLighting(
     uniforms: classic
       ? {
           ...inputs?.uniforms,
+          ...displacementUniforms,
           ...(!inputs?.color && { color }),
           ...(!inputs?.emissive && { emissive: classic.emissive ?? [0, 0, 0] }),
           ...(classic.lightMap && {
@@ -663,6 +697,7 @@ function buildLighting(
         },
     textures: {
       ...inputs?.textures,
+      ...displacementTextures,
       ...(classic?.model === "toon" &&
         classic.gradientMap && { gradientMap: classic.gradientMap }),
       ...(map && !inputs?.color && { map }),
