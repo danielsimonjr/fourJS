@@ -210,6 +210,55 @@ it("discards failed writes and restores the ambient native stack on exceptions",
   expect(() => compile(escaped())).toThrow(/active Fn/);
 });
 
+it("rejects cross-builder and escaped writes while keeping ordinary top-level variables writable", () => {
+  const outer = float(1).toVar();
+  const mutate = Fn(() => {
+    outer.addAssign(1);
+    return outer;
+  })();
+  for (let i = 0; i < 2; i++) {
+    expect(() => compile(mutate)).toThrow(/active Fn/);
+    expect(sample(compile(outer), 0)).toEqual([1, 1, 1, 1]);
+  }
+
+  let saved;
+  const local = Fn(([input]) => {
+    const x = input.toVar();
+    x.addAssign(2);
+    saved = x;
+    return x;
+  })(outer);
+  outer.assign(3).mulAssign(2);
+  for (let i = 0; i < 2; i++) {
+    expect(sample(compile(vec4(local, outer, 0, 1)), 0)).toEqual([3, 6, 0, 1]);
+    expect(() => saved.assign(7)).toThrow(/active Fn/);
+    expect(() => saved.incrementBefore()).toThrow(/active Fn/);
+    expect(() => compile(Fn(() => saved.subAssign(2))())).toThrow(/active Fn/);
+  }
+});
+
+it("isolates nested Fn and Stack writes even without a branch", () => {
+  const gate = uniform(0.5);
+  const result = Fn(() => {
+    const x = float(2).toVar();
+    const inner = Fn(() => x.addAssign(5));
+    expect(() => Stack(inner())).toThrow(/active Fn/);
+    const read = Stack(Fn(() => x.mul(3))());
+    x.addAssign(1);
+    return vec4(x, read, 0, 1);
+  })();
+  expect(sample(compile(result), 0)).toEqual([3, 6, 0, 1]);
+  expect(sample(compile(result), 0)).toEqual([3, 6, 0, 1]);
+  const edit = Fn(() => {
+    gate.value += 1;
+    return gate;
+  })();
+  expect(() => compile(edit)).toThrow(/uniform/);
+  expect(gate.value).toBe(0.5);
+  gate.value = 0.25;
+  expect(gate.value).toBe(0.25);
+});
+
 it("keeps toVar assignment statements with unrelated callback result widths independent", () => {
   const mixed = Fn(([x]) => {
     const a = float(0).toVar(),

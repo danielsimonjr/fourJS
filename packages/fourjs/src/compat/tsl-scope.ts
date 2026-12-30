@@ -14,16 +14,15 @@ interface Frame {
   readonly owner: object;
   readonly changes?: Map<Local, Change>;
   readonly depth: number;
-  readonly guarded: boolean;
 }
 
 let active: Frame | undefined;
 
-/** A CPU uniform cannot be assigned conditionally by a shader. */
+/** Building the same call on a new graph must not mutate a shared CPU uniform. */
 export function checkUniformWrite() {
-  if (active?.guarded)
+  if (active)
     throw new TypeError(
-      "Update uniform values between draws, outside TSL branches.",
+      "Update uniform values between draws, outside Fn bodies.",
     );
 }
 
@@ -32,9 +31,11 @@ export class Local {
   readonly #owner = active?.owner;
   constructor(readonly replace: (read: Build) => void) {}
   write(initial: Build, latest: Build) {
-    if (active?.guarded && this.#owner !== active.owner)
+    // Top-level variables have no owner. Each Fn invocation owns a fresh set
+    // of locals, shared by its branches but never by nested or later calls.
+    if (this.#owner !== active?.owner)
       throw new TypeError(
-        "A branch can only write to locals of the active Fn.",
+        "A TSL variable must be written in its declaring scope. Check the active Fn.",
       );
     if (active?.changes) {
       const entry = active.changes.get(this);
@@ -51,7 +52,7 @@ export function author(
   body: () => ShaderExpression,
 ) {
   const parent = active;
-  active = { builder, owner: {}, depth: 0, guarded: parent?.guarded ?? false };
+  active = { builder, owner: {}, depth: 0 };
   try {
     return shaderFn(builder, body);
   } finally {
@@ -75,7 +76,7 @@ export function branch(
     { builder, owner, depth } = parent;
   if (depth >= 64) throw new RangeError("Excessive TSL branch nesting.");
   const changes = new Map<Local, Change>();
-  active = { builder, owner, depth: depth + 1, changes, guarded: true };
+  active = { builder, owner, depth: depth + 1, changes };
   let value: ShaderExpression | undefined;
   try {
     value = body();

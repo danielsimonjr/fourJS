@@ -799,7 +799,7 @@ const material = new MeshBasicNodeMaterial({
 
 The first matching condition or case wins. A missing `Else` or `Default` preserves unmatched locals. `Stack(local)` captures a read before later writes. To use the chain as an expression, return matching scalar or vector types from every arm, including the fallback. A switch accepts fractional and live scalar labels. Signed and unsigned integer selectors compare all 32 bits and require matching integer labels or in-range integer literals.
 
-All callbacks run synchronously during graph construction. The graph selects between their results per shader invocation, so both alternatives must be safe to evaluate. Only assign to locals created in the current `Fn`. Keep JavaScript side effects, uniform edits and asynchronous work outside the callbacks. Branches can nest up to 64 levels within the native 1,024-node graph budget.
+All callbacks run synchronously during graph construction. The graph selects between their results per shader invocation, so both alternatives must be safe to evaluate. Assign to a `toVar()` binding only in its declaring scope. Nested functions can read outer variables. To edit a value inside an `Fn`, create a fresh local with `toVar()` in that call. Keep JavaScript side effects, uniform edits and asynchronous work outside the callbacks. Branches can nest up to 64 levels within the native 1,024-node graph budget.
 
 ### Typed surface helpers
 
