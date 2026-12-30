@@ -756,6 +756,31 @@ The GGX graphs keep all four directional lights, ambient and hemisphere lighting
 
 Assign new expression objects to change the graph. Clones share expressions and their uniforms but compile independent native materials. Call `dispose()` on each material after use and release caller-owned textures separately. Live graphs cannot be written as material JSON. The JSON importer has its own fixed-input limits.
 
+### Node materials for lines, points, sprites and shadows
+
+The same typed graph works on native primitives in both renderers. Import the materials from `fourJS/compat/webgpu` and build expressions with `fourJS/compat/tsl`.
+
+```js
+import { Line, LineDashedNodeMaterial } from "fourJS/compat/webgpu";
+import { time } from "fourJS/compat/tsl";
+
+const stroke = new LineDashedNodeMaterial({
+  color: 0xffaa33,
+  dashSize: 0.2,
+  gapSize: 0.1,
+  dashOffsetNode: time.mul(0.5),
+});
+const line = new Line(path, stroke).computeLineDistances();
+scene.add(line);
+```
+
+- `LineBasicNodeMaterial` and `LineDashedNodeMaterial` draw native single-pixel lines. The dash mask reads `lineDistance`. Use a non-indexed path with `computeLineDistances()` or supply that scalar attribute. `scaleNode`, `dashSizeNode`, `gapSizeNode` and `dashOffsetNode` override the numeric controls.
+- `SpriteNodeMaterial` projects a camera-facing quad. `positionNode` sets a local center, `scaleNode` multiplies its size, and `rotationNode` rotates in radians about the sprite anchor. `PointsNodeMaterial` adds a scalar or two-component `sizeNode`. Orthographic and non-attenuated point sizes are physical pixels. Perspective attenuation multiplies by half the viewport height divided by camera-space depth.
+- `Points` expands each shader-driven point into four copies of its center with corner UVs, color and named vertex attributes. Camera views share these buffers. Projected quad storage, including temporary remapping, has a 64 MiB budget per cloud. Picking uses authored positions and does not execute vertex expressions or test dash gaps.
+- `ShadowNodeMaterial` multiplies the receiver's opacity by the combined shadow coverage and supports live color and opacity nodes. Enable `renderer.shadowMap.enabled`, the light's and occluder's `castShadow`, and the receiver mesh's `receiveShadow`.
+
+After removal, dispose each line, point cloud or sprite to release its generated buffers. Dispose the materials, source geometry and textures separately when their last user is done.
+
 ### Layered render targets and texture reads
 
 Use `RenderTarget3D` or `WebGL3DRenderTarget` for a volume. Use `WebGLArrayRenderTarget` for independent images of the same size. The compatibility WebGL and WebGPU renderers support all three. After initialization, a regular `render()` draws into a reusable surface and commits its color to the selected slice on the GPU. Reading pixels back is optional.

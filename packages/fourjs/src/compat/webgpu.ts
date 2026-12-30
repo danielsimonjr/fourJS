@@ -60,3 +60,4 @@ export {
   type MeshMatcapNodeMaterialParameters,
 } from "./node-material.js";
 export * from "./node-lighting.js";
+export * from "./node-primitives.js";

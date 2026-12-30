@@ -3,6 +3,7 @@ import {
   createNormalMaterial,
   NodeMaterialBuilder,
   type NodeMaterial as NativeGraph,
+  type NodeMaterialOptions,
   type ShaderExpression,
 } from "@fourjs/materials";
 import {
@@ -133,13 +134,22 @@ export class NodeMaterial extends GraphMaterial {
   protected tint(b: NodeMaterialBuilder) {
     return this.colorNode ? rgba(b, this.colorNode, "colorNode") : undefined;
   }
-  protected unlit() {
-    const builder = new NodeMaterialBuilder();
+  protected vertex(builder: NodeMaterialBuilder) {
     const position = this.position(builder);
     if (position)
       builder.output.positionOffset = position.subtract(
         builder.attribute("position"),
       );
+  }
+  protected compileUnlit(
+    builder: NodeMaterialBuilder,
+    options: NodeMaterialOptions,
+  ) {
+    return builder.build(options);
+  }
+  protected unlit() {
+    const builder = new NodeMaterialBuilder();
+    this.vertex(builder);
     if (this.fragmentNode) {
       builder.output.color = rgba(builder, this.fragmentNode, "fragmentNode");
     } else {
@@ -172,7 +182,7 @@ export class NodeMaterial extends GraphMaterial {
     }
     return {
       builder,
-      graph: builder.build({
+      graph: this.compileUnlit(builder, {
         transparent: this.transparent,
         textures:
           this.albedo.native && !this.colorNode && !this.fragmentNode

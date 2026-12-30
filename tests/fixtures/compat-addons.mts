@@ -357,6 +357,47 @@ export function nodeSurfaces() {
   return surfaces;
 }
 
+import {
+  Line,
+  LineSegments,
+  Points,
+  Sprite,
+  LineBasicNodeMaterial,
+  LineDashedNodeMaterial,
+  PointsNodeMaterial,
+  SpriteNodeMaterial,
+  ShadowNodeMaterial,
+} from "three/webgpu";
+
+export function primitiveNodes(geometry: BufferGeometry) {
+  const phase = uniform(0);
+  const stroke = new LineBasicNodeMaterial({ colorNode: vec3(1, 0.2, 0) });
+  const pattern = new LineDashedNodeMaterial({
+    dashOffsetNode: phase,
+    dashSize: 0.2,
+  });
+  const points = new Points(
+    geometry,
+    new PointsNodeMaterial({
+      sizeNode: attribute("diameter", "float"),
+      positionNode: positionLocal,
+    }),
+  );
+  points.material.rotationNode = phase;
+  const sprite = new Sprite(
+    new SpriteNodeMaterial({ scaleNode: uniform(0.5) }),
+  );
+  sprite.material.rotationNode = phase;
+  const shadow: NodeMaterial = new ShadowNodeMaterial({ opacityNode: phase });
+  return [
+    new Line(geometry, stroke),
+    new LineSegments(geometry, pattern).computeLineDistances(),
+    points,
+    sprite,
+    shadow,
+  ];
+}
+
 export function navigate(
   camera: PerspectiveCamera,
   viewport: HTMLCanvasElement,
