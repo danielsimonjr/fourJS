@@ -92,6 +92,7 @@ interface Actions {
   jump: (index: number) => void;
   grid: HTMLInputElement;
   shortcuts: ReturnType<typeof bindings>;
+  playhead: () => number;
   language?: () => HTMLElement;
 }
 
@@ -143,6 +144,7 @@ function resource(source: Item, selected: Item, geometry: boolean): Item {
 function clipControls(
   settings: EditorSettings,
   set: (patch: Partial<EditorSettings>) => void,
+  playhead: () => number,
 ) {
   const clips = settings.clips ?? [];
   const current = playbackRange(settings);
@@ -168,6 +170,22 @@ function clipControls(
   }
   const start = boundary("Start (s)", current.start);
   const end = boundary("End (s)", current.end);
+  function marker(field: HTMLInputElement, label: string) {
+    const controls = ui("div", "inline");
+    controls.append(
+      field,
+      action(
+        label,
+        () => {
+          field.value = String(playhead());
+          field.focus();
+          field.select();
+        },
+        "key",
+      ),
+    );
+    return controls;
+  }
   function submit(replace: boolean) {
     if (!start.reportValidity() || !end.reportValidity()) return;
     try {
@@ -204,8 +222,8 @@ function clipControls(
   return [
     row("Clip", select),
     row("Clip name", name),
-    row("Start (s)", start),
-    row("End (s)", end),
+    row("Start (s)", marker(start, "Use playhead for start")),
+    row("End (s)", marker(end, "Use playhead for end")),
     buttons,
   ];
 }
@@ -269,6 +287,7 @@ export function panels(storage: Storage, actions: Actions) {
     const render = fold("Renderer", true);
     render.append(...rendererControls(session));
     const animation = fold("Animation", true);
+    animation.id = "animation-settings";
     animation.append(
       numeric(
         "Duration (s)",
@@ -279,7 +298,7 @@ export function panels(storage: Storage, actions: Actions) {
       ),
       numeric("Speed", s.timeScale, -10, 10, (timeScale) => set({ timeScale })),
       flag("Loop", s.loop, (loop) => set({ loop })),
-      ...clipControls(s, set),
+      ...clipControls(s, set, actions.playhead),
     );
     const sources = fold("Resources");
     const choices = session.items.filter(surfaces);

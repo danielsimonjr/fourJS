@@ -745,3 +745,114 @@ test("edits and picks a camera-facing Sprite and reopens its textured Object JSO
   await expect(page.getByLabel("Center X", { exact: true })).toHaveValue("0.4");
   expect(errors).toEqual([]);
 });
+
+test("draws, trims, splits and reorders named clips with reversible marker edits", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await menu(page, "Add", "Box");
+  await button(page, "Add keyframe").click();
+  await number(page, "Time in seconds", "8");
+  await number(page, "Position X", "4");
+  await button(page, "Add keyframe").click();
+  await button(page, "Animation clips").click();
+  const panel = page.locator("#clip-editor");
+  const group = (name: string) =>
+    panel.getByRole("group", { name, exact: true });
+  const clock = page.getByLabel("Time in seconds", { exact: true });
+  const drag = async (from: number, to: number) => {
+    const box = (await button(page, "Drag to create a clip").boundingBox())!;
+    const x = (time: number) => box.x + (box.width * time) / 10;
+    await page.mouse.move(x(from), box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x(to), box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(8, 0);
+  await expect(group("Clip 1")).toBeVisible();
+  await expect(clock).toHaveAttribute("max", "8");
+  await number(page, "Time in seconds", "3");
+  await button(page, "Split at playhead").click();
+  await expect(clock).toHaveAttribute("min", "3");
+  await expect(clock).toHaveValue("3.000");
+  await expect(
+    group("Clip 1").getByRole("slider", { name: "Clip end" }),
+  ).toHaveAttribute("aria-valuenow", "3");
+  await button(page, "Move clip up").click();
+  await expect(panel.locator(".clip-name")).toHaveText([
+    "Full timeline",
+    "Clip 2",
+    "Clip 1",
+  ]);
+  const current = group("Clip 2");
+  const marker = current.getByRole("slider", { name: "Clip start" });
+  await marker.press("Shift+ArrowLeft");
+  await expect(clock).toHaveAttribute("min", "2.9");
+  await expect(marker).toBeFocused();
+  await marker.press("ArrowRight");
+  await expect(clock).toHaveAttribute("min", "2.901");
+  await button(page, "Undo").click();
+  await expect(clock).toHaveAttribute("min", "2.9");
+  await button(page, "Redo").click();
+  await expect(clock).toHaveAttribute("min", "2.901");
+  const moveEnd = async (cancel: boolean) => {
+    const grip = (await current
+      .getByRole("slider", { name: "Clip end" })
+      .boundingBox())!;
+    const x = grip.x + grip.width / 2,
+      y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 200, y, { steps: 5 });
+    if (cancel) await page.keyboard.press("Escape");
+    await page.mouse.up();
+  };
+  await moveEnd(true);
+  await expect(clock).toHaveAttribute("max", "8");
+  await moveEnd(false);
+  await expect(clock).toHaveAttribute("max", "10");
+  await button(page, "Undo").click();
+  await expect(clock).toHaveAttribute("max", "8");
+  await button(page, "Full timeline").click();
+  await button(page, "Edit clip ranges").click();
+  await number(page, "Time in seconds", "5.125");
+  await button(page, "Use playhead for start").click();
+  await number(page, "Time in seconds", "6.875");
+  await button(page, "Use playhead for end").click();
+  await page.getByLabel("Clip name").fill("Middle");
+  await button(page, "Add clip").click();
+  await expect(clock).toHaveAttribute("min", "5.125");
+  await expect(clock).toHaveAttribute("max", "6.875");
+  const model = JSON.parse((await download(page, "GLTF")).toString());
+  expect(model.animations.map((clip: { name: string }) => clip.name)).toEqual([
+    "Clip 2",
+    "Clip 1",
+    "Middle",
+  ]);
+  const saved = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  expect(saved.items[0].keyframes.map((k: { time: number }) => k.time)).toEqual(
+    [0, 8],
+  );
+  expect(saved.settings.clips).toEqual([
+    { name: "Clip 2", start: 2.901, end: 8 },
+    { name: "Clip 1", start: 0, end: 3 },
+    { name: "Middle", start: 5.125, end: 6.875 },
+  ]);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(panel).toBeVisible();
+  expect(
+    await page
+      .locator("#timeline")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  expect(
+    await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await button(page, "Animation tracks").click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator("#tracks")).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -90,6 +90,10 @@ export function timeline(
     const progress = percent(time);
     scrub.style.setProperty("--percent", progress);
     bar.style.setProperty("--percent", progress);
+    bar.style.setProperty(
+      "--project-time",
+      (time / settings().duration) * 100 + "%",
+    );
   }
   function refresh() {
     scrub.min = clock.min = String(range.start);

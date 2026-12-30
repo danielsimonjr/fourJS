@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  drawClip,
+  markerTime,
+  reorderClip,
+  splitClip,
   firstTime,
   playbackFrame,
   playbackRange,
@@ -142,5 +146,92 @@ describe("named editor clips", () => {
     });
     expect(playbackFrame(initialSettings, 1, 4).time).toBe(5);
     expect(videoDuration({ ...initialSettings, duration: 3600 })).toBe(600);
+  });
+});
+
+describe("editing clip ranges", () => {
+  it("draws either way on the full timeline and retains sub-millisecond boundaries", () => {
+    const end = 2.900025;
+    const first = drawClip(initialSettings, end, 0.01);
+    expect(first.clips).toEqual([{ name: "Clip 1", start: 0.01, end }]);
+    expect(first.activeClip).toBe("Clip 1");
+    const second = drawClip({ ...initialSettings, ...first }, 1, 4);
+    expect(second.activeClip).toBe("Clip 2");
+    expect(second.clips[0]).toBe(first.clips[0]);
+    for (const [a, b] of [
+      [2, 2],
+      [-1, 2],
+      [3, 11],
+      [NaN, 2],
+    ])
+      expect(() => drawClip(settings, a, b)).toThrow();
+  });
+  it("snaps to the closest key or range and bounds free placement to the project", () => {
+    const precise = { ...settings, duration: 5.001123 };
+    const keys = [{ time: 2.000035 }, { time: 3.625023 }, { time: 8 }];
+    expect(markerTime(precise, 2.00004, 0.05, keys)).toBe(2.000035);
+    expect(markerTime(precise, 2.00001, 0.05, keys)).toBe(2);
+    expect(markerTime(precise, 3.62, 0.05, keys)).toBe(3.625023);
+    expect(markerTime(precise, 3.6204, 0, keys)).toBe(3.62);
+    expect(markerTime(precise, -3, 0, keys)).toBe(0);
+    expect(markerTime(precise, 8, 0.02, keys)).toBe(precise.duration);
+    expect(() => markerTime(precise, Infinity, 0)).toThrow();
+  });
+  it("splits exactly in playback order without changing adjacent clips", () => {
+    const before = { name: "Walk 2", start: 0, end: 3 };
+    const after = { name: "Turn", start: 4, end: 7 };
+    const project = { ...settings, clips: [before, take, after] };
+    const time = 3.142857;
+    const halves = splitClip(project, time);
+    expect(halves.clips).toEqual([
+      before,
+      { ...take, end: time },
+      { ...take, name: "Walk 3", start: time },
+      after,
+    ]);
+    expect(halves.activeClip).toBe("Walk 3");
+    expect(firstTime({ ...project, ...halves })).toBe(time);
+    expect(project.clips).toEqual([before, take, after]);
+    const reverse = { ...project, timeScale: -1 };
+    const previous = splitClip(reverse, time);
+    expect(previous.activeClip).toBe("Walk");
+    expect(firstTime({ ...reverse, ...previous })).toBe(time);
+    const loaded = load(
+      save({ name: "Split", items: [], settings: { ...project, ...halves } }),
+    );
+    expect(loaded.settings?.clips).toEqual(halves.clips);
+  });
+  it("reorders exports independently from absolute range timing", () => {
+    const split = splitClip(settings, 4);
+    const project = { ...settings, ...split };
+    const up = reorderClip(project, -1);
+    expect(up.clips.map((c) => c.name)).toEqual(["Walk 2", "Walk"]);
+    expect(firstTime({ ...project, ...up })).toBe(4);
+    expect(reorderClip({ ...project, ...up }, 1)).toEqual({
+      clips: split.clips,
+    });
+    expect(() => reorderClip(project, 1)).toThrow();
+    expect(() => reorderClip(initialSettings, 1)).toThrow();
+  });
+  it("rejects empty cuts and full projects and avoids breaking Unicode in generated names", () => {
+    for (const time of [0, 2, 5, NaN])
+      expect(() => splitClip(settings, time)).toThrow();
+    expect(() => splitClip(initialSettings, 1)).toThrow();
+    const full = {
+      ...settings,
+      clips: [
+        take,
+        ...Array.from({ length: 63 }, (_, i) => ({ ...take, name: String(i) })),
+      ],
+    };
+    expect(() => splitClip(full, 3)).toThrow(/64/);
+    expect(() => drawClip(full, 1, 2)).toThrow(/64/);
+    const text = "x".repeat(125) + "🎨";
+    const named = {
+      ...settings,
+      clips: [{ ...take, name: text }],
+      activeClip: text,
+    };
+    expect(splitClip(named, 3).activeClip).toBe("x".repeat(125) + " 2");
   });
 });

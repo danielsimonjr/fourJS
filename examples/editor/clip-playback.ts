@@ -85,3 +85,93 @@ export function saveClip(
   clips[index < 0 ? clips.length : index] = { ...draft, name };
   return { clips, activeClip: name };
 }
+
+/** Generate a distinct, bounded name without rewriting any existing names. */
+function clipName(clips: readonly ClipRange[], base: string, first: number) {
+  for (let i = first; ; i++) {
+    const suffix = " " + String(i);
+    const prefix = Array.from(base.slice(0, 128 - suffix.length));
+    if (/[\uD800-\uDBFF]/.test(prefix.at(-1)?.slice(-1) ?? "")) prefix.pop();
+    const name = prefix.join("").trimEnd() + suffix;
+    if (!clips.some((clip) => clip.name === name)) return name;
+  }
+}
+
+/** Create an interval by dragging either way on the project ruler. */
+export function drawClip(settings: EditorSettings, a: number, b: number) {
+  return saveClip(
+    settings,
+    {
+      name: clipName(settings.clips ?? [], "Clip", 1),
+      start: Math.min(a, b),
+      end: Math.max(a, b),
+    },
+    false,
+  );
+}
+
+/** Split a named range in place. The second half in playback order starts at the cut. */
+export function splitClip(settings: EditorSettings, time: number) {
+  const current = playbackRange(settings);
+  if (!current.name || !(time > current.start && time < current.end))
+    throw Error("Place the playhead inside a clip.");
+  const clips = settings.clips!;
+  if (clips.length >= 64) throw Error("A project can have up to 64 clips.");
+  const left = { ...current, end: time };
+  const generated = /^Clip [1-9]\d*$/.test(current.name);
+  const right = {
+    name: clipName(clips, generated ? "Clip" : current.name, 2),
+    start: time,
+    end: current.end,
+  };
+  return {
+    clips: clips.flatMap((clip) => (clip === current ? [left, right] : [clip])),
+    activeClip: settings.timeScale < 0 ? left.name : right.name,
+  };
+}
+
+/** Change clip and file export order without shifting keys or timeline times. */
+export function reorderClip(settings: EditorSettings, direction: -1 | 1) {
+  const clips = [...(settings.clips ?? [])];
+  const index = clips.findIndex((clip) => clip.name === settings.activeClip);
+  const target = index + direction;
+  if (index < 0 || !clips[target]) throw Error("Select a clip to move.");
+  [clips[index], clips[target]] = [clips[target], clips[index]];
+  return { clips };
+}
+
+/** Map a pointer to a project timestamp. Retain exact imported keys and clip
+ * boundaries inside the snap radius. Free placement uses milliseconds.
+ */
+export function markerTime(
+  settings: EditorSettings,
+  time: number,
+  tolerance: number,
+  keys: readonly { time: number }[] = [],
+) {
+  if (!Number.isFinite(time)) throw Error("Invalid marker time.");
+  const clamped = Math.max(0, Math.min(time, settings.duration));
+  if (clamped === 0 || clamped === settings.duration) return clamped;
+  let distance = Infinity;
+  let best = Math.min(settings.duration, Math.round(clamped * 1000) / 1000);
+  function test(candidate: number) {
+    const delta = Math.abs(candidate - clamped);
+    if (
+      candidate >= 0 &&
+      candidate <= settings.duration &&
+      delta <= tolerance &&
+      delta < distance
+    ) {
+      distance = delta;
+      best = candidate;
+    }
+  }
+  test(0);
+  test(settings.duration);
+  for (const key of keys) test(key.time);
+  for (const clip of settings.clips ?? []) {
+    test(clip.start);
+    test(clip.end);
+  }
+  return best;
+}

@@ -798,9 +798,16 @@ const player = timeline(session, show, (item) => {
   refreshInspector(item);
   refreshProperties.sample(item);
 });
-const tracks = animationTracks(session, player.seek, player.playhead, () => {
-  if (!player.playing()) sync();
-});
+const tracks = animationTracks(
+  session,
+  player.seek,
+  player.playhead,
+  () => {
+    if (!player.playing()) sync();
+  },
+  player.pause,
+  () => openPanel("Project", "animation-settings"),
+);
 const refreshProperties = properties(
   session,
   edit,
@@ -812,6 +819,10 @@ const refreshProperties = properties(
 const language = installLanguage();
 const refreshPanels = panels(storage, {
   language,
+  playhead: () => {
+    player.pause();
+    return player.playhead();
+  },
   name: promptProject,
   download: saveFile,
   open: () => picker.click(),
@@ -849,6 +860,8 @@ document.addEventListener("keydown", (event) => {
     document.querySelector("dialog[open],.menu") ||
     (event.target instanceof HTMLElement &&
       (event.target.closest("input,select,textarea,[contenteditable=true]") ||
+        (event.target.closest('[role="slider"]') &&
+          ["Delete", "Backspace"].includes(event.key)) ||
         (event.target.closest("button") && ["Enter", " "].includes(event.key))))
   )
     return;

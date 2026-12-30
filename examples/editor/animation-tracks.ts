@@ -5,6 +5,7 @@ import {
 } from "fourJS/animation";
 import { Vector3 } from "fourJS/math";
 import { action, byId, ui } from "./controls.js";
+import { clipEditor } from "./clip-editor.js";
 import { playbackRange } from "./clip-playback.js";
 import { held, outgoing, pose } from "./motion.js";
 import {
@@ -69,6 +70,8 @@ export function animationTracks(
   seek: (time: number) => void,
   playhead: () => number,
   sync: () => void,
+  pause: () => void,
+  showProject: () => void,
 ) {
   const bar = byId("timeline");
   const panel = ui("div");
@@ -78,6 +81,7 @@ export function animationTracks(
     "Animation tracks",
     () => {
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) clips.close();
       refresh();
       sync();
     },
@@ -85,10 +89,24 @@ export function animationTracks(
   );
   toggle.setAttribute("aria-controls", panel.id);
   bar.append(toggle, panel);
+  const clips = clipEditor(
+    session,
+    bar,
+    seek,
+    pause,
+    playhead,
+    showProject,
+    () => {
+      panel.hidden = true;
+      refresh();
+      sync();
+    },
+  );
   let pinned = false;
   let hovered = false;
   let clip: AnimationClip | undefined;
   function refresh() {
+    clips.refresh();
     toggle.ariaExpanded = String(!panel.hidden);
     panel.replaceChildren();
     clip = undefined;
