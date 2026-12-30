@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Material environments
+
+- Override scene reflections per standard or physical material on WebGL and WebGPU. Both renderers now release disposed cube textures when the next frame begins.
+
 ### 2026-12-30 — Shader lighting
 
 Build lighting expressions with typed diffuse and specular responses, roughness, Schlick Fresnel terms and spherical harmonics. Node materials now supply and release the native half-float GGX lookup table as needed.

@@ -7015,3 +7015,7 @@ Route lighting variants through native graph materials. The classic and toon pat
 ### 2026-12-30 — Deferred lighting responses
 
 Snapshot named operands only. The native shader functions build the actual light response. Reachable sampler reflection controls allocation of one 16 by 16 half-float scale and bias table per active material. Reuse the table across live graph replacements that still need it. Keep the previous material and lookup intact if a replacement fails.
+
+### 2026-12-30 — Material reflections
+
+Each standard surface borrows its environment. A disposed override restores scene lighting. The renderers sweep cube uploads after the native texture disposal counter changes. The WebGPU lighting block at index zero always contains the scene values, and equal material lighting settings share later slots.
