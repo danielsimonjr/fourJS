@@ -45,7 +45,7 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
   // Mesh.syncResources reads native before each draw. Track the last uploaded
   // matrix per material since a texture can be shared by several surfaces.
   #uploadedMatrix?: Matrix3;
-  #syncMap(map: MeshStandardMaterial["map"]) {
+  protected override syncMapTransform(map: MeshStandardMaterial["map"]) {
     if (!map || isRenderTargetTexture(map)) {
       if (this.#uploadedMatrix) {
         super.native.setTextureTransform("map", null);
@@ -58,18 +58,8 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     super.native.setTextureTransform("map", { matrix: map.matrix });
     (this.#uploadedMatrix ??= new Matrix3()).copy(map.matrix);
   }
-  override get map(): MeshMaterialView<StandardMaterial>["map"] {
-    return super.map;
-  }
-  override set map(value: MeshMaterialView<StandardMaterial>["map"]) {
-    // Resolve potentially invalid image data before changing either binding.
-    if (value && !isRenderTargetTexture(value) && value.native.disposed)
-      throw new Error("Cannot bind a disposed texture.");
-    super.map = value;
-    this.#syncMap(value);
-  }
   override get native() {
-    this.#syncMap(super.map);
+    this.syncMapTransform(super.map);
     return super.native;
   }
 

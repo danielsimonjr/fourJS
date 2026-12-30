@@ -229,11 +229,18 @@ export abstract class MeshMaterialView<
   set map(value: Texture | RenderTargetTexture | null) {
     if (value && !isRenderTargetTexture(value) && value.mapping !== UVMapping)
       throw new RangeError("Material color maps require UV mapping.");
-    this.#material.map = isRenderTargetTexture(value)
+    const resolved = isRenderTargetTexture(value)
       ? value
       : (value?.native ?? null);
+    if (resolved && !isRenderTargetTexture(resolved) && resolved.disposed)
+      throw new Error("Cannot bind a disposed texture.");
+    // A rejected transform must leave the old material and texture paired.
+    this.syncMapTransform(value);
+    this.#material.map = resolved;
     this.#map = value;
   }
+  /** Validate and upload a transform before committing a new map. */
+  protected syncMapTransform(_map: Texture | RenderTargetTexture | null): void {}
   get color(): Color {
     return this.#color;
   }
