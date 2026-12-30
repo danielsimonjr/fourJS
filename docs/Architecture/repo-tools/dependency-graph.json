@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4542,
+    "totalFiles": 4557,
     "totalModules": 6,
-    "totalExports": 15206
+    "totalExports": 15245
   },
   "modules": {
     "benchmarks": {
@@ -14983,6 +14983,53 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-batched-mesh.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["BatchedMesh", "buildRenderList"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["resolveWorldTransforms"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+            "imports": ["GLTFExporter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
+            "imports": ["OBJExporter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/exporters/STLExporter.ts",
+            "imports": ["STLExporter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-block-textures.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -15135,6 +15182,39 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-cube-target.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "encodeFloat16",
+              "getMaterialEnvironment",
+              "liveRenderTargetCount",
+              "liveTextureCount",
+              "textureMemoryBytes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["WebglRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["WebgpuRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-curves.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -15180,6 +15260,28 @@
           {
             "file": "packages/fourjs/src/compat/shapes.ts",
             "imports": ["Shape", "ExtrudeGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-drawable.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveTextureCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -52763,6 +52865,18 @@
         ],
         "exports": []
       },
+      "tests/browser/compat-batched.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-batched-check.ts",
+            "imports": ["registerBatchedMesh"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/compat-environment.spec.ts": {
         "externalDependencies": ["@playwright/test"],
         "nodeDependencies": [],
@@ -56822,6 +56936,47 @@
         ],
         "exports": ["probeColladaSkin"]
       },
+      "tests/browser/fixtures/compat-batched-check.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerBatchedMesh"]
+      },
+      "tests/browser/fixtures/compat-batched-page.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createRenderStatistics"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/fixtures/compat-cube-target-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/fixtures/compat-environment-page.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -60048,6 +60203,18 @@
           {
             "file": "packages/render/src/index.ts",
             "imports": ["HTMLTexture", "Texture", "RenderTarget"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "HTMLTexture",
+              "WebGLUtils",
+              "UnsignedByteType",
+              "RGBAFormat",
+              "RGBA_S3TC_DXT1_Format",
+              "SRGBColorSpace"
+            ],
             "typeOnly": false
           },
           {
@@ -76758,6 +76925,18 @@
           {
             "file": "tests/browser/fixtures/shader-bump-normal-check.ts",
             "imports": ["registerShaderBumpNormalTest"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/webgpu/compat-batched.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-batched-check.ts",
+            "imports": ["registerBatchedMesh"],
             "typeOnly": false
           }
         ],
@@ -97907,6 +98086,11 @@
             "typeOnly": true
           },
           {
+            "file": "packages/fourjs/src/compat/batched-mesh.ts",
+            "imports": ["BatchedMesh"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/instanced-mesh.ts",
             "imports": ["InstancedMesh"],
             "typeOnly": false
@@ -98065,6 +98249,11 @@
             "file": "packages/fourjs/src/compat/geometry.ts",
             "imports": ["BufferGeometry"],
             "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/batched-mesh.ts",
+            "imports": ["BatchedMesh"],
+            "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/compat/instanced-mesh.ts",
@@ -99040,6 +99229,154 @@
           "MeshBasicMaterial"
         ]
       },
+      "packages/fourjs/src/compat/batch-json.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["Material"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/three-batch.ts",
+            "imports": ["importThreeBatch", "storedGeometryInfo"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-object-data.ts",
+            "imports": ["doc", "finite", "id", "records", "Doc"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/batch-layout.ts",
+            "imports": ["capacity", "indexLimit", "slotLimit", "vertexLimit"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["batchTables", "batchBudget", "BatchInput", "readBatch"]
+      },
+      "packages/fourjs/src/compat/batch-layout.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferAttribute", "BufferGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "BatchRange",
+          "BatchSlot",
+          "vertexLimit",
+          "indexLimit",
+          "slotLimit",
+          "capacity",
+          "BatchIds",
+          "checkShape",
+          "allocate",
+          "pack"
+        ]
+      },
+      "packages/fourjs/src/compat/batched-mesh.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["Material"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["BatchedMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-batch.ts",
+            "imports": ["batchTextureTables"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "MeshBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/standard.ts",
+            "imports": ["MeshStandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/instance-batching.ts",
+            "imports": ["instanceBounds"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/json-resources.ts",
+            "imports": ["ResourceTables"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Box3", "Frustum", "Matrix4", "Sphere"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/raycaster.ts",
+            "imports": ["raycastMesh", "Intersection", "Raycaster"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/batch-layout.ts",
+            "imports": [
+              "allocate",
+              "BatchIds",
+              "capacity",
+              "checkShape",
+              "indexLimit",
+              "pack",
+              "slotLimit",
+              "vertexLimit",
+              "BatchRange",
+              "BatchSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/batch-json.ts",
+            "imports": ["readBatch", "BatchInput"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BatchedMesh"]
+      },
       "packages/fourjs/src/compat/camera-helper.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -99593,6 +99930,59 @@
         ],
         "exports": ["Controls"]
       },
+      "packages/fourjs/src/compat/cube-camera.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["GL_CUBE_FACE_AIMS"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["WebglRenderer"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["WebgpuRenderer"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": [
+              "Matrix4",
+              "Vector3",
+              "Vector4",
+              "WebGLCoordinateSystem",
+              "WebGPUCoordinateSystem"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["ArrayCamera", "PerspectiveCamera"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/render-target.ts",
+            "imports": ["WebGLCubeRenderTarget", "cubeDraw"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/renderer.ts",
+            "imports": ["SceneRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["CubeCamera"]
+      },
       "packages/fourjs/src/compat/curves.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -99966,6 +100356,50 @@
           "PlaneHelper"
         ]
       },
+      "packages/fourjs/src/compat/html-texture.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["HTMLTexture", "HTMLTextureOptions"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/image-utils.ts",
+            "imports": ["DrawableChild"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/three-texture.ts",
+            "imports": ["sampledSource"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-texture-sampling.ts",
+            "imports": ["filters", "wraps"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "NearestFilter",
+              "RepeatWrapping",
+              "NoColorSpace",
+              "RGBAFormat",
+              "Source",
+              "Texture",
+              "UnsignedByteType",
+              "UVMapping",
+              "TextureMeta"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["DrawableChild", "HTMLTexture"]
+      },
       "packages/fourjs/src/compat/image-loaders.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -100050,6 +100484,7 @@
           "BrowserImage",
           "FrameImage",
           "ByteImage",
+          "DrawableChild",
           "TextureImage",
           "imageSize",
           "checkRaster",
@@ -100574,6 +101009,16 @@
           {
             "file": "packages/fourjs/src/compat/math.ts",
             "imports": ["Euler", "Vector2", "Vector3", "Sphere", "Matrix4"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/batched-mesh.ts",
+            "imports": ["BatchedMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/batch-json.ts",
+            "imports": ["batchBudget", "batchTables"],
             "typeOnly": false
           },
           {
@@ -101295,6 +101740,82 @@
         ],
         "exports": ["Intersection", "Raycaster", "raycastMesh"]
       },
+      "packages/fourjs/src/compat/render-target.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "RenderTarget",
+              "Texture",
+              "encodeFloat16",
+              "float16Words",
+              "unpackCubeAtlas"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["WebglRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["WebgpuRenderer"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["HalfFloatType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/image-utils.ts",
+            "imports": ["checkRaster"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-texture-sampling.ts",
+            "imports": ["filters"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-environment.ts",
+            "imports": ["panoramaFaces"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "CubeTexture",
+              "Texture",
+              "LinearSRGBColorSpace",
+              "NoColorSpace",
+              "CubeReflectionMapping",
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "NearestFilter",
+              "UnsignedByteType",
+              "RGBAFormat"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "PixelBuffer",
+          "Target",
+          "cubeDraw",
+          "RenderTarget",
+          "WebGLRenderTarget",
+          "WebGLCubeRenderTarget"
+        ]
+      },
       "packages/fourjs/src/compat/renderer.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -101313,6 +101834,7 @@
             "file": "packages/render/src/index.ts",
             "imports": [
               "RenderTarget",
+              "encodeFloat16",
               "setSceneFog",
               "setCubeBackground",
               "setEnvironmentLight",
@@ -101418,12 +101940,32 @@
             "file": "packages/fourjs/src/compat/texture.ts",
             "imports": ["SRGBColorSpace", "LinearSRGBColorSpace"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/render-target.ts",
+            "imports": [
+              "Target",
+              "PixelBuffer",
+              "cubeDraw",
+              "WebGLCubeRenderTarget"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/render-target.ts",
+            "imports": [
+              "RenderTarget",
+              "WebGLRenderTarget",
+              "WebGLCubeRenderTarget"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
           "RendererOptions",
           "RenderTarget",
           "WebGLRenderTarget",
+          "WebGLCubeRenderTarget",
           "WebGLRenderer"
         ]
       },
@@ -102464,6 +103006,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/batched-mesh.ts",
+            "imports": ["BatchedMesh"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/instanced-mesh.ts",
             "imports": ["InstancedMesh"],
             "typeOnly": false
@@ -102540,9 +103087,15 @@
             "imports": [
               "WebGLRenderer",
               "WebGLRenderTarget",
+              "WebGLCubeRenderTarget",
               "RenderTarget",
               "RendererOptions"
             ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cube-camera.ts",
+            "imports": ["CubeCamera"],
             "typeOnly": false
           },
           {
@@ -102742,6 +103295,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/html-texture.ts",
+            "imports": ["HTMLTexture", "DrawableChild"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgl-utils.ts",
+            "imports": ["WebGLUtils"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/surface-materials.ts",
             "imports": [
               "MeshNormalMaterial",
@@ -102800,6 +103363,7 @@
           "MeshBasicMaterial",
           "ColorRepresentation",
           "MeshBasicMaterialParameters",
+          "BatchedMesh",
           "InstancedMesh",
           "Bone",
           "Skeleton",
@@ -102808,8 +103372,10 @@
           "ArrowHelper",
           "WebGLRenderer",
           "WebGLRenderTarget",
+          "WebGLCubeRenderTarget",
           "RenderTarget",
           "RendererOptions",
+          "CubeCamera",
           "WebXRController",
           "Raycaster",
           "Intersection",
@@ -102830,6 +103396,9 @@
           "ColorSpaceDefinition",
           "createCanvasElement",
           "TextureUtils",
+          "HTMLTexture",
+          "DrawableChild",
+          "WebGLUtils",
           "MeshNormalMaterial",
           "MeshDepthMaterial",
           "MeshDistanceMaterial",
@@ -104353,6 +104922,33 @@
         ],
         "exports": ["Uniform", "UniformsGroup", "UniformsUtils", "UniformsLib"]
       },
+      "packages/fourjs/src/compat/webgl-utils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["textureBlockLayouts"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["NoColorSpace", "SRGBColorSpace", "UnsignedByteType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture-utils.ts",
+            "imports": ["blockTextureFormat"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["WebGLUtils"]
+      },
       "packages/fourjs/src/compat/webgpu-lights.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -104432,6 +105028,7 @@
               "BackSide",
               "BasicDepthPacking",
               "BasicShadowMap",
+              "BatchedMesh",
               "BezierInterpolant",
               "BezierSettings",
               "BitmapDecodeOptions",
@@ -104474,6 +105071,7 @@
               "ConstantAlphaFactor",
               "ConstantColorFactor",
               "Controls",
+              "CubeCamera",
               "CubeImage",
               "CubeReflectionMapping",
               "CubeRefractionMapping",
@@ -104509,6 +105107,7 @@
               "DiscreteInterpolant",
               "DodecahedronGeometry",
               "DoubleSide",
+              "DrawableChild",
               "DstAlphaFactor",
               "DstColorFactor",
               "DynamicCopyUsage",
@@ -104547,6 +105146,7 @@
               "GreaterStencilFunc",
               "GridHelper",
               "Group",
+              "HTMLTexture",
               "HalfFloatType",
               "HemisphereLight",
               "HemisphereLightHelper",
@@ -104852,8 +105452,10 @@
               "VideoFrameTexture",
               "VideoTexture",
               "WebGLCoordinateSystem",
+              "WebGLCubeRenderTarget",
               "WebGLRenderTarget",
               "WebGLRenderer",
+              "WebGLUtils",
               "WebGPUCoordinateSystem",
               "WebXRController",
               "WireframeGeometry",
@@ -104872,6 +105474,11 @@
               "warn",
               "warnOnce"
             ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/render-target.ts",
+            "imports": ["WebGLCubeRenderTarget"],
             "typeOnly": false
           },
           {
@@ -104916,6 +105523,7 @@
           }
         ],
         "exports": [
+          "CubeRenderTarget",
           "PMREMGenerator",
           "IESSpotLight",
           "ProjectorLight",
@@ -111500,8 +112108,10 @@
         ],
         "exports": [
           "importThreeBatch",
+          "storedGeometryInfo",
           "rememberThreeBatch",
-          "threeBatchExport"
+          "threeBatchExport",
+          "batchTextureTables"
         ]
       },
       "packages/fourjs/src/three-blending.ts": {
@@ -131084,7 +131694,12 @@
             "typeOnly": false
           }
         ],
-        "exports": ["GL_CUBE_FACE_AIMS", "CubeCameraOptions", "CubeCamera"]
+        "exports": [
+          "GL_CUBE_FACE_AIMS",
+          "unpackCubeAtlas",
+          "CubeCameraOptions",
+          "CubeCamera"
+        ]
       },
       "packages/render/src/cube-face-ray.ts": {
         "externalDependencies": [],
@@ -133164,7 +133779,12 @@
           },
           {
             "file": "packages/render/src/cube-camera.ts",
-            "imports": ["CubeCamera", "GL_CUBE_FACE_AIMS", "CubeCameraOptions"],
+            "imports": [
+              "CubeCamera",
+              "GL_CUBE_FACE_AIMS",
+              "unpackCubeAtlas",
+              "CubeCameraOptions"
+            ],
             "typeOnly": false
           },
           {
@@ -134324,6 +134944,7 @@
           "copyCameraProjection",
           "CubeCamera",
           "GL_CUBE_FACE_AIMS",
+          "unpackCubeAtlas",
           "CubeCameraOptions",
           "bakeLightProbeGrid",
           "LightProbeBakeOptions",
@@ -158811,19 +159432,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4542,
-    "totalSourceFiles": 4542,
+    "totalTypeScriptFiles": 4557,
+    "totalSourceFiles": 4557,
     "totalModules": 6,
-    "totalLinesOfCode": 1174485,
-    "totalExports": 15206,
+    "totalLinesOfCode": 1177514,
+    "totalExports": 15245,
     "entryRoots": 95,
-    "reachableFiles": 1567,
+    "reachableFiles": 1574,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 29,
-    "totalTypeOnlyImports": 2255,
+    "totalTypeOnlyImports": 2265,
     "noImporterFileCount": 12,
     "unusedExportsCount": 184,
     "circularDepsTruncated": false,
@@ -158831,13 +159452,13 @@
     "typeOnlyCyclicComponents": 16,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 38,
-    "totalClasses": 913,
-    "totalInterfaces": 2014,
-    "totalFunctions": 3883,
+    "totalClasses": 918,
+    "totalInterfaces": 2017,
+    "totalFunctions": 3895,
     "totalTypeGuards": 77,
     "totalEnums": 25,
-    "totalConstants": 2267,
-    "totalReExports": 5493
+    "totalConstants": 2271,
+    "totalReExports": 5504
   },
   "reachability": {
     "roots": [
@@ -158937,7 +159558,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1567,
+    "reachableCount": 1574,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
