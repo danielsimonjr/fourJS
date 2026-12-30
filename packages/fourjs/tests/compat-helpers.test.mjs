@@ -274,3 +274,88 @@ it("uses the recorded plane segment and face order after live edits and scene ma
     expect(face.material.native.disposed).toBe(true);
   }
 });
+
+it("matches recorded skeleton positions and both joint colors while keeping the rig independent", () => {
+  const fixture = recorded(
+    new URL("./skeleton-guide-colors.test.mjs", import.meta.url),
+  );
+  const root = new F.Group(),
+    arm = new F.Bone(),
+    hand = new F.Bone(),
+    tip = new F.Bone();
+  root.add(arm);
+  arm.add(hand);
+  hand.add(tip);
+  hand.position.set(1, 2, 3);
+  tip.position.set(-1, 0, 4);
+  const helper = new F.SkeletonHelper(root);
+  expect(helper.bones).toEqual([arm, hand, tip]);
+  expect(helper.isSkeletonHelper).toBe(true);
+  const reference = fixture("defaults");
+  expect([...helper.geometry.attributes.position.array]).toEqual([
+    ...reference.positions,
+  ]);
+  expect([...helper.geometry.attributes.color.array]).toEqual([
+    ...reference.colors,
+  ]);
+  const copy = helper.clone();
+  helper.setColors(new F.Color(0.2, 0.4, 0.6), new F.Color(0.3, 0.5, 0.7));
+  hand.position.set(0, 3, -1);
+  root.position.set(-2, 3, 4);
+  const scene = new F.Scene();
+  scene.position.x = 7;
+  scene.add(helper);
+  scene.updateMatrixWorld();
+  const updated = fixture("recolored");
+  expect([...helper.geometry.attributes.position.array]).toEqual([
+    ...updated.positions,
+  ]);
+  expect([...helper.geometry.attributes.color.array]).toEqual([
+    ...updated.colors,
+  ]);
+  expect([...copy.geometry.attributes.color.array]).toEqual([
+    ...reference.colors,
+  ]);
+  expect(helper.matrixWorld.elements[12]).toBe(-2);
+  expect(helper.native.geometry.positions).toEqual(
+    helper.geometry.attributes.position.array,
+  );
+  expect(helper.native.geometry.colors[0]).toBeCloseTo(0.2);
+  expect(copy.root).toBe(root);
+  expect(copy.material).not.toBe(helper.material);
+  const attr = helper.geometry.attributes.position,
+    version = attr.version;
+  helper.updateMatrixWorld();
+  expect(attr.version).toBe(version);
+  const invalid = new F.Color();
+  invalid.r = Number.MAX_VALUE;
+  expect(() => helper.setColors(invalid, 0)).toThrow(/finite/);
+  helper.dispose();
+  copy.dispose();
+  expect(arm.parent).toBe(root);
+});
+
+it("resizes skeleton links as joints are added and removed without bridging unrelated groups", () => {
+  const root = new F.Bone();
+  const helper = new F.SkeletonHelper(root);
+  expect(helper.geometry.attributes.position.count).toBe(0);
+  const joint = new F.Bone(),
+    child = new F.Bone(),
+    separator = new F.Group();
+  root.add(joint);
+  joint.position.set(3, 0, 0);
+  joint.add(separator);
+  separator.add(child);
+  helper.update();
+  expect(helper.bones).toHaveLength(3);
+  expect([...helper.geometry.attributes.position.array]).toEqual([
+    3, 0, 0, 0, 0, 0,
+  ]);
+  root.remove(joint);
+  helper.update();
+  expect(helper.geometry.attributes.position.count).toBe(0);
+  expect(helper.geometry.boundingSphere.radius).toBe(0);
+  helper.dispose();
+  root.scale.x = 0;
+  expect(() => new F.SkeletonHelper(root)).toThrow(/invertible/);
+});
