@@ -18,7 +18,7 @@ export interface MeshSurface {
 // Keep malformed triangle streams out of surface draws, including edits.
 function drawGeometry(geometry: BufferGeometry) {
   const source = geometry.native;
-  if (source.mode === "points")
+  if (source.mode === "points" && geometry.authoredMode !== "points")
     throw new RangeError(
       "Mesh needs complete triangles. Use Points for point data.",
     );

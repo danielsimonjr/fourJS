@@ -136,6 +136,10 @@ export class BufferGeometry extends EventDispatcher {
     this.#native.dispose();
     this.#native = next;
   }
+  /** Topology supplied by the author before incomplete edits are staged as point data. */
+  get authoredMode() {
+    return this.#mode;
+  }
   get native() {
     if (this.#changed) {
       const { position, normal, uv, uv1, tangent, color } = this.attributes;

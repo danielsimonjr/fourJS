@@ -25,6 +25,35 @@ import type { Intersection, Raycaster } from "./raycaster.js";
 
 type Draw = NativeMesh<UnlitMaterial> | PointCloud;
 
+/** Read a safe range before expanding indices or allocating an export view. */
+export function primitiveRange(source: NativeGeometry) {
+  const { start, count } = source.drawRange;
+  if (
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    !(count === Infinity || (Number.isSafeInteger(count) && count >= 0))
+  )
+    throw new RangeError("Invalid primitive draw range.");
+  return source.drawRange;
+}
+
+/** Expand the authored draw range before either painting dashes or exporting logical edges. */
+export function lineIndices(source: NativeGeometry, kind: PickPrimitiveKind) {
+  const { start, count } = source.drawRange;
+  const total = source.indices?.length ?? source.vertexCount;
+  let size = Math.min(count, Math.max(0, total - start));
+  if (kind === "line-segments") size -= size % 2;
+  const Index = source.vertexCount <= 65536 ? Uint16Array : Uint32Array;
+  const input =
+    source.indices?.subarray(start, start + size) ??
+    new Index(size).map((_, i) => start + i);
+  const indices =
+    kind === "line-loop" || kind === "line-strip"
+      ? expandDrawIndices(kind, source.vertexCount, input)
+      : input;
+  return { indices, size };
+}
+
 // Derived topology belongs to a draw, not the authored buffer. In particular,
 // a single geometry can back a mesh, an open line and a closed loop at once.
 abstract class Primitive<
@@ -54,13 +83,7 @@ abstract class Primitive<
     draw.receiveShadow = this.receiveShadow;
     draw.renderOrder = this.renderOrder;
     const source = this.geometry.native;
-    const { start, count } = source.drawRange;
-    if (
-      !Number.isSafeInteger(start) ||
-      start < 0 ||
-      !(count === Infinity || (Number.isSafeInteger(count) && count >= 0))
-    )
-      throw new RangeError("Invalid primitive draw range.");
+    const { start, count } = primitiveRange(source);
     const dashed =
       this.material instanceof LineDashedMaterial ? this.material : undefined;
     const pattern = dashed
@@ -86,17 +109,7 @@ abstract class Primitive<
       target.indices = source.indices;
       target.setDrawRange(start, count);
     } else {
-      const total = source.indices?.length ?? source.vertexCount;
-      let size = Math.min(count, Math.max(0, total - start));
-      if (this.kind === "line-segments") size -= size % 2;
-      const Index = source.vertexCount <= 65536 ? Uint16Array : Uint32Array;
-      const input =
-        source.indices?.subarray(start, start + size) ??
-        new Index(size).map((_, i) => start + i);
-      const indices =
-        this.kind === "line-loop" || this.kind === "line-strip"
-          ? expandDrawIndices(this.kind, source.vertexCount, input)
-          : input;
+      const { indices, size } = lineIndices(source, this.kind);
       const view =
         (pattern && threeLineDashes(source, indices, pattern)) ??
         new NativeGeometry({

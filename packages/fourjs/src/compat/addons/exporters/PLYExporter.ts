@@ -1,7 +1,7 @@
 import { exportPly, type PlyMesh } from "@fourjs/geometry";
 import { exportDrawGroups } from "../../../export-draw-groups.js";
 import type { Object3D } from "../../object3d.js";
-import { visitMeshes } from "./mesh-export.js";
+import { withDraws } from "./mesh-export.js";
 
 export interface PLYExporterOptions {
   binary?: boolean;
@@ -41,32 +41,33 @@ export class PLYExporter {
     onDone?: Done<ArrayBuffer> | Done<string>,
     options: PLYExporterOptions = {},
   ): ArrayBuffer | string {
-    const meshes: PlyMesh[] = [];
-    visitMeshes(object, (mesh) => {
-      const geometry = mesh.geometry.native;
-      if (geometry.mode !== "lines")
-        meshes.push({
-          geometry,
-          transform: mesh.matrixWorld,
-          groups: exportDrawGroups(geometry, mesh.material),
-        });
+    const data = withDraws(object, false, (draws) => {
+      const meshes: PlyMesh[] = [];
+      for (const { object: mesh, geometry } of draws) {
+        if (geometry.mode !== "lines")
+          meshes.push({
+            geometry,
+            transform: mesh.matrixWorld,
+            groups: exportDrawGroups(geometry, mesh.material),
+          });
+      }
+      const exclude = options.excludeAttributes;
+      const fields = ["normal", "uv", "color", "index"] as const;
+      return exportPly(
+        meshes,
+        options.binary
+          ? options.littleEndian
+            ? "binary_little_endian"
+            : "binary_big_endian"
+          : "ascii",
+        {
+          excludeAttributes: [
+            "alpha",
+            ...fields.filter((name) => exclude?.includes(name)),
+          ],
+        },
+      );
     });
-    const exclude = options.excludeAttributes;
-    const fields = ["normal", "uv", "color", "index"] as const;
-    const data = exportPly(
-      meshes,
-      options.binary
-        ? options.littleEndian
-          ? "binary_little_endian"
-          : "binary_big_endian"
-        : "ascii",
-      {
-        excludeAttributes: [
-          "alpha",
-          ...fields.filter((name) => exclude?.includes(name)),
-        ],
-      },
-    );
     if (typeof onDone === "function") {
       const complete = () =>
         (onDone as (data: string | ArrayBuffer) => void)(data);

@@ -5,6 +5,12 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   Group,
+  Line,
+  LineSegments,
+  LineLoop,
+  LineDashedMaterial,
+  Points,
+  PointsMaterial,
   Mesh,
   MeshBasicMaterial,
 } from "../src/compat/three.js";
@@ -281,4 +287,33 @@ it("honors native point and segment modes and ignores non-surface objects in STL
   expect(lines(result, "l")).toEqual(["l 3 4"]);
   expect(rows(ply.parse(group))).toEqual(["1 0 0", "2 0 0"]);
   expect(stl.parse(group, { binary: true }).getUint32(80, true)).toBe(0);
+});
+
+it("exports point and line topology from shared authored triangles without changing the live draws", () => {
+  const source = geometry();
+  const lineMat = keep(
+    new LineDashedMaterial({ name: "Ink", dashSize: 0.02, gapSize: 0.01 }),
+  );
+  const pointMat = keep(new PointsMaterial());
+  const strip = keep(new Line(source, lineMat));
+  const loop = keep(new LineLoop(source, lineMat));
+  const segments = keep(new LineSegments(source, lineMat));
+  const dots = keep(new Points(source, pointMat));
+  const root = new Group().add(strip, loop, segments, dots);
+  root.position.x = 3;
+  strip.computeLineDistances().syncResources();
+  const before = strip.native.geometry;
+  expect(lines(obj.parse(strip), "l")).toEqual(["l 1 2", "l 2 3"]);
+  expect(lines(obj.parse(loop), "l")).toEqual(["l 1 2", "l 2 3", "l 3 1"]);
+  expect(lines(obj.parse(segments), "l")).toEqual(["l 1 2"]);
+  expect(lines(obj.parse(dots), "p")).toEqual(["p 1", "p 2", "p 3"]);
+  expect(rows(ply.parse(root))).toEqual(["3 0 0", "4 0 0", "3 1 0"]);
+  expect(strip.native.geometry).toBe(before);
+  expect(before.disposed).toBe(false);
+  expect(source.native.mode).toBe("triangles");
+  source.setDrawRange(1, 2);
+  expect(lines(obj.parse(strip), "l")).toEqual(["l 2 3"]);
+  expect(rows(ply.parse(dots))).toEqual(["4 0 0", "3 1 0"]);
+  source.native.drawRange.start = -1;
+  expect(() => obj.parse(dots)).toThrow(/range/);
 });

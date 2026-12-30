@@ -684,6 +684,10 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             (material instanceof MeshBasicMaterial ||
               material instanceof MeshStandardMaterial)
           ) {
+            // A JSON Mesh always names a surface. Only explicit native
+            // geometry supplied by a caller can opt into a point mesh.
+            if (geometry.native.mode !== "triangles")
+              throw new RangeError("Mesh needs complete triangles.");
             return new Mesh(geometry, material);
           }
           throw new TypeError("Material does not match object type: " + d.type);
