@@ -3,6 +3,7 @@ export * from "./constants.js";
 export { Material, type MaterialParameters } from "./material.js";
 export * from "./math.js";
 export { EventDispatcher, Layers, type Event } from "./events.js";
+export * from "./uniforms.js";
 export { Object3D, Group, Scene } from "./object3d.js";
 export { LOD, type LODLevel } from "./lod.js";
 export {
