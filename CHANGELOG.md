@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Create and edit named clips, preview motion paths and scrub individual track graphs. Play a clip in either direction or render it to video.
 - Key morph weights alongside transforms. Exchange named animation clips and animated blends through GLB, glTF and Object JSON.
+- Script camera motion and object transforms using fourJS math and scene objects in the isolated preview worker. Include environment lighting, backgrounds and distance fog in path-traced stills.
 
 ### 2026-12-30 — Installable fourJS Editor
 

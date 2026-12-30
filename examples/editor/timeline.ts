@@ -64,7 +64,7 @@ export function timeline(
     starting = false,
     preview = !!range.name;
   let scripts: ScriptPlayback | undefined;
-  let generation = 0;
+  let startup: AbortController | undefined;
   function clamp(t: number) {
     return Math.max(range.start, Math.min(t, range.end));
   }
@@ -135,7 +135,8 @@ export function timeline(
     if (preview) poseAt();
   }
   function halt() {
-    generation++;
+    startup?.abort();
+    startup = undefined;
     starting = false;
     running = false;
     cancelAnimationFrame(raf);
@@ -180,10 +181,16 @@ export function timeline(
     if (running || starting) return;
     starting = true;
     update();
-    const id = ++generation;
+    startup = new AbortController();
+    const { signal } = startup;
     try {
-      const engine = await startScripts(session.items, notify);
-      if (id !== generation) {
+      const engine = await startScripts(
+        session.items,
+        notify,
+        settings().cameraId,
+        { signal },
+      );
+      if (signal.aborted) {
         engine.stop();
         return;
       }
@@ -213,12 +220,15 @@ export function timeline(
       }
       raf = requestAnimationFrame(tick);
     } catch (e) {
-      if (id === generation) {
+      if (!signal.aborted) {
         notify(String(e));
         stop();
       }
     } finally {
-      if (id === generation) starting = false;
+      if (!signal.aborted) {
+        startup = undefined;
+        starting = false;
+      }
     }
   }
   function keyframe() {

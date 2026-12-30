@@ -6953,3 +6953,7 @@ Keep Electron in the private `examples/editor/desktop` project with its own npm 
 ### 2026-12-30 — Editor animation ranges
 
 Keep clip ranges in project seconds and rebase keys to zero for each exported clip. Legacy version 2 documents without ranges use the full timeline. Playback evaluates transforms and optional weights into temporary poses. Keep mesh buffers shared and export the authored rest weights with the animation channels. The position guide belongs to viewport helpers, outside the exported scene.
+
+### 2026-12-30 — Playback and still images
+
+Bundle the preview worker's fourJS constructor list as a self-contained classic script. Load it only after script approval. Pass a camera and object snapshot to the worker and return ten numbers per object. Keep script changes out of the project. The still renderer snapshots decoded viewport maps separately from the camera and samples the lighting environment on escaping rays. Fog uses the distance to the first visible surface.

@@ -44,7 +44,10 @@ async function mount() {
   document.title = name;
   let raf = 0;
   let scripts: Awaited<ReturnType<typeof startScripts>> | undefined;
+  let startup: AbortController | undefined;
   function stop(scene = initial) {
+    startup?.abort();
+    startup = undefined;
     cancelAnimationFrame(raf);
     scripts?.stop();
     scripts = undefined;
@@ -53,13 +56,23 @@ async function mount() {
   }
   play.disabled = false;
   play.onclick = async () => {
-    if (scripts) {
+    if (scripts || startup) {
       stop();
       return;
     }
-    play.disabled = true;
+    startup = new AbortController();
+    const { signal } = startup;
+    play.textContent = "Cancel";
     try {
-      scripts = await startScripts(items, message);
+      const engine = await startScripts(items, message, settings.cameraId, {
+        signal,
+      });
+      if (signal.aborted) {
+        engine.stop();
+        return;
+      }
+      startup = undefined;
+      scripts = engine;
       play.textContent = "Stop";
       const start = performance.now();
       function frame(now: number) {
@@ -77,10 +90,10 @@ async function mount() {
       }
       raf = requestAnimationFrame(frame);
     } catch (e) {
-      message(String(e));
-      stop();
-    } finally {
-      play.disabled = false;
+      if (!signal.aborted) {
+        message(String(e));
+        stop();
+      }
     }
   };
 }

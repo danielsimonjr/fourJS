@@ -42,6 +42,7 @@ import { createAssembly } from "./assemblies.ts";
 import { bindSkins } from "./imported-mesh.js";
 import { lighting, updateLens } from "./scene-nodes.ts";
 import { materialMaps } from "./surface-state.ts";
+import type { TraceMaps } from "./trace-types.js";
 import { textureCache } from "./texture-cache.ts";
 import { isHDR, panoramaCache } from "./panorama.js";
 import {
@@ -209,6 +210,7 @@ export async function createViewport(
       current.capture(...args),
     getScene: () => current.getScene(),
     activeCamera: () => current.activeCamera(),
+    tracingMaps: () => current.tracingMaps(),
     glb: () => current.glb(),
     withScene: <T>(fn: (group: Group) => T, restoreBindWeights = false) =>
       current.withScene(fn, restoreBindWeights),
@@ -482,6 +484,7 @@ async function startViewport(
   const textures = textureCache(refreshMaterials);
 
   const panorama = panoramaCache();
+  let tracingMaps: TraceMaps = {};
   function refreshMaterials() {
     const mode =
       settings.backgroundMode ??
@@ -517,6 +520,11 @@ async function startViewport(
           ? 0.5
           : 0.72) *
       (settings.environment === "none" ? 1 : settings.environmentIntensity);
+    tracingMaps = {
+      background: backdrop,
+      environment,
+      sun: sun.visible ? sun.intensity : 0,
+    };
     const show = immersive !== "immersive-ar";
     setSceneTextureBackground(
       app.scene,
@@ -853,6 +861,7 @@ async function startViewport(
     withScene,
     getScene: () => content,
     activeCamera: () => viewport.camera,
+    tracingMaps: () => tracingMaps,
     object,
     geometryInfo,
     xrSupported,

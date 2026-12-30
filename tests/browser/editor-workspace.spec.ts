@@ -366,3 +366,82 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
   await expect(clock).toHaveValue("1.000");
   expect(errors).toEqual([]);
 });
+
+test("the traced still uses the decoded scene background and distance fog", async ({
+  page,
+}) => {
+  const red = await page.evaluate(() => {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 4;
+    const painter = tile.getContext("2d")!;
+    painter.fillStyle = "#ff0000";
+    painter.fillRect(0, 0, 4, 4);
+    return tile.toDataURL();
+  });
+  const object = {
+    visible: true,
+    scale: [1, 1, 1],
+    rotation: [0, 0, 0],
+    color: "#ffffff",
+    roughness: 0.5,
+    metalness: 0.1,
+  };
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Fog test",
+    settings: {
+      background: "#0000ff",
+      backgroundMode: "texture",
+      backgroundImage: red,
+      backgroundIntensity: 1,
+      fog: "linear",
+      fogColor: "#00ff00",
+      fogNear: 0,
+      fogFar: 1,
+      cameraId: "lens",
+      toneMapping: "none",
+    },
+    items: [
+      {
+        ...object,
+        id: "lens",
+        kind: "Perspective Camera",
+        name: "Lens",
+        position: [0, 0, 5],
+        camera: { fov: 50, near: 0.1, far: 100 },
+      },
+      { ...object, id: "box", kind: "Box", name: "Box", position: [0, 0, 0] },
+    ],
+  };
+  await page.locator("#file").setInputFiles({
+    name: "Fog.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.locator("#stats")).toContainText("Objects 2");
+  await menu(page, "Render", "Image…");
+  const dialog = page.getByRole("dialog", { name: "Render image" });
+  await dialog.getByLabel("Shading").selectOption("trace");
+  await dialog.getByLabel("Width").fill("64");
+  await dialog.getByLabel("Height").fill("64");
+  await dialog.getByLabel("Samples").fill("1");
+  const output = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Render", exact: true }).click();
+  const png = await readFile(await (await output).path());
+  const pixels = await page.evaluate(async (data) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    const image = await createImageBitmap(
+      new Blob([new Uint8Array(data)], { type: "image/png" }),
+    );
+    ctx.drawImage(image, 0, 0);
+    image.close();
+    return [1, 32].map((n) => Array.from(ctx.getImageData(n, n, 1, 1).data));
+  }, Array.from(png));
+  expect(pixels).toEqual([
+    [255, 0, 0, 255],
+    [0, 255, 0, 255],
+  ]);
+});

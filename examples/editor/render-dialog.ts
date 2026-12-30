@@ -242,10 +242,17 @@ export function renderDialog(
       let output: Blob;
       if (video) {
         let scriptError = "";
-        const player = await startScripts(items, (message) => {
-          scriptError = message;
-        });
+        const player = await startScripts(
+          items,
+          (message) => {
+            scriptError = message;
+          },
+          view.cameraId,
+          { signal, aspect: w / h },
+        );
         try {
+          signal.throwIfAborted();
+          if (scriptError) throw Error(scriptError);
           output = await renderWebM(
             {
               width: w,
@@ -313,6 +320,7 @@ export function renderDialog(
               ((performance.now() - started) / 1000).toFixed(1) +
               " s";
           },
+          viewport.tracingMaps(),
         );
       } else
         output = await image(viewport, w, h, file.value, Number(quality.value));
