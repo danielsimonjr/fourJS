@@ -884,6 +884,38 @@ For mesh node materials, import these graph helpers from `fourJS/compat/tsl`.
 - `cubeTexture(image, direction)` samples a cube with a direction vector. Texel loads require 2D, array or volume textures.
 - Chain `.sample(coordinates)`, `.load(coordinates)` or `.level(mip)` to create another read. `textureSize(image, mip)` and `.size(mip)` return width and height. `maxMipLevel(image)` computes the base-two logarithm of the larger dimension. Materials borrow their texture bindings.
 
+### Bloom, grain and halftone passes
+
+With the [exact aliases](../../docs/guides/three-compatibility.md) in place, insert these effects after the scene render and before the output transform. Both WebGL2 and WebGPU run the same native screen graphs. Await `renderer.init()` before setting up the composer.
+
+```js
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { FilmPass } from "three/addons/postprocessing/FilmPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const composer = new EffectComposer(renderer);
+const glow = new UnrealBloomPass(undefined, 0.8, 0.25, 0.75);
+glow.bloomTintColors[2].set(1, 0.9, 0.75);
+const passes = [
+  new RenderPass(scene, camera),
+  glow,
+  new FilmPass(0.12, false),
+  new OutputPass(),
+];
+for (const pass of passes) composer.addPass(pass);
+composer.render(1 / 60);
+
+// At shutdown
+for (const pass of passes) pass.dispose();
+composer.dispose();
+```
+
+`UnrealBloomPass(resolution, strength, radius, threshold)` extracts highlights and mixes five progressively blurred levels. `BloomPass(strength, kernelSize, sigma)` applies an alpha-weighted Gaussian glow across the full image. The kernel size caps the normalized kernel at an odd number of taps from 1 to 25. Set `pass.combineUniforms.strength.value` to animate it. Both passes use the current input dimensions and require half-float rendering. Each intermediate surface is limited to 64 MiB. Both publish back to the read buffer by default, with a separate composition surface to avoid sampling the active attachment.
+
+`FilmPass(intensity, grayscale)` advances its grain clock by the frame delta in seconds. `DotScreenPass(center, angle, scale)` measures the pattern center in source pixels and the angle in radians. Edit their `uniforms` values between frames. Both preserve alpha and swap buffers. The passes draw full frames, so an extra clear is unnecessary. Stencil masks and shader source edits are unsupported.
+
 ### Compatibility cube cameras
 
 Use a compatibility `CubeCamera` to capture reflections at a point in a scene. The six cameras follow the parent transform and share the probe's layer mask. A single update renders a 3 by 2 atlas, restores the renderer's previous target, face and mip level, and updates the existing texture. Assign that texture to a scene background, scene environment or standard material environment map.

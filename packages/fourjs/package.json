@@ -270,6 +270,22 @@
       "types": "./dist/compat/addons/postprocessing/OutputPass.d.ts",
       "import": "./dist/compat/addons/postprocessing/OutputPass.js"
     },
+    "./compat/addons/postprocessing/BloomPass.js": {
+      "types": "./dist/compat/addons/postprocessing/BloomPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/BloomPass.js"
+    },
+    "./compat/addons/postprocessing/UnrealBloomPass.js": {
+      "types": "./dist/compat/addons/postprocessing/UnrealBloomPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/UnrealBloomPass.js"
+    },
+    "./compat/addons/postprocessing/DotScreenPass.js": {
+      "types": "./dist/compat/addons/postprocessing/DotScreenPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/DotScreenPass.js"
+    },
+    "./compat/addons/postprocessing/FilmPass.js": {
+      "types": "./dist/compat/addons/postprocessing/FilmPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/FilmPass.js"
+    },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"

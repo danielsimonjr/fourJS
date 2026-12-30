@@ -816,6 +816,23 @@ export async function inspectImages(
   };
 }
 
+import { BloomPass } from "three/addons/postprocessing/BloomPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { FilmPass } from "three/addons/postprocessing/FilmPass.js";
+import { DotScreenPass } from "three/addons/postprocessing/DotScreenPass.js";
+export function screenEffects(composer: EffectComposer) {
+  const bloom = new BloomPass(0.6, 13, 2);
+  const glow = new UnrealBloomPass(new Vector2(640, 360), 1.25, 0.35, 0.8);
+  glow.bloomTintColors[2].set(1, 0.9, 0.75);
+  bloom.combineUniforms.strength.value = 0.5;
+  const film = new FilmPass(0.1, true);
+  film.uniforms.time.value = 0;
+  const dots = new DotScreenPass(new Vector2(80, 40), 0.6, 0.7);
+  dots.uniforms.scale.value = 1;
+  for (const pass of [bloom, glow, film, dots]) composer.addPass(pass);
+  return { bloom, glow, film, dots };
+}
+
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
