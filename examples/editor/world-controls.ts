@@ -139,7 +139,18 @@ export function worldControls(session: Session): HTMLElement[] {
   if (s.environment === "equirectangular")
     fields.push(
       panoramaField("Light map", s.environmentImage, (environmentImage) =>
-        set({ environmentImage }),
+        set({
+          environmentImage,
+          environmentColorSpace: isHDR(environmentImage) ? "linear" : "srgb",
+        }),
+      ),
+      options(
+        "Light color space",
+        s.environmentColorSpace ??
+          (isHDR(s.environmentImage) ? "linear" : "srgb"),
+        ["srgb", "linear", "none"],
+        (environmentColorSpace) => set({ environmentColorSpace }),
+        (key) => ({ srgb: "sRGB", linear: "Linear sRGB", none: "None" })[key],
       ),
     );
   if (s.environment !== "none")

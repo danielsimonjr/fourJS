@@ -2,6 +2,18 @@
 
 Use **File → Save project** to keep an editable copy before exchanging a model. The editor writes version 2 of its `fourJS.scene-editor` JSON format. **Open project** accepts versions 1 and 2 and replaces the scene. Dropping a single fourJS project JSON does the same. Project files retain the object tree, editable shape parameters, local images, project settings, keyframes and [script source](SCRIPTING.md). Browser preferences and undo history stay on the device.
 
+## Open or merge Object JSON
+
+Choose **File → Open project** to replace the current project with a complete Three Object JSON document whose root is a Scene, or with a Three editor app JSON that contains one. Select the JSON and its local image files together. The editor validates all selected files before replacing the document. It reads supported objects, animations and the app camera, and ignores app scripts.
+
+Choose **File → Import model** or drop Object JSON to add objects without changing the current background, environment or fog. Use this path for a group, a mesh or a batch of models. Dropping a fourJS project still opens the saved project.
+
+**Export → Object (.json)** writes a Scene with a solid color, screen image or equirectangular background, separate or linked equirectangular lighting, and linear or exponential squared fog. Shared panoramas use one image. Three stores absolute rotations in radians. The editor shows degrees and treats a linked light rotation as an offset from the background.
+
+- Supply a flat image or an equirectangular panorama. Convert six-face cubes, X or Z rotations and screen UV transforms before opening. The editor supports Y rotation, intensities up to 10 and background blur from 0 to 1.
+- Local images use the model texture limits. HDR export embeds linear half-float pixels, up to 2,097,152 pixels in total. The editor converts imported half-float panoramas to Radiance HDR for project storage, so some precision is lost.
+- Studio, room, outdoor and solid-color light presets have no direct Object JSON equivalent. Keep a fourJS project to preserve these lighting choices and the complete editor settings.
+
 ## Import models and local resources
 
 Choose **File → Import model** or drop the files together onto the editor. The editor adds the imported objects in one undoable edit after validating the batch.
@@ -78,7 +90,7 @@ GLB and glTF can preserve up to four named morph targets per mesh, their rest we
 | PLY             | ASCII or little-endian binary world-space mesh data. Lines are excluded. Point draws switch output to a point cloud.                                                                                                                                                                                                                                                                                           |
 | STL             | ASCII or binary world-space triangles in the current pose. No color or texture data.                                                                                                                                                                                                                                                                                                                           |
 | USDZ            | Visible scene packaged with supported materials and the full timeline. USD import does not restore the editor timeline.                                                                                                                                                                                                                                                                                        |
-| Object JSON     | A Three object hierarchy with supported geometry, materials, texture data, skeletons and named animation clips. Use project JSON for full editor state.                                                                                                                                                                                                                                                        |
+| Object JSON     | A Three Scene with supported background, environment, fog, geometry, materials, texture data, skeletons and named animation clips. Use project JSON for full editor state.                                                                                                                                                                                                                                     |
 | PNG, JPEG, WebM | Export the viewport as PNG, or choose **Render** for a still or VP8 WebM with custom settings. Video requires an available browser encoder.                                                                                                                                                                                                                                                                    |
 | Website ZIP     | A player with scene data and local assets. **Include editor** adds the editing page. Extract the ZIP and serve the directory over HTTP.                                                                                                                                                                                                                                                                        |
 

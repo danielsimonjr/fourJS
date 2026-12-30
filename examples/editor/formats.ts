@@ -6,10 +6,13 @@ import {
   exportMeshSceneStl,
   exportMeshSceneUsdz,
 } from "fourJS";
+import { writeWorld } from "./model-world-write.js";
+import { load, maxBytes, type Project } from "./project.js";
+import type { Texture } from "fourJS/render";
 import { sceneJson } from "./model-json.js";
 import type { Group, Node } from "fourJS/scene";
 import { sceneAnimations } from "./model-animation.js";
-import type { ClipRange, Item } from "./types.js";
+import type { ClipRange, Item, ViewSettings } from "./types.js";
 
 /** Primary model files. Supply their local buffers, images and material libraries alongside them. */
 export const modelExtensions: string[] = [
@@ -56,6 +59,32 @@ export const exportExtensions: string[] = [
   "json",
 ];
 
+/** Replace a document only with a complete project or Object Scene and its local companions. */
+export async function openProject(files: File[]): Promise<Project> {
+  const json = files.filter((file) => /\.json$/i.test(file.name));
+  if (
+    json.length !== 1 ||
+    files.some(
+      (file) => !/\.(json|png|jpe?g|bmp|gif|tga|webp)$/i.test(file.name),
+    )
+  )
+    throw new Error("Select one scene or project JSON and its local images.");
+  if (
+    files.length > 256 ||
+    files.reduce((size, file) => size + file.size, 0) > maxBytes
+  )
+    throw new Error("Select up to 256 files totalling at most 64 MiB.");
+  const source = await json[0].text();
+  const data: unknown = JSON.parse(source);
+  if ((data as { format?: unknown } | null)?.format === "fourJS.scene-editor") {
+    if (files.length !== 1)
+      throw new Error("Select only the fourJS project JSON.");
+    return load(source);
+  }
+  const { readObjectProject } = await import("./model-readers.js");
+  return readObjectProject(files, json[0], data);
+}
+
 /** Load all selected models as editable snapshots with no remote resource access. */
 export async function importModels(
   files: File[],
@@ -72,6 +101,8 @@ export function exportModel(
   items: readonly Item[] = [],
   selectedId?: string,
   clips?: readonly ClipRange[],
+  settings?: ViewSettings & { sceneName?: string },
+  worldTexture?: (uri: string) => Texture | null,
 ): Blob {
   const format = extension.toLowerCase().replace(/^\./, "");
   const options = {
@@ -131,23 +162,26 @@ export function exportModel(
           type: "model/vnd.usdz+zip",
         },
       );
-    case "json":
-      return new Blob(
+    case "json": {
+      const doc = sceneJson(
+        scene,
+        sceneAnimations(scene, items, clips, true).map(({ clip }) => clip),
+        items,
+      );
+      const blob = new Blob(
         [
           JSON.stringify(
-            sceneJson(
-              scene,
-              sceneAnimations(scene, items, clips, true).map(
-                ({ clip }) => clip,
-              ),
-              items,
-            ),
+            settings ? writeWorld(doc, settings, worldTexture) : doc,
           ),
         ],
-        {
-          type: "application/json",
-        },
+        { type: "application/json" },
       );
+      if (blob.size > maxBytes)
+        throw new Error(
+          "Object JSON exceeds 64 MiB. Reduce image or mesh sizes.",
+        );
+      return blob;
+    }
     default:
       throw new Error("Unsupported model export format.");
   }

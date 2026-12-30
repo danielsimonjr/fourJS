@@ -211,6 +211,7 @@ export async function createViewport(
     getScene: () => current.getScene(),
     activeCamera: () => current.activeCamera(),
     tracingMaps: () => current.tracingMaps(),
+    worldTexture: (source: string) => current.worldTexture(source),
     glb: () => current.glb(),
     withScene: <T>(fn: (group: Group) => T, restoreBindWeights = false) =>
       current.withScene(fn, restoreBindWeights),
@@ -500,9 +501,8 @@ async function startViewport(
     const space =
       settings.environment === "background"
         ? settings.backgroundColorSpace
-        : isHDR(settings.environmentImage)
-          ? "linear"
-          : "srgb";
+        : (settings.environmentColorSpace ??
+          (isHDR(settings.environmentImage) ? "linear" : "srgb"));
     const environment = panorama("light", source, space, true);
     const backdrop = panorama(
       "background",
@@ -862,6 +862,7 @@ async function startViewport(
     getScene: () => content,
     activeCamera: () => viewport.camera,
     tracingMaps: () => tracingMaps,
+    worldTexture: textures.get,
     object,
     geometryInfo,
     xrSupported,

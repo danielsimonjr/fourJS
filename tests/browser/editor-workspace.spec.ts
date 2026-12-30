@@ -456,3 +456,139 @@ test("the traced still uses the decoded scene background and distance fog", asyn
     [0, 255, 0, 255],
   ]);
 });
+
+test("opens Object JSON world settings only on explicit replacement and keeps them through asset drops", async ({
+  page,
+}) => {
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4;
+    canvas.height = 2;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#45c696";
+    ctx.fillRect(0, 0, 4, 2);
+    return canvas.toDataURL("image/png");
+  });
+  const scene = {
+    metadata: { type: "Object", version: 4.7 },
+    object: {
+      type: "Scene",
+      uuid: "source",
+      name: "Lagoon",
+      background: "sky",
+      environment: "light",
+      backgroundRotation: [0, Math.PI / 6, 0, "XYZ"],
+      environmentRotation: [0, -Math.PI / 2, 0, "XYZ"],
+      backgroundBlurriness: 0.25,
+      environmentIntensity: 1.5,
+      fog: { type: "FogExp2", density: 0.04, color: 0x445566 },
+      children: [
+        {
+          type: "PerspectiveCamera",
+          uuid: "eye",
+          name: "Lookout",
+          near: 0.1,
+          far: 100,
+          aspect: 1,
+          fov: 50,
+        },
+      ],
+    },
+    textures: [
+      { uuid: "sky", image: "day", mapping: 303, colorSpace: "srgb" },
+      {
+        uuid: "light",
+        image: "night",
+        mapping: 303,
+        colorSpace: "srgb-linear",
+      },
+    ],
+    images: [
+      { uuid: "day", url: "images/day.png" },
+      { uuid: "night", url: image },
+    ],
+  };
+  const json = (data: unknown) => ({
+    name: "source.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await page.locator("#file").setInputFiles([
+    json({
+      scene,
+      scripts: { eye: [{ source: "throw Error('not allowed')" }] },
+    }),
+    {
+      name: "day.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(image.split(",")[1], "base64"),
+    },
+  ]);
+  await expect(button(page, "Lookout")).toBeVisible();
+  const save = async () =>
+    JSON.parse((await download(page, "Project (.json)")).toString());
+  const original = await save();
+  expect(original.name).toBe("Lagoon");
+  expect(original.items).toHaveLength(1);
+  expect(original.items[0]).not.toHaveProperty("scripts");
+  expect(original.settings).toMatchObject({
+    backgroundMode: "equirectangular",
+    backgroundImage: image,
+    backgroundColorSpace: "srgb",
+    backgroundBlur: 0.25,
+    environment: "equirectangular",
+    environmentImage: image,
+    environmentColorSpace: "linear",
+    environmentIntensity: 1.5,
+    environmentRotation: -90,
+    fog: "exp2",
+    fogColor: "#445566",
+    fogDensity: 0.04,
+  });
+  expect(original.settings.backgroundRotation).toBeCloseTo(30);
+  const exported = JSON.parse(
+    (await download(page, "Object (.json)")).toString(),
+  );
+  expect(exported.object.type).toBe("Scene");
+  expect(exported.object.name).toBe(original.name);
+  expect(exported.object.background).not.toBe(exported.object.environment);
+  expect(exported.object.fog).toMatchObject(scene.object.fog);
+  await menu(page, "File", "New scene");
+  await page.locator("#file").setInputFiles(json(exported));
+  await expect(button(page, "Lookout")).toBeVisible();
+  expect((await save()).settings).toEqual(original.settings);
+  const asset = {
+    object: {
+      type: "Scene",
+      uuid: "drop",
+      name: "Other scene",
+      background: 0xff0000,
+      children: [
+        {
+          type: "PointLight",
+          uuid: "torch",
+          name: "Torch",
+          intensity: 1,
+          color: 0xff0000,
+        },
+      ],
+    },
+  };
+  await page.evaluate((data) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File([JSON.stringify(data)], "extra.json", {
+        type: "application/json",
+      }),
+    );
+    window.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
+  }, asset);
+  await expect(button(page, "Torch")).toBeVisible();
+  const merged = await save();
+  expect(merged.settings).toEqual(original.settings);
+  await page
+    .locator("#file")
+    .setInputFiles(json({ object: asset.object.children[0] }));
+  await expect(page.locator("#toast")).toContainText("Import model");
+  expect(await save()).toEqual(merged);
+});

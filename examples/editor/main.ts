@@ -47,6 +47,7 @@ import {
   exportExtensions,
   exportModel,
   importModels,
+  openProject,
   modelExtensions,
 } from "./formats.ts";
 import { renderDialog } from "./render-dialog.ts";
@@ -156,7 +157,11 @@ function saveFile() {
 async function exportScene(format: string) {
   if (!viewport) return notify("The 3D viewport is unavailable.");
   try {
-    if (format !== "png" && !session.items.some((item) => item.visible))
+    if (
+      format !== "png" &&
+      format !== "json" &&
+      !session.items.some((item) => item.visible)
+    )
       throw Error("Show an object before exporting a model.");
     if (format === "drc") {
       const item = session.selected;
@@ -177,6 +182,8 @@ async function exportScene(format: string) {
                 session.items,
                 format === "obj" ? session.selected?.id : undefined,
                 settings().clips,
+                { ...settings(), sceneName: session.name },
+                viewport?.worldTexture,
               ),
             ["gltf", "glb", "usdz", "json"].includes(format),
           );
@@ -208,11 +215,9 @@ function replace(project: Project) {
   setTool("select");
   viewport?.view("Perspective");
 }
-async function openFile(file: File) {
-  if (file.size > maxBytes)
-    throw Error("Project files must be 64 MiB or smaller.");
+async function openFile(files: File[]) {
   try {
-    replace(load(await file.text()));
+    replace(await openProject(files));
   } catch (e) {
     if (e instanceof SyntaxError)
       throw Error("Choose a valid fourJS editor JSON file.");
@@ -221,9 +226,9 @@ async function openFile(file: File) {
 }
 const picker = byId<HTMLInputElement>("file");
 picker.onchange = () => {
-  const file = picker.files?.[0];
+  const files = Array.from(picker.files ?? []);
   picker.value = "";
-  if (file) void openFile(file).catch(fail);
+  if (files.length) void openFile(files).catch(fail);
 };
 const models = ui("input");
 models.type = "file";

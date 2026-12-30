@@ -121,6 +121,10 @@ export class ModelFiles {
     }
   };
 
+  /** Find the validated encoded image for a previously decoded host bitmap. */
+  readonly original = (image: DecodedTexels) =>
+    this.#snapshot.textures.get(image.data);
+
   /** Decode embedded image data or a reference to an accompanying local image. */
   async image(reference: string) {
     if (!reference.startsWith("data:"))

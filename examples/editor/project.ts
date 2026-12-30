@@ -160,6 +160,7 @@ const settingsRules = {
     "equirectangular",
   ],
   environmentImage: "panorama",
+  environmentColorSpace: ["none", "linear", "srgb"],
   environmentIntensity: [0, 10],
   environmentRotation: [-180, 180],
   shading: ["solid", "normals", "wireframe", "material", "realistic"],

@@ -71,6 +71,7 @@ export interface ViewSettings {
   environment:
     "studio" | "none" | "room" | "outdoor" | "background" | "equirectangular";
   environmentImage?: string;
+  environmentColorSpace?: "none" | "linear" | "srgb";
   environmentIntensity: number;
   environmentRotation: number;
   fog: "none" | "linear" | "exp2";

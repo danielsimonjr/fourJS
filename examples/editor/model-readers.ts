@@ -53,10 +53,17 @@ import { parseColor, srgbToLinearRGBA } from "fourJS/math";
 import { Mesh, Texture } from "fourJS/render";
 import { Group, type Node } from "fourJS/scene";
 import { probeMaterialImage } from "./model-images.js";
+import { readWorld } from "./model-world.js";
 import { ModelFiles } from "./model-files.js";
 import { importedAnimation, threeAnimation } from "./model-animation.js";
 import { ModelSnapshot } from "./model-snapshot.js";
-import { checkCapacity, readItem } from "./project.js";
+import {
+  checkCapacity,
+  readItem,
+  load,
+  save,
+  type Project,
+} from "./project.js";
 import type { ClipRange, Item, Keyframe } from "./types.js";
 
 const limits = {
@@ -167,24 +174,45 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-async function threeJson(file: File, local: ModelFiles, ranges: ClipRange[]) {
+interface Opening {
+  data: unknown;
+  project: Project;
+}
+async function threeJson(
+  file: File,
+  local: ModelFiles,
+  ranges: ClipRange[],
+  opening?: Opening,
+) {
   let data: unknown;
   try {
-    data = JSON.parse(await file.text());
+    data = opening ? opening.data : JSON.parse(await file.text());
   } catch {
     throw new Error("Choose a JSON model. JavaScript code is never run.");
   }
   const doc = record(data) && record(data.scene) ? data.scene : data;
   if (!record(doc)) throw new Error("Expected Three object or geometry JSON.");
-  if (record(doc.data) && doc.data.attributes) {
+  if (opening && (!record(doc.object) || doc.object.type !== "Scene"))
+    throw new Error(
+      "Open a fourJS project or a complete Object Scene. Use Import model to add an asset.",
+    );
+  if (!opening && record(doc.data) && doc.data.attributes) {
     return surface(parseThreeBufferGeometry(doc, limits).geometry);
   }
   // Only accept serialized scene data. Editor scripts are never interpreted.
   const images = new Map<string, DecodedTexels>();
   if (Array.isArray(doc.images)) {
     for (const image of doc.images) {
-      if (record(image) && typeof image.url === "string")
+      if (!record(image)) continue;
+      if (typeof image.url === "string")
         images.set(image.url, await local.image(image.url));
+      if (
+        opening &&
+        record(image.url) &&
+        typeof image.url.width === "number" &&
+        typeof image.url.height === "number"
+      )
+        local.reservePixels(image.url.width, image.url.height);
     }
   }
   // The native reader otherwise subdivides LineDashedMaterial into fixed
@@ -206,6 +234,16 @@ async function threeJson(file: File, local: ModelFiles, ranges: ClipRange[]) {
     asset.dispose();
   }
   try {
+    if (opening && record(doc.object)) {
+      opening.project.settings = readWorld(
+        asset,
+        doc.object,
+        images,
+        local.original,
+      );
+      opening.project.name =
+        asset.root.name.trim().slice(0, 64) || opening.project.name;
+    }
     if (
       record(data) &&
       doc !== data &&
@@ -445,6 +483,7 @@ export async function readModels(
   files: File[],
   extensions: string[],
   ranges?: ClipRange[],
+  opening?: Opening,
 ): Promise<Item[]> {
   const snapshot = new ModelSnapshot();
   const pending = ranges?.slice() ?? [];
@@ -482,7 +521,9 @@ export async function readModels(
   if (!models.length)
     throw new Error("Select a supported model file and its local companions.");
   for (const file of models) {
-    const model = await readModel(file, files, local, pending);
+    const model: Awaited<ReturnType<typeof readModel>> = opening
+      ? await threeJson(file, local, pending, opening)
+      : await readModel(file, files, local, pending);
     const start = snapshot.items.length;
     try {
       if (model.lineMaterials)
@@ -494,7 +535,10 @@ export async function readModels(
         model.frames,
         ["glb", "gltf", "json", "js"].includes(extension(file)),
       );
-      if (!snapshot.items.slice(start).some((item) => item.kind !== "Group"))
+      if (
+        !opening &&
+        !snapshot.items.slice(start).some((item) => item.kind !== "Group")
+      )
         throw new Error(
           "The model has no editable geometry, cameras or lights.",
         );
@@ -506,4 +550,49 @@ export async function readModels(
   const items = snapshot.items.map(readItem);
   if (ranges) ranges.push(...pending.slice(ranges.length));
   return items;
+}
+
+/** Open a complete Object Scene or editor app as a standalone, validated project. */
+export async function readObjectProject(
+  files: File[],
+  file: File,
+  data: unknown,
+): Promise<Project> {
+  const project: Project = {
+    name:
+      file.name
+        .replace(/\.json$/i, "")
+        .trim()
+        .slice(0, 64) || "Untitled",
+    items: [],
+  };
+  const clips: ClipRange[] = [];
+  const items = await readModels(files, ["json"], clips, { data, project });
+  const world = project.settings;
+  if (!world) throw new Error("Expected a complete Object Scene.");
+  const root = items[0];
+  // The editor supplies its own scene root. Keep non-trivial roots as
+  // groups, while avoiding one extra wrapper per save/open cycle.
+  if (
+    root?.kind === "Group" &&
+    !root.keyframes?.length &&
+    root.visible &&
+    root.position.every((n) => n === 0) &&
+    root.rotation.every((n) => n === 0) &&
+    root.scale.every((n) => n === 1)
+  ) {
+    items.shift();
+    for (const child of items)
+      if (child.parentId === root.id) delete child.parentId;
+  }
+  project.items = items;
+  world.duration = Math.max(
+    world.duration,
+    ...items.map((i) => i.keyframes?.at(-1)?.time ?? 0),
+    ...clips.map((c) => c.end),
+  );
+  if (clips.length) world.clips = clips;
+  // Reuse every project bound (including fog, active assets and aggregate size)
+  // before allowing the UI to replace the document.
+  return load(save(project));
 }
