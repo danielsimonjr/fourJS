@@ -157,6 +157,7 @@ function blend(base: Item, next: Item, weight: number) {
 function addMotion(
   base: Item,
   reference: Item,
+  sourceStart: number,
   next: Item,
   weight: number,
 ): Item {
@@ -183,6 +184,8 @@ function addMotion(
       reference.rotation,
       next.rotation,
       weight,
+      reference.keyframes,
+      sourceStart,
     ),
     scale: vector(base.scale, reference.scale, next.scale, 0.001, 1000),
   };
@@ -201,7 +204,7 @@ function addMotion(
 }
 
 /** Compile the active layer list once per settings change. Sample raw ranges
- * directly so reciprocal references cannot recurse and scripts see one final pose.
+ * directly so reciprocal references cannot recurse and playback uses one final pose.
  */
 export function clipSampler(settings: EditorSettings) {
   const clips = settings.clips ?? [];
@@ -226,7 +229,13 @@ export function clipSampler(settings: EditorSettings) {
       const sourceTime = mix(source.start, source.end, progress);
       const next = pose(item, sourceTime);
       result = layer.additive
-        ? addMotion(result, pose(item, source.start), next, weight)
+        ? addMotion(
+            result,
+            pose(item, source.start),
+            source.start,
+            next,
+            weight,
+          )
         : blend(result, next, weight);
     }
     return result;

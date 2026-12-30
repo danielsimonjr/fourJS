@@ -665,6 +665,7 @@ export function load(source: string): Project {
             typeof layer.source !== "string" ||
             Object.keys(layer).length !==
               5 + Number("targetId" in layer) + Number("additive" in layer) ||
+            ("targetId" in layer && layer.targetId !== name(layer.targetId)) ||
             ("additive" in layer && layer.additive !== true)
           )
             throw Error(invalid);

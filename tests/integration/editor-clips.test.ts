@@ -450,6 +450,35 @@ describe("ordered clip layers", () => {
     expect(result.opacity).toBe(1);
   });
 
+  it.each([360, -360, 720])(
+    "preserves signed Euler winding for a %i degree additive turn",
+    (turn) => {
+      const spin = {
+        ...item,
+        keyframes: [2, 5, 6, 10].map((time) => ({
+          time,
+          position: item.position,
+          rotation: [0, 0, time === 10 ? turn : 0] as [number, number, number],
+          scale: item.scale,
+        })),
+      };
+      const sample = clipSampler(project([{ ...layer, additive: true }]));
+      for (const phase of [0, 0.49999, 0.5, 0.50001, 1]) {
+        expect(sample(spin, 2 + 3 * phase).rotation[2]).toBeCloseTo(
+          (turn * phase) / 2,
+          6,
+        );
+      }
+      const reversed = clipSampler(
+        project([{ ...layer, additive: true, from: 1, to: 0 }]),
+      );
+      expect(reversed(spin, 2).rotation[2]).toBeCloseTo(turn / 2, 6);
+      expect(reversed(spin, 5).rotation[2]).toBe(0);
+      expect(
+        Math.abs(addLocalRotation([36000, 0, 0], [0, 0, 0], [180, 0, 0], 1)[0]),
+      ).toBeLessThanOrEqual(36000);
+    },
+  );
   it("composes a local rotation after the base and uses the short arc across 180 degrees", () => {
     const angles = addLocalRotation([90, 0, 0], [0, 170, 0], [0, -170, 0], 0.5);
     const expected = rotationQuaternion([90, 0, 0]).multiply(
@@ -521,6 +550,7 @@ describe("ordered clip layers", () => {
         { startWeight: null },
         { to: undefined },
         { targetId: " " },
+        { targetId: " box " },
         { targetId: "x".repeat(65) },
         { targetId: false },
         { additive: 1 },
