@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 135 files
+- **packages/fourjs/compat**: 149 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10568,6 +10568,50 @@ The codebase is organized into the following modules:
 
 ## Packages/fourjs/compat Dependencies
 
+### `packages/fourjs/src/compat/addons/controls/ArcballControls.ts` - ArcballControls module
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                     | Type               |
+| ------------------------------ | ----------------------------------------------------------- | ------------------ |
+| `../../../arcball-controls.js` | `ArcballControls, ArcballClipboard, ArcballClock`           | Import             |
+| `../../../arcball-gizmo.js`    | `ArcballGizmo`                                              | Import             |
+| `../../../map-controls.js`     | `MapControlSurface`                                         | Import (type-only) |
+| `../../cameras.js`             | `PerspectiveCamera`                                         | Import             |
+| `../../helpers.js`             | `GridHelper`                                                | Import             |
+| `../../math.js`                | `MathUtils, Quaternion, Vector2, Vector3`                   | Import             |
+| `../../object3d.js`            | `Group, Scene, Object3D`                                    | Import             |
+| `../../raycaster.js`           | `Raycaster`                                                 | Import             |
+| `./gestures.js`                | `BallControls, cursor, GestureElement, Lens, ModifiedEvent` | Import             |
+| `./navigation.js`              | `forward`                                                   | Import             |
+
+**Exports:**
+
+- Classes: `ArcballControls`
+
+---
+
+### `packages/fourjs/src/compat/addons/controls/DragControls.ts` - DragControls module
+
+**Internal Dependencies:**
+
+| File                 | Imports                               | Type               |
+| -------------------- | ------------------------------------- | ------------------ |
+| `../../events.js`    | `Event`                               | Import (type-only) |
+| `../../controls.js`  | `Controls`                            | Import             |
+| `../../cameras.js`   | `Camera`                              | Import (type-only) |
+| `../../constants.js` | `MOUSE, TOUCH`                        | Import             |
+| `../../math.js`      | `Plane, Quaternion, Vector2, Vector3` | Import             |
+| `../../object3d.js`  | `Object3D`                            | Import (type-only) |
+| `../../raycaster.js` | `Raycaster`                           | Import             |
+| `./gestures.js`      | `GestureElement, cursor`              | Import             |
+
+**Exports:**
+
+- Classes: `DragControls`
+
+---
+
 ### `packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts` - FirstPersonControls module
 
 **Workspace Dependencies:**
@@ -10667,6 +10711,24 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/controls/TrackballControls.ts` - TrackballControls module
+
+**Internal Dependencies:**
+
+| File                             | Imports                              | Type               |
+| -------------------------------- | ------------------------------------ | ------------------ |
+| `../../../trackball-controls.js` | `TrackballControls`                  | Import             |
+| `../../../map-controls.js`       | `MapControlSurface`                  | Import (type-only) |
+| `../../constants.js`             | `MOUSE`                              | Import             |
+| `./gestures.js`                  | `BallControls, GestureElement, Lens` | Import             |
+| `./navigation.js`                | `forward`                            | Import             |
+
+**Exports:**
+
+- Classes: `TrackballControls`
+
+---
+
 ### `packages/fourjs/src/compat/addons/controls/TransformControls.ts` - Keep the native input and its handle bindings alive when the host canvas changes.
 
 **Workspace Dependencies:**
@@ -10693,6 +10755,25 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `TransformControlsGizmo`, `TransformControlsPlane`, `TransformControls`
+
+---
+
+### `packages/fourjs/src/compat/addons/controls/gestures.ts` - gestures module
+
+**Internal Dependencies:**
+
+| File                       | Imports                                 | Type               |
+| -------------------------- | --------------------------------------- | ------------------ |
+| `../../../map-controls.js` | `MapControlSurface`                     | Import (type-only) |
+| `../../cameras.js`         | `PerspectiveCamera, OrthographicCamera` | Import (type-only) |
+| `../../controls.js`        | `Controls`                              | Import             |
+| `../../math.js`            | `Quaternion, Vector3, Vector2`          | Import             |
+
+**Exports:**
+
+- Interfaces: `GestureElement`
+- Types: `ModifiedEvent`, `Lens`
+- Functions: `cursor`
 
 ---
 
@@ -11268,6 +11349,83 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/math/Capsule.ts` - Capsule module
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Capsule` |
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector3` | Import |
+
+**Exports:**
+
+- Classes: `Capsule`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/ColorConverter.ts` - ColorConverter module
+
+**Workspace Dependencies:**
+
+| Package        | Import               |
+| -------------- | -------------------- |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV` |
+
+**Internal Dependencies:**
+
+| File             | Imports | Type               |
+| ---------------- | ------- | ------------------ |
+| `../../basic.js` | `Color` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ColorConverter`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/ColorSpaces.ts` - Retain independent matrices. Calling define() with these descriptors is optional.
+
+**Internal Dependencies:**
+
+| File                        | Imports           | Type   |
+| --------------------------- | ----------------- | ------ |
+| `../../color-management.js` | `ColorManagement` | Import |
+
+**Exports:**
+
+- Constants: `DisplayP3ColorSpace`, `LinearDisplayP3ColorSpace`, `ExtendedSRGBColorSpace`, `LinearRec2020ColorSpace`, `DisplayP3ColorSpaceImpl`, `LinearDisplayP3ColorSpaceImpl`, `ExtendedSRGBColorSpaceImpl`, `LinearRec2020ColorSpaceImpl`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/ConvexHull.ts` - ConvexHull module
+
+**Workspace Dependencies:**
+
+| Package            | Import                   |
+| ------------------ | ------------------------ |
+| `@fourjs/geometry` | `ConvexHull, Point3D`    |
+| `@fourjs/math`     | `Triangle, Ray, Vector3` |
+
+**Internal Dependencies:**
+
+| File                    | Imports       | Type               |
+| ----------------------- | ------------- | ------------------ |
+| `../../math.js`         | `Vector3`     | Import             |
+| `../../object3d.js`     | `Object3D`    | Import (type-only) |
+| `./spatial-geometry.js` | `worldPoints` | Import             |
+
+**Exports:**
+
+- Classes: `VertexNode`, `VertexList`, `HalfEdge`, `Face`, `ConvexHull`
+
+---
+
 ### `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts` - ImprovedNoise module
 
 **Workspace Dependencies:**
@@ -11282,6 +11440,89 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/math/Lut.ts` - Lut module
+
+**Workspace Dependencies:**
+
+| Package        | Import                            |
+| -------------- | --------------------------------- |
+| `@fourjs/math` | `ScalarColorMap, ScalarColorStop` |
+
+**Internal Dependencies:**
+
+| File                         | Imports               | Type   |
+| ---------------------------- | --------------------- | ------ |
+| `../../basic.js`             | `Color`               | Import |
+| `../../../canvas-element.js` | `createCanvasElement` | Import |
+
+**Exports:**
+
+- Classes: `Lut`
+- Constants: `ColorMapKeywords`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts` - MeshSurfaceSampler module
+
+**Workspace Dependencies:**
+
+| Package            | Import               |
+| ------------------ | -------------------- |
+| `@fourjs/geometry` | `MeshSurfaceSampler` |
+| `@fourjs/math`     | `ColorRGBA`          |
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type               |
+| ------------------------------ | ----------------------------- | ------------------ |
+| `../../math.js`                | `MathUtils, Vector3, Vector2` | Import             |
+| `../../basic.js`               | `Color`                       | Import (type-only) |
+| `../../geometry.js`            | `BufferGeometry`              | Import (type-only) |
+| `../../gl-buffer-attribute.js` | `GLBufferAttribute`           | Import             |
+
+**Exports:**
+
+- Classes: `MeshSurfaceSampler`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/OBB.ts` - Native boxes already implement the complete oriented-box API, including the SAT tests.
+
+**Workspace Dependencies:**
+
+| Package        | Import |
+| -------------- | ------ |
+| `@fourjs/math` | `OBB`  |
+
+**Exports:**
+
+- Re-exports: `OBB`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/Octree.ts` - Static triangle octree. Nodes that would exhaust the shared subdivision budget
+
+**Workspace Dependencies:**
+
+| Package        | Import                                                                 |
+| -------------- | ---------------------------------------------------------------------- |
+| `@fourjs/math` | `CapsuleTriangleContact, capsuleTriangleContact, Capsule, Ray, Sphere` |
+
+**Internal Dependencies:**
+
+| File                    | Imports                   | Type               |
+| ----------------------- | ------------------------- | ------------------ |
+| `../../events.js`       | `Layers`                  | Import             |
+| `../../math.js`         | `Box3, Triangle, Vector3` | Import             |
+| `../../object3d.js`     | `Object3D`                | Import (type-only) |
+| `./spatial-geometry.js` | `worldPoints`             | Import             |
+
+**Exports:**
+
+- Classes: `Octree`
+
+---
+
 ### `packages/fourjs/src/compat/addons/math/SimplexNoise.ts` - SimplexNoise module
 
 **Workspace Dependencies:**
@@ -11293,6 +11534,25 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/math/spatial-geometry.ts` - spatial-geometry module
+
+**Internal Dependencies:**
+
+| File                      | Imports            | Type               |
+| ------------------------- | ------------------ | ------------------ |
+| `../../events.js`         | `Layers`           | Import (type-only) |
+| `../../geometry.js`       | `BufferGeometry`   | Import             |
+| `../../instanced-mesh.js` | `InstancedMesh`    | Import             |
+| `../../math.js`           | `Matrix4, Vector3` | Import             |
+| `../../mesh.js`           | `Mesh`             | Import             |
+| `../../object3d.js`       | `Object3D`         | Import (type-only) |
+
+**Exports:**
+
+- Functions: `worldPoints`
 
 ---
 
@@ -12706,10 +12966,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `@fourjs/materials` | `createMatcapMaterial, createNormalMaterial, NodeMaterialBuilder, NodeMaterial, ShaderExpression` |
-| `@fourjs/render`    | `Texture, GGX_DFG_LUT_SIZE, ggxDfgLutBytes`                                                       |
+| Package             | Import                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `createMatcapMaterial, createNormalMaterial, NodeMaterialBuilder, NodeMaterial, NodeMaterialOptions, ShaderExpression` |
+| `@fourjs/render`    | `Texture, GGX_DFG_LUT_SIZE, ggxDfgLutBytes`                                                                            |
 
 **Internal Dependencies:**
 
@@ -12730,6 +12990,34 @@ The codebase is organized into the following modules:
 - Classes: `NodeMaterial`, `MeshBasicNodeMaterial`, `MeshNormalNodeMaterial`, `MeshMatcapNodeMaterial`
 - Interfaces: `NodeMaterialParameters`, `MeshNormalNodeMaterialParameters`, `MeshMatcapNodeMaterialParameters`
 - Types: `MeshBasicNodeMaterialParameters`
+
+---
+
+### `packages/fourjs/src/compat/node-primitives.ts` - node-primitives module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/materials` | `NodeMaterialBuilder, NodeMaterialOptions, SHADER_LIGHT_SLOTS, ShaderPointMaterial, shaderLineDashMask, shaderPointSpriteNodeClipPosition, shaderSpriteNodeClipPosition` |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                  | Type   |
+| ------------------------ | ---------------------------------------- | ------ |
+| `./material.js`          | `DoubleSide`                             | Import |
+| `./node-material.js`     | `NodeMaterial, NodeMaterialParameters`   | Import |
+| `./surface-materials.js` | `flag, surfaceScalar`                    | Import |
+| `./tsl-attributes.js`    | `cameraProjectionMatrix, cameraViewport` | Import |
+| `./tsl-core.js`          | `snapshot, TslNode`                      | Import |
+| `./tsl-uniforms.js`      | `materialValue`                          | Import |
+| `./tsl-uv.js`            | `normalWorldGeometry`                    | Import |
+
+**Exports:**
+
+- Classes: `LineBasicNodeMaterial`, `LineDashedNodeMaterial`, `SpriteNodeMaterial`, `PointsNodeMaterial`, `ShadowNodeMaterial`
+- Interfaces: `LineDashedNodeMaterialParameters`, `SpriteNodeMaterialParameters`, `PointsNodeMaterialParameters`
+- Types: `LineBasicNodeMaterialParameters`, `ShadowNodeMaterialParameters`
 
 ---
 
@@ -12810,18 +13098,19 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                              |
-| ------------------- | --------------------------------------------------- |
-| `@fourjs/geometry`  | `BufferGeometry, expandDrawIndices`                 |
-| `@fourjs/input`     | `PrimitivePickGeometry, PickHit, PickPrimitiveKind` |
-| `@fourjs/materials` | `UnlitMaterial`                                     |
-| `@fourjs/render`    | `Mesh, PointCloud`                                  |
-| `@fourjs/scene`     | `resolveWorldTransform`                             |
+| Package             | Import                                                            |
+| ------------------- | ----------------------------------------------------------------- |
+| `@fourjs/geometry`  | `BufferGeometry, expandDrawIndices`                               |
+| `@fourjs/input`     | `PrimitivePickGeometry, PickHit, PickPrimitiveKind`               |
+| `@fourjs/materials` | `UnlitMaterial, NodeMaterial, PointMaterial, ShaderPointMaterial` |
+| `@fourjs/render`    | `Mesh, PointCloud`                                                |
+| `@fourjs/scene`     | `resolveWorldTransform`                                           |
 
 **Internal Dependencies:**
 
 | File                           | Imports                                                 | Type               |
 | ------------------------------ | ------------------------------------------------------- | ------------------ |
+| `./node-primitives.js`         | `LineBasicNodeMaterial, PointsNodeMaterial`             | Import (type-only) |
 | `../three-line-dashes.js`      | `threeLineDashes`                                       | Import             |
 | `../three-instance-sources.js` | `threePrimitiveSources`                                 | Import             |
 | `./geometry.js`                | `BufferAttribute, BufferGeometry`                       | Import             |
@@ -13153,14 +13442,15 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                  | Imports                                         | Type               |
-| --------------------- | ----------------------------------------------- | ------------------ |
-| `./basic.js`          | `MeshMaterialView, MeshBasicMaterialParameters` | Import             |
-| `./geometry.js`       | `BufferGeometry`                                | Import             |
-| `./json-resources.js` | `reference, ResourceTables`                     | Import             |
-| `./math.js`           | `Vector2, Vector3, Frustum`                     | Import             |
-| `./object3d.js`       | `Object3D`                                      | Import             |
-| `./raycaster.js`      | `Intersection, Raycaster`                       | Import (type-only) |
+| File                   | Imports                                         | Type               |
+| ---------------------- | ----------------------------------------------- | ------------------ |
+| `./node-primitives.js` | `SpriteNodeMaterial`                            | Import (type-only) |
+| `./basic.js`           | `MeshMaterialView, MeshBasicMaterialParameters` | Import             |
+| `./geometry.js`        | `BufferGeometry`                                | Import             |
+| `./json-resources.js`  | `reference, ResourceTables`                     | Import             |
+| `./math.js`            | `Vector2, Vector3, Frustum`                     | Import             |
+| `./object3d.js`        | `Object3D`                                      | Import             |
+| `./raycaster.js`       | `Intersection, Raycaster`                       | Import (type-only) |
 
 **Exports:**
 
@@ -13970,6 +14260,7 @@ The codebase is organized into the following modules:
 | `./webgpu-lights.js`     | `IESSpotLight, ProjectorLight`                                                                                                                                                                                     | Re-export |
 | `./node-material.js`     | `NodeMaterial, MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters, MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters` | Re-export |
 | `./node-lighting.js`     | `*`                                                                                                                                                                                                                | Re-export |
+| `./node-primitives.js`   | `*`                                                                                                                                                                                                                | Re-export |
 
 **Exports:**
 
@@ -13980,7 +14271,7 @@ The codebase is organized into the following modules:
   * from ./three.js, CubeRenderTarget, PMREMGenerator, IESSpotLight, ProjectorLight, NodeMaterial,
   MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters,
   MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters,
-  * from ./node-lighting.js
+  * from ./node-lighting.js, * from ./node-primitives.js
   ```
 
 ---
@@ -22513,7 +22804,7 @@ The codebase is organized into the following modules:
 
 | Package             | Import                                          |
 | ------------------- | ----------------------------------------------- |
-| `@fourjs/materials` | `SpriteMaterial`                                |
+| `@fourjs/materials` | `SpriteMaterial, NodeMaterial`                  |
 | `@fourjs/math`      | `Matrix4, Vector3`                              |
 | `@fourjs/scene`     | `resolveWorldTransform, Camera, Node, Viewport` |
 
@@ -26146,12 +26437,12 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import             |
-| ------------------- | ------------------ |
-| `@fourjs/core`      | `Disposable`       |
-| `@fourjs/geometry`  | `BufferGeometry`   |
-| `@fourjs/math`      | `Vector2, Matrix3` |
-| `@fourjs/materials` | `SpriteMaterial`   |
+| Package             | Import                         |
+| ------------------- | ------------------------------ |
+| `@fourjs/core`      | `Disposable`                   |
+| `@fourjs/geometry`  | `BufferGeometry`               |
+| `@fourjs/math`      | `Vector2, Matrix3`             |
+| `@fourjs/materials` | `SpriteMaterial, NodeMaterial` |
 
 **Internal Dependencies:**
 
@@ -35019,6 +35310,7 @@ The codebase is organized into the following modules:
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
 | `packages/fourjs/src/compat/three`              | 56 files     | 1 file     |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
+| `packages/fourjs/src/compat/math`               | 2 files      | 51 files   |
 | `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
@@ -35026,19 +35318,18 @@ The codebase is organized into the following modules:
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/fourjs/src/compat/math`               | 2 files      | 43 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
+| `packages/fourjs/src/compat/object3d`           | 6 files      | 36 files   |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
+| `packages/fourjs/src/compat/basic`              | 4 files      | 35 files   |
+| `packages/fourjs/src/compat/geometry`           | 9 files      | 30 files   |
 | `packages/fourjs/src/compat/texture`            | 6 files      | 32 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
-| `packages/fourjs/src/compat/geometry`           | 9 files      | 28 files   |
-| `packages/fourjs/src/compat/object3d`           | 6 files      | 31 files   |
-| `packages/fourjs/src/compat/basic`              | 4 files      | 32 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
 | `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
@@ -35165,17 +35456,17 @@ graph TD
     end
 
     subgraph Packages/fourjs/compat
-        N55[FirstPersonControls]
-        N56[FlyControls]
-        N57[MapControls]
-        N58[OrbitControls]
-        N59[PointerLockControls]
-        N60[TransformControls]
-        N61[navigation]
-        N62[NURBSCurve]
-        N63[NURBSSurface]
-        N64[NURBSUtils]
-        N65[...125 more]
+        N55[ArcballControls]
+        N56[DragControls]
+        N57[FirstPersonControls]
+        N58[FlyControls]
+        N59[MapControls]
+        N60[OrbitControls]
+        N61[PointerLockControls]
+        N62[TrackballControls]
+        N63[TransformControls]
+        N64[gestures]
+        N65[...139 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -35527,12 +35818,12 @@ graph TD
     N38 --> N36
     N41 --> N42
     N49 --> N48
-    N55 --> N61
-    N56 --> N61
-    N57 --> N58
-    N59 --> N61
+    N55 --> N48
+    N55 --> N49
+    N55 --> N64
+    N56 --> N64
+    N59 --> N60
     N62 --> N64
-    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -35586,17 +35877,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4598    |
+| Total Source Files          | 4624    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1184854 |
-| Total Exports               | 15413   |
-| Total Re-exports            | 5542    |
-| Total Classes               | 941     |
-| Total Interfaces            | 2026    |
-| Total Functions             | 3979    |
+| Total Lines of Code         | 1189010 |
+| Total Exports               | 15452   |
+| Total Re-exports            | 5544    |
+| Total Classes               | 959     |
+| Total Interfaces            | 2030    |
+| Total Functions             | 3982    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2284    |
+| Type-only Imports           | 2301    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 0       |

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4598
+  totalFiles: 4624
   totalModules: 6
-  totalExports: 15413
+  totalExports: 15452
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13296,6 +13296,44 @@ modules:
             - readByThree
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-gestures.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - liveGeometryCount
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - liveMaterialCount
+          typeOnly: false
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/aliases.ts
+          imports:
+            - threeAliases
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/TrackballControls.ts
+          imports:
+            - TrackballControls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/ArcballControls.ts
+          imports:
+            - ArcballControls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/DragControls.ts
+          imports:
+            - DragControls
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-gl-buffer.test.mjs:
       externalDependencies:
         - vitest
@@ -13521,6 +13559,36 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-hull-octree.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Capsule
+          typeOnly: false
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/ConvexHull.ts
+          imports:
+            - ConvexHull
+            - Face
+            - HalfEdge
+            - VertexNode
+            - VertexList
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/Octree.ts
+          imports:
+            - Octree
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-image-loaders.test.mjs:
@@ -13981,6 +14049,41 @@ modules:
             - vec3
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-math-addons.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/Capsule.ts
+          imports:
+            - Capsule
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/OBB.ts
+          imports:
+            - OBB
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts
+          imports:
+            - MeshSurfaceSampler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/ColorConverter.ts
+          imports:
+            - ColorConverter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/ColorSpaces.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/math/Lut.ts
+          imports:
+            - Lut
+            - ColorMapKeywords
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-math.test.mjs:
       externalDependencies:
         - vitest
@@ -14173,6 +14276,48 @@ modules:
           imports:
             - beginShaderDrawUpdates
             - liveTextureCount
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-node-primitives.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - liveGeometryCount
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - liveMaterialCount
+            - ShaderPointMaterial
+            - SHADER_LIGHT_SLOTS
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - liveTextureCount
+            - buildRenderList
+            - buildViewRenderList
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
           typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
@@ -32623,6 +32768,8 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - SpriteMaterial
+            - NodeMaterialBuilder
+            - shaderSpriteNodeClipPosition
           typeOnly: false
         - file: packages/math/src/index.ts
           imports:
@@ -34569,10 +34716,13 @@ modules:
         - file: packages/geometry/src/index.ts
           imports:
             - BufferGeometry
+            - BufferAttribute
           typeOnly: false
         - file: packages/materials/src/index.ts
           imports:
             - PointMaterial
+            - ShaderPointMaterial
+            - NodeMaterialBuilder
           typeOnly: false
         - file: packages/scene/src/index.ts
           imports:
@@ -45060,6 +45210,14 @@ modules:
             - registerPmremProbe
           typeOnly: false
       exports: []
+    tests/browser/compat-gestures.spec.ts:
+      externalDependencies:
+        - "@playwright/test"
+        - vite
+      nodeDependencies:
+        - node:url
+      internalDependencies: []
+      exports: []
     tests/browser/compat-gl-buffer.spec.ts:
       externalDependencies:
         - "@playwright/test"
@@ -45077,6 +45235,16 @@ modules:
             - registerInstancedGeometry
           typeOnly: false
       exports: []
+    tests/browser/compat-lut.spec.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports: []
     tests/browser/compat-media.spec.ts:
       externalDependencies:
         - "@playwright/test"
@@ -45092,6 +45260,15 @@ modules:
       nodeDependencies:
         - node:url
       internalDependencies: []
+      exports: []
+    tests/browser/compat-node-primitives.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-node-primitives-check.ts
+          imports:
+            - registerNodePrimitives
+          typeOnly: false
       exports: []
     tests/browser/compat-node-surface.spec.ts:
       externalDependencies: []
@@ -48578,6 +48755,31 @@ modules:
             - "*"
           typeOnly: false
       exports: []
+    tests/browser/fixtures/compat-gestures-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - Mesh
+            - OrthographicCamera
+            - PerspectiveCamera
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/TrackballControls.ts
+          imports:
+            - TrackballControls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/ArcballControls.ts
+          imports:
+            - ArcballControls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/DragControls.ts
+          imports:
+            - DragControls
+          typeOnly: false
+      exports: []
     tests/browser/fixtures/compat-gl-buffer-page.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -48636,6 +48838,15 @@ modules:
             - "*"
           typeOnly: false
       exports: []
+    tests/browser/fixtures/compat-lut-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/math/Lut.ts
+          imports:
+            - Lut
+          typeOnly: false
+      exports: []
     tests/browser/fixtures/compat-media-page.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -48682,6 +48893,30 @@ modules:
         - file: packages/fourjs/src/compat/addons/controls/PointerLockControls.ts
           imports:
             - PointerLockControls
+          typeOnly: false
+      exports: []
+    tests/browser/fixtures/compat-node-primitives-check.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports:
+        - registerNodePrimitives
+    tests/browser/fixtures/compat-node-primitives-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     tests/browser/fixtures/compat-node-surface-check.ts:
@@ -65146,6 +65381,15 @@ modules:
         - file: tests/browser/fixtures/compat-instanced-check.ts
           imports:
             - registerInstancedGeometry
+          typeOnly: false
+      exports: []
+    tests/browser/webgpu/compat-node-primitives.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-node-primitives-check.ts
+          imports:
+            - registerNodePrimitives
           typeOnly: false
       exports: []
     tests/browser/webgpu/compat-node-surface.spec.ts:
@@ -83043,6 +83287,106 @@ modules:
           typeOnly: false
       exports:
         - createColorEnvironment
+    packages/fourjs/src/compat/addons/controls/ArcballControls.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/arcball-controls.ts
+          imports:
+            - ArcballControls
+            - ArcballClipboard
+            - ArcballClock
+          typeOnly: false
+        - file: packages/fourjs/src/arcball-gizmo.ts
+          imports:
+            - ArcballGizmo
+          typeOnly: false
+        - file: packages/fourjs/src/map-controls.ts
+          imports:
+            - MapControlSurface
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - PerspectiveCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/helpers.ts
+          imports:
+            - GridHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - MathUtils
+            - Quaternion
+            - Vector2
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Scene
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - Raycaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/gestures.ts
+          imports:
+            - BallControls
+            - cursor
+            - GestureElement
+            - Lens
+            - ModifiedEvent
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/navigation.ts
+          imports:
+            - forward
+          typeOnly: false
+      exports:
+        - ArcballControls
+    packages/fourjs/src/compat/addons/controls/DragControls.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/events.ts
+          imports:
+            - Event
+          typeOnly: true
+        - file: packages/fourjs/src/compat/controls.ts
+          imports:
+            - Controls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - MOUSE
+            - TOUCH
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Plane
+            - Quaternion
+            - Vector2
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - Raycaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/gestures.ts
+          imports:
+            - GestureElement
+            - cursor
+          typeOnly: false
+      exports:
+        - DragControls
     packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83158,6 +83502,34 @@ modules:
           typeOnly: false
       exports:
         - PointerLockControls
+    packages/fourjs/src/compat/addons/controls/TrackballControls.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/trackball-controls.ts
+          imports:
+            - TrackballControls
+          typeOnly: false
+        - file: packages/fourjs/src/map-controls.ts
+          imports:
+            - MapControlSurface
+          typeOnly: true
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - MOUSE
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/gestures.ts
+          imports:
+            - BallControls
+            - GestureElement
+            - Lens
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/controls/navigation.ts
+          imports:
+            - forward
+          typeOnly: false
+      exports:
+        - TrackballControls
     packages/fourjs/src/compat/addons/controls/TransformControls.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83223,6 +83595,34 @@ modules:
         - TransformControlsGizmo
         - TransformControlsPlane
         - TransformControls
+    packages/fourjs/src/compat/addons/controls/gestures.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/map-controls.ts
+          imports:
+            - MapControlSurface
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - PerspectiveCamera
+            - OrthographicCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/controls.ts
+          imports:
+            - Controls
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Quaternion
+            - Vector3
+            - Vector2
+          typeOnly: false
+      exports:
+        - ModifiedEvent
+        - GestureElement
+        - cursor
+        - Lens
     packages/fourjs/src/compat/addons/controls/navigation.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84096,6 +84496,85 @@ modules:
       exports:
         - gltfExtras
         - gltfSurface
+    packages/fourjs/src/compat/addons/math/Capsule.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Capsule
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+      exports:
+        - Capsule
+    packages/fourjs/src/compat/addons/math/ColorConverter.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - hsvToRGB
+            - rgbToHSV
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: true
+      exports:
+        - ColorConverter
+    packages/fourjs/src/compat/addons/math/ColorSpaces.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/color-management.ts
+          imports:
+            - ColorManagement
+          typeOnly: false
+      exports:
+        - DisplayP3ColorSpace
+        - LinearDisplayP3ColorSpace
+        - ExtendedSRGBColorSpace
+        - LinearRec2020ColorSpace
+        - DisplayP3ColorSpaceImpl
+        - LinearDisplayP3ColorSpaceImpl
+        - ExtendedSRGBColorSpaceImpl
+        - LinearRec2020ColorSpaceImpl
+    packages/fourjs/src/compat/addons/math/ConvexHull.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - ConvexHull
+            - Point3D
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - Triangle
+            - Ray
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/math/spatial-geometry.ts
+          imports:
+            - worldPoints
+          typeOnly: false
+      exports:
+        - VertexNode
+        - VertexList
+        - HalfEdge
+        - Face
+        - ConvexHull
     packages/fourjs/src/compat/addons/math/ImprovedNoise.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84106,6 +84585,100 @@ modules:
           typeOnly: false
       exports:
         - ImprovedNoise
+    packages/fourjs/src/compat/addons/math/Lut.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - ScalarColorMap
+            - ScalarColorStop
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/canvas-element.ts
+          imports:
+            - createCanvasElement
+          typeOnly: false
+      exports:
+        - ColorMapKeywords
+        - Lut
+    packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - MeshSurfaceSampler
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - ColorRGBA
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - MathUtils
+            - Vector3
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/gl-buffer-attribute.ts
+          imports:
+            - GLBufferAttribute
+          typeOnly: false
+      exports:
+        - MeshSurfaceSampler
+    packages/fourjs/src/compat/addons/math/OBB.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - OBB
+          typeOnly: false
+      exports:
+        - OBB
+    packages/fourjs/src/compat/addons/math/Octree.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - CapsuleTriangleContact
+            - capsuleTriangleContact
+            - Capsule
+            - Ray
+            - Sphere
+          typeOnly: false
+        - file: packages/fourjs/src/compat/events.ts
+          imports:
+            - Layers
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Triangle
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/math/spatial-geometry.ts
+          imports:
+            - worldPoints
+          typeOnly: false
+      exports:
+        - Octree
     packages/fourjs/src/compat/addons/math/SimplexNoise.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84116,6 +84689,37 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/math/spatial-geometry.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/events.ts
+          imports:
+            - Layers
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/instanced-mesh.ts
+          imports:
+            - InstancedMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - worldPoints
     packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86703,6 +87307,7 @@ modules:
             - createNormalMaterial
             - NodeMaterialBuilder
             - NodeMaterial
+            - NodeMaterialOptions
             - ShaderExpression
           typeOnly: false
         - file: packages/render/src/index.ts
@@ -86760,6 +87365,63 @@ modules:
         - MeshNormalNodeMaterial
         - MeshMatcapNodeMaterialParameters
         - MeshMatcapNodeMaterial
+    packages/fourjs/src/compat/node-primitives.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialBuilder
+            - NodeMaterialOptions
+            - SHADER_LIGHT_SLOTS
+            - ShaderPointMaterial
+            - shaderLineDashMask
+            - shaderPointSpriteNodeClipPosition
+            - shaderSpriteNodeClipPosition
+          typeOnly: false
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - DoubleSide
+          typeOnly: false
+        - file: packages/fourjs/src/compat/node-material.ts
+          imports:
+            - NodeMaterial
+            - NodeMaterialParameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/surface-materials.ts
+          imports:
+            - flag
+            - surfaceScalar
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - cameraProjectionMatrix
+            - cameraViewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - snapshot
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - materialValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - normalWorldGeometry
+          typeOnly: false
+      exports:
+        - LineBasicNodeMaterialParameters
+        - LineBasicNodeMaterial
+        - LineDashedNodeMaterialParameters
+        - LineDashedNodeMaterial
+        - SpriteNodeMaterialParameters
+        - SpriteNodeMaterial
+        - PointsNodeMaterialParameters
+        - PointsNodeMaterial
+        - ShadowNodeMaterialParameters
+        - ShadowNodeMaterial
     packages/fourjs/src/compat/object3d.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86902,6 +87564,14 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - UnlitMaterial
+            - NodeMaterial
+            - PointMaterial
+            - ShaderPointMaterial
+          typeOnly: true
+        - file: packages/fourjs/src/compat/node-primitives.ts
+          imports:
+            - LineBasicNodeMaterial
+            - PointsNodeMaterial
           typeOnly: true
         - file: packages/render/src/index.ts
           imports:
@@ -87581,6 +88251,10 @@ modules:
           imports:
             - SpriteMaterial
           typeOnly: false
+        - file: packages/fourjs/src/compat/node-primitives.ts
+          imports:
+            - SpriteNodeMaterial
+          typeOnly: true
         - file: packages/math/src/index.ts
           imports:
             - Matrix3
@@ -90861,6 +91535,19 @@ modules:
             - MeshStandardNodeMaterialParameters
             - MeshToonNodeMaterial
             - MeshToonNodeMaterialParameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/node-primitives.ts
+          imports:
+            - LineBasicNodeMaterial
+            - LineBasicNodeMaterialParameters
+            - LineDashedNodeMaterial
+            - LineDashedNodeMaterialParameters
+            - PointsNodeMaterial
+            - PointsNodeMaterialParameters
+            - ShadowNodeMaterial
+            - ShadowNodeMaterialParameters
+            - SpriteNodeMaterial
+            - SpriteNodeMaterialParameters
           typeOnly: false
       exports:
         - CubeRenderTarget
@@ -112851,6 +113538,7 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - SpriteMaterial
+            - NodeMaterial
           typeOnly: true
         - file: packages/math/src/index.ts
           imports:
@@ -119227,6 +119915,7 @@ modules:
         - file: packages/materials/src/index.ts
           imports:
             - SpriteMaterial
+            - NodeMaterial
           typeOnly: true
         - file: packages/render/src/renderable.ts
           imports:
@@ -137060,19 +137749,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4598
-  totalSourceFiles: 4598
+  totalTypeScriptFiles: 4624
+  totalSourceFiles: 4624
   totalModules: 6
-  totalLinesOfCode: 1184854
-  totalExports: 15413
-  entryRoots: 100
-  reachableFiles: 1593
+  totalLinesOfCode: 1189010
+  totalExports: 15452
+  entryRoots: 111
+  reachableFiles: 1607
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 31
-  totalTypeOnlyImports: 2284
+  totalTypeOnlyImports: 2301
   noImporterFileCount: 12
   unusedExportsCount: 184
   circularDepsTruncated: false
@@ -137080,13 +137769,13 @@ statistics:
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 42
-  totalClasses: 941
-  totalInterfaces: 2026
-  totalFunctions: 3979
+  totalClasses: 959
+  totalInterfaces: 2030
+  totalFunctions: 3982
   totalTypeGuards: 77
   totalEnums: 25
-  totalConstants: 2281
-  totalReExports: 5542
+  totalConstants: 2290
+  totalReExports: 5544
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -137134,8 +137823,16 @@ reachability:
     - packages/fourjs/src/compat/addons/curves/NURBSSurface.ts
     - packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
     - packages/fourjs/src/compat/addons/curves/NURBSVolume.ts
+    - packages/fourjs/src/compat/addons/math/Capsule.ts
+    - packages/fourjs/src/compat/addons/math/ColorConverter.ts
+    - packages/fourjs/src/compat/addons/math/ColorSpaces.ts
+    - packages/fourjs/src/compat/addons/math/Lut.ts
+    - packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts
+    - packages/fourjs/src/compat/addons/math/OBB.ts
     - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
     - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
+    - packages/fourjs/src/compat/addons/math/ConvexHull.ts
+    - packages/fourjs/src/compat/addons/math/Octree.ts
     - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
     - packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts
     - packages/fourjs/src/compat/addons/loaders/DDSLoader.ts
@@ -137150,6 +137847,9 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/MapControls.ts
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/controls/PointerLockControls.ts
+    - packages/fourjs/src/compat/addons/controls/ArcballControls.ts
+    - packages/fourjs/src/compat/addons/controls/TrackballControls.ts
+    - packages/fourjs/src/compat/addons/controls/DragControls.ts
     - packages/fourjs/src/compat/addons/controls/FlyControls.ts
     - packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
@@ -137189,7 +137889,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1593
+  reachableCount: 1607
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

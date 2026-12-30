@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4598,
-    "e": 15413,
-    "re": 5542
+    "f": 4624,
+    "e": 15452,
+    "re": 5544
   },
   "s": {
-    "loc": 1184854,
-    "cls": 941,
-    "int": 2026,
-    "fn": 3979,
+    "loc": 1189010,
+    "cls": 959,
+    "int": 2030,
+    "fn": 3982,
     "tg": 77,
     "en": 25,
-    "co": 2281,
-    "toi": 2284
+    "co": 2290,
+    "toi": 2301
   },
   "c": { "rtc": 0, "toc": 18, "rtf": 0, "tof": 42, "rtp": [] },
   "mod": {
@@ -357,16 +357,20 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 135,
+      "f": 149,
       "exp": [
+        "ArcballControls",
+        "DragControls",
         "FirstPersonControls",
         "FlyControls",
         "MapControls",
         "OrbitControls",
         "PointerLockControls",
+        "TrackballControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "cursor",
         "forward",
         "NURBSCurve",
         "NURBSSurface",
@@ -374,18 +378,17 @@
         "calcBasisFunctions",
         "calcBasisFunctionDerivatives",
         "calcKoverI",
-        "calcBSplinePoint",
-        "calcBSplineDerivatives",
-        "calcRationalCurveDerivatives",
-        "calcNURBSDerivatives",
-        "calcSurfacePoint"
+        "calcBSplinePoint"
       ],
       "cls": [
+        "ArcballControls",
+        "DragControls",
         "FirstPersonControls",
         "FlyControls",
         "MapControls",
         "OrbitControls",
         "PointerLockControls",
+        "TrackballControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
@@ -406,7 +409,17 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
+        "Capsule",
+        "ColorConverter",
+        "VertexNode",
+        "VertexList",
+        "HalfEdge",
+        "Face",
+        "ConvexHull",
         "ImprovedNoise",
+        "Lut",
+        "MeshSurfaceSampler",
+        "Octree",
         "SimplexNoise",
         "ColorKeyframeTrack",
         "BooleanKeyframeTrack",
@@ -574,6 +587,11 @@
         "MeshBasicNodeMaterial",
         "MeshNormalNodeMaterial",
         "MeshMatcapNodeMaterial",
+        "LineBasicNodeMaterial",
+        "LineDashedNodeMaterial",
+        "SpriteNodeMaterial",
+        "PointsNodeMaterial",
+        "ShadowNodeMaterial",
         "Object3D",
         "Group",
         "Scene",
@@ -640,6 +658,7 @@
         "XRViews"
       ],
       "int": [
+        "GestureElement",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
@@ -648,8 +667,7 @@
         "PLYExporterOptionsString",
         "STLExporterOptions",
         "STLExporterOptionsBinary",
-        "STLExporterOptionsString",
-        "WavefrontMaterialOptions"
+        "STLExporterOptionsString"
       ]
     },
     "packages/fourjs/exports": {
@@ -2020,6 +2038,6 @@
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
     { "p": "compat/three.ts", "i": 56, "o": 1 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
-    { "p": "src/model-package.ts", "i": 0, "o": 52 }
+    { "p": "compat/math.ts", "i": 2, "o": 51 }
   ]
 }
