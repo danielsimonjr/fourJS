@@ -4,12 +4,14 @@ import {
   type RenderTargetTexture,
 } from "@fourjs/render";
 import { UVMapping, type Texture } from "./texture.js";
+import { authoredColors } from "./color-management.js";
 import { materialResourceUuid } from "./material-id.js";
 import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
 import {
+  ColorManagement as NativeColorManagement,
   packRgbHex,
   parseColorRGB,
-  srgbToLinearRGB,
+  formatRgbStyle,
   unpackRgbHex,
   type ColorRGB,
 } from "@fourjs/math";
@@ -23,7 +25,17 @@ const sides = ["front", "back", "double"] as const;
 /** A live color, packed sRGB hex value, or supported CSS spelling. */
 export type ColorRepresentation = Color | number | string;
 
-/** Linear RGB components with sRGB hex and CSS input. */
+// Explicit channel transfers do not depend on automatic color management.
+let transfer: NativeColorManagement;
+function convertRGB(rgb: Readonly<ColorRGB>, from: string, to: string) {
+  return (transfer ??= new NativeColorManagement()).convert<ColorRGB>(
+    [...rgb],
+    from,
+    to,
+  );
+}
+
+/** Working RGB components with optional encoded input and output. */
 export class Color {
   readonly isColor = true;
   readonly #rgb: ColorRGB = [1, 1, 1];
@@ -65,14 +77,17 @@ export class Color {
       return g !== undefined && b !== undefined
         ? this.setRGB(value, g, b)
         : this.setHex(value);
-    if (typeof value === "string") {
-      const rgb = parseColorRGB(value);
-      return this.setRGB(...srgbToLinearRGB(rgb, rgb));
-    }
+    if (typeof value === "string") return this.setStyle(value);
     return this.copy(value);
   }
 
-  setRGB(r: number, g: number, b: number): this {
+  setRGB(r: number, g: number, b: number, space?: string): this {
+    if (space && space !== authoredColors.workingColorSpace) {
+      [r, g, b] = authoredColors.colorSpaceToWorking<ColorRGB>(
+        [r, g, b],
+        space,
+      );
+    }
     if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b))
       throw new RangeError("Expected finite color components.");
     this.#rgb[0] = r;
@@ -81,16 +96,55 @@ export class Color {
     return this;
   }
 
-  setHex(value: number): this {
+  /** Return a copy in the requested encoding, preserving the source color. */
+  getRGB<T extends { r: number; g: number; b: number }>(
+    target: T,
+    space = authoredColors.workingColorSpace,
+  ): T {
+    const rgb = authoredColors.workingToColorSpace<ColorRGB>(
+      [...this.#rgb],
+      space,
+    );
+    if (target instanceof Color) target.setRGB(...rgb);
+    else [target.r, target.g, target.b] = rgb;
+    return target;
+  }
+  /** Parse a supported CSS spelling in the specified input encoding. */
+  setStyle(value: string, space = "srgb"): this {
+    return this.setRGB(...parseColorRGB(value), space);
+  }
+  /** Format an RGB color as CSS without changing the stored components. */
+  getStyle(space = "srgb"): string {
+    return formatRgbStyle(this.#rgb, space, authoredColors);
+  }
+  setHex(value: number, space = "srgb"): this {
     if (!Number.isFinite(value))
       throw new RangeError("Expected a finite packed color.");
-    return this.setRGB(...unpackRgbHex(value));
+    return this.setRGB(
+      ...unpackRgbHex(value, undefined, space, authoredColors),
+    );
   }
-  getHex(): number {
-    return packRgbHex(this.#rgb);
+  getHex(space = "srgb"): number {
+    return packRgbHex(this.#rgb, space, authoredColors);
   }
-  getHexString(): string {
-    return this.getHex().toString(16).padStart(6, "0");
+  getHexString(space = "srgb"): string {
+    return this.getHex(space).toString(16).padStart(6, "0");
+  }
+  /** Decode sRGB components, even when automatic conversion is disabled. */
+  copySRGBToLinear(source: Color): this {
+    return this.setRGB(...convertRGB(source.native, "srgb", "srgb-linear"));
+  }
+  /** Encode linear RGB components with the sRGB transfer function. */
+  copyLinearToSRGB(source: Color): this {
+    return this.setRGB(...convertRGB(source.native, "srgb-linear", "srgb"));
+  }
+  /** Apply the sRGB decoding transfer in place. */
+  convertSRGBToLinear(): this {
+    return this.copySRGBToLinear(this);
+  }
+  /** Apply the sRGB encoding transfer in place. */
+  convertLinearToSRGB(): this {
+    return this.copyLinearToSRGB(this);
   }
   copy(source: Color): this {
     return this.setRGB(source.r, source.g, source.b);
@@ -121,9 +175,10 @@ export class MaterialColor extends Color {
   ) {
     super();
   }
-  override setRGB(r: number, g: number, b: number): this {
-    this.update(r, g, b);
-    return super.setRGB(r, g, b);
+  override setRGB(r: number, g: number, b: number, space?: string): this {
+    super.setRGB(r, g, b, space);
+    this.update(this.r, this.g, this.b);
+    return this;
   }
 }
 

@@ -50,3 +50,9 @@ export * from "./image-loaders.js";
 export * from "./audio.js";
 export * from "./time.js";
 export * from "./loader-utils.js";
+export {
+  ColorManagement,
+  type ColorSpaceDefinition,
+} from "./color-management.js";
+export { createCanvasElement } from "../canvas-element.js";
+export { TextureUtils } from "./texture-utils.js";

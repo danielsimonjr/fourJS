@@ -52,6 +52,43 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Color and texture helpers
+
+The compatibility entry points share one `ColorManagement` context. Conversions
+update the supplied color. Clone it first to keep the original components.
+
+```ts
+import {
+  Color,
+  ColorManagement,
+  DataTexture,
+  SRGBColorSpace,
+  TextureUtils,
+} from "fourJS/compat/three";
+
+const encoded = new Color(0.5, 0.25, 1);
+const working = ColorManagement.colorSpaceToWorking(
+  encoded.clone(),
+  SRGBColorSpace,
+);
+const bytes = TextureUtils.getByteLength(64, 32); // 8192 bytes of RGBA8
+const map = new DataTexture(new Uint8Array(bytes), 64, 32);
+TextureUtils.cover(map, 1); // center a square crop
+map.dispose();
+```
+
+The default working space is linear sRGB. Changing the working space affects
+subsequent color operations. It does not retag existing values or reconfigure
+shaders. Convert other working primaries to linear sRGB before supplying them
+to native lights and materials. `ColorManagement.define()` accepts linear and
+sRGB transfer functions.
+
+`getByteLength()` measures one tightly packed mip level of one face. It includes
+whole compression blocks and excludes row padding, other levels and GPU overhead.
+A byte count does not establish device or decoder support. In a browser,
+`createCanvasElement()` creates a block canvas using the current document.
+Outside a browser, pass a document with `createElementNS`.
+
 ## Loading assets
 
 `instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures. An image URI with a scheme, host, root or drive is refused before `readImage` is called unless `images.allowAbsoluteUris` is true.
