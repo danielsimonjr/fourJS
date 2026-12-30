@@ -24,6 +24,7 @@ import {
   bindWebglBufferAttribute,
   type WebglBufferAttributeContext,
   registerEffectPipeline,
+  registerGlMorphTargets,
   registerGlShadowAtlas,
   registerShadowPipeline,
   registerStandardPipeline,
@@ -637,6 +638,7 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   }
   constructor(options: RendererOptions = {}) {
     registerEffectPipeline();
+    registerGlMorphTargets();
     registerStandardPipeline();
     registerShadowPipeline();
     registerGlShadowAtlas();

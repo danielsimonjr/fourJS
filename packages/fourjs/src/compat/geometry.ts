@@ -15,6 +15,12 @@ import { reserve, segments } from "../three-primitive-surface.js";
 import { curvePath } from "../three-tube.js";
 import { Curve } from "./curves.js";
 import { EventDispatcher } from "./events.js";
+import {
+  checkMorphExpansion,
+  prepareMorphs,
+  copyMorphs,
+  type MorphAttributes,
+} from "./morph-targets.js";
 import { MathUtils, Sphere, Box3, Vector3 } from "./math.js";
 
 import {
@@ -127,6 +133,8 @@ export class BufferGeometry extends EventDispatcher {
   userData: Record<string, unknown> = {};
   parameters: Record<string, unknown> = {};
   attributes = Object.create(null) as Fields;
+  morphAttributes: MorphAttributes = {};
+  morphTargetsRelative = false;
   index: BufferAttribute | null = null;
   boundingSphere: Sphere | null = null;
   #native: NativeGeometry;
@@ -354,6 +362,11 @@ export class BufferGeometry extends EventDispatcher {
         }
       }
     }
+    prepareMorphs(
+      this.#native,
+      this.morphAttributes,
+      this.morphTargetsRelative,
+    );
     return this.#native;
   }
   /** Cache a single edge stream for all wireframe instances until the next edit. */
@@ -487,11 +500,14 @@ export class BufferGeometry extends EventDispatcher {
         this.#native.setAttribute(key, attr.native);
     }
     if (!order && source.index) this.index = source.index.clone();
+    this.morphTargetsRelative = source.morphTargetsRelative;
+    this.morphAttributes = copyMorphs(source.morphAttributes, order);
     this.#remember();
   }
   toNonIndexed(): BufferGeometry {
     if (!this.index) return this;
     requireReadableFields(this);
+    checkMorphExpansion(this.morphAttributes, this.index.count);
     const data = this.native.toNonIndexed();
     const expanded =
       this instanceof InstancedBufferGeometry
@@ -519,6 +535,10 @@ export class BufferGeometry extends EventDispatcher {
   /** Preserve constructor parameters for reloading or emit editable buffer streams. */
   toJSON(): Record<string, unknown> {
     requireReadableFields(this);
+    if (this.morphAttributes.position?.length)
+      throw new TypeError(
+        "Morph palettes require a model format that retains morph targets.",
+      );
     const result: Record<string, unknown> = {
       metadata: {
         version: 4.7,

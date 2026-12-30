@@ -182,9 +182,9 @@ const bytes = await new GLTFExporter().parseAsync(model.scene, {
 ```
 
 - Use `MapControls` to pan with the primary mouse button and rotate with the secondary button. `TransformControls` uses fourJS handles and picking. Reset cancels an active drag. Export the model subtree or hide the helper to keep its handles out of the model. Detach before removing the selected object and dispose controls when closing the view.
-- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For morph targets and cubic tracks, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md). The adapter does not import Gaussian splats.
+- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform and triangle morph animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. Use the native glTF APIs in [fourJS](../../packages/fourjs/README.md) for cubic tracks. The adapter does not import Gaussian splats.
 - glTF and GLB preserve the logical point and line topology, index order, vertex colors, tint and alpha. Core glTF has no portable fields for dash patterns, stroke widths or sprite size. Dashes reload as continuous lines and points as one-pixel sprites.
-- The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+- The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks or matching morph weights in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
 
 ### Navigate the scene
 
@@ -212,7 +212,7 @@ mixer.update(0.25);
 mixer.uncacheRoot(group);
 ```
 
-`PropertyBinding` accepts supported transform components, quaternions, names, visibility, light and material colors and material opacity. Use a bone’s name or UUID directly. Nested property traversal and indexed material, bone and morph-target paths are unsupported. Groups allow up to 100,000 cached binding slots. For manual `PropertyMixer` updates, alternate the accumulation index after each apply.
+`PropertyBinding` accepts supported transform components, quaternions, names, visibility, light and material colors and material opacity. Use a bone’s name or UUID directly, or address its transform on a skinned mesh with `.bones[Hand].quaternion` or `.bones[0].position`. Use `.morphTargetInfluences` for a packed weight track on a mesh and `.morphTargetInfluences[Smile]` or `.morphTargetInfluences[0]` for a single scalar on a mesh or group. See the [morph and joint playback limits](../../packages/fourjs/README.md#morph-and-joint-playback). Nested property traversal and indexed material paths remain unsupported. Groups allow up to 100,000 cached binding slots. For manual `PropertyMixer` updates, alternate the accumulation index after each apply.
 
 ### Load Wavefront files
 

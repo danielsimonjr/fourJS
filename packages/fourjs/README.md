@@ -1076,6 +1076,27 @@ objects.
 
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.
 
+### Morph and joint playback
+
+`GLTFLoader` exposes animated triangle morphs as packed `NumberKeyframeTrack` values. Play the returned clips on their scene, or animate individual target names from the mesh's `morphTargetDictionary`.
+
+```js
+import { AnimationMixer } from "fourJS/compat/three";
+import { GLTFLoader } from "fourJS/compat/addons/loaders/GLTFLoader.js";
+
+const model = await new GLTFLoader().loadAsync("face.glb");
+const mixer = new AnimationMixer(model.scene);
+const action = mixer.clipAction(model.animations[0]).play();
+mixer.update(0.25); // elapsed seconds
+action.stop(); // restore the original pose
+```
+
+- A `.morphTargetInfluences` number track has one value per target per key. A scalar channel can use a zero-based slot such as `.morphTargetInfluences[2]` or a name such as `.morphTargetInfluences[Smile]`. These bindings share the underlying weights, including when a scene action targets the same mesh by UUID. Use individual channels on `AnimationObjectGroup`.
+- For manually authored geometry, assign an array of packed XYZ attributes to `geometry.morphAttributes.position` before creating the mesh. The optional `normal` array must have the same layout and a base normal attribute. Assign the attribute names to address poses by name. Set `geometry.morphTargetsRelative` for deltas. Absolute frame caches such as MDD use the default of `false`.
+- `mesh.morphTargetInfluences` exposes live float32 weights. After replacing a palette, uncache its actions and call `mesh.updateMorphTargets()` to rebuild the dictionary and reset weights. Changing attribute data in place requires `needsUpdate = true`. Dispose each mesh to release its pose cache, then release any shared materials and geometries when their last user is done.
+- Skeletal selectors such as `.bones[Hand].quaternion` and `.bones[0].position` resolve only to a skinned mesh's registered joints. Position, scale, quaternion and individual XYZ transform components are supported. Morphing precedes skinning.
+- Native glTF interchange supports up to four targets and linear or stepped weights. Larger position palettes use per-mesh CPU evaluation up to 2,048 targets and 64 MiB of expanded XYZ data. A clip can bind up to 100,000 channels with 4,194,304 morph samples. Bake the pose before using wireframe materials or geometry JSON.
+
 ### Compatibility constants
 
 `fourJS/compat/three` and `fourJS/compat/webgpu` expose all 211 r187 constant names, including the legacy `MipMap` filter spellings and the mouse and touch action tables. `REVISION` is the targeted Three.js compatibility revision (`"187"`). Use the fourJS package version to identify the installed release.
