@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — Architecture reports
+
+- Add repository-wide dependency and test import reports alongside the package graph. Update the package map, WebAssembly call paths and editor history reference.
+
 ### 2026-12-29 — Scene revision controls
 
 - The UI editor can keep immutable scene settings in history, group edits into a named revision, jump to any retained revision, and clear or restore a history.

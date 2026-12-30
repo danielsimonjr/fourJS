@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29",
+  "generated": "2026-12-30",
   "surfaces": {
     "packages/animation": [
       "ActionLoop",
@@ -263,6 +263,7 @@
       "createDdsBlockLoader",
       "createDdsTextureLoader",
       "createDracoLoader",
+      "createDracoPrimitiveDecoder",
       "createExrLoader",
       "createFbxLoader",
       "createGaussianSplatPlyLoader",
@@ -416,6 +417,7 @@
       "LdrawColor",
       "LdrawOptions",
       "LdrawPart",
+      "limitWasmMemory",
       "LinearCubeSource",
       "LinearPanorama",
       "loadFromManifest",
@@ -436,6 +438,8 @@
       "Md2Asset",
       "MddAsset",
       "MddLoaderOptions",
+      "ModelArchive",
+      "ModelArchiveEntry",
       "MtlLoaderOptions",
       "MtlMaterial",
       "MtlTexture",
@@ -475,6 +479,7 @@
       "PvrMip",
       "PvrTexture",
       "ReadableBodyLike",
+      "readModelArchive",
       "RegisteredAssetLoader",
       "renderNrrdSlice",
       "resolveAssetUri",
@@ -563,6 +568,7 @@
       "VtkLoaderOptions",
       "VtkPrimitive",
       "WorkerLike",
+      "writeModelArchive",
       "XyzAsset",
       "XyzLoaderOptions"
     ],
@@ -5173,6 +5179,9 @@
       "ResolvedTokenStyle",
       "resolveEditorOptions",
       "RevalidationResult",
+      "SceneEditorProject",
+      "SceneEditorSession",
+      "SceneEditorSnapshot",
       "ScreenReaderPage",
       "ScrollPositionInput",
       "ScrollType",

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-08-05",
+  "generated": "2026-12-30",
   "browserSafePackages": [
     "packages/animation",
     "packages/assets",
@@ -14,6 +14,7 @@
     "packages/particles",
     "packages/physics",
     "packages/physics-box2d",
+    "packages/physics-physjs",
     "packages/physics-rapier",
     "packages/physics-soft",
     "packages/render",
@@ -24,7 +25,8 @@
     "packages/scene",
     "packages/serialization",
     "packages/text",
-    "packages/ui"
+    "packages/ui",
+    "packages/wasm-kernels"
   ],
   "nodeTaintedFiles": [],
   "leaks": {
@@ -41,6 +43,7 @@
     "packages/particles": [],
     "packages/physics": [],
     "packages/physics-box2d": [],
+    "packages/physics-physjs": [],
     "packages/physics-rapier": [],
     "packages/physics-soft": [],
     "packages/render": [],
@@ -51,6 +54,7 @@
     "packages/scene": [],
     "packages/serialization": [],
     "packages/text": [],
-    "packages/ui": []
+    "packages/ui": [],
+    "packages/wasm-kernels": []
   }
 }

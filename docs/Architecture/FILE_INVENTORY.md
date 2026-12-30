@@ -4,45 +4,45 @@
 
 # Complete File Inventory
 
-**Generated**: 2026-12-29 (by tools/create-dependency-graph)
+**Generated**: 2026-12-30 (by tools/create-dependency-graph)
 
 Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-root cross-package `tests/`, `tools/`, `benchmarks/`, build/test `*.config.ts`, `examples/`, and `docs/` reference sources — tagged with a disposition. A completeness census: no `.ts` may be silently missing. The self-check gate (`verifyFileCensus`) does a MAXIMAL, location-agnostic repo walk (broader than this census’s enumerated discovery) and HARD-FAILS `npm run docs:deps` if any `.ts` on disk is unaccounted, or if any `orphan` exists.
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3442
+**Total files**: 3455
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1406 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1408 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1852 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1855 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |       71 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3442** |                                                                                                              |
+| `example`     |       79 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3455** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    19 |
-| `examples` |    71 |
-| `src`      |  1494 |
-| `tests`    |  1852 |
+| `examples` |    79 |
+| `src`      |  1496 |
+| `tests`    |  1855 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   781 |
+| `(root)`                 |   790 |
 | `@fourjs/animation`      |    69 |
-| `@fourjs/assets`         |   358 |
+| `@fourjs/assets`         |   360 |
 | `@fourjs/core`           |    43 |
 | `@fourjs/diagnostics`    |    32 |
 | `@fourjs/geometry`       |   203 |
@@ -64,7 +64,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/scene`          |    76 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    74 |
-| `@fourjs/ui`             |   137 |
+| `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
 | `fourJS`                 |   476 |
 
@@ -85,6 +85,14 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/color-loom/main.ts`                                          | (root)                 | examples | example     |
 | `examples/convex-lantern/main.ts`                                      | (root)                 | examples | example     |
 | `examples/crystal-shell/main.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/controls.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/inspector.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/main.ts`                                              | (root)                 | examples | example     |
+| `examples/editor/objects.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/project.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/studio.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/types.ts`                                             | (root)                 | examples | example     |
+| `examples/editor/viewport.ts`                                          | (root)                 | examples | example     |
 | `examples/elastic-tower/main.ts`                                       | (root)                 | examples | example     |
 | `examples/enamel-vase/main.ts`                                         | (root)                 | examples | example     |
 | `examples/first-2d-scene/main.ts`                                      | (root)                 | examples | example     |
@@ -351,6 +359,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/src/mdd.ts`                                           | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/mesh-loader-support.ts`                           | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/mesh-polygon.ts`                                  | @fourjs/assets         | src      | reachable   |
+| `packages/assets/src/model-archive.ts`                                 | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/model-matrix.ts`                                  | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/model-package.ts`                                 | @fourjs/assets         | src      | reachable   |
 | `packages/assets/src/mtl.ts`                                           | @fourjs/assets         | src      | reachable   |
@@ -521,6 +530,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/materialx.test.ts`                              | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/md2.test.ts`                                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/mesh-polygon-work.test.ts`                      | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/model-archive.test.ts`                          | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/model-xml-namespace.test.ts`                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/model-zip-declared-size.test.ts`                | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/model-zip.ts`                                   | @fourjs/assets         | tests    | test        |
@@ -2720,6 +2730,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/editor/model/text-model.ts`                           | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/model/undo-redo.ts`                            | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/model/uri-events.ts`                           | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/editor/scene-editor.ts`                               | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/view/dom-renderer.ts`                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/view/editor-styles.ts`                         | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/view/minimap.ts`                               | @fourjs/ui             | src      | reachable   |
@@ -2796,6 +2807,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/panel.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/progress.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/radio.test.ts`                                      | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/scene-editor.test.ts`                               | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/selection.test.ts`                                  | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/slider.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/smoke.test.ts`                                      | @fourjs/ui             | tests    | test        |
@@ -3210,6 +3222,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/rig-shadow.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/rockefeller.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/scene-depth.spec.ts`                                    | (root)                 | tests    | test        |
+| `tests/browser/scene-editor.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/screen-camera.spec.ts`                                  | (root)                 | tests    | test        |
 | `tests/browser/sdf-text.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/selection-helper.spec.ts`                               | (root)                 | tests    | test        |

@@ -5,7 +5,7 @@ through simulation, input, rendering and replay. The host supplies elapsed time
 in seconds. Render interpolation leaves the simulation state unchanged. Physics
 events are dispatched after the solver step.
 
-See the [package map](OVERVIEW.md#package-map-25-packages), [API by task](API.md)
+See the [package map](OVERVIEW.md#package-map), [API by task](API.md)
 and [specification](../SPECIFICATION.md) for the numbered sections.
 
 ## Table of Contents
@@ -17,6 +17,8 @@ and [specification](../SPECIFICATION.md) for the numbered sections.
 5. [Physics Event Flow](#physics-event-flow)
 6. [Asset loading](#asset-loading)
 7. [Serialization & Replay Flow](#serialization--replay-flow)
+8. [Vertex normals](#vertex-normals)
+9. [Editor revisions](#editor-revisions)
 
 ---
 
@@ -453,12 +455,29 @@ Recorded proof of the whole chain (Phase 10 exit, `MEMORY.md`): record → bit-i
 
 ---
 
-**Document Version**: Unreleased (post-Phase 11)
-**Last Updated**: 2026-12-14
-**Maintained By**: Daniel Simon Jr.
+## Vertex normals
 
-<!-- repo-map:no-verification -->
+1. [BufferGeometry.computeVertexNormals](../../packages/geometry/src/buffer-geometry.ts) rejects disposed geometry and modes other than triangles.
+2. At or above `GEOMETRY_NORMALS_WASM_THRESHOLD`, the method calls [runWasmComputeVertexNormals](../../packages/wasm-kernels/src/geometry-normals.ts).
+3. The wrapper copies positions and optional indices into the arena and calls `computeVertexNormalsF64Acc`.
+4. On success, the wrapper copies the normals to the output array. The geometry records the mutation.
+5. Below the threshold or without sufficient arena space, JavaScript computes the normals with a `Float64Array` accumulator.
+
+See [geometry parity tests](../../packages/geometry/tests/wasm-kernels-parity.test.ts) for comparisons between the two paths.
+
+## Editor revisions
+
+The [browser editor](../../examples/editor/main.ts) creates a [SceneEditorSession](../../packages/ui/src/editor/scene-editor.ts) from the initial project.
+A project replacement validates IDs and resolves the selection before the session commits a snapshot.
+A new edit discards the redo branch. At the history limit, the session drops the oldest snapshot.
+Undo and redo move the cursor and notify subscribers.
+`restoreHistory` checks the cursor and history length, then prepares each revision before replacing the old history.
+The host validates the item payloads.
 
 ## Verification
 
-`repo-tools check` does not check this document. It describes runtime flow and states no number that the gate measures.
+The graph counts entry roots. See [dependency layers](repo-tools/dependency-layers.json) for the files that an entry reaches. The [test import report](repo-tools/TEST_COVERAGE.md) traces which tests load implementation files.
+
+| Claim      | Value | Source                                                    |
+| ---------- | ----- | --------------------------------------------------------- |
+| entryRoots | 78    | [dependency-graph.json](repo-tools/dependency-graph.json) |

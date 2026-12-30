@@ -6935,3 +6935,7 @@ The project site links to `./editor/` under the Pages base path. Keep this build
 ### 2026-12-29 — Scene history
 
 Keep scene settings and items immutable. SceneEditorSession accepts named project replacements with a selected ID so subtree changes undo in a single step. The storage adapter validates payloads before restoring a history. The session checks IDs, cursor and revision limits.
+
+### 2026-12-29 — Architecture report formats
+
+Run `bun run tools:deps:full` for the repository reports in `docs/Architecture/repo-tools/`. The local browser and duplicate checks still read the package graph from `bun run graph`. Keep the two formats separate.

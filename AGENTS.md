@@ -13,7 +13,7 @@ JavaScript/TypeScript framework combining 2D, 2.5D, and 3D graphics with animati
 systems, rigid-body and soft-body physics, and particles in a shared scene model.
 
 The implementation plan (§103–§113a) completed on 2026-08-02. The workspace now has
-25 packages with source and tests. Rapier, Box2D and PhysJS provide rigid-body solver
+26 packages with source and tests. Rapier, Box2D and PhysJS provide rigid-body solver
 adapters. The soft-body package simulates ropes, cloth and pressure bodies. WebGL2,
 WebGPU, Canvas2D and SVG have native renderer implementations.
 
@@ -416,7 +416,7 @@ The §98 workspace contains 25 package directories. The umbrella in `packages/fo
 has the workspace name `fourJS`. The other packages use the `@fourjs/` workspace scope.
 The published umbrella is `@danielsimonjr/fourjs`.
 
-The [package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) links
+The [package map](docs/Architecture/OVERVIEW.md#package-map) links
 every package README, entry point and test directory. Use
 `bun run find-api Application` to locate a symbol in the workspace.
 

@@ -1,27 +1,27 @@
 {
-  "generated": "2026-12-29",
-  "totalFiles": 3442,
+  "generated": "2026-12-30",
+  "totalFiles": 3455,
   "byDisposition": {
-    "reachable": 1406,
+    "reachable": 1408,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1852,
+    "test": 1855,
     "tool": 6,
     "config": 19,
-    "example": 71
+    "example": 79
   },
   "byArea": {
     "tools": 6,
-    "examples": 71,
+    "examples": 79,
     "config": 19,
-    "src": 1494,
-    "tests": 1852
+    "src": 1496,
+    "tests": 1855
   },
   "byPackage": {
-    "(root)": 781,
+    "(root)": 790,
     "@fourjs/animation": 69,
-    "@fourjs/assets": 358,
+    "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
     "fourJS": 476,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 137,
+    "@fourjs/ui": 139,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -138,6 +138,62 @@
       "area": "examples",
       "disposition": "example",
       "loc": 73
+    },
+    {
+      "file": "examples/editor/controls.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 226
+    },
+    {
+      "file": "examples/editor/inspector.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 251
+    },
+    {
+      "file": "examples/editor/main.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 531
+    },
+    {
+      "file": "examples/editor/objects.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 441
+    },
+    {
+      "file": "examples/editor/project.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 149
+    },
+    {
+      "file": "examples/editor/studio.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 122
+    },
+    {
+      "file": "examples/editor/types.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 42
+    },
+    {
+      "file": "examples/editor/viewport.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 422
     },
     {
       "file": "examples/elastic-tower/main.ts",
@@ -1229,7 +1285,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 440
+      "loc": 445
     },
     {
       "file": "packages/assets/src/bounded-jpeg.ts",
@@ -1383,7 +1439,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 213
+      "loc": 315
     },
     {
       "file": "packages/assets/src/equirectangular.ts",
@@ -1558,7 +1614,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 5578
+      "loc": 5595
     },
     {
       "file": "packages/assets/src/gzip.ts",
@@ -1600,7 +1656,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 519
+      "loc": 527
     },
     {
       "file": "packages/assets/src/jxl-bit-reader.ts",
@@ -1628,7 +1684,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 531
+      "loc": 539
     },
     {
       "file": "packages/assets/src/jxl-entropy.ts",
@@ -2002,6 +2058,13 @@
       "loc": 86
     },
     {
+      "file": "packages/assets/src/model-archive.ts",
+      "package": "@fourjs/assets",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 149
+    },
+    {
       "file": "packages/assets/src/model-matrix.ts",
       "package": "@fourjs/assets",
       "area": "src",
@@ -2013,7 +2076,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 401
+      "loc": 412
     },
     {
       "file": "packages/assets/src/mtl.ts",
@@ -2706,7 +2769,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 86
+      "loc": 239
     },
     {
       "file": "packages/assets/tests/exr-deep.test.ts",
@@ -2937,7 +3000,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 290
+      "loc": 325
     },
     {
       "file": "packages/assets/tests/jxl-entropy.test.ts",
@@ -3021,7 +3084,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 106
+      "loc": 120
     },
     {
       "file": "packages/assets/tests/jxl-render.test.ts",
@@ -3190,6 +3253,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 96
+    },
+    {
+      "file": "packages/assets/tests/model-archive.test.ts",
+      "package": "@fourjs/assets",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 88
     },
     {
       "file": "packages/assets/tests/model-xml-namespace.test.ts",
@@ -6206,7 +6276,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 84
+      "loc": 6
     },
     {
       "file": "packages/fourjs/src/usdz-skeleton.ts",
@@ -7025,7 +7095,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 189
+      "loc": 221
     },
     {
       "file": "packages/fourjs/tests/scene-raycaster.test.ts",
@@ -7676,7 +7746,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 235
+      "loc": 240
     },
     {
       "file": "packages/geometry/src/float16-buffer-attribute.ts",
@@ -7935,7 +8005,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 5832
+      "loc": 5828
     },
     {
       "file": "packages/geometry/src/ply-export.ts",
@@ -8201,7 +8271,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2207
+      "loc": 2235
     },
     {
       "file": "packages/geometry/src/three-geometry-json.ts",
@@ -8411,7 +8481,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 116
+      "loc": 146
     },
     {
       "file": "packages/geometry/tests/extrude-path.test.ts",
@@ -8621,7 +8691,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 1809
+      "loc": 1874
     },
     {
       "file": "packages/geometry/tests/path-fringe.test.ts",
@@ -17637,7 +17707,7 @@
       "package": "@fourjs/serialization",
       "area": "tests",
       "disposition": "test",
-      "loc": 95
+      "loc": 107
     },
     {
       "file": "packages/serialization/tests/scene-depth.test.ts",
@@ -17777,7 +17847,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1554
+      "loc": 1551
     },
     {
       "file": "packages/text/src/sdf-atlas.ts",
@@ -18316,7 +18386,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 662
+      "loc": 668
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -18583,6 +18653,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 525
+    },
+    {
+      "file": "packages/ui/src/editor/scene-editor.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 299
     },
     {
       "file": "packages/ui/src/editor/view/dom-renderer.ts",
@@ -19117,6 +19194,13 @@
       "loc": 302
     },
     {
+      "file": "packages/ui/tests/scene-editor.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 267
+    },
+    {
       "file": "packages/ui/tests/selection.test.ts",
       "package": "@fourjs/ui",
       "area": "tests",
@@ -19317,7 +19401,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 457
+      "loc": 458
     },
     {
       "file": "tests/browser/addon-blur.spec.ts",
@@ -22013,6 +22097,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 23
+    },
+    {
+      "file": "tests/browser/scene-editor.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 129
     },
     {
       "file": "tests/browser/screen-camera.spec.ts",
