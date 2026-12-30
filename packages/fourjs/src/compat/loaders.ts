@@ -4,6 +4,7 @@ import {
   type AssetLoadOptions,
 } from "@fourjs/assets";
 import { Loader } from "./file-loader.js";
+import { Material } from "./material.js";
 import {
   parseThreeBufferGeometry,
   type WebglBufferUsage,
@@ -462,20 +463,19 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
     throw new RangeError("Invalid texture unpack alignment.");
   return texture;
 }
-type Surface =
-  | MeshBasicMaterial
-  | MeshStandardMaterial
-  | LineBasicMaterial
-  | PointsMaterial
-  | SpriteMaterial;
-function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
+function materialFrom(
+  d: Doc,
+  textures: ReadonlyMap<string, Texture>,
+): Material {
   const type = id(d.type);
-  const basic = type === "MeshBasicMaterial",
+  const bare = type === "Material",
+    basic = type === "MeshBasicMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
     points = type === "PointsMaterial",
     sprite = type === "SpriteMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
+    !bare &&
     !basic &&
     !line &&
     !points &&
@@ -489,19 +489,35 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
       throw new TypeError("Unsupported texture binding: " + key);
   if (
     (d.blending !== undefined && d.blending !== 1) ||
-    (d.depthFunc !== undefined && d.depthFunc !== 3) ||
+    d.vertexShader != null ||
+    d.fragmentShader != null ||
+    d.inputNodes != null ||
+    d.uniforms != null ||
+    (bare && (d.map != null || d.color !== undefined || d.vertexColors)) ||
     d.stencilWrite ||
-    d.polygonOffset ||
     (!sprite && d.alphaHash) ||
-    d.alphaToCoverage ||
     d.premultipliedAlpha ||
     d.fog === false ||
-    ((basic || line) && d.alphaTest)
+    ((bare || basic || line) && d.alphaTest)
   )
     throw new TypeError("Unsupported material render state.");
   const options: MeshPhysicalMaterialParameters = {};
   if (d.map != null) options.map = byId(textures, d.map);
-  if (typeof d.name === "string") options.name = d.name;
+  if (d.name !== undefined) {
+    if (typeof d.name !== "string")
+      throw new TypeError("Invalid material name.");
+    options.name = d.name;
+  }
+  if (d.shadowSide !== undefined) {
+    if (
+      d.shadowSide !== null &&
+      d.shadowSide !== 0 &&
+      d.shadowSide !== 1 &&
+      d.shadowSide !== 2
+    )
+      throw new RangeError("Invalid material shadow side.");
+    options.shadowSide = d.shadowSide;
+  }
   if (d.side !== undefined) {
     if (d.side !== 0 && d.side !== 1 && d.side !== 2)
       throw new RangeError("Invalid material side.");
@@ -515,11 +531,18 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
     "visible",
     "vertexColors",
     "wireframe",
+    "forceSinglePass",
+    "allowOverride",
+    "alphaToCoverage",
+    "polygonOffset",
     "flatShading",
   ] as const)
     if (d[key] !== undefined) options[key] = bool(d[key]);
   for (const key of [
     "color",
+    "depthFunc",
+    "polygonOffsetFactor",
+    "polygonOffsetUnits",
     "opacity",
     "roughness",
     "metalness",
@@ -552,9 +575,11 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
     if (d.attenuationDistance != null && d.attenuationDistance !== Infinity)
       options.attenuationDistance = finite(d.attenuationDistance);
   }
-  const userData = doc(d.userData ?? {});
-  let material: Surface;
-  if (sprite)
+  const uuid = d.uuid === undefined ? undefined : id(d.uuid);
+  if (d.userData !== undefined) options.userData = doc(d.userData);
+  let material: Material;
+  if (bare) material = new Material(options);
+  else if (sprite)
     material = new SpriteMaterial({
       ...options,
       rotation: number(d, "rotation"),
@@ -607,8 +632,121 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
       : physical
         ? new MeshPhysicalMaterial(options)
         : new MeshStandardMaterial(options);
-  material.userData = { ...userData };
+  if (uuid !== undefined) material.uuid = uuid;
   return material;
+}
+
+function materialTable(input: unknown, textures: ReadonlyMap<string, Texture>) {
+  const materials = new Map<string, Material>();
+  try {
+    for (const record of records(input)) {
+      const d = doc(record),
+        key = id(d.uuid);
+      unique(materials, key);
+      materials.set(key, materialFrom(d, textures));
+    }
+    return materials;
+  } catch (error) {
+    for (const material of materials.values()) material.dispose();
+    throw error;
+  }
+}
+
+function textureBindings(textures: Record<string, Texture>) {
+  const result = new Map<string, Texture>();
+  for (const [key, texture] of Object.entries(doc(textures))) {
+    if (!(texture instanceof Texture))
+      throw new TypeError("Expected a texture for " + key);
+    result.set(id(key), texture);
+  }
+  return result;
+}
+
+// Decode only the image and texture referenced by the material's color map.
+function embeddedRecord(input: unknown, key: string) {
+  const table = new Map<string, Doc>();
+  for (const entry of records(input)) {
+    const record = doc(entry),
+      uuid = id(record.uuid);
+    unique(table, uuid);
+    table.set(uuid, record);
+  }
+  return byId(table, key);
+}
+
+/** Load declarative materials from the same closed set of native surfaces as ObjectLoader. */
+export class MaterialLoader extends Loader<Material> {
+  textures: Record<string, Texture> = {};
+
+  /** Resolve map UUIDs from these caller-owned textures before consulting embedded images. */
+  setTextures(textures: Record<string, Texture>): this {
+    this.textures = textures;
+    return this;
+  }
+  /** Create a built-in surface by its serialized type. */
+  static createMaterialFromType(type: string): Material {
+    return materialFrom({ type }, new Map());
+  }
+  /** Create a default instance without applying any JSON fields. */
+  createMaterialFromType(type: string): Material {
+    return MaterialLoader.createMaterialFromType(type);
+  }
+  /** Parse one material. The caller owns the returned surface and any new embedded texture. */
+  parse(input: unknown): Material {
+    return this.#read(input, this.textures).material;
+  }
+
+  /** Keep request-specific bindings and clean up late cancellation before delivery. */
+  override load(
+    url: string,
+    onLoad?: (material: Material) => void,
+    onProgress?: Parameters<Loader<Material>["load"]>[2],
+    onError?: (error: unknown) => void,
+  ): void {
+    const bindings = this.textures;
+    let embedded: Texture | undefined;
+    void this.request(
+      url,
+      onLoad,
+      onProgress,
+      onError ?? console.error,
+      async (path, assets, options) => {
+        const input = await assets.load(path, jsonLoader, options);
+        const result = this.#read(input, bindings);
+        embedded = result.embedded;
+        return result.material;
+      },
+      (material) => {
+        material.dispose();
+        embedded?.dispose();
+      },
+    );
+  }
+
+  #read(
+    input: unknown,
+    bindings: Record<string, Texture>,
+  ): { material: Material; embedded?: Texture } {
+    const d = doc(input),
+      textures = textureBindings(bindings);
+    if (d.map == null || textures.has(id(d.map)))
+      return { material: materialFrom(d, textures) };
+    const key = id(d.map);
+    const definition = embeddedRecord(d.textures, key);
+    const imageKey = id(definition.image);
+    const image = imageFrom(embeddedRecord(d.images, imageKey));
+    image.uuid = imageKey;
+    const texture = textureFrom(definition, new Map([[imageKey, image]]));
+    texture.uuid = key;
+    try {
+      texture.validate();
+      textures.set(key, texture);
+      return { material: materialFrom(d, textures), embedded: texture };
+    } catch (error) {
+      texture.dispose();
+      throw error;
+    }
+  }
 }
 
 function properties(node: Object3D, d: Doc) {
@@ -758,6 +896,10 @@ function instanceArray(input: unknown, size: number) {
 
 /** Object JSON trees with one live material per mesh and shared resources by UUID. */
 export class ObjectLoader extends JsonLoader<Object3D> {
+  /** Decode a UUID-indexed material table with externally supplied textures. */
+  parseMaterials(input?: unknown, textures: Record<string, Texture> = {}) {
+    return Object.fromEntries(materialTable(input, textureBindings(textures)));
+  }
   parseShapes(input?: unknown) {
     const table = Object.create(null) as Record<string, Shape>;
     for (const record of records(input)) {
@@ -795,7 +937,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   }
   parse(input: unknown, onLoad?: (result: Object3D) => void) {
     const source = doc(input);
-    const skins = new Map<SkinnedMesh<G.BufferGeometry, Surface>, Doc>();
+    const skins = new Map<SkinnedMesh<G.BufferGeometry, Material>, Doc>();
     const shapes = this.parseShapes(source.shapes);
     const geometries = new Map(
         Object.entries(this.parseGeometries(source.geometries, shapes)),
@@ -803,8 +945,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       images = new Map<string, TextureSource>(),
       textures = new Map<string, Texture>(),
       clips = new Map<string, AnimationClip>(),
-      materials = new Map<string, Surface>(),
       nodes = new Map<string, Object3D>();
+    let materials = new Map<string, Material>();
     const targets = new Map<DirectionalLight | SpotLight, string>();
     let instanceBudget = maxInstances;
     function create(d: Doc): Object3D {
@@ -843,6 +985,11 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             );
           const geometry = byId(geometries, d.geometry);
           const material = byId(materials, d.material);
+          if (d.type === "Mesh" && material.type === "Material") {
+            if (geometry.native.mode !== "triangles")
+              throw new RangeError("Mesh needs complete triangles.");
+            return new Mesh(geometry, material);
+          }
           if (d.type === "Points" && material instanceof PointsMaterial)
             return new Points(geometry, material);
           if (material instanceof LineBasicMaterial) {
@@ -1046,14 +1193,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         // Validate storage and sampling even if this texture is currently unused.
         texture.validate();
       }
-      for (const record of records(source.materials)) {
-        const d = doc(record),
-          key = id(d.uuid);
-        unique(materials, key);
-        const m = materialFrom(d, textures);
-        m.uuid = key;
-        materials.set(key, m);
-      }
+      materials = materialTable(source.materials, textures);
       root = read(doc(source.object));
       const rigs = new Map<string, Skeleton>();
       for (const record of records(source.skeletons)) {

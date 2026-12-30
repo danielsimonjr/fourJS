@@ -89,11 +89,11 @@ export class SpriteMaterial extends MeshMaterialView<NativeMaterial> {
     if (options.alphaTest !== undefined) this.alphaTest = options.alphaTest;
     if (options.alphaHash !== undefined) this.alphaHash = options.alphaHash;
   }
-  copy(source: SpriteMaterial): this {
+  override copy(source: SpriteMaterial): this {
     this.setValues(source);
     return this;
   }
-  clone(): SpriteMaterial {
+  override clone(): SpriteMaterial {
     return new SpriteMaterial(this);
   }
   override toJSON(meta?: unknown) {

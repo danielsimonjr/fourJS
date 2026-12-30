@@ -1,5 +1,6 @@
 /** Opt-in compatibility entry point for applications migrating from Three.js. */
 export * from "./constants.js";
+export { Material, type MaterialParameters } from "./material.js";
 export * from "./math.js";
 export { EventDispatcher, Layers, type Event } from "./events.js";
 export { Object3D, Group, Scene } from "./object3d.js";
@@ -46,6 +47,7 @@ export * from "./standard.js";
 export * from "./texture.js";
 export {
   ObjectLoader,
+  MaterialLoader,
   BufferGeometryLoader,
   AnimationLoader,
 } from "./loaders.js";

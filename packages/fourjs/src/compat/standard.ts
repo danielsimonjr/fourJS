@@ -22,7 +22,7 @@ export interface MeshStandardMaterialParameters extends MeshBasicMaterialParamet
 /** The native standard material stores the product of emission and intensity. */
 export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
   readonly isMeshStandardMaterial = true;
-  readonly type: string = "MeshStandardMaterial";
+  override readonly type: string = "MeshStandardMaterial";
   #intensity = 1;
   readonly #emissive = new MaterialColor((r, g, b) =>
     this.native.setEmissive(
@@ -133,11 +133,11 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
       alphaTest: this.alphaTest,
     };
   }
-  copy(source: MeshStandardMaterial): this {
+  override copy(source: MeshStandardMaterial): this {
     this.setValues(source);
     return this;
   }
-  clone(): MeshStandardMaterial {
+  override clone(): MeshStandardMaterial {
     return new MeshStandardMaterial(this);
   }
 }
@@ -347,6 +347,9 @@ export class MeshPhysicalMaterial extends MeshStandardMaterial {
     const fields = super.toJSON(meta);
     for (const field of physicalScalars)
       if (field !== "ior") fields[field] = this[field];
+    // Reflectivity only represents indices from 1 through 7/3.
+    // Preserve out-of-range native values with the explicit optical index.
+    if (this.ior === 0 || this.ior > 7 / 3) fields.ior = this.ior;
     return {
       ...fields,
       iridescenceThicknessMinimum: 100,

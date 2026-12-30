@@ -11,7 +11,7 @@ export interface LineBasicMaterialParameters extends MeshBasicMaterialParameters
 /** Appearance of unlit lines with optional vertex tinting. */
 export class LineBasicMaterial extends MeshMaterialView<UnlitMaterial> {
   readonly isLineBasicMaterial = true;
-  readonly type: string = "LineBasicMaterial";
+  override readonly type: string = "LineBasicMaterial";
   linewidth = 1;
   linecap: "round" | "butt" | "square" = "round";
   linejoin: "round" | "bevel" | "miter" = "round";
@@ -35,11 +35,11 @@ export class LineBasicMaterial extends MeshMaterialView<UnlitMaterial> {
   override setValues(options: LineBasicMaterialParameters) {
     this.#apply(options);
   }
-  copy(source: LineBasicMaterial): this {
+  override copy(source: LineBasicMaterial): this {
     this.setValues(source);
     return this;
   }
-  clone(): LineBasicMaterial {
+  override clone(): LineBasicMaterial {
     return new LineBasicMaterial(this);
   }
   override toJSON(meta?: unknown) {
@@ -137,7 +137,7 @@ export interface PointsMaterialParameters extends MeshBasicMaterialParameters {
 /** Unlit points rendered by the native point-cloud pipeline. */
 export class PointsMaterial extends MeshMaterialView<PointMaterial> {
   readonly isPointsMaterial = true;
-  readonly type = "PointsMaterial";
+  override readonly type = "PointsMaterial";
   constructor(options: PointsMaterialParameters = {}) {
     super(new PointMaterial({ blendMode: "source-over" }));
     try {
@@ -172,11 +172,11 @@ export class PointsMaterial extends MeshMaterialView<PointMaterial> {
       this.sizeAttenuation = options.sizeAttenuation;
     if (options.alphaTest !== undefined) this.alphaTest = options.alphaTest;
   }
-  copy(source: PointsMaterial): this {
+  override copy(source: PointsMaterial): this {
     this.setValues(source);
     return this;
   }
-  clone(): PointsMaterial {
+  override clone(): PointsMaterial {
     return new PointsMaterial(this);
   }
   override toJSON(meta?: unknown) {

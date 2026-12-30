@@ -29,55 +29,84 @@ export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
 
 import { NodeMaterialBuilder, type NodeMaterial } from "@fourjs/materials";
 import { Color, type ColorRepresentation } from "./basic.js";
-import { vec4, type TslNode } from "./tsl.js";
+import {
+  Material,
+  type MaterialParameters,
+  type MaterialState,
+} from "./material.js";
+import { snapshot, vec4, type TslNode } from "./tsl-core.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
+/** Live state and typed expression inputs accepted by the unlit node material. */
+export interface MeshBasicNodeMaterialParameters extends MaterialParameters {
+  color?: ColorRepresentation;
+  colorNode?: TslNode | null;
+  opacityNode?: TslNode | null;
+}
+
 /** Basic unlit surface accepting deferred numeric color and opacity expressions. */
-export class MeshBasicNodeMaterial {
-  readonly isMaterial = true;
+export class MeshBasicNodeMaterial extends Material {
   readonly isNodeMaterial = true;
   readonly isMeshBasicNodeMaterial = true;
-  readonly type = "MeshBasicNodeMaterial";
-  readonly color: Color;
+  override readonly type = "MeshBasicNodeMaterial";
+  readonly color = new Color();
   colorNode: TslNode | null = null;
   opacityNode: TslNode | null = null;
-  transparent = false;
-  visible = true;
-  opacity = 1;
-  wireframe = false;
-  depthTest = true;
-  depthWrite = true;
   #colorNode?: TslNode | null;
   #opacityNode?: TslNode | null;
   #constant = new Color();
-  #native?: NodeMaterial;
-  constructor(
-    options: {
-      color?: ColorRepresentation;
-      colorNode?: TslNode;
-      opacityNode?: TslNode;
-      opacity?: number;
-      transparent?: boolean;
-    } = {},
-  ) {
-    this.color = new Color(options.color);
-    this.colorNode = options.colorNode ?? null;
-    this.opacityNode = options.opacityNode ?? null;
-    this.opacity = options.opacity ?? 1;
-    this.transparent = options.transparent ?? false;
+  // Compiling a graph can fail. Editing render state must neither build a
+  // pending graph nor replace the native material before validation succeeds.
+  readonly #state: MaterialState = {
+    visible: true,
+    opacity: 1,
+    transparent: false,
+    depthWrite: true,
+    depthTest: true,
+    colorWrite: true,
+    depthFunc: "lequal",
+    side: "front",
+    shadowSide: null,
+    allowOverride: true,
+    forceSinglePass: false,
+    alphaToCoverage: false,
+    polygonOffset: undefined,
+  };
+  declare protected nativeMaterial?: NodeMaterial;
+  protected override get renderState() {
+    return this.#state;
   }
-  get native() {
+  constructor(options: MeshBasicNodeMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  override setValues(options: MeshBasicNodeMaterialParameters) {
+    super.setValues(options);
+    if (options.color !== undefined) this.color.set(options.color);
+    if (options.colorNode !== undefined) this.colorNode = options.colorNode;
+    if (options.opacityNode !== undefined)
+      this.opacityNode = options.opacityNode;
+  }
+  override clone(): MeshBasicNodeMaterial {
+    return new MeshBasicNodeMaterial(this);
+  }
+  override toJSON(): never {
+    throw new TypeError(
+      "Live TSL expressions cannot be embedded in material JSON.",
+    );
+  }
+  override get native() {
     if (
-      !this.#native ||
+      !this.nativeMaterial ||
       this.colorNode !== this.#colorNode ||
       this.opacityNode !== this.#opacityNode ||
       (!this.colorNode && !this.#constant.equals(this.color)) ||
-      this.#native.transparent !== this.transparent
+      this.nativeMaterial.transparent !== this.transparent
     ) {
       const builder = new NodeMaterialBuilder();
-      const expr = (
-        this.colorNode ?? vec4(this.color.r, this.color.g, this.color.b, 1)
-      ).build(builder);
+      const expr = snapshot(
+        this.colorNode ?? vec4(this.color.r, this.color.g, this.color.b, 1),
+      )(builder);
       const type = builder.typeOf(expr);
       let color;
       if (type === "float") color = builder.vec4(expr, expr, expr, 1);
@@ -88,7 +117,7 @@ export class MeshBasicNodeMaterial {
       else if (this.opacityNode)
         color = builder.vec4(
           color.swizzle("xyz"),
-          color.swizzle("w").multiply(this.opacityNode.build(builder)),
+          color.swizzle("w").multiply(snapshot(this.opacityNode)(builder)),
         );
       builder.output.color = color;
       const next = builder.build({ transparent: this.transparent });
@@ -98,21 +127,36 @@ export class MeshBasicNodeMaterial {
         next.dispose();
         throw error;
       }
-      this.#native?.dispose();
-      this.#native = next;
+      this.nativeMaterial?.dispose();
+      this.nativeMaterial = next;
       this.#constant.copy(this.color);
       this.#colorNode = this.colorNode;
       this.#opacityNode = this.opacityNode;
     }
-    this.#native.visible = this.visible;
-    this.#native.depthTest = this.depthTest;
-    this.#native.depthWrite = this.depthWrite;
-    this.#native.opacity =
+    this.nativeMaterial.visible = this.visible;
+    this.nativeMaterial.side = this.#state.side;
+    this.nativeMaterial.shadowSide = this.#state.shadowSide;
+    this.nativeMaterial.forceSinglePass = this.forceSinglePass;
+    this.nativeMaterial.allowOverride = this.allowOverride;
+    this.nativeMaterial.alphaToCoverage = this.alphaToCoverage;
+    this.nativeMaterial.colorWrite = this.colorWrite;
+    this.nativeMaterial.depthFunc = this.#state.depthFunc;
+    if (
+      this.nativeMaterial.polygonOffset?.factor !==
+        this.#state.polygonOffset?.factor ||
+      this.nativeMaterial.polygonOffset?.units !==
+        this.#state.polygonOffset?.units
+    )
+      this.nativeMaterial.polygonOffset = this.#state.polygonOffset;
+    this.nativeMaterial.depthTest = this.depthTest;
+    this.nativeMaterial.depthWrite = this.depthWrite;
+    this.nativeMaterial.opacity =
       this.transparent && !this.opacityNode ? this.opacity : 1;
-    return this.#native;
+    return this.nativeMaterial;
   }
-  dispose() {
-    this.#native?.dispose();
-    this.#native = undefined;
+  override dispose() {
+    this.nativeMaterial?.dispose();
+    this.nativeMaterial = undefined;
+    this.dispatchEvent({ type: "dispose" });
   }
 }
