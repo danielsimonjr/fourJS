@@ -347,6 +347,44 @@ it("retains disabled links, enforces solve budgets and restores prior chains on 
   dispose();
 });
 
+it("rolls back whole Euler turns, signed quaternion components and world poses after a later chain fails", () => {
+  const { mesh, root, mid, tip, goal, ik, dispose } = rig();
+  try {
+    mesh.position.set(2, -1, 5);
+    mesh.rotation.set(0.3, -0.7, 0.5);
+    root.quaternion.set(0.1, -0.2, 0.3, -0.8).normalize();
+    mid.rotation.set(-0.25, 0.4, 7.1, "ZXY");
+    const snapshot = () =>
+      [root, mid, tip, goal].map((bone) => ({
+        angles: bone.rotation.toArray(),
+        quaternion: bone.quaternion.toArray(),
+        authority: bone.native.transformAuthority,
+        matrix: bone.matrixWorld.toArray(),
+        position: world(bone).toArray(),
+      }));
+    mesh.updateMatrixWorld(true);
+    mid.native.transformAuthority = "animation";
+    const before = snapshot();
+    const invalid = {
+      ...ik,
+      links: [{ index: 1, limitation: new F.Vector3() }],
+    };
+    const solver = new CCDIKSolver(mesh, [ik, invalid]);
+    expect(() => solver.update()).toThrow(/unit length/);
+    expect(snapshot()).toEqual(before);
+    // Subsequent writes remain live and use the restored angle order.
+    mid.native.transformAuthority = "manual";
+    mid.rotation.z += 0.25;
+    expect(mid.rotation.z).toBe(7.35);
+    expect(mid.quaternion.toArray()).toEqual(
+      new F.Quaternion().setFromEuler(mid.rotation).toArray(),
+    );
+    expect(world(tip).toArray()).not.toEqual(before[2].position);
+  } finally {
+    dispose();
+  }
+});
+
 it("keeps a renderable line and markers on the moving bones under a different parent, releasing only owned resources", () => {
   const { mesh, goal, tip, mid, root, ik, dispose } = rig();
   mesh.position.set(-2, 3, 6);

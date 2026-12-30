@@ -117,8 +117,12 @@ export class CCDIKSolver {
   #apply(iks: readonly IK[], blend: number): this {
     const work = chains(this.mesh, iks);
     const snapshots = new Map<
-      Node,
-      { rotation: Node["rotation"]; authority: Node["transformAuthority"] }
+      Bone,
+      {
+        rotation: Node["rotation"];
+        angles: Bone["rotation"];
+        authority: Node["transformAuthority"];
+      }
     >();
     const target = new Vector3();
     try {
@@ -147,8 +151,9 @@ export class CCDIKSolver {
             throw new RangeError(
               "IK requires writable joint world transforms.",
             );
-          if (!snapshots.has(joint))
-            snapshots.set(joint, {
+          if (!snapshots.has(bone))
+            snapshots.set(bone, {
+              angles: bone.rotation.clone(),
               rotation: joint.rotation.clone(),
               authority,
             });
@@ -179,16 +184,28 @@ export class CCDIKSolver {
       // A later chain may fail after an earlier one has written shared bones.
       beginOwnedTransformWrite();
       try {
-        for (const [node, { rotation }] of snapshots)
-          node.rotation.copy(rotation);
+        for (const [bone, { rotation, angles }] of snapshots) {
+          // A quaternion write reconstructs canonical Euler angles. Restore
+          // authored turns only when needed, so a quaternion-authored pose
+          // retains its exact sign and components without a round trip.
+          bone.native.rotation.copy(rotation);
+          const current = bone.rotation;
+          if (
+            !Object.is(current.x, angles.x) ||
+            !Object.is(current.y, angles.y) ||
+            !Object.is(current.z, angles.z) ||
+            current.order !== angles.order
+          )
+            current.copy(angles);
+        }
         for (const { effector } of work) resolveWorldTransform(effector.native);
       } finally {
         endOwnedTransformWrite();
       }
       throw error;
     } finally {
-      for (const [node, { authority }] of snapshots)
-        node.transformAuthority = authority;
+      for (const [bone, { authority }] of snapshots)
+        bone.native.transformAuthority = authority;
     }
   }
 
