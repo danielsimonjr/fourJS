@@ -1525,6 +1525,11 @@ export function registerTextureUploadTest(): void {
   test("matches authored Lambert and Phong scenes under ambient and direct lights", async ({
     page,
   }, info) => {
+    test.slow(
+      info.project.name === "chromium" &&
+        process.env["RUNNER_ENVIRONMENT"] === "self-hosted",
+      "Compiling shaders and reading back 60 frames exceeded two minutes on shared SwiftShader workers.",
+    );
     await loadProbe(
       page,
       "three-classic-materials-page.ts",
