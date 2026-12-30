@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene views and geometry
+
+- Render stereo eyes and camera arrays into pixel viewports. Select a level of detail by distance, zoom and hysteresis and restore its child levels from JSON.
+- Preserve secondary UVs and tangents when editing, cloning and serializing compatible geometries. Return interpolated secondary UVs when picking a mesh.
+
 ### 2026-12-30 — Shader expressions
 
 - Animate material values and read camera and object transforms with the opt-in shader API. Add typed integer operations, UV mapping, color conversion, blend modes and oscillators.

@@ -40,7 +40,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 355 of 443 exports on `three`, 358 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -73,6 +73,28 @@ renderer.setAnimationLoop((time) => {
 On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and material after their last use, then dispose the renderer. Cloned meshes can share resources. Dispose controls to release their DOM listeners.
 
 For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. Calling `await renderer.setAnimationLoop(callback)` also initializes the WebGPU adapter. `getAnimationLoop()` returns its current callback or `null`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
+
+## Draw two views
+
+Create a `StereoCamera` and pass its left and right eyes to an `ArrayCamera`. Leave the eyes unparented. The stereo rig writes each eye's world pose from the source camera and preserves its viewport. Call `update` before drawing whenever the source pose or lens changes.
+
+```ts
+import { ArrayCamera, StereoCamera, Vector4 } from "three";
+
+const rig = new StereoCamera();
+rig.aspect = 0.5;
+const pair = new ArrayCamera([rig.cameraL, rig.cameraR]);
+const width = renderer.domElement.width;
+const height = renderer.domElement.height;
+const half = Math.floor(width / 2);
+rig.cameraL.viewport = new Vector4(0, 0, half, height);
+rig.cameraR.viewport = new Vector4(half, 0, width - half, height);
+rig.update(camera);
+camera.getWorldPosition(pair.position);
+renderer.render(scene, pair);
+```
+
+Viewports use drawing-buffer pixels. Recompute the rectangles when the buffer is resized. Save the source camera and rebuild the stereo rig and view list at runtime. An `LOD` picks one visible level from the array camera's position and zoom for both eyes and the shared shadow pass. Set `autoUpdate` to false for manual selection. Each level needs a distinct direct child, a finite distance and a hysteresis fraction between zero and one.
 
 ## Edit and exchange a model
 
@@ -164,7 +186,7 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 
 - **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid backgrounds, fog, mesh picking and orbit controls. Recompute projection matrices after editing lens settings. To render shadows, set `renderer.shadowMap.enabled = true`, set `castShadow` on a light and a mesh, and set `receiveShadow` on a lit surface.
 - **Shadows** support the native nine-tap PCF filter with either `PCFShadowMap` or `PCFSoftShadowMap`. The adapters reject Basic and VSM modes. With `renderer.shadowMap.autoUpdate = false`, set `renderer.shadowMap.needsUpdate = true` to refresh the atlas. A new allocation or changed projection can still trigger an update.
-- **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
+- **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Secondary UVs use `uv1` with two components. The four-component `tangent` stores handedness in the last component. Both streams survive cloning, vertex expansion and geometry JSON round trips. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
 - **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. This adapter does not add instanced draw calls.
 - **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
 - **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and transform clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.

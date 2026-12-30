@@ -6965,3 +6965,7 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Deferred shader inputs
 
 Compile compatibility expressions through the existing typed graph. Reflect only the uniforms reachable in the final material. Update those values at the frame boundary and read camera and object attributes per draw. Use the renderer frame ordinal even if a material skipped several frames. Keep arbitrary shader source outside the API per RFC 0012.
+
+### 2026-12-30 — Multiple views
+
+Use the drawing-buffer size for compatibility viewports. Preserve stereo shifts in native lens settings so the projections survive backend changes. A compatibility LOD chooses one level from the array camera pose for every eye and the shadow pass. The native scene package retains independent per-view level selection. Keep secondary UVs and tangents in the native geometry streams across edits.
