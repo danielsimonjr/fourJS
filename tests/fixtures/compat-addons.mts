@@ -492,6 +492,49 @@ import { TeapotGeometry } from "three/addons/geometries/TeapotGeometry.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
 
+import { AnimationClipCreator } from "three/addons/animation/AnimationClipCreator.js";
+import {
+  CCDIKSolver,
+  type CCDIKHelper,
+  type IK,
+} from "three/addons/animation/CCDIKSolver.js";
+import type { SkinnedMesh } from "three";
+
+export function reach(mesh: SkinnedMesh, scene: Scene) {
+  const controls: IK = {
+    target: 3,
+    effector: 2,
+    iteration: 8,
+    links: [
+      { index: 1, limitation: new Vector3(0, 0, 1) },
+      {
+        index: 0,
+        rotationMin: new Vector3(-1, -1, -1),
+        rotationMax: new Vector3(1, 1, 1),
+      },
+    ],
+  };
+  const solver = new CCDIKSolver(mesh, [controls]);
+  const helper: CCDIKHelper = solver.createHelper(0.1);
+  scene.add(helper);
+  const clips: AnimationClip[] = [
+    AnimationClipCreator.CreateRotationAnimation(3, "y"),
+    AnimationClipCreator.CreateScaleAxisAnimation(2, "z"),
+    AnimationClipCreator.CreateVisibilityAnimation(1),
+    AnimationClipCreator.CreateShakeAnimation(1, new Vector3(1, 0, 0)),
+    AnimationClipCreator.CreatePulsationAnimation(1, 0.1),
+    AnimationClipCreator.CreateMaterialColorAnimation(2, [
+      new Color(0xffffff),
+      new Color(0),
+    ]),
+  ];
+  solver.updateOne(controls, 0.5).update();
+  helper.updateMatrixWorld(true);
+  scene.remove(helper);
+  helper.dispose();
+  return clips;
+}
+
 import { AnimationMixer, type BufferAttribute, type Skeleton } from "three";
 import { BVHLoader, type BVH } from "three/addons/loaders/BVHLoader.js";
 import { MD2Loader } from "three/addons/loaders/MD2Loader.js";

@@ -6,6 +6,10 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
   return Object.freeze({
     three: prefix + "three",
     "three/webgpu": prefix + "webgpu",
+    "three/addons/animation/AnimationClipCreator.js":
+      prefix + "addons/animation/AnimationClipCreator.js",
+    "three/addons/animation/CCDIKSolver.js":
+      prefix + "addons/animation/CCDIKSolver.js",
     "three/addons/controls/OrbitControls.js":
       prefix + "addons/controls/OrbitControls.js",
     "three/addons/controls/MapControls.js":

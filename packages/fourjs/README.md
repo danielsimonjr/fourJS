@@ -1142,6 +1142,8 @@ The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange
 
 ### Morph and joint playback
 
+The [procedural clip and IK example](../../docs/guides/three-compatibility.md#generate-motion-and-aim-a-chain) combines the optional `AnimationClipCreator` and `CCDIKSolver` animation modules. Run the mixer before solving for the final bone pose. Add the optional `CCDIKHelper` to visualize the target, effector and links.
+
 `GLTFLoader` exposes animated triangle morphs as packed `NumberKeyframeTrack` values. Play the returned clips on their scene, or animate individual target names from the mesh's `morphTargetDictionary`.
 
 ```js

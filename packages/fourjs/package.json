@@ -458,6 +458,14 @@
       "types": "./dist/compat/addons/loaders/XYZLoader.d.ts",
       "import": "./dist/compat/addons/loaders/XYZLoader.js"
     },
+    "./compat/addons/animation/AnimationClipCreator.js": {
+      "types": "./dist/compat/addons/animation/AnimationClipCreator.d.ts",
+      "import": "./dist/compat/addons/animation/AnimationClipCreator.js"
+    },
+    "./compat/addons/animation/CCDIKSolver.js": {
+      "types": "./dist/compat/addons/animation/CCDIKSolver.d.ts",
+      "import": "./dist/compat/addons/animation/CCDIKSolver.js"
+    },
     "./compat/addons/controls/OrbitControls.js": {
       "types": "./dist/compat/addons/controls/OrbitControls.d.ts",
       "import": "./dist/compat/addons/controls/OrbitControls.js"

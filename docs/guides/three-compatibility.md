@@ -29,6 +29,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three`                                          | `./compat/three`                                    |
 | `three/webgpu`                                   | `./compat/webgpu`                                   |
 | `three/tsl`                                      | `./compat/tsl`                                      |
+| `three/addons/animation/AnimationClipCreator.js` | `./compat/addons/animation/AnimationClipCreator.js` |
+| `three/addons/animation/CCDIKSolver.js`          | `./compat/addons/animation/CCDIKSolver.js`          |
 | `three/addons/controls/ArcballControls.js`       | `./compat/addons/controls/ArcballControls.js`       |
 | `three/addons/controls/DragControls.js`          | `./compat/addons/controls/DragControls.js`          |
 | `three/addons/controls/FirstPersonControls.js`   | `./compat/addons/controls/FirstPersonControls.js`   |
@@ -290,6 +292,49 @@ Use `FirstPersonControls` to look and move or `FlyControls` to fly and roll. Pas
 Use `Bone`, `Skeleton` and `SkinnedMesh` for triangles with one material, four joint influences per vertex and unsigned 16-bit joint indices. Call `bind()` after updating the world matrices. The adapter computes vertex poses on the CPU, including for bounds and ray hits. The optional bone palette is a native RGBA32F texture. Its layout differs from a byte-backed `DataTexture`.
 
 Object JSON preserves attached and detached binds. glTF accepts attached binds, including explicit bind matrices. The glTF reader imports `JOINTS_0` and `WEIGHTS_0` and uses identity inverse matrices when the file omits them. Keep joints in the scene that uses them. Each copy gets an independent pose. Bind UUID tracks to the original scene. Skinned lines and points and detached glTF export are unsupported.
+
+### Generate motion and aim a chain
+
+`AnimationClipCreator` generates editable clips for the compatibility mixer. Use seconds for the duration and `"x"`, `"y"` or `"z"` for an axis. The rotation track uses an Euler component so it can complete a full turn. The scale track grows one axis from zero to one. Visibility switches off halfway through the period and returns at the end. Color clips animate `.material.color` on meshes with a single material.
+
+```js
+import { AnimationMixer, Vector3 } from "three";
+import { AnimationClipCreator } from "three/addons/animation/AnimationClipCreator.js";
+import { CCDIKSolver } from "three/addons/animation/CCDIKSolver.js";
+
+// The mesh has bones in shoulder, elbow, hand, target order.
+// Attach the target outside the moving arm.
+const ik = {
+  target: 3,
+  effector: 2,
+  links: [{ index: 1, limitation: new Vector3(0, 0, 1) }, { index: 0 }],
+  iteration: 12,
+  maxAngle: Math.PI / 4,
+};
+const solver = new CCDIKSolver(mesh, [ik]);
+const guide = solver.createHelper(0.05);
+scene.add(guide);
+
+const mixer = new AnimationMixer(mesh);
+mixer.clipAction(AnimationClipCreator.CreateRotationAnimation(4, "y")).play();
+
+function pose(deltaSeconds) {
+  mixer.update(deltaSeconds);
+  solver.update();
+}
+
+function release() {
+  scene.remove(guide);
+  guide.dispose();
+  mixer.uncacheRoot(mesh);
+}
+```
+
+`CreateShakeAnimation(seconds, scaleVector)` and `CreatePulsationAnimation(seconds, amplitude)` sample at 10 Hz and hold the final sample. Both accept an optional third argument returning uniform values in [0, 1). The default is the fourJS deterministic random stream. A generated clip can contain up to 100,000 keys.
+
+Call `updateOne(ik, blend)` to solve just one chain. `update(blend)` solves all chains in order. Each chain's `blendFactor` overrides that blend, which defaults to 1. List links from the effector's parent outward. A disabled link stops traversal. Use a unit vector for a hinge and local XYZ radians for `rotationMin` and `rotationMax`. `minAngle` and `maxAngle` bound each angular step. Reach depends on the lengths, limits and iteration count.
+
+The solver temporarily takes constraint authority over manual, animated or constraint-driven joints. Keep their local and world matrices automatic. At most 128 chains, 512 links total, 256 iterations per chain and 32,768 link steps per update are supported. The guide follows the pose on each world-matrix update. Recreate it after changing the number or lengths of chains.
 
 ### Animate related objects
 
