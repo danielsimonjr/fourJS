@@ -429,26 +429,24 @@ const MAX_CENTROID_SPEED = 12;
 const MINIMUM_BRIGHT_PIXELS = 1000;
 
 /**
- * Milliseconds allowed for the recovery to run `"recovering"` → `"animated"`.
+ * Browser-clock milliseconds allowed for `"recovering"` → `"animated"`.
  *
- * The sweep is 90 fixed steps = 1.5 s of simulation; the probe measured
- * **1 422–1 617 ms** of wall clock. 15 s is ten times that.
+ * The sweep is 90 fixed steps = 1.5 s of simulation. 15 s is ten times that.
  */
 const RECOVERY_TIMEOUT_MS = 15_000;
 
 /**
- * Least wall-clock milliseconds the recovery may take.
+ * Least simulation milliseconds the recovery may take.
  *
  * The sweep is a *timed* blend, not a scripted snap: 90 fixed steps at 1/60 s
- * cannot finish in less than 1.5 s of simulation, and simulation time never runs
- * ahead of the wall clock (§10 drops time, it never invents it). 1 000 ms is
+ * cannot finish in less than 1.5 s of simulation. 1 000 ms is
  * two-thirds of that floor, so it fails only a page that skipped the sweep.
  */
 const RECOVERY_MINIMUM_MS = 1000;
 
 /**
  * Milliseconds allowed for the chain to collapse onto the floor before the
- * recovery is requested. A ceiling for `expect.poll`, not a fixed wait: the
+ * recovery is requested. A ceiling for advancing the browser clock: the
  * fall takes ~1 s of simulation, and polling stops the moment the centroid
  * crosses the floor line.
  */
@@ -1086,47 +1084,54 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
   test("RECOVER: a second click blends the chain back onto its animation (§19, §110)", async ({
     page,
   }) => {
+    // Keep the page still during framebuffer readback. A contended
+    // SwiftShader screenshot can take longer than the entire 1.5 s sweep.
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
     const errors = await openBlending(page);
     const canvas = page.locator("#scene");
     const status = page.locator("#status");
     await waitForRunning(page);
+    // Seed the animation timestamp and establish the wave's pose history.
+    await page.clock.runFor(200);
     const rect = await cssRectOf(canvas);
 
-    // Into the ragdoll, and let it collapse onto the floor. Polled rather than
-    // a fixed wait: under SwiftShader CPU contention a fixed pause can catch
-    // the chain mid-fall, and the assertion needs "it got there", not "it got
-    // there on schedule".
+    // The real pointer click switches mode. Advance the demo's animation
+    // callbacks until the published centroid crosses the floor threshold.
     await clickWorldPoint(page, rect, PLATE_POINT);
+    await page.clock.runFor(32);
     await expect(status).toHaveAttribute("data-mode", "ragdoll");
-    await expect
-      .poll(async () => readNumber(page, "chain-y"), {
-        message:
-          "the chain never left the wave band, so there is nothing to recover from",
-        timeout: COLLAPSE_TIMEOUT_MS,
-      })
-      .toBeLessThan(RAGDOLL_FLOOR_Y);
+    for (let ms = 0; ms < COLLAPSE_TIMEOUT_MS; ms += 100) {
+      await page.clock.runFor(100);
+      if ((await readNumber(page, "chain-y")) < RAGDOLL_FLOOR_Y) break;
+    }
+    expect(
+      await readNumber(page, "chain-y"),
+      "the chain never left the wave band, so there is nothing to recover from",
+    ).toBeLessThan(RAGDOLL_FLOOR_Y);
     const cyclesBefore = await readNumber(page, "cycles");
 
-    // §19's second switch: the weight sweep, then the re-type. The clock
-    // starts BEFORE the click that starts the sweep: the click→"animated"
-    // interval is then a strict superset of the 1.5 s sweep, so the
-    // RECOVERY_MINIMUM_MS lower bound below is deterministic. (It used to
-    // start after `expectPlate`, whose SwiftShader screenshot could swallow
-    // 500+ ms of the sweep — the recorded 1-in-3 hard fail of this spec.)
-    // Measure elapsed time independently of system clock corrections.
-    const sweepStartedAt = performance.now();
+    // Observe both the blend weight and the actual plate pixels halfway
+    // through the sweep, before the browser can draw the final green plate.
+    const sweepStartedAt = await readNumber(page, "simulation-time");
     await clickWorldPoint(page, rect, PLATE_POINT);
+    const midpointMs = 750;
+    await page.clock.runFor(midpointMs);
     await expect(status).toHaveAttribute("data-mode", "recovering");
+    const weight = await readNumber(page, "weight");
+    expect(weight).toBeGreaterThan(0);
+    expect(weight).toBeLessThan(1);
     await expectPlate(canvas, PLATE_RECOVERING_RGB, "recovering");
 
-    await expect(status).toHaveAttribute("data-mode", "animated", {
-      timeout: RECOVERY_TIMEOUT_MS,
-    });
-    const sweepMs = performance.now() - sweepStartedAt;
-
-    // The sweep is a timed 1.5 s blend, not a scripted snap: 90 fixed steps
-    // cannot pass in less wall clock than that (§10 drops time, never invents
-    // it). Measured 1 422–1 617 ms.
+    // Measure the first animated sample in simulation time so that the
+    // screenshot itself cannot satisfy the minimum sweep duration.
+    for (let ms = midpointMs; ms < RECOVERY_TIMEOUT_MS; ms += 50) {
+      await page.clock.runFor(50);
+      if ((await status.getAttribute("data-mode")) === "animated") break;
+    }
+    await expect(status).toHaveAttribute("data-mode", "animated");
+    const sweepMs =
+      ((await readNumber(page, "simulation-time")) - sweepStartedAt) * 1000;
     expect(
       sweepMs,
       `the recovery finished in ${String(sweepMs)} ms — too fast to be a 1.5 s weight sweep`,
@@ -1149,6 +1154,7 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
     // it is riding the wave and not resting at one height that happens to be
     // inside it. Screenshots here starved the simulation: 4 s of wall clock
     // was less than one 3.6 s period once §10 dropped time.
+    await page.clock.resume();
     const wave = await watchPublishedChain(
       page,
       (samples) => chainYSpan(samples) > WAVE_SPAN_MINIMUM,
