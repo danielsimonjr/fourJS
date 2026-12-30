@@ -488,7 +488,12 @@ export async function readModels(
       if (model.lineMaterials)
         for (const { material, lineDash } of model.lineMaterials.values())
           if (lineDash) snapshot.lines.set(material, lineDash);
-      snapshot.append(model.scene, file.name, model.frames);
+      snapshot.append(
+        model.scene,
+        file.name,
+        model.frames,
+        ["glb", "gltf", "json", "js"].includes(extension(file)),
+      );
       if (!snapshot.items.slice(start).some((item) => item.kind !== "Group"))
         throw new Error(
           "The model has no editable geometry, cameras or lights.",

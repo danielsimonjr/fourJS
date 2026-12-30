@@ -4,12 +4,13 @@ import {
   type GeometryGroup,
 } from "fourJS/geometry";
 import {
+  PointMaterial,
   StandardMaterial,
   UnlitMaterial,
   type Material,
 } from "fourJS/materials";
 import { Euler, linearToSrgb } from "fourJS/math";
-import { Mesh, Texture } from "fourJS/render";
+import { Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
   DirectionalLight,
@@ -68,7 +69,14 @@ function describe(node: Node) {
       zoom: node.zoom,
       ...(node instanceof PerspectiveCamera
         ? { fov: node.fieldOfView * degrees }
-        : { size: node.top - node.bottom }),
+        : {
+            size: Math.min(10000, Math.max(0.01, node.top - node.bottom)),
+            customFrustum: true,
+            left: node.left,
+            right: node.right,
+            top: node.top,
+            bottom: node.bottom,
+          }),
     };
   } else if (
     node instanceof DirectionalLight ||
@@ -163,7 +171,11 @@ export class ModelSnapshot {
     return image;
   }
 
-  #finish(item: Item, material: StandardMaterial | UnlitMaterial) {
+  #finish(
+    item: Item,
+    material: StandardMaterial | UnlitMaterial,
+    explicitState: boolean,
+  ) {
     const rgba =
       material instanceof StandardMaterial
         ? material.baseColor
@@ -180,9 +192,19 @@ export class ModelSnapshot {
       surface.lineStyle = "dashed";
       [surface.dashSize, surface.gapSize, surface.dashScale] = pattern;
     }
-    if (material.transparent) surface.transparent = true;
+    // The editor normally enables blending for textures and low opacity.
+    // glTF and Object JSON can explicitly keep an opaque or cutout surface.
+    if (
+      material.transparent ||
+      (explicitState &&
+        (opacity < 1 ||
+          image ||
+          (material instanceof StandardMaterial && material.transmission > 0)))
+    )
+      surface.transparent = material.transparent;
     if (!material.depthTest) surface.depthTest = false;
-    if (!material.depthWrite) surface.depthWrite = false;
+    if (!material.depthWrite || (explicitState && opacity < 1))
+      surface.depthWrite = material.depthWrite;
     if (material.forceSinglePass) surface.forceSinglePass = true;
     if (item.mesh?.colors && !material.vertexColors)
       surface.vertexColors = false;
@@ -194,6 +216,10 @@ export class ModelSnapshot {
     }
     item.metalness = material.metalness;
     item.roughness = material.roughness;
+    if (material instanceof PointMaterial) {
+      surface.pointSize = material.size;
+      surface.sizeAttenuation = material.sizeAttenuation;
+    }
     if (material.flatShading) item.flatShading = true;
     if (material.alphaCutoff) surface.alphaTest = material.alphaCutoff;
     const strength = Math.max(...material.emissive, 1);
@@ -276,6 +302,7 @@ export class ModelSnapshot {
   #mesh(
     item: Item,
     geometry: BufferGeometry,
+    explicitState: boolean,
     material?: Material,
     group?: GeometryGroup,
   ) {
@@ -316,7 +343,7 @@ export class ModelSnapshot {
       material instanceof StandardMaterial ||
       material instanceof UnlitMaterial
     )
-      this.#finish(item, material);
+      this.#finish(item, material, explicitState);
   }
 
   /** Retain local transforms and turn multi-material draws into separately editable children. */
@@ -324,6 +351,7 @@ export class ModelSnapshot {
     root: Node,
     filename: string,
     frames?: ReadonlyMap<Node, Keyframe[]>,
+    explicitState = false,
   ): void {
     const joints = new Map<Bone, string>();
     const pending: {
@@ -341,7 +369,14 @@ export class ModelSnapshot {
       const keys = frames?.get(node);
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
-      if (node instanceof Mesh) {
+      if (node instanceof PointCloud) {
+        // The render proxy expands points into quads for the active camera.
+        // Keep the authored streams, indices and draw range instead.
+        if (!(node.material instanceof PointMaterial))
+          throw new Error("Expected a point material for the imported cloud.");
+        this.#mesh(item, node.source, explicitState, node.material);
+        this.#append(item, name, parentId);
+      } else if (node instanceof Mesh) {
         const mesh = node as Mesh<Material | readonly Material[]>;
         const { material, skeleton } = mesh;
         const geometry = mesh.bindGeometry;
@@ -379,6 +414,7 @@ export class ModelSnapshot {
             this.#mesh(
               draw,
               geometry,
+              explicitState,
               material[group.materialIndex] as Material | undefined,
               group,
             );
@@ -400,7 +436,12 @@ export class ModelSnapshot {
           const surface: unknown = Array.isArray(material)
             ? material[geometry.groups[0]?.materialIndex ?? 0]
             : material;
-          this.#mesh(item, geometry, surface as Material | undefined);
+          this.#mesh(
+            item,
+            geometry,
+            explicitState,
+            surface as Material | undefined,
+          );
           rememberDeformation(item);
           this.#append(item, name, parentId);
         }

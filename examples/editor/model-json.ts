@@ -14,6 +14,7 @@ import { linearToSrgb } from "fourJS/math";
 import { Mesh, Texture } from "fourJS/render";
 import type { Group } from "fourJS/scene";
 import { dashPattern, lineWarning } from "./line-display.js";
+import { pointStyle } from "./material-options.js";
 import type { Item } from "./types.js";
 
 function color(channels: readonly number[]) {
@@ -52,6 +53,8 @@ export function textureImage(texture: Texture) {
   return canvas.toDataURL("image/png");
 }
 
+type DrawStyle = ReturnType<typeof dashPattern> | ReturnType<typeof pointStyle>;
+
 /** Give Three's dashed line shader cumulative distances on a temporary copy.
  * A shared indexed vertex can occur at multiple distances in the draw order. */
 export function sceneJson(
@@ -60,14 +63,14 @@ export function sceneJson(
   items: readonly Item[] = [],
 ) {
   const styles = new Map(items.map((item) => [item.id, item.surface]));
-  const dashed = new Map<Material, ReturnType<typeof dashPattern>>();
+  const draws = new Map<Material, DrawStyle>();
   const restore: (() => void)[] = [];
   let available = 1_000_000;
   try {
     scene.traverse((node) => {
       if (
         !(node instanceof Mesh) ||
-        node.bindGeometry.mode !== "lines" ||
+        node.bindGeometry.mode === "triangles" ||
         !(
           node.material instanceof StandardMaterial ||
           node.material instanceof UnlitMaterial
@@ -77,10 +80,14 @@ export function sceneJson(
       const id = node.metadata.editorId ?? node.parent?.metadata.editorId;
       const surface = typeof id === "string" ? styles.get(id) : undefined;
       const source = node.bindGeometry;
+      if (source.mode === "points") {
+        draws.set(node.material, pointStyle(surface));
+        return;
+      }
       if (surface?.lineStyle !== "dashed" || lineWarning(source, surface))
         return;
       const pattern = dashPattern(surface);
-      dashed.set(node.material, pattern);
+      draws.set(node.material, pattern);
       if (pattern.gapSize === 0) return;
       available -= source.indices?.length ?? source.vertexCount;
       if (available < 0)
@@ -92,7 +99,7 @@ export function sceneJson(
       });
       node.geometry = computeLineDistances(copy);
     });
-    return writeScene(scene, animations, dashed);
+    return writeScene(scene, animations, draws);
   } finally {
     for (const reset of restore) reset();
   }
@@ -101,7 +108,7 @@ export function sceneJson(
 function writeScene(
   scene: Group,
   animations: readonly AnimationClip[],
-  dashed: Map<Material, ReturnType<typeof dashPattern>>,
+  draws: Map<Material, DrawStyle>,
 ) {
   const nodeAnimations = animations.length
     ? new Map([[scene, animations]])
@@ -139,6 +146,19 @@ function writeScene(
       add("metalnessMap", material.metalnessMap);
       add("emissiveMap", material.emissiveMap);
       add("aoMap", material.occlusionMap);
+      add("lightMap", material.lightMap);
+      if (!material.unlit) {
+        add("specularColorMap", material.specularColorMap);
+        add("clearcoatMap", material.clearcoatMap);
+        add("clearcoatNormalMap", material.clearcoatNormalMap);
+        add("clearcoatRoughnessMap", material.clearcoatRoughnessMap);
+        add("sheenColorMap", material.sheenColorMap);
+        add("sheenRoughnessMap", material.sheenRoughnessMap);
+        add("iridescenceMap", material.iridescenceMap);
+        add("iridescenceThicknessMap", material.iridescenceThicknessMap);
+        add("transmissionMap", material.transmissionMap);
+        add("thicknessMap", material.thicknessMap);
+      }
     }
   }
   scene.traverse((node) => {
@@ -156,14 +176,31 @@ function writeScene(
     nodeAnimations,
     images: Object.values(meta.images),
     textures: Object.values(meta.textures),
-    material(material) {
+    material(material, fields) {
       if (!(
         material instanceof StandardMaterial ||
         material instanceof UnlitMaterial
       ))
         throw new Error("Expected standard or unlit scene materials.");
       const mode = modes.get(material);
-      const pattern = dashed.get(material);
+      // One line or texture switches the writer to custom records for the
+      // entire scene. Keep native PBR, alpha and depth state on every mesh.
+      if (mode === "triangles") {
+        const record = fields();
+        const maps = mapped.get(material);
+        if (
+          maps &&
+          record.type === "MeshStandardMaterial" &&
+          Object.keys(maps).some((key) =>
+            /^(specularColor|clearcoat|sheen|iridescence|transmission|thickness)/.test(
+              key,
+            ),
+          )
+        )
+          record.type = "MeshPhysicalMaterial";
+        return { ...record, ...maps };
+      }
+      const pattern = draws.get(material);
       const rgba =
         material instanceof StandardMaterial
           ? material.baseColor
@@ -172,27 +209,20 @@ function writeScene(
         type:
           mode === "points"
             ? "PointsMaterial"
-            : mode === "lines"
-              ? pattern
-                ? "LineDashedMaterial"
-                : "LineBasicMaterial"
-              : material instanceof UnlitMaterial || material.unlit
-                ? "MeshBasicMaterial"
-                : "MeshStandardMaterial",
+            : pattern
+              ? "LineDashedMaterial"
+              : "LineBasicMaterial",
         color: color(rgba),
         ...pattern,
         opacity: material.opacity * rgba[3],
         vertexColors: material.vertexColors,
         side: ["front", "back", "double"].indexOf(material.side),
         transparent: material.transparent,
+        depthTest: material.depthTest,
+        depthWrite: material.depthWrite,
+        forceSinglePass: material.forceSinglePass,
         ...(material instanceof StandardMaterial &&
-          !material.unlit &&
-          mode === "triangles" && {
-            roughness: material.roughness,
-            metalness: material.metalness,
-            emissive: color(material.emissive),
-            flatShading: material.flatShading,
-          }),
+          material.alphaCutoff != null && { alphaTest: material.alphaCutoff }),
         ...mapped.get(material),
       };
     },

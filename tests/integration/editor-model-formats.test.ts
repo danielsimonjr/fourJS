@@ -8,7 +8,13 @@ import {
 } from "fourJS/geometry";
 import { StandardMaterial, liveMaterialCount } from "fourJS/materials";
 import { Mesh, liveTextureCount } from "fourJS/render";
-import { Bone, Group, Skeleton, MorphWeights } from "fourJS/scene";
+import {
+  Bone,
+  Group,
+  Skeleton,
+  MorphWeights,
+  OrthographicCamera,
+} from "fourJS/scene";
 import {
   exportExtensions,
   exportModel,
@@ -19,6 +25,7 @@ import {
   buildImportedMesh,
 } from "../../examples/editor/imported-mesh.js";
 import { load, object, save } from "../../examples/editor/project.js";
+import { cameraLens } from "../../examples/editor/camera-lens.js";
 import type { ClipRange } from "../../examples/editor/types.js";
 
 const triangle =
@@ -345,6 +352,165 @@ describe("scene editor model interchange", () => {
     );
     expect(live()).toEqual(before);
   });
+  it.each([
+    { surface: {}, size: 3, attenuated: false },
+    { surface: { sizeAttenuation: true }, size: 0.05, attenuated: true },
+    {
+      surface: { sizeAttenuation: false, pointSize: 12 },
+      size: 12,
+      attenuated: false,
+    },
+  ])(
+    "reimports indexed Object JSON point draws with $size units and attenuation $attenuated",
+    async ({ surface, size, attenuated }) => {
+      const item = object("Mesh", [0, 0, 0], "#00ff00");
+      item.mesh = {
+        mode: "points",
+        positions: [0, 0, 0, 1, 2, 3, 4, 5, 6],
+        indices: [2, 0],
+        colors: [1, 0, 0, 0.5, 0, 1, 0, 1, 0, 0, 1, 1],
+      };
+      item.surface = surface;
+      const branch = buildImportedMesh(item);
+      branch.metadata.editorId = item.id;
+      const draw = branch.children[0];
+      if (!(draw instanceof Mesh)) throw Error("Missing point draw.");
+      draw.position.set(2, 4, 6);
+      try {
+        const doc = exportModel(branch, "json", [item]);
+        const serialized = JSON.parse(await doc.text());
+        expect(serialized.materials[0]).toMatchObject({
+          type: "PointsMaterial",
+          size,
+          sizeAttenuation: attenuated,
+        });
+        const items = await importModels([new File([doc], "cloud.json")]);
+        const restored = load(save({ name: "Cloud", items })).items.find(
+          (i) => i.mesh?.mode === "points",
+        )!;
+        expect(restored.position).toEqual([2, 4, 6]);
+        expect(restored.mesh!.positions).toEqual(item.mesh.positions);
+        expect(restored.mesh!.indices).toEqual(item.mesh.indices);
+        expect(restored.mesh!.colors).toEqual(item.mesh.colors);
+        expect(restored.surface).toMatchObject({
+          pointSize: size,
+          sizeAttenuation: attenuated,
+        });
+        expect(restored.color).toBe("#00ff00");
+      } finally {
+        draw.bindGeometry.dispose();
+        draw.material.dispose();
+        draw.dispose();
+      }
+    },
+  );
+
+  it.each(["json", "glb", "gltf"])(
+    "keeps cutout opacity separate from blending in %s",
+    async (ext) => {
+      const { root, dispose } = model();
+      const lines = new Mesh(
+        new BufferGeometry({
+          positions: new Float32Array([0, 0, 0, 1, 1, 1]),
+          mode: "lines",
+        }),
+        new StandardMaterial(),
+      );
+      try {
+        const box = root.children[0];
+        if (
+          !(box instanceof Mesh) ||
+          !(box.material instanceof StandardMaterial)
+        )
+          throw Error("Missing surface.");
+        const paint = box.material;
+        paint.opacity = 0.75;
+        paint.transparent = false;
+        paint.alphaCutoff = 0.4;
+        paint.depthWrite = true;
+        paint.depthTest = false;
+        paint.forceSinglePass = true;
+        paint.clearcoat = 0.6;
+        paint.setEmissive(0, 3, 0);
+        if (ext === "json") root.add(lines);
+        const blob = exportModel(root, ext);
+        const items = await importModels([new File([blob], "cutout." + ext)]);
+        const item = load(save({ name: "Cutout", items })).items.find(
+          (i) => i.name === "Box",
+        )!;
+        expect(item.opacity).toBeCloseTo(0.75);
+        expect(item.surface?.alphaTest).toBeCloseTo(0.4);
+        expect(item.surface?.transparent).toBe(false);
+        expect(item.surface?.clearcoat).toBeCloseTo(0.6);
+        expect(item.emissive).toBe("#00ff00");
+        expect(item.surface?.emissiveIntensity).toBeCloseTo(3);
+        if (ext === "json") {
+          expect(item.surface?.depthTest).toBe(false);
+          expect(item.surface?.depthWrite).toBe(true);
+          expect(item.surface?.forceSinglePass).toBe(true);
+        }
+      } finally {
+        lines.material.dispose();
+        lines.bindGeometry.dispose();
+        lines.dispose();
+        dispose();
+      }
+    },
+  );
+
+  it.each(["json", "glb", "gltf"])(
+    "restores the authored orthographic bounds independent of viewport aspect in %s",
+    async (ext) => {
+      const { root, dispose } = model();
+      const shifted = ext === "json";
+      const lens = {
+        left: shifted ? -2 : -6,
+        right: 6,
+        top: 4,
+        bottom: shifted ? -1 : -4,
+        near: 0.5,
+        far: 123,
+        zoom: 2,
+      };
+      const camera = new OrthographicCamera(lens);
+      camera.name = "Survey";
+      camera.position.set(3, 4, 5);
+      root.add(camera);
+      try {
+        if (shifted) {
+          expect(() => exportModel(root, "gltf")).toThrow(
+            /centered bounds.*Object JSON/,
+          );
+          expect(() => exportModel(root, "glb")).toThrow(
+            /centered bounds.*Object JSON/,
+          );
+        }
+        const blob = exportModel(root, ext);
+        const items = await importModels([new File([blob], "view." + ext)]);
+        const item = load(save({ name: "View", items })).items.find(
+          (i) => i.name === "Survey",
+        )!;
+        expect(item.position).toEqual([3, 4, 5]);
+        for (const aspect of [0.5, 2]) {
+          const actual = cameraLens(item.camera, aspect);
+          expect(actual.customFrustum).toBe(true);
+          expect(actual.near).toBeCloseTo(lens.near);
+          expect(actual.far).toBeCloseTo(lens.far);
+          if (shifted) expect(actual).toMatchObject(lens);
+          else {
+            // glTF stores the projected dimensions, folding zoom into xmag/ymag.
+            for (const edge of ["left", "right", "top", "bottom"] as const)
+              expect(actual[edge] / actual.zoom).toBeCloseTo(
+                lens[edge] / lens.zoom,
+              );
+          }
+        }
+      } finally {
+        dispose();
+      }
+    },
+  );
+
   it.each(["glb", "gltf", "json"])(
     "round trips physical material and transparency through %s",
     async (ext) => {
