@@ -6949,3 +6949,7 @@ Use the [editor workflow checks](examples/editor/COVERAGE.md) and run the Chromi
 ### 2026-12-30 — Editor installation
 
 Keep Electron in the private `examples/editor/desktop` project with its own npm lockfile. The desktop shell serves the same Vite output as Pages through `fourjs://editor/`. The production web app registers a worker scoped to the editor directory. Preserve the app markup delimiters in `index.html` so website export can remove installation code from a published project.
+
+### 2026-12-30 — Compatibility adapters for scene applications
+
+Keep compatibility routes exact and backed by fourJS implementations. The [additional client](tests/fixtures/compat-addons.mts) runs through compiler aliases alongside the separately verified r187 fixture. The glTF compatibility adapter supports triangle meshes with transform animation. Direct callers needing morph weights, skinning or cubic tracks can use the native APIs. Renderer shadow settings are scoped to one draw and must preserve per-light state when renderers share a scene.

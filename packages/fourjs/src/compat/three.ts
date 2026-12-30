@@ -33,3 +33,5 @@ export {
   AnimationLoader,
 } from "./loaders.js";
 export { Controls } from "./controls.js";
+export { LoadingManager, DefaultLoadingManager } from "./loading-manager.js";
+export { Loader, FileLoader } from "./file-loader.js";

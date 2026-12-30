@@ -1,4 +1,9 @@
-import { AssetManager, jsonLoader } from "@fourjs/assets";
+import {
+  jsonLoader,
+  type AssetManager,
+  type AssetLoadOptions,
+} from "@fourjs/assets";
+import { Loader } from "./file-loader.js";
 import { parseThreeBufferGeometry } from "@fourjs/geometry";
 import { requireHierarchyDepth } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
@@ -42,88 +47,14 @@ import {
   type MeshPhysicalMaterialParameters,
 } from "./standard.js";
 
-type Progress = (event: {
-  loaded: number;
-  total: number;
-  lengthComputable: boolean;
-}) => void;
-abstract class JsonLoader<T> {
-  path = "";
-  requestHeader: Record<string, string> = {};
-  withCredentials = false;
-  readonly #active = new Set<AssetManager<AbortSignal>>();
-  constructor(public manager?: GeometryLoadingManager) {}
+abstract class JsonLoader<T> extends Loader<T, GeometryLoadingManager> {
   abstract parse(input: unknown): T;
-  setPath(path: string) {
-    this.path = path;
-    return this;
-  }
-  setRequestHeader(header: Record<string, string>) {
-    this.requestHeader = header;
-    return this;
-  }
-  setWithCredentials(value: boolean) {
-    this.withCredentials = value;
-    return this;
-  }
-  abort() {
-    for (const assets of this.#active) assets.abort();
-    return this;
-  }
-  load(
+  protected override async fetchAndParse(
     url: string,
-    onLoad: (value: T) => void,
-    onProgress?: Progress,
-    onError?: (error: unknown) => void,
+    assets: AssetManager<AbortSignal>,
+    options: AssetLoadOptions,
   ) {
-    void this.#request(url, onProgress, onLoad).catch((error) => {
-      if (onError) onError(error);
-      else console.error(error);
-    });
-  }
-  loadAsync(url: string, onProgress?: Progress) {
-    return this.#request(url, onProgress);
-  }
-  async #request(
-    url: string,
-    onProgress?: Progress,
-    onLoad?: (value: T) => void,
-  ) {
-    const manager = this.manager,
-      path = this.path + url,
-      resolved = manager?.resolveURL(path) ?? path;
-    const assets = new AssetManager<AbortSignal>({
-      abortController: () => new AbortController(),
-      requestOptions: () => ({
-        headers: this.requestHeader,
-        credentials: this.withCredentials ? "include" : "same-origin",
-      }),
-    });
-    manager?.itemStart(resolved);
-    this.#active.add(assets);
-    try {
-      const data = await assets.load(resolved, jsonLoader, {
-        signal: manager?.abortController?.signal,
-        onProgress: onProgress
-          ? ({ loaded, total }) =>
-              onProgress({
-                loaded,
-                total: total ?? 0,
-                lengthComputable: total !== null,
-              })
-          : undefined,
-      });
-      const result = this.parse(data);
-      onLoad?.(result);
-      return result;
-    } catch (error) {
-      manager?.itemError(resolved);
-      throw error;
-    } finally {
-      this.#active.delete(assets);
-      assets.dispose();
-      manager?.itemEnd(resolved);
-    }
+    return this.parse(await assets.load(url, jsonLoader, options));
   }
 }
 

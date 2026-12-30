@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene controls and model exchange for existing applications
+
+- Add compatibility imports for map and transform controls, glTF loading and export, shared loading managers and file requests. Enable PCF shadows through renderer settings. The [migration guide](docs/guides/three-compatibility.md) covers the supported operations.
+- Preserve target directions, material metadata, pivoted resources and translucent surfaces in compatible glTF exports. Native exporters accept optional metadata and mesh resource callbacks.
+
 ### 2026-12-30 — Installable fourJS Editor
 
 - Install the [web editor](https://danielsimonjr.com/fourJS/editor/) for offline editing and website exports. Complete updates wait for open editor windows to close.

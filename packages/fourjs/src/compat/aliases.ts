@@ -8,6 +8,14 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/webgpu": prefix + "webgpu",
     "three/addons/controls/OrbitControls.js":
       prefix + "addons/controls/OrbitControls.js",
+    "three/addons/controls/MapControls.js":
+      prefix + "addons/controls/MapControls.js",
+    "three/addons/controls/TransformControls.js":
+      prefix + "addons/controls/TransformControls.js",
+    "three/addons/loaders/GLTFLoader.js":
+      prefix + "addons/loaders/GLTFLoader.js",
+    "three/addons/exporters/GLTFExporter.js":
+      prefix + "addons/exporters/GLTFExporter.js",
     "three/tsl": prefix + "tsl",
     "three/addons/math/ImprovedNoise.js":
       prefix + "addons/math/ImprovedNoise.js",

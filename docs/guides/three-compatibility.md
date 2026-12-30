@@ -24,19 +24,23 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                       | Umbrella package subpath                    |
-| ---------------------------------------- | ------------------------------------------- |
-| `three`                                  | `./compat/three`                            |
-| `three/webgpu`                           | `./compat/webgpu`                           |
-| `three/tsl`                              | `./compat/tsl`                              |
-| `three/addons/controls/OrbitControls.js` | `./compat/addons/controls/OrbitControls.js` |
-| `three/addons/loaders/PLYLoader.js`      | `./compat/addons/loaders/PLYLoader.js`      |
-| `three/addons/loaders/STLLoader.js`      | `./compat/addons/loaders/STLLoader.js`      |
-| `three/addons/loaders/XYZLoader.js`      | `./compat/addons/loaders/XYZLoader.js`      |
-| `three/addons/math/ImprovedNoise.js`     | `./compat/addons/math/ImprovedNoise.js`     |
-| `three/addons/math/SimplexNoise.js`      | `./compat/addons/math/SimplexNoise.js`      |
+| Application import                           | Umbrella package subpath                        |
+| -------------------------------------------- | ----------------------------------------------- |
+| `three`                                      | `./compat/three`                                |
+| `three/webgpu`                               | `./compat/webgpu`                               |
+| `three/tsl`                                  | `./compat/tsl`                                  |
+| `three/addons/controls/OrbitControls.js`     | `./compat/addons/controls/OrbitControls.js`     |
+| `three/addons/controls/MapControls.js`       | `./compat/addons/controls/MapControls.js`       |
+| `three/addons/controls/TransformControls.js` | `./compat/addons/controls/TransformControls.js` |
+| `three/addons/loaders/GLTFLoader.js`         | `./compat/addons/loaders/GLTFLoader.js`         |
+| `three/addons/exporters/GLTFExporter.js`     | `./compat/addons/exporters/GLTFExporter.js`     |
+| `three/addons/loaders/PLYLoader.js`          | `./compat/addons/loaders/PLYLoader.js`          |
+| `three/addons/loaders/STLLoader.js`          | `./compat/addons/loaders/STLLoader.js`          |
+| `three/addons/loaders/XYZLoader.js`          | `./compat/addons/loaders/XYZLoader.js`          |
+| `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
+| `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-15 the runtime name inventory found 298 of 443 exports on `three`, 301 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. All six listed add-on modules expose the corresponding named constructor. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 302 of 443 exports on `three`, 305 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -70,9 +74,35 @@ On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and mat
 
 For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. Calling `await renderer.setAnimationLoop(callback)` also initializes the WebGPU adapter. `getAnimationLoop()` returns its current callback or `null`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
 
+## Edit and exchange a model
+
+See the [typed client](../../tests/fixtures/compat-addons.mts) for an example using only the aliases above. Pass a `LoadingManager` to a `GLTFLoader` or `FileLoader` to share URL rewriting, progress, cancellation and completion callbacks. `DefaultLoadingManager` handles callers without a manager. Set the resource path for a model with external buffers or textures. Loading an untrusted model can request external URLs. Use a URL modifier that restricts requests to the resources the application has approved.
+
+```js
+const model = await new GLTFLoader(manager).loadAsync("lantern.glb");
+scene.add(model.scene);
+const transform = new TransformControls(camera, renderer.domElement);
+scene.add(transform.getHelper());
+transform.attach(model.scene);
+transform.setTranslationSnap(0.25);
+transform.addEventListener("dragging-changed", (event) => {
+  orbit.enabled = !event.value;
+});
+
+const bytes = await new GLTFExporter().parseAsync(model.scene, {
+  binary: true,
+  animations: model.animations,
+});
+```
+
+- Use `MapControls` to pan with the primary mouse button and rotate with the secondary button. `TransformControls` uses fourJS handles and picking. Reset cancels an active drag. Export the model subtree or hide the helper to keep its handles out of the model. Detach before removing the selected object and dispose controls when closing the view.
+- The glTF adapter imports triangle meshes, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For skins, morph targets, cubic tracks and non-triangle primitives, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md).
+- The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+
 ## Check the application contract
 
-- **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid backgrounds, fog, mesh picking and orbit controls. Recompute projection matrices after editing lens settings. The adapters lack the global `renderer.shadowMap.enabled` switch.
+- **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid backgrounds, fog, mesh picking and orbit controls. Recompute projection matrices after editing lens settings. To render shadows, set `renderer.shadowMap.enabled = true`, set `castShadow` on a light and a mesh, and set `receiveShadow` on a lit surface.
+- **Shadows** support the native nine-tap PCF filter with either `PCFShadowMap` or `PCFSoftShadowMap`. The adapters reject Basic and VSM modes. With `renderer.shadowMap.autoUpdate = false`, set `renderer.shadowMap.needsUpdate = true` to refresh the atlas. A new allocation or changed projection can still trigger an update.
 - **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
 - **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
 - **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and transform clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.
