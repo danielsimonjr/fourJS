@@ -17,8 +17,9 @@ import { AnimationMixer } from "@fourjs/animation";
 import { resetDevWarnings } from "@fourjs/core";
 import { createPickRay } from "@fourjs/input";
 import { Frustum, Matrix4, Vector3 } from "@fourjs/math";
-import { StandardMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { StandardMaterial, liveMaterialCount } from "@fourjs/materials";
+import { boxGeometry, liveGeometryCount } from "@fourjs/geometry";
+import { Mesh, Texture, liveTextureCount } from "@fourjs/render";
 import {
   Bone,
   Group,
@@ -33,6 +34,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Application, instantiateGltf } from "../src/index.js";
+
+function liveResources() {
+  return [liveGeometryCount(), liveMaterialCount(), liveTextureCount()];
+}
 
 function b64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
@@ -321,6 +326,7 @@ describe("instantiateGltf: nodes and scenes", () => {
 describe("instantiateGltf: §78's sharing sentence", () => {
   it("shares geometry and clips across instantiations, never transforms or materials", async () => {
     const asset = await parse(skinnedDocument());
+    const before = liveResources();
     const first = instantiateGltf(asset);
     const second = instantiateGltf(asset);
 
@@ -334,6 +340,48 @@ describe("instantiateGltf: §78's sharing sentence", () => {
     expect(firstMesh.material).not.toBe(secondMesh.material);
     first.nodes[2].transform.position.x = 9;
     expect(second.nodes[2].transform.position.x).toBe(0);
+    const geometry = firstMesh.geometry;
+    first.dispose();
+    expect(geometry.disposed).toBe(true);
+    expect(secondMesh.bindGeometry.disposed).toBe(false);
+    expect(secondMesh.geometry.disposed).toBe(false);
+    second.dispose();
+    expect(liveResources()).toEqual(before);
+    asset.dispose();
+  });
+
+  it("preserves replacement resources and releases failed assemblies without invalidating siblings", async () => {
+    const asset = await parse(
+      triangleDocument((doc) => {
+        doc.scenes = [{ nodes: [0] }, { nodes: [0] }];
+      }),
+    );
+    const before = liveResources();
+    const reject = () => instantiateGltf(asset, { maximumSceneCopies: 0 });
+    expect(reject).toThrow(/maximumSceneCopies/);
+    expect(liveResources()).toEqual(before);
+    const instance = instantiateGltf(asset);
+    const mesh = instance.nodes[0] as Mesh<StandardMaterial>;
+    const active = liveResources();
+    expect(reject).toThrow(/maximumSceneCopies/);
+    expect(liveResources()).toEqual(active);
+    const { geometry, material } = mesh;
+    expect(geometry.disposed).toBe(false);
+    const external = boxGeometry();
+    const replacement = new StandardMaterial();
+    mesh.geometry = external;
+    mesh.material = replacement;
+    instance.dispose();
+    instance.dispose();
+    expect(() => instance.selectMaterialVariant(null)).toThrow(/disposed/);
+    expect(geometry.disposed).toBe(true);
+    expect(material.disposed).toBe(true);
+    expect(external.disposed).toBe(false);
+    expect(replacement.disposed).toBe(false);
+    external.dispose();
+    replacement.dispose();
+    expect(liveResources()).toEqual(before);
+    asset.dispose();
   });
 });
 
@@ -443,11 +491,34 @@ describe("instantiateGltf: materials and textures", () => {
       const bytes = new Uint8Array(data);
       return { width: bytes[0], height: bytes[1], data: bytes.slice(2) };
     });
+    const before = liveResources();
     const first = instantiateGltf(asset);
     const second = instantiateGltf(asset);
     expect(first.materials[0].map).not.toBeNull();
     expect(first.materials[0].map).toBe(second.materials[0].map);
     expect(first.materials[0].map?.colorSpace).toBe("srgb");
+    const texture = first.materials[0].map as Texture;
+    const replacement = new Texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array(4),
+    });
+    first.materials[0].map = replacement;
+    first.dispose();
+    first.dispose();
+    expect(texture.disposed).toBe(false);
+    expect(second.materials[0].disposed).toBe(false);
+    second.dispose();
+    expect(texture.disposed).toBe(true);
+    expect(replacement.disposed).toBe(false);
+    replacement.dispose();
+    expect(liveResources()).toEqual(before);
+    const fresh = instantiateGltf(asset);
+    expect(fresh.materials[0].map).not.toBe(texture);
+    expect((fresh.materials[0].map as Texture).disposed).toBe(false);
+    fresh.dispose();
+    expect(liveResources()).toEqual(before);
+    asset.dispose();
   });
 
   it("hands a metallicRoughnessTexture to metalRoughnessMap as linear", async () => {
@@ -1212,7 +1283,10 @@ describe("instantiateGltf: weights animation channels (RFC 0003 residue)", () =>
       await parse(triangleDocument()),
       [0, 0, 0, 0, 1, 1, 1, 1],
     );
+    const before = liveResources();
     expect(() => instantiateGltf(asset)).toThrow(/no morph targets/);
+    expect(liveResources()).toEqual(before);
+    asset.dispose();
   });
 
   it("reports null morph weights for plain nodes", async () => {
@@ -1530,8 +1604,9 @@ it("keeps instanced color variants distinct for points and lit surfaces sharing 
     },
   ];
   const asset = await parse(doc);
-  const meshes = instantiateGltf(asset).nodes[0]
-    .children as Mesh<StandardMaterial>[];
+  const before = liveResources();
+  const instance = instantiateGltf(asset);
+  const meshes = instance.nodes[0].children as Mesh<StandardMaterial>[];
   expect(meshes[1].material.unlit).toBe(false);
   expect(meshes[1].material.transmission).toBe(0.8);
   expect(meshes[4].material.unlit).toBe(true);
@@ -1539,6 +1614,8 @@ it("keeps instanced color variants distinct for points and lit surfaces sharing 
   expect(meshes[4].material.alphaCutoff).toBe(0.3);
   expect(meshes[4].material.baseColor).toEqual([0.5, 0, 0, 0.5]);
   expect(meshes[7].material.baseColor).toEqual([1, 0, 0, 1]);
+  instance.dispose();
+  expect(liveResources()).toEqual(before);
   asset.dispose();
 });
 
