@@ -1,15 +1,8 @@
 import {
   AnimationActionMixer,
-  animationBinding,
-  createBinding,
-  type AnimationBindingTarget,
-  type PropertyBinding,
-  type ColorRGBA,
-  type ValueAdapter,
   type AnimationAction as NativeAction,
   parseThreeAnimationClip,
   flattenThreeKeyframes,
-  parseThreeTrackPath,
   keyframeOrder,
   reorderKeyframeValues,
   type PackedSample,
@@ -27,8 +20,20 @@ import { InterpolateBezier, InterpolateSmooth } from "./constants.js";
 import { doc, finite, id, records } from "../three-object-data.js";
 import { EventDispatcher } from "./events.js";
 import { MathUtils, Quaternion } from "./math.js";
-import { Color } from "./basic.js";
-import type { Object3D } from "./object3d.js";
+import {
+  AnimationObjectGroup,
+  AnimationTargets,
+  prepareTrack,
+  retainChannels,
+  releaseChannels,
+  type AnimationRoot,
+} from "./property-binding.js";
+export {
+  AnimationObjectGroup,
+  PropertyBinding,
+  type AnimationRoot,
+} from "./property-binding.js";
+export { PropertyMixer } from "./property-mixer.js";
 export * from "./interpolant.js";
 
 export const LoopOnce = 2200,
@@ -541,7 +546,7 @@ export class AnimationClip {
     return result;
   }
   static findByName(
-    source: Object3D | readonly unknown[],
+    source: AnimationRoot | readonly unknown[],
     name: string,
   ): AnimationClip | null {
     const clips = "animations" in source ? source.animations : source;
@@ -706,123 +711,17 @@ export class AnimationUtils {
   }
 }
 
-/**
- * Longest track name resolved against a hierarchy. The track grammar's pattern
- * backtracks quadratically over bracketed selectors, so a name read from a
- * file is bounded before it is matched. Authored names are a node name or
- * UUID and a property.
- */
-const MAXIMUM_TRACK_NAME_LENGTH = 1024;
-
-// Reuse the native mixer for discrete and numeric values alike. A compatibility
-// color needs a live write through setRGB so the linked material or light updates.
-class AnimationTargets implements AnimationBindingTarget {
-  readonly nodes = Object.create(null) as Record<string, Object3D>;
-  [animationBinding](
-    path: string,
-    adapter?: ValueAdapter<unknown>,
-  ): PropertyBinding {
-    const binding = createBinding(this.nodes, path, adapter);
-    if (adapter?.kind !== "color") return binding;
-    const color = binding.get();
-    if (!(color instanceof Color))
-      throw new TypeError("Expected a live color.");
-    return {
-      ...binding,
-      get: (): ColorRGBA => [color.r, color.g, color.b, 1],
-      set: (value: ColorRGBA) => {
-        color.setRGB(value[0], value[1], value[2]);
-      },
-    };
-  }
-}
-
-// Resolve only the supported grammar, never arbitrary object properties.
-// A stable numeric key keeps a binding on its original child after sibling reordering.
-function pathFor(
-  track: KeyframeTrack,
-  root: Object3D,
-  targets: Record<string, Object3D>,
-) {
-  if (track.name.length > MAXIMUM_TRACK_NAME_LENGTH)
-    throw new RangeError(
-      "Animation track name is longer than " +
-        MAXIMUM_TRACK_NAME_LENGTH +
-        " characters.",
-    );
-  const { nodeName, objectName, objectIndex, propertyName, propertyIndex } =
-    parseThreeTrackPath(track.name);
-  const vector = propertyName === "position" || propertyName === "scale";
-  const component = propertyIndex !== undefined;
-  const valid = component
-    ? (vector || propertyName === "rotation") &&
-      /^[xyz]$/.test(propertyIndex) &&
-      track.ValueTypeName === "number" &&
-      track.getValueSize() === 1
-    : (vector &&
-        track.ValueTypeName === "vector" &&
-        track.getValueSize() === 3) ||
-      (propertyName === "quaternion" &&
-        track.ValueTypeName === "quaternion" &&
-        track.getValueSize() === 4);
-  const color =
-    !component &&
-    track.ValueTypeName === "color" &&
-    track.getValueSize() === 3 &&
-    ((!objectName &&
-      (propertyName === "color" || propertyName === "groundColor")) ||
-      (objectName === "material" &&
-        (propertyName === "color" || propertyName === "emissive")));
-  const step =
-    !component &&
-    !objectName &&
-    track.getValueSize() === 1 &&
-    ((track.ValueTypeName === "bool" && propertyName === "visible") ||
-      (track.ValueTypeName === "string" && propertyName === "name"));
-  if (objectIndex !== undefined || (!color && !step && (objectName || !valid)))
-    throw new TypeError("Unsupported transform track: " + track.name);
-  const node =
-    !nodeName ||
-    nodeName === "." ||
-    nodeName === root.uuid ||
-    nodeName === root.name
-      ? root
-      : (root.getObjectByName(nodeName) ??
-        root.getObjectByProperty("uuid", nodeName));
-  if (!node) throw new TypeError("Unknown animation target: " + nodeName);
-  if (color) {
-    const owner =
-      objectName === "material"
-        ? "material" in node
-          ? node.material
-          : undefined
-        : node;
-    if (
-      !owner ||
-      typeof owner !== "object" ||
-      !((owner as Record<string, unknown>)[propertyName] instanceof Color)
-    )
-      throw new TypeError("Unknown animation color: " + track.name);
-  }
-  const key = "node" + node.id;
-  targets[key] = node;
-  return (
-    key +
-    (objectName ? ".material." : ".") +
-    propertyName +
-    (component ? "." + propertyIndex : "")
-  );
-}
+const reactivate = Symbol("reactivateGroupAction");
 
 /** Playback, time scaling, and blend controls for one clip binding. */
-export class AnimationAction {
+export class AnimationAction<R extends AnimationRoot = AnimationRoot> {
   #loop = LoopRepeat;
   #repetitions = Infinity;
   /** Created by AnimationMixer.clipAction. */
   constructor(
     private readonly mixer: AnimationMixer,
     private readonly clip: AnimationClip,
-    private readonly root: Object3D,
+    private readonly root: R,
     readonly native: NativeAction,
     readonly blendMode: number,
   ) {}
@@ -896,6 +795,7 @@ export class AnimationAction {
     return this;
   }
   play() {
+    this.mixer[reactivate](this);
     this.native.play();
     return this;
   }
@@ -979,12 +879,15 @@ export class AnimationAction {
  * Keys are snapshots. Uncache and rebind after changing the clip. Native
  * lifecycle events are dispatched after the blended pose is written.
  */
-export class AnimationMixer extends EventDispatcher {
+export class AnimationMixer<
+  R extends AnimationRoot = AnimationRoot,
+> extends EventDispatcher {
   readonly native: AnimationActionMixer;
   readonly #actions = new Set<AnimationAction>();
   readonly #handles = new WeakMap<NativeAction, AnimationAction>();
-  readonly #targets = new WeakMap<Object3D, AnimationTargets>();
-  constructor(private readonly root: Object3D) {
+  readonly #targets = new WeakMap<AnimationRoot, AnimationTargets>();
+  readonly #groupPaths = new WeakMap<AnimationAction, readonly string[]>();
+  constructor(private readonly root: R) {
     super();
     this.native = new AnimationActionMixer(root, (event) => {
       const action = this.#handles.get(event.action);
@@ -1015,7 +918,14 @@ export class AnimationMixer extends EventDispatcher {
     this.native.stopAll();
     return this;
   }
-  existingAction(selection: AnimationClip | string, root = this.root) {
+  existingAction<T extends AnimationRoot = R>(
+    selection: AnimationClip | string,
+    root?: T,
+  ): AnimationAction<T> | null;
+  existingAction(
+    selection: AnimationClip | string,
+    root: AnimationRoot = this.root,
+  ) {
     const clip =
       typeof selection === "string"
         ? AnimationClip.findByName(root, selection)
@@ -1028,19 +938,19 @@ export class AnimationMixer extends EventDispatcher {
         return action;
     return null;
   }
-  clipAction(
+  clipAction<T extends AnimationRoot = R>(
     selection: AnimationClip,
-    root?: Object3D,
+    root?: T,
     blendMode?: number,
-  ): AnimationAction;
-  clipAction(
+  ): AnimationAction<T>;
+  clipAction<T extends AnimationRoot = R>(
     selection: string,
-    root?: Object3D,
+    root?: T,
     blendMode?: number,
-  ): AnimationAction | null;
+  ): AnimationAction<T> | null;
   clipAction(
     selection: AnimationClip | string,
-    root = this.root,
+    root: AnimationRoot = this.root,
     blendMode?: number,
   ): AnimationAction | null {
     const existing = this.existingAction(selection, root);
@@ -1058,10 +968,8 @@ export class AnimationMixer extends EventDispatcher {
         action.blendMode === mode
       )
         return action;
-    const targets = this.#targets.get(root) ?? new AnimationTargets();
-    const bindings = Object.create(null) as Record<string, Object3D>;
     const paths = new Map(
-      clip.tracks.map((track) => [track.name, pathFor(track, root, bindings)]),
+      clip.tracks.map((track) => [track.name, prepareTrack(root, track)]),
     );
     const tracks = clip.tracks.map((track) => KeyframeTrack.toJSON(track));
     const parsed = parseThreeAnimationClip(
@@ -1072,20 +980,44 @@ export class AnimationMixer extends EventDispatcher {
         tracks,
         blendMode: mode,
       },
-      { mapPath: (name) => paths.get(name)! },
+      { mapPath: (name) => paths.get(name)!.key },
     );
-    Object.assign(targets.nodes, bindings);
-    this.#targets.set(root, targets);
+    let targets: AnimationTargets | AnimationObjectGroup["native"];
+    const names = [...paths.keys()];
+    if (root instanceof AnimationObjectGroup) {
+      root[retainChannels](names);
+      targets = root.native;
+    } else {
+      const single = this.#targets.get(root) ?? new AnimationTargets();
+      for (const { key, binding } of paths.values())
+        single.slots.set(key, binding!);
+      this.#targets.set(root, single);
+      targets = single;
+    }
     const native = this.native.action(parsed, parsed.blendMode, targets);
     const action = new AnimationAction(this, clip, root, native, mode);
+    if (root instanceof AnimationObjectGroup)
+      this.#groupPaths.set(action, names);
     this.#actions.add(action);
     this.#handles.set(native, action);
     return action;
+  }
+  // Native action handles may be replayed after uncacheRoot or uncacheAction.
+  [reactivate](action: AnimationAction) {
+    if (this.#actions.has(action)) return;
+    const root = action.getRoot(),
+      paths = this.#groupPaths.get(action);
+    if (root instanceof AnimationObjectGroup && paths) {
+      root[retainChannels](paths);
+      this.#actions.add(action);
+    }
   }
   #remove(action: AnimationAction) {
     this.native.uncache(action.native.clip);
     this.#actions.delete(action);
     const root = action.getRoot();
+    if (root instanceof AnimationObjectGroup)
+      root[releaseChannels](this.#groupPaths.get(action)!);
     for (const cached of this.#actions) if (cached.getRoot() === root) return;
     this.#targets.delete(root);
   }
@@ -1093,12 +1025,15 @@ export class AnimationMixer extends EventDispatcher {
     for (const action of this.#actions)
       if (action.getClip() === clip) this.#remove(action);
   }
-  uncacheRoot(root: Object3D) {
+  uncacheRoot(root: AnimationRoot) {
     for (const action of this.#actions)
       if (action.getRoot() === root) this.#remove(action);
     this.#targets.delete(root);
   }
-  uncacheAction(selection: AnimationClip | string, root = this.root) {
+  uncacheAction(
+    selection: AnimationClip | string,
+    root: AnimationRoot = this.root,
+  ) {
     const action = this.existingAction(selection, root);
     if (action) this.#remove(action);
   }
