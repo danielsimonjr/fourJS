@@ -196,8 +196,10 @@ it("retains refusal of skin and morph data on primitive scenes", async () => {
   );
   const loader = new GLTFLoader();
   output.skins = [{ joints: [0] }];
+  output.nodes[0].skin = 0;
   await expect(loader.parseAsync(output)).rejects.toThrow(/skin/i);
   delete output.skins;
+  delete output.nodes[0].skin;
   const primitive = output.meshes[0].primitives[0];
   primitive.targets = [{ POSITION: primitive.attributes.POSITION }];
   await expect(loader.parseAsync(output)).rejects.toThrow(/morph/);
