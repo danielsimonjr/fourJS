@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 218 files
+- **packages/fourjs/compat**: 223 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10623,6 +10623,22 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/capabilities/WebGL.ts` - oxlint-disable-next-line import/no-default-export
+
+**Exports:**
+
+- Default: `default`
+
+---
+
+### `packages/fourjs/src/compat/addons/capabilities/WebGPU.ts` - oxlint-disable-next-line import/no-default-export
+
+**Exports:**
+
+- Default: `default`
+
+---
+
 ### `packages/fourjs/src/compat/addons/controls/ArcballControls.ts` - ArcballControls module
 
 **Internal Dependencies:**
@@ -10948,6 +10964,61 @@ The codebase is organized into the following modules:
 
 - Types: `Control`, `Row`, `Net`, `Grid`
 - Functions: `controlVector`, `axisCount`, `derivativeCount`, `knotParameter`, `basis`, `checkDimension`, `accumulate`, `checkResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts` - ColorEnvironment module
+
+**Internal Dependencies:**
+
+| File                | Imports                                            | Type   |
+| ------------------- | -------------------------------------------------- | ------ |
+| `../../basic.js`    | `BackSide, MeshBasicMaterial, ColorRepresentation` | Import |
+| `../../geometry.js` | `SphereGeometry`                                   | Import |
+| `../../mesh.js`     | `Mesh`                                             | Import |
+| `../../object3d.js` | `Scene`                                            | Import |
+
+**Exports:**
+
+- Classes: `ColorEnvironment`
+
+---
+
+### `packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts` - DebugEnvironment module
+
+**Internal Dependencies:**
+
+| File                | Imports                | Type   |
+| ------------------- | ---------------------- | ------ |
+| `../../basic.js`    | `BackSide`             | Import |
+| `../../geometry.js` | `BoxGeometry`          | Import |
+| `../../lights.js`   | `PointLight`           | Import |
+| `../../mesh.js`     | `Mesh`                 | Import |
+| `../../object3d.js` | `Scene`                | Import |
+| `../../standard.js` | `MeshStandardMaterial` | Import |
+
+**Exports:**
+
+- Classes: `DebugEnvironment`
+
+---
+
+### `packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts` - Position, scale and yaw of each prop in room-local coordinates.
+
+**Internal Dependencies:**
+
+| File                | Imports                       | Type   |
+| ------------------- | ----------------------------- | ------ |
+| `../../basic.js`    | `BackSide, MeshBasicMaterial` | Import |
+| `../../geometry.js` | `BoxGeometry`                 | Import |
+| `../../lights.js`   | `PointLight`                  | Import |
+| `../../mesh.js`     | `Mesh`                        | Import |
+| `../../object3d.js` | `Scene`                       | Import |
+| `../../standard.js` | `MeshStandardMaterial`        | Import |
+
+**Exports:**
+
+- Classes: `RoomEnvironment`
 
 ---
 
@@ -14415,8 +14486,12 @@ The codebase is organized into the following modules:
 | File                      | Imports                                                             | Type               |
 | ------------------------- | ------------------------------------------------------------------- | ------------------ |
 | `../three-environment.js` | `panoramaFaces`                                                     | Import             |
+| `./basic.js`              | `Color`                                                             | Import             |
 | `./constants.js`          | `HalfFloatType`                                                     | Import             |
+| `./cube-camera.js`        | `CubeCamera`                                                        | Import             |
 | `./image-utils.js`        | `checkRaster`                                                       | Import             |
+| `./object3d.js`           | `Object3D`                                                          | Import             |
+| `./render-target.js`      | `WebGLCubeRenderTarget`                                             | Import             |
 | `./renderer.js`           | `WebGLRenderer`                                                     | Import (type-only) |
 | `./texture.js`            | `CubeReflectionMapping, CubeTexture, LinearSRGBColorSpace, Texture` | Import             |
 | `./webgpu.js`             | `WebGPURenderer`                                                    | Import (type-only) |
@@ -14424,6 +14499,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `PMREMGenerator`, `WebGPUPMREMGenerator`
+- Interfaces: `PMREMFromSceneOptions`
 - Types: `PMREMTarget`
 
 ---
@@ -14988,7 +15064,7 @@ The codebase is organized into the following modules:
 | `./depth-texture.js`         | `DepthTexture, CubeDepthTexture`                                                                                                                         | Re-export |
 | `./compressed-texture.js`    | `*`                                                                                                                                                      | Re-export |
 | `./compressed-loader.js`     | `CompressedTextureLoader, DecodedBlocks`                                                                                                                 | Re-export |
-| `./pmrem.js`                 | `PMREMGenerator, PMREMTarget`                                                                                                                            | Re-export |
+| `./pmrem.js`                 | `PMREMGenerator, PMREMTarget, PMREMFromSceneOptions`                                                                                                     | Re-export |
 | `./loaders.js`               | `ObjectLoader, MaterialLoader, BufferGeometryLoader, AnimationLoader`                                                                                    | Re-export |
 | `./controls.js`              | `Controls`                                                                                                                                               | Re-export |
 | `./loading-manager.js`       | `LoadingManager, DefaultLoadingManager`                                                                                                                  | Re-export |
@@ -15025,13 +15101,14 @@ The codebase is organized into the following modules:
   RenderTarget3D, WebGL3DRenderTarget, WebGLArrayRenderTarget, CubeCamera, WebXRController, Raycaster,
   Intersection, * from ./animation.js, * from ./standard.js, * from ./texture.js, DepthTexture,
   CubeDepthTexture, * from ./compressed-texture.js, CompressedTextureLoader, DecodedBlocks,
-  PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader, BufferGeometryLoader, AnimationLoader,
-  Controls, LoadingManager, DefaultLoadingManager, Loader, FileLoader, * from ./image-loaders.js,
-  * from ./audio.js, * from ./time.js, * from ./loader-utils.js, ColorManagement,
-  ColorSpaceDefinition, createCanvasElement, TextureUtils, HTMLTexture, DrawableChild, WebGLUtils,
-  ExternalTexture, FramebufferTexture, MeshNormalMaterial, MeshDepthMaterial, MeshDistanceMaterial,
-  MeshDistanceMaterialParameters, MeshNormalMaterialParameters, MeshDepthMaterialParameters,
-  MeshMatcapMaterial, MeshMatcapMaterialParameters, * from ./classic-materials.js
+  PMREMGenerator, PMREMTarget, PMREMFromSceneOptions, ObjectLoader, MaterialLoader,
+  BufferGeometryLoader, AnimationLoader, Controls, LoadingManager, DefaultLoadingManager, Loader,
+  FileLoader, * from ./image-loaders.js, * from ./audio.js, * from ./time.js,
+  * from ./loader-utils.js, ColorManagement, ColorSpaceDefinition, createCanvasElement, TextureUtils,
+  HTMLTexture, DrawableChild, WebGLUtils, ExternalTexture, FramebufferTexture, MeshNormalMaterial,
+  MeshDepthMaterial, MeshDistanceMaterial, MeshDistanceMaterialParameters,
+  MeshNormalMaterialParameters, MeshDepthMaterialParameters, MeshMatcapMaterial,
+  MeshMatcapMaterialParameters, * from ./classic-materials.js
   ```
 
 ---
@@ -36770,21 +36847,21 @@ The codebase is organized into the following modules:
 | `packages/fourjs/src/compat/math`               | 2 files      | 63 files   |
 | `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
 | `packages/render/src/render-target`             | 3 files      | 60 files   |
+| `packages/fourjs/src/compat/geometry`           | 10 files     | 50 files   |
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
-| `packages/fourjs/src/compat/geometry`           | 10 files     | 47 files   |
 | `packages/fourjs/src/compat/three`              | 56 files     | 1 file     |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
+| `packages/fourjs/src/compat/basic`              | 5 files      | 48 files   |
 | `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
+| `packages/fourjs/src/compat/object3d`           | 6 files      | 45 files   |
 | `packages/fourjs/src/compat/texture`            | 7 files      | 43 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/fourjs/src/compat/basic`              | 5 files      | 44 files   |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/fourjs/src/compat/object3d`           | 6 files      | 41 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
@@ -36797,9 +36874,9 @@ The codebase is organized into the following modules:
 | `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
 | `packages/fourjs/src/compat/constants`          | 1 file       | 32 files   |
+| `packages/fourjs/src/compat/mesh`               | 7 files      | 26 files   |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/mesh`               | 7 files      | 23 files   |
 | `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
 | `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
 
@@ -36928,15 +37005,15 @@ graph TD
     subgraph Packages/fourjs/compat
         N55[AnimationClipCreator]
         N56[CCDIKSolver]
-        N57[ArcballControls]
-        N58[DragControls]
-        N59[FirstPersonControls]
-        N60[FlyControls]
-        N61[MapControls]
-        N62[OrbitControls]
-        N63[PointerLockControls]
-        N64[TrackballControls]
-        N65[...208 more]
+        N57[WebGL]
+        N58[WebGPU]
+        N59[ArcballControls]
+        N60[DragControls]
+        N61[FirstPersonControls]
+        N62[FlyControls]
+        N63[MapControls]
+        N64[OrbitControls]
+        N65[...213 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -37288,9 +37365,9 @@ graph TD
     N38 --> N36
     N41 --> N42
     N49 --> N48
-    N57 --> N48
-    N57 --> N49
-    N61 --> N62
+    N59 --> N48
+    N59 --> N49
+    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -37347,13 +37424,13 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4749    |
+| Total Source Files          | 4755    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1202152 |
-| Total Exports               | 15608   |
-| Total Re-exports            | 5553    |
-| Total Classes               | 1020    |
-| Total Interfaces            | 2046    |
+| Total Lines of Code         | 1203229 |
+| Total Exports               | 15613   |
+| Total Re-exports            | 5554    |
+| Total Classes               | 1023    |
+| Total Interfaces            | 2047    |
 | Total Functions             | 4027    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |

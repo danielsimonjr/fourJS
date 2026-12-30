@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4749,
+    "totalFiles": 4755,
     "totalModules": 6,
-    "totalExports": 15608
+    "totalExports": 15613
   },
   "modules": {
     "benchmarks": {
@@ -15666,6 +15666,69 @@
               "WebGLRenderer",
               "WebGPURenderer"
             ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-environments-capabilities.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "decodeFloat16",
+              "encodeFloat16",
+              "float16Words",
+              "liveTextureCount",
+              "textureMemoryBytes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["WebglRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["PMREMGenerator", "WebGPURenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+            "imports": ["RoomEnvironment"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+            "imports": ["DebugEnvironment"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
+            "imports": ["ColorEnvironment"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/capabilities/WebGL.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts",
+            "imports": ["default"],
             "typeOnly": false
           }
         ],
@@ -58763,6 +58826,16 @@
             "file": "packages/fourjs/src/compat/webgpu.ts",
             "imports": ["PMREMGenerator", "WebGPURenderer"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+            "imports": ["RoomEnvironment"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
+            "imports": ["ColorEnvironment"],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -100261,6 +100334,18 @@
         ],
         "exports": ["IKLink", "IK", "CCDIKSolver", "CCDIKHelper"]
       },
+      "packages/fourjs/src/compat/addons/capabilities/WebGL.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": []
+      },
       "packages/fourjs/src/compat/addons/controls/ArcballControls.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -100824,6 +100909,107 @@
           "accumulate",
           "checkResult"
         ]
+      },
+      "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["BackSide", "MeshBasicMaterial", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["SphereGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Scene"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ColorEnvironment"]
+      },
+      "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["BackSide"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BoxGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["PointLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Scene"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/standard.ts",
+            "imports": ["MeshStandardMaterial"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["DebugEnvironment"]
+      },
+      "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["BackSide", "MeshBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BoxGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["PointLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Scene"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/standard.ts",
+            "imports": ["MeshStandardMaterial"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["RoomEnvironment"]
       },
       "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts": {
         "externalDependencies": [],
@@ -107115,13 +107301,33 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/constants.ts",
             "imports": ["HalfFloatType"],
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/cube-camera.ts",
+            "imports": ["CubeCamera"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/image-utils.ts",
             "imports": ["checkRaster"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/render-target.ts",
+            "imports": ["WebGLCubeRenderTarget"],
             "typeOnly": false
           },
           {
@@ -107145,7 +107351,12 @@
             "typeOnly": true
           }
         ],
-        "exports": ["PMREMTarget", "PMREMGenerator", "WebGPUPMREMGenerator"]
+        "exports": [
+          "PMREMTarget",
+          "PMREMFromSceneOptions",
+          "PMREMGenerator",
+          "WebGPUPMREMGenerator"
+        ]
       },
       "packages/fourjs/src/compat/primitive-materials.ts": {
         "externalDependencies": [],
@@ -108985,7 +109196,11 @@
           },
           {
             "file": "packages/fourjs/src/compat/pmrem.ts",
-            "imports": ["PMREMGenerator", "PMREMTarget"],
+            "imports": [
+              "PMREMGenerator",
+              "PMREMTarget",
+              "PMREMFromSceneOptions"
+            ],
             "typeOnly": false
           },
           {
@@ -109168,6 +109383,7 @@
           "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
+          "PMREMFromSceneOptions",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -111529,6 +111745,7 @@
               "OrthographicCamera",
               "PCFShadowMap",
               "PCFSoftShadowMap",
+              "PMREMFromSceneOptions",
               "PMREMGenerator",
               "PMREMTarget",
               "PackedAttribute",
@@ -165780,13 +165997,13 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4749,
-    "totalSourceFiles": 4749,
+    "totalTypeScriptFiles": 4755,
+    "totalSourceFiles": 4755,
     "totalModules": 6,
-    "totalLinesOfCode": 1202152,
-    "totalExports": 15608,
-    "entryRoots": 167,
-    "reachableFiles": 1676,
+    "totalLinesOfCode": 1203229,
+    "totalExports": 15613,
+    "entryRoots": 172,
+    "reachableFiles": 1681,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
@@ -165800,13 +166017,13 @@
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 2,
     "typeOnlyFilesInCycles": 42,
-    "totalClasses": 1020,
-    "totalInterfaces": 2046,
+    "totalClasses": 1023,
+    "totalInterfaces": 2047,
     "totalFunctions": 4027,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2298,
-    "totalReExports": 5553
+    "totalReExports": 5554
   },
   "reachability": {
     "roots": [
@@ -165945,6 +166162,11 @@
       "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
       "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",
       "packages/fourjs/src/compat/addons/exporters/STLExporter.ts",
+      "packages/fourjs/src/compat/addons/capabilities/WebGL.ts",
+      "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts",
+      "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+      "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+      "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -165978,7 +166200,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1676,
+    "reachableCount": 1681,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4749,
+  "totalFiles": 4755,
   "byDisposition": {
     "reachable": 1509,
-    "build-entry": 167,
+    "build-entry": 172,
     "test-only": 4,
     "orphan": 12,
-    "test": 2779,
+    "test": 2780,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2779,
-    "src": 1692,
+    "tests": 2780,
+    "src": 1697,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 937,
+    "fourJS": 943,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5644,6 +5644,20 @@
       "loc": 327
     },
     {
+      "file": "packages/fourjs/src/compat/addons/capabilities/WebGL.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 97
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 55
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
       "package": "fourJS",
       "area": "src",
@@ -5754,6 +5768,27 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 85
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 26
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 56
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 103
     },
     {
       "file": "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts",
@@ -6404,7 +6439,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 180
+      "loc": 190
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -6831,7 +6866,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 224
+      "loc": 429
     },
     {
       "file": "packages/fourjs/src/compat/primitive-materials.ts",
@@ -6964,7 +6999,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 110
+      "loc": 114
     },
     {
       "file": "packages/fourjs/src/compat/time.ts",
@@ -9331,6 +9366,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 404
+    },
+    {
+      "file": "packages/fourjs/tests/compat-environments-capabilities.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 440
     },
     {
       "file": "packages/fourjs/tests/compat-float-panorama.test.mjs",
@@ -26305,7 +26347,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 284
+      "loc": 345
     },
     {
       "file": "tests/browser/fixtures/compat-fn-check.ts",
@@ -26466,7 +26508,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 63
+      "loc": 83
     },
     {
       "file": "tests/browser/fixtures/compat-scene-page.mjs",

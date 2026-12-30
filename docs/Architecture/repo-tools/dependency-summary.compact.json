@@ -2,14 +2,14 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4749,
-    "e": 15608,
-    "re": 5553
+    "f": 4755,
+    "e": 15613,
+    "re": 5554
   },
   "s": {
-    "loc": 1202152,
-    "cls": 1020,
-    "int": 2046,
+    "loc": 1203229,
+    "cls": 1023,
+    "int": 2047,
     "fn": 4027,
     "tg": 78,
     "en": 25,
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 218,
+      "f": 223,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -404,6 +404,9 @@
         "NURBSCurve",
         "NURBSSurface",
         "NURBSVolume",
+        "ColorEnvironment",
+        "DebugEnvironment",
+        "RoomEnvironment",
         "EXRExporter",
         "GLTFExporter",
         "KTX2Exporter",
@@ -2101,9 +2104,9 @@
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "editor/index.ts", "i": 63, "o": 0 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 50 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 47 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
     { "p": "compat/three.ts", "i": 56, "o": 1 }
   ]

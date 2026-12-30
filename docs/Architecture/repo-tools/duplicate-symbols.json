@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 122,
-    "totalSymbols": 7822,
-    "runtimeDuplicates": 103,
+    "duplicateCount": 124,
+    "totalSymbols": 7824,
+    "runtimeDuplicates": 105,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 103,
+      "TRUE_DUPLICATE": 105,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -93,6 +93,10 @@
     "CubeRenderTarget": [
       "packages/fourjs/src/compat/webgpu.ts",
       "packages/render/src/shader-quad-cube.ts"
+    ],
+    "DebugEnvironment": [
+      "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+      "packages/fourjs/src/debug-environment.ts"
     ],
     "DirectionalLight": [
       "packages/fourjs/src/compat/lights.ts",
@@ -308,6 +312,10 @@
     "RendererOptions": [
       "packages/fourjs/src/compat/renderer.ts",
       "packages/render/src/renderer.ts"
+    ],
+    "RoomEnvironment": [
+      "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+      "packages/fourjs/src/room-environment.ts"
     ],
     "Scene": [
       "packages/fourjs/src/compat/object3d.ts",
@@ -1140,6 +1148,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "DebugEnvironment",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/debug-environment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "DirectionalLight",
       "category": "class",
       "definers": [
@@ -1937,6 +1965,26 @@
         }
       ],
       "canonicalHint": "packages/render/src/render-target.ts",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "RoomEnvironment",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/room-environment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
       "tag": "TRUE_DUPLICATE"
     },
     {

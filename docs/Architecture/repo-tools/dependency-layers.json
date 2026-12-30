@@ -22237,6 +22237,22 @@
         "classes": ["CCDIKSolver", "CCDIKHelper"],
         "interfaces": ["IKLink", "IK"]
       },
+      "packages/fourjs/src/compat/addons/capabilities/WebGL.ts": {
+        "description": "oxlint-disable-next-line import/no-default-export",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts": {
+        "description": "oxlint-disable-next-line import/no-default-export",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": []
+      },
       "packages/fourjs/src/compat/addons/controls/ArcballControls.ts": {
         "description": "ArcballControls module",
         "externalDependencies": [],
@@ -22823,6 +22839,100 @@
           "accumulate",
           "checkResult"
         ]
+      },
+      "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts": {
+        "description": "ColorEnvironment module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["BackSide", "MeshBasicMaterial", "ColorRepresentation"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["SphereGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Scene"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ColorEnvironment"],
+        "classes": ["ColorEnvironment"]
+      },
+      "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts": {
+        "description": "DebugEnvironment module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["BackSide"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BoxGeometry"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["PointLight"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Scene"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["DebugEnvironment"],
+        "classes": ["DebugEnvironment"]
+      },
+      "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts": {
+        "description": "Position, scale and yaw of each prop in room-local coordinates.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["BackSide", "MeshBasicMaterial"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BoxGeometry"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["PointLight"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Scene"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["RoomEnvironment"],
+        "classes": ["RoomEnvironment"]
       },
       "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts": {
         "description": "EXRExporter module",
@@ -29624,12 +29734,28 @@
             "imports": ["panoramaFaces"]
           },
           {
+            "file": "./basic.js",
+            "imports": ["Color"]
+          },
+          {
             "file": "./constants.js",
             "imports": ["HalfFloatType"]
           },
           {
+            "file": "./cube-camera.js",
+            "imports": ["CubeCamera"]
+          },
+          {
             "file": "./image-utils.js",
             "imports": ["checkRaster"]
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Object3D"]
+          },
+          {
+            "file": "./render-target.js",
+            "imports": ["WebGLCubeRenderTarget"]
           },
           {
             "file": "./renderer.js",
@@ -29665,7 +29791,8 @@
           }
         ],
         "exports": ["PMREMGenerator", "WebGPUPMREMGenerator"],
-        "classes": ["PMREMGenerator", "WebGPUPMREMGenerator"]
+        "classes": ["PMREMGenerator", "WebGPUPMREMGenerator"],
+        "interfaces": ["PMREMFromSceneOptions"]
       },
       "packages/fourjs/src/compat/primitive-materials.ts": {
         "description": "primitive-materials module",
@@ -31163,7 +31290,11 @@
           },
           {
             "file": "./pmrem.js",
-            "imports": ["PMREMGenerator", "PMREMTarget"],
+            "imports": [
+              "PMREMGenerator",
+              "PMREMTarget",
+              "PMREMFromSceneOptions"
+            ],
             "reExport": true
           },
           {
@@ -31324,6 +31455,7 @@
           "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
+          "PMREMFromSceneOptions",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -31423,6 +31555,7 @@
           "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
+          "PMREMFromSceneOptions",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -87929,6 +88062,8 @@
       "files": [
         "packages/fourjs/src/compat/addons/animation/AnimationClipCreator.ts",
         "packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts",
+        "packages/fourjs/src/compat/addons/capabilities/WebGL.ts",
+        "packages/fourjs/src/compat/addons/capabilities/WebGPU.ts",
         "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
         "packages/fourjs/src/compat/addons/controls/DragControls.ts",
         "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
@@ -87945,6 +88080,9 @@
         "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
         "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts",
         "packages/fourjs/src/compat/addons/curves/nurbs-support.ts",
+        "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
+        "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+        "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
         "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/KTX2Exporter.ts",
