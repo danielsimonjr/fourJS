@@ -56,7 +56,11 @@ import { probeMaterialImage } from "./model-images.js";
 import { readWorld } from "./model-world.js";
 import { located, visiblePath } from "./model-folders.js";
 import { ModelFiles } from "./model-files.js";
-import { importedAnimation, threeAnimation } from "./model-animation.js";
+import {
+  fbxAnimation,
+  importedAnimation,
+  threeAnimation,
+} from "./model-animation.js";
 import { ModelSnapshot } from "./model-snapshot.js";
 import {
   checkCapacity,
@@ -272,13 +276,12 @@ async function threeJson(
 
 // Native OBJ and FBX instances borrow caller-supplied textures. Clean up the
 // whole batch even if a later companion is missing or fails to decode.
-async function withTextures(
-  build: (
-    textures: Map<string, Texture>,
-  ) => Promise<{ scene: Node; dispose(): void }>,
+async function withTextures<T extends { scene: Node; dispose(): void }>(
+  build: (textures: Map<string, Texture>) => Promise<T>,
+  animate?: (instance: T) => Map<Node, Keyframe[]>,
 ) {
   const textures = new Map<string, Texture>();
-  let instance: Awaited<ReturnType<typeof build>> | undefined;
+  let instance: T | undefined;
   function dispose() {
     try {
       instance?.dispose();
@@ -288,7 +291,7 @@ async function withTextures(
   }
   try {
     instance = await build(textures);
-    return { scene: instance.scene, dispose };
+    return { scene: instance.scene, frames: animate?.(instance), dispose };
   } catch (error) {
     dispose();
     throw error;
@@ -441,23 +444,26 @@ async function readModel(
       return read(createKmzSceneLoader({ model: limits, images }));
     case "fbx": {
       const asset = await read(createFbxLoader(limits));
-      return withTextures(async (textures) => {
-        for (const bindings of asset.textureBindings.values()) {
-          const map = bindings.get("map");
-          if (!map || textures.has(map.id)) continue;
-          const image =
-            map.content instanceof Uint8Array
-              ? await local.decode(map.content.slice().buffer)
-              : await local.image(
-                  map.content
-                    ? "data:image/png;base64," + map.content
-                    : map.filename,
-                  file,
-                );
-          textures.set(map.id, new Texture(image));
-        }
-        return instantiateFbx(asset, (map) => textures.get(map.id) ?? null);
-      });
+      return withTextures(
+        async (textures) => {
+          for (const bindings of asset.textureBindings.values()) {
+            const map = bindings.get("map");
+            if (!map || textures.has(map.id)) continue;
+            const image =
+              map.content instanceof Uint8Array
+                ? await local.decode(map.content.slice().buffer)
+                : await local.image(
+                    map.content
+                      ? "data:image/png;base64," + map.content
+                      : map.filename,
+                    file,
+                  );
+            textures.set(map.id, new Texture(image));
+          }
+          return instantiateFbx(asset, (map) => textures.get(map.id) ?? null);
+        },
+        (instance) => fbxAnimation(asset, instance, ranges),
+      );
     }
     case "3dm":
       return instantiateRhino(await read(createRhinoLoader(limits)), {
