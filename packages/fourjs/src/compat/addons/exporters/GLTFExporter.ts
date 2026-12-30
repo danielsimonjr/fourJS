@@ -6,6 +6,7 @@ import {
   BufferGeometry as NativeGeometry,
   geometryPrimitiveRange,
 } from "@fourjs/geometry";
+import { drawGeometry } from "../../mesh-geometry.js";
 import { Group, type Node } from "@fourjs/scene";
 import {
   exportMeshSceneGlbAsync,
@@ -349,7 +350,9 @@ export class GLTFExporter {
         if (isMesh(mesh))
           return {
             geometry:
-              mesh instanceof Mesh ? mesh.geometry.native : views.get(mesh),
+              mesh instanceof Mesh
+                ? drawGeometry(mesh.geometry)
+                : views.get(mesh),
             material: mesh.material.native,
           };
       },

@@ -3,6 +3,7 @@ import { raycastMesh, type Raycaster, type Intersection } from "./raycaster.js";
 import { Mesh as NativeMesh } from "@fourjs/render";
 import type { Material } from "@fourjs/materials";
 import { BufferGeometry } from "./geometry.js";
+import { drawGeometry } from "./mesh-geometry.js";
 import { MeshBasicMaterial } from "./basic.js";
 import { Object3D } from "./object3d.js";
 import type { Vector3 } from "@fourjs/math";
@@ -12,17 +13,6 @@ export interface MeshSurface {
   readonly native: Material;
   readonly visible: boolean;
   readonly wireframe: boolean;
-}
-
-// BufferGeometry can now retain non-triangle streams for lines and points.
-// Keep malformed triangle streams out of surface draws, including edits.
-function drawGeometry(geometry: BufferGeometry) {
-  const source = geometry.native;
-  if (source.mode === "points" && geometry.authoredMode !== "points")
-    throw new RangeError(
-      "Mesh needs complete triangles. Use Points for point data.",
-    );
-  return source;
 }
 
 /** A triangle mesh sharing geometry and material resources with its copies. */

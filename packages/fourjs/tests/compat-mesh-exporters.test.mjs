@@ -317,3 +317,16 @@ it("exports point and line topology from shared authored triangles without chang
   source.native.drawRange.start = -1;
   expect(() => obj.parse(dots)).toThrow(/range/);
 });
+
+it("rejects incomplete mesh edits instead of silently exporting points or dropping faces", () => {
+  const source = geometry(),
+    mesh = new Mesh(source, material());
+  source.setIndex([0, 1, 2, 0]);
+  for (const exporter of [obj, ply, stl])
+    expect(() => exporter.parse(mesh)).toThrow(/complete triangles/);
+  expect(() => stl.parse(mesh, { binary: true })).toThrow(/complete triangles/);
+  source.setIndex([0, 1, 2]);
+  expect(lines(obj.parse(mesh), "f")).toHaveLength(1);
+  expect(ply.parse(mesh)).toContain("element face 1");
+  expect(stl.parse(mesh)).toContain("facet normal");
+});

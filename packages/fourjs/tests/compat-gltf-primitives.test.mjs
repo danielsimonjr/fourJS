@@ -251,3 +251,39 @@ it("disposes generated point buffers when cancellation wins just before delivery
   expect(points.native.source.disposed).toBe(true);
   expect(points.material.native.disposed).toBe(true);
 });
+
+it.each([true, false])(
+  "rejects incomplete mesh edits while preserving visible point draws (binary %s)",
+  async (binary) => {
+    const geometry = shape(false).setIndex([0, 1, 2]);
+    const mesh = new F.Mesh(geometry);
+    const points = new F.Points(geometry);
+    const scene = new F.Scene().add(points, mesh);
+    const exporter = new GLTFExporter();
+    try {
+      geometry.setIndex([0, 1, 2, 0]);
+      await expect(exporter.parseAsync(scene, { binary })).rejects.toThrow(
+        /complete triangles/,
+      );
+      mesh.visible = false;
+      const visible = documentOf(await exporter.parseAsync(scene, { binary }));
+      expect(visible.meshes.map((m) => m.primitives[0].mode)).toEqual([0]);
+      await expect(
+        exporter.parseAsync(scene, { binary, onlyVisible: false }),
+      ).rejects.toThrow(/complete triangles/);
+      geometry.setIndex([0, 1, 2]);
+      mesh.visible = true;
+      const corrected = documentOf(
+        await exporter.parseAsync(scene, { binary }),
+      );
+      expect(corrected.meshes.map((m) => m.primitives[0].mode ?? 4)).toEqual([
+        0, 4,
+      ]);
+    } finally {
+      geometry.dispose();
+      mesh.material.dispose();
+      points.dispose();
+      points.material.dispose();
+    }
+  },
+);

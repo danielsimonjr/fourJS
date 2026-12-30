@@ -1,4 +1,5 @@
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
+import { drawGeometry } from "../../mesh-geometry.js";
 import {
   Line,
   LineLoop,
@@ -31,7 +32,8 @@ export function visitMeshes(
 type Draw = { object: ExportMesh | Line | Points; geometry: NativeGeometry };
 
 function authoredGeometry(object: Draw["object"]) {
-  return object.geometry.native;
+  const geometry = object.geometry;
+  return object instanceof Mesh ? drawGeometry(geometry) : geometry.native;
 }
 
 /** Borrow authored mesh streams. Points and lines can share triangle buffers,

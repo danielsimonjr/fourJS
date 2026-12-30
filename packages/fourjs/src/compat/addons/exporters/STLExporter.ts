@@ -3,6 +3,7 @@ import {
   exportBinaryStl,
   type StlMesh,
 } from "@fourjs/geometry";
+import { drawGeometry } from "../../mesh-geometry.js";
 import { exportDrawGroups } from "../../../export-draw-groups.js";
 import { posedPositions } from "../../../posed-positions.js";
 import type { Object3D } from "../../object3d.js";
@@ -38,7 +39,7 @@ export class STLExporter {
   ): string | DataView<ArrayBuffer> {
     const meshes: StlMesh[] = [];
     visitMeshes(object, (mesh) => {
-      const geometry = mesh.geometry.native;
+      const geometry = drawGeometry(mesh.geometry);
       if (geometry.mode !== "triangles") return;
       meshes.push({
         geometry,
