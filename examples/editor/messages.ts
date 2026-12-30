@@ -15,6 +15,7 @@ export const messages: [string, string, string, string, string, string][] = [
   ["Rename project", "Renommer le projet", "تغییر نام پروژه", "重命名项目", "プロジェクト名を変更", "프로젝트 이름 변경"],
   ["Project name", "Nom du projet", "نام پروژه", "项目名称", "プロジェクト名", "프로젝트 이름"],
   ["Import model…", "Importer un modèle…", "وارد کردن مدل…", "导入模型…", "モデルを読み込む…", "모델 가져오기…"],
+  ["Import model folder…", "Importer un dossier de modèles…", "وارد کردن پوشهٔ مدل‌ها…", "导入模型文件夹…", "モデルフォルダーを読み込む…", "모델 폴더 가져오기…"],
   ["Install fourJS Editor…", "Installer fourJS Editor…", "نصب ویرایشگر fourJS…", "安装 fourJS 编辑器…", "fourJS エディターをインストール…", "fourJS 편집기 설치…"],
   ["Preparing offline files…", "Préparation des fichiers hors connexion…", "در حال آماده‌سازی فایل‌های آفلاین…", "正在准备离线文件…", "オフライン用ファイルを準備中…", "오프라인 파일 준비 중…"],
   ["Available offline", "Disponible hors connexion", "در دسترس به‌صورت آفلاین", "可离线使用", "オフラインで利用可能", "오프라인 사용 가능"],

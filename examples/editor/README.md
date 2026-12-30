@@ -82,7 +82,7 @@ Use **Scripts** on an object for interactive behavior. The [scripting guide](SCR
 ## Save, import and share
 
 - **Save project** downloads a portable version 2 JSON document. Earlier version 1 projects still open. To replace the scene, open a project or drop it onto the viewport. The **File** menu also has editable camera, material, particle, scripting and interactive examples.
-- **Import model** adds objects to the active scene. Select local companion files together or use a ZIP. See [formats and interoperability](FORMATS.md) for supported inputs and export behavior.
+- **Import model** adds objects to the active scene. Select local companion files together. To preserve relative paths, use **Import model folder**, drop a folder in a supported browser or choose a ZIP. See [formats and interoperability](FORMATS.md) for supported inputs and export behavior.
 - **Publish website** downloads a ZIP containing a player, project and local assets. Enable **Project → Publish → Include editor** for an editable website. Extract the ZIP and serve the directory over HTTP or HTTPS. In the exported editor, use **Save project** before reloading. The website always opens its bundled scene. This command does not upload files to a host.
 - Local autosave uses browser storage, with IndexedDB for large scenes. **Settings → History** jumps to an earlier revision or clears the undo list. The session retains up to 100 undo steps. **Keep history** saves small histories across reloads, subject to browser quotas. The status tooltip reports when history could not be stored. Save a separate file before clearing site data.
 

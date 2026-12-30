@@ -1,3 +1,4 @@
+import { droppedFiles, folderFiles, inCollection } from "./model-folders.ts";
 import { readResource } from "./resources.ts";
 import { rendererOptions } from "./world-controls.ts";
 import { resizer } from "./resize.ts";
@@ -252,15 +253,29 @@ models.accept = [
   .map((ext) => "." + ext)
   .join(",");
 document.body.append(models);
-async function importScene(files: File[], allowProject = false) {
+async function importScene(
+  selection: File[] | Promise<File[]>,
+  allowProject = false,
+) {
+  const before = session.items;
+  function ensureCurrent() {
+    if (session.items !== before)
+      throw Error(
+        "The scene changed during import. Try importing the model again.",
+      );
+  }
+  const files = await selection;
   if (!files.length) return;
+  ensureCurrent();
   let geometry: Item | undefined;
   if (
     files.length === 1 &&
+    !inCollection(files[0]) &&
     files[0].name.toLowerCase().endsWith(".json") &&
     files[0].size <= maxBytes
   ) {
     const source = await files[0].text();
+    ensureCurrent();
     const data: unknown = JSON.parse(source);
     if (
       allowProject &&
@@ -276,6 +291,7 @@ async function importScene(files: File[], allowProject = false) {
   const existingClips = settings().clips;
   const clips = [...(existingClips ?? [])];
   const items = geometry ? [geometry] : await importModels(files, clips);
+  ensureCurrent();
   if (!items.length) throw Error("No supported scene objects were found.");
   const names = new Set(session.items.map((it) => it.name));
   for (const item of items) item.name = uniqueName(item.name, names);
@@ -309,10 +325,30 @@ models.onchange = () => {
   models.value = "";
   void importScene(files).catch(fail);
 };
+const folder = ui("input");
+const folderActions: Entry[] = [];
+if ("webkitdirectory" in folder) {
+  folder.type = "file";
+  folder.webkitdirectory = true;
+  folder.multiple = true;
+  folder.hidden = true;
+  folder.onchange = () => {
+    try {
+      if (folder.files) void importScene(folderFiles(folder.files)).catch(fail);
+    } catch (error) {
+      fail(error);
+    } finally {
+      folder.value = "";
+    }
+  };
+  document.body.append(folder);
+  folderActions.push(["Import model folder…", () => folder.click()]);
+}
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault();
-  void importScene(Array.from(e.dataTransfer?.files ?? []), true).catch(fail);
+  if (e.dataTransfer)
+    void importScene(droppedFiles(e.dataTransfer), true).catch(fail);
 });
 function add(kind: Kind) {
   const lamp = kind.endsWith(" Light"),
@@ -448,6 +484,7 @@ const fileMenu = (): Entry[] => [
   ["Save project", saveFile, "Ctrl S"],
   ["Rename project…", promptProject],
   ["Import model…", () => models.click(), "Ctrl I"],
+  ...folderActions,
   ["Publish website (.zip)", publishScene],
   ...appActions(),
   null,

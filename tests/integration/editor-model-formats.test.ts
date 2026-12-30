@@ -25,6 +25,7 @@ import {
   buildImportedMesh,
 } from "../../examples/editor/imported-mesh.js";
 import { load, object, save } from "../../examples/editor/project.js";
+import { droppedFiles, located } from "../../examples/editor/model-folders.js";
 import { cameraLens } from "../../examples/editor/camera-lens.js";
 import type { ClipRange } from "../../examples/editor/types.js";
 
@@ -827,6 +828,126 @@ describe("scene editor model interchange", () => {
     ).rejects.toThrow();
     await expect(importModels([gltf("data.bin")])).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps URL-encoded Unicode resource paths distinct across ZIP subfolders", async () => {
+    const source = await gltf("../buffers/t%C3%A9st%20file.bin").arrayBuffer();
+    const positions = (x: number) => [0, 0, 0, x, 0, 0, 0, 1, 0];
+    const zip = writeModelArchive(
+      ["A", "B"].flatMap((dir, i) => [
+        { name: dir + "/models/scene.gltf", data: new Uint8Array(source) },
+        {
+          name: dir + "/buffers/TE\u0301st file.bin",
+          data: new Uint8Array(new Float32Array(positions(i + 1)).buffer),
+        },
+      ]),
+    );
+    const items = await importModels([new File([zip], "scenes.zip")]);
+    expect(items.filter((i) => i.mesh).map((i) => i.mesh?.positions)).toEqual([
+      positions(1),
+      positions(2),
+    ]);
+    expect(save({ name: "Collection", items })).not.toContain("models/");
+  });
+
+  it("rejects malformed, ambiguous or escaping paths without searching other folders", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const file = (name: string) => located(new File([], "a.obj"), name);
+    await expect(
+      importModels([file("A/Café.obj"), file("a/cafe\u0301.OBJ")]),
+    ).rejects.toThrow(/distinct/);
+    for (const name of [
+      "a/../b.obj",
+      "a//b.obj",
+      "/b.obj",
+      "a/\ud800.obj",
+      "a/\u0000.obj",
+      "C:\\private\\b.obj",
+      "x".repeat(4097),
+      "é".repeat(2049),
+    ])
+      await expect(importModels([file(name)])).rejects.toThrow(/path|Unicode/);
+    const valid = new File(
+      [new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])],
+      "valid.bin",
+    );
+    for (const uri of [
+      "../../valid.bin",
+      "..%2fvalid.bin",
+      "%2E%2E/%2e%2E/valid.bin",
+      "nested/valid.bin",
+      "../%FF.bin",
+      "//host/valid.bin",
+      "https://example.com/valid.bin",
+    ]) {
+      await expect(
+        importModels([
+          located(gltf(uri), "set/model.gltf"),
+          located(valid, "valid.bin"),
+        ]),
+      ).rejects.toThrow();
+    }
+    await expect(
+      importModels([
+        located(gltf("\ud800.bin"), "set/model.gltf"),
+        located(valid, "set/\ufffd.bin"),
+      ]),
+    ).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reads every directory batch in a drop and resolves MTLs beside each model", async () => {
+    const child = (name: string, data: string) => ({
+      name,
+      isFile: true,
+      file: (resolve: (file: File) => void) => resolve(new File([data], name)),
+    });
+    const directory = (name: string, ...batches: unknown[][]) => ({
+      name,
+      isDirectory: true,
+      createReader: () => ({
+        readEntries: (resolve: (entries: unknown[]) => void) =>
+          resolve(batches.shift() ?? []),
+      }),
+    });
+    const transfer = (entry: unknown) =>
+      ({
+        files: [],
+        items: [{ kind: "file", webkitGetAsEntry: () => entry }],
+      }) as unknown as DataTransfer;
+    const model = child("shape.obj", triangle.replace("mtllib shape.mtl", ""));
+    const set = directory(
+      "Kit",
+      [directory("first", [model], [child("shape.mtl", red)])],
+      [
+        directory("second", [
+          model,
+          child("shape.mtl", red.replace("1 0 0", "0 1 0")),
+        ]),
+      ],
+      [directory(".hidden", [child("bad.js", "bad")])],
+    );
+    const items = await importModels(await droppedFiles(transfer(set)));
+    expect(items.filter((i) => i.mesh).map((i) => i.color)).toEqual([
+      "#ff0000",
+      "#00ff00",
+    ]);
+    await expect(
+      droppedFiles(transfer(directory("bad", [model], [null]))),
+    ).rejects.toThrow(/read/);
+    const many = (length: number) =>
+      transfer(
+        directory(
+          "many",
+          Array.from({ length }, () => model),
+        ),
+      );
+    await expect(droppedFiles(many(257))).rejects.toThrow(/256/);
+    await expect(droppedFiles(many(4096))).rejects.toThrow(/4096/);
+    let deep = directory("root");
+    for (let i = 0; i < 65; i++) deep = directory("child", [deep]);
+    await expect(droppedFiles(transfer(deep))).rejects.toThrow(/64/);
   });
 
   it("keeps scene data from Three editor files and leaves script records behind", async () => {

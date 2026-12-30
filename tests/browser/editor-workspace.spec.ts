@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { readModelArchive } from "fourJS/assets";
 
 const site = "http://localhost:4211/";
@@ -109,6 +110,74 @@ test("scrubs a motion track without persisting the preview pose", async ({
   await expect(button(page, "Remove keyframe")).toBeDisabled();
   await button(page, "Undo").click();
   await expect(button(page, "Remove keyframe")).toBeEnabled();
+});
+
+test("imports a model folder with repeated file names as one undoable edit", async ({
+  page,
+}, info) => {
+  const folder = info.outputPath("model-kit");
+  const images = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext("2d")!;
+    return ["red", "green"].map((color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 2, 2);
+      return canvas.toDataURL("image/png");
+    });
+  });
+  for (const [i, name] of ["Ruby", "Leaf"].entries()) {
+    const directory = join(folder, name);
+    await mkdir(join(directory, "library"), { recursive: true });
+    await mkdir(join(directory, "maps"));
+    await writeFile(
+      join(directory, "shape.obj"),
+      "mtllib library/shape.mtl\no " +
+        name +
+        "\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl paint\nf 1 2 3\n",
+    );
+    await writeFile(
+      join(directory, "library", "shape.mtl"),
+      "newmtl paint\nKd 1 1 1\nmap_Kd ../maps/tile.png\n",
+    );
+    await writeFile(
+      join(directory, "maps", "tile.png"),
+      Buffer.from(images[i].split(",")[1], "base64"),
+    );
+  }
+  const choose = async () => {
+    const pending = page.waitForEvent("filechooser");
+    await menu(page, "File", "Import model folder…");
+    await (await pending).setFiles(folder);
+  };
+  await choose();
+  await expect(button(page, "Ruby")).toBeVisible();
+  await expect(button(page, "Leaf")).toBeVisible();
+  const scene = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  expect(scene.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: "Ruby", texture: images[0] }),
+      expect.objectContaining({ name: "Leaf", texture: images[1] }),
+    ]),
+  );
+  expect(JSON.stringify(scene)).not.toContain("model-kit");
+  await button(page, "Undo").click();
+  await expect(page.locator("#stats")).toContainText("Objects 0");
+  await button(page, "Redo").click();
+  await expect(button(page, "Leaf")).toBeVisible();
+
+  // A broken relative path must not fall back to the other asset's texture.
+  await writeFile(
+    join(folder, "Ruby", "library", "shape.mtl"),
+    "newmtl paint\nmap_Kd ../missing/tile.png\n",
+  );
+  await choose();
+  await expect(page.locator("#toast")).toContainText("missing companion");
+  expect(
+    JSON.parse((await download(page, "Project (.json)")).toString()),
+  ).toEqual(scene);
 });
 
 test("round trips a local Draco mesh and runs the editable web export below a nested path", async ({
