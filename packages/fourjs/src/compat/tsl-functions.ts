@@ -139,6 +139,7 @@ function capture(args: Arguments) {
 function parameters(
   source: ShaderTslFnParameters,
   length: number,
+  layout: Layout,
 ): TslFnParameters {
   const nodes = new Map<ShaderExpression, TslNode>();
   function wrap(value: ShaderExpression) {
@@ -156,7 +157,23 @@ function parameters(
       if (key === "length") return length;
       if (key === Symbol.iterator)
         return function* () {
-          for (const value of values) yield wrap(value);
+          if (layout?.inputs.length) {
+            // A named call may omit earlier slots. Keep interior defaults in
+            // place for array destructuring without extending a trailing rest.
+            let missing = 0;
+            for (const { name } of layout.inputs) {
+              const value = values[name];
+              if (value === undefined) {
+                missing++;
+                continue;
+              }
+              for (let i = 0; i < missing; i++) yield undefined;
+              missing = 0;
+              yield wrap(value);
+            }
+          } else {
+            for (const value of values) yield wrap(value);
+          }
         };
       if (typeof key !== "string") return undefined;
       const value = values[key];
@@ -177,15 +194,16 @@ export function Fn(
   const factory = ((...args: Arguments) => {
     const read = capture(args);
     return node((b) => {
+      const layout = current;
       const call = shaderTslFn(
         b,
-        (values) => snapshot(body(parameters(values, args.length)))(b),
-        current && {
-          inputs: current.inputs,
-          return: current.returnType ?? undefined,
+        (values) => snapshot(body(parameters(values, args.length, layout)))(b),
+        layout && {
+          inputs: layout.inputs,
+          return: layout.returnType ?? undefined,
         },
       );
-      return b.expression(call(...read(b, current)));
+      return b.expression(call(...read(b, layout)));
     });
   }) as TslFn;
   Object.defineProperties(factory, {

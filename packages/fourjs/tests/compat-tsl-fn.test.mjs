@@ -193,3 +193,21 @@ it("refuses malformed typed calls, foreign build methods, code strings and recur
   const conditional = Fn(({ x }) => select(x.greaterThan(0), x, x.negate()));
   expect(compile(conditional(-2), graph)[0]).toBe(2);
 });
+
+it("keeps omitted layout slots in place for iterable bodies called by name", () => {
+  const layout = { x: "float", y: "float", return: "float" };
+  const bySlot = Fn(([x = float(1), y = float(2)]) => x.mul(10).add(y), layout);
+  const byKey = Fn(
+    ({ x = float(1), y = float(2) }) => x.mul(10).add(y),
+    layout,
+  );
+  expect(
+    compile(
+      vec4(bySlot({ y: 5 }), byKey({ y: 5 }), bySlot({ x: 5 }), bySlot({})),
+    ),
+  ).toEqual([15, 15, 52, 12]);
+  const rest = Fn((args) => float([...args].length), layout);
+  expect(
+    compile(vec4(rest({ y: 3 }), rest({ x: 3 }), rest({}), rest(3))),
+  ).toEqual([2, 1, 0, 1]);
+});
