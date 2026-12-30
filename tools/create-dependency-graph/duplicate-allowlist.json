@@ -938,6 +938,78 @@
         "packages/render-webgpu/src/wgpu-skinning-registry.ts"
       ],
       "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+    },
+    {
+      "names": ["CanvasTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/texture.ts",
+        "packages/render/src/raster.ts"
+      ],
+      "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+    },
+    {
+      "names": ["VideoTexture", "VideoFrameTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/texture.ts",
+        "packages/render/src/host-texture.ts"
+      ],
+      "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+    },
+    {
+      "names": ["Float16BufferAttribute"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/attributes.ts",
+        "packages/geometry/src/float16-buffer-attribute.ts"
+      ],
+      "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
+    },
+    {
+      "names": ["interleavedGradientNoise", "vogelDiskSample"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/tsl-uv.ts",
+        "packages/materials/src/shader-uv.ts"
+      ],
+      "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+    },
+    {
+      "names": ["Line"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/primitives.ts",
+        "packages/render/src/shape.ts"
+      ],
+      "reason": "A compatible Line expands a 3D strip from editable buffer attributes. The native shape Line is a different drawing primitive."
+    },
+    {
+      "names": ["LOD", "LODLevel"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/lod.ts",
+        "packages/scene/src/lod.ts"
+      ],
+      "reason": "The r187 object and its editable levels use one shared visibility selection for eyes and shadow passes. The native node selects per view."
+    },
+    {
+      "names": ["MapControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+        "packages/fourjs/src/map-controls.ts"
+      ],
+      "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
+    },
+    {
+      "names": ["TransformControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+        "packages/input/src/transform-controls.ts"
+      ],
+      "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+    },
+    {
+      "names": ["StereoCamera"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/cameras.ts",
+        "packages/scene/src/stereo-camera.ts"
+      ],
+      "reason": "The r187 stereo rig publishes two persistent perspective camera views with layer masks, viewport rectangles and stereo lens shifts."
     }
   ]
 }
