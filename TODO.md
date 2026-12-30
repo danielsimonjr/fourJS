@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check explicit scene replacement, additive model imports, billboard selection after image round trips and keyed appearance across preview, playback and rendered frames.
+
 - [x] Keep native material values, orthographic bounds and point-cloud sizing on editor round trips.
 - [x] Sample inherited motion when moving animated objects between parents. Reject over-budget moves before mutating the project or history.
 

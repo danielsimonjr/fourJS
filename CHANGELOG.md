@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene lighting, sprite editing and appearance animation
+
+Open and save Object JSON scenes with local backgrounds, environment maps and fog. Edit camera-facing sprites, animate visibility and key the color or opacity of supported meshes. A model dropped into an existing project keeps the current world settings.
+
 ### 2026-12-30 — Scene interchange and parenting
 
 The editor retains material alpha and lighting properties, explicit orthographic framing and indexed point draws in Object JSON scenes. A custom scene writer can now request the native scalar fields before supplying its own texture identifiers. Moving animated objects between parents samples their inherited motion, including curved paths.

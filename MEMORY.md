@@ -6977,3 +6977,7 @@ A partial hold uses a sorted, unique list of zero-based component indices. Reser
 ### 2026-12-30 — Scene interchange and animated parents
 
 A custom Object JSON writer can call the fields callback to retain native material settings before adding local texture references. The default writer still rejects unsupported mapped materials. Read explicit orthographic bounds separately from automatic aspect fitting. Use Object JSON for asymmetric bounds. When changing parents, reserve key capacity across all moved siblings before submitting one history entry.
+
+### 2026-12-30 — Editing complete scenes
+
+Opening a complete Object scene replaces world settings. Import and drop keep the current world. Keyed appearance is opt-in and lives under a nested record to keep older whole-item snapshots inert. Sprite pixels and selection use the same camera-facing math. A visible sprite requires a format or renderer with billboard support.
