@@ -6989,3 +6989,7 @@ A clip is a named window onto the project timeline. Editing or splitting a range
 ### 2026-12-30 — Opt-in preview paint
 
 Script approval pins the exact source strings sent to the isolated playback worker. Each result row contains 14 finite values. The last four are bounded linear RGB and opacity, all zero on ineligible items. A still samples a fresh simulation once at the selected time and does not replay input history.
+
+## 2026-12-30 — FBX animation in editor projects
+
+FBX animation addresses model nodes and progressive channels by index. Preserve the correspondence through scene conversion and split a channel wherever a target reaches full weight. The editor supports four animated targets per mesh and rejects larger animated sets before replacing the project.

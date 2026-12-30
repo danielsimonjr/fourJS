@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify FBX model transforms, skinned motion and progressive blend shapes across editor import, save, reload and GLB export.
+
 - [x] Check script approval, bounded material values, keyed appearance, playback restoration and PNG and WebM output.
 
 - [x] Check clip editing with pointer and keyboard input, a narrow viewport, reversed playback and exported animation order.

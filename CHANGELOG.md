@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — FBX animation in editor projects
+
+- Keep the first connected layer of each FBX take on import. Reopen bone animations and progressive blend shapes from the saved project and bake their motion to glTF.
+
 ### 2026-12-30 — Material controls in playback scripts
 
 - Preview scripted color and opacity on single-material meshes in playback and approved renders. Restore the saved scene after playback and require fresh approval if the script changes before startup.
