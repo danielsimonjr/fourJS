@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4508,
-    "e": 15114,
-    "re": 5470
+    "f": 4520,
+    "e": 15149,
+    "re": 5483
   },
   "s": {
-    "loc": 1166910,
-    "cls": 887,
-    "int": 2003,
-    "fn": 3860,
+    "loc": 1169749,
+    "cls": 896,
+    "int": 2010,
+    "fn": 3866,
     "tg": 77,
     "en": 25,
     "co": 2256,
-    "toi": 2242
+    "toi": 2246
   },
-  "c": { "rtc": 0, "toc": 14, "rtf": 0, "tof": 33, "rtp": [] },
+  "c": { "rtc": 0, "toc": 15, "rtf": 0, "tof": 36, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 94,
+      "f": 99,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -439,6 +439,9 @@
         "OrthographicCamera",
         "ArrayCamera",
         "StereoCamera",
+        "MeshLambertMaterial",
+        "MeshPhongMaterial",
+        "MeshToonMaterial",
         "Controls",
         "LineCurve",
         "LineCurve3",
@@ -520,6 +523,7 @@
         "ObjectLoader",
         "LoadingManager",
         "LOD",
+        "MeshMatcapMaterial",
         "Material",
         "Euler",
         "Vector3",
@@ -536,6 +540,8 @@
         "Object3D",
         "Group",
         "Scene",
+        "PMREMGenerator",
+        "WebGPUPMREMGenerator",
         "LineBasicMaterial",
         "LineDashedMaterial",
         "PointsMaterial",
@@ -553,6 +559,7 @@
         "WebGLRenderTarget",
         "WebGLRenderer",
         "ShadowMap",
+        "ShadowMaterial",
         "LightShadow",
         "Path",
         "Shape",
@@ -567,7 +574,9 @@
         "Sprite",
         "MeshStandardMaterial",
         "MeshPhysicalMaterial",
+        "TextureBinding",
         "MeshDepthMaterial",
+        "MeshDistanceMaterial",
         "MeshNormalMaterial",
         "TextureUtils",
         "TextureSource",
