@@ -20007,6 +20007,7 @@
         ],
         "exports": [
           "textureSource",
+          "sampledSource",
           "threeImageSourceUuid",
           "threeImageURL",
           "writeThreeTexture",
@@ -20025,6 +20026,7 @@
         ],
         "functions": [
           "textureSource",
+          "sampledSource",
           "threeImageSourceUuid",
           "threeImageURL",
           "writeThreeTexture",
@@ -21846,13 +21848,15 @@
           }
         ],
         "exports": [
+          "presenting",
           "WebXRHandJoint",
           "WebXRHand",
           "WebXRController",
           "trackWebXRInputs"
         ],
         "classes": ["WebXRHandJoint", "WebXRHand", "WebXRController"],
-        "functions": ["trackWebXRInputs"]
+        "functions": ["trackWebXRInputs"],
+        "constants": ["presenting"]
       },
       "packages/fourjs/src/webxr-layers.ts": {
         "description": "webxr-layers module",
@@ -22017,6 +22021,7 @@
           {
             "file": "./webxr-input.js",
             "imports": [
+              "presenting",
               "trackWebXRInputs",
               "WebXRControllerEvent",
               "WebXRController"
@@ -22563,6 +22568,73 @@
         "exports": ["visitMeshes", "withDraws"],
         "functions": ["visitMeshes", "withDraws"]
       },
+      "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts": {
+        "description": "DDSLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "decodedBlocks"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createDdsBlockLoader"]
+          }
+        ],
+        "exports": ["DDSLoader"],
+        "classes": ["DDSLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts": {
+        "description": "GCodeLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../primitive-materials.js",
+            "imports": ["LineBasicMaterial"]
+          },
+          {
+            "file": "../../primitives.js",
+            "imports": ["LineSegments"]
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "createGcodeLoader",
+              "DEFAULT_MAXIMUM_BYTES",
+              "GcodeAsset",
+              "AssetManager",
+              "AssetLoadOptions"
+            ]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          }
+        ],
+        "exports": ["GCodeLoader"],
+        "classes": ["GCodeLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": {
         "description": "The native loader checks the probed size and expansion ratio before this",
         "externalDependencies": [],
@@ -22607,6 +22679,26 @@
         "exports": ["GLTF", "GLTFLoader"],
         "reExported": ["GLTF"],
         "classes": ["GLTFLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts": {
+        "description": "KTXLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "decodedBlocks"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createKtx1BlockLoader"]
+          }
+        ],
+        "exports": ["KTXLoader"],
+        "classes": ["KTXLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts": {
         "description": "MTLLoader module",
@@ -22659,14 +22751,6 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
-            "file": "../../console.js",
-            "imports": ["reportLoadFailure"]
-          },
-          {
-            "file": "../../file-loader.js",
-            "imports": ["Loader"]
-          },
-          {
             "file": "../../object3d.js",
             "imports": ["Group"]
           },
@@ -22688,7 +22772,7 @@
           },
           {
             "file": "./geometry-loader.js",
-            "imports": ["geometryWithRgb"]
+            "imports": ["ModelLoader", "geometryWithVertexColors"]
           },
           {
             "file": "./MTLLoader.js",
@@ -22717,6 +22801,49 @@
         "exports": ["OBJLoader"],
         "classes": ["OBJLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/PCDLoader.ts": {
+        "description": "PCDLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferAttribute"]
+          },
+          {
+            "file": "../../primitive-materials.js",
+            "imports": ["PointsMaterial"]
+          },
+          {
+            "file": "../../primitives.js",
+            "imports": ["Points"]
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader", "geometryWithVertexColors"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "createPcdLoader",
+              "DEFAULT_MAXIMUM_BYTES",
+              "PcdAsset",
+              "AssetManager",
+              "AssetLoadOptions"
+            ]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          }
+        ],
+        "exports": ["PCDLoader"],
+        "classes": ["PCDLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts": {
         "description": "PLYLoader module",
         "externalDependencies": [],
@@ -22728,14 +22855,14 @@
           },
           {
             "file": "./geometry-loader.js",
-            "imports": ["GeometryLoader", "geometryWithRgb"]
+            "imports": ["GeometryLoader", "geometryWithVertexColors"]
           }
         ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/assets",
             "directory": "packages/assets",
-            "imports": ["createPlyLoader"]
+            "imports": ["createPlyLoader", "DEFAULT_MAXIMUM_BYTES"]
           },
           {
             "package": "@fourjs/geometry",
@@ -22814,12 +22941,16 @@
             "imports": ["BufferAttribute", "BufferGeometry"]
           },
           {
+            "file": "../../console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
             "file": "../../file-loader.js",
             "imports": ["Loader"]
           },
           {
             "file": "../../loading-manager.js",
-            "imports": ["LoadingHooks"],
+            "imports": ["LoadingHooks", "LoadingManager"],
             "typeOnly": true
           }
         ],
@@ -22835,8 +22966,8 @@
             "imports": ["BufferGeometry"]
           }
         ],
-        "exports": ["geometryWithRgb"],
-        "functions": ["geometryWithRgb"]
+        "exports": ["geometryWithRgb", "geometryWithVertexColors"],
+        "functions": ["geometryWithRgb", "geometryWithVertexColors"]
       },
       "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts": {
         "description": "gltf-scene module",
@@ -23648,6 +23779,124 @@
         "exports": ["authoredColors", "ColorManagement"],
         "interfaces": ["ColorSpaceDefinition"],
         "constants": ["authoredColors", "ColorManagement"]
+      },
+      "packages/fourjs/src/compat/compressed-loader.ts": {
+        "description": "compressed-loader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./compressed-texture.js",
+            "imports": ["CompressedTexture", "CompressedCubeTexture"]
+          },
+          {
+            "file": "./console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "LinearFilter",
+              "SRGBColorSpace",
+              "BlockFace",
+              "BlockMip"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "binaryLoader",
+              "createDdsBlockLoader",
+              "createKtx1BlockLoader",
+              "BlockTextureAsset"
+            ]
+          },
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["textureBlockLayouts"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["DEFAULT_RASTER_MAXIMUM_BYTES"]
+          }
+        ],
+        "exports": ["decodedBlocks", "CompressedTextureLoader"],
+        "classes": ["CompressedTextureLoader"],
+        "interfaces": ["DecodedBlocks"],
+        "functions": ["decodedBlocks"]
+      },
+      "packages/fourjs/src/compat/compressed-texture.ts": {
+        "description": "compressed-texture module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../three-texture.js",
+            "imports": ["sampledSource"]
+          },
+          {
+            "file": "../three-texture-sampling.js",
+            "imports": ["wraps"]
+          },
+          {
+            "file": "./texture-utils.js",
+            "imports": ["blockTextureFormat"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "Texture",
+              "ClampToEdgeWrapping",
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "RGBAFormat",
+              "UnsignedByteType",
+              "UVMapping",
+              "CubeReflectionMapping",
+              "CubeRefractionMapping",
+              "NoColorSpace",
+              "BlockFace",
+              "BlockMip",
+              "LayerImage",
+              "TextureMeta"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["textureBlockLayouts"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "compressedLevelBytes",
+              "DEFAULT_RASTER_MAXIMUM_BYTES",
+              "TextureSource"
+            ]
+          }
+        ],
+        "exports": [
+          "CompressedTexture",
+          "CompressedArrayTexture",
+          "CompressedCubeTexture"
+        ],
+        "classes": [
+          "CompressedTexture",
+          "CompressedArrayTexture",
+          "CompressedCubeTexture"
+        ]
       },
       "packages/fourjs/src/compat/console.ts": {
         "description": "Keep this callback independent from development-only diagnostics so an",
@@ -25902,6 +26151,15 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./xr-manager.js",
+            "imports": ["WebXRManager"]
+          },
+          {
+            "file": "../webxr-types.js",
+            "imports": ["WebXRFrame"],
+            "typeOnly": true
+          },
+          {
             "file": "./basic.js",
             "imports": ["Color", "ColorRepresentation"]
           },
@@ -26534,8 +26792,9 @@
             "imports": ["compressedLevelBytes"]
           }
         ],
-        "exports": ["TextureUtils"],
-        "classes": ["TextureUtils"]
+        "exports": ["blockTextureFormat", "TextureUtils"],
+        "classes": ["TextureUtils"],
+        "functions": ["blockTextureFormat"]
       },
       "packages/fourjs/src/compat/texture.ts": {
         "description": "Validate all six dimensions and the total expanded byte budget before",
@@ -26673,7 +26932,7 @@
           "VideoTexture",
           "VideoFrameTexture"
         ],
-        "interfaces": ["TextureMeta", "LayerImage"],
+        "interfaces": ["TextureMeta", "BlockMip", "BlockFace", "LayerImage"],
         "constants": [
           "UVMapping",
           "CubeReflectionMapping",
@@ -26861,6 +27120,11 @@
             "reExport": true
           },
           {
+            "file": "./xr-controller.js",
+            "imports": ["WebXRController"],
+            "reExport": true
+          },
+          {
             "file": "./raycaster.js",
             "imports": ["Raycaster", "Intersection"],
             "reExport": true
@@ -26878,6 +27142,16 @@
           {
             "file": "./texture.js",
             "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./compressed-texture.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "DecodedBlocks"],
             "reExport": true
           },
           {
@@ -27008,8 +27282,11 @@
           "WebGLRenderTarget",
           "RenderTarget",
           "RendererOptions",
+          "WebXRController",
           "Raycaster",
           "Intersection",
+          "CompressedTextureLoader",
+          "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
           "ObjectLoader",
@@ -27087,11 +27364,15 @@
           "WebGLRenderTarget",
           "RenderTarget",
           "RendererOptions",
+          "WebXRController",
           "Raycaster",
           "Intersection",
           "* from ./animation.js",
           "* from ./standard.js",
           "* from ./texture.js",
+          "* from ./compressed-texture.js",
+          "CompressedTextureLoader",
+          "DecodedBlocks",
           "PMREMGenerator",
           "PMREMTarget",
           "ObjectLoader",
@@ -29009,6 +29290,113 @@
         ],
         "classes": ["WebGPURenderer", "MeshBasicNodeMaterial"],
         "interfaces": ["MeshBasicNodeMaterialParameters"]
+      },
+      "packages/fourjs/src/compat/xr-controller.ts": {
+        "description": "xr-controller module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../webxr-input.js",
+            "imports": ["WebXRHand"]
+          },
+          {
+            "file": "../webxr-types.js",
+            "imports": ["WebXRFrame", "WebXRInputSource", "WebXRTransform"],
+            "typeOnly": true
+          },
+          {
+            "file": "./events.js",
+            "imports": ["Event"],
+            "typeOnly": true
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Group"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ControllerSpace", "HandSpace", "WebXRController"],
+        "classes": ["ControllerSpace", "HandSpace", "WebXRController"]
+      },
+      "packages/fourjs/src/compat/xr-manager.ts": {
+        "description": "xr-manager module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../webxr-types.js",
+            "imports": [
+              "WebXRFrame",
+              "WebXRInputSource",
+              "WebXRLayer",
+              "WebXRSession"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "./events.js",
+            "imports": ["EventDispatcher"]
+          },
+          {
+            "file": "./xr-controller.js",
+            "imports": ["WebXRController"]
+          },
+          {
+            "file": "../webxr-input.js",
+            "imports": ["presenting"]
+          },
+          {
+            "file": "./xr-views.js",
+            "imports": ["XRViews"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render-webgl",
+            "directory": "packages/render-webgl",
+            "imports": ["WebglRenderer", "WebglFramebufferSurface"]
+          }
+        ],
+        "exports": ["WebXRManager"],
+        "classes": ["WebXRManager"]
+      },
+      "packages/fourjs/src/compat/xr-views.ts": {
+        "description": "xr-views module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../webxr-types.js",
+            "imports": [
+              "WebXRFrame",
+              "WebXRLayer",
+              "WebXRSession",
+              "WebXRTransform"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cameras.js",
+            "imports": ["ArrayCamera", "Camera", "PerspectiveCamera"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Matrix4", "Vector4"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["XRViews"],
+        "classes": ["XRViews"]
       }
     },
     "packages/fourjs/exports": {
@@ -82828,9 +83216,13 @@
         "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/STLExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/mesh-export.ts",
+        "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/OBJLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/PCDLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
@@ -82851,6 +83243,8 @@
         "packages/fourjs/src/compat/classic-lights.ts",
         "packages/fourjs/src/compat/classic-materials.ts",
         "packages/fourjs/src/compat/color-management.ts",
+        "packages/fourjs/src/compat/compressed-loader.ts",
+        "packages/fourjs/src/compat/compressed-texture.ts",
         "packages/fourjs/src/compat/console.ts",
         "packages/fourjs/src/compat/constants.ts",
         "packages/fourjs/src/compat/controls.ts",
@@ -82915,7 +83309,10 @@
         "packages/fourjs/src/compat/uniform-value.ts",
         "packages/fourjs/src/compat/uniforms.ts",
         "packages/fourjs/src/compat/webgpu-lights.ts",
-        "packages/fourjs/src/compat/webgpu.ts"
+        "packages/fourjs/src/compat/webgpu.ts",
+        "packages/fourjs/src/compat/xr-controller.ts",
+        "packages/fourjs/src/compat/xr-manager.ts",
+        "packages/fourjs/src/compat/xr-views.ts"
       ]
     },
     {
