@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Simulate XR session setup, stereo camera updates, input changes and loop handoff with a recording WebGL context.
+- [ ] Validate stereo output, device color and hand input on an XR headset.
+
 - [x] Check compressed texture loaders, invalid byte ranges and native sampling against the recorded reference for cube faces and per-layer changes.
 
 - [x] Check repeated geometry with explicit counts, interleaved attributes and changing vertex input rates on both renderers.

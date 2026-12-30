@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — XR controllers and stereo presentation
+
+- Track target rays, grips and hand joints. Dispatch input events from the tracked groups, and render the stereo eye views to a WebGL base layer. Keep one frame loop per session.
+
 ### 2026-12-30 — Compressed textures
 
 - Load DDS and KTX 1 files and sample authored block levels in 2D textures, cube faces and image arrays. Update selected array layers on both GPU backends.

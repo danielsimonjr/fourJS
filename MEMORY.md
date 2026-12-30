@@ -7031,3 +7031,7 @@ A shader graph can opt in to matching custom vertex attribute rates to the bound
 ### 2026-12-30 — Compressed texture storage
 
 The compressed adapters retain authored mip levels. Native cube uploads group all six faces at each level. Validate the complete input before packing those views. Array updates can stay sparse when all mip buffers are unchanged. Keep original containers for reload because the scene writer cannot represent their compressed blocks.
+
+### 2026-12-30 — Shared XR session ownership
+
+An XR session can have only one active presentation loop across the compatibility and native APIs. Each eye has its own projection. The compatibility WebGL manager draws directly to the host base layer. The recorded stereo test covers submission and transform behavior. Hardware color, optics and tracking still require headset verification.
