@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1504,
-    "totalTestFiles": 1995,
+    "totalTestFiles": 1996,
     "testedCount": 1298,
     "untestedCount": 206,
     "coveragePercent": "86.3",
@@ -31750,9 +31750,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -31860,9 +31862,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -31972,9 +31976,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -32191,9 +32197,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -32301,9 +32309,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -34522,9 +34532,11 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -35924,9 +35936,11 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/geometry.ts": [
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts"
     ],
     "packages/fourjs/src/glb-material-textures.ts": [
@@ -38083,10 +38097,12 @@
     ],
     "packages/fourjs/src/materials.ts": [
       "tests/integration/editor-appearance.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-sprites.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/scene-editor-renderer.test.ts",
       "tests/integration/starfall-pier.test.ts"
@@ -38305,8 +38321,10 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/math.ts": [
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-trace-environment.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts",
@@ -40462,12 +40480,14 @@
     "packages/fourjs/src/render.ts": [
       "packages/fourjs/tests/shape-serializers.test.ts",
       "tests/integration/editor-appearance.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-environment.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/editor-world.test.ts",
       "tests/integration/rockefeller.test.ts",
@@ -41358,6 +41378,8 @@
     ],
     "packages/fourjs/src/scene.ts": [
       "tests/integration/editor-appearance.test.ts",
+      "tests/integration/editor-clips.test.ts",
+      "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
@@ -44740,6 +44762,7 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/ui/editor.ts": [
+      "tests/integration/editor-clips.test.ts",
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-project.test.ts"
@@ -468104,7 +468127,23 @@
       "packages/fourjs/src/render.ts",
       "packages/fourjs/src/materials.ts"
     ],
-    "tests/integration/editor-clips.test.ts": [],
+    "tests/integration/editor-clips.test.ts": [
+      "packages/fourjs/src/ui/editor.ts",
+      "packages/fourjs/src/scene.ts"
+    ],
+    "tests/integration/editor-fbx.test.ts": [
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/scene.ts",
+      "packages/fourjs/src/math.ts",
+      "packages/fourjs/src/render.ts"
+    ],
     "tests/integration/editor-interpolation.test.ts": [
       "packages/fourjs/src/math.ts",
       "packages/fourjs/src/scene.ts",
@@ -468186,6 +468225,16 @@
       "packages/fourjs/src/math.ts"
     ],
     "tests/integration/editor-tracing.test.ts": [
+      "packages/fourjs/src/math.ts",
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
       "packages/fourjs/src/scene.ts"
     ],
     "tests/integration/editor-track-limits.test.ts": [

@@ -77149,6 +77149,17 @@
     "typeOnly": [
       {
         "members": [
+          "examples/editor/material-options.ts",
+          "examples/editor/texture-uv.ts"
+        ],
+        "cycle": [
+          "examples/editor/material-options.ts",
+          "examples/editor/texture-uv.ts",
+          "examples/editor/material-options.ts"
+        ]
+      },
+      {
+        "members": [
           "packages/animation/src/controller.ts",
           "packages/animation/src/when.ts"
         ],

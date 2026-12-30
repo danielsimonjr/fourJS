@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3547
+**Total files**: 3556
 
 ## Disposition counts
 
@@ -20,27 +20,27 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1878 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1879 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |      148 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3547** |                                                                                                              |
+| `example`     |      156 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3556** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    19 |
-| `examples` |   148 |
+| `examples` |   156 |
 | `src`      |  1496 |
-| `tests`    |  1878 |
+| `tests`    |  1879 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   882 |
+| `(root)`                 |   891 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   360 |
 | `@fourjs/core`           |    43 |
@@ -87,11 +87,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/crystal-shell/main.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/animation-tracks.ts`                                  | (root)                 | examples | example     |
 | `examples/editor/assemblies.ts`                                        | (root)                 | examples | example     |
+| `examples/editor/bake-layers.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/camera-lens.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/clip-editor.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/clip-layers.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/clip-playback.ts`                                     | (root)                 | examples | example     |
 | `examples/editor/controls.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/curve-interchange.ts`                                 | (root)                 | examples | example     |
 | `examples/editor/draco-codec.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/fbx-weights.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/formats.ts`                                           | (root)                 | examples | example     |
 | `examples/editor/geometry-modifiers.ts`                                | (root)                 | examples | example     |
 | `examples/editor/geometry-tools.ts`                                    | (root)                 | examples | example     |
@@ -114,6 +118,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/editor/model-animation.ts`                                   | (root)                 | examples | example     |
 | `examples/editor/model-basis.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/model-files.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/model-folders.ts`                                     | (root)                 | examples | example     |
 | `examples/editor/model-images.ts`                                      | (root)                 | examples | example     |
 | `examples/editor/model-json.ts`                                        | (root)                 | examples | example     |
 | `examples/editor/model-readers.ts`                                     | (root)                 | examples | example     |
@@ -150,12 +155,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/editor/text-mesh.ts`                                         | (root)                 | examples | example     |
 | `examples/editor/texture-cache.ts`                                     | (root)                 | examples | example     |
 | `examples/editor/texture-library.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/texture-uv.ts`                                        | (root)                 | examples | example     |
 | `examples/editor/timeline.ts`                                          | (root)                 | examples | example     |
 | `examples/editor/trace-environment.ts`                                 | (root)                 | examples | example     |
+| `examples/editor/trace-material.ts`                                    | (root)                 | examples | example     |
 | `examples/editor/trace-scene.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/trace-types.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/trace-worker.ts`                                      | (root)                 | examples | example     |
 | `examples/editor/traced-image.ts`                                      | (root)                 | examples | example     |
+| `examples/editor/transform-curves.ts`                                  | (root)                 | examples | example     |
 | `examples/editor/types.ts`                                             | (root)                 | examples | example     |
 | `examples/editor/viewport.ts`                                          | (root)                 | examples | example     |
 | `examples/editor/webm.ts`                                              | (root)                 | examples | example     |
@@ -3507,6 +3515,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/dev-build-mode.test.ts`                             | (root)                 | tests    | test        |
 | `tests/integration/editor-appearance.test.ts`                          | (root)                 | tests    | test        |
 | `tests/integration/editor-clips.test.ts`                               | (root)                 | tests    | test        |
+| `tests/integration/editor-fbx.test.ts`                                 | (root)                 | tests    | test        |
 | `tests/integration/editor-interpolation.test.ts`                       | (root)                 | tests    | test        |
 | `tests/integration/editor-lines.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/editor-meshopt.test.ts`                             | (root)                 | tests    | test        |
