@@ -99,6 +99,9 @@ canvasTest(
         ),
       );
     }
-    expect(gpu[5]).toEqual([255, 0, 0, 255]);
+    for (const frames of [gl, gpu]) {
+      expect(frames[5]).toEqual([255, 0, 0, 255]);
+      expect(frames[6]).toEqual([0, 255, 0, 255]);
+    }
   },
 );

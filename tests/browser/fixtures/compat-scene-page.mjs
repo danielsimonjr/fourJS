@@ -1,6 +1,13 @@
 import * as Legacy from "fourJS/compat/three";
 import * as Modern from "fourJS/compat/webgpu";
-import { vec3 } from "fourJS/compat/tsl";
+import {
+  vec3,
+  uniform,
+  oscSquare,
+  blendScreen,
+  uvec2,
+  float,
+} from "fourJS/compat/tsl";
 import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
 import recording from "./recorded/compat-scene-page.json" with { type: "json" };
 
@@ -107,10 +114,21 @@ async function sample(T, gpu) {
       surface.dispose();
       target.dispose();
     }
-    if (gpu) {
-      const node = new T.MeshBasicNodeMaterial({ colorNode: vec3(1, 0, 0) });
+    const phase = uniform(0.25);
+    const on = oscSquare(phase);
+    const node = new Modern.MeshBasicNodeMaterial({
+      colorNode: blendScreen(
+        vec3(on.oneMinus(), on, 0),
+        vec3(0, 0, float(uvec2(0, 1).x)),
+      ),
+    });
+    try {
       cube.material = node;
       colors.push(await read());
+      phase.value = 0.75;
+      colors.push(await read());
+    } finally {
+      cube.material = material;
       node.dispose();
     }
     if (gpu) {

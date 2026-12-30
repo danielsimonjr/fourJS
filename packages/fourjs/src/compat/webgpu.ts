@@ -25,6 +25,7 @@ export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
 import { NodeMaterialBuilder, type NodeMaterial } from "@fourjs/materials";
 import { Color, type ColorRepresentation } from "./basic.js";
 import { vec4, type TslNode } from "./tsl.js";
+import { bindTslUniforms } from "./tsl-uniforms.js";
 
 /** Basic unlit surface accepting deferred numeric color and opacity expressions. */
 export class MeshBasicNodeMaterial {
@@ -86,6 +87,12 @@ export class MeshBasicNodeMaterial {
         );
       builder.output.color = color;
       const next = builder.build({ transparent: this.transparent });
+      try {
+        bindTslUniforms(builder, next);
+      } catch (error) {
+        next.dispose();
+        throw error;
+      }
       this.#native?.dispose();
       this.#native = next;
       this.#constant.copy(this.color);

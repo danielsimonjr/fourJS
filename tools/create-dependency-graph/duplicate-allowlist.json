@@ -16,7 +16,7 @@
     {
       "names": ["clamp"],
       "filesGlob": [
-        "packages/fourjs/src/compat/tsl.ts",
+        "packages/fourjs/src/compat/tsl-core.ts",
         "packages/fourjs/src/city-surface-color.ts"
       ],
       "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
@@ -162,7 +162,7 @@
     {
       "names": ["mix"],
       "filesGlob": [
-        "packages/fourjs/src/compat/tsl.ts",
+        "packages/fourjs/src/compat/tsl-core.ts",
         "packages/fourjs/src/skyscraper-palette.ts"
       ],
       "reason": "The TSL function builds a deferred shader expression. The palette function interpolates numeric CPU colors."
