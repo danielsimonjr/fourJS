@@ -1,6 +1,35 @@
 // Compiled with the exact fourJS aliases only, without ambient Node declarations.
 import { FileLoader, LoadingManager, PerspectiveCamera, Scene } from "three";
 import {
+  CompressedTextureLoader,
+  CompressedArrayTexture,
+  CompressedCubeTexture,
+  RGBA_S3TC_DXT1_Format,
+} from "three";
+import { DDSLoader } from "three/addons/loaders/DDSLoader.js";
+import { KTXLoader } from "three/addons/loaders/KTXLoader.js";
+
+export async function loadBlockTextures(url: string, faces: string[]) {
+  const files: CompressedTextureLoader[] = [new DDSLoader(), new KTXLoader()];
+  const sheet = await files[0].loadAsync(url);
+  const array = new CompressedArrayTexture(
+    sheet.mipmaps,
+    sheet.width,
+    sheet.height,
+    1,
+    sheet.format,
+  );
+  array.addLayerUpdate(0);
+  array.needsUpdate = true;
+  const cube = await files[1].loadAsync(faces);
+  return {
+    sheet,
+    array,
+    cube,
+    empty: new CompressedCubeTexture([], RGBA_S3TC_DXT1_Format),
+  };
+}
+import {
   Audio,
   type AudioListener,
   AudioLoader,

@@ -67,11 +67,25 @@ export interface TextureMeta {
   textures: Record<string, Doc>;
 }
 
-/** One decoded cubemap face, with a shared cube-wide sampler. */
-export type CubeImage = BrowserImage | ByteImage | DataTexture;
+/** One level of compressed blocks, including every layer of an array. */
+export interface BlockMip {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+/** A cube face with a separate chain of authored block levels. */
+export interface BlockFace {
+  width: number;
+  height: number;
+  mipmaps: readonly BlockMip[];
+}
+/** One cubemap face with a shared cube-wide sampler. */
+export type CubeImage = BrowserImage | ByteImage | DataTexture | BlockFace;
 type Storage = TextureImage | CubeImage[] | null;
 
 function faceImage(face: CubeImage) {
+  if (face && "mipmaps" in face)
+    return { width: face.width, height: face.height, data: null };
   return face instanceof DataTexture ? face.image : face;
 }
 function sizeOf(image: Storage) {
@@ -393,10 +407,17 @@ export class Texture {
     }
     return this.#panorama.cube;
   }
+  protected checkLayer(layer: number) {
+    if (!Number.isSafeInteger(layer) || layer < 0 || layer >= this.depth)
+      throw new RangeError("Invalid array texture layer.");
+  }
+  protected updatedLayers(): ReadonlySet<number> | undefined {
+    return undefined;
+  }
   set needsUpdate(value: boolean) {
     if (!value) return;
-    if (this instanceof DataArrayTexture)
-      for (const layer of this.layerUpdates) this.checkLayer(layer);
+    const updates = this.updatedLayers();
+    if (updates) for (const layer of updates) this.checkLayer(layer);
     const texture = this.#native;
     if (texture && !this.#disposed) {
       const next = this.readSource();
@@ -406,22 +427,28 @@ export class Texture {
         old.name !== next.name ||
         Object.keys(next).some(
           (key) =>
-            key !== "data" && Reflect.get(old, key) !== Reflect.get(next, key),
+            key !== "data" &&
+            key !== "levels" &&
+            Reflect.get(old, key) !== Reflect.get(next, key),
         );
       if (
         !changed &&
-        next.data &&
-        old.data &&
-        next.data.buffer === old.data.buffer &&
-        next.data.byteOffset === old.data.byteOffset
+        ((next.data &&
+          old.data &&
+          next.data.buffer === old.data.buffer &&
+          next.data.byteOffset === old.data.byteOffset) ||
+          (next.levels &&
+            old.levels &&
+            next.levels.length === old.levels.length &&
+            next.levels.every((level, i) => level === old.levels?.[i])))
       ) {
-        if (
-          texture instanceof NativeArrayTexture &&
-          this instanceof DataArrayTexture &&
-          this.layerUpdates.size
-        ) {
-          for (const layer of this.layerUpdates) texture.addLayerUpdate(layer);
-        } else if (texture.dimension === "array" || texture.dimension === "3d")
+        if (texture instanceof NativeArrayTexture && updates?.size) {
+          for (const layer of updates) texture.addLayerUpdate(layer);
+        } else if (
+          next.levels ||
+          texture.dimension === "array" ||
+          texture.dimension === "3d"
+        )
           texture.markDirty();
         else markTextureUpdateRanges(texture, this.updateRanges);
       } else texture.source = next;
@@ -678,10 +705,8 @@ export class DataArrayTexture extends LayeredTexture {
   readonly isDataArrayTexture = true;
   protected override readonly dimension = "array";
   readonly layerUpdates = new Set<number>();
-  /** Validate the public update set before advancing any native upload revisions. */
-  checkLayer(layer: number) {
-    if (!Number.isSafeInteger(layer) || layer < 0 || layer >= this.depth)
-      throw new RangeError("Invalid array texture layer.");
+  protected override updatedLayers() {
+    return this.layerUpdates;
   }
   addLayerUpdate(layer: number) {
     this.checkLayer(layer);
