@@ -54,6 +54,14 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/postprocessing/FXAAPass.js",
     "three/addons/postprocessing/OutputPass.js":
       prefix + "addons/postprocessing/OutputPass.js",
+    "three/addons/postprocessing/AfterimagePass.js":
+      prefix + "addons/postprocessing/AfterimagePass.js",
+    "three/addons/postprocessing/ClearPass.js":
+      prefix + "addons/postprocessing/ClearPass.js",
+    "three/addons/postprocessing/SavePass.js":
+      prefix + "addons/postprocessing/SavePass.js",
+    "three/addons/postprocessing/TexturePass.js":
+      prefix + "addons/postprocessing/TexturePass.js",
     "three/addons/postprocessing/BloomPass.js":
       prefix + "addons/postprocessing/BloomPass.js",
     "three/addons/postprocessing/UnrealBloomPass.js":

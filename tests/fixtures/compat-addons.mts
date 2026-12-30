@@ -830,6 +830,26 @@ export async function inspectImages(
   };
 }
 
+import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
+import { ClearPass } from "three/addons/postprocessing/ClearPass.js";
+import { SavePass } from "three/addons/postprocessing/SavePass.js";
+import { TexturePass } from "three/addons/postprocessing/TexturePass.js";
+export function captureTrails(
+  composer: EffectComposer,
+  texture: import("three").Texture,
+) {
+  const clear = new ClearPass(0x001122, 1);
+  const image = new TexturePass(texture);
+  const trail = new AfterimagePass(0.88);
+  const save = new SavePass();
+  const overlay = new TexturePass(save.renderTarget.texture, 0.5);
+  const passes: Pass[] = [clear, image, trail, save];
+  for (const pass of passes) composer.addPass(pass);
+  trail.uniforms.damp.value = 0.75;
+  trail.damp = 0.9;
+  return { clear, image, trail, save, overlay };
+}
+
 import { BloomPass } from "three/addons/postprocessing/BloomPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FilmPass } from "three/addons/postprocessing/FilmPass.js";

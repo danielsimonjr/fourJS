@@ -888,6 +888,10 @@ For mesh node materials, import these graph helpers from `fourJS/compat/tsl`.
 - `cubeTexture(image, direction)` samples a cube with a direction vector. Texel loads require 2D, array or volume textures.
 - Chain `.sample(coordinates)`, `.load(coordinates)` or `.level(mip)` to create another read. `textureSize(image, mip)` and `.size(mip)` return width and height. `maxMipLevel(image)` computes the base-two logarithm of the larger dimension. Materials borrow their texture bindings.
 
+### Motion trails and frame captures
+
+Use `AfterimagePass` to retain motion trails or `SavePass` to capture an image for later use with `TexturePass`. A `ClearPass` can supply a solid background for a translucent overlay. The [frame capture example](../../docs/guides/three-compatibility.md#hold-a-frame-and-blend-it-with-later-frames) runs on WebGL2 and WebGPU. Trails and default snapshots require half-float rendering. Each surface is limited to 64 MiB. The application owns supplied capture targets and overlay textures.
+
 ### Bloom, grain and halftone passes
 
 With the [exact aliases](../../docs/guides/three-compatibility.md) in place, insert these effects after the scene render and before the output transform. Both WebGL2 and WebGPU run the same native screen graphs. Await `renderer.init()` before setting up the composer.

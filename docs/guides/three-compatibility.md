@@ -105,7 +105,9 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/helpers/OctreeHelper.js`           | `./compat/addons/helpers/OctreeHelper.js`           |
 | `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
 | `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
+| `three/addons/postprocessing/AfterimagePass.js`  | `./compat/addons/postprocessing/AfterimagePass.js`  |
 | `three/addons/postprocessing/BloomPass.js`       | `./compat/addons/postprocessing/BloomPass.js`       |
+| `three/addons/postprocessing/ClearPass.js`       | `./compat/addons/postprocessing/ClearPass.js`       |
 | `three/addons/postprocessing/DotScreenPass.js`   | `./compat/addons/postprocessing/DotScreenPass.js`   |
 | `three/addons/postprocessing/EffectComposer.js`  | `./compat/addons/postprocessing/EffectComposer.js`  |
 | `three/addons/postprocessing/FXAAPass.js`        | `./compat/addons/postprocessing/FXAAPass.js`        |
@@ -113,6 +115,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/postprocessing/OutputPass.js`      | `./compat/addons/postprocessing/OutputPass.js`      |
 | `three/addons/postprocessing/Pass.js`            | `./compat/addons/postprocessing/Pass.js`            |
 | `three/addons/postprocessing/RenderPass.js`      | `./compat/addons/postprocessing/RenderPass.js`      |
+| `three/addons/postprocessing/SavePass.js`        | `./compat/addons/postprocessing/SavePass.js`        |
+| `three/addons/postprocessing/TexturePass.js`     | `./compat/addons/postprocessing/TexturePass.js`     |
 | `three/addons/postprocessing/UnrealBloomPass.js` | `./compat/addons/postprocessing/UnrealBloomPass.js` |
 | `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
 
@@ -195,6 +199,35 @@ The composer renders enabled passes in order. A scene pass writes into the curre
 The default buffers use RGBA16F when available and RGBA8 otherwise. A supplied `WebGLRenderTarget` must be a live 2D target without a sampled depth attachment. Use one sample or, where supported, four samples per pixel. Its initial dimensions are physical pixels at ratio 1. The composer resizes that borrowed target along with its own scratch surface. `reset()` returns to the renderer’s current size and pixel ratio. The composer releases the targets it allocates. The application owns supplied targets and passes. A zero logical dimension pauses draws. Each color surface must fit the backend texture limits and the 64 MiB raster limit, including multisample storage.
 
 Import `Pass` and `FullScreenQuad` from `three/addons/postprocessing/Pass.js` to build a custom step with a compatibility material. Keep the sampled texture separate from the write target. Dispose the quad and its borrowed material separately. `RenderPass` supports mesh overrides that respect `allowOverride`. The native scene draw starts with fresh depth even when `clear = false` retains color. Stencil masks, custom tone mapping and raw shader strings are unsupported.
+
+### Hold a frame and blend it with later frames
+
+Insert the following steps after `RenderPass` and before `OutputPass`. The first draw captures the scene. Later draws mix that frozen image with the live scene and its motion trails.
+
+```js
+import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
+import { SavePass } from "three/addons/postprocessing/SavePass.js";
+import { TexturePass } from "three/addons/postprocessing/TexturePass.js";
+
+const trails = new AfterimagePass(0.85);
+const snapshot = new SavePass();
+const overlay = new TexturePass(snapshot.renderTarget.texture, 0.35);
+overlay.enabled = false;
+for (const pass of [trails, snapshot, overlay]) {
+  composer.insertPass(pass, composer.passes.length - 1);
+  passes.push(pass); // releaseEffects disposes these too
+}
+
+composer.render(0);
+snapshot.enabled = false;
+overlay.enabled = true;
+```
+
+`AfterimagePass` uses two half-float history surfaces. Each frame retains a fraction of the previous value for each channel above 0.1, then takes the maximum of that result and the current input. Set `trails.uniforms.damp.value` between 0 and 1 or call `trails.reset()` on a camera cut. A change of renderer or input dimensions starts fresh history.
+
+`SavePass` copies the current read buffer to its own half-float target without swapping or presenting. To save bytes instead, supply a separate unsigned-byte `WebGLRenderTarget`. The composer resizes the save target even when capture is disabled. Capture again after a resize. Dispose a supplied target yourself.
+
+`TexturePass` borrows a live 2D texture or a saved color attachment. At unit opacity it replaces the input. Below one it blends premultiplied RGBA over the current image, or over the renderer's clear color and alpha when `overlay.clear = true`. To fill the current buffer explicitly, import `ClearPass` from `three/addons/postprocessing/ClearPass.js` and add `new ClearPass(0x102030, 1)` before the overlay. Both passes keep the current read buffer.
 
 ## Draw two views
 

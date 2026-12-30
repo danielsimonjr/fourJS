@@ -282,6 +282,22 @@
       "types": "./dist/compat/addons/postprocessing/OutputPass.d.ts",
       "import": "./dist/compat/addons/postprocessing/OutputPass.js"
     },
+    "./compat/addons/postprocessing/AfterimagePass.js": {
+      "types": "./dist/compat/addons/postprocessing/AfterimagePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/AfterimagePass.js"
+    },
+    "./compat/addons/postprocessing/ClearPass.js": {
+      "types": "./dist/compat/addons/postprocessing/ClearPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/ClearPass.js"
+    },
+    "./compat/addons/postprocessing/SavePass.js": {
+      "types": "./dist/compat/addons/postprocessing/SavePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SavePass.js"
+    },
+    "./compat/addons/postprocessing/TexturePass.js": {
+      "types": "./dist/compat/addons/postprocessing/TexturePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/TexturePass.js"
+    },
     "./compat/addons/postprocessing/BloomPass.js": {
       "types": "./dist/compat/addons/postprocessing/BloomPass.d.ts",
       "import": "./dist/compat/addons/postprocessing/BloomPass.js"
