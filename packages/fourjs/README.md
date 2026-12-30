@@ -982,6 +982,48 @@ if (combined) {
 - `computeMorphedAttributes(mesh)` returns bind fields and independent local-space position and normal snapshots of the current native pose. Morphing precedes skinning. Vertices outside complete draws stay zero and missing normals stay undefined.
 - CPU operations reject borrowed `GLBufferAttribute` streams. `estimateBytesUsed` uses field metadata to sum logical attribute and index bytes, excluding padding. Attribute concatenation, interleaving and remapping allow up to 64 MiB per output stream. Geometry merging accepts up to 256 MiB of native input streams in total.
 
+### Molecular, grid and animation loaders
+
+Import each loader from its own module under `fourJS/compat/addons/loaders/`.
+The exact `three/addons/loaders/*.js` aliases work with the same classes.
+They accept a loading manager, support progress and cancellation, and expose
+`parse` for input already in memory.
+
+```js
+import { AnimationMixer } from "fourJS/compat/three";
+import { BVHLoader } from "fourJS/compat/addons/loaders/BVHLoader.js";
+
+const { skeleton, clip } = await new BVHLoader().loadAsync("walk.bvh");
+const mixer = new AnimationMixer(skeleton.bones[0]);
+mixer.clipAction(clip).play();
+// Advance once per frame with elapsed time in seconds.
+mixer.update(1 / 60);
+```
+
+- `BVHLoader.parse(text)` preserves hierarchy, rest offsets and rotation order.
+  Set `animateBonePositions` or `animateBoneRotations` to false before loading to
+  omit that channel. Duplicate or unsafe bone names bind by UUID. Limits are
+  8 MiB per file, 2,048 joints and 262,144 joint poses. Static channels need
+  only one key when the whole capture is still.
+- `MDDLoader.parse(buffer)` returns absolute XYZ `morphTargets` and one
+  `.morphTargetInfluences` track. The identity matrix of weights is limited to
+  2,048 frames. For direct playback use `sample(seconds, xyz)` on the result
+  with a Float32Array holding three values per point. Use native
+  `parseMdd(buffer)` for larger frame counts without building a weight matrix.
+- `PDBLoader.parse(text)` returns linear RGB `geometryAtoms` for points,
+  `geometryBonds` for line segments and `json.atoms` containing coordinates,
+  sRGB byte triples and element symbols. The first model is selected by default.
+  Set `loader.model` to select another MODEL serial. Decoded source streams
+  are capped at 16 MiB before expansion of bond endpoints.
+- `VTKLoader.parse(buffer)` reads legacy files and single-piece XML, including
+  compressed VTP and single-topology unstructured grids. Use
+  `await loader.parseAsync(buffer)` for streamed decompression. For mixed
+  triangles, lines and points, use `createVtkLoader()` from `fourJS/assets`
+  and draw each returned primitive separately.
+
+Dispose the two PDB geometries, VTK geometry or BVH skeleton when finished.
+The native asset readers enforce a 64 MiB file limit by default.
+
 ### Geometry add-ons
 
 Each constructor has its own module under `fourJS/compat/addons/geometries/`.

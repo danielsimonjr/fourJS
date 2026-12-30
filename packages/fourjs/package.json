@@ -362,6 +362,22 @@
       "types": "./dist/compat/addons/loaders/PCDLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PCDLoader.js"
     },
+    "./compat/addons/loaders/BVHLoader.js": {
+      "types": "./dist/compat/addons/loaders/BVHLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/BVHLoader.js"
+    },
+    "./compat/addons/loaders/MDDLoader.js": {
+      "types": "./dist/compat/addons/loaders/MDDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/MDDLoader.js"
+    },
+    "./compat/addons/loaders/PDBLoader.js": {
+      "types": "./dist/compat/addons/loaders/PDBLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PDBLoader.js"
+    },
+    "./compat/addons/loaders/VTKLoader.js": {
+      "types": "./dist/compat/addons/loaders/VTKLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VTKLoader.js"
+    },
     "./compat/addons/loaders/PLYLoader.js": {
       "types": "./dist/compat/addons/loaders/PLYLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PLYLoader.js"

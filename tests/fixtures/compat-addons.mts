@@ -434,6 +434,32 @@ import { TeapotGeometry } from "three/addons/geometries/TeapotGeometry.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
 
+import { AnimationMixer, type BufferAttribute, type Skeleton } from "three";
+import { BVHLoader, type BVH } from "three/addons/loaders/BVHLoader.js";
+import { MDDLoader, type MDD } from "three/addons/loaders/MDDLoader.js";
+import { PDBLoader, type PDB } from "three/addons/loaders/PDBLoader.js";
+import { VTKLoader } from "three/addons/loaders/VTKLoader.js";
+
+export async function readCapture(
+  manager: LoadingManager,
+  text: string,
+  bytes: ArrayBuffer,
+) {
+  const bvh = new BVHLoader(manager);
+  bvh.animateBonePositions = false;
+  const rig: BVH = bvh.parse(text);
+  const skeleton: Skeleton = rig.skeleton;
+  const mixer = new AnimationMixer(skeleton.bones[0]);
+  mixer.clipAction(rig.clip).play();
+  const cache: MDD = await new MDDLoader(manager).loadAsync("cache.mdd");
+  const target: BufferAttribute = cache.morphTargets[0];
+  const clip: AnimationClip = cache.clip;
+  const model: PDB = await new PDBLoader(manager).loadAsync("sample.pdb");
+  const [x, y, z, rgb, symbol] = model.json.atoms[0];
+  const grid: BufferGeometry = new VTKLoader(manager).parse(bytes);
+  return { mixer, target, clip, model, grid, x, y, z, rgb, symbol };
+}
+
 export async function geometryAddons(sections: Vector3[][], url: string) {
   const box = new RoundedBoxGeometry(1, 2, 3, 4, 0.125);
   const radius: number = box.parameters.radius;

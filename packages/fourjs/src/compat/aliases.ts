@@ -121,6 +121,10 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/GCodeLoader.js":
       prefix + "addons/loaders/GCodeLoader.js",
     "three/addons/loaders/PCDLoader.js": prefix + "addons/loaders/PCDLoader.js",
+    "three/addons/loaders/BVHLoader.js": prefix + "addons/loaders/BVHLoader.js",
+    "three/addons/loaders/MDDLoader.js": prefix + "addons/loaders/MDDLoader.js",
+    "three/addons/loaders/PDBLoader.js": prefix + "addons/loaders/PDBLoader.js",
+    "three/addons/loaders/VTKLoader.js": prefix + "addons/loaders/VTKLoader.js",
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",

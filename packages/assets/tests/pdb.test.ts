@@ -81,3 +81,22 @@ it("reads an implicit first model and ignores connections belonging to an unsele
   expect((await read(text)).bonds.indices).toHaveLength(0);
   expect((await read(atom(3, " D", "0"))).elements).toEqual(["D"]);
 });
+
+it("shares model selection, native colors and encoded limits with synchronous parsing", async () => {
+  const text = [a, b, bond].join("\n");
+  expect(createPdbLoader().parse(text)).toEqual(await read(text));
+  expect(() =>
+    createPdbLoader({ maximumBytes: text.length - 1 }).parse(text),
+  ).toThrow(/maximumBytes/);
+  for (const symbol of ["é", "∑", "🌍"]) {
+    const annotated = text + "\nREMARK " + symbol;
+    expect(() =>
+      createPdbLoader({ maximumBytes: annotated.length }).parse(annotated),
+    ).toThrow(/maximumBytes/);
+    expect(
+      createPdbLoader({
+        maximumBytes: new TextEncoder().encode(annotated).length,
+      }).parse(annotated).elements,
+    ).toEqual(["C", "Cl"]);
+  }
+});
