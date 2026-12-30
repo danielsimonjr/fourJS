@@ -331,6 +331,24 @@ Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`. A
 
 The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. Scene capture, shader precompilation and serialization of generated mip levels are unsupported.
 
+### Light individual surfaces
+
+Assign a cube, a reflection panorama or a filtered texture to a standard or physical material. For example, a polished object can use a studio reflection while other surfaces keep the scene lighting.
+
+```js
+const polished = new MeshStandardMaterial({
+  metalness: 1,
+  roughness: 0.18,
+  envMap: studio.texture,
+  envMapIntensity: 1.5,
+});
+polished.envMapRotation.y = Math.PI / 2;
+```
+
+Set `polished.envMap = null` to return to scene lighting. Materials borrow their maps. Dispose the filtered target only after the last user has finished with it. For JSON export, keep the original cube or panorama and regenerate any filtered textures on load.
+
+WebGPU shares lighting data across surfaces with the same cube, intensity and rotation. The lighting buffer must fit within both 64 MiB and the device limit.
+
 ## Animate a shader value
 
 The typed lighting helpers include Lambert, EON, sheen and GGX responses, Schlick reflectance, visibility and distribution terms, spherical harmonics and geometry roughness. Pass normal and view directions explicitly for screen-space graphs. On a mesh, light responses default to the surface normal and camera direction. Supply the sheen color and roughness explicitly. Anisotropic GGX needs an `anisotropy` record containing `tangent`, `bitangent` and `alphaT`. Custom Fresnel inputs and iridescence are unsupported in this helper.

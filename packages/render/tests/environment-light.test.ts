@@ -6,6 +6,9 @@ import {
   setCubeBackground,
   getEnvironmentIntensity,
   getEnvironmentLight,
+  type StandardRenderItem,
+  getMaterialEnvironment,
+  setMaterialEnvironment,
   setEnvironmentLight,
 } from "../src/index.js";
 
@@ -60,5 +63,41 @@ it("retains untextured strength and the previous settings when a change fails", 
     expect(getEnvironmentIntensity(root)).toBe(1);
   } finally {
     cube.dispose();
+  }
+});
+
+it("borrows material cubes independently of a root, snapshotting in-place orientation edits", () => {
+  const surface = {} as StandardRenderItem["material"];
+  const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const flat = new Texture({ width: 1, height: 1 });
+  try {
+    expect(getMaterialEnvironment(surface)).toBeUndefined();
+    setMaterialEnvironment(surface, cube);
+    const initial = getMaterialEnvironment(surface);
+    setMaterialEnvironment(surface, cube);
+    expect(getMaterialEnvironment(surface)).toBe(initial);
+    expect(() => setMaterialEnvironment(surface, flat)).toThrow(/cube/);
+    expect(() => setMaterialEnvironment(surface, cube, -1)).toThrow(
+      /intensity/,
+    );
+    expect(getMaterialEnvironment(surface)).toBe(initial);
+    const rotation = { x: 0, y: 0, z: 0 };
+    setMaterialEnvironment(surface, cube, 0.25, rotation);
+    const first = getMaterialEnvironment(surface);
+    setMaterialEnvironment(surface, cube, 0.25, { ...rotation, order: "XYZ" });
+    expect(getMaterialEnvironment(surface)).toBe(first);
+    rotation.y = Math.PI;
+    setMaterialEnvironment(surface, cube, 0.25, rotation);
+    expect(first?.rotation?.y).toBe(0);
+    expect(getMaterialEnvironment(surface)?.orientation?.[1]).toBeCloseTo(-1);
+    setMaterialEnvironment(surface, null);
+    expect(getMaterialEnvironment(surface)).toBeUndefined();
+    expect(cube.disposed).toBe(false);
+    setMaterialEnvironment(surface, cube);
+    cube.dispose();
+    expect(getMaterialEnvironment(surface)).toBeUndefined();
+  } finally {
+    cube.dispose();
+    flat.dispose();
   }
 });

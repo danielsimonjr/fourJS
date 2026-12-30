@@ -34,6 +34,8 @@ import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
   Texture,
   setEnvironmentLight,
+  setMaterialEnvironment,
+  type StandardRenderItem,
   setCubeBackground,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
@@ -3058,6 +3060,179 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
         base + DRAW_NORMAL_OFFSET / 4 + 12,
       ),
     ).toEqual([0.5, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0.125, 0]);
+  });
+
+  it("retires each replaced environment while retaining a live borrowed scene cube", () => {
+    const { renderer, gpu } = harness;
+    const root = createRoot(),
+      material = new TestStandardMaterial();
+    root.add(
+      new Renderable(
+        litTriangle().asGeometry,
+        new TestStandardMaterial().asMaterial,
+      ),
+      new Renderable(litTriangle().asGeometry, material.asMaterial),
+    );
+    const makeCube = () =>
+      new Texture({ width: 1, height: 1, dimension: "cube" });
+    const shared = makeCube();
+    let override = makeCube();
+    const view = createView();
+    try {
+      setEnvironmentLight(root, shared);
+      const count = () => renderer.getResourceAllocations().textures;
+      for (let i = 0; i < 6; i++) {
+        if (i > 0) {
+          override.dispose();
+          override = makeCube();
+        }
+        setMaterialEnvironment(
+          material as unknown as StandardRenderItem["material"],
+          override,
+        );
+        renderer.render(root, [view]);
+        expect(count()).toBe(2);
+      }
+      override.dispose();
+      renderer.render(root, [view]);
+      expect(count()).toBe(1);
+      setEnvironmentLight(root, null);
+      renderer.render(root, [view]);
+      expect(count()).toBe(1);
+      expect(shared.disposed).toBe(false);
+      shared.dispose();
+      renderer.render(root, [view]);
+      expect(count()).toBe(0);
+      expect(gpu.countOf("texture.destroy")).toBe(7);
+    } finally {
+      shared.dispose();
+      override.dispose();
+    }
+  });
+
+  it("only uploads material environments for visible draws and releases disposed cubes", () => {
+    const root = createRoot(),
+      material = new TestStandardMaterial();
+    const item = new Renderable(litTriangle().asGeometry, material.asMaterial);
+    root.add(item);
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+    try {
+      setMaterialEnvironment(
+        material as unknown as StandardRenderItem["material"],
+        cube,
+      );
+      item.transform.worldMatrix.elements[12] = 500;
+      harness.renderer.render(root, [createView()]);
+      expect(mapAllocations(harness.gpu)).toBe(0);
+      item.transform.worldMatrix.elements[12] = 0;
+      harness.renderer.render(root, [createView()]);
+      expect(mapAllocations(harness.gpu)).toBe(1);
+      const before = harness.gpu.countOf("texture.destroy");
+      cube.dispose();
+      harness.renderer.render(root, [createView()]);
+      expect(harness.gpu.countOf("texture.destroy")).toBe(before + 1);
+      expect(mapAllocations(harness.gpu)).toBe(1);
+    } finally {
+      cube.dispose();
+    }
+  });
+
+  it("shares equal overrides and offsets each environment for each camera", () => {
+    const root = createRoot();
+    const same = new TestStandardMaterial();
+    const second = new TestStandardMaterial();
+    const rotated = new TestStandardMaterial();
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+    try {
+      for (const material of [
+        new TestStandardMaterial(),
+        same,
+        second,
+        same,
+        rotated,
+      ])
+        root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
+      for (const material of [same, second, rotated])
+        setMaterialEnvironment(
+          material as unknown as StandardRenderItem["material"],
+          cube,
+          0.25,
+          material === rotated ? { x: 0, y: Math.PI, z: 0 } : undefined,
+        );
+      const first = createView(),
+        other = createView();
+      const camera = other.camera as unknown as TestCamera;
+      camera.projectionMatrix.elements[11] = -1;
+      camera.transform.worldMatrix.elements[12] = 3;
+      harness.renderer.render(root, [first, other]);
+      expect(bindGroupOffsets(harness.gpu, 1)).toEqual(
+        [0, 1, 1, 1, 2, 3, 4, 4, 4, 5].map((i) => [
+          i * LIGHT_UNIFORM_STRIDE_BYTES,
+        ]),
+      );
+      const { floats, size } = lightsUpload(harness.gpu);
+      expect(size).toBe(6 * LIGHT_UNIFORM_STRIDE_FLOATS);
+      expect(
+        [0, 1, 2, 3, 4, 5].map(
+          (i) => lightSlot(floats, i, LIGHT_COUNTS_OFFSET)[1],
+        ),
+      ).toEqual([0, 0.25, 0.25, 0, 0.25, 0.25]);
+      expect(
+        [0, 1, 2, 3, 4, 5].map(
+          (i) => lightSlot(floats, i, LIGHT_CAMERA_OFFSET)[0],
+        ),
+      ).toEqual([0, 0, 0, 3, 3, 3]);
+      const groups = harness.gpu
+        .callsOf("device.createBindGroup")
+        .filter(
+          (c) =>
+            (c.args[0] as { label: string }).label ===
+            "fourJS:environment-lights",
+        );
+      expect(groups).toHaveLength(1);
+      cube.dispose();
+      harness.renderer.render(root, [first, other]);
+      expect(lightsUpload(harness.gpu).size).toBe(
+        2 * LIGHT_UNIFORM_STRIDE_FLOATS,
+      );
+    } finally {
+      cube.dispose();
+    }
+  });
+
+  it("respects the device light buffer bound before growing and preserves the previous allocation", async () => {
+    const limited = await initialized({
+      limits: { maxBufferSize: 2 * LIGHT_UNIFORM_STRIDE_BYTES },
+    });
+    const root = createRoot(),
+      material = new TestStandardMaterial();
+    root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+    try {
+      setMaterialEnvironment(
+        material as unknown as StandardRenderItem["material"],
+        cube,
+      );
+      const view = createView();
+      limited.renderer.render(root, [view]);
+      expect(() => limited.renderer.render(root, [view, view])).toThrow(
+        /light buffer capacity/,
+      );
+      limited.renderer.render(root, [view]);
+      const buffers = limited.gpu
+        .callsOf("device.createBuffer")
+        .map((c) => c.args[0] as { label?: string; size: number })
+        .filter((c) => c.label === "fourJS:lights");
+      expect(buffers.map((b) => b.size)).toEqual([
+        2 * LIGHT_UNIFORM_STRIDE_BYTES,
+      ]);
+      expect(lightsUpload(limited.gpu).size).toBe(
+        2 * LIGHT_UNIFORM_STRIDE_FLOATS,
+      );
+    } finally {
+      cube.dispose();
+      limited.renderer.dispose();
+    }
   });
 
   it("reuses cube lighting groups and resets the shader when the environment clears", () => {

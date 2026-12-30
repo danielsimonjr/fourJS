@@ -485,6 +485,8 @@ function classicLighting(type: unknown) {
 }
 function textureSlots(type: unknown): readonly string[] {
   if (type === "ShadowMaterial") return [];
+  if (type === "MeshStandardMaterial" || type === "MeshPhysicalMaterial")
+    return ["map", "envMap"];
   if (type === "MeshNormalMaterial")
     return ["normalMap", "bumpMap", "displacementMap"];
   if (type === "MeshMatcapMaterial")
@@ -578,6 +580,15 @@ function materialFrom(
     throw new TypeError("Unsupported material render state.");
   const options: MeshPhysicalMaterialParameters = {};
   if (d.map != null) options.map = byId(textures, d.map);
+  if (physical || type === "MeshStandardMaterial") {
+    if (d.envMap != null) options.envMap = byId(textures, d.envMap);
+    if (d.envMapIntensity !== undefined)
+      options.envMapIntensity = finite(d.envMapIntensity);
+    if (d.envMapRotation !== undefined)
+      options.envMapRotation = new Euler().copy(
+        parseThreeEuler(d.envMapRotation),
+      );
+  }
   if (d.name !== undefined) {
     if (typeof d.name !== "string")
       throw new TypeError("Invalid material name.");

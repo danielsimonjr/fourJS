@@ -1,5 +1,8 @@
 import { Matrix3 } from "@fourjs/math";
-import { isRenderTargetTexture } from "@fourjs/render";
+import { isRenderTargetTexture, setMaterialEnvironment } from "@fourjs/render";
+import { Euler } from "./math.js";
+import { Texture, UVMapping } from "./texture.js";
+import { resourceTables, libraries } from "./json-resources.js";
 import { StandardMaterial } from "@fourjs/materials";
 import {
   Color,
@@ -11,6 +14,9 @@ import {
 
 /** Base color, surface, and draw options for metalness and roughness shading. */
 export interface MeshStandardMaterialParameters extends MeshBasicMaterialParameters {
+  envMap?: Texture | null;
+  envMapIntensity?: number;
+  envMapRotation?: Euler;
   emissive?: ColorRepresentation;
   emissiveIntensity?: number;
   roughness?: number;
@@ -58,9 +64,58 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     super.native.setTextureTransform("map", { matrix: map.matrix });
     (this.#uploadedMatrix ??= new Matrix3()).copy(map.matrix);
   }
+  #envMap: Texture | null = null;
+  #envMapIntensity = 1;
+  envMapRotation = new Euler();
+
+  /** The surface borrows this cube, PMREM target texture or panorama. */
+  get envMap(): Texture | null {
+    return this.#envMap;
+  }
+  set envMap(value: Texture | null) {
+    if (value !== null) {
+      if (!(value instanceof Texture) || value.mapping === UVMapping)
+        throw new RangeError(
+          "An environment requires cube or equirectangular mapping.",
+        );
+      if (value.disposed) throw new Error("Cannot bind a disposed texture.");
+    }
+    if (!super.native.disposed)
+      setMaterialEnvironment(
+        super.native,
+        value?.nativeCube ?? null,
+        this.#envMapIntensity,
+        this.envMapRotation,
+      );
+    this.#envMap = value;
+  }
+  get envMapIntensity() {
+    return this.#envMapIntensity;
+  }
+  set envMapIntensity(value: number) {
+    if (!Number.isFinite(value) || value < 0)
+      throw new RangeError(
+        "Environment intensity must be finite and nonnegative.",
+      );
+    this.#envMapIntensity = value;
+  }
+
   override get native() {
     this.syncMapTransform(super.map);
+    // Resolve again on draw so in-place rotations, updated panoramas and
+    // disposal of borrowed textures are visible without a material rebuild.
+    if (this.#envMap && !super.native.disposed)
+      setMaterialEnvironment(
+        super.native,
+        this.#envMap.nativeCube,
+        this.#envMapIntensity,
+        this.envMapRotation,
+      );
     return super.native;
+  }
+  override dispose(): void {
+    if (this.#envMap) setMaterialEnvironment(super.native, null);
+    super.dispose();
   }
 
   get emissive(): Color {
@@ -104,6 +159,11 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
 
   #apply(options: MeshStandardMaterialParameters, copyUserData = true): void {
     super.setValues(options, copyUserData);
+    if (options.envMapRotation !== undefined)
+      this.envMapRotation.copy(options.envMapRotation);
+    if (options.envMapIntensity !== undefined)
+      this.envMapIntensity = options.envMapIntensity;
+    if (options.envMap !== undefined) this.envMap = options.envMap;
     if (options.emissive !== undefined) this.#emissive.set(options.emissive);
     if (options.flatShading !== undefined)
       this.flatShading = options.flatShading;
@@ -122,9 +182,17 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     this.#apply(options, copyUserData);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
+    const tables = resourceTables(meta);
+    const base = super.toJSON(tables);
+    const envMap = this.#envMap?.toJSON(tables);
     return {
-      ...super.toJSON(meta),
-      envMapIntensity: 1,
+      ...base,
+      ...(meta === undefined || typeof meta === "string"
+        ? libraries(tables)
+        : {}),
+      ...(envMap && { envMap: envMap.uuid }),
+      envMapRotation: this.envMapRotation.toArray(),
+      envMapIntensity: this.envMapIntensity,
       emissive: this.emissive.getHex(),
       emissiveIntensity: this.emissiveIntensity,
       metalness: this.metalness,

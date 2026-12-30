@@ -265,6 +265,21 @@ export async function environmentLighting(
   return target;
 }
 
+import { Euler, MeshStandardMaterial, MeshPhysicalMaterial } from "three";
+
+export function surfaceEnvironments(target: PMREMTarget, cube: CubeTexture) {
+  const metal = new MeshStandardMaterial({
+    envMap: target.texture,
+    envMapRotation: new Euler(0, 1, 0),
+    envMapIntensity: 0.5,
+  });
+  const glass = new MeshPhysicalMaterial({ envMap: cube });
+  glass.envMapRotation.copy(metal.envMapRotation);
+  metal.envMap = null;
+  glass.envMapIntensity = 0.25;
+  return { metal, glass };
+}
+
 const volume = new Data3DTexture(new Uint8Array(8), 1, 1, 2);
 const slices = new DataArrayTexture(volume.image.data, 1, 1, volume.depth);
 slices.addLayerUpdate(1);

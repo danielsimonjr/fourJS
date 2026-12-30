@@ -81,8 +81,8 @@ import { float16Words, textureTexelBytes } from "@fourjs/render";
  *
  * ## Eviction policy
  *
- * Identical to `GeometryCache`'s, for the identical reasons — see that module's
- * header for the full argument:
+ * Disposed cube uploads are retired before the next render, including
+ * environments omitted from later render lists. Otherwise:
  *
  * - a **version bump** (an in-place texel edit plus `markDirty()`, or a new
  *   `source`) is detected on the next `acquire`, which deletes the stale texture
@@ -92,7 +92,7 @@ import { float16Words, textureTexelBytes } from "@fourjs/render";
  * - **`texture.dispose()`** bumps the version and marks the texture disposed, so
  *   the next `acquire` deletes the GL object and returns `null` — the sprite is
  *   then skipped rather than drawn with undefined content (§83's "disposed
- *   resources still in use"). A texture disposed and never submitted again keeps
+ *   resources still in use"). A non-cube disposed and never submitted again keeps
  *   its GL object until the renderer is disposed: the same documented leak
  *   window, with the same alternatives rejected for the same reasons;
  * - **context loss** is not eviction: {@link TextureCache.forget} drops the
@@ -102,7 +102,7 @@ import { float16Words, textureTexelBytes } from "@fourjs/render";
 
 import { DEV, FourError, devWarnOnce } from "@fourjs/core";
 import type { SpriteRenderItem } from "@fourjs/render";
-import { warnDisposedInUse } from "@fourjs/render";
+import { textureDisposalCount, warnDisposedInUse } from "@fourjs/render";
 
 import { GL, type GlTexture, type WebglContext } from "./gl-program.js";
 
@@ -331,6 +331,29 @@ export class TextureCache {
     return this.#acquire(texture, true);
   }
 
+  #evict(texture: CacheableTexture, existing: CachedTexture): void {
+    this.#gl.deleteTexture(existing.texture);
+    this.#records.delete(texture.id);
+    this.#recordsByObject.delete(existing.sourceTexture);
+    if (this.#lastRecord === existing) {
+      this.#lastTexture = null;
+      this.#lastRecord = null;
+      this.#lastVersion = -1;
+    }
+  }
+
+  #disposals = textureDisposalCount();
+
+  /** Retire disposed cube uploads even when scene fallback skips reacquiring them. */
+  releaseDisposedCubes(): void {
+    const count = textureDisposalCount();
+    if (this.#disposals === count) return;
+    this.#disposals = count;
+    for (const [texture, record] of this.#recordsByObject)
+      if (texture.disposed && record.target === GL.TEXTURE_CUBE_MAP)
+        this.#evict(texture, record);
+  }
+
   #acquire(texture: CacheableTexture, any: boolean): TextureRecord | null {
     if (this.#disposed) return null;
     if (
@@ -393,14 +416,7 @@ export class TextureCache {
         this.#lastAny = any;
         return updated;
       }
-      gl.deleteTexture(existing.texture);
-      this.#records.delete(texture.id);
-      this.#recordsByObject.delete(existing.sourceTexture);
-      if (this.#lastRecord === existing) {
-        this.#lastTexture = null;
-        this.#lastRecord = null;
-        this.#lastVersion = -1;
-      }
+      this.#evict(texture, existing);
     }
 
     if (texture.disposed) {
