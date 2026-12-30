@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 111,
-    "totalSymbols": 7658,
-    "runtimeDuplicates": 95,
+    "duplicateCount": 122,
+    "totalSymbols": 7805,
+    "runtimeDuplicates": 103,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 95,
+      "TRUE_DUPLICATE": 103,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -20,6 +20,10 @@
     }
   },
   "duplicates": {
+    "AfterimagePass": [
+      "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
+      "packages/render/src/afterimage.ts"
+    ],
     "AnimationAction": [
       "packages/animation/src/action.ts",
       "packages/fourjs/src/compat/animation.ts"
@@ -31,6 +35,10 @@
     "AnimationMixer": [
       "packages/animation/src/mixer.ts",
       "packages/fourjs/src/compat/animation.ts"
+    ],
+    "ArcballControls": [
+      "packages/fourjs/src/arcball-controls.ts",
+      "packages/fourjs/src/compat/addons/controls/ArcballControls.ts"
     ],
     "BatchedMesh": [
       "packages/fourjs/src/compat/batched-mesh.ts",
@@ -61,6 +69,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/raster.ts"
     ],
+    "Capsule": [
+      "packages/fourjs/src/compat/addons/math/Capsule.ts",
+      "packages/math/src/capsule.ts"
+    ],
     "Chart": ["packages/geometry/src/uv-charts.ts", "packages/ui/src/chart.ts"],
     "Clock": [
       "packages/fourjs/src/compat/time.ts",
@@ -69,6 +81,10 @@
     "ColorManagement": [
       "packages/fourjs/src/compat/color-management.ts",
       "packages/math/src/color-management.ts"
+    ],
+    "ConvexHull": [
+      "packages/fourjs/src/compat/addons/math/ConvexHull.ts",
+      "packages/geometry/src/convex-hull.ts"
     ],
     "CubeCamera": [
       "packages/fourjs/src/compat/cube-camera.ts",
@@ -86,6 +102,10 @@
       "packages/fourjs/src/compat/light-helpers.ts",
       "packages/fourjs/src/directional-light-helper.ts"
     ],
+    "DotScreenPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
+      "packages/render/src/dot-film.ts"
+    ],
     "Euler": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/euler.ts"
@@ -93,6 +113,10 @@
     "ExternalTexture": [
       "packages/fourjs/src/compat/external-texture.ts",
       "packages/render/src/external-texture.ts"
+    ],
+    "FilmPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts",
+      "packages/render/src/dot-film.ts"
     ],
     "FirstPersonControls": [
       "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
@@ -151,6 +175,10 @@
       "packages/fourjs/src/compat/primitives.ts",
       "packages/render/src/shape.ts"
     ],
+    "Line2": [
+      "packages/fourjs/src/compat/addons/lines/Line2.ts",
+      "packages/fourjs/src/compat/addons/lines/webgpu/Line2.ts"
+    ],
     "MapControls": [
       "packages/fourjs/src/compat/addons/controls/MapControls.ts",
       "packages/fourjs/src/map-controls.ts"
@@ -162,6 +190,10 @@
     "Mesh": [
       "packages/fourjs/src/compat/mesh.ts",
       "packages/render/src/mesh.ts"
+    ],
+    "MeshSurfaceSampler": [
+      "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+      "packages/geometry/src/surface-sampler.ts"
     ],
     "NodeMaterial": [
       "packages/fourjs/src/compat/node-material.ts",
@@ -265,6 +297,10 @@
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
     ],
+    "RenderPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/RenderPass.ts",
+      "packages/render/src/render-graph.ts"
+    ],
     "RenderTarget": [
       "packages/fourjs/src/compat/render-target.ts",
       "packages/render/src/render-target.ts"
@@ -337,6 +373,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/texture.ts"
     ],
+    "TrackballControls": [
+      "packages/fourjs/src/compat/addons/controls/TrackballControls.ts",
+      "packages/fourjs/src/trackball-controls.ts"
+    ],
     "TransformControls": [
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/input/src/transform-controls.ts"
@@ -392,6 +432,10 @@
     "WebXRController": [
       "packages/fourjs/src/compat/xr-controller.ts",
       "packages/fourjs/src/webxr-input.ts"
+    ],
+    "Wireframe": [
+      "packages/fourjs/src/compat/addons/lines/Wireframe.ts",
+      "packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts"
     ],
     "clamp": [
       "packages/fourjs/src/city-surface-color.ts",
@@ -776,6 +820,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "AfterimagePass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/afterimage.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "AnimationAction",
       "category": "class",
       "definers": [
@@ -827,6 +891,26 @@
         },
         {
           "file": "packages/fourjs/src/compat/animation.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "ArcballControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/arcball-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
@@ -976,6 +1060,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "Capsule",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/Capsule.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/math/src/capsule.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "ColorManagement",
       "category": "class+constant",
       "definers": [
@@ -988,6 +1092,26 @@
         {
           "file": "packages/math/src/color-management.ts",
           "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "ConvexHull",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/ConvexHull.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/convex-hull.ts",
+          "package": "@fourjs/geometry",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1056,6 +1180,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "DotScreenPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/dot-film.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Euler",
       "category": "class",
       "definers": [
@@ -1087,6 +1231,26 @@
         },
         {
           "file": "packages/render/src/external-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "FilmPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/dot-film.ts",
           "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
@@ -1428,6 +1592,26 @@
         {
           "file": "packages/render/src/mesh.ts",
           "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "MeshSurfaceSampler",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/surface-sampler.ts",
+          "package": "@fourjs/geometry",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1988,6 +2172,26 @@
         {
           "file": "packages/render/src/texture.ts",
           "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "TrackballControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/TrackballControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/trackball-controls.ts",
+          "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }
