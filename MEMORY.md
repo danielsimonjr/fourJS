@@ -6999,3 +6999,7 @@ Read the declared joint field from an interleaved buffer before narrowing values
 Give editable glTF documents separate native resource tables because replacing a geometry can release its original buffer. Preserve caller ownership of replacement resources, including Gaussian splat attachments. Native glTF instances retain a shared table until the last one releases it.
 
 Load Wavefront materials explicitly. Resolve diffuse images from the caller and keep separate material state per draw range. The direct buffer path and network loader use the same byte limits.
+
+### 2026-12-30 — Shared material state and camera controls
+
+Keep the public material state tied to the native draw state. Give materials ownership of their own surfaces and keep shared images independently disposable. UniformsGroup snapshots use the same float, vector, matrix and color transport as live TSL cells. Flatten array slots only for the explicit mapping to named native declarations. Detach camera listeners and release captured inputs on blur and disposal.

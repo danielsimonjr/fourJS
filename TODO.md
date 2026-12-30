@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify camera-facing sprites, shared material state, typed uniform copies and moving rig guides on the compatibility entry points.
+- [x] Test pointer lock, first-person navigation and flight with real keyboard, touch and pointer events. Check teardown and focus loss.
+
 - [x] Verify interleaved joint and weight edits, posed ray hits, attached glTF reimports, Wavefront resource limits and the behavior of rejected texture and mesh edits.
 - [x] Check the margins around inset views and noninteger pixel ratios in both WebGL and WebGPU.
 

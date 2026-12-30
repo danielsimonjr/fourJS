@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene materials and navigation
+
+Edit and reload shared material settings, render and pick sprites, inspect bone links and share typed uniform values with native materials. First-person, fly and pointer-lock controls now use the native input system and release held controls on focus loss.
+
 ### 2026-12-30 — Mesh editing and import
 
 - Edit interleaved geometry and skin poses. Exchange attached rigs through glTF and keep skinned parametric geometry in scene JSON. Reject incomplete triangle edits before exporting meshes.

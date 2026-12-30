@@ -24,28 +24,31 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                           | Umbrella package subpath                        |
-| -------------------------------------------- | ----------------------------------------------- |
-| `three`                                      | `./compat/three`                                |
-| `three/webgpu`                               | `./compat/webgpu`                               |
-| `three/tsl`                                  | `./compat/tsl`                                  |
-| `three/addons/controls/OrbitControls.js`     | `./compat/addons/controls/OrbitControls.js`     |
-| `three/addons/controls/MapControls.js`       | `./compat/addons/controls/MapControls.js`       |
-| `three/addons/controls/TransformControls.js` | `./compat/addons/controls/TransformControls.js` |
-| `three/addons/loaders/GLTFLoader.js`         | `./compat/addons/loaders/GLTFLoader.js`         |
-| `three/addons/exporters/GLTFExporter.js`     | `./compat/addons/exporters/GLTFExporter.js`     |
-| `three/addons/exporters/OBJExporter.js`      | `./compat/addons/exporters/OBJExporter.js`      |
-| `three/addons/exporters/PLYExporter.js`      | `./compat/addons/exporters/PLYExporter.js`      |
-| `three/addons/exporters/STLExporter.js`      | `./compat/addons/exporters/STLExporter.js`      |
-| `three/addons/loaders/OBJLoader.js`          | `./compat/addons/loaders/OBJLoader.js`          |
-| `three/addons/loaders/MTLLoader.js`          | `./compat/addons/loaders/MTLLoader.js`          |
-| `three/addons/loaders/PLYLoader.js`          | `./compat/addons/loaders/PLYLoader.js`          |
-| `three/addons/loaders/STLLoader.js`          | `./compat/addons/loaders/STLLoader.js`          |
-| `three/addons/loaders/XYZLoader.js`          | `./compat/addons/loaders/XYZLoader.js`          |
-| `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
-| `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
+| Application import                             | Umbrella package subpath                          |
+| ---------------------------------------------- | ------------------------------------------------- |
+| `three`                                        | `./compat/three`                                  |
+| `three/webgpu`                                 | `./compat/webgpu`                                 |
+| `three/tsl`                                    | `./compat/tsl`                                    |
+| `three/addons/controls/OrbitControls.js`       | `./compat/addons/controls/OrbitControls.js`       |
+| `three/addons/controls/MapControls.js`         | `./compat/addons/controls/MapControls.js`         |
+| `three/addons/controls/FirstPersonControls.js` | `./compat/addons/controls/FirstPersonControls.js` |
+| `three/addons/controls/FlyControls.js`         | `./compat/addons/controls/FlyControls.js`         |
+| `three/addons/controls/PointerLockControls.js` | `./compat/addons/controls/PointerLockControls.js` |
+| `three/addons/controls/TransformControls.js`   | `./compat/addons/controls/TransformControls.js`   |
+| `three/addons/loaders/GLTFLoader.js`           | `./compat/addons/loaders/GLTFLoader.js`           |
+| `three/addons/exporters/GLTFExporter.js`       | `./compat/addons/exporters/GLTFExporter.js`       |
+| `three/addons/exporters/OBJExporter.js`        | `./compat/addons/exporters/OBJExporter.js`        |
+| `three/addons/exporters/PLYExporter.js`        | `./compat/addons/exporters/PLYExporter.js`        |
+| `three/addons/exporters/STLExporter.js`        | `./compat/addons/exporters/STLExporter.js`        |
+| `three/addons/loaders/OBJLoader.js`            | `./compat/addons/loaders/OBJLoader.js`            |
+| `three/addons/loaders/MTLLoader.js`            | `./compat/addons/loaders/MTLLoader.js`            |
+| `three/addons/loaders/PLYLoader.js`            | `./compat/addons/loaders/PLYLoader.js`            |
+| `three/addons/loaders/STLLoader.js`            | `./compat/addons/loaders/STLLoader.js`            |
+| `three/addons/loaders/XYZLoader.js`            | `./compat/addons/loaders/XYZLoader.js`            |
+| `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
+| `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 
-On 2026-12-30 the runtime name inventory found 389 of 443 exports on `three`, 392 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The fifteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 398 of 443 exports on `three`, 399 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -126,6 +129,10 @@ const bytes = await new GLTFExporter().parseAsync(model.scene, {
 - The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For morph targets and cubic tracks, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md). The adapter does not import Gaussian splats.
 - glTF and GLB preserve the logical point and line topology, index order, vertex colors, tint and alpha. Core glTF has no portable fields for dash patterns, stroke widths or sprite size. Dashes reload as continuous lines and points as one-pixel sprites.
 - The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+
+### Navigate the scene
+
+Use `FirstPersonControls` to look and move or `FlyControls` to fly and roll. Pass elapsed seconds to `update` on each frame. For `PointerLockControls`, call `lock()` from a user gesture and use `moveForward` and `moveRight` for keyboard movement. The controls release held input on blur. Call `dispose()` when switching views.
 
 ### Rig a model
 
@@ -237,6 +244,31 @@ See the [color and texture example](../../packages/fourjs/README.md) for color c
 Use `BufferGeometry.setFromPoints` with a `Line`, `LineLoop`, `LineSegments` or `Points` draw. These objects can share geometry. A loop closes the strip. Segments consume independent pairs and ignore an unmatched last point. Set `vertexColors` to use the color attribute. Call `computeLineDistances()` on a non-indexed line before using `LineDashedMaterial`. Picking uses the logical line, including gaps in the dashes.
 
 Strokes render one physical pixel wide. Width, joins and caps are stored as metadata. Point size uses drawing-buffer units. Each draw accepts one material and does not animate morphs. Dispose the draw's derived resources separately from shared geometry and materials. OBJ exports the authored edges independent of dashes. PLY includes points and omits lines.
+
+### Billboards and skeletons
+
+A `Sprite` faces the camera and supports a color, rotation, center, a single color map, alpha testing and hashed transparency. Ray hits include UV coordinates. A separate alpha map is unsupported. To inspect bones, add a `SkeletonHelper` for the rig, call `update()` when the pose changes and dispose of the helper when finished.
+
+### Reuse a material
+
+`MaterialLoader.parse` reads the base material, basic, standard and physical mesh surfaces, points, basic and dashed lines, and sprite materials. Pass a UUID dictionary of textures to `setTextures` for shared images. An entry there takes precedence over embedded pixels. Release textures after their last user. The loader skips external image requests and rejects unsupported material classes. Authored node graphs stay in memory.
+
+`UniformsUtils.merge([UniformsLib.common, UniformsLib.fog])` copies the templates. Later declarations win. This subset provides common, fog and surface map records. Use the following snapshot when a native fourJS node material declares `tint` as a three-component vector and `gain` as a float.
+
+```js
+const group = new UniformsGroup()
+  .add(new Uniform(new Color(0xffffff)))
+  .add(new Uniform(0.5));
+const values = group.toMaterialGroup(["tint", "gain"]);
+const detach = values.bind(material);
+values.set("gain", 0.75);
+// After the final draw
+detach();
+values.dispose();
+group.dispose();
+```
+
+The snapshot accepts finite scalars, vectors, colors and matrices. Each bound material shares later edits to the snapshot. Changes to the original cells remain independent.
 
 ## Light a scene with an image
 
