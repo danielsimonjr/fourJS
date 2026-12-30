@@ -41358,6 +41358,7 @@
     ],
     "packages/fourjs/src/scene.ts": [
       "tests/integration/editor-appearance.test.ts",
+      "tests/integration/editor-clips.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
@@ -468104,7 +468105,7 @@
       "packages/fourjs/src/render.ts",
       "packages/fourjs/src/materials.ts"
     ],
-    "tests/integration/editor-clips.test.ts": [],
+    "tests/integration/editor-clips.test.ts": ["packages/fourjs/src/scene.ts"],
     "tests/integration/editor-interpolation.test.ts": [
       "packages/fourjs/src/math.ts",
       "packages/fourjs/src/scene.ts",
