@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { liveGeometryCount } from "@fourjs/geometry";
 import { liveMaterialCount } from "@fourjs/materials";
 import * as F from "../src/compat/three.js";
+import { MDDLoader } from "../src/compat/addons/loaders/MDDLoader.js";
 import { GLTFLoader } from "../src/compat/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "../src/compat/addons/exporters/GLTFExporter.js";
 import { computeMorphedAttributes } from "../src/compat/addons/utils/BufferGeometryUtils.js";
@@ -395,3 +396,40 @@ it("checks indexed expansion before copying and accepts stable bindings on direc
   mixer.stopAllAction();
   expect(face.morphTargetInfluences[0]).toBeCloseTo(0.1);
 });
+
+it.each([2, 6])(
+  "matches direct sampling of an imported %i-frame MDD cache and restores the rest pose",
+  (count) => {
+    const times = [0, 0.125, 0.25, 0.5, 1, 1.5].slice(0, count);
+    const data = new DataView(new ArrayBuffer(8 + 40 * count));
+    data.setInt32(0, count);
+    data.setInt32(4, 3);
+    times.forEach((time, i) => {
+      data.setFloat32(8 + 4 * i, time);
+      triangle(i + 1).forEach((v, j) =>
+        data.setFloat32(8 + 4 * count + 4 * (9 * i + j), v),
+      );
+    });
+    const cache = new MDDLoader().parse(data.buffer);
+    const g = keep(new F.BufferGeometry()).setAttribute(
+      "position",
+      attr(triangle(0)),
+    );
+    g.morphAttributes.position = cache.morphTargets;
+    const item = keep(new F.Mesh(g, keep(new F.MeshStandardMaterial())));
+    const mixer = new F.AnimationMixer(item);
+    mixer.clipAction(cache.clip).play();
+    for (const time of [times.at(-1) * 0.8, 0, 0.0625]) {
+      const expected = cache.sample(time, new Float32Array(9));
+      mixer.setTime(time);
+      for (let i = 0; i < 3; i++) {
+        const position = item.getVertexPosition(i, new F.Vector3()).toArray();
+        position.forEach((v, j) =>
+          expect(v).toBeCloseTo(expected[3 * i + j], 5),
+        );
+      }
+    }
+    mixer.stopAllAction();
+    expect(item.getVertexPosition(0, new F.Vector3()).z).toBe(0);
+  },
+);
