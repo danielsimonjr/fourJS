@@ -1123,6 +1123,14 @@
         "packages/materials/src/shadow-material.ts"
       ],
       "reason": "The optional material adapter edits receiver tint, tracks lifecycle events and writes JSON. It delegates the shadow-only rendering to the native material."
+    },
+    {
+      "names": ["WebXRController"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/xr-controller.ts",
+        "packages/fourjs/src/webxr-input.ts"
+      ],
+      "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
     }
   ]
 }
