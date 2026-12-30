@@ -6,6 +6,7 @@ import {
 import { instanceBatching } from "./instance-batching.js";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
+export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
 export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 
 /** Await init before the first synchronous draw or call renderAsync. */

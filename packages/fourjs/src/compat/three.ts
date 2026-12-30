@@ -55,6 +55,7 @@ export { Raycaster, type Intersection } from "./raycaster.js";
 export * from "./animation.js";
 export * from "./standard.js";
 export * from "./texture.js";
+export { PMREMGenerator, type PMREMTarget } from "./pmrem.js";
 export {
   ObjectLoader,
   MaterialLoader,

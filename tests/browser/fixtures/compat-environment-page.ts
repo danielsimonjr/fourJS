@@ -1,9 +1,15 @@
 import {
+  CubeTexture,
   CubeTextureLoader,
+  DataTexture,
   EquirectangularReflectionMapping,
   Mesh,
   MeshStandardMaterial,
+  OrthographicCamera,
   PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  type PMREMTarget,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
@@ -11,6 +17,11 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "fourJS/compat/three";
+
+import {
+  PMREMGenerator as WebGPUPMREM,
+  WebGPURenderer,
+} from "fourJS/compat/webgpu";
 
 function raster(color: string, width = 2) {
   const canvas = document.createElement("canvas");
@@ -94,10 +105,86 @@ async function probe() {
   }
 }
 
+// The center of a metal plane reflects +Z. Its polished surface sees one
+// face, then roughness blends some of the surrounding green into magenta.
+async function prefilter(gpu: boolean) {
+  const renderer = gpu ? new WebGPURenderer() : new WebGLRenderer();
+  const generator =
+    renderer instanceof WebGPURenderer
+      ? new WebGPUPMREM(renderer)
+      : new PMREMGenerator(renderer);
+  const target = new WebGLRenderTarget(17, 17);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  camera.position.z = 2;
+  const scene = new Scene();
+  const plane = new Mesh(
+    new PlaneGeometry(2, 2),
+    new MeshStandardMaterial({ metalness: 1, roughness: 0 }),
+  );
+  scene.add(plane);
+  const cube = new CubeTexture(
+    Array.from({ length: 6 }, (_, i) => ({
+      width: 4,
+      height: 4,
+      data: Uint8Array.from(
+        { length: 64 },
+        (_, c) => (i === 4 ? [255, 0, 255, 255] : [0, 255, 0, 255])[c % 4],
+      ),
+    })),
+  );
+  const sky = new DataTexture(
+    Uint8Array.from({ length: 32 }, (_, i) => [0, 128, 0, 255][i % 4]),
+    4,
+    2,
+  );
+  sky.colorSpace = SRGBColorSpace;
+  const sample = async () => {
+    renderer.render(scene, camera);
+    return Array.from(
+      await renderer.readRenderTargetPixelsAsync(target, 8, 8, 1, 1),
+    ).slice(0, 3);
+  };
+  let filtered: PMREMTarget | undefined;
+  try {
+    await renderer.init();
+    renderer.setRenderTarget(target);
+    filtered = generator.fromCubemap(cube);
+    cube.dispose();
+    scene.environment = filtered.texture;
+    const polished = await sample();
+    plane.material.roughness = 1;
+    const rough = await sample();
+    generator.fromEquirectangular(sky, filtered);
+    sky.dispose();
+    generator.dispose();
+    const updated = await sample();
+    scene.environmentIntensity = 0.5;
+    const dimmed = await sample();
+    scene.remove(plane);
+    scene.background = filtered.texture;
+    const background = await sample();
+    filtered.dispose();
+    const cleared = await sample();
+    return { polished, rough, updated, dimmed, background, cleared };
+  } finally {
+    generator.dispose();
+    target.dispose();
+    filtered?.dispose();
+    cube.dispose();
+    sky.dispose();
+    plane.native.dispose();
+    plane.geometry.dispose();
+    plane.material.dispose();
+    renderer.dispose();
+  }
+}
+
 declare global {
   interface Window {
     probeCompatibilityEnvironment: typeof probe;
+    probeCompatibilityPMREM: typeof prefilter;
   }
 }
+window.probeCompatibilityPMREM = prefilter;
 window.probeCompatibilityEnvironment = probe;
 document.body.dataset.compatEnvironment = "ready";

@@ -231,3 +231,34 @@ export function createShadowReceiver(options: ShadowMaterialParameters) {
   material.dispose();
   return receiver;
 }
+
+import {
+  PMREMGenerator,
+  type CubeTexture,
+  type PMREMTarget,
+  type Texture,
+  type WebGLRenderer,
+} from "three";
+import {
+  PMREMGenerator as GPUGenerator,
+  type WebGPURenderer,
+} from "three/webgpu";
+import { PMREMGenerator as TSLGenerator } from "three/tsl";
+
+export async function environmentLighting(
+  gl: WebGLRenderer,
+  gpu: WebGPURenderer,
+  scene: Scene,
+  source: Texture,
+  cube: CubeTexture,
+) {
+  const prefilter = new PMREMGenerator(gl);
+  const target: PMREMTarget = prefilter.fromEquirectangular(source);
+  scene.environment = target.texture;
+  prefilter.fromCubemap(cube, target);
+  prefilter.dispose();
+  const generator: TSLGenerator = new GPUGenerator(gpu);
+  await generator.fromCubemapAsync(cube, target);
+  generator.dispose();
+  return target;
+}

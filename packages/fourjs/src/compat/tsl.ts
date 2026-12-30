@@ -125,3 +125,5 @@ export * from "./tsl-color.js";
 export * from "./tsl-integers.js";
 export * from "./tsl-uv.js";
 export * from "./tsl-attributes.js";
+
+export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
