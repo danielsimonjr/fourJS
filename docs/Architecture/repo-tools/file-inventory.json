@@ -23386,7 +23386,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1192
+      "loc": 1198
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -23414,7 +23414,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 785
+      "loc": 806
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -27957,7 +27957,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 936
+      "loc": 964
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -30694,7 +30694,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2460
+      "loc": 2506
     },
     {
       "file": "tools/render-guides.mjs",
