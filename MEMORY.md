@@ -6969,3 +6969,7 @@ The animation target table includes nodes outside the active glTF scene. Restric
 ### 2026-12-30 — Curved editor tracks
 
 Probe positions at one quarter, one half and three quarters of each source interval before splitting it. Use the source adapter to measure deviations from linear or spherical playback. The 0.001 threshold applies at those probes and leaves narrow variations between them possible. Limit refinement depth to 16 and require distinct float32 times. Count extra material draws and every imported file toward the 20,000-key project limit.
+
+### 2026-12-30 — Independent animation timing
+
+A partial hold uses a sorted, unique list of zero-based component indices. Reserve the existing step mode for a whole channel. Object JSON can separate components. Packed glTF tracks sample held components just before the jump and evaluate the others at that earlier time. Keep project saves for continued editing because glTF reimports those baked jumps as ordinary keys.

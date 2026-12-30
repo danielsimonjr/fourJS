@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Independent animation channels
+
+Transform axes and morph weights can now hold their values while neighboring channels move. Saved projects and Object JSON preserve those separate timings. Packed glTF channels approximate each jump over a single float32 time interval.
+
 ### 2026-12-30 — Curved animation imports
 
 The editor now converts glTF cubic splines and supported Object JSON smooth and Bézier tracks into editable keys. The timeline samples the curve more often where its motion departs from linear or spherical playback. Original handles and tangents are discarded.

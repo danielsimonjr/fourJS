@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Preserve independent axis and morph timing on import, playback, insertion and export. Verify stepped and continuous curves in the same timeline.
+
 - [x] Check glTF cubic and Object JSON smooth motion against the source curves and enforce key limits across grouped and multi-file imports.
 
 - [x] Filter animation targets to the selected glTF scene and check geometry, material and texture counts after imports and rejected clips.
