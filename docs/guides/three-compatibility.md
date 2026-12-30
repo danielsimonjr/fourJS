@@ -29,6 +29,9 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three`                                        | `./compat/three`                                  |
 | `three/webgpu`                                 | `./compat/webgpu`                                 |
 | `three/tsl`                                    | `./compat/tsl`                                    |
+| `three/addons/controls/ArcballControls.js`     | `./compat/addons/controls/ArcballControls.js`     |
+| `three/addons/controls/TrackballControls.js`   | `./compat/addons/controls/TrackballControls.js`   |
+| `three/addons/controls/DragControls.js`        | `./compat/addons/controls/DragControls.js`        |
 | `three/addons/controls/OrbitControls.js`       | `./compat/addons/controls/OrbitControls.js`       |
 | `three/addons/controls/MapControls.js`         | `./compat/addons/controls/MapControls.js`         |
 | `three/addons/controls/FirstPersonControls.js` | `./compat/addons/controls/FirstPersonControls.js` |
