@@ -1,19 +1,19 @@
 {
   "metadata": {
     "totalSourceFiles": 1504,
-    "totalTestFiles": 1992,
-    "testedCount": 1297,
-    "untestedCount": 207,
-    "coveragePercent": "86.2",
+    "totalTestFiles": 1995,
+    "testedCount": 1298,
+    "untestedCount": 206,
+    "coveragePercent": "86.3",
     "effectiveCoverage": {
       "policyLoaded": false,
       "activeFiles": 1504,
-      "testedActive": 1297,
-      "activeUntested": 207,
+      "testedActive": 1298,
+      "activeUntested": 206,
       "excludedTotal": 0,
-      "percent": "86.2",
+      "percent": "86.3",
       "breakdown": {
-        "active_untested": 207
+        "active_untested": 206
       }
     }
   },
@@ -60,7 +60,6 @@
     "packages/fourjs/src/compat/shadows.ts",
     "packages/fourjs/src/export-draw-groups.ts",
     "packages/fourjs/src/export-morph-clips.ts",
-    "packages/fourjs/src/input.ts",
     "packages/fourjs/src/inspector-grade-export.ts",
     "packages/fourjs/src/inspector-grade-graph.ts",
     "packages/fourjs/src/inspector-grade-project.ts",
@@ -560,6 +559,7 @@
     "packages/fourjs/src/html-mesh-dom.ts",
     "packages/fourjs/src/html-mesh.ts",
     "packages/fourjs/src/index.ts",
+    "packages/fourjs/src/input.ts",
     "packages/fourjs/src/inspector-color-grade.ts",
     "packages/fourjs/src/inspector-console.ts",
     "packages/fourjs/src/inspector-curve-canvas.ts",
@@ -31752,6 +31752,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -31861,6 +31862,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -31972,6 +31974,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -32190,6 +32193,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -32299,6 +32303,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -34519,6 +34524,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
@@ -35920,6 +35926,7 @@
     "packages/fourjs/src/geometry.ts": [
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts"
     ],
     "packages/fourjs/src/glb-material-textures.ts": [
@@ -36579,7 +36586,9 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/input.ts": [],
+    "packages/fourjs/src/input.ts": [
+      "tests/integration/editor-sprites.test.ts"
+    ],
     "packages/fourjs/src/inspector-color-grade.ts": [
       "packages/fourjs/tests/inspector-color-grade.test.ts",
       "packages/fourjs/tests/inspector-memory.test.ts",
@@ -38073,9 +38082,11 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/materials.ts": [
+      "tests/integration/editor-appearance.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-track-limits.test.ts",
       "tests/integration/scene-editor-renderer.test.ts",
       "tests/integration/starfall-pier.test.ts"
@@ -40450,12 +40461,15 @@
     ],
     "packages/fourjs/src/render.ts": [
       "packages/fourjs/tests/shape-serializers.test.ts",
+      "tests/integration/editor-appearance.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-environment.test.ts",
       "tests/integration/editor-track-limits.test.ts",
+      "tests/integration/editor-world.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts"
@@ -41343,11 +41357,14 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/scene.ts": [
+      "tests/integration/editor-appearance.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
+      "tests/integration/editor-world.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/scene-editor-renderer.test.ts",
@@ -468082,6 +468099,11 @@
       "packages/render/src/depth-composite.ts"
     ],
     "tests/integration/dev-build-mode.test.ts": [],
+    "tests/integration/editor-appearance.test.ts": [
+      "packages/fourjs/src/scene.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/materials.ts"
+    ],
     "tests/integration/editor-clips.test.ts": [],
     "tests/integration/editor-interpolation.test.ts": [
       "packages/fourjs/src/math.ts",
@@ -468146,6 +468168,19 @@
     "tests/integration/editor-project.test.ts": [
       "packages/fourjs/src/ui/editor.ts"
     ],
+    "tests/integration/editor-sprites.test.ts": [
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/input.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts"
+    ],
     "tests/integration/editor-trace-environment.test.ts": [
       "packages/fourjs/src/render.ts",
       "packages/fourjs/src/math.ts"
@@ -468162,6 +468197,10 @@
       "packages/fourjs/src/city-pedestrian.ts",
       "packages/fourjs/src/city-car.ts",
       "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts"
+    ],
+    "tests/integration/editor-world.test.ts": [
       "packages/fourjs/src/render.ts",
       "packages/fourjs/src/scene.ts"
     ],
@@ -493190,10 +493229,6 @@
     },
     {
       "file": "packages/fourjs/src/export-morph-clips.ts",
-      "category": null
-    },
-    {
-      "file": "packages/fourjs/src/input.ts",
       "category": null
     },
     {
