@@ -6981,3 +6981,7 @@ A custom Object JSON writer can call the fields callback to retain native materi
 ### 2026-12-30 — Editing complete scenes
 
 Opening a complete Object scene replaces world settings. Import and drop keep the current world. Keyed appearance is opt-in and lives under a nested record to keep older whole-item snapshots inert. Sprite pixels and selection use the same camera-facing math. A visible sprite requires a format or renderer with billboard support.
+
+### 2026-12-30 — Clip range editing
+
+A clip is a named window onto the project timeline. Editing or splitting a range preserves authored keys. The list controls export order. Splits follow playback direction and respect the existing 64-clip limit.

@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check clip editing with pointer and keyboard input, a narrow viewport, reversed playback and exported animation order.
+
 - [x] Check explicit scene replacement, additive model imports, billboard selection after image round trips and keyed appearance across preview, playback and rendered frames.
 
 - [x] Keep native material values, orthographic bounds and point-cloud sizing on editor round trips.

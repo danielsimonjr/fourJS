@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Editor clip controls
+
+- Draw, trim, split and reorder named ranges on the timeline. Set exact boundaries from the playhead, snap markers to nearby keys and undo a range edit without changing the keyframes.
+
 ### 2026-12-30 — Scene lighting, sprite editing and appearance animation
 
 Open and save Object JSON scenes with local backgrounds, environment maps and fog. Edit camera-facing sprites, animate visibility and key the color or opacity of supported meshes. A model dropped into an existing project keeps the current world settings.
