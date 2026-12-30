@@ -5,6 +5,11 @@ import { OutputPass } from "fourJS/compat/addons/postprocessing/OutputPass.js";
 import { FullScreenQuad } from "fourJS/compat/addons/postprocessing/Pass.js";
 import { FXAAPass } from "fourJS/compat/addons/postprocessing/FXAAPass.js";
 
+// The TS 6 DOM library has the device and canvas interfaces but omits
+// these browser constants and the "webgpu" canvas context overload.
+declare const GPUBufferUsage: { MAP_READ: number; COPY_DST: number };
+declare const GPUMapMode: { READ: number };
+
 async function composePixels(gpu: boolean) {
   const renderer = gpu
     ? new F.WebGPURenderer({ canvasCapture: true })
@@ -36,9 +41,9 @@ async function composePixels(gpu: boolean) {
   const screen = async (draw: () => void) => {
     draw();
     if (device) {
-      const texture = renderer.domElement
-        .getContext("webgpu")!
-        .getCurrentTexture();
+      const context: unknown = renderer.domElement.getContext("webgpu");
+      if (!context) throw new Error("Missing WebGPU canvas context.");
+      const texture = (context as GPUCanvasContext).getCurrentTexture();
       const bytes = device.createBuffer({
         size: 4,
         usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
