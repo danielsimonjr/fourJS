@@ -11,8 +11,8 @@ import {
 import { Euler, Quaternion, Vector3 } from "fourJS/math";
 import { Mesh } from "fourJS/render";
 import { MorphWeights, type Node } from "fourJS/scene";
-import { pose } from "./motion.js";
-import type { ClipRange, Item, Keyframe, Vec } from "./types.js";
+import { outgoing, pose, previousKeyTime } from "./motion.js";
+import type { ClipRange, Item, Keyframe, KeyModes, Vec } from "./types.js";
 
 const rad = Math.PI / 180;
 type Binding = { node: Node; item: Item };
@@ -31,6 +31,7 @@ function clipped(item: Item, range?: ClipRange): Keyframe[] {
       rotation,
       scale,
       weights: sampledWeights,
+      ...outgoing(item, at),
     };
   };
   return [
@@ -78,40 +79,116 @@ export function sceneAnimations(
   };
   visit(root);
   if (!bindings.length) return [];
+  const countKeys = exportBudget(bindings, ranges.length);
   return (ranges.length ? ranges : [undefined]).map((range) =>
-    sceneAnimation(bindings, byId, range),
+    sceneAnimation(bindings, byId, countKeys, range),
   );
+}
+
+// Import merges channels by target and timestamp, including each clip's ends
+// even for targets absent from that clip. Preserve existing uniform exports
+// while bounding the extra keys introduced by mixed interpolation.
+function exportBudget(bindings: Binding[], clips: number) {
+  const duration = clips
+    ? 0
+    : Math.max(...bindings.map(({ item }) => item.keyframes!.at(-1)!.time));
+  const counts = new Map<Node, number>();
+  const expanded = new Set<Node>();
+  let total = 0;
+  return (node: Node, frames: Keyframe[], added: Set<number>) => {
+    const count = clips
+      ? frames.length - 2 + (counts.has(node) ? 0 : 2 * clips)
+      : frames.length +
+        Number(frames[0].time > 0) +
+        Number(frames.at(-1)!.time < duration);
+    const delta = count + added.size;
+    const keys = (counts.get(node) ?? 0) + delta;
+    counts.set(node, keys);
+    total += delta;
+    if (added.size) expanded.add(node);
+    if (expanded.has(node) && keys > 2000)
+      throw new Error(
+        "Mixed interpolation would exceed 2,000 keys on one object when reimported. Shorten the clips or simplify the track.",
+      );
+    if (expanded.size && total > 20000)
+      throw new Error(
+        "Mixed interpolation would exceed 20,000 project keys when reimported. Shorten the clips or simplify the tracks.",
+      );
+  };
+}
+
+// File tracks have one interpolation mode. A named clip normally has one mode
+// per channel. If a cut joins different modes, hold the last value through the
+// preceding representable float32 time, without changing the other channels.
+function samples(
+  frames: Keyframe[],
+  key: keyof KeyModes,
+  added: Set<number>,
+  bind?: Float32Array,
+) {
+  const intervals = frames.slice(0, -1);
+  const held = (frame: Keyframe) => frame.interpolation?.[key] === "step";
+  if (intervals.length && intervals.every(held))
+    return { keys: frames, interpolation: "step" as const };
+  if (!intervals.some(held))
+    return { keys: frames, interpolation: "linear" as const };
+  const keys = [frames[0]];
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1],
+      b = frames[i];
+    if (held(a)) {
+      const jump =
+        key === "weights"
+          ? bind?.some(
+              (weight, slot) =>
+                (a.weights?.[slot] ?? weight) !== (b.weights?.[slot] ?? weight),
+            )
+          : a[key].some((value, axis) => value !== b[key][axis]);
+      const time = jump ? previousKeyTime(a.time, b.time) : undefined;
+      if (time !== undefined) {
+        added.add(time);
+        keys.push({ ...a, time });
+      }
+    }
+    keys.push(b);
+  }
+  return { keys, interpolation: "linear" as const };
 }
 
 function sceneAnimation(
   bindings: readonly Binding[],
   byId: boolean,
+  countKeys: ReturnType<typeof exportBudget>,
   range?: ClipRange,
 ): MeshSceneClip {
   const tracks: AnimationTrackLike[] = [];
   const nodes: Node[] = [];
   for (const { node, item } of bindings) {
     const frames = clipped(item, range);
+    const added = new Set<number>();
     const path =
       (byId ? node.id : "nodes." + String(nodes.length)) + ".transform.";
     nodes.push(node);
-    const times = frames.map((frame) => frame.time);
     for (const key of ["position", "scale"] as const) {
+      const { keys, interpolation } = samples(frames, key, added);
       tracks.push(
         new AnimationTrack({
           path: path + key,
-          times,
+          interpolation,
+          times: keys.map(({ time }) => time),
           adapter: vector3Adapter,
-          values: frames.map((frame) => new Vector3(...frame[key])),
+          values: keys.map((frame) => new Vector3(...frame[key])),
         }),
       );
     }
+    const rotation = samples(frames, "rotation", added);
     tracks.push(
       new AnimationTrack({
         path: path + "rotation",
-        times,
+        interpolation: rotation.interpolation,
+        times: rotation.keys.map(({ time }) => time),
         adapter: quaternionAdapter,
-        values: frames.map(({ rotation: [x, y, z] }) =>
+        values: rotation.keys.map(({ rotation: [x, y, z] }) =>
           new Quaternion().setFromEuler({
             x: x * rad,
             y: y * rad,
@@ -133,6 +210,15 @@ function sceneAnimation(
       if (!(mesh instanceof Mesh) || !mesh.morphTargetWeights)
         throw new Error("A weight track needs a mesh with morph targets.");
       const index = mesh === node ? nodes.length - 1 : nodes.push(mesh) - 1;
+      const extra = mesh === node ? added : new Set<number>();
+      const { keys, interpolation } = samples(
+        frames,
+        "weights",
+        extra,
+        mesh.morphTargetWeights,
+      );
+      if (mesh !== node) countKeys(mesh, frames, extra);
+      const times = keys.map(({ time }) => time);
       mesh.morphTargetWeights.forEach((bind, slot) => {
         tracks.push(
           new AnimationTrack({
@@ -140,12 +226,14 @@ function sceneAnimation(
               ? mesh.id + ".morphTargetInfluences[" + String(slot) + "]"
               : "morphWeights." + String(index) + "." + String(slot),
             times,
+            interpolation,
             adapter: numberAdapter,
-            values: frames.map((frame) => frame.weights?.[slot] ?? bind),
+            values: keys.map((frame) => frame.weights?.[slot] ?? bind),
           }),
         );
       });
     }
+    countKeys(node, frames, added);
   }
   return {
     clip: new AnimationClip({ name: range?.name ?? "Timeline", tracks }),
@@ -220,6 +308,40 @@ function sample(
   };
 }
 
+// glTF supplies one sampler for a vector or for all morph weights. Object JSON
+// also permits component curves, which can share a hold only if they all step.
+function modesFor(channels?: Channels) {
+  if (!channels) return;
+  const modes: KeyModes = {};
+  const grouped = new Map<keyof KeyModes, boolean>();
+  let euler = false;
+  for (const [key, track] of channels) {
+    const name = key.split(".")[0];
+    if (name === "eulerRotation") euler = true;
+    const prop =
+      name === "eulerRotation"
+        ? "rotation"
+        : name === "weight"
+          ? "weights"
+          : name;
+    if (
+      prop === "weights" ||
+      prop === "scale" ||
+      prop === "position" ||
+      prop === "rotation"
+    ) {
+      grouped.set(
+        prop,
+        grouped.get(prop) !== false && track.interpolation === "step",
+      );
+    }
+  }
+  for (const [key, held] of grouped) if (held) modes[key] = "step";
+  if (!euler && channels.get("rotation")?.interpolation === "linear")
+    modes.rotation = "spherical";
+  return Object.keys(modes).length ? modes : undefined;
+}
+
 function nameFor(take: string, ranges: readonly ClipRange[]) {
   const base = take.trim().slice(0, 128).trimEnd() || "Animation";
   let name = base;
@@ -258,6 +380,7 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
     }
     for (const [node, frames] of result) {
       const channels = targets.get(node);
+      const modes = modesFor(channels);
       const times = new Set<number>([0, duration]);
       for (const track of channels?.values() ?? []) {
         for (const time of track.times) {
@@ -274,6 +397,7 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
         const frame: Keyframe = {
           time: start + time,
           ...sample(node, channels, time, frames.at(-1)?.rotation),
+          ...(modes && { interpolation: { ...modes } }),
         };
         if (
           weighted.has(node) &&

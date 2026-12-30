@@ -6957,3 +6957,7 @@ Keep clip ranges in project seconds and rebase keys to zero for each exported cl
 ### 2026-12-30 — Playback and still images
 
 Bundle the preview worker's fourJS constructor list as a self-contained classic script. Load it only after script approval. Pass a camera and object snapshot to the worker and return ten numbers per object. Keep script changes out of the project. The still renderer snapshots decoded viewport maps separately from the camera and samples the lighting environment on escaping rays. Fog uses the distance to the first visible surface.
+
+### 2026-12-30 — Animation interpolation
+
+Store optional outgoing modes per key. Missing modes preserve the original linear editor behavior, including multi-turn XYZ rotations. Imported linear quaternion tracks use shortest-arc interpolation. The graph marks changes in held channels at the next key. File tracks with mixed holds and ramps need an extra sample immediately before each jump when the timestamp precision allows it.

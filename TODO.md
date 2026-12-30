@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Preserve per-channel holds and imported quaternion motion when sampling, editing and cutting animation clips. Verify GLB, glTF and Object JSON round trips.
+
 - [x] Share the scene camera and fourJS transforms with isolated playback scripts. Use decoded scene maps and fog in CPU still renders.
 
 - [x] Preserve named clips and animated morph weights during [scene exchange](examples/editor/FORMATS.md#animation-and-skinning). Add channel graphs, motion paths and reverse playback to the editor.

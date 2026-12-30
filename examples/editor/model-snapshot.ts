@@ -355,12 +355,17 @@ export class ModelSnapshot {
                 "The animation exceeds the editor keyframe limit.",
               );
             item.keyframes = keys.map(
-              ({ time, position, rotation, scale }) => ({
-                time,
-                position,
-                rotation,
-                scale,
-              }),
+              ({ time, position, rotation, scale, interpolation }) => {
+                const modes = { ...interpolation };
+                delete modes.weights;
+                return {
+                  time,
+                  position,
+                  rotation,
+                  scale,
+                  ...(Object.keys(modes).length && { interpolation: modes }),
+                };
+              },
             );
           }
           this.#append(item, name, parentId);
@@ -374,9 +379,12 @@ export class ModelSnapshot {
             );
             rememberDeformation(draw);
             if (keys && weighted)
-              draw.keyframes = keys.map(({ time, weights }) => ({
+              draw.keyframes = keys.map(({ time, weights, interpolation }) => ({
                 time,
                 weights,
+                ...(interpolation?.weights && {
+                  interpolation: { weights: interpolation.weights },
+                }),
                 position: draw.position,
                 rotation: draw.rotation,
                 scale: draw.scale,

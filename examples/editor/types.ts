@@ -139,6 +139,13 @@ export interface MeshData {
     tangents?: number[];
   }[];
 }
+/** Per-channel interpolation from this key up to the next one. Omitted channels are linear in the editor's coordinates. */
+export interface KeyModes {
+  position?: "step";
+  rotation?: "step" | "spherical";
+  scale?: "step";
+  weights?: "step";
+}
 /** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {
   time: number;
@@ -146,6 +153,7 @@ export interface Keyframe {
   rotation: Vec;
   scale: Vec;
   weights?: number[];
+  interpolation?: KeyModes;
 }
 /** Editable scene object. Angles are in degrees. */
 export interface Item extends MaterialFields {

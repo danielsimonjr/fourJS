@@ -217,6 +217,31 @@ describe("portable scene editing", () => {
     session.undo();
     expect(session.items[1]).toBe(nested);
   });
+  it.each([0, 2])(
+    "retains parent holds with child travel of %s when ungrouping",
+    (travel) => {
+      const parent = keyed(
+        { ...keyed(object("Group", [0, 0, 0]), 0), position: [10, 0, 0] },
+        1,
+      );
+      parent.keyframes![0].interpolation = { position: "step" };
+      const base = object("Box", [1, 0, 0]);
+      const child = travel
+        ? keyed({ ...keyed(base, 0), position: [1 + travel, 0, 0] }, 1)
+        : base;
+      child.parentId = parent.id;
+      const session = state([parent, child]);
+      hierarchy(session, () => {}).ungroup();
+      const moved = session.selected!;
+      expect(pose(moved, 0.5).position[0]).toBeCloseTo(1 + travel / 2, 7);
+      expect(pose(moved, 1 - Number.EPSILON).position[0]).toBeCloseTo(
+        1 + travel,
+        5,
+      );
+      expect(pose(moved, 1).position[0]).toBeCloseTo(11 + travel, 7);
+      expect(child.parentId).toBe(parent.id);
+    },
+  );
   it("moves duplicated animation once at the root and retains inherited motion when ungrouping", () => {
     const group = keyed(
       { ...keyed(object("Group", [2, 0, 0]), 0), position: [6, 0, 0] },

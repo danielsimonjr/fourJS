@@ -6,6 +6,7 @@ import {
   type EditorSettings,
   type MeshData,
   type Item,
+  type Keyframe,
   type Kind,
   type Vec,
 } from "./types.js";
@@ -442,7 +443,24 @@ export function readItem(value: unknown): Item {
       const time = numberIn(raw.time, 0, 3600);
       if (time <= last) throw Error(invalid);
       last = time;
-      const frameData = { time, ...transform(raw) };
+      const frameData: Keyframe = { time, ...transform(raw) };
+      if (raw.interpolation !== undefined) {
+        const modes = record(raw.interpolation);
+        frameData.interpolation = {};
+        for (const [key, value] of Object.entries(modes)) {
+          if (key === "rotation" && value === "spherical") {
+            frameData.interpolation.rotation = value;
+          } else if (
+            (key === "position" ||
+              key === "rotation" ||
+              key === "scale" ||
+              key === "weights") &&
+            value === "step"
+          ) {
+            frameData.interpolation[key] = value;
+          } else throw Error(invalid);
+        }
+      }
       if (raw.weights === undefined) return frameData;
       if (
         !Array.isArray(raw.weights) ||

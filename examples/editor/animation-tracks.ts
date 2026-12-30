@@ -6,8 +6,13 @@ import {
 import { Vector3 } from "fourJS/math";
 import { action, byId, ui } from "./controls.js";
 import { playbackRange } from "./clip-playback.js";
-import { pose } from "./motion.js";
-import { initialSettings, type Session, type Vec } from "./types.js";
+import { outgoing, pose } from "./motion.js";
+import {
+  initialSettings,
+  type Session,
+  type Vec,
+  type KeyModes,
+} from "./types.js";
 
 // This guide draws straight segments in parent space. A unit interval per
 // segment puts samples on exact corners even for keys a millisecond apart.
@@ -23,7 +28,12 @@ function positionPath(points: Vec[]) {
 }
 
 // One SVG path per channel keeps dense imported tracks out of the DOM.
-function plot(xs: number[], values: number[][], keys: number[]) {
+function plot(
+  xs: number[],
+  values: number[][],
+  keys: number[],
+  holds: boolean[],
+) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 1000 32");
@@ -40,16 +50,13 @@ function plot(xs: number[], values: number[][], keys: number[]) {
   }
   for (const [axis, color] of ["#cd4050", "#168061", "#3761cf"].entries()) {
     if (axis >= values[0].length) break;
-    const coords = values.map(
-      (v, i) =>
-        xs[i] +
-        " " +
-        (span ? 27 - ((v[axis] - low) / span) * 22 : 16).toFixed(2),
-    );
-    path(
-      "M" + coords.join("L"),
-      values[0].length === 1 ? "var(--accent)" : color,
-    );
+    const coords = values.map((v, i) => {
+      const y = (span ? 27 - ((v[axis] - low) / span) * 22 : 16).toFixed(2);
+      return i && holds[i - 1]
+        ? "H" + xs[i] + "V" + y
+        : (i ? "L" : "M") + xs[i] + " " + y;
+    });
+    path(coords.join(""), values[0].length === 1 ? "var(--accent)" : color);
   }
   if (keys.length)
     path(keys.map((x) => "M" + x + " 13l4 3-4 3-4-3Z").join(""), "#514d64");
@@ -100,8 +107,35 @@ export function animationTracks(
       ...keys.filter((k) => k.time > start && k.time < end).map((k) => k.time),
       end,
     ];
-    const samples = points.map((time) => pose(item, time));
-    clip = positionPath(samples.map((p) => p.position));
+    // Subdivide spherical intervals for the Euler plot. Only actual keys
+    // receive diamonds and participate in keyboard navigation.
+    const display: number[] = [];
+    for (const [i, t] of points.entries()) {
+      display.push(t);
+      const next = points[i + 1];
+      if (
+        next === undefined ||
+        outgoing(item, t).interpolation?.rotation !== "spherical"
+      )
+        continue;
+      const steps = Math.ceil((128 * (next - t)) / (end - start));
+      for (let j = 1; j < steps; j++)
+        display.push(t + ((next - t) * j) / steps);
+    }
+    const samples = display.map((time) => pose(item, time));
+    const modes = display.map((time) => outgoing(item, time).interpolation);
+    // A jump has no continuous trajectory. Do not draw a fictitious path.
+    if (
+      !modes.some(
+        (mode, i) =>
+          mode?.position === "step" &&
+          i < samples.length - 1 &&
+          samples[i].position.some(
+            (v, axis) => v !== samples[i + 1].position[axis],
+          ),
+      )
+    )
+      clip = positionPath(points.map((time) => pose(item, time).position));
     const heading = ui("div", "track-heading");
     const title = ui(
       "strong",
@@ -120,8 +154,9 @@ export function animationTracks(
     heading.append(title, path);
     panel.append(heading);
     const x = (time: number) => 1000 * ((time - start) / (end - start));
-    const xs = points.map(x);
+    const xs = display.map(x);
     function channel(
+      key: keyof KeyModes,
       label: string,
       values: number[][],
       times: number[],
@@ -135,7 +170,14 @@ export function animationTracks(
       graph.type = "button";
       graph.ariaLabel = label;
       graph.translate = !userLabel;
-      graph.append(plot(xs, values, times.map(x)));
+      graph.append(
+        plot(
+          xs,
+          values,
+          times.map(x),
+          modes.map((mode) => mode?.[key] === "step"),
+        ),
+      );
       const stops = [...new Set([start, ...times, end])];
       function jump(dir: number) {
         const current = playhead();
@@ -171,6 +213,7 @@ export function animationTracks(
     }
     const times = keys.map((key) => key.time);
     const position = channel(
+      "position",
       "Position",
       samples.map((p) => p.position),
       times,
@@ -184,11 +227,13 @@ export function animationTracks(
       sync();
     };
     channel(
+      "rotation",
       "Rotation (°)",
       samples.map((p) => p.rotation),
       times,
     );
     channel(
+      "scale",
       "Scale",
       samples.map((p) => p.scale),
       times,
@@ -197,6 +242,7 @@ export function animationTracks(
       const weights = keys.filter((key) => key.weights).map((key) => key.time);
       item.mesh?.morphs?.forEach((m, i) =>
         channel(
+          "weights",
           m.name,
           samples.map((p) => [p.sampledWeights?.[i] ?? m.weight]),
           weights,

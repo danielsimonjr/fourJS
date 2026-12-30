@@ -258,8 +258,9 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
   const frame = (time: number, x: number, weight: number) => ({
     time,
     position: [x, 1, 0],
-    rotation: [0, 0, 0],
-    scale: [1, 1, 1],
+    rotation: [time * 20, time * 30, 0],
+    scale: [1, 1 + time, 1],
+    interpolation: { rotation: "spherical", scale: "step" },
     weights: [weight],
   });
   const project = {
@@ -307,6 +308,15 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
   await button(page, "Animation tracks").click();
   const tracks = page.locator("#tracks");
   await expect(tracks.locator(".track-row")).toHaveCount(4);
+  await expect(
+    tracks.getByRole("button", { name: "Scale" }).locator("path").first(),
+  ).toHaveAttribute("d", /H[0-9.]+V/);
+  await expect(
+    tracks
+      .getByRole("button", { name: "Rotation (°)" })
+      .locator("path")
+      .first(),
+  ).toHaveAttribute("d", /(?:L[^L]+){10}/);
   await button(page, "Motion path").click();
   await expect(button(page, "Motion path")).toHaveAttribute(
     "aria-pressed",
