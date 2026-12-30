@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Installable fourJS Editor
+
+- Install the [web editor](https://danielsimonjr.com/fourJS/editor/) for offline editing and website exports. Complete updates wait for open editor windows to close.
+- Build a [desktop app](examples/editor/README.md#run-the-electron-app) with isolated Electron dependencies, a sandboxed renderer and native save dialogs. Projects transfer between the apps as JSON files.
+
 ### 2026-12-29 — Scene authoring, playback and publishing
 
 - The [fourJS editor](https://danielsimonjr.com/fourJS/editor/) now supports scene hierarchies, editable primitives and meshes, reusable materials and textures, camera and light controls, keyframes, optional scripts, revision history and local settings.

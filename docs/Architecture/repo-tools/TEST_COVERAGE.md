@@ -9,7 +9,7 @@
 | Metric                        | Count     |
 | ----------------------------- | --------- |
 | Total Source Files            | 1504      |
-| Total Test Files              | 1982      |
+| Total Test Files              | 1987      |
 | Source Files with Tests       | 1297      |
 | Source Files without Tests    | 207       |
 | Coverage (raw, direct-import) | **86.2%** |
@@ -1585,6 +1585,9 @@ The following 207 source files are not directly imported by any test file:
 
 | Test File                                                | Imports from Source |
 | -------------------------------------------------------- | ------------------- |
+| `desktop/policy.test.cjs`                                | 0 files             |
+| `desktop/smoke.test.mjs`                                 | 0 files             |
+| `desktop/stage.test.mjs`                                 | 0 files             |
 | `tests/action-controls-r187.test.mjs`                    | 34 files            |
 | `tests/action-mixer.test.ts`                             | 116 files           |
 | `tests/action-roots.test.mjs`                            | 34 files            |
@@ -3187,6 +3190,7 @@ The following 207 source files are not directly imported by any test file:
 | `browser/cube-background.spec.ts`                        | 0 files             |
 | `browser/culling.spec.ts`                                | 0 files             |
 | `browser/dom-overlay.spec.ts`                            | 0 files             |
+| `browser/editor-install.spec.ts`                         | 0 files             |
 | `browser/editor-playback.spec.ts`                        | 0 files             |
 | `browser/editor-workspace.spec.ts`                       | 1 files             |
 | `browser/example.spec.ts`                                | 0 files             |
@@ -3437,6 +3441,7 @@ The following 207 source files are not directly imported by any test file:
 | `integration/editor-meshopt.test.ts`                     | 0 files             |
 | `integration/editor-model-formats.test.ts`               | 11 files            |
 | `integration/editor-morphs.test.ts`                      | 2 files             |
+| `integration/editor-offline.test.ts`                     | 0 files             |
 | `integration/editor-primitives.test.ts`                  | 0 files             |
 | `integration/editor-project.test.ts`                     | 1 files             |
 | `integration/editor-tracing.test.ts`                     | 1 files             |

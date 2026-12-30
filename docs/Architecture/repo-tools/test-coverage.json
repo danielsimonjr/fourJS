@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1504,
-    "totalTestFiles": 1982,
+    "totalTestFiles": 1987,
     "testedCount": 1297,
     "untestedCount": 207,
     "coveragePercent": "86.2",
@@ -246529,6 +246529,9 @@
     ]
   },
   "testToSourceMap": {
+    "examples/editor/desktop/policy.test.cjs": [],
+    "examples/editor/desktop/smoke.test.mjs": [],
+    "examples/editor/desktop/stage.test.mjs": [],
     "packages/animation/tests/action-controls-r187.test.mjs": [
       "packages/animation/src/index.ts",
       "packages/animation/src/animation-system.ts",
@@ -459080,6 +459083,7 @@
     "tests/browser/cube-background.spec.ts": [],
     "tests/browser/culling.spec.ts": [],
     "tests/browser/dom-overlay.spec.ts": [],
+    "tests/browser/editor-install.spec.ts": [],
     "tests/browser/editor-playback.spec.ts": [],
     "tests/browser/editor-workspace.spec.ts": ["packages/fourjs/src/assets.ts"],
     "tests/browser/example.spec.ts": [],
@@ -467488,6 +467492,7 @@
       "packages/fourjs/src/materials.ts",
       "packages/fourjs/src/render.ts"
     ],
+    "tests/integration/editor-offline.test.ts": [],
     "tests/integration/editor-primitives.test.ts": [],
     "tests/integration/editor-project.test.ts": [
       "packages/fourjs/src/ui/editor.ts"

@@ -6945,3 +6945,7 @@ Keep scene settings and items immutable. SceneEditorSession accepts named projec
 The editor reads project versions 1 and 2 and saves version 2. Keep scene data separate from local preferences and revision storage. Projects never run scripts on load. Playback and video ask before running code in an isolated worker. The published editor opens the bundled scene and uses explicit file saves so it cannot replace another project's autosave on the same origin. Keep the Vite manifest, codec and font licenses and relative asset paths when building under the Pages prefix.
 
 Use the [editor workflow checks](examples/editor/COVERAGE.md) and run the Chromium cases for editor playback, workspace and scene editing against production output. Keep source-string shaders out of fourJS under RFC 0001. The editor exposes validated fourJS shader graphs and local codec adapters with no Three.js runtime dependency.
+
+### 2026-12-30 — Editor installation
+
+Keep Electron in the private `examples/editor/desktop` project with its own npm lockfile. The desktop shell serves the same Vite output as Pages through `fourjs://editor/`. The production web app registers a worker scoped to the editor directory. Preserve the app markup delimiters in `index.html` so website export can remove installation code from a published project.
