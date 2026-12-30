@@ -92,7 +92,6 @@ const packedAttributes = {
 // component. Retain the original editing storage when it differs from the
 // expanded float vertex data or the repeated instance stream.
 function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
-  if (data.isInterleavedBufferAttribute === true) return;
   const source = geometry.attributes[key];
   const type = data.type as keyof typeof packedAttributes;
   // The native parser validates each hint but combines uv and uv1 for GPU
@@ -146,6 +145,57 @@ function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
   );
 }
 
+// These records and their references have passed parseThreeBufferGeometry's
+// layout, component, storage and byte-budget checks. Rebuild only referenced
+// views, once per UUID, so live field edits retain sharing in the editor.
+function restoreFields(data: Doc) {
+  const buffers = new Map<string, ArrayBuffer>();
+  const streams = new Map<string, G.InterleavedBuffer>();
+  const storage = {
+    Float32Array,
+    Int8Array,
+    Uint8Array,
+    Uint8ClampedArray,
+    Int16Array,
+    Uint16Array,
+    Int32Array,
+    Uint32Array,
+  };
+  return (a: Doc) => {
+    const key = a.data as string;
+    let stream = streams.get(key);
+    if (!stream) {
+      const layout = doc(doc(data.interleavedBuffers)[key]);
+      const id = layout.buffer as string;
+      let bytes = buffers.get(id);
+      if (!bytes) {
+        bytes = Uint32Array.from(doc(data.arrayBuffers)[id] as number[]).buffer;
+        buffers.set(id, bytes);
+      }
+      const Type = storage[layout.type as keyof typeof storage];
+      const values = new Type(bytes),
+        stride = layout.stride as number;
+      stream =
+        layout.isInstancedInterleavedBuffer === true
+          ? new G.InstancedInterleavedBuffer(
+              values,
+              stride,
+              layout.meshPerAttribute as number,
+            )
+          : new G.InterleavedBuffer(values, stride);
+      if (layout.usage !== undefined)
+        stream.setUsage(layout.usage as typeof stream.usage);
+      streams.set(key, stream);
+    }
+    return new G.InterleavedBufferAttribute(
+      stream,
+      a.itemSize as G.GeometryAttribute["itemSize"],
+      a.offset as number,
+      a.normalized === true,
+    );
+  };
+}
+
 /** Explicit vertex data uses the native bounded decoder, with RGB exposed as a three-component attribute. */
 export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
   parse(input: unknown) {
@@ -195,9 +245,13 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
       );
     }
     // Native vertex streams carry the usage hint, but neither of these fields.
+    const field = restoreFields(data);
     for (const [key, value] of Object.entries(attrs)) {
-      restorePacked(geometry, key, doc(value));
-      const { name, gpuType } = doc(value);
+      const info = doc(value);
+      if (info.isInterleavedBufferAttribute === true)
+        geometry.setAttribute(key, field(info));
+      else restorePacked(geometry, key, info);
+      const { name, gpuType } = info;
       if (name !== undefined) {
         if (typeof name !== "string")
           throw new TypeError("Expected a geometry attribute name.");

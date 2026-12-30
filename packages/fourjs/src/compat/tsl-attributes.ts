@@ -1,4 +1,9 @@
 import { BufferAttribute } from "@fourjs/geometry";
+import { InterleavedBufferAttribute } from "./interleaved.js";
+import {
+  InstancedBufferAttribute,
+  Uint8ClampedBufferAttribute,
+} from "./attributes.js";
 import {
   shaderConvertNode,
   shaderCotangentFrame,
@@ -301,22 +306,38 @@ export function attribute(
     }
   });
 }
-/** A packed BufferAttribute captured independently of the mesh's geometry. */
+function unpack(source: unknown) {
+  return source instanceof InterleavedBufferAttribute ||
+    source instanceof Uint8ClampedBufferAttribute ||
+    source instanceof InstancedBufferAttribute
+    ? source.native
+    : source;
+}
+/** A packed or interleaved field captured independently of the mesh's geometry. */
 export function bufferAttribute(
-  source: BufferAttribute,
+  source:
+    BufferAttribute | InterleavedBufferAttribute | Uint8ClampedBufferAttribute,
   type?: StreamType,
   stride = 0,
   offset = 0,
 ) {
-  if (!(source instanceof BufferAttribute) || stride !== 0 || offset !== 0)
+  if (
+    !(unpack(source) instanceof BufferAttribute) ||
+    stride !== 0 ||
+    offset !== 0
+  )
     throw new TypeError("Expected a packed buffer attribute.");
   const actual =
     type ?? (["float", "vec2", "vec3", "vec4"] as const)[source.itemSize - 1];
   if (!Object.hasOwn(widths, actual) || widths[actual] !== source.itemSize)
     throw new RangeError("Mismatched buffer attribute width.");
-  return streamValue(actual, source.rate, () => source);
+  return streamValue(
+    actual,
+    source.rate,
+    () => unpack(source) as BufferAttribute,
+  );
 }
-/** Read a live packed field from an explicit owner or the drawn object's userData. */
+/** Read a live field from an explicit owner or the drawn object's userData. */
 export function referenceAttribute(
   name: string,
   type: StreamType,
@@ -330,8 +351,9 @@ export function referenceAttribute(
     throw new TypeError("Invalid reference attribute name or type.");
   return streamValue(type, rate, (object) => {
     const source = owner ?? object?.metadata;
-    const value: unknown =
-      source && Object.getOwnPropertyDescriptor(source, name)?.value;
+    const value = unpack(
+      source && Object.getOwnPropertyDescriptor(source, name)?.value,
+    );
     if (value === undefined) return null;
     if (
       !(value instanceof BufferAttribute) ||

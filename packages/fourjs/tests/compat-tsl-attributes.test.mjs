@@ -270,3 +270,24 @@ it("keeps independently captured streams and userData references live as ownersh
   expect(() => T.bufferAttribute(fixed, "float", 2)).toThrow(/packed/);
   expect(() => T.bufferAttribute(fixed, "vec3")).toThrow(/width/);
 });
+
+it("binds live fields from strided storage in both captured and referenced TSL inputs", async () => {
+  const { InterleavedBuffer, InterleavedBufferAttribute } =
+    await import("../src/compat/three.js");
+  const stream = new InterleavedBuffer(
+    Float32Array.of(9, 1, 9, 2, 9, 3, 9, 4),
+    2,
+  );
+  const source = new InterleavedBufferAttribute(stream, 1, 1);
+  draw(
+    T.bufferAttribute(source).add(
+      T.referenceAttribute("x", "float", { x: source }),
+    ),
+    ({ items }) => {
+      const read = (name) => resolveShaderAttributeReference(items[0], name);
+      expect(read("fourStream0")).toBe(source.native);
+      source.setX(1, 6);
+      expect(read("fourStream1").array).toEqual(Float32Array.of(1, 6, 3, 4));
+    },
+  );
+});

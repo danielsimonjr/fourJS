@@ -21,9 +21,18 @@ import {
   BufferAttribute,
   Float16BufferAttribute,
   InstancedBufferAttribute,
-  type GeometryAttribute,
+  type PackedAttribute,
 } from "./attributes.js";
+import {
+  InterleavedBufferAttribute,
+  type InterleavedCopies,
+  type InterleavedJSON,
+} from "./interleaved.js";
 export * from "./attributes.js";
+export * from "./interleaved.js";
+
+/** Supported packed and strided fields for mesh editing and native rendering. */
+export type GeometryAttribute = PackedAttribute | InterleavedBufferAttribute;
 
 const streams = {
   position: 3,
@@ -33,6 +42,34 @@ const streams = {
   tangent: 4,
   color: 4,
 } as const;
+function checkIndex(value: BufferAttribute | null) {
+  if (
+    value &&
+    (!(value instanceof NativeAttribute) ||
+      value.itemSize !== 1 ||
+      value.normalized ||
+      value.rate !== "vertex" ||
+      value instanceof Float16BufferAttribute ||
+      !(
+        value.array instanceof Uint8Array ||
+        value.array instanceof Uint32Array ||
+        value.array instanceof Uint16Array
+      ))
+  )
+    throw new TypeError("Expected a packed unsigned index.");
+}
+function checkField(name: string, attribute: GeometryAttribute) {
+  if (
+    Object.hasOwn(streams, name)
+      ? (attribute.itemSize !== streams[name as keyof typeof streams] &&
+          !(name === "color" && attribute.itemSize === 3)) ||
+        attribute.rate !== "vertex"
+      : !NativeAttribute.acceptsName(name)
+  )
+    throw new TypeError(
+      "Expected xyz, uv, xyzw tangent, RGB or RGBA vertex data, or a valid named shader input.",
+    );
+}
 function rgba(stream?: GeometryAttribute) {
   if (!stream || stream.itemSize === 4) return stream?.toFloat32();
   const result = new Float32Array(stream.count * 4);
@@ -63,7 +100,14 @@ export class BufferGeometry extends EventDispatcher {
   boundingSphere: Sphere | null = null;
   #native: NativeGeometry;
   #mode: NativeGeometry["mode"];
-  #versions = new Map<GeometryAttribute, number>();
+  #versions = new Map<
+    GeometryAttribute,
+    {
+      version: number;
+      array: GeometryAttribute["array"];
+      webglUsage?: WebglBufferUsage;
+    }
+  >();
   #changed = false;
   #wireframe?: NativeGeometry;
   #wireframeVersion = -1;
@@ -125,9 +169,14 @@ export class BufferGeometry extends EventDispatcher {
   }
   #remember() {
     this.#versions.clear();
-    for (const a of Object.values(this.attributes))
-      this.#versions.set(a, a.version);
-    if (this.index) this.#versions.set(this.index, this.index.version);
+    const attributes: GeometryAttribute[] = Object.values(this.attributes);
+    if (this.index) attributes.push(this.index);
+    for (const a of attributes)
+      this.#versions.set(a, {
+        version: a.version,
+        array: a.array,
+        webglUsage: a.webglUsage,
+      });
     this.#changed = false;
   }
   #replace(next: NativeGeometry) {
@@ -140,8 +189,12 @@ export class BufferGeometry extends EventDispatcher {
   get authoredMode() {
     return this.#mode;
   }
-  get native() {
+  get native(): NativeGeometry {
     if (this.#changed) {
+      // copy() can replace the declaration of an already attached attribute.
+      checkIndex(this.index);
+      for (const [key, field] of Object.entries(this.attributes))
+        checkField(key, field);
       const { position, normal, uv, uv1, tangent, color } = this.attributes;
       const count = this.index?.count ?? position?.count ?? 0;
       const size =
@@ -186,8 +239,12 @@ export class BufferGeometry extends EventDispatcher {
       this.#replace(next);
       this.#remember();
     } else {
-      for (const [a, version] of this.#versions) {
-        if (a.version !== version) {
+      for (const [a, prior] of this.#versions) {
+        if (a.array !== prior.array || a.webglUsage !== prior.webglUsage) {
+          this.#changed = true;
+          return this.native;
+        }
+        if (a.version !== prior.version) {
           // Packed built-ins expand to binary32 and byte indices widen
           // to 16 bits. Keep those derived arrays current between draws.
           const g = this.#native;
@@ -219,7 +276,7 @@ export class BufferGeometry extends EventDispatcher {
           }
           if (a instanceof InstancedBufferAttribute) a.syncInstances();
           this.#native.markDirty();
-          this.#versions.set(a, a.version);
+          prior.version = a.version;
         }
       }
     }
@@ -263,19 +320,7 @@ export class BufferGeometry extends EventDispatcher {
       const Type = value.some((n) => n >= 65535) ? Uint32Array : Uint16Array;
       value = new BufferAttribute(new Type(value), 1);
     }
-    if (
-      value &&
-      (value.itemSize !== 1 ||
-        value.normalized ||
-        value.rate !== "vertex" ||
-        value instanceof Float16BufferAttribute ||
-        !(
-          value.array instanceof Uint8Array ||
-          value.array instanceof Uint32Array ||
-          value.array instanceof Uint16Array
-        ))
-    )
-      throw new TypeError("Expected a packed unsigned index.");
+    checkIndex(value);
     this.index = value;
     this.#changed = true;
     return this;
@@ -300,16 +345,7 @@ export class BufferGeometry extends EventDispatcher {
     return Object.hasOwn(this.attributes, name);
   }
   setAttribute(name: string, attribute: GeometryAttribute) {
-    if (
-      Object.hasOwn(streams, name)
-        ? (attribute.itemSize !== streams[name as keyof typeof streams] &&
-            !(name === "color" && attribute.itemSize === 3)) ||
-          attribute.rate !== "vertex"
-        : !NativeAttribute.acceptsName(name)
-    )
-      throw new TypeError(
-        "Expected xyz, uv, xyzw tangent, RGB or RGBA vertex data, or a valid named shader input.",
-      );
+    checkField(name, attribute);
     this.attributes[name] = attribute;
     this.#changed = true;
     return this;
@@ -356,8 +392,14 @@ export class BufferGeometry extends EventDispatcher {
   }
   #copyAttributes(source: BufferGeometry, order?: GeometryIndexArray) {
     if (!source.attributes.position) delete this.attributes.position;
+    const copies: InterleavedCopies = {};
     for (const [key, src] of Object.entries(source.attributes)) {
-      const attr = src.clone(order);
+      const attr =
+        src instanceof InterleavedBufferAttribute
+          ? order && src.rate === "vertex"
+            ? src.clone().clone(order)
+            : src.clone(copies)
+          : src.clone(order);
       this.attributes[key] = attr;
       if (!Object.hasOwn(streams, key))
         this.#native.setAttribute(key, attr.native);
@@ -403,10 +445,17 @@ export class BufferGeometry extends EventDispatcher {
     if (this.type !== "BufferGeometry")
       return { ...result, ...this.parameters };
 
+    const tables: InterleavedJSON = {};
     result.data = {
       attributes: Object.fromEntries(
-        Object.entries(this.attributes).map(([name, a]) => [name, a.toJSON()]),
+        Object.entries(this.attributes).map(([name, a]) => [
+          name,
+          a instanceof InterleavedBufferAttribute
+            ? a.toJSON(tables)
+            : a.toJSON(),
+        ]),
       ),
+      ...tables,
       ...(this.index
         ? {
             index: {
