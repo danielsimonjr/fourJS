@@ -128,3 +128,16 @@ export * from "./tsl-uv.js";
 export * from "./tsl-attributes.js";
 
 export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
+
+export {
+  type TslTextureNode,
+  texture,
+  textureLevel,
+  textureLoad,
+  texture3D,
+  texture3DLevel,
+  texture3DLoad,
+  textureSize,
+  maxMipLevel,
+  cubeTexture,
+} from "./tsl-textures.js";

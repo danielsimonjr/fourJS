@@ -627,6 +627,7 @@ export {
   COMPRESSED_TEXTURE_FORMATS,
   Texture,
   compressedLevelBytes,
+  textureChainBytes,
   textureTexelBytes,
   expandNormalizedTexels,
   isNormalizedByteFormat,

@@ -1,11 +1,16 @@
+import type { Rectangle2 } from "@fourjs/math";
 import {
   WebgpuRenderer,
   WgpuBatching,
+  copyWebgpuTextureSlice,
+  readWebgpuTextureSlice,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import { instanceBatching } from "./instance-batching.js";
 import {
   Texture as NativeTexture,
+  type TextureSlice,
+  type RenderTarget as NativeTarget,
   GGX_DFG_LUT_SIZE,
   ggxDfgLutBytes,
 } from "@fourjs/render";
@@ -18,6 +23,19 @@ export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 /** Await init before the first synchronous draw or call renderAsync. */
 export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   readonly isWebGPURenderer = true;
+  protected override layerLimits(volume: boolean) {
+    const limits = this.native.nativeDevice?.limits;
+    const layers = volume
+      ? (limits?.maxTextureDimension3D ?? 2048)
+      : (limits?.maxTextureArrayLayers ?? 256);
+    return { edge: volume ? layers : this.capabilities.maxTextureSize, layers };
+  }
+  protected override copyLayer(surface: NativeTarget, slice: TextureSlice) {
+    copyWebgpuTextureSlice(this.native, surface, slice);
+  }
+  protected override readLayer(slice: TextureSlice, region: Rectangle2) {
+    return readWebgpuTextureSlice(this.native, slice, region);
+  }
   protected override enableInstances(): void {
     this.native.batching ??= instanceBatching(new WgpuBatching());
   }
@@ -39,6 +57,7 @@ import { Color, type ColorRepresentation } from "./basic.js";
 import { type MaterialParameters } from "./material.js";
 import { GraphMaterial } from "./graph-material.js";
 import { snapshot, vec4, type TslNode } from "./tsl-core.js";
+import { bindTslTextures } from "./tsl-textures.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
 /** Live state and typed expression inputs accepted by the unlit node material. */
@@ -123,6 +142,7 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
       let lookup: NativeTexture | undefined;
       try {
         bindTslUniforms(builder, next);
+        bindTslTextures(builder, next);
         if (
           next.reflection.textures.some(
             (texture) => texture.name === "fourDfgLut",

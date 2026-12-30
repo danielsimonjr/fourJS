@@ -706,6 +706,44 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Layered render targets and texture reads
+
+Use `RenderTarget3D` or `WebGL3DRenderTarget` for a volume. Use `WebGLArrayRenderTarget` for independent images of the same size. The compatibility WebGL and WebGPU renderers support all three. After initialization, a regular `render()` draws into a reusable surface and commits its color to the selected slice on the GPU. Reading pixels back is optional.
+
+```js
+import { RenderTarget3D, MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { texture3D, uv, vec3 } from "fourJS/compat/tsl";
+
+await renderer.init();
+const volume = new RenderTarget3D(128, 128, 4);
+const previous = renderer.getRenderTarget();
+const layer = renderer.getActiveCubeFace();
+const mip = renderer.getActiveMipmapLevel();
+try {
+  renderer.setRenderTarget(volume, 2);
+  renderer.render(scene, camera);
+} finally {
+  renderer.setRenderTarget(previous, layer, mip);
+}
+const slice = new MeshBasicNodeMaterial({
+  colorNode: texture3D(volume.texture, vec3(uv(), 2.5 / volume.depth)),
+});
+// After the last draw, release both resources.
+slice.dispose();
+volume.dispose();
+```
+
+`setRenderTarget(target, slice, mip = 0)` uses a zero-based layer or volume slice. `setSize(width, height, depth)` keeps the texture identity and discards old pixels. Pass `{ generateMipmaps: true }` to allocate a full chain. Draw each required mip explicitly. Array levels keep the same layer count. Volume depth halves at each level, down to one. Use a full clear or a full draw when changing slices. Only color is copied into the texture. Depth and stencil contents do not follow slices.
+
+Linear unsigned-byte R, RG and RGBA attachments and linear half-float RGBA attachments are supported, subject to device limits. The complete texture, draw surface, padded readback buffer and expanded pixel result each have a 64 MiB limit. `await renderer.readRenderTargetPixelsAsync(target, x, y, width, height, buffer, slice, mip)` reads a bottom-left region as RGBA bytes or binary16 words. WebGL also supports synchronous `readRenderTargetPixels` with a supplied buffer. Storage belongs to the rendering device and has no serializable CPU image.
+
+For `MeshBasicNodeMaterial`, import these graph helpers from `fourJS/compat/tsl`.
+
+- `texture(image, uv)`, `textureLevel(image, uv, mip)` and `textureLoad(image, xy, mip)` sample 2D images and color targets. On an array append `.depth(layer)` or supply the layer as the third coordinate.
+- `texture3D(image, uvw)`, `texture3DLevel(image, uvw, mip)` and `texture3DLoad(image, xyz, mip)` read a volume. The load helpers take texel coordinates. Filtered samples take normalized coordinates. `texture3D(image).normal(uvw)` estimates the volume normal from the red channel.
+- `cubeTexture(image, direction)` samples a cube with a direction vector. Texel loads require 2D, array or volume textures.
+- Chain `.sample(coordinates)`, `.load(coordinates)` or `.level(mip)` to create another read. `textureSize(image, mip)` and `.size(mip)` return width and height. `maxMipLevel(image)` computes the base-two logarithm of the larger dimension. Materials borrow their texture bindings.
+
 ### Compatibility cube cameras
 
 Use a compatibility `CubeCamera` to capture reflections at a point in a scene. The six cameras follow the parent transform and share the probe's layer mask. A single update renders a 3 by 2 atlas, restores the renderer's previous target, face and mip level, and updates the existing texture. Assign that texture to a scene background, scene environment or standard material environment map.

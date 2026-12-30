@@ -393,6 +393,7 @@ function node(
   build: Build,
   variable = false,
   uniform?: { value: unknown },
+  accessors?: Readonly<Record<string, unknown>>,
 ): TslNode {
   let current = recipe(build);
   function write(next: Build): TslNode {
@@ -409,6 +410,7 @@ function node(
     },
     get(_, key) {
       if (typeof key !== "string") return undefined;
+      if (accessors && Object.hasOwn(accessors, key)) return accessors[key];
       if (uniform && key === "value") return uniform.value;
       if (uniform && key === "isUniformNode") return true;
       if (key === "build") return current;

@@ -399,3 +399,32 @@ slices.needsUpdate = true;
 slices.clearLayerUpdates();
 slices.dispose();
 volume.dispose();
+
+import {
+  RenderTarget3D,
+  WebGLArrayRenderTarget,
+  WebGL3DRenderTarget,
+} from "three";
+import { texture, texture3D, texture3DLoad, textureSize, uv } from "three/tsl";
+
+export function layeredColorTargets(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+) {
+  const target = new RenderTarget3D(8, 4, 4);
+  const other = new WebGL3DRenderTarget();
+  other.setSize(8, 4, 4);
+  const array = new WebGLArrayRenderTarget(8, 4, 4, { generateMipmaps: true });
+  for (const attachment of [target, other, array]) {
+    renderer.setRenderTarget(attachment, 2);
+    renderer.render(scene, camera);
+  }
+  renderer.setRenderTarget(null);
+  const layer = texture(array.texture, uv()).depth(2).level(0);
+  const colorNode = texture3D(target.texture, vec3(uv(), 0.625))
+    .add(layer)
+    .add(texture3DLoad(other.texture, vec3(0, 0, 2)));
+  const material = new MeshBasicNodeMaterial({ colorNode });
+  return { target, other, array, material, size: textureSize(layer) };
+}

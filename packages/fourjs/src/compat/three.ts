@@ -53,6 +53,11 @@ export {
   RenderTarget,
   type RendererOptions,
 } from "./renderer.js";
+export {
+  RenderTarget3D,
+  WebGL3DRenderTarget,
+  WebGLArrayRenderTarget,
+} from "./layered-render-target.js";
 export { CubeCamera } from "./cube-camera.js";
 export { WebXRController } from "./xr-controller.js";
 export { Raycaster, type Intersection } from "./raycaster.js";

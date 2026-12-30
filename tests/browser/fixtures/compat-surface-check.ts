@@ -242,4 +242,50 @@ export function registerSurfaceTest(gpu: boolean) {
       colors[0],
     ]);
   });
+
+  test("layered render targets preserve neighboring slices, mips and sampled colors", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-layered-target-page.mjs",
+      "[data-compat-layers=ready]",
+    );
+    const rows = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatLayerPasses(gpu: boolean): Promise<number[][]>;
+          }
+        ).compatLayerPasses(enabled),
+      gpu,
+    );
+    const red = [255, 0, 0, 255],
+      blue = [0, 0, 255, 255],
+      green = [0, 255, 0, 255],
+      yellow = [255, 255, 0, 255];
+    const sequence = [
+      red,
+      blue,
+      green,
+      yellow,
+      [0, 0, 0, 0],
+      green,
+      blue,
+      yellow,
+      red,
+      [255, 0, 255, 255],
+    ];
+    expect(rows).toEqual([
+      ...sequence,
+      ...sequence,
+      ...sequence,
+      red,
+      red,
+      yellow,
+      yellow,
+      Array(4).fill(15360),
+      Array(4).fill(255),
+    ]);
+  });
 }

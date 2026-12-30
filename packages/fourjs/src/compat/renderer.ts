@@ -9,6 +9,8 @@ import {
 import {
   RenderTarget as NativeTarget,
   encodeFloat16,
+  textureSliceSize,
+  type TextureSlice,
   setSceneFog,
   setCubeBackground,
   setEnvironmentLight,
@@ -17,6 +19,8 @@ import {
 } from "@fourjs/render";
 import {
   GlBatching,
+  copyWebglTextureSlice,
+  readWebglTextureSlice,
   registerEffectPipeline,
   registerGlShadowAtlas,
   registerShadowPipeline,
@@ -227,6 +231,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   ) {
     if (target instanceof WebGLCubeRenderTarget)
       target.edge(activeMipmapLevel, activeCubeFace);
+    else if (target?.layers)
+      target.layers.address(activeCubeFace, activeMipmapLevel);
     else if (activeCubeFace !== 0 || activeMipmapLevel !== 0)
       throw new RangeError("Face and mip selection requires a cube target.");
     this.#face = activeCubeFace;
@@ -276,6 +282,36 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       copyWebgpuFramebufferToTexture(this.native, source, destination, options);
   }
   protected abstract enableInstances(): void;
+  protected abstract layerLimits(volume: boolean): {
+    edge: number;
+    layers: number;
+  };
+  protected abstract copyLayer(
+    surface: NativeTarget,
+    slice: TextureSlice,
+  ): void;
+  protected abstract readLayer(
+    slice: TextureSlice,
+    region: Rectangle2,
+  ): ArrayBuffer | Promise<ArrayBuffer>;
+  protected layerAddress(
+    target: Target,
+    layer: number,
+    mipLevel: number,
+    region?: Rectangle2,
+  ) {
+    if (!target.layers || target.native.disposed)
+      throw new Error("Expected a live layered render target.");
+    const limits = this.layerLimits(
+      target.layers.texture.native.dimension === "3d",
+    );
+    return target.layers.checked(
+      layer,
+      mipLevel,
+      { ...limits, float: !!this.capabilities.floatRenderTargets },
+      region,
+    );
+  }
   protected get presentation(): WebXRManager | undefined {
     return undefined;
   }
@@ -420,6 +456,14 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       if (!this.native.capabilities.floatRenderTargets)
         throw new Error("Sampling depth requires half-float render targets.");
     }
+    const slice = this.#target?.layers
+      ? this.layerAddress(this.#target, this.#face, this.#level)
+      : undefined;
+    if (slice && target) {
+      const { width, height } = textureSliceSize(slice);
+      if (target.width !== width || target.height !== height)
+        target.resize(width, height);
+    }
     drawWithShadows(this.shadowMap, lights, () => {
       if (xr && this.native instanceof WebglRenderer)
         this.native.render(scene.native, views, undefined, xr.surface());
@@ -427,6 +471,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     });
     if (depth && !(depth instanceof CubeDepthTexture) && target)
       depth[resolveDepth](this.native, target);
+    if (slice && target) this.copyLayer(target, slice);
     if (convert && target) {
       this.native.renderEffect({
         kind: "effect",
@@ -451,7 +496,20 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     height: number,
     buffer?: PixelBuffer,
     activeCubeFaceIndex = 0,
+    mipLevel = 0,
   ) {
+    if (target.layers) {
+      const region = new Rectangle2(x, y, width, height);
+      const slice = this.layerAddress(
+        target,
+        activeCubeFaceIndex,
+        mipLevel,
+        region,
+      );
+      return readColor(target, await this.readLayer(slice, region), buffer);
+    }
+    if (mipLevel !== 0)
+      throw new RangeError("Mip readback requires a layered target.");
     if (target instanceof WebGLCubeRenderTarget)
       return target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
     return readColor(
@@ -506,6 +564,20 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
 /** Synchronous WebGL2 initialization, with explicit failure on unsupported canvases. */
 export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   readonly isWebGLRenderer = true;
+  protected override layerLimits(volume: boolean) {
+    const gl = this.getContext() as {
+      getParameter(token: number): number;
+    } | null;
+    // MAX_3D_TEXTURE_SIZE or MAX_ARRAY_TEXTURE_LAYERS.
+    const layers = gl?.getParameter(volume ? 0x8073 : 0x88ff) ?? 0;
+    return { edge: volume ? layers : this.capabilities.maxTextureSize, layers };
+  }
+  protected override copyLayer(surface: NativeTarget, slice: TextureSlice) {
+    copyWebglTextureSlice(this.native, surface, slice);
+  }
+  protected override readLayer(slice: TextureSlice, region: Rectangle2) {
+    return readWebglTextureSlice(this.native, slice, region);
+  }
   readonly xr: WebXRManager;
   protected override get presentation() {
     return this.xr;
@@ -549,7 +621,21 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
     height: number,
     buffer: PixelBuffer,
     activeCubeFaceIndex = 0,
+    mipLevel = 0,
   ) {
+    if (target.layers) {
+      const region = new Rectangle2(x, y, width, height);
+      const slice = this.layerAddress(
+        target,
+        activeCubeFaceIndex,
+        mipLevel,
+        region,
+      );
+      readColor(target, this.readLayer(slice, region), buffer);
+      return;
+    }
+    if (mipLevel !== 0)
+      throw new RangeError("Mip readback requires a layered target.");
     if (target instanceof WebGLCubeRenderTarget) {
       target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
       return;
