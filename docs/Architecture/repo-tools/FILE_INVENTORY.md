@@ -4054,7 +4054,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/shape-paint.spec.ts`                                     | (root)                 | tests      | test        |   193 |
 | `tests/browser/skinning.spec.ts`                                        | (root)                 | tests      | test        |   192 |
 | `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    75 |
-| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   936 |
+| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   964 |
 | `tests/browser/soft-body.spec.ts`                                       | (root)                 | tests      | test        |   110 |
 | `tests/browser/spatial-audio.spec.ts`                                   | (root)                 | tests      | test        |   105 |
 | `tests/browser/standard-material-maps.spec.ts`                          | (root)                 | tests      | test        |    79 |
@@ -4440,7 +4440,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2502 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2506 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |

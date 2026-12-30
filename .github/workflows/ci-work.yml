@@ -323,10 +323,14 @@ jobs:
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
     name: Runtime tests (${{ matrix.shard }}/2)
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
-    # Two simultaneous jobs on one host share CPU for software rendering.
+    # On the shared host, browser tests compete with other builds for CPU time.
     timeout-minutes: ${{ vars.CI_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 90 || 30 }}
     strategy:
       fail-fast: false
+      # Both jobs use SwiftShader. Concurrent shards reached the six-minute
+      # limit on a single scene in run 52757577094. Keep both shards and
+      # run one at a time on the shared machine. Hosted jobs have separate VMs.
+      max-parallel: ${{ vars.CI_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 1 || 2 }}
       matrix:
         shard: [1, 2]
     steps:

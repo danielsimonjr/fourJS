@@ -27922,7 +27922,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 936
+      "loc": 964
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -30624,7 +30624,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2502
+      "loc": 2506
     },
     {
       "file": "tools/render-guides.mjs",

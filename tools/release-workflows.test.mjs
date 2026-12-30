@@ -570,17 +570,17 @@ test("runtime, Pages and visual jobs use the configured runner only for trusted 
   }
 });
 
-test("only shared runners receive additional build and browser time", () => {
+test("limit simultaneous software rendering and adjust build time on shared runners", () => {
   const { build, deploy } = workflow("docs").jobs;
   const { runtime } = work.jobs;
   const browser = runtime.steps.find((step) => step.id === "browser");
-  for (const [label, head, runtimeMinutes, buildMinutes] of [
-    ["", "owner/fourJS", 30, 15],
-    ["evo-x2", "owner/fourJS", 90, 30],
-    ["evo-x2", "fork/fourJS", 30, 15],
-    ["evo-x2", null, 30, 15],
-    ["evo-x2", undefined, 90, 30],
-    ["", undefined, 30, 15],
+  for (const [label, head, runtimeMinutes, buildMinutes, parallel] of [
+    ["", "owner/fourJS", 30, 15, 2],
+    ["evo-x2", "owner/fourJS", 90, 30, 1],
+    ["evo-x2", "fork/fourJS", 30, 15, 2],
+    ["evo-x2", null, 30, 15, 2],
+    ["evo-x2", undefined, 90, 30, 1],
+    ["", undefined, 30, 15, 2],
   ]) {
     const context = {
       github: {
@@ -590,6 +590,10 @@ test("only shared runners receive additional build and browser time", () => {
       },
       vars: { CI_RUNNER: label },
     };
+    assert.equal(
+      evaluateExpression(runtime.strategy["max-parallel"], context),
+      parallel,
+    );
     assert.equal(
       evaluateExpression(runtime["timeout-minutes"], context),
       runtimeMinutes,
