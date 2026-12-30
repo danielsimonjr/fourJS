@@ -75,4 +75,8 @@ test("installs the editor shell, opens a project offline and still exports", asy
   const site = await download;
   expect(site.suggestedFilename()).toMatch(/\.zip$/);
   expect(await site.failure()).toBeNull();
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByLabel("Language", { exact: true }).selectOption("fr");
+  await button("Fichier").click();
+  await expect(command("Disponible hors connexion")).toBeDisabled();
 });
