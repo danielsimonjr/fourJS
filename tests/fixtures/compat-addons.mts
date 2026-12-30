@@ -213,3 +213,21 @@ export function configureShadows(
   lens.copy(copy).updateMatrices(spot);
   return { tile, camera, fov: lens.camera.fov, bounds: shadow.getFrustum() };
 }
+
+import {
+  Mesh,
+  PlaneGeometry,
+  ShadowMaterial,
+  type ShadowMaterialParameters,
+} from "three";
+import type { ShadowMaterial as WebGPUShadowMaterial } from "three/webgpu";
+
+export function createShadowReceiver(options: ShadowMaterialParameters) {
+  const material = new ShadowMaterial({ opacity: 0.35, ...options });
+  material.color.setHex(0x223344);
+  const copy: WebGPUShadowMaterial = material.clone();
+  const receiver = new Mesh(new PlaneGeometry(), copy);
+  receiver.receiveShadow = true;
+  material.dispose();
+  return receiver;
+}

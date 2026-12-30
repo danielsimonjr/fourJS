@@ -44,4 +44,37 @@ export function registerSurfaceTest(gpu: boolean) {
       ),
     );
   });
+
+  test("composites ShadowMaterial only where a receiving surface is occluded", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-surface-page.mjs",
+      "[data-compat-surface=ready]",
+    );
+    const frames = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatShadowPasses(gpu: boolean): Promise<number[][][]>;
+          }
+        ).compatShadowPasses(enabled),
+      gpu,
+    );
+    const [off, half, alpha, tint, dimmed, disabled, noCaster] = frames;
+    const background = [64, 128, 255, 255];
+    for (const frame of [off, disabled, noCaster])
+      expect(frame).toEqual([background, background]);
+    expect(half[1]).toEqual(background);
+    expect(half[0]).toEqual([32, 64, expect.any(Number), 255]);
+    expect([127, 128]).toContain(half[0][2]);
+    expect(alpha[1][3]).toBe(0);
+    expect([127, 128]).toContain(alpha[0][3]);
+    expect(tint).toEqual([[255, 0, 0, 255], background]);
+    expect(dimmed[1]).toEqual(background);
+    [112, 96, 191, 255].forEach((value, channel) =>
+      expect(Math.abs(dimmed[0][channel] - value)).toBeLessThanOrEqual(1),
+    );
+  });
 }

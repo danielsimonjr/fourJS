@@ -38,6 +38,7 @@ import {
 } from "./texture.js";
 import { checkRaster } from "./image-utils.js";
 import { Color, MeshBasicMaterial } from "./basic.js";
+import { ShadowMaterial } from "./shadow-material.js";
 import { PerspectiveCamera, OrthographicCamera } from "./cameras.js";
 import * as G from "./geometry.js";
 import {
@@ -466,6 +467,7 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
   return texture;
 }
 function textureSlots(type: unknown): readonly string[] {
+  if (type === "ShadowMaterial") return [];
   if (type === "MeshNormalMaterial")
     return ["normalMap", "bumpMap", "displacementMap"];
   if (type === "MeshDepthMaterial")
@@ -479,6 +481,7 @@ function materialFrom(
 ): Material {
   const type = id(d.type);
   const bare = type === "Material",
+    shadow = type === "ShadowMaterial",
     basic = type === "MeshBasicMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
     points = type === "PointsMaterial",
@@ -488,6 +491,7 @@ function materialFrom(
     physical = type === "MeshPhysicalMaterial";
   if (
     !bare &&
+    !shadow &&
     !basic &&
     !line &&
     !points &&
@@ -513,6 +517,11 @@ function materialFrom(
     d.inputNodes != null ||
     d.uniforms != null ||
     (bare && (d.map != null || d.color !== undefined || d.vertexColors)) ||
+    (shadow &&
+      (d.vertexColors ||
+        d.alphaTest ||
+        d.flatShading ||
+        (d.fog !== undefined && d.fog !== true))) ||
     d.stencilWrite ||
     (!sprite && !depth && d.alphaHash) ||
     ((normal || depth) && (d.vertexColors || d.color !== undefined)) ||
@@ -600,6 +609,7 @@ function materialFrom(
   if (d.userData !== undefined) options.userData = doc(d.userData);
   let material: Material;
   if (bare) material = new Material(options);
+  else if (shadow) material = new ShadowMaterial(options);
   else if (normal || depth) {
     const resolve = (key: string) =>
       d[key] == null ? undefined : byId(textures, d[key]);
@@ -1070,6 +1080,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               d.type === "InstancedMesh") &&
             (instanceSurface ||
               material.type === "Material" ||
+              material instanceof ShadowMaterial ||
               material instanceof MeshDepthMaterial ||
               material instanceof MeshNormalMaterial)
           ) {

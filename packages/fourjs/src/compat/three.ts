@@ -30,6 +30,7 @@ export {
   type ColorRepresentation,
   type MeshBasicMaterialParameters,
 } from "./basic.js";
+export * from "./shadow-material.js";
 export * from "./geometry.js";
 export * from "./curves.js";
 export * from "./shapes.js";

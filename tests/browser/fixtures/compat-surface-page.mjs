@@ -81,4 +81,78 @@ window.compatSurfacePasses = async (gpu) => {
   }
 };
 
+/** A hidden caster covers the left half of a transparent receiver. */
+window.compatShadowPasses = async (gpu) => {
+  const renderer = gpu ? new F.WebGPURenderer() : new F.WebGLRenderer();
+  const target = new F.RenderTarget(16, 16);
+  const camera = new F.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  camera.position.z = 2;
+  const scene = new F.Scene();
+  const receiver = new F.Mesh(
+    new F.PlaneGeometry(2, 2),
+    new F.ShadowMaterial({ opacity: 0.5 }),
+  );
+  receiver.receiveShadow = true;
+  const caster = new F.Mesh(
+    new F.PlaneGeometry(1, 2),
+    new F.MeshBasicMaterial({
+      shadowSide: F.DoubleSide,
+      colorWrite: false,
+      depthWrite: false,
+    }),
+  );
+  caster.position.set(-0.5, 0, 0.4);
+  caster.castShadow = true;
+  const sun = new F.DirectionalLight();
+  sun.position.set(0, 0, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(64, 64);
+  Object.assign(sun.shadow.camera, {
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    far: 10,
+  });
+  scene.add(receiver, caster, sun, sun.target);
+
+  const frames = [];
+  async function sample() {
+    renderer.render(scene, camera);
+    const row = await renderer.readRenderTargetPixelsAsync(target, 0, 8, 16, 1);
+    frames.push([3, 12].map((x) => Array.from(row.slice(4 * x, 4 * x + 4))));
+  }
+  try {
+    await renderer.init();
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(new F.Color(0.25, 0.5, 1), 1);
+    await sample();
+    renderer.shadowMap.enabled = true;
+    await sample();
+    renderer.setClearColor(new F.Color(0.25, 0.5, 1), 0);
+    await sample();
+    renderer.setClearColor(new F.Color(0.25, 0.5, 1), 1);
+    receiver.material.color.r = 1;
+    receiver.material.opacity = 1;
+    await sample();
+    sun.shadow.intensity = 0.25;
+    await sample();
+    receiver.receiveShadow = false;
+    await sample();
+    receiver.receiveShadow = true;
+    sun.castShadow = false;
+    await sample();
+    return frames;
+  } finally {
+    for (const mesh of [receiver, caster]) {
+      mesh.native.dispose();
+      mesh.material.dispose();
+      mesh.geometry.dispose();
+    }
+    sun.dispose();
+    target.dispose();
+    renderer.dispose();
+  }
+};
+
 document.body.dataset.compatSurface = "ready";
