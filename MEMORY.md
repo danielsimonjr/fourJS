@@ -7059,3 +7059,7 @@ The native CSS_COLOR_NAMES lookup is frozen. Color.NAMES reads that same object.
 ## 2026-12-30 — Editable geometry transforms
 
 Base transforms update the existing attributes and leave authored morph streams in their original coordinates. Recompute bounds after direct edits. Bounding spheres enclose each individual pose. Export a transformed primitive as buffered geometry to retain its edited vertices.
+
+## 2026-12-30 — Compatibility scene PMREM and capability add-ons
+
+`PMREMGenerator.fromScene` captures linear half-float cube faces synchronously through `CubeCamera` on `WebGLRenderer`, restores clear color/alpha/autoClear/shadow state, and prefilters on CPU with optional `sigma` blur and target reuse. `WebGPUPMREMGenerator.fromSceneAsync` awaits initialization and cube readback because WebGPU readback is asynchronous. `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` own their shared geometry and materials independently of caller-added children. `WebGL` and `WebGPU` capability helpers use DOM text nodes without `innerHTML`.

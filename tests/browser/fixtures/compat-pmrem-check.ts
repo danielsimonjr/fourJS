@@ -60,4 +60,24 @@ export function registerPmremProbe(gpu: boolean) {
     expect(frames.background).toEqual([0, 55, 0]);
     expect(frames.cleared).toEqual([0, 0, 0]);
   });
+  test("captures RoomEnvironment and ColorEnvironment through PMREMGenerator.fromScene", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-environment-page.ts",
+      "[data-compat-environment=ready]",
+    );
+    const frames = await page.evaluate(
+      (useGpu) => window.probeScenePMREM(useGpu),
+      gpu,
+    );
+    expect(
+      Math.max(...frames.studioLit),
+      JSON.stringify(frames),
+    ).toBeGreaterThan(25);
+    expect(frames.greenLit[1], JSON.stringify(frames)).toBeGreaterThan(180);
+    expect(frames.greenLit[0], JSON.stringify(frames)).toBeLessThan(15);
+    expect(frames.greenLit[2], JSON.stringify(frames)).toBeLessThan(15);
+  });
 }

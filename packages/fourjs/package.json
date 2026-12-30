@@ -529,6 +529,26 @@
     "./compat/addons/exporters/STLExporter.js": {
       "types": "./dist/compat/addons/exporters/STLExporter.d.ts",
       "import": "./dist/compat/addons/exporters/STLExporter.js"
+    },
+    "./compat/addons/capabilities/WebGL.js": {
+      "types": "./dist/compat/addons/capabilities/WebGL.d.ts",
+      "import": "./dist/compat/addons/capabilities/WebGL.js"
+    },
+    "./compat/addons/capabilities/WebGPU.js": {
+      "types": "./dist/compat/addons/capabilities/WebGPU.d.ts",
+      "import": "./dist/compat/addons/capabilities/WebGPU.js"
+    },
+    "./compat/addons/environments/RoomEnvironment.js": {
+      "types": "./dist/compat/addons/environments/RoomEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/RoomEnvironment.js"
+    },
+    "./compat/addons/environments/DebugEnvironment.js": {
+      "types": "./dist/compat/addons/environments/DebugEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/DebugEnvironment.js"
+    },
+    "./compat/addons/environments/ColorEnvironment.js": {
+      "types": "./dist/compat/addons/environments/ColorEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/ColorEnvironment.js"
     }
   },
   "files": [

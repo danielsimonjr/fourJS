@@ -31,6 +31,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/tsl`                                      | `./compat/tsl`                                      |
 | `three/addons/animation/AnimationClipCreator.js` | `./compat/addons/animation/AnimationClipCreator.js` |
 | `three/addons/animation/CCDIKSolver.js`          | `./compat/addons/animation/CCDIKSolver.js`          |
+| `three/addons/capabilities/WebGL.js`             | `./compat/addons/capabilities/WebGL.js`             |
+| `three/addons/capabilities/WebGPU.js`            | `./compat/addons/capabilities/WebGPU.js`            |
 | `three/addons/controls/ArcballControls.js`       | `./compat/addons/controls/ArcballControls.js`       |
 | `three/addons/controls/DragControls.js`          | `./compat/addons/controls/DragControls.js`          |
 | `three/addons/controls/FirstPersonControls.js`   | `./compat/addons/controls/FirstPersonControls.js`   |
@@ -44,6 +46,9 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/curves/NURBSSurface.js`            | `./compat/addons/curves/NURBSSurface.js`            |
 | `three/addons/curves/NURBSUtils.js`              | `./compat/addons/curves/NURBSUtils.js`              |
 | `three/addons/curves/NURBSVolume.js`             | `./compat/addons/curves/NURBSVolume.js`             |
+| `three/addons/environments/ColorEnvironment.js`  | `./compat/addons/environments/ColorEnvironment.js`  |
+| `three/addons/environments/DebugEnvironment.js`  | `./compat/addons/environments/DebugEnvironment.js`  |
+| `three/addons/environments/RoomEnvironment.js`   | `./compat/addons/environments/RoomEnvironment.js`   |
 | `three/addons/exporters/EXRExporter.js`          | `./compat/addons/exporters/EXRExporter.js`          |
 | `three/addons/exporters/GLTFExporter.js`         | `./compat/addons/exporters/GLTFExporter.js`         |
 | `three/addons/exporters/KTX2Exporter.js`         | `./compat/addons/exporters/KTX2Exporter.js`         |
@@ -622,9 +627,11 @@ Use `MeshDepthMaterial` for depth packing into one to four channels or `MeshNorm
 
 ### Filter a scene environment
 
-Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`. Assign the returned target’s texture to `scene.environment`. The WebGPU and TSL entry points also expose asynchronous generation methods. Generation filters local pixels on the CPU and builds linear half-float cube mip levels. Reuse a target of the same size to replace the image. The generator limits decoded input to 64 MiB and produces faces of 256 to 512 pixels.
+Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`, or capture a scene directly with `PMREMGenerator.fromScene(scene, sigma, near, far, options)` on `WebGLRenderer` (for example with `RoomEnvironment`, `DebugEnvironment` or `ColorEnvironment`). Assign the returned target’s texture to `scene.environment`. The WebGPU and TSL entry points expose `fromEquirectangularAsync`, `fromCubemapAsync` and `fromSceneAsync` because WebGPU cube readback is asynchronous. Generation filters pixels on the CPU and builds linear half-float cube mip levels. Reuse a target of the same size to replace the image. The generator limits decoded input to 64 MiB and produces power-of-two faces up to 512 pixels (256 by default for scene capture).
 
-The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. Scene capture, shader precompilation and serialization of generated mip levels are unsupported.
+The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. `compileCubemapShader` and `compileEquirectangularShader` verify generator liveness (CPU prefiltering compiles no shader program). Serialization of generated mip levels remains unsupported.
+
+Use `three/addons/capabilities/WebGL.js` and `three/addons/capabilities/WebGPU.js` for browser feature checks (`isWebGL2Available`, `isColorSpaceAvailable`, `isAvailable`) and fallback notice elements.
 
 ### Light individual surfaces
 

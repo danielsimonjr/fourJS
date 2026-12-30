@@ -1306,6 +1306,22 @@
         "packages/render/src/afterimage.ts"
       ],
       "reason": "The AfterimagePass add-on adapts the composer buffers, reset and damp uniform to the native AfterimagePass. The native class owns the history surfaces and render kernel."
+    },
+    {
+      "names": ["RoomEnvironment"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+        "packages/fourjs/src/room-environment.ts"
+      ],
+      "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+    },
+    {
+      "names": ["DebugEnvironment"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+        "packages/fourjs/src/debug-environment.ts"
+      ],
+      "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
     }
   ]
 }

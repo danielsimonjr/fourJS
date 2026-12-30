@@ -1069,3 +1069,42 @@ export async function lightTables(text: string, url: string) {
   const ies = new IESLoader().setDataType(UnsignedByteType).parse(text);
   return [cube.domainMax.x, dl.texture3D.depth, image.size, ies.image?.width];
 }
+
+import { PMREMGenerator as WebGLPMREM } from "three";
+import { PMREMGenerator as WebGPUPMREM } from "three/webgpu";
+import WebGL from "three/addons/capabilities/WebGL.js";
+import WebGPU from "three/addons/capabilities/WebGPU.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { DebugEnvironment } from "three/addons/environments/DebugEnvironment.js";
+import { ColorEnvironment } from "three/addons/environments/ColorEnvironment.js";
+
+export async function studioEnvironment(
+  renderer: WebGLRenderer,
+  gpu: WebGPURenderer,
+) {
+  const glOk: boolean =
+    WebGL.isWebGL2Available() && WebGL.isColorSpaceAvailable("display-p3");
+  const gpuOk: boolean = WebGPU.isAvailable();
+  const room = new RoomEnvironment();
+  const debug = new DebugEnvironment();
+  const tinted = new ColorEnvironment(0x88aaff);
+  const glPmrem = new WebGLPMREM(renderer);
+  glPmrem.compileCubemapShader();
+  glPmrem.compileEquirectangularShader();
+  const glTarget = glPmrem.fromScene(room, 0.04, 0.1, 100, { size: 64 });
+  const gpuPmrem = new WebGPUPMREM(gpu);
+  const gpuTarget = await gpuPmrem.fromSceneAsync(debug, 0.04, 0.1, 100, {
+    size: 64,
+  });
+  return {
+    glOk,
+    gpuOk,
+    glError: WebGL.getWebGL2ErrorMessage(),
+    gpuError: WebGPU.getErrorMessage(),
+    room,
+    debug,
+    tinted,
+    glTarget,
+    gpuTarget,
+  };
+}

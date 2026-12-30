@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility environment scenes, scene PMREM capture and capability checks
+
+- Add `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` compatibility scenes plus `PMREMGenerator.fromScene` (WebGL) and `fromSceneAsync` (WebGPU) HDR scene capture.
+- Add `three/addons/capabilities/WebGL.js` and `three/addons/capabilities/WebGPU.js` feature detection and fallback DOM error helpers.
+
 ### 2026-12-30 — Editable geometry transforms
 
 - Transform and center geometry, measure morph bounds and generate grouped tangent frames. Copy decal vertices without sharing the original vectors.

@@ -10,6 +10,16 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/animation/AnimationClipCreator.js",
     "three/addons/animation/CCDIKSolver.js":
       prefix + "addons/animation/CCDIKSolver.js",
+    "three/addons/capabilities/WebGL.js":
+      prefix + "addons/capabilities/WebGL.js",
+    "three/addons/capabilities/WebGPU.js":
+      prefix + "addons/capabilities/WebGPU.js",
+    "three/addons/environments/RoomEnvironment.js":
+      prefix + "addons/environments/RoomEnvironment.js",
+    "three/addons/environments/DebugEnvironment.js":
+      prefix + "addons/environments/DebugEnvironment.js",
+    "three/addons/environments/ColorEnvironment.js":
+      prefix + "addons/environments/ColorEnvironment.js",
     "three/addons/controls/OrbitControls.js":
       prefix + "addons/controls/OrbitControls.js",
     "three/addons/controls/MapControls.js":
