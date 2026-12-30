@@ -335,6 +335,12 @@ export class DataTextureLoader extends Loader<DataTexture> {
   parse(_data: ArrayBuffer): DecodedTexture | Promise<DecodedTexture> {
     throw new TypeError("A data texture loader must implement parse.");
   }
+  /** Capture format-specific settings before starting asynchronous transport. */
+  protected parserForRequest(): (
+    data: ArrayBuffer,
+  ) => DecodedTexture | Promise<DecodedTexture> {
+    return (data) => this.parse(data);
+  }
   override load(
     url: string,
     onLoad?: (texture: DataTexture, info: DecodedTexture) => void,
@@ -342,10 +348,13 @@ export class DataTextureLoader extends Loader<DataTexture> {
     onError?: Errors,
   ): DataTexture {
     const texture = this.createDataTexture();
+    const parse = this.parserForRequest();
     let info: DecodedTexture;
     void this.request(
       url,
       (result) => {
+        if (texture.disposed)
+          throw new Error("Cannot populate a disposed data texture.");
         const { image, width, height, data } = info;
         const source =
           image ??
@@ -389,7 +398,7 @@ export class DataTextureLoader extends Loader<DataTexture> {
       onProgress,
       onError ?? reportLoadFailure,
       async (url, assets, options) => {
-        info = await this.parse(await assets.load(url, binaryLoader, options));
+        info = await parse(await assets.load(url, binaryLoader, options));
         return texture;
       },
     );

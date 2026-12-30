@@ -12,6 +12,7 @@ import {
   setSceneBackgroundDefaults,
   setSceneTextureBackground,
   setEnvironmentLight,
+  textureTexelBytes,
 } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
 import type { ThreeTextureResources } from "./three-texture.js";
@@ -23,25 +24,49 @@ function coefficient(value: unknown, fallback: number) {
     throw new RangeError("Invalid Three scene environment intensity or blur.");
   return value;
 }
+function linearPanorama(source: Texture): Float32Array {
+  const pixels = source.data;
+  if (
+    !pixels ||
+    source.dimension !== "2d" ||
+    pixels.byteLength > DEFAULT_MAXIMUM_BYTES ||
+    pixels.byteLength !==
+      source.width * source.height * textureTexelBytes(source.format)
+  )
+    throw new RangeError(
+      "Three panorama requires readable 2D pixels within the 64 MiB image budget.",
+    );
+  if (source.format === "rgba8unorm")
+    return Float32Array.from(pixels, (n, i) =>
+      source.colorSpace === "srgb" && i % 4 !== 3
+        ? srgbToLinear(n / 255)
+        : n / 255,
+    );
+  if (source.format === "rgba16float")
+    return Float32Array.from(float16Words(pixels), decodeFloat16);
+  if (source.format !== "rgba32float")
+    throw new RangeError("Three panorama requires RGBA color data.");
+  // Keep highlights in binary32 through interpolation. Native textures may
+  // refer to unaligned slices of a larger encoded buffer.
+  const bytes = pixels.byteOffset % 4 === 0 ? pixels : Uint8Array.from(pixels);
+  const samples = new Float32Array(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength / 4,
+  );
+  for (let i = 0; i < samples.length; i++)
+    if (!Number.isFinite(samples[i]))
+      throw new RangeError("Panorama samples must be finite.");
+  return samples;
+}
+
 /** Project readable scene pixels onto six linear faces, within the native image budget. */
 export function panoramaFaces(
   source: Texture,
   maxSize = source.height,
   exact = false,
 ) {
-  const pixels = source.data;
-  if (!pixels || !["rgba8unorm", "rgba16float"].includes(source.format))
-    throw new RangeError(
-      "Three panorama requires CPU-readable RGBA color data.",
-    );
-  const data =
-    source.format === "rgba16float"
-      ? Float32Array.from(float16Words(pixels), decodeFloat16)
-      : Float32Array.from(pixels, (n, i) =>
-          source.colorSpace === "srgb" && i % 4 !== 3
-            ? srgbToLinear(n / 255)
-            : n / 255,
-        );
+  const data = linearPanorama(source);
   return equirectangularToCube(
     { width: source.width, height: source.height, data },
     {
