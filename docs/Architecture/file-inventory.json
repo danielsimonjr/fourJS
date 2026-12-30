@@ -1,25 +1,25 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3455,
+  "totalFiles": 3529,
   "byDisposition": {
     "reachable": 1408,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1855,
+    "test": 1868,
     "tool": 6,
     "config": 19,
-    "example": 79
+    "example": 140
   },
   "byArea": {
     "tools": 6,
-    "examples": 79,
+    "examples": 140,
     "config": 19,
     "src": 1496,
-    "tests": 1855
+    "tests": 1868
   },
   "byPackage": {
-    "(root)": 790,
+    "(root)": 864,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -140,60 +140,487 @@
       "loc": 73
     },
     {
+      "file": "examples/editor/assemblies.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 405
+    },
+    {
       "file": "examples/editor/controls.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 226
+      "loc": 243
+    },
+    {
+      "file": "examples/editor/draco-codec.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 111
+    },
+    {
+      "file": "examples/editor/formats.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 140
+    },
+    {
+      "file": "examples/editor/geometry-modifiers.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 129
+    },
+    {
+      "file": "examples/editor/geometry-tools.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 128
+    },
+    {
+      "file": "examples/editor/gltf-extension.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 39
+    },
+    {
+      "file": "examples/editor/graph-editor.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 114
+    },
+    {
+      "file": "examples/editor/hierarchy.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 485
+    },
+    {
+      "file": "examples/editor/imported-mesh.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 90
     },
     {
       "file": "examples/editor/inspector.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 251
+      "loc": 232
+    },
+    {
+      "file": "examples/editor/languages.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 153
+    },
+    {
+      "file": "examples/editor/lights-controls.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 90
+    },
+    {
+      "file": "examples/editor/line-display.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 108
     },
     {
       "file": "examples/editor/main.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 531
+      "loc": 886
+    },
+    {
+      "file": "examples/editor/material-options.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 248
+    },
+    {
+      "file": "examples/editor/materials.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 340
+    },
+    {
+      "file": "examples/editor/meshopt-attributes.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 160
+    },
+    {
+      "file": "examples/editor/meshopt-decoder.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 41
+    },
+    {
+      "file": "examples/editor/meshopt-filters.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 138
+    },
+    {
+      "file": "examples/editor/meshopt-indices.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 171
+    },
+    {
+      "file": "examples/editor/messages.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 370
+    },
+    {
+      "file": "examples/editor/model-animation.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 218
+    },
+    {
+      "file": "examples/editor/model-basis.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 100
+    },
+    {
+      "file": "examples/editor/model-files.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 137
+    },
+    {
+      "file": "examples/editor/model-images.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 75
+    },
+    {
+      "file": "examples/editor/model-json.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 201
+    },
+    {
+      "file": "examples/editor/model-readers.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 495
+    },
+    {
+      "file": "examples/editor/model-snapshot.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 395
+    },
+    {
+      "file": "examples/editor/morph-controls.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 92
+    },
+    {
+      "file": "examples/editor/morph-targets.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 118
+    },
+    {
+      "file": "examples/editor/motion.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 48
+    },
+    {
+      "file": "examples/editor/node-graphs.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 263
     },
     {
       "file": "examples/editor/objects.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 441
+      "loc": 418
+    },
+    {
+      "file": "examples/editor/outliner.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 187
+    },
+    {
+      "file": "examples/editor/panels.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 348
+    },
+    {
+      "file": "examples/editor/panorama.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 115
+    },
+    {
+      "file": "examples/editor/path-tracer.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 299
+    },
+    {
+      "file": "examples/editor/player.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 92
+    },
+    {
+      "file": "examples/editor/point-display.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 68
+    },
+    {
+      "file": "examples/editor/preferences.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 219
+    },
+    {
+      "file": "examples/editor/primitives.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 410
     },
     {
       "file": "examples/editor/project.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 149
+      "loc": 527
+    },
+    {
+      "file": "examples/editor/properties.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 362
+    },
+    {
+      "file": "examples/editor/publish.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 88
+    },
+    {
+      "file": "examples/editor/ray-index.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 174
+    },
+    {
+      "file": "examples/editor/render-dialog.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 334
+    },
+    {
+      "file": "examples/editor/resize.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 64
+    },
+    {
+      "file": "examples/editor/resources.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 86
+    },
+    {
+      "file": "examples/editor/scene-nodes.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 287
+    },
+    {
+      "file": "examples/editor/script-runtime.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 343
+    },
+    {
+      "file": "examples/editor/scripts.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 133
     },
     {
       "file": "examples/editor/studio.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 122
+      "loc": 436
+    },
+    {
+      "file": "examples/editor/surface-state.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 114
+    },
+    {
+      "file": "examples/editor/templates.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 456
+    },
+    {
+      "file": "examples/editor/text-mesh.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 78
+    },
+    {
+      "file": "examples/editor/texture-cache.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 78
+    },
+    {
+      "file": "examples/editor/texture-library.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 102
+    },
+    {
+      "file": "examples/editor/timeline.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 230
+    },
+    {
+      "file": "examples/editor/trace-scene.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 242
+    },
+    {
+      "file": "examples/editor/trace-types.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 51
+    },
+    {
+      "file": "examples/editor/trace-worker.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 10
+    },
+    {
+      "file": "examples/editor/traced-image.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 73
     },
     {
       "file": "examples/editor/types.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 42
+      "loc": 224
     },
     {
       "file": "examples/editor/viewport.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 422
+      "loc": 826
+    },
+    {
+      "file": "examples/editor/webm.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 207
+    },
+    {
+      "file": "examples/editor/widgets.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 154
+    },
+    {
+      "file": "examples/editor/world-controls.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 304
+    },
+    {
+      "file": "examples/editor/xr-preview.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 84
     },
     {
       "file": "examples/elastic-tower/main.ts",
@@ -19663,6 +20090,20 @@
       "loc": 99
     },
     {
+      "file": "tests/browser/editor-playback.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 206
+    },
+    {
+      "file": "tests/browser/editor-workspace.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 237
+    },
+    {
       "file": "tests/browser/example.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -22099,6 +22540,27 @@
       "loc": 23
     },
     {
+      "file": "tests/browser/scene-editor-codecs.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 112
+    },
+    {
+      "file": "tests/browser/scene-editor-languages.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 73
+    },
+    {
+      "file": "tests/browser/scene-editor-materials.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 202
+    },
+    {
       "file": "tests/browser/scene-editor.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -23555,6 +24017,55 @@
       "loc": 425
     },
     {
+      "file": "tests/integration/editor-lines.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 201
+    },
+    {
+      "file": "tests/integration/editor-meshopt.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 60
+    },
+    {
+      "file": "tests/integration/editor-model-formats.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 463
+    },
+    {
+      "file": "tests/integration/editor-morphs.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 153
+    },
+    {
+      "file": "tests/integration/editor-primitives.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 188
+    },
+    {
+      "file": "tests/integration/editor-project.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 266
+    },
+    {
+      "file": "tests/integration/editor-tracing.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 207
+    },
+    {
       "file": "tests/integration/examples-build-coverage.test.ts",
       "package": "(root)",
       "area": "tests",
@@ -23917,6 +24428,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 12
+    },
+    {
+      "file": "tests/integration/scene-editor-renderer.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 291
     },
     {
       "file": "tests/integration/scene-layers.test.ts",

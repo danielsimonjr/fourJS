@@ -412,7 +412,7 @@ where practical, maintainer approval).
 
 ## 7. Package map (`packages/`)
 
-The §98 workspace contains 25 package directories. The umbrella in `packages/fourjs`
+The §98 workspace contains 26 package directories. The umbrella in `packages/fourjs`
 has the workspace name `fourJS`. The other packages use the `@fourjs/` workspace scope.
 The published umbrella is `@danielsimonjr/fourjs`.
 

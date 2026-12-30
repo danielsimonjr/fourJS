@@ -467,7 +467,7 @@ See [geometry parity tests](../../packages/geometry/tests/wasm-kernels-parity.te
 
 ## Editor revisions
 
-The [browser editor](../../examples/editor/main.ts) creates a [SceneEditorSession](../../packages/ui/src/editor/scene-editor.ts) from the initial project.
+The [browser editor](../../examples/editor/main.ts) calls [openSession](../../examples/editor/preferences.ts) to create a [SceneEditorSession](../../packages/ui/src/editor/scene-editor.ts) from the initial project. The hosted editor can restore a local project and an optional history. The editor in an exported website loads its bundled scene and uses explicit file saves.
 A project replacement validates IDs and resolves the selection before the session commits a snapshot.
 A new edit discards the redo branch. At the history limit, the session drops the oldest snapshot.
 Undo and redo move the cursor and notify subscribers.

@@ -1,19 +1,19 @@
 {
   "metadata": {
     "totalSourceFiles": 1504,
-    "totalTestFiles": 1969,
-    "testedCount": 1291,
-    "untestedCount": 213,
-    "coveragePercent": "85.8",
+    "totalTestFiles": 1982,
+    "testedCount": 1297,
+    "untestedCount": 207,
+    "coveragePercent": "86.2",
     "effectiveCoverage": {
       "policyLoaded": false,
       "activeFiles": 1504,
-      "testedActive": 1291,
-      "activeUntested": 213,
+      "testedActive": 1297,
+      "activeUntested": 207,
       "excludedTotal": 0,
-      "percent": "85.8",
+      "percent": "86.2",
       "breakdown": {
-        "active_untested": 213
+        "active_untested": 207
       }
     }
   },
@@ -48,7 +48,6 @@
     "packages/assets/src/vrml-fields.ts",
     "packages/assets/src/vrml-grid.ts",
     "packages/assets/src/vtk-grid.ts",
-    "packages/fourjs/src/assets.ts",
     "packages/fourjs/src/city-part.ts",
     "packages/fourjs/src/city-paving.ts",
     "packages/fourjs/src/city-person-surface.ts",
@@ -59,10 +58,8 @@
     "packages/fourjs/src/compat/json-resources.ts",
     "packages/fourjs/src/compat/material-id.ts",
     "packages/fourjs/src/compat/shadows.ts",
-    "packages/fourjs/src/core.ts",
     "packages/fourjs/src/export-draw-groups.ts",
     "packages/fourjs/src/export-morph-clips.ts",
-    "packages/fourjs/src/geometry.ts",
     "packages/fourjs/src/input.ts",
     "packages/fourjs/src/inspector-grade-export.ts",
     "packages/fourjs/src/inspector-grade-graph.ts",
@@ -82,8 +79,6 @@
     "packages/fourjs/src/posed-positions.ts",
     "packages/fourjs/src/render-canvas.ts",
     "packages/fourjs/src/render-svg.ts",
-    "packages/fourjs/src/render-webgl.ts",
-    "packages/fourjs/src/render-webgpu.ts",
     "packages/fourjs/src/resize-rgba8.ts",
     "packages/fourjs/src/rhino-light.ts",
     "packages/fourjs/src/rhino-text-dot.ts",
@@ -113,7 +108,6 @@
     "packages/fourjs/src/three-sprite-material.ts",
     "packages/fourjs/src/three-texture-sampling.ts",
     "packages/fourjs/src/three-toon-node-material.ts",
-    "packages/fourjs/src/ui/editor.ts",
     "packages/fourjs/src/usd-blend-shapes.ts",
     "packages/fourjs/src/usd-geometry.ts",
     "packages/fourjs/src/usd-linear-geometry.ts",
@@ -474,6 +468,7 @@
     "packages/fourjs/src/arcball-gizmo.ts",
     "packages/fourjs/src/arrow-guide.ts",
     "packages/fourjs/src/ascii-effect.ts",
+    "packages/fourjs/src/assets.ts",
     "packages/fourjs/src/audio-bus.ts",
     "packages/fourjs/src/audio-cone-guide.ts",
     "packages/fourjs/src/audio-loader.ts",
@@ -527,6 +522,7 @@
     "packages/fourjs/src/compat/webgpu-lights.ts",
     "packages/fourjs/src/compat/webgpu.ts",
     "packages/fourjs/src/compute-pass.ts",
+    "packages/fourjs/src/core.ts",
     "packages/fourjs/src/css-renderer.ts",
     "packages/fourjs/src/cube-texture-loader.ts",
     "packages/fourjs/src/curve-flow.ts",
@@ -554,6 +550,7 @@
     "packages/fourjs/src/fbx-cpu-morph.ts",
     "packages/fourjs/src/fbx.ts",
     "packages/fourjs/src/frame-timer.ts",
+    "packages/fourjs/src/geometry.ts",
     "packages/fourjs/src/glb-material-textures.ts",
     "packages/fourjs/src/gltf.ts",
     "packages/fourjs/src/graphics-availability-message.ts",
@@ -618,6 +615,8 @@
     "packages/fourjs/src/pointer-lock-controls.ts",
     "packages/fourjs/src/reduce-scene-vertices.ts",
     "packages/fourjs/src/render-target-export.ts",
+    "packages/fourjs/src/render-webgl.ts",
+    "packages/fourjs/src/render-webgpu.ts",
     "packages/fourjs/src/render.ts",
     "packages/fourjs/src/resource-uri.ts",
     "packages/fourjs/src/retarget-clip.ts",
@@ -671,6 +670,7 @@
     "packages/fourjs/src/tree-bark.ts",
     "packages/fourjs/src/tree.ts",
     "packages/fourjs/src/ui.ts",
+    "packages/fourjs/src/ui/editor.ts",
     "packages/fourjs/src/unwrap-mesh-uvs.ts",
     "packages/fourjs/src/usd-loader.ts",
     "packages/fourjs/src/usd-textures.ts",
@@ -30677,7 +30677,11 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/assets.ts": [],
+    "packages/fourjs/src/assets.ts": [
+      "tests/browser/editor-workspace.spec.ts",
+      "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/scene-editor-renderer.test.ts"
+    ],
     "packages/fourjs/src/audio-bus.ts": [
       "packages/fourjs/tests/audio-bus.test.ts",
       "packages/fourjs/tests/audio-loader.test.ts",
@@ -31746,6 +31750,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -31852,6 +31857,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -31960,6 +31966,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32175,6 +32182,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32281,6 +32289,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -33217,7 +33226,9 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/core.ts": [],
+    "packages/fourjs/src/core.ts": [
+      "tests/integration/scene-editor-renderer.test.ts"
+    ],
     "packages/fourjs/src/css-renderer.ts": [
       "packages/fourjs/tests/amf.test.ts",
       "packages/fourjs/tests/bake-retarget.test.ts",
@@ -34477,6 +34488,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -35874,7 +35886,9 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/geometry.ts": [],
+    "packages/fourjs/src/geometry.ts": [
+      "tests/integration/editor-model-formats.test.ts"
+    ],
     "packages/fourjs/src/glb-material-textures.ts": [
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/independent-factor-maps.test.mjs"
@@ -38026,6 +38040,9 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/materials.ts": [
+      "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-morphs.test.ts",
+      "tests/integration/scene-editor-renderer.test.ts",
       "tests/integration/starfall-pier.test.ts"
     ],
     "packages/fourjs/src/materialx-gradient.ts": [],
@@ -40388,10 +40405,17 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/render-webgl.ts": [],
-    "packages/fourjs/src/render-webgpu.ts": [],
+    "packages/fourjs/src/render-webgl.ts": [
+      "tests/integration/scene-editor-renderer.test.ts"
+    ],
+    "packages/fourjs/src/render-webgpu.ts": [
+      "tests/integration/scene-editor-renderer.test.ts"
+    ],
     "packages/fourjs/src/render.ts": [
       "packages/fourjs/tests/shape-serializers.test.ts",
+      "tests/integration/editor-lines.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-morphs.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts"
@@ -41279,8 +41303,11 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/scene.ts": [
+      "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-tracing.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/rockefeller.test.ts",
+      "tests/integration/scene-editor-renderer.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts"
     ],
@@ -44652,7 +44679,10 @@
       "tools/reference/babylon/native.test.mjs",
       "tools/reference/babylon/physics.test.mjs"
     ],
-    "packages/fourjs/src/ui/editor.ts": [],
+    "packages/fourjs/src/ui/editor.ts": [
+      "tests/integration/editor-lines.test.ts",
+      "tests/integration/editor-project.test.ts"
+    ],
     "packages/fourjs/src/ui.ts": [
       "packages/fourjs/tests/ui-composition.test.ts"
     ],
@@ -459050,6 +459080,8 @@
     "tests/browser/cube-background.spec.ts": [],
     "tests/browser/culling.spec.ts": [],
     "tests/browser/dom-overlay.spec.ts": [],
+    "tests/browser/editor-playback.spec.ts": [],
+    "tests/browser/editor-workspace.spec.ts": ["packages/fourjs/src/assets.ts"],
     "tests/browser/example.spec.ts": [],
     "tests/browser/first-3d-scene.spec.ts": [],
     "tests/browser/first-person-controls.spec.ts": [],
@@ -459110,6 +459142,9 @@
     "tests/browser/rig-shadow.spec.ts": [],
     "tests/browser/rockefeller.spec.ts": [],
     "tests/browser/scene-depth.spec.ts": [],
+    "tests/browser/scene-editor-codecs.spec.ts": [],
+    "tests/browser/scene-editor-languages.spec.ts": [],
+    "tests/browser/scene-editor-materials.spec.ts": [],
     "tests/browser/scene-editor.spec.ts": [],
     "tests/browser/screen-camera.spec.ts": [],
     "tests/browser/sdf-text.spec.ts": [],
@@ -467431,6 +467466,35 @@
       "packages/render/src/depth-composite.ts"
     ],
     "tests/integration/dev-build-mode.test.ts": [],
+    "tests/integration/editor-lines.test.ts": [
+      "packages/fourjs/src/ui/editor.ts",
+      "packages/fourjs/src/render.ts"
+    ],
+    "tests/integration/editor-meshopt.test.ts": [],
+    "tests/integration/editor-model-formats.test.ts": [
+      "packages/fourjs/src/assets.ts",
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts"
+    ],
+    "tests/integration/editor-morphs.test.ts": [
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts"
+    ],
+    "tests/integration/editor-primitives.test.ts": [],
+    "tests/integration/editor-project.test.ts": [
+      "packages/fourjs/src/ui/editor.ts"
+    ],
+    "tests/integration/editor-tracing.test.ts": [
+      "packages/fourjs/src/scene.ts"
+    ],
     "tests/integration/examples-build-coverage.test.ts": [],
     "tests/integration/first-person-camera.test.ts": [
       "packages/math/src/index.ts",
@@ -477166,6 +477230,14 @@
       "packages/fourjs/src/render.ts"
     ],
     "tests/integration/scene-depth.test.ts": [],
+    "tests/integration/scene-editor-renderer.test.ts": [
+      "packages/fourjs/src/assets.ts",
+      "packages/fourjs/src/core.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/scene.ts",
+      "packages/fourjs/src/render-webgl.ts",
+      "packages/fourjs/src/render-webgpu.ts"
+    ],
     "tests/integration/scene-layers.test.ts": [
       "packages/geometry/src/index.ts",
       "packages/geometry/src/draw-streams.ts",
@@ -492403,10 +492475,6 @@
       "category": null
     },
     {
-      "file": "packages/fourjs/src/assets.ts",
-      "category": null
-    },
-    {
       "file": "packages/fourjs/src/city-part.ts",
       "category": null
     },
@@ -492447,19 +492515,11 @@
       "category": null
     },
     {
-      "file": "packages/fourjs/src/core.ts",
-      "category": null
-    },
-    {
       "file": "packages/fourjs/src/export-draw-groups.ts",
       "category": null
     },
     {
       "file": "packages/fourjs/src/export-morph-clips.ts",
-      "category": null
-    },
-    {
-      "file": "packages/fourjs/src/geometry.ts",
       "category": null
     },
     {
@@ -492536,14 +492596,6 @@
     },
     {
       "file": "packages/fourjs/src/render-svg.ts",
-      "category": null
-    },
-    {
-      "file": "packages/fourjs/src/render-webgl.ts",
-      "category": null
-    },
-    {
-      "file": "packages/fourjs/src/render-webgpu.ts",
       "category": null
     },
     {
@@ -492660,10 +492712,6 @@
     },
     {
       "file": "packages/fourjs/src/three-toon-node-material.ts",
-      "category": null
-    },
-    {
-      "file": "packages/fourjs/src/ui/editor.ts",
       "category": null
     },
     {

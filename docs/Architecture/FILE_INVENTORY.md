@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3455
+**Total files**: 3529
 
 ## Disposition counts
 
@@ -20,27 +20,27 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1855 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1868 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |       79 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3455** |                                                                                                              |
+| `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3529** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    19 |
-| `examples` |    79 |
+| `examples` |   140 |
 | `src`      |  1496 |
-| `tests`    |  1855 |
+| `tests`    |  1868 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   790 |
+| `(root)`                 |   864 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   360 |
 | `@fourjs/core`           |    43 |
@@ -85,14 +85,75 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/color-loom/main.ts`                                          | (root)                 | examples | example     |
 | `examples/convex-lantern/main.ts`                                      | (root)                 | examples | example     |
 | `examples/crystal-shell/main.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/assemblies.ts`                                        | (root)                 | examples | example     |
 | `examples/editor/controls.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/draco-codec.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/formats.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/geometry-modifiers.ts`                                | (root)                 | examples | example     |
+| `examples/editor/geometry-tools.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/gltf-extension.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/graph-editor.ts`                                      | (root)                 | examples | example     |
+| `examples/editor/hierarchy.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/imported-mesh.ts`                                     | (root)                 | examples | example     |
 | `examples/editor/inspector.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/languages.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/lights-controls.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/line-display.ts`                                      | (root)                 | examples | example     |
 | `examples/editor/main.ts`                                              | (root)                 | examples | example     |
+| `examples/editor/material-options.ts`                                  | (root)                 | examples | example     |
+| `examples/editor/materials.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/meshopt-attributes.ts`                                | (root)                 | examples | example     |
+| `examples/editor/meshopt-decoder.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/meshopt-filters.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/meshopt-indices.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/messages.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/model-animation.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/model-basis.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/model-files.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/model-images.ts`                                      | (root)                 | examples | example     |
+| `examples/editor/model-json.ts`                                        | (root)                 | examples | example     |
+| `examples/editor/model-readers.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/model-snapshot.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/morph-controls.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/morph-targets.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/motion.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/node-graphs.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/objects.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/outliner.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/panels.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/panorama.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/path-tracer.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/player.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/point-display.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/preferences.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/primitives.ts`                                        | (root)                 | examples | example     |
 | `examples/editor/project.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/properties.ts`                                        | (root)                 | examples | example     |
+| `examples/editor/publish.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/ray-index.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/render-dialog.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/resize.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/resources.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/scene-nodes.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/script-runtime.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/scripts.ts`                                           | (root)                 | examples | example     |
 | `examples/editor/studio.ts`                                            | (root)                 | examples | example     |
+| `examples/editor/surface-state.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/templates.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/text-mesh.ts`                                         | (root)                 | examples | example     |
+| `examples/editor/texture-cache.ts`                                     | (root)                 | examples | example     |
+| `examples/editor/texture-library.ts`                                   | (root)                 | examples | example     |
+| `examples/editor/timeline.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/trace-scene.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/trace-types.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/trace-worker.ts`                                      | (root)                 | examples | example     |
+| `examples/editor/traced-image.ts`                                      | (root)                 | examples | example     |
 | `examples/editor/types.ts`                                             | (root)                 | examples | example     |
 | `examples/editor/viewport.ts`                                          | (root)                 | examples | example     |
+| `examples/editor/webm.ts`                                              | (root)                 | examples | example     |
+| `examples/editor/widgets.ts`                                           | (root)                 | examples | example     |
+| `examples/editor/world-controls.ts`                                    | (root)                 | examples | example     |
+| `examples/editor/xr-preview.ts`                                        | (root)                 | examples | example     |
 | `examples/elastic-tower/main.ts`                                       | (root)                 | examples | example     |
 | `examples/enamel-vase/main.ts`                                         | (root)                 | examples | example     |
 | `examples/first-2d-scene/main.ts`                                      | (root)                 | examples | example     |
@@ -2874,6 +2935,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/cube-background.spec.ts`                                | (root)                 | tests    | test        |
 | `tests/browser/culling.spec.ts`                                        | (root)                 | tests    | test        |
 | `tests/browser/dom-overlay.spec.ts`                                    | (root)                 | tests    | test        |
+| `tests/browser/editor-playback.spec.ts`                                | (root)                 | tests    | test        |
+| `tests/browser/editor-workspace.spec.ts`                               | (root)                 | tests    | test        |
 | `tests/browser/example.spec.ts`                                        | (root)                 | tests    | test        |
 | `tests/browser/first-3d-scene.spec.ts`                                 | (root)                 | tests    | test        |
 | `tests/browser/first-person-controls.spec.ts`                          | (root)                 | tests    | test        |
@@ -3222,6 +3285,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/rig-shadow.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/rockefeller.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/scene-depth.spec.ts`                                    | (root)                 | tests    | test        |
+| `tests/browser/scene-editor-codecs.spec.ts`                            | (root)                 | tests    | test        |
+| `tests/browser/scene-editor-languages.spec.ts`                         | (root)                 | tests    | test        |
+| `tests/browser/scene-editor-materials.spec.ts`                         | (root)                 | tests    | test        |
 | `tests/browser/scene-editor.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/screen-camera.spec.ts`                                  | (root)                 | tests    | test        |
 | `tests/browser/sdf-text.spec.ts`                                       | (root)                 | tests    | test        |
@@ -3430,6 +3496,13 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/custom-blend-pipelines.test.ts`                     | (root)                 | tests    | test        |
 | `tests/integration/debug-overlay-render.test.ts`                       | (root)                 | tests    | test        |
 | `tests/integration/dev-build-mode.test.ts`                             | (root)                 | tests    | test        |
+| `tests/integration/editor-lines.test.ts`                               | (root)                 | tests    | test        |
+| `tests/integration/editor-meshopt.test.ts`                             | (root)                 | tests    | test        |
+| `tests/integration/editor-model-formats.test.ts`                       | (root)                 | tests    | test        |
+| `tests/integration/editor-morphs.test.ts`                              | (root)                 | tests    | test        |
+| `tests/integration/editor-primitives.test.ts`                          | (root)                 | tests    | test        |
+| `tests/integration/editor-project.test.ts`                             | (root)                 | tests    | test        |
+| `tests/integration/editor-tracing.test.ts`                             | (root)                 | tests    | test        |
 | `tests/integration/examples-build-coverage.test.ts`                    | (root)                 | tests    | test        |
 | `tests/integration/first-person-camera.test.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/frame-statistics.test.ts`                           | (root)                 | tests    | test        |
@@ -3482,6 +3555,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/retarget-bvh.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/rockefeller.test.ts`                                | (root)                 | tests    | test        |
 | `tests/integration/scene-depth.test.ts`                                | (root)                 | tests    | test        |
+| `tests/integration/scene-editor-renderer.test.ts`                      | (root)                 | tests    | test        |
 | `tests/integration/scene-layers.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/scene-roundtrip.test.ts`                            | (root)                 | tests    | test        |
 | `tests/integration/screen-camera.test.ts`                              | (root)                 | tests    | test        |
