@@ -84,29 +84,34 @@ export class TexturePass extends Pass {
       inPlace ? null : destination(this, writeBuffer),
     );
     const texture = sample(this.map);
+    if (
+      !isRenderTargetTexture(texture) &&
+      texture.format === "rgba32float" &&
+      "nativeDevice" in renderer.native &&
+      !renderer.native.nativeDevice?.features?.has("float32-filterable")
+    )
+      throw new Error(
+        "TexturePass needs float32-filterable for float textures on WebGPU.",
+      );
     const effect = createTextureOverlayEffect(texture, this.opacity);
-    // For a cleared background, compose from the scratch surface. Otherwise
-    // compose into it and copy back only after the draw has succeeded.
     const clear = this.clear && this.opacity < 1;
-    const source = clear ? this.#surface(readBuffer) : readBuffer;
-    const target = inPlace
-      ? clear
-        ? readBuffer
-        : this.#surface(readBuffer)
-      : destination(this, writeBuffer);
+    const target = inPlace ? readBuffer : destination(this, writeBuffer);
     if (
       isRenderTargetTexture(texture) &&
       texture.renderTarget === target?.native
     )
       throw new Error("TexturePass cannot sample its destination.");
+    // Stage the background, never an unconfirmed overlay. A skipped texture
+    // draw must leave the live frame intact instead of copying old scratch data.
+    const source = clear || inPlace ? this.#surface(readBuffer) : readBuffer;
     if (clear) {
       const fill = (this.#clear ??= new ClearPass(null));
       fill.clearAlpha = renderer.getClearAlpha();
       fill.render(renderer, writeBuffer, source);
+    } else if (inPlace) {
+      drawEffect(renderer, readBuffer, source, COPY_EFFECT);
     }
     drawEffect(renderer, source, target, effect);
-    if (target && inPlace && !clear)
-      drawEffect(renderer, target, readBuffer, COPY_EFFECT);
   }
 
   override dispose() {
