@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene primitives and lighting
+
+- Draw, pick and serialize lines and point sprites with shared buffer geometry. Keep authored edges and point data when exporting meshes.
+- Use scene-level cube and panorama lighting with independent backgrounds in the compatibility renderers.
+
 ### 2026-12-30 — Scene views and geometry
 
 - Export transformed mesh geometry using OBJ, PLY and STL add-on imports. The native writers support text output and binary PLY and STL.

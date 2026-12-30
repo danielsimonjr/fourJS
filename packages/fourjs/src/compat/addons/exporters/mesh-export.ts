@@ -27,6 +27,10 @@ export function visitMeshes(
 
 type Draw = { object: ExportMesh | Line | Points; geometry: NativeGeometry };
 
+function authoredGeometry(object: Draw["object"]) {
+  return object.geometry.native;
+}
+
 /** Borrow authored mesh streams. Points and lines can share triangle buffers,
  * so use temporary topology views and keep renderer caches untouched. */
 export function withDraws<T>(
@@ -40,12 +44,12 @@ export function withDraws<T>(
   try {
     root.traverse((object) => {
       if (object instanceof Mesh) {
-        draws.push({ object, geometry: object.geometry.native });
+        draws.push({ object, geometry: authoredGeometry(object) });
       } else if (
         object instanceof Points ||
         (lines && object instanceof Line)
       ) {
-        const source: NativeGeometry = object.geometry.native;
+        const source = authoredGeometry(object);
         const { start, count } = primitiveRange(source);
         const points = object instanceof Points;
         const indices = points

@@ -6973,3 +6973,7 @@ Use the drawing-buffer size for compatibility viewports. Preserve stereo shifts 
 ### 2026-12-30 — Exporter routes
 
 Read authored geometry when exporting, including when the renderer temporarily binds wireframe edges. Use the existing native writers for transformed OBJ, PLY and STL data. OBJ carries material names only. The PLY callback receives the same result as the immediate return value.
+
+### 2026-12-30 — Primitive streams and scene maps
+
+Use draw-specific topology over authored positions shared by meshes, lines and points. Reject incomplete triangle data on Mesh JSON. Preserve explicit native point geometry supplied by applications. Make exporters borrow the original streams even when drawing dashes. A panoramic texture owns its derived lighting cube. Compute the mip chain with the native roughness filter for WebGL implementations without automatic half-float mip generation.

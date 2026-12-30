@@ -43,7 +43,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 355 of 443 exports on `three`, 358 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 364 of 443 exports on `three`, 367 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -175,6 +175,18 @@ sound.setBuffer(await new AudioLoader().loadAsync("cue.wav"));
 - Use `Timer.update(timestamp)` with frame timestamps in milliseconds and read deltas in seconds. Connect the timer to a document to exclude hidden time. Backward samples are clamped. The compatibility module also supplies the legacy `Clock` class.
 - `Cache` is disabled by default. Enabling it lets `FileLoader` reuse successful default-policy requests without custom headers or explicit credential inclusion. Decoded representations have separate entries. Use `Cache.remove` or `Cache.clear` to release references. Cache eviction does not dispose application objects.
 
+## Draw lines and points
+
+Use `BufferGeometry.setFromPoints` with a `Line`, `LineLoop`, `LineSegments` or `Points` draw. These objects can share geometry. A loop closes the strip. Segments consume independent pairs and ignore an unmatched last point. Set `vertexColors` to use the color attribute. Call `computeLineDistances()` on a non-indexed line before using `LineDashedMaterial`. Picking uses the logical line, including gaps in the dashes.
+
+Strokes render one physical pixel wide. Width, joins and caps are stored as metadata. Point size uses drawing-buffer units. Each draw accepts one material and does not animate morphs. Dispose the draw's derived resources separately from shared geometry and materials. OBJ exports the authored edges independent of dashes. PLY includes points and omits lines.
+
+## Light a scene with an image
+
+Use `scene.background` for a flat image, a panorama or a cube. Use `scene.environment` for lighting. The two assignments can share a texture and have independent rotation and intensity. An ordinary UV texture works as a screen background. Set `EquirectangularReflectionMapping` for a panorama before using it for lighting.
+
+For a cube, use `CubeTextureLoader.loadAsync` with six equally sized square images ordered +X, −X, +Y, −Y, +Z, −Z. Their combined decoded data is limited to 64 MiB. Pass trusted URLs to the loader. Scene JSON accepts embedded byte images only. Derived panorama faces are limited to 384 pixels per side and use roughness filtering when mipmaps are enabled. Dispose a texture when every scene using it is finished. The texture owns its derived images.
+
 ## Animate a shader value
 
 With the exact aliases above, build a deferred color expression and change its phase between draws. Keep the node and material alive while the scene uses them.
@@ -199,7 +211,7 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 
 ## Check the application contract
 
-- **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid backgrounds, fog, mesh picking and orbit controls. Recompute projection matrices after editing lens settings. To render shadows, set `renderer.shadowMap.enabled = true`, set `castShadow` on a light and a mesh, and set `receiveShadow` on a lit surface.
+- **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid and textured backgrounds, fog, primitive picking and orbit controls. Recompute projection matrices after editing lens settings. To render shadows, set `renderer.shadowMap.enabled = true`, set `castShadow` on a light and a mesh, and set `receiveShadow` on a lit surface.
 - **Shadows** support the native nine-tap PCF filter with either `PCFShadowMap` or `PCFSoftShadowMap`. The adapters reject Basic and VSM modes. With `renderer.shadowMap.autoUpdate = false`, set `renderer.shadowMap.needsUpdate = true` to refresh the atlas. A new allocation or changed projection can still trigger an update.
 - **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Secondary UVs use `uv1` with two components. The four-component `tangent` stores handedness in the last component. Both streams survive cloning, vertex expansion and geometry JSON round trips. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
 - **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. This adapter does not add instanced draw calls.
