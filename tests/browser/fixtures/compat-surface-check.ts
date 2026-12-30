@@ -3,6 +3,24 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Compare native depth bytes and encoded view normals on each GPU backend. */
 export function registerSurfaceTest(gpu: boolean) {
+  test("exports a live half-float target and samples the recovered HDR texture", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-hdr-target-page.mjs",
+      "[data-hdr-export=ready]",
+    );
+    const result = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as { roundTripHdr(gpu: boolean): Promise<number[]> }
+        ).roundTripHdr(enabled),
+      gpu,
+    );
+    expect(result).toEqual([97, 2, 0.5, 0.25, 1, 255, 128, 64, 255]);
+  });
+
   test("samples GGX reflectance and switches to diffuse on the same mesh", async ({
     page,
   }) => {

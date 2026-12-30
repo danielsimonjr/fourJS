@@ -14,8 +14,8 @@ import {
   SRGBColorSpace,
   DataTexture,
   Texture,
-  type ByteImage,
 } from "./texture.js";
+import type { DataImage } from "./image-utils.js";
 
 type Progress = Parameters<Loader["load"]>[2];
 type Errors = Parameters<Loader["load"]>[3];
@@ -307,12 +307,12 @@ export class CubeTextureLoader extends RasterLoader<CubeTexture> {
   }
 }
 
-/** Parsed image and sampler settings for a packed unsigned-byte texture. */
+/** Parsed image and sampler settings for a packed numeric texture. */
 export interface DecodedTexture {
-  image?: ByteImage;
+  image?: DataImage;
   width?: number;
   height?: number;
-  data?: Uint8Array;
+  data?: NonNullable<DataImage["data"]>;
   wrapS?: number;
   wrapT?: number;
   magFilter?: number;
@@ -325,14 +325,14 @@ export interface DecodedTexture {
   anisotropy?: number;
 }
 
-/** Base for format-specific packed byte decoders. Override parse to interpret file bytes. */
+/** Base for synchronous and asynchronous packed numeric decoders. Override parse to interpret file bytes. */
 export class DataTextureLoader extends Loader<DataTexture> {
   /** Allocate a texture before the file arrives. */
   createDataTexture(): DataTexture {
     return new DataTexture();
   }
   /** Override in the file format loader. */
-  parse(_data: ArrayBuffer): DecodedTexture {
+  parse(_data: ArrayBuffer): DecodedTexture | Promise<DecodedTexture> {
     throw new TypeError("A data texture loader must implement parse.");
   }
   override load(
@@ -354,10 +354,16 @@ export class DataTextureLoader extends Loader<DataTexture> {
             : null);
         if (
           !source?.data ||
-          !(source.data instanceof Uint8Array) ||
+          !(
+            source.data instanceof Uint8Array ||
+            source.data instanceof Uint16Array ||
+            source.data instanceof Float32Array
+          ) ||
           source.data.byteLength > DEFAULT_MAXIMUM_DECODED_BYTES
         )
-          throw new TypeError("Expected packed unsigned-byte texture pixels.");
+          throw new TypeError(
+            "Expected packed unsigned-byte, half-float or float pixels within the decode limit.",
+          );
         const settings = {
           image: source,
           wrapS: info.wrapS,
@@ -383,7 +389,7 @@ export class DataTextureLoader extends Loader<DataTexture> {
       onProgress,
       onError ?? reportLoadFailure,
       async (url, assets, options) => {
-        info = this.parse(await assets.load(url, binaryLoader, options));
+        info = await this.parse(await assets.load(url, binaryLoader, options));
         return texture;
       },
     );

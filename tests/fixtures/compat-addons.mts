@@ -684,3 +684,34 @@ export function sampleMeshColors(mesh: AddonMath.Mesh) {
     inside: new OBB().containsPoint(capsule.start),
   };
 }
+
+import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { HDRCubeTextureLoader } from "three/addons/loaders/HDRCubeTextureLoader.js";
+import { TIFFLoader } from "three/addons/loaders/TIFFLoader.js";
+import { TGALoader } from "three/addons/loaders/TGALoader.js";
+import {
+  EXRExporter,
+  ZIP_COMPRESSION,
+} from "three/addons/exporters/EXRExporter.js";
+import { KTX2Exporter } from "three/addons/exporters/KTX2Exporter.js";
+
+export async function inspectImages(
+  bytes: ArrayBuffer,
+  url: string,
+  faces: string[],
+) {
+  const opened = await new EXRLoader().setPart(0).loadAsync(url);
+  return {
+    cube: await new HDRCubeTextureLoader().loadAsync(faces),
+    hdr: new HDRLoader().parse(bytes).data,
+    rgbe: new RGBELoader().parse(bytes).data,
+    tiff: (await new TIFFLoader().parse(bytes)).width,
+    tga: (await new TGALoader().parse(bytes)).height,
+    exr: await new EXRExporter().parse(opened, {
+      compression: ZIP_COMPRESSION,
+    }),
+    ktx: await new KTX2Exporter().parse(opened),
+  };
+}

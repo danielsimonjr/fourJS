@@ -32,6 +32,10 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/loaders/GLTFLoader.js",
     "three/addons/exporters/GLTFExporter.js":
       prefix + "addons/exporters/GLTFExporter.js",
+    "three/addons/exporters/EXRExporter.js":
+      prefix + "addons/exporters/EXRExporter.js",
+    "three/addons/exporters/KTX2Exporter.js":
+      prefix + "addons/exporters/KTX2Exporter.js",
     "three/addons/exporters/OBJExporter.js":
       prefix + "addons/exporters/OBJExporter.js",
     "three/addons/exporters/PLYExporter.js":
@@ -58,6 +62,15 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/math/SimplexNoise.js": prefix + "addons/math/SimplexNoise.js",
     "three/addons/math/ConvexHull.js": prefix + "addons/math/ConvexHull.js",
     "three/addons/math/Octree.js": prefix + "addons/math/Octree.js",
+    "three/addons/loaders/EXRLoader.js": prefix + "addons/loaders/EXRLoader.js",
+    "three/addons/loaders/HDRLoader.js": prefix + "addons/loaders/HDRLoader.js",
+    "three/addons/loaders/HDRCubeTextureLoader.js":
+      prefix + "addons/loaders/HDRCubeTextureLoader.js",
+    "three/addons/loaders/RGBELoader.js":
+      prefix + "addons/loaders/RGBELoader.js",
+    "three/addons/loaders/TGALoader.js": prefix + "addons/loaders/TGALoader.js",
+    "three/addons/loaders/TIFFLoader.js":
+      prefix + "addons/loaders/TIFFLoader.js",
     "three/addons/loaders/OBJLoader.js": prefix + "addons/loaders/OBJLoader.js",
     "three/addons/loaders/MTLLoader.js": prefix + "addons/loaders/MTLLoader.js",
     "three/addons/loaders/GCodeLoader.js":

@@ -40,9 +40,17 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/controls/TransformControls.js`   | `./compat/addons/controls/TransformControls.js`   |
 | `three/addons/loaders/GLTFLoader.js`           | `./compat/addons/loaders/GLTFLoader.js`           |
 | `three/addons/exporters/GLTFExporter.js`       | `./compat/addons/exporters/GLTFExporter.js`       |
+| `three/addons/exporters/EXRExporter.js`        | `./compat/addons/exporters/EXRExporter.js`        |
+| `three/addons/exporters/KTX2Exporter.js`       | `./compat/addons/exporters/KTX2Exporter.js`       |
 | `three/addons/exporters/OBJExporter.js`        | `./compat/addons/exporters/OBJExporter.js`        |
 | `three/addons/exporters/PLYExporter.js`        | `./compat/addons/exporters/PLYExporter.js`        |
 | `three/addons/exporters/STLExporter.js`        | `./compat/addons/exporters/STLExporter.js`        |
+| `three/addons/loaders/EXRLoader.js`            | `./compat/addons/loaders/EXRLoader.js`            |
+| `three/addons/loaders/HDRLoader.js`            | `./compat/addons/loaders/HDRLoader.js`            |
+| `three/addons/loaders/HDRCubeTextureLoader.js` | `./compat/addons/loaders/HDRCubeTextureLoader.js` |
+| `three/addons/loaders/RGBELoader.js`           | `./compat/addons/loaders/RGBELoader.js`           |
+| `three/addons/loaders/TGALoader.js`            | `./compat/addons/loaders/TGALoader.js`            |
+| `three/addons/loaders/TIFFLoader.js`           | `./compat/addons/loaders/TIFFLoader.js`           |
 | `three/addons/loaders/OBJLoader.js`            | `./compat/addons/loaders/OBJLoader.js`            |
 | `three/addons/loaders/MTLLoader.js`            | `./compat/addons/loaders/MTLLoader.js`            |
 | `three/addons/loaders/PLYLoader.js`            | `./compat/addons/loaders/PLYLoader.js`            |
@@ -597,3 +605,24 @@ Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample t
 Build a static world-space snapshot with `new ConvexHull().setFromObject(object)` or `new Octree().fromGraphNode(object)`. Rebuild after editing transforms or geometry. A hull requires a noncoplanar volume and up to 16,384 finite points. Walk its faces using their connected half-edges. Face order depends on the native hull solver.
 
 The octree accepts up to 131,072 triangles and a subdivision depth from 0 to 16. When further subdivision would exceed its budget, the remaining triangles stay in a leaf for exact testing. Rays hit front-facing triangles. A box, sphere or capsule query computes one correction pass. Recheck after applying a correction when multiple surfaces overlap.
+
+### Keep bright values when exchanging images
+
+Use `EXRLoader` or `HDRLoader` for linear images whose highlights exceed 1. Both default to half precision. Select `FloatType` for 32-bit samples. Use `HDRCubeTextureLoader` for six Radiance files in positive and negative X, Y, Z order. The legacy `RGBELoader` name shares the Radiance decoder.
+
+```js
+import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
+import {
+  EXRExporter,
+  ZIP_COMPRESSION,
+} from "three/addons/exporters/EXRExporter.js";
+import { KTX2Exporter } from "three/addons/exporters/KTX2Exporter.js";
+
+const image = await new EXRLoader().setPart(0).loadAsync("studio.exr");
+const exr = await new EXRExporter().parse(image, {
+  compression: ZIP_COMPRESSION,
+});
+const ktx = await new KTX2Exporter().parse(image);
+```
+
+Await `parse(buffer)` for EXR, TIFF and Targa. Radiance parsing is synchronous. One- and two-channel EXR data expand to RGBA for drawing. For export, supply RGBA data. KTX2 writes uncompressed levels. To read back a resolved 2D target, pass the renderer and target to the exporter. Use a half-float target for OpenEXR.

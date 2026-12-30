@@ -226,6 +226,30 @@
       "types": "./dist/compat/addons/loaders/KTXLoader.d.ts",
       "import": "./dist/compat/addons/loaders/KTXLoader.js"
     },
+    "./compat/addons/loaders/EXRLoader.js": {
+      "types": "./dist/compat/addons/loaders/EXRLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/EXRLoader.js"
+    },
+    "./compat/addons/loaders/HDRLoader.js": {
+      "types": "./dist/compat/addons/loaders/HDRLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/HDRLoader.js"
+    },
+    "./compat/addons/loaders/HDRCubeTextureLoader.js": {
+      "types": "./dist/compat/addons/loaders/HDRCubeTextureLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/HDRCubeTextureLoader.js"
+    },
+    "./compat/addons/loaders/RGBELoader.js": {
+      "types": "./dist/compat/addons/loaders/RGBELoader.d.ts",
+      "import": "./dist/compat/addons/loaders/RGBELoader.js"
+    },
+    "./compat/addons/loaders/TGALoader.js": {
+      "types": "./dist/compat/addons/loaders/TGALoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TGALoader.js"
+    },
+    "./compat/addons/loaders/TIFFLoader.js": {
+      "types": "./dist/compat/addons/loaders/TIFFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TIFFLoader.js"
+    },
     "./compat/addons/loaders/OBJLoader.js": {
       "types": "./dist/compat/addons/loaders/OBJLoader.d.ts",
       "import": "./dist/compat/addons/loaders/OBJLoader.js"
@@ -293,6 +317,14 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/exporters/EXRExporter.js": {
+      "types": "./dist/compat/addons/exporters/EXRExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/EXRExporter.js"
+    },
+    "./compat/addons/exporters/KTX2Exporter.js": {
+      "types": "./dist/compat/addons/exporters/KTX2Exporter.d.ts",
+      "import": "./dist/compat/addons/exporters/KTX2Exporter.js"
     },
     "./compat/addons/exporters/OBJExporter.js": {
       "types": "./dist/compat/addons/exporters/OBJExporter.d.ts",
