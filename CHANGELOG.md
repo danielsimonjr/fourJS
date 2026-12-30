@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Shader lighting
+
+Build lighting expressions with typed diffuse and specular responses, roughness, Schlick Fresnel terms and spherical harmonics. Node materials now supply and release the native half-float GGX lookup table as needed.
+
 ### 2026-12-30 — Lighting models and reflections
 
 Render Lambert, Phong, toon, matcap, distance and shadow materials through the compatibility entry points. Generate filtered environment maps from local images. Native outline passes now recognize toon lighting graphs.

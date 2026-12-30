@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify typed diffuse, specular and harmonic lighting inputs. Compare GGX texels on both GPU backends and release lookup textures after graph replacement.
+
 - [x] Check radial depth, captured lighting, shadow receivers and lit materials against WebGL and WebGPU pixels, then verify their material and scene records.
 - [x] Generate and replace environment reflections while preserving HDR values and caller-owned resources. Check scene-lit toon outlines.
 

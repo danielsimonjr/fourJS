@@ -7011,3 +7011,7 @@ Keep bindings restricted to supported native channels. Group members share the b
 ### 2026-12-30 — Classic lighting and image filtering
 
 Route lighting variants through native graph materials. The classic and toon paths share light collection and mapped surface state. Use the private native registry for outline eligibility. Shadow receivers use the native shadow-only pipeline. Filtered half-float environments belong to the returned target. Replacing a texture in place must preserve its native identity. Scene references borrow that texture.
+
+### 2026-12-30 — Deferred lighting responses
+
+Snapshot named operands only. The native shader functions build the actual light response. Reachable sampler reflection controls allocation of one 16 by 16 half-float scale and bias table per active material. Reuse the table across live graph replacements that still need it. Keep the previous material and lookup intact if a replacement fails.

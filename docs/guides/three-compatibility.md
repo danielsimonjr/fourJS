@@ -48,7 +48,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 
-On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 358 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -315,6 +315,25 @@ Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`. A
 The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. Scene capture, shader precompilation and serialization of generated mip levels are unsupported.
 
 ## Animate a shader value
+
+The typed lighting helpers include Lambert, EON, sheen and GGX responses, Schlick reflectance, visibility and distribution terms, spherical harmonics and geometry roughness. Pass normal and view directions explicitly for screen-space graphs. On a mesh, light responses default to the surface normal and camera direction. Supply the sheen color and roughness explicitly. Anisotropic GGX needs an `anisotropy` record containing `tangent`, `bitangent` and `alphaT`. Custom Fresnel inputs and iridescence are unsupported in this helper.
+
+An environment response can sample the native GGX scale and bias table directly. The following surface uses a fixed viewing cosine to inspect the table as the roughness changes.
+
+```js
+const roughness = TSL.uniform(0.25);
+const material = new MeshBasicNodeMaterial({
+  colorNode: TSL.EnvironmentBRDF({
+    roughness,
+    dotNV: 0.5,
+    specularColor: TSL.vec3(0.75, 0.25, 0.125),
+    specularF90: 1,
+  }),
+});
+roughness.value = 0.75;
+```
+
+`MeshBasicNodeMaterial` binds the half-float table when a reachable `DFGLUT` or `EnvironmentBRDF` expression needs it. Replacing the graph with one that has no lookup releases the table on the next material update. Disposing the material also releases it.
 
 With the exact aliases above, build a deferred color expression and change its phase between draws. Keep the node and material alive while the scene uses them.
 
