@@ -414,3 +414,161 @@ describe("adaptive curve import", () => {
     expect(ranges).toEqual([previous]);
   });
 });
+
+describe("independent component holds", () => {
+  it("keeps step axes independent of vector and smooth overrides through cuts and edits", async () => {
+    const [item] = (
+      await importModels([
+        smoothSource(
+          1,
+          1,
+          [0, 1, 2],
+          [
+            {
+              name: "Move0.position",
+              type: "vector",
+              interpolation: 2300,
+              times: [0, 0.75, 2],
+              values: [4, 1, 2, 5, 8, 9, 6, 9, 10],
+            },
+            {
+              name: "Move0.rotation[x]",
+              type: "number",
+              interpolation: 2300,
+              times: [0, 0.75, 2],
+              values: [0, 0.5, 0],
+            },
+            {
+              name: "Move0.rotation[z]",
+              type: "number",
+              times: [0, 2],
+              values: [0, 1],
+            },
+            {
+              name: "Move0.scale[x]",
+              type: "number",
+              interpolation: 2300,
+              times: [0, 0.75, 2],
+              values: [1, 2, 1],
+            },
+            {
+              name: "Move0.scale[y]",
+              type: "number",
+              times: [0, 2],
+              values: [1, 3],
+            },
+          ],
+        ),
+      ])
+    ).filter((i) => i.keyframes);
+    const loaded = load(
+      save({ name: "Mixed", items: [{ ...item, parentId: undefined }] }),
+    ).items[0];
+    const modes = { position: [1, 2], rotation: [0], scale: [0] };
+    expect(loaded.keyframes![0].interpolation).toEqual(modes);
+    const cut = keyed(pose(loaded, 0.63), 0.63);
+    expect(cut.keyframes!.find((k) => k.time === 0.63)?.interpolation).toEqual(
+      modes,
+    );
+    const before = pose(cut, 0.75 - Number.EPSILON);
+    const after = pose(cut, 0.75);
+    expect(before.position.slice(1)).toEqual([1, 2]);
+    expect(after.position.slice(1)).toEqual([8, 9]);
+    expect(before.position[0]).toBeCloseTo(0.75 + 0.75 ** 2 / 4, 3);
+    expect(before.rotation[0]).toBe(0);
+    expect(after.rotation[0]).toBeCloseTo(90 / Math.PI);
+    expect(before.rotation[2]).toBeCloseTo((0.375 * 180) / Math.PI);
+    expect(before.scale[0]).toBe(1);
+    expect(after.scale[0]).toBe(2);
+    expect(before.scale[1]).toBeCloseTo(1.75);
+  });
+
+  it("rejects empty, unordered, duplicate or unsupported component masks", () => {
+    const item = makeItem();
+    for (const invalid of [
+      { position: [] },
+      { rotation: [2, 1] },
+      { scale: [1, 1] },
+      { position: [0, 1, 2] },
+      { scale: [-1] },
+      { position: [0.5] },
+      { rotation: [3] },
+      { rotation: ["1"] },
+      { position: [null] },
+      { weights: [0] },
+      { weights: [1] },
+      { visible: [0] },
+    ]) {
+      const data = JSON.parse(save({ name: "Malformed", items: [item] }));
+      data.items[0].keyframes[0].interpolation = invalid;
+      expect(() => load(JSON.stringify(data))).toThrow();
+    }
+  });
+
+  it.each(["glb", "gltf", "json"])(
+    "exchanges mixed transform axes and independent morph slots in a clipped %s animation",
+    async (ext) => {
+      const item = makeItem();
+      item.mesh!.morphs!.push({
+        name: "Push",
+        weight: 0.5,
+        positions: [0, 0, 0, 2, 0, 0, 0, 1, 0],
+      });
+      for (const frame of item.keyframes!) {
+        const t = frame.time;
+        frame.position = [3 * t, 2 * t, 0];
+        frame.scale = [1 + t, 1 + t, 1];
+        frame.rotation = [20 * t, 30 * t, 95 * t];
+        frame.weights = [t / 2, 1 - t / 2];
+        frame.interpolation = {
+          position: [0],
+          scale: [1],
+          rotation: [0],
+          weights: [1],
+        };
+      }
+      const restored = load(save({ name: "Mixed", items: [item] })).items[0];
+      const root = new Group(),
+        branch = buildImportedMesh(restored);
+      branch.metadata.editorId = restored.id;
+      root.add(branch);
+      const mesh = branch.children[0];
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh.");
+      try {
+        const blob = exportModel(root, ext, [restored], undefined, [
+          { name: "Cut", start: 0.5, end: 1.5 },
+        ]);
+        const items = await importModels([new File([blob], "mixed." + ext)]);
+        const draw = items.find((i) => i.kind === "Mesh")!;
+        const transform = items.find((i) => i.id === draw.parentId)!;
+        if (ext === "json") {
+          expect(transform.keyframes![0].interpolation).toEqual({
+            position: [0],
+            scale: [1],
+            rotation: [0],
+          });
+          expect(draw.keyframes![0].interpolation).toEqual({ weights: [1] });
+          expect(draw.keyframes!.map((k) => k.time)).toEqual([0, 0.5, 1]);
+        }
+        for (const t of [0.125, 0.4, 0.5 - 2 ** -25, 0.5, 0.875]) {
+          const projected = pose(transform, t),
+            weights = pose(draw, t).sampledWeights!;
+          const expected = pose(restored, t + 0.5);
+          expect(projected.position[0]).toBe(expected.position[0]);
+          expect(projected.position[1]).toBeCloseTo(expected.position[1], 5);
+          expect(projected.scale[0]).toBeCloseTo(expected.scale[0], 5);
+          expect(projected.scale[1]).toBe(expected.scale[1]);
+          expect(
+            rotation(projected.rotation).angleTo(rotation(expected.rotation)),
+          ).toBeLessThan(ext === "json" ? 0.00001 : 0.0011);
+          expect(weights[0]).toBeCloseTo(expected.sampledWeights![0], 5);
+          expect(weights[1]).toBe(expected.sampledWeights![1]);
+        }
+      } finally {
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.bindGeometry.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+});

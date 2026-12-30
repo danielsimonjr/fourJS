@@ -1,6 +1,12 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "fourJS/math";
 import { checkCapacity, newId, object } from "./project.js";
-import { authoredPose, pose, outgoing, previousKeyTime } from "./motion.js";
+import {
+  authoredPose,
+  held,
+  pose,
+  outgoing,
+  previousKeyTime,
+} from "./motion.js";
 import type { Item, Session, Vec, Keyframe } from "./types.js";
 import { notify } from "./controls.js";
 
@@ -117,9 +123,11 @@ function beforeJump(item: Item, time: number, holdFrom?: number) {
   if (holdFrom === undefined) return value;
   const modes = outgoing(item, holdFrom).interpolation;
   if (!modes) return value;
-  const held = pose(item, holdFrom);
+  const start = pose(item, holdFrom);
   for (const channel of channels)
-    if (modes[channel] === "step") value[channel] = held[channel];
+    value[channel] = value[channel].map((v, i) =>
+      held(modes[channel], i) ? start[channel][i] : v,
+    ) as Vec;
   return value;
 }
 
@@ -173,7 +181,11 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
         )
       )
         settings.rotation = "spherical";
-      if (modes.some((m) => channels.some((k) => m?.[k] === "step"))) {
+      if (
+        modes.some((m) =>
+          channels.some((k) => m?.[k] === "step" || Array.isArray(m?.[k])),
+        )
+      ) {
         const before = rebase(
           from,
           to,
@@ -185,10 +197,24 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
         // jump after composition. Split the final instant in that case.
         let split = false;
         for (const k of channels) {
-          if (settings[k] === "step") delete settings[k];
+          if (settings[k] !== "spherical") delete settings[k];
           if (!differs(before[k], end[k])) continue;
           if (!differs(before[k], key[k])) settings[k] = "step";
-          else split = true;
+          else {
+            // A rotated parent can turn one local jump into several child
+            // axes. Keep each independent hold if it has no continuous part.
+            const axes = [0, 1, 2].filter(
+              (axis) => Math.abs(before[k][axis] - end[k][axis]) > 1e-8,
+            );
+            if (
+              settings[k] !== "spherical" &&
+              axes.every(
+                (axis) => Math.abs(before[k][axis] - key[k][axis]) <= 1e-8,
+              )
+            )
+              settings[k] = axes;
+            else split = true;
+          }
         }
         if (split) {
           const t = previousKeyTime(key.time, end.time);

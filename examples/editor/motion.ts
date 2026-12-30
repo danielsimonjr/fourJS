@@ -1,5 +1,5 @@
 import { Euler, Quaternion } from "fourJS/math";
-import type { Item, Keyframe, Vec } from "./types.js";
+import type { Item, Keyframe, KeyModes, Vec } from "./types.js";
 
 /** Locate the left key of a half-open interval, switching at the exact timestamp. */
 function segment(frames: readonly Keyframe[], time: number): number {
@@ -33,7 +33,8 @@ export function previousKeyTime(
   bits[0]--;
   if (f32[0] > start && f32[0] > Math.fround(start)) return f32[0];
 }
-function quaternion([x, y, z]: Vec) {
+/** Convert a keyed XYZ rotation in degrees to the native unit quaternion. */
+export function rotationQuaternion([x, y, z]: Vec) {
   return new Quaternion().setFromEuler({
     x: x * rad,
     y: y * rad,
@@ -45,13 +46,18 @@ function quaternion([x, y, z]: Vec) {
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
 function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
-  const q = quaternion(a).slerp(quaternion(b), u);
+  const q = rotationQuaternion(a).slerp(rotationQuaternion(b), u);
   const { x, y, z } = new Euler().setFromQuaternion(q, "XYZ");
   return [x, y, z].map((angle, i) => {
     const reference = a[i] + (b[i] - a[i]) * u;
     const value = angle / rad;
     return value + 360 * Math.round((reference - value) / 360);
   }) as Vec;
+}
+
+/** Whether one transform axis or morph slot holds its outgoing value. */
+export function held(mode: KeyModes[keyof KeyModes], component: number) {
+  return mode === "step" || (Array.isArray(mode) && mode.includes(component));
 }
 
 /** Evaluate transforms and blend weights without copying mesh buffers or changing history. */
@@ -66,10 +72,12 @@ export function pose(item: Item, time: number): Item {
       ? 0
       : Math.min(1, Math.max(0, (time - a.time) / (b.time - a.time)));
   const mix = (prop: "position" | "rotation" | "scale"): Vec => {
-    if (a.interpolation?.[prop] === "step") return [...a[prop]];
+    const mode = a.interpolation?.[prop];
     if (prop === "rotation" && a.interpolation?.rotation === "spherical")
       return spherical(a.rotation, b.rotation, u);
-    return a[prop].map((n, i) => n + (b[prop][i] - n) * u) as Vec;
+    return a[prop].map((n, i) =>
+      held(mode, i) ? n : n + (b[prop][i] - n) * u,
+    ) as Vec;
   };
   const result: Item = {
     ...item,
@@ -81,7 +89,7 @@ export function pose(item: Item, time: number): Item {
   if ((a.weights || b.weights) && item.mesh?.morphs) {
     result.sampledWeights = item.mesh.morphs.map(({ weight }, i) => {
       const start = a.weights?.[i] ?? weight;
-      if (a.interpolation?.weights === "step") return start;
+      if (held(a.interpolation?.weights, i)) return start;
       const end = b.weights?.[i] ?? weight;
       return u === 1 ? end : start + (end - start) * u;
     });

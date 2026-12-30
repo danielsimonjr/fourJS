@@ -259,8 +259,8 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
     time,
     position: [x, 1, 0],
     rotation: [time * 20, time * 30, 0],
-    scale: [1, 1 + time, 1],
-    interpolation: { rotation: "spherical", scale: "step" },
+    scale: [1 + time / 8, 1 + time, 1],
+    interpolation: { rotation: "spherical", scale: [0] },
     weights: [weight],
   });
   const project = {
@@ -308,9 +308,9 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
   await button(page, "Animation tracks").click();
   const tracks = page.locator("#tracks");
   await expect(tracks.locator(".track-row")).toHaveCount(4);
-  await expect(
-    tracks.getByRole("button", { name: "Scale" }).locator("path").first(),
-  ).toHaveAttribute("d", /H[0-9.]+V/);
+  const scale = tracks.getByRole("button", { name: "Scale" }).locator("path");
+  await expect(scale.nth(0)).toHaveAttribute("d", /H[0-9.]+V/);
+  await expect(scale.nth(1)).toHaveAttribute("d", /^M[^HV]+L[^HV]+$/);
   await expect(
     tracks
       .getByRole("button", { name: "Rotation (°)" })
@@ -364,6 +364,7 @@ test("edits named clips and morph keys, scrubs tracks and exports the rest pose"
   );
   expect(saved.items[0]).not.toHaveProperty("sampledWeights");
   expect(saved.items[0].keyframes[1].weights).toEqual([0.75]);
+  expect(saved.items[0].keyframes[1].interpolation.scale).toEqual([0]);
   expect(saved.settings.activeClip).toBe("Lower");
   await button(page, "Delete clip").click();
   await expect(clip).toHaveValue("");

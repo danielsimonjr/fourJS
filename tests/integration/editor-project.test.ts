@@ -242,6 +242,22 @@ describe("portable scene editing", () => {
       expect(child.parentId).toBe(parent.id);
     },
   );
+  it("ungroups a parent with held X and continuous Y while keeping the jump editable", () => {
+    const parent = keyed(
+      { ...keyed(object("Group", [0, 0, 0]), 0), position: [10, 4, 0] },
+      1,
+    );
+    parent.keyframes![0].interpolation = { position: [0] };
+    const child = object("Box", [1, 1, 0]);
+    child.parentId = parent.id;
+    const session = state([parent, child]);
+    hierarchy(session, () => {}).ungroup();
+    const moved = session.selected!;
+    expect(moved.keyframes).toHaveLength(2);
+    expect(moved.keyframes![0].interpolation).toEqual({ position: [0] });
+    expect(pose(moved, 0.5).position).toEqual([1, 3, 0]);
+    expect(pose(moved, 1).position).toEqual([11, 5, 0]);
+  });
   it("moves duplicated animation once at the root and retains inherited motion when ungrouping", () => {
     const group = keyed(
       { ...keyed(object("Group", [2, 0, 0]), 0), position: [6, 0, 0] },

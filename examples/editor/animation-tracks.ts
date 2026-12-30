@@ -6,7 +6,7 @@ import {
 import { Vector3 } from "fourJS/math";
 import { action, byId, ui } from "./controls.js";
 import { playbackRange } from "./clip-playback.js";
-import { outgoing, pose } from "./motion.js";
+import { held, outgoing, pose } from "./motion.js";
 import {
   initialSettings,
   type Session,
@@ -32,7 +32,7 @@ function plot(
   xs: number[],
   values: number[][],
   keys: number[],
-  holds: boolean[],
+  holds: (frame: number, axis: number) => boolean,
 ) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -52,7 +52,7 @@ function plot(
     if (axis >= values[0].length) break;
     const coords = values.map((v, i) => {
       const y = (span ? 27 - ((v[axis] - low) / span) * 22 : 16).toFixed(2);
-      return i && holds[i - 1]
+      return i && holds(i - 1, axis)
         ? "H" + xs[i] + "V" + y
         : (i ? "L" : "M") + xs[i] + " " + y;
     });
@@ -128,10 +128,10 @@ export function animationTracks(
     if (
       !modes.some(
         (mode, i) =>
-          mode?.position === "step" &&
           i < samples.length - 1 &&
           samples[i].position.some(
-            (v, axis) => v !== samples[i + 1].position[axis],
+            (v, axis) =>
+              held(mode?.position, axis) && v !== samples[i + 1].position[axis],
           ),
       )
     )
@@ -160,22 +160,19 @@ export function animationTracks(
       label: string,
       values: number[][],
       times: number[],
-      userLabel = false,
+      weightIndex?: number,
     ) {
       const row = ui("div", "track-row");
       const name = ui("span", "", label);
-      name.translate = !userLabel;
+      name.translate = weightIndex === undefined;
       name.title = label;
       const graph = ui("button", "track-plot");
       graph.type = "button";
       graph.ariaLabel = label;
-      graph.translate = !userLabel;
+      graph.translate = weightIndex === undefined;
       graph.append(
-        plot(
-          xs,
-          values,
-          times.map(x),
-          modes.map((mode) => mode?.[key] === "step"),
+        plot(xs, values, times.map(x), (frame, axis) =>
+          held(modes[frame]?.[key], weightIndex ?? axis),
         ),
       );
       const stops = [...new Set([start, ...times, end])];
@@ -246,7 +243,7 @@ export function animationTracks(
           m.name,
           samples.map((p) => [p.sampledWeights?.[i] ?? m.weight]),
           weights,
-          true,
+          i,
         ),
       );
     }

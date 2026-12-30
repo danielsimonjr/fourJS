@@ -352,6 +352,21 @@ function readMesh(value: unknown): MeshData {
   return mesh;
 }
 
+// Only a nonempty, strictly increasing proper subset can describe a mixed
+// channel. The existing "step" spelling remains canonical for a complete hold.
+function readHold(value: unknown, width: number) {
+  if (value === "step") return "step" as const;
+  if (!Array.isArray(value) || !value.length || value.length >= width)
+    throw Error(invalid);
+  const slots: number[] = [];
+  for (const candidate of value) {
+    const axis = numberIn(candidate, (slots.at(-1) ?? -1) + 1, width - 1);
+    if (!Number.isInteger(axis)) throw Error(invalid);
+    slots.push(axis);
+  }
+  return slots;
+}
+
 function transform(input: Record<string, unknown>) {
   return {
     position: vector(input.position, -10000, 10000),
@@ -451,13 +466,14 @@ export function readItem(value: unknown): Item {
           if (key === "rotation" && value === "spherical") {
             frameData.interpolation.rotation = value;
           } else if (
-            (key === "position" ||
-              key === "rotation" ||
-              key === "scale" ||
-              key === "weights") &&
-            value === "step"
+            key === "position" ||
+            key === "rotation" ||
+            key === "scale" ||
+            key === "weights"
           ) {
-            frameData.interpolation[key] = value;
+            const width =
+              key === "weights" ? (item.mesh?.morphs?.length ?? 0) : 3;
+            frameData.interpolation[key] = readHold(value, width);
           } else throw Error(invalid);
         }
       }

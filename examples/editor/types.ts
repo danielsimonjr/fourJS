@@ -139,12 +139,14 @@ export interface MeshData {
     tangents?: number[];
   }[];
 }
+// A list holds just those zero-based axes or morph slots until the next key.
+type Hold = "step" | readonly number[];
 /** Per-channel interpolation from this key up to the next one. Omitted channels are linear in the editor's coordinates. */
 export interface KeyModes {
-  position?: "step";
-  rotation?: "step" | "spherical";
-  scale?: "step";
-  weights?: "step";
+  position?: Hold;
+  rotation?: Hold | "spherical";
+  scale?: Hold;
+  weights?: Hold;
 }
 /** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {

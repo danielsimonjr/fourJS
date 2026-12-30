@@ -11,7 +11,13 @@ import {
 import { Euler, Quaternion, Vector3 } from "fourJS/math";
 import { Mesh } from "fourJS/render";
 import { MorphWeights, type Node } from "fourJS/scene";
-import { outgoing, pose, previousKeyTime } from "./motion.js";
+import {
+  held,
+  outgoing,
+  pose,
+  previousKeyTime,
+  rotationQuaternion,
+} from "./motion.js";
 import type { ClipRange, Item, Keyframe, KeyModes, Vec } from "./types.js";
 
 const rad = Math.PI / 180;
@@ -117,43 +123,112 @@ function exportBudget(bindings: Binding[], clips: number) {
   };
 }
 
-// File tracks have one interpolation mode. A named clip normally has one mode
-// per channel. If a cut joins different modes, hold the last value through the
-// preceding representable float32 time, without changing the other channels.
+// A file track has a single mode for its full duration. For packed vectors
+// insert the final float32 sample before each jump. Sample changing components
+// there as well so the continuous motion is not also paused for the interval.
 function samples(
   frames: Keyframe[],
   key: keyof KeyModes,
   added: Set<number>,
   bind?: Float32Array,
+  component?: number,
 ) {
   const intervals = frames.slice(0, -1);
-  const held = (frame: Keyframe) => frame.interpolation?.[key] === "step";
-  if (intervals.length && intervals.every(held))
+  const mode = (frame: Keyframe) => frame.interpolation?.[key];
+  const whole = (frame: Keyframe) =>
+    component === undefined
+      ? mode(frame) === "step"
+      : held(mode(frame), component);
+  if (intervals.length && intervals.every(whole))
     return { keys: frames, interpolation: "step" as const };
-  if (!intervals.some(held))
+  if (
+    !intervals.some(
+      (frame) =>
+        whole(frame) || (component === undefined && Array.isArray(mode(frame))),
+    )
+  )
     return { keys: frames, interpolation: "linear" as const };
+  const values = (frame: Keyframe) => frame[key] ?? Array.from(bind!);
   const keys = [frames[0]];
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1],
       b = frames[i];
-    if (held(a)) {
-      const jump =
-        key === "weights"
-          ? bind?.some(
-              (weight, slot) =>
-                (a.weights?.[slot] ?? weight) !== (b.weights?.[slot] ?? weight),
-            )
-          : a[key].some((value, axis) => value !== b[key][axis]);
-      const time = jump ? previousKeyTime(a.time, b.time) : undefined;
-      if (time !== undefined) {
-        added.add(time);
-        keys.push({ ...a, time });
-      }
+    const from = values(a),
+      to = values(b);
+    const jump = from.some(
+      (value, axis) =>
+        (component === undefined || component === axis) &&
+        held(mode(a), axis) &&
+        value !== to[axis],
+    );
+    const time = jump ? previousKeyTime(a.time, b.time) : undefined;
+    if (time !== undefined) {
+      const u = (time - a.time) / (b.time - a.time);
+      added.add(time);
+      keys.push({
+        ...a,
+        time,
+        [key]: from.map((value, axis) =>
+          held(mode(a), axis) ? value : value + u * (to[axis] - value),
+        ),
+      });
     }
     keys.push(b);
   }
   return { keys, interpolation: "linear" as const };
 }
+
+// Interpolating quaternion endpoints can drift off a held Euler axis when
+// both other angles change. Refine only those partial Euler intervals. A final
+// one-tick jump has no interior float32 time to refine.
+function rotationSamples(keys: Keyframe[], added: Set<number>) {
+  if (!keys.some((key) => Array.isArray(key.interpolation?.rotation)))
+    return keys;
+  const result = [keys[0]];
+  function refine(a: Keyframe, b: Keyframe, depth: number) {
+    const mode = a.interpolation?.rotation;
+    if (
+      !Array.isArray(mode) ||
+      mode.some((i: number) => a.rotation[i] !== b.rotation[i])
+    )
+      return;
+    const angles = a.rotation.map((r, i) => (r + b.rotation[i]) / 2) as Vec;
+    const arc = rotationQuaternion(a.rotation).slerp(
+      rotationQuaternion(b.rotation),
+      0.5,
+    );
+    if (
+      a.rotation.every((r, i) => Math.abs(b.rotation[i] - r) <= 90) &&
+      arc.angleTo(rotationQuaternion(angles)) <= 0.001
+    )
+      return;
+    const time = a.time + (b.time - a.time) / 2;
+    if (
+      depth >= 16 ||
+      Math.fround(time) <= Math.fround(a.time) ||
+      Math.fround(time) >= Math.fround(b.time)
+    )
+      throw new Error(
+        "Mixed rotation is too sharp for the timeline precision.",
+      );
+    added.add(time);
+    if (added.size > 2000)
+      throw new Error(
+        "Mixed rotation would exceed 2,000 keys on one object. Shorten the clips or simplify the track.",
+      );
+    const middle = { ...a, time, rotation: angles };
+    refine(a, middle, depth + 1);
+    result.push(middle);
+    refine(middle, b, depth + 1);
+  }
+  for (let i = 1; i < keys.length; i++) {
+    refine(keys[i - 1], keys[i], 0);
+    result.push(keys[i]);
+  }
+  return result;
+}
+
+const axes = ["x", "y", "z"] as const;
 
 function sceneAnimation(
   bindings: readonly Binding[],
@@ -169,35 +244,69 @@ function sceneAnimation(
     const path =
       (byId ? node.id : "nodes." + String(nodes.length)) + ".transform.";
     nodes.push(node);
-    for (const key of ["position", "scale"] as const) {
-      const { keys, interpolation } = samples(frames, key, added);
-      tracks.push(
-        new AnimationTrack({
-          path: path + key,
-          interpolation,
-          times: keys.map(({ time }) => time),
-          adapter: vector3Adapter,
-          values: keys.map((frame) => new Vector3(...frame[key])),
-        }),
+    // Object JSON can retain independent scalar tracks and Euler angles.
+    // Keep quaternion tracks intact if a clip also contains spherical motion.
+    const intervals = byId ? frames.slice(0, -1) : [];
+    const split = (key: keyof KeyModes) =>
+      intervals.some((f) => Array.isArray(f.interpolation?.[key])) &&
+      !(
+        key === "rotation" &&
+        intervals.some((f) => f.interpolation?.rotation === "spherical")
       );
-    }
-    const rotation = samples(frames, "rotation", added);
-    tracks.push(
-      new AnimationTrack({
-        path: path + "rotation",
-        interpolation: rotation.interpolation,
-        times: rotation.keys.map(({ time }) => time),
-        adapter: quaternionAdapter,
-        values: rotation.keys.map(({ rotation: [x, y, z] }) =>
-          new Quaternion().setFromEuler({
-            x: x * rad,
-            y: y * rad,
-            z: z * rad,
-            order: "XYZ",
+    for (const key of ["position", "scale", "rotation"] as const) {
+      if (split(key)) {
+        const prefix =
+          key === "rotation" ? node.id + ".eulerRotation" : path + key;
+        for (const [axis, label] of axes.entries()) {
+          const { keys, interpolation } = samples(
+            frames,
+            key,
+            added,
+            undefined,
+            axis,
+          );
+          tracks.push(
+            new AnimationTrack({
+              path: prefix + "." + label,
+              interpolation,
+              times: keys.map(({ time }) => time),
+              adapter: numberAdapter,
+              values: keys.map(
+                (frame) => frame[key][axis] * (key === "rotation" ? rad : 1),
+              ),
+            }),
+          );
+        }
+        continue;
+      }
+      const sampled = samples(frames, key, added);
+      const keys =
+        key === "rotation"
+          ? rotationSamples(sampled.keys, added)
+          : sampled.keys;
+      const data = {
+        path: path + key,
+        interpolation: sampled.interpolation,
+        times: keys.map(({ time }) => time),
+      };
+      if (key === "rotation") {
+        tracks.push(
+          new AnimationTrack({
+            ...data,
+            adapter: quaternionAdapter,
+            values: keys.map((frame) => rotationQuaternion(frame.rotation)),
           }),
-        ),
-      }),
-    );
+        );
+      } else {
+        tracks.push(
+          new AnimationTrack({
+            ...data,
+            adapter: vector3Adapter,
+            values: keys.map((frame) => new Vector3(...frame[key])),
+          }),
+        );
+      }
+    }
     if (frames.some((frame) => frame.weights)) {
       // The editable transform belongs to the assembly, but glTF applies
       // weights directly to its drawable mesh.
@@ -211,15 +320,14 @@ function sceneAnimation(
         throw new Error("A weight track needs a mesh with morph targets.");
       const index = mesh === node ? nodes.length - 1 : nodes.push(mesh) - 1;
       const extra = mesh === node ? added : new Set<number>();
-      const { keys, interpolation } = samples(
-        frames,
-        "weights",
-        extra,
-        mesh.morphTargetWeights,
-      );
-      if (mesh !== node) countKeys(mesh, frames, extra);
-      const times = keys.map(({ time }) => time);
-      mesh.morphTargetWeights.forEach((bind, slot) => {
+      const weights = mesh.morphTargetWeights;
+      const packed = split("weights")
+        ? undefined
+        : samples(frames, "weights", extra, weights);
+      weights.forEach((bind, slot) => {
+        const { keys, interpolation } =
+          packed ?? samples(frames, "weights", extra, weights, slot);
+        const times = keys.map(({ time }) => time);
         tracks.push(
           new AnimationTrack({
             path: byId
@@ -232,6 +340,7 @@ function sceneAnimation(
           }),
         );
       });
+      if (mesh !== node) countKeys(mesh, frames, extra);
     }
     countKeys(node, frames, added);
   }
@@ -308,38 +417,43 @@ function sample(
   };
 }
 
-// glTF supplies one sampler for a vector or for all morph weights. Object JSON
-// also permits component curves, which can share a hold only if they all step.
+// Resolve the same precedence as sample(): authored components override a
+// vector curve, while missing axes inherit that vector or keep the bind pose.
 function modesFor(channels?: Channels) {
   if (!channels) return;
   const modes: KeyModes = {};
-  const grouped = new Map<keyof KeyModes, boolean>();
-  let euler = false;
-  for (const [key, track] of channels) {
-    const name = key.split(".")[0];
-    if (name === "eulerRotation") euler = true;
-    const prop =
-      name === "eulerRotation"
-        ? "rotation"
-        : name === "weight"
-          ? "weights"
-          : name;
+  const steps = (tracks: (AnimationTrackLike | undefined)[]) => {
+    const indices = tracks.flatMap((track, i) =>
+      track?.interpolation === "step" ? [i] : [],
+    );
+    if (!indices.length) return;
+    return tracks.every((track) => !track || track.interpolation === "step")
+      ? ("step" as const)
+      : indices;
+  };
+  for (const key of ["position", "scale", "rotation"] as const) {
+    const name = key === "rotation" ? "eulerRotation" : key;
+    const vector = channels.get(name);
+    const components = axes.map(
+      (axis) => channels.get(name + "." + axis) ?? vector,
+    );
+    const quaternion =
+      key === "rotation" ? channels.get("rotation") : undefined;
     if (
-      prop === "weights" ||
-      prop === "scale" ||
-      prop === "position" ||
-      prop === "rotation"
+      quaternion &&
+      quaternion.interpolation !== "step" &&
+      !components.some(Boolean)
     ) {
-      grouped.set(
-        prop,
-        grouped.get(prop) !== false && track.interpolation === "step",
-      );
+      modes.rotation = "spherical";
+      continue;
     }
+    const mode = steps(components.map((component) => component ?? quaternion));
+    if (mode) modes[key] = mode;
   }
-  for (const [key, held] of grouped) if (held) modes[key] = "step";
-  const rotation = channels.get("rotation");
-  if (!euler && rotation && rotation.interpolation !== "step")
-    modes.rotation = "spherical";
+  const weights = steps(
+    [0, 1, 2, 3].map((i) => channels.get("weight." + String(i))),
+  );
+  if (weights) modes.weights = weights;
   return Object.keys(modes).length ? modes : undefined;
 }
 
