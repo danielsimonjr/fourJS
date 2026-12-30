@@ -1274,6 +1274,14 @@
         "packages/fourjs/src/trackball-controls.ts"
       ],
       "reason": "The add-on exposes the r187 gesture lifecycle, camera settings and reset state using the native TrackballControls input driver."
+    },
+    {
+      "names": ["ConvexHull"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/ConvexHull.ts",
+        "packages/geometry/src/convex-hull.ts"
+      ],
+      "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
     }
   ]
 }

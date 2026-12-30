@@ -60,6 +60,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/OBB.js`                     | `./compat/addons/math/OBB.js`                     |
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
+| `three/addons/math/ConvexHull.js`              | `./compat/addons/math/ConvexHull.js`              |
+| `three/addons/math/Octree.js`                  | `./compat/addons/math/Octree.js`                  |
 | `three/addons/utils/BufferGeometryUtils.js`    | `./compat/addons/utils/BufferGeometryUtils.js`    |
 
 On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
@@ -589,3 +591,9 @@ Use `NURBSSurface` for rectangular control nets indexed by U then V, and `NURBSV
 Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample triangles. Set a per-vertex density with `setWeightAttribute(name)`, then call `build()`. A random generator returning values in [0, 1) makes scattering reproducible. Samples are in local coordinates. CPU sampling cannot read a borrowed WebGL buffer.
 
 `ColorConverter` works in the current RGB space. The Display P3, linear Rec. 2020 and extended sRGB descriptors in `ColorSpaces.js` are already registered by fourJS. `Lut` maps a scalar to a range of up to 65,536 intervals. The table includes both endpoints. Creating a legend canvas requires a browser document.
+
+### Test a model for collisions
+
+Build a static world-space snapshot with `new ConvexHull().setFromObject(object)` or `new Octree().fromGraphNode(object)`. Rebuild after editing transforms or geometry. A hull requires a noncoplanar volume and up to 16,384 finite points. Walk its faces using their connected half-edges. Face order depends on the native hull solver.
+
+The octree accepts up to 131,072 triangles and a subdivision depth from 0 to 16. When further subdivision would exceed its budget, the remaining triangles stay in a leaf for exact testing. Rays hit front-facing triangles. A sphere or capsule query computes one correction pass. Recheck after applying a correction when multiple surfaces overlap.
