@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Instanced geometry
+
+- Use per-instance attributes in mesh position and color graphs. Change the active count without rebuilding the geometry, and retain it through Object JSON export and import.
+
 ### 2026-12-30 — Layered textures
 
 - Bind packed byte volumes and image arrays to native shader graphs. Track changed array layers and preserve depth when copying or serializing the texture.

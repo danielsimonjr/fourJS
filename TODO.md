@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check repeated geometry with explicit counts, interleaved attributes and changing vertex input rates on both renderers.
+
 - [x] Verify array layers and volume slices on both GPU backends against the recorded texel values at three mip levels.
 
 - [x] Verify independent material reflections and scene fallback, including live changes to rotation, map replacement and GPU memory after disposal.
