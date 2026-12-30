@@ -341,7 +341,27 @@ export function propertyClip() {
     buffer,
   };
 }
-import { oscSquare, uniform, vec3 } from "three/tsl";
+import { Fn, overloadingFn, oscSquare, uniform, vec3 } from "three/tsl";
+
+/** Compile scalar and vector Fn signatures using only the public TSL imports. */
+export function functionSurface() {
+  const phase = uniform(0.25);
+  const offset = Fn(({ x, y = phase }) => x.add(y), {
+    x: "float",
+    y: "float",
+    return: "float",
+  });
+  const intensity = Fn(([value]) => offset({ x: value })).setLayout({
+    name: "intensity",
+    type: "float",
+    inputs: [{ name: "value", type: "float" }],
+  });
+  const tint = Fn(({ rgb }) => rgb.mul(phase), { rgb: "vec3", return: "vec3" });
+  const shade = overloadingFn([intensity, tint]);
+  return new MeshBasicNodeMaterial({
+    colorNode: shade(vec3(0.2, 0.5, 1)).mul(shade(0.5)),
+  });
+}
 
 export function animatedSurface() {
   const phase = uniform(0.25);

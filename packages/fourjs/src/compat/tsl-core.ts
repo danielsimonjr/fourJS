@@ -316,11 +316,15 @@ function operation(name: string): Operation | undefined {
 
 const authored = /* @__PURE__ */ new WeakSet<TslNode>();
 
+/** Distinguish authored nodes from plain named function arguments without invoking user code. */
+export function isTslNode(value: unknown): value is TslNode {
+  return authored.has(value as TslNode);
+}
+
 function snapshot(input: TslInput): Build {
   if (typeof input === "number" || typeof input === "boolean")
     return (b) => b.constant(input);
-  if (!authored.has(input))
-    throw new TypeError("Expected a numeric TSL operand.");
+  if (!isTslNode(input)) throw new TypeError("Expected a numeric TSL operand.");
   return input.build;
 }
 

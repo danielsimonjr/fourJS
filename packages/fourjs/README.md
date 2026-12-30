@@ -746,6 +746,30 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Reuse a typed shader expression
+
+Import `Fn` and `overloadingFn` from `fourJS/compat/tsl` or use the exact `three/tsl` alias. A function takes positional arguments or one record. It returns a typed expression that you can reuse in several materials. The body runs when each graph first builds the call, so use a uniform for values that change between frames.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { Fn, overloadingFn, uniform, vec3 } from "fourJS/compat/tsl";
+
+const gain = uniform(0.75);
+const brighten = Fn(({ value, amount = gain }) => value.mul(amount));
+const red = Fn(([x]) => vec3(x, 0, 0), { x: "float", return: "vec3" });
+const tint = Fn(({ rgb }) => rgb, { rgb: "vec3", return: "vec3" });
+const swatch = overloadingFn([red, tint]);
+const material = new MeshBasicNodeMaterial({
+  colorNode: brighten({ value: swatch(vec3(0.8, 0.5, 0.15)) }),
+});
+
+gain.value = 0.5;
+```
+
+Use a JavaScript `return` or an arrow expression to return a scalar, vector or matrix. The optional layout declares a return type such as `"float"`, a record as above, or an ordered signature such as `{ inputs: [{ name: "x", type: "float" }], return: "vec3" }`. You can also call `setLayout` on the function. Missing arguments use the body's destructuring defaults. Overloads require layouts and positional arguments. Exact matches take priority and the first matching declaration wins ties. Floating-point inputs support vector-width conversion.
+
+Use numeric or Boolean literals and typed nodes as arguments. Read a texture in a closure or pass its sampled value. Calls inline into the closed graph. Function bodies are trusted application code and stay out of serialized graphs. Statement blocks with output parameters, shader source strings and runtime expression text are unsupported. Recursive builds fail at the native depth limit.
+
 ### Typed surface helpers
 
 Use the functions from `fourJS/compat/tsl` with a `MeshBasicNodeMaterial` from `fourJS/compat/webgpu`. This example projects a texture onto a mesh and blends it toward a haze color with increasing view depth.
