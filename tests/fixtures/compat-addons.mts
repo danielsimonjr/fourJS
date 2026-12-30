@@ -18,6 +18,30 @@ import {
   CompressedCubeTexture,
   RGBA_S3TC_DXT1_Format,
 } from "three";
+import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+export function compose(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+) {
+  const composer = new EffectComposer(renderer);
+  const passes: Pass[] = [
+    new RenderPass(scene, camera),
+    new FXAAPass(),
+    new OutputPass(),
+  ];
+  for (const pass of passes) composer.addPass(pass);
+  const quad = new FullScreenQuad(new MeshBasicMaterial());
+  composer.setSize(640, 360);
+  composer.render(0.016);
+  return { composer, passes, quad };
+}
+
 import { DDSLoader } from "three/addons/loaders/DDSLoader.js";
 import { KTXLoader } from "three/addons/loaders/KTXLoader.js";
 

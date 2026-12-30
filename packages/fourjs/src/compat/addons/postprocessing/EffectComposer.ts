@@ -1,0 +1,222 @@
+import { FrameTimer } from "../../../frame-timer.js";
+import { HalfFloatType } from "../../constants.js";
+import { checkRaster } from "../../image-utils.js";
+import { Vector2 } from "../../math.js";
+import { WebGLRenderTarget } from "../../render-target.js";
+import {
+  Pass,
+  restoreAfter,
+  type PassRenderer,
+  type PassTarget,
+} from "./Pass.js";
+
+interface Buffers {
+  first: PassTarget;
+  second: PassTarget;
+  borrowed: boolean;
+  width: number;
+  height: number;
+  ratio: number;
+}
+
+function dimensions(
+  renderer: PassRenderer,
+  width: number,
+  height: number,
+  ratio: number,
+  half: boolean,
+) {
+  if (
+    !Number.isFinite(ratio) ||
+    ratio <= 0 ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width < 0 ||
+    height < 0
+  )
+    throw new RangeError("Invalid composer size or pixel ratio.");
+  const w = Math.max(1, Math.floor(width * ratio)),
+    h = Math.max(1, Math.floor(height * ratio));
+  checkRaster(w, h, half ? 8 : 4);
+  const limit = renderer.capabilities.maxTextureSize;
+  if (limit > 0 && (w > limit || h > limit))
+    throw new RangeError(
+      "Composer surface exceeds the renderer texture limit.",
+    );
+  return { w, h };
+}
+function buffers(renderer: PassRenderer, target?: PassTarget): Buffers {
+  if (
+    target &&
+    (!(target instanceof WebGLRenderTarget) ||
+      target.layers ||
+      "isWebGLCubeRenderTarget" in target ||
+      target.native.disposed ||
+      target.depthTexture)
+  )
+    throw new TypeError(
+      "Supply a live 2D WebGLRenderTarget without a sampled depth attachment.",
+    );
+  const half = target
+    ? target.native.format === "rgba16float"
+    : !!renderer.capabilities.floatRenderTargets;
+  const size = renderer.getSize(new Vector2());
+  const ratio = target ? 1 : renderer.getPixelRatio();
+  const width = target?.width ?? size.x,
+    height = target?.height ?? size.y;
+  const { w, h } = dimensions(renderer, width, height, ratio, half);
+  const create = () =>
+    new WebGLRenderTarget(w, h, {
+      type: half ? HalfFloatType : undefined,
+      depthBuffer: target?.depthBuffer,
+      stencilBuffer: target?.native.stencil,
+      samples: target?.native.samples,
+    });
+  return {
+    width,
+    height,
+    ratio,
+    first: target ?? create(),
+    second: create(),
+    borrowed: !!target,
+  };
+}
+function release(pair: Buffers, keep?: PassTarget) {
+  if (!pair.borrowed && pair.first !== keep) pair.first.dispose();
+  if (pair.second !== keep) pair.second.dispose();
+}
+/** Synchronous pass scheduling with two persistent, linear render targets. */
+export class EffectComposer {
+  readonly passes: Pass[] = [];
+  renderToScreen = true;
+  #pair: Buffers;
+  #running = false;
+  #disposed = false;
+  readonly #timer = new FrameTimer();
+  readBuffer: PassTarget;
+  writeBuffer: PassTarget;
+  constructor(
+    readonly renderer: PassRenderer,
+    renderTarget?: PassTarget,
+  ) {
+    this.#pair = buffers(renderer, renderTarget);
+    this.writeBuffer = this.renderTarget1;
+    this.readBuffer = this.renderTarget2;
+  }
+  get renderTarget1() {
+    return this.#pair.first;
+  }
+  get renderTarget2() {
+    return this.#pair.second;
+  }
+  #idle() {
+    if (this.#disposed) throw new Error("EffectComposer is disposed.");
+    if (this.#running)
+      throw new Error("Cannot modify or re-enter a running EffectComposer.");
+  }
+  swapBuffers() {
+    const current = this.readBuffer;
+    this.readBuffer = this.writeBuffer;
+    this.writeBuffer = current;
+  }
+  addPass(pass: Pass) {
+    this.insertPass(pass, this.passes.length);
+  }
+  insertPass(pass: Pass, index: number) {
+    this.#idle();
+    if (!Number.isInteger(index) || index < 0 || index > this.passes.length)
+      throw new RangeError("Invalid pass index.");
+    if (!(pass instanceof Pass) || pass.disposed)
+      throw new TypeError("Expected a live Pass.");
+    pass.setSize(this.renderTarget1.width, this.renderTarget1.height);
+    this.passes.splice(index, 0, pass);
+  }
+  removePass(pass: Pass) {
+    this.#idle();
+    const index = this.passes.indexOf(pass);
+    if (index >= 0) this.passes.splice(index, 1);
+  }
+  isLastEnabledPass(index: number) {
+    for (let i = index + 1; i < this.passes.length; i++)
+      if (this.passes[i].enabled) return false;
+    return true;
+  }
+  render(deltaTime?: number) {
+    this.#idle();
+    this.#timer.update();
+    const delta = deltaTime ?? this.#timer.delta;
+    if (!Number.isFinite(delta) || delta < 0)
+      throw new RangeError("Invalid composer frame delta.");
+    if (!this.#pair.width || !this.#pair.height) return;
+    const { readBuffer, writeBuffer } = this;
+    const active = this.passes.filter((p) => p.enabled);
+    this.#running = true;
+    try {
+      restoreAfter(this.renderer, () => {
+        for (const [index, pass] of active.entries()) {
+          if (pass.disposed)
+            throw new Error("Remove disposed passes before rendering.");
+          pass.renderToScreen =
+            this.renderToScreen && index === active.length - 1;
+          pass.render(
+            this.renderer,
+            this.writeBuffer,
+            this.readBuffer,
+            delta,
+            false,
+          );
+          if (pass.needsSwap) this.swapBuffers();
+        }
+      });
+    } catch (error) {
+      this.readBuffer = readBuffer;
+      this.writeBuffer = writeBuffer;
+      throw error;
+    } finally {
+      this.#running = false;
+    }
+  }
+  reset(renderTarget?: PassTarget) {
+    this.#idle();
+    const next = buffers(this.renderer, renderTarget);
+    try {
+      for (const pass of this.passes)
+        pass.setSize(next.first.width, next.first.height);
+    } catch (error) {
+      release(next);
+      throw error;
+    }
+    release(this.#pair, next.first);
+    this.#pair = next;
+    this.writeBuffer = next.first;
+    this.readBuffer = next.second;
+  }
+  setPixelRatio(ratio: number) {
+    this.#resize(this.#pair.width, this.#pair.height, ratio);
+  }
+  setSize(width: number, height: number) {
+    this.#resize(width, height, this.#pair.ratio);
+  }
+  #resize(width: number, height: number, ratio: number) {
+    this.#idle();
+    const { w, h } = dimensions(
+      this.renderer,
+      width,
+      height,
+      ratio,
+      this.renderTarget1.native.format === "rgba16float",
+    );
+    this.renderTarget1.setSize(w, h);
+    this.renderTarget2.setSize(w, h);
+    Object.assign(this.#pair, { width, height, ratio });
+    for (const pass of this.passes) pass.setSize(w, h);
+  }
+  dispose() {
+    if (this.#disposed) return;
+    this.#idle();
+    this.#disposed = true;
+    this.#timer.dispose();
+    release(this.#pair);
+    this.passes.length = 0;
+  }
+}

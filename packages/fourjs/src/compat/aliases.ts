@@ -44,6 +44,16 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/lines/webgpu/Wireframe.js",
     "three/addons/utils/BufferGeometryUtils.js":
       prefix + "addons/utils/BufferGeometryUtils.js",
+    "three/addons/postprocessing/Pass.js":
+      prefix + "addons/postprocessing/Pass.js",
+    "three/addons/postprocessing/EffectComposer.js":
+      prefix + "addons/postprocessing/EffectComposer.js",
+    "three/addons/postprocessing/RenderPass.js":
+      prefix + "addons/postprocessing/RenderPass.js",
+    "three/addons/postprocessing/FXAAPass.js":
+      prefix + "addons/postprocessing/FXAAPass.js",
+    "three/addons/postprocessing/OutputPass.js":
+      prefix + "addons/postprocessing/OutputPass.js",
     "three/addons/loaders/DDSLoader.js": prefix + "addons/loaders/DDSLoader.js",
     "three/addons/loaders/KTXLoader.js": prefix + "addons/loaders/KTXLoader.js",
     "three/addons/loaders/GLTFLoader.js":

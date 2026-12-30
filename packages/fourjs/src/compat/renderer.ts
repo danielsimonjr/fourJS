@@ -1,3 +1,5 @@
+import { outputEffect } from "./output-effect.js";
+import { NoToneMapping } from "./constants.js";
 import { Rectangle2 } from "@fourjs/math";
 import { copyWebglFramebufferToTexture } from "@fourjs/render-webgl";
 import { copyWebgpuFramebufferToTexture } from "@fourjs/render-webgpu";
@@ -15,7 +17,6 @@ import {
   setCubeBackground,
   setEnvironmentLight,
   setSceneTextureBackground,
-  OUTPUT_TRANSFORM_EFFECT,
 } from "@fourjs/render";
 import {
   GlBatching,
@@ -137,6 +138,13 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #disposed = false;
   #initializing?: Promise<void>;
   autoClear = true;
+  toneMapping: number = NoToneMapping;
+  get toneMappingExposure() {
+    return this.native.toneMappingExposure ?? 1;
+  }
+  set toneMappingExposure(value: number) {
+    this.native.toneMappingExposure = value;
+  }
   readonly shadowMap = new ShadowMap();
   outputColorSpace: typeof SRGBColorSpace | typeof LinearSRGBColorSpace =
     SRGBColorSpace;
@@ -469,7 +477,11 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     // Render transparencies in linear light and perform the transfer once,
     // after blending. Off-screen targets stay in linear working space.
     let target = this.#target?.native;
-    const convert = !xr && !target && this.outputColorSpace === SRGBColorSpace;
+    const srgb = this.outputColorSpace === SRGBColorSpace;
+    const convert =
+      !xr && !target && (srgb || this.toneMapping !== NoToneMapping)
+        ? outputEffect(this.toneMapping, this.toneMappingExposure, srgb)
+        : null;
     if (convert) {
       this.#output ??= new NativeTarget({
         width,
@@ -527,7 +539,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       this.native.renderEffect({
         kind: "effect",
         source: target.colorTexture,
-        effect: OUTPUT_TRANSFORM_EFFECT,
+        effect: convert,
       });
     }
   }

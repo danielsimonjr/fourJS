@@ -250,6 +250,26 @@
       "types": "./dist/compat/addons/loaders/FontLoader.d.ts",
       "import": "./dist/compat/addons/loaders/FontLoader.js"
     },
+    "./compat/addons/postprocessing/Pass.js": {
+      "types": "./dist/compat/addons/postprocessing/Pass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/Pass.js"
+    },
+    "./compat/addons/postprocessing/EffectComposer.js": {
+      "types": "./dist/compat/addons/postprocessing/EffectComposer.d.ts",
+      "import": "./dist/compat/addons/postprocessing/EffectComposer.js"
+    },
+    "./compat/addons/postprocessing/RenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderPass.js"
+    },
+    "./compat/addons/postprocessing/FXAAPass.js": {
+      "types": "./dist/compat/addons/postprocessing/FXAAPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/FXAAPass.js"
+    },
+    "./compat/addons/postprocessing/OutputPass.js": {
+      "types": "./dist/compat/addons/postprocessing/OutputPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/OutputPass.js"
+    },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
