@@ -7047,3 +7047,7 @@ Compatibility batches reuse vacant IDs in ascending order. Native allocation kee
 ### 2026-12-30 — Host drawable ownership
 
 A compatibility HTML texture borrows the DOM child and owns its native paint capture. Cloning shares the child but creates new subscriptions. Disposing a clone releases its listener and native image without removing the caller's canvas elements.
+
+### 2026-12-30 — Cube render targets
+
+Cube targets publish into a stable sampleable texture. The six-face atlas uses bounded CPU readback of at most 64 MiB per capture. WebGL has synchronous readback. WebGPU callers await initialization and capture before sampling.

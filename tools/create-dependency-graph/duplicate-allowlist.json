@@ -135,13 +135,28 @@
       "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
     },
     {
-      "names": ["RenderTarget", "RendererOptions"],
+      "names": ["RendererOptions"],
       "filesGlob": [
         "packages/fourjs/src/compat/renderer.ts",
-        "packages/render/src/render-target.ts",
         "packages/render/src/renderer.ts"
       ],
       "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
+    },
+    {
+      "names": ["RenderTarget"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/render-target.ts",
+        "packages/render/src/render-target.ts"
+      ],
+      "reason": "The r187 target accepts dimensions and options and owns a native attachment set. The native target handles allocation, resizing and resource lifetime."
+    },
+    {
+      "names": ["CubeCamera"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/cube-camera.ts",
+        "packages/render/src/cube-camera.ts"
+      ],
+      "reason": "The r187 camera provides six child cameras and a caller-provided cube target. The native CubeCamera owns a capture atlas and returns a native texture."
     },
     {
       "names": ["Path"],
