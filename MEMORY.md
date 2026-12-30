@@ -7039,3 +7039,7 @@ An XR session can have only one active presentation loop across the compatibilit
 ### 2026-12-30 — Native point clouds and toolpaths
 
 Use the native PCD reader for binary and field-major LZF data. G-code visualization groups linear paths by move type and optionally layer. Release model-owned geometry and materials if a completed load is canceled or no callback takes ownership.
+
+### 2026-12-30 — Batch identity and bounds
+
+Compatibility batches reuse vacant IDs in ascending order. Native allocation keeps increasing by default. The facade bounds both reserved source slots and the packed transformed copies. Use indexed batch bounds to exclude unreferenced positions.

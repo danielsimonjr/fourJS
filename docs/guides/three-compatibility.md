@@ -333,6 +333,23 @@ group.dispose();
 
 The snapshot accepts finite scalars, vectors, colors and matrices. Each bound material shares later edits to the snapshot. Changes to the original cells remain independent.
 
+### Batch several shapes
+
+Use `BatchedMesh` for different rigid triangle shapes sharing one solid basic, standard or physical material. All shapes must agree on the standard vertex streams and index mode.
+
+```js
+const batch = new BatchedMesh(32, 2048, 6144, material);
+const shape = batch.addGeometry(box);
+const instance = batch.addInstance(shape);
+batch.setMatrixAt(instance, transform);
+batch.setColorAt(instance, new Color(0xffaa33));
+scene.add(batch);
+```
+
+The renderer stages a transformed copy for each instance. Both reserved geometry and expanded draws must fit within 1,048,576 vertices and 3,145,728 indices. A batch supports up to 100,000 slots. Deleted slots can be reused, so discard their IDs. Use the batch’s bounds methods for indexed geometry with unused vertices. Generic world bounds can include those unused positions.
+
+Use Object JSON for round trips. Expand instances to ordinary meshes before exporting OBJ, STL, PLY or glTF. A custom sort callback is unsupported.
+
 ## Import point clouds and toolpaths
 
 Import `PCDLoader` from `three/addons/loaders/PCDLoader.js` with the fourJS alias map. It reads ASCII, binary and LZF-compressed point clouds. Set `littleEndian` before parsing binary fields. Check the returned points geometry for normal, color, intensity and label attributes.

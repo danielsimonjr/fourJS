@@ -169,6 +169,18 @@ export function customInstances(base: BufferGeometry) {
   return new Mesh(geometry.clone(), material);
 }
 
+import { BatchedMesh, Matrix4, Color, MeshBasicMaterial } from "three";
+
+export function batchTriangles(geometry: BufferGeometry) {
+  const batch = new BatchedMesh(10, 128, 256, new MeshBasicMaterial());
+  const shape = batch.addGeometry(geometry);
+  const id = batch.addInstance(shape);
+  batch.setMatrixAt(id, new Matrix4()).setColorAt(id, new Color(0xff1100));
+  const count: number = batch.getGeometryRangeAt(shape).count;
+  const color: Color = batch.getColorAt(id, new Color());
+  return { batch, count, color };
+}
+
 export function readWavefront(obj: string, mtl: string) {
   const library = new MTLLoader().parse(mtl, "models/");
   try {

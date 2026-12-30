@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4530,
-    "e": 15182,
-    "re": 5489
+    "f": 4542,
+    "e": 15206,
+    "re": 5493
   },
   "s": {
-    "loc": 1172021,
-    "cls": 900,
-    "int": 2011,
-    "fn": 3879,
+    "loc": 1174485,
+    "cls": 913,
+    "int": 2014,
+    "fn": 3883,
     "tg": 77,
     "en": 25,
-    "co": 2266,
-    "toi": 2248
+    "co": 2267,
+    "toi": 2255
   },
   "c": { "rtc": 0, "toc": 16, "rtf": 0, "tof": 38, "rtp": [] },
   "mod": {
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 100,
+      "f": 109,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -374,11 +374,11 @@
         "STLExporter",
         "visitMeshes",
         "withDraws",
+        "DDSLoader",
+        "GCodeLoader",
         "GLTF",
         "GLTFLoader",
-        "MTLLoader",
-        "OBJLoader",
-        "PLYLoader"
+        "KTXLoader"
       ],
       "cls": [
         "FirstPersonControls",
@@ -393,9 +393,13 @@
         "OBJExporter",
         "PLYExporter",
         "STLExporter",
+        "DDSLoader",
+        "GCodeLoader",
         "GLTFLoader",
+        "KTXLoader",
         "MTLLoader",
         "OBJLoader",
+        "PCDLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
@@ -442,6 +446,10 @@
         "MeshLambertMaterial",
         "MeshPhongMaterial",
         "MeshToonMaterial",
+        "CompressedTextureLoader",
+        "CompressedTexture",
+        "CompressedArrayTexture",
+        "CompressedCubeTexture",
         "Controls",
         "LineCurve",
         "LineCurve3",
@@ -596,7 +604,12 @@
         "IESSpotLight",
         "ProjectorLight",
         "WebGPURenderer",
-        "MeshBasicNodeMaterial"
+        "MeshBasicNodeMaterial",
+        "ControllerSpace",
+        "HandSpace",
+        "WebXRController",
+        "WebXRManager",
+        "XRViews"
       ],
       "int": [
         "GLTFExporterOptions",

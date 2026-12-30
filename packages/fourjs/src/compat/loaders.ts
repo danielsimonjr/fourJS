@@ -63,6 +63,8 @@ import {
 } from "./lights.js";
 import { Bone, Skeleton, SkinnedMesh } from "./skinning.js";
 import { Euler, Vector2, Vector3, Sphere, Matrix4 } from "./math.js";
+import { BatchedMesh } from "./batched-mesh.js";
+import { batchBudget, batchTables } from "./batch-json.js";
 import { InstancedMesh, maxInstances } from "./instanced-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
@@ -1147,9 +1149,33 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   parse(input: unknown, onLoad?: (result: Object3D) => void) {
     const source = doc(input);
     const skins = new Map<SkinnedMesh<G.BufferGeometry, Material>, Doc>();
+    const batches = batchTables(source.object),
+      budget = batchBudget();
     const shapes = this.parseShapes(source.shapes);
+    // Uninitialized batches own an empty BufferGeometry with no position stream.
+    const geometryRecords = batches.empty.size
+      ? records(source.geometries).map((entry) => {
+          const g = doc(entry);
+          if (!batches.empty.has(g.uuid)) return entry;
+          const data = doc(g.data);
+          if (
+            Object.keys(doc(data.attributes)).length ||
+            data.index !== undefined
+          )
+            return entry;
+          return {
+            ...g,
+            data: {
+              ...data,
+              attributes: {
+                position: { array: [], itemSize: 3, type: "Float32Array" },
+              },
+            },
+          };
+        })
+      : source.geometries;
     const geometries = new Map(
-        Object.entries(this.parseGeometries(source.geometries, shapes)),
+        Object.entries(this.parseGeometries(geometryRecords, shapes)),
       ),
       images = new Map<string, TextureSource>(),
       textures = new Map<string, Texture>(),
@@ -1180,6 +1206,26 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           const sprite = new Sprite(material);
           sprite.center.fromArray(center);
           return sprite;
+        }
+        case "BatchedMesh": {
+          const material = byId(materials, d.material);
+          if (!(
+            material instanceof MeshBasicMaterial ||
+            material instanceof MeshStandardMaterial
+          ))
+            throw new TypeError("Invalid batch material.");
+          instanceBudget -= finite(d.maxInstanceCount);
+          if (instanceBudget < 0)
+            throw new RangeError("Batch instance budget exceeded.");
+          return BatchedMesh.fromBatch(
+            {
+              object: d,
+              source: byId(geometries, d.geometry).native,
+              images: batches.images,
+              budget,
+            },
+            material,
+          );
         }
         case "Points":
         case "Line":
@@ -1397,6 +1443,12 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const record of records(source.images)) {
         const d = doc(record),
           key = id(d.uuid);
+        if (batches.images.has(key)) {
+          if (batches.images.get(key)?.uuid)
+            throw new RangeError("Duplicate batch image UUID.");
+          batches.images.set(key, d);
+          continue;
+        }
         unique(images, key);
         const image = imageFrom(d);
         image.uuid = key;
@@ -1405,6 +1457,12 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const record of records(source.textures)) {
         const d = doc(record),
           key = id(d.uuid);
+        if (batches.textures.has(key)) {
+          if (batches.textures.get(key) !== d.image)
+            throw new RangeError("Inconsistent batch texture image.");
+          batches.textures.delete(key);
+          continue;
+        }
         unique(textures, key);
         const texture = textureFrom(d, images);
         texture.uuid = key;
@@ -1437,7 +1495,11 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       }
     } catch (error) {
       for (const node of nodes.values())
-        if (node instanceof InstancedMesh || node instanceof SkinnedMesh)
+        if (
+          node instanceof InstancedMesh ||
+          node instanceof BatchedMesh ||
+          node instanceof SkinnedMesh
+        )
           node.dispose();
         else if (node instanceof Mesh) node.native.dispose();
         else if (
@@ -1451,6 +1513,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const texture of textures.values()) texture.dispose();
       throw error;
     }
+    // A batch owns its independent editable copy of each shape.
+    for (const key of batches.standalone) geometries.get(key)?.dispose();
     onLoad?.(root);
     return root;
   }

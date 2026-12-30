@@ -9,6 +9,7 @@ import {
   primitiveRange,
 } from "../../primitives.js";
 import type { BufferGeometry } from "../../geometry.js";
+import { BatchedMesh } from "../../batched-mesh.js";
 import { InstancedMesh } from "../../instanced-mesh.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
@@ -23,6 +24,8 @@ export function visitMeshes(
 ): void {
   root.updateWorldMatrix(true, true, true);
   root.traverse((object) => {
+    if (object instanceof BatchedMesh)
+      throw new TypeError("Expand BatchedMesh before exporting this format.");
     if (object instanceof InstancedMesh)
       throw new TypeError("Expand InstancedMesh before exporting this format.");
     if (object instanceof Mesh) visit(object);
@@ -48,6 +51,8 @@ export function withDraws<T>(
   root.updateWorldMatrix(true, true, true);
   try {
     root.traverse((object) => {
+      if (object instanceof BatchedMesh)
+        throw new TypeError("Expand BatchedMesh before exporting this format.");
       if (object instanceof InstancedMesh)
         throw new TypeError(
           "Expand InstancedMesh before exporting this format.",
