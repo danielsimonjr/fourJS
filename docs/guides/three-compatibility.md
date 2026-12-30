@@ -225,9 +225,9 @@ overlay.enabled = true;
 
 `AfterimagePass` uses two half-float history surfaces. Each frame retains a fraction of the previous value for each channel above 0.1, then takes the maximum of that result and the current input. Set `trails.uniforms.damp.value` between 0 and 1 or call `trails.reset()` on a camera cut. A change of renderer or input dimensions starts fresh history.
 
-`SavePass` copies the current read buffer to its own half-float target without swapping or presenting. To save bytes instead, supply a separate unsigned-byte `WebGLRenderTarget`. The composer resizes the save target even when capture is disabled. Capture again after a resize. Dispose a supplied target yourself.
+`SavePass` copies the current read buffer to its own half-float target without swapping or presenting. Keep the snapshot separate from both composer buffers. To save bytes instead, supply a separate unsigned-byte `WebGLRenderTarget`. The composer resizes the save target even when capture is disabled. Capture again after a resize. Dispose a supplied target yourself.
 
-`TexturePass` borrows a live 2D texture or a saved color attachment. At unit opacity it replaces the input. Below one it blends premultiplied RGBA over the current image, or over the renderer's clear color and alpha when `overlay.clear = true`. To fill the current buffer explicitly, import `ClearPass` from `three/addons/postprocessing/ClearPass.js` and add `new ClearPass(0x102030, 1)` before the overlay. Both passes keep the current read buffer.
+`TexturePass` borrows a live 2D texture or a saved color attachment. WebGPU requires `float32-filterable` for 32-bit float overlays. At unit opacity it replaces the input. Below one it blends premultiplied RGBA over the current image, or over the renderer's clear color and alpha when `overlay.clear = true`. To fill the current buffer explicitly, import `ClearPass` from `three/addons/postprocessing/ClearPass.js` and add `new ClearPass(0x102030, 1)` before the overlay. Both passes keep the current read buffer.
 
 ## Draw two views
 

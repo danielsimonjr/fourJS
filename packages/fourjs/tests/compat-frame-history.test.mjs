@@ -269,8 +269,9 @@ it("overlays into separate storage before publishing and handles texture replace
   expect(pass.needsSwap).toBe(false);
   const frame = () => pass.render(renderer, write, read);
   frame();
-  expect(draws[0].effect.textures.overlay).toBe(image.native);
-  expect(draws[0].effect.uniforms.blend).toBe(0);
+  expect(draws[1].effect.textures.overlay).toBe(image.native);
+  expect(draws[1].effect.uniforms.blend).toBe(0);
+  expect(draws[0].source).toBe(read.texture);
   const scratch = draws[0].target;
   expect(draws[1].source).toBe(scratch.colorTexture);
   expect(draws[1].target).toBe(read.native);
@@ -306,6 +307,38 @@ it("overlays into separate storage before publishing and handles texture replace
   expect(image.disposed || saved.native.disposed).toBe(false);
   for (const item of [image, read, write, saved, half]) item.dispose();
   expect(memory()).toEqual(before);
+});
+
+it("checks the WebGPU float32 sampling feature before allocating or drawing", () => {
+  const { renderer, draws } = device();
+  renderer.native.nativeDevice = { features: new Set() };
+  const read = rgba(),
+    write = rgba();
+  const map = new F.DataTexture(
+    new Float32Array(4),
+    1,
+    1,
+    F.RGBAFormat,
+    F.FloatType,
+  );
+  const pass = new TexturePass(map);
+  const before = memory();
+  expect(() => pass.render(renderer, write, read)).toThrow(
+    /float32-filterable/,
+  );
+  expect(draws).toEqual([]);
+  expect(memory()).toEqual(before);
+  renderer.native.nativeDevice.features.add("float32-filterable");
+  pass.render(renderer, write, read);
+  expect(draws[1].target).toBe(read.native);
+  expect(draws[1].effect.textures.overlay).toBe(map.native);
+  pass.map = read.texture;
+  expect(() => pass.render(renderer, write, read)).toThrow(/destination/);
+  expect(draws).toHaveLength(2);
+  pass.dispose();
+  map.dispose();
+  read.dispose();
+  write.dispose();
 });
 
 it("updates a live video map and checks feedback, dimensionality and disposal", () => {
