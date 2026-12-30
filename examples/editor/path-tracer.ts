@@ -1,4 +1,4 @@
-import { channel, colorMap, detailNormal } from "./trace-material.js";
+import { channel, colorMap, detailNormal, hitUV } from "./trace-material.js";
 import { rayIndex, type SurfaceHit } from "./ray-index.js";
 import {
   fogOpacity,
@@ -67,31 +67,26 @@ function coverage(hit: SurfaceHit) {
     positions,
     texture,
     maps,
-    uvs,
     alphaCutoff,
     transparent,
   } = hit.mesh;
   let alpha = opacity;
   if (colors && colors.length * 3 === positions.length * 4)
     alpha *= attribute(colors, hit, 4, 3);
-  if (uvs && (texture || maps?.alpha)) {
-    const u = attribute(uvs, hit, 2, 0),
-      v = attribute(uvs, hit, 2, 1);
-    if (texture) alpha *= channel(texture, u, v, 3);
-    if (maps?.alpha) alpha *= channel(maps.alpha, u, v, 1);
-  }
+  if (texture) alpha *= channel(texture, ...hitUV(hit, texture), 3);
+  if (maps?.alpha) alpha *= channel(maps.alpha, ...hitUV(hit, maps.alpha), 1);
   if (alphaCutoff && alpha < alphaCutoff) return 0;
   return transparent === false ? 1 : clamp(alpha);
 }
-function albedo(hit: SurfaceHit, u: number, v: number) {
-  const { colors, positions, texture, uvs } = hit.mesh;
+function albedo(hit: SurfaceHit) {
+  const { colors, positions, texture } = hit.mesh;
   let color = hit.mesh.color;
   if (colors)
     color = mul(
       color,
       vertex(colors, hit, (3 * colors.length) / positions.length),
     );
-  if (texture && uvs) color = mul(color, colorMap(texture, u, v));
+  if (texture) color = mul(color, colorMap(texture, ...hitUV(hit, texture)));
   return color;
 }
 function display(value: number, mode: ViewSettings["toneMapping"]) {
@@ -224,30 +219,36 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       if (dot(n, n) < 1e-14) n = target.normal;
       n = unit(n);
       if (dot(n, direction) > 0) n = scale(n, -1);
-      const { maps, uvs } = mesh;
-      const mapped = maps || mesh.texture;
-      const u = mapped && uvs ? attribute(uvs, target, 2, 0) : 0;
-      const v = mapped && uvs ? attribute(uvs, target, 2, 1) : 0;
-      const paint = albedo(target, u, v);
+      const { maps } = mesh;
+      const paint = albedo(target);
       const emission = maps?.emissive
-        ? mul(mesh.emission, colorMap(maps.emissive, u, v))
+        ? mul(
+            mesh.emission,
+            colorMap(maps.emissive, ...hitUV(target, maps.emissive)),
+          )
         : mesh.emission;
       radiance = plus(radiance, mul(gain, emission));
-      if (maps?.light)
+      if (maps?.light) {
+        const coords = hitUV(target, maps.light);
         radiance = plus(
           radiance,
           mul(
             gain,
             mul(paint, [
-              channel(maps.light, u, v, 0),
-              channel(maps.light, u, v, 1),
-              channel(maps.light, u, v, 2),
+              channel(maps.light, ...coords, 0),
+              channel(maps.light, ...coords, 1),
+              channel(maps.light, ...coords, 2),
             ]),
           ),
           mesh.lightIntensity ?? 1,
         );
+      }
       const occlusion = maps?.ao
-        ? clamp(1 - (mesh.aoIntensity ?? 1) * (1 - channel(maps.ao, u, v, 0)))
+        ? clamp(
+            1 -
+              (mesh.aoIntensity ?? 1) *
+                (1 - channel(maps.ao, ...hitUV(target, maps.ao), 0)),
+          )
         : 1;
       if (mesh.unlit) return plus(radiance, mul(gain, paint), occlusion);
       if (maps?.normal || maps?.bump) {
@@ -258,22 +259,31 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
           geometric,
           dot(geometric, direction) > 0 ? -epsilon : epsilon,
         );
-        const detail = detailNormal(target, n, u, v);
+        const detail = detailNormal(target, n);
         if (dot(detail, direction) <= 0) n = detail;
       } else origin = plus(origin, n, epsilon);
       const metalness =
         mesh.metalness *
-        (maps?.metalness ? channel(maps.metalness, u, v, 2) : 1);
+        (maps?.metalness
+          ? channel(maps.metalness, ...hitUV(target, maps.metalness), 2)
+          : 1);
       const roughness =
         mesh.roughness *
-        (maps?.roughness ? channel(maps.roughness, u, v, 1) : 1);
+        (maps?.roughness
+          ? channel(maps.roughness, ...hitUV(target, maps.roughness), 1)
+          : 1);
       const ior = mesh.ior ?? 1.5;
       const dielectric =
         ((ior - 1) / (ior + 1)) ** 2 * (mesh.specularIntensity ?? 1);
       const tint = mesh.specularColor ?? white;
       const f0 = plus(
         scale(
-          maps?.specular ? mul(tint, colorMap(maps.specular, u, v)) : tint,
+          maps?.specular
+            ? mul(
+                tint,
+                colorMap(maps.specular, ...hitUV(target, maps.specular)),
+              )
+            : tint,
           dielectric * (1 - metalness),
         ),
         paint,

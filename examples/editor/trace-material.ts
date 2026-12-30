@@ -64,6 +64,29 @@ export function colorMap(image: TraceTexture, u: number, v: number): Vec {
   ];
 }
 
+/** Apply the material slot's transform once, before filtering or computing bump gradients. */
+export function transformUV(
+  image: TraceTexture,
+  u: number,
+  v: number,
+): [number, number] {
+  const m = image.matrix;
+  return m ? [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]] : [u, v];
+}
+
+/** Interpolate the selected UV attribute at one ray hit. */
+export function hitUV(hit: SurfaceHit, image: TraceTexture): [number, number] {
+  const { mesh, a, b, c, u, v } = hit;
+  const data = image.uv1 ? mesh.uvs1 : mesh.uvs;
+  if (!data) return [0, 0];
+  const w = 1 - u - v;
+  return transformUV(
+    image,
+    data[2 * a] * w + data[2 * b] * u + data[2 * c] * v,
+    data[2 * a + 1] * w + data[2 * b + 1] * u + data[2 * c + 1] * v,
+  );
+}
+
 function cross(a: Vec, b: Vec): Vec {
   return [
     a[1] * b[2] - a[2] * b[1],
@@ -78,19 +101,32 @@ function dot(a: Vec, b: Vec) {
 /** Reconstruct a tangent frame from the posed triangle. Preserve mirrored UV
  * handedness. Degenerate triangles and zero slopes use the input normal.
  */
-export function detailNormal(
+export function detailNormal(hit: SurfaceHit, n: Vec): Vec {
+  const { maps } = hit.mesh;
+  if (maps?.normal) n = detail(hit, n, maps.normal, false);
+  if (maps?.bump) n = detail(hit, n, maps.bump, true);
+  return n;
+}
+
+function detail(
   hit: SurfaceHit,
   n: Vec,
-  u: number,
-  v: number,
+  image: TraceTexture,
+  height: boolean,
 ): Vec {
   const { mesh, a, b, c } = hit;
-  const { uvs, positions: p, maps } = mesh;
-  if (!uvs || (!maps?.normal && !maps?.bump)) return n;
-  const du = uvs[2 * b] - uvs[2 * a],
-    dv = uvs[2 * b + 1] - uvs[2 * a + 1];
-  const du2 = uvs[2 * c] - uvs[2 * a],
-    dv2 = uvs[2 * c + 1] - uvs[2 * a + 1];
+  const p = mesh.positions;
+  const uvs = image.uv1 ? mesh.uvs1 : mesh.uvs;
+  if (!uvs) return n;
+  const [ax, ay] = transformUV(image, uvs[2 * a], uvs[2 * a + 1]);
+  const [bx, by] = transformUV(image, uvs[2 * b], uvs[2 * b + 1]);
+  const [cx, cy] = transformUV(image, uvs[2 * c], uvs[2 * c + 1]);
+  const du = bx - ax,
+    dv = by - ay,
+    du2 = cx - ax,
+    dv2 = cy - ay;
+  const u = ax + du * hit.u + du2 * hit.v,
+    v = ay + dv * hit.u + dv2 * hit.v;
   const det = du * dv2 - dv * du2;
   if (Math.abs(det) < 1e-12) return n;
   const t: Vec = [0, 0, 0];
@@ -108,14 +144,13 @@ export function detailNormal(
   let x = 0,
     y = 0,
     z = 1;
-  if (maps.normal) {
+  if (!height) {
     const scale = mesh.normalScale ?? 1;
-    x = (channel(maps.normal, u, v, 0) * 2 - 1) * scale;
-    y = (channel(maps.normal, u, v, 1) * 2 - 1) * (mesh.normalScaleY ?? scale);
-    z = channel(maps.normal, u, v, 2) * 2 - 1;
-  }
-  if (maps.bump) {
-    const h = maps.bump;
+    x = (channel(image, u, v, 0) * 2 - 1) * scale;
+    y = (channel(image, u, v, 1) * 2 - 1) * (mesh.normalScaleY ?? scale);
+    z = channel(image, u, v, 2) * 2 - 1;
+  } else {
+    const h = image;
     const factor = (mesh.bumpScale ?? 1) * 0.5;
     // The worker has no screen derivatives. Use centered texel gradients.
     x +=

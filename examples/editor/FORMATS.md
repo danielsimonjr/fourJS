@@ -57,7 +57,17 @@ A packed glTF metallic-roughness texture supplies **Roughness** from the green c
 
 Under **Advanced material → Texture maps**, **Normal scale** sets X and also Y until you set **Normal scale Y**. A negative Y carries the glTF normal direction into the editor’s bottom-up texture coordinates. Object JSON supports independent X and Y scales. GLB and glTF require equal magnitudes. Use the same or opposite signs to match the image.
 
-Only the primary UV stream survives model import. Bake additional UV sets, per-map transforms and sampler settings into the material before import for predictable results. Model exchange can lose separate alpha, bump and displacement maps. Keep the project file to preserve the editing controls.
+### UV sets and sampling
+
+For a triangle mesh, open **Advanced material → Texture maps → Texture coordinates**. Choose **Mapped texture**, then set its UV stream, offset, repeat and rotation. Coordinates start at the lower left. A negative repeat mirrors an axis. Wrap each axis independently. Magnification and minification control the raster sampler. The CPU still renderer uses the magnification filter at the base image level. **Reset mapping** returns the selected map to UV0, identity, clamp-to-edge and linear filtering. Each edit supports Undo.
+
+To add a second set, use **Geometry → Modifier → Unwrap UV1** on an editable mesh with up to 8,192 triangles. **Unwrap UVs** replaces the first set. A material using UV1 needs a mesh with that stream before assignment. Old projects use UV0 by default. The light map supports UV set and sampler changes only. Environment, matcap and gradient use generated coordinates.
+
+GLB, glTF and Object JSON preserve two authored UV sets for triangle meshes. For glTF, provide consecutive `TEXCOORD_0` and `TEXCOORD_1` attributes even when a material uses only UV1. The editor converts glTF’s top-left coordinates and `KHR_texture_transform` into the editor orientation. An imported Object JSON rotation pivot is folded into its offset.
+
+- glTF scales, rotates and translates. Object JSON rotates before scaling. Use **Rotate before scaling** to select this order. A rotated nonuniform scale may fit only one format. In that case, export to that format or keep the project.
+- glTF packs roughness and metalness into one image. Use matching dimensions, UVs, wrapping and filters for these maps. Object JSON and project files support independent bindings.
+- Model exchange can lose separate alpha, bump and displacement maps. Keep the project file to preserve all editing controls.
 
 Object JSON keeps a camera-facing Sprite and its SpriteMaterial with center, tint, local color map, screen rotation, size attenuation, opacity, alpha test, alpha hash, blending and depth controls. Use an untransformed color map. Sprites resized with **Width** or **Height** export under an extra transform so their children and animated scale stay unchanged. Prefer **Scale** when you want a single node.
 

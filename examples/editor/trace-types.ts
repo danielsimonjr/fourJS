@@ -1,3 +1,4 @@
+import type { Bindings } from "./texture-uv.js";
 import type { Texture, TextureWrap, TextureFilter } from "fourJS/render";
 import type { Node } from "fourJS/scene";
 import type { Vec } from "./types.js";
@@ -10,6 +11,8 @@ export interface TraceTexture {
   wrapS?: TextureWrap;
   wrapT?: TextureWrap;
   filter?: TextureFilter;
+  uv1?: boolean;
+  matrix?: readonly number[];
 }
 type TraceSlot =
   | "normal"
@@ -24,6 +27,7 @@ type TraceSlot =
 
 /** Editor-only bindings absent from StandardMaterial. Captured before crossing to a worker. */
 export interface TraceDetail {
+  sampling?: Bindings;
   alpha?: Texture;
   bump?: Texture;
   bumpScale?: number;
@@ -38,6 +42,7 @@ export interface TraceMesh {
   indices?: Uint32Array | Uint16Array;
   normals?: Float32Array;
   uvs?: Float32Array;
+  uvs1?: Float32Array;
   colors?: Float32Array;
   color: Vec;
   emission: Vec;

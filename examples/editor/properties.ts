@@ -292,6 +292,7 @@ export function properties(
           "normals",
           "tangents",
           "uvs",
+          "uvs1",
           "colors",
         ] as const) {
           const values = source[key];

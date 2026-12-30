@@ -546,6 +546,7 @@ async function startViewport(
         ...materialMaps(assembly.item, textures.get),
         world: environment ?? undefined,
       });
+    textures.prune();
     invalidate();
   }
   function object(id: string) {
@@ -889,6 +890,7 @@ async function startViewport(
         for (const { mesh } of surfaces)
           if (mesh.name === "Paint")
             details.set(mesh, {
+              sampling: s.sampling,
               alpha,
               displacement,
               bump,

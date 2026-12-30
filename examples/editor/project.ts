@@ -287,6 +287,7 @@ function readMesh(value: unknown): MeshData {
   if (buffer.tangents !== undefined)
     mesh.tangents = data(buffer.tangents, count * 4);
   if (buffer.uvs !== undefined) mesh.uvs = data(buffer.uvs, count * 2);
+  if (buffer.uvs1 !== undefined) mesh.uvs1 = data(buffer.uvs1, count * 2);
   if (buffer.colors !== undefined) {
     const values = data(buffer.colors);
     if (values.length !== count * 3 && values.length !== count * 4)
@@ -579,6 +580,22 @@ export function checkCapacity(items: readonly Item[]): void {
     indices += it.mesh?.indices?.length ?? 0;
     frames += it.keyframes?.length ?? 0;
     images += materialImageBytes(it);
+    if (it.surface?.sampling) {
+      if (
+        it.kind === "Sprite" ||
+        (it.mesh?.mode && it.mesh.mode !== "triangles")
+      )
+        throw Error("Texture coordinates require a triangle surface.");
+      if (
+        !it.mesh?.uvs1 &&
+        Object.values(it.surface.sampling).some(
+          (binding) => binding.channel === 1,
+        )
+      )
+        throw Error(
+          "This material needs UV1. Unwrap UV1 or switch its texture maps to UV0.",
+        );
+    }
     if (it.mesh?.skin?.bones.some((id) => !byId.get(id)?.bone))
       throw Error("This mesh needs a missing bone. Keep the rig together.");
     let parent = it.parentId;

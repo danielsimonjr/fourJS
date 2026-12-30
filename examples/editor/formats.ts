@@ -8,7 +8,9 @@ import {
 } from "fourJS";
 import { writeWorld } from "./model-world-write.js";
 import { load, maxBytes, type Project } from "./project.js";
-import type { Texture } from "fourJS/render";
+import { StandardMaterial } from "fourJS/materials";
+import { Mesh, type Texture } from "fourJS/render";
+import { requirePackedFactors } from "./material-options.js";
 import { requireMeshExport } from "./sprite-display.js";
 import { sceneJson } from "./model-json.js";
 import type { Group, Node } from "fourJS/scene";
@@ -112,6 +114,15 @@ export function exportModel(
     exportExtensions.includes(format)
   )
     requireMeshExport(scene);
+  if (format === "glb" || format === "gltf") {
+    const checkFactors = (node: Node) => {
+      if (!node.visible) return;
+      if (node instanceof Mesh && node.material instanceof StandardMaterial)
+        requirePackedFactors(node.material);
+      for (const child of node.children) checkFactors(child);
+    };
+    checkFactors(scene);
+  }
   const options = {
     animations:
       format === "glb" || format === "gltf"
