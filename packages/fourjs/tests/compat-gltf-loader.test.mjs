@@ -1,5 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { boxGeometry, exportGeometryGlb } from "@fourjs/geometry";
+import { createGltfLoader } from "@fourjs/assets";
+import {
+  boxGeometry,
+  exportGeometryGlb,
+  liveGeometryCount,
+} from "@fourjs/geometry";
+import { liveMaterialCount } from "@fourjs/materials";
+import { liveTextureCount } from "@fourjs/render";
+import { instantiateGltf } from "../src/gltf.js";
+import { convertGltf } from "../src/compat/addons/loaders/gltf-scene.js";
 import { GLTFLoader } from "../src/compat/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "../src/compat/addons/exporters/GLTFExporter.js";
 import {
@@ -510,4 +519,59 @@ it("checks image headers before canvas readback and closes browser bitmaps", asy
   expect(result.scene.children[0].material.map.image.data[0]).toBe(64);
   expect(close).toHaveBeenCalledTimes(3);
   result.dispose();
+});
+
+function liveResources() {
+  return [liveGeometryCount(), liveMaterialCount(), liveTextureCount()];
+}
+
+const decodeTexture = () => ({
+  width: 1,
+  height: 1,
+  data: Uint8Array.of(1, 2, 3, 255),
+});
+
+it("reclaims decoded textures, unused geometry and generated surfaces on success and after partial conversion", async () => {
+  const before = liveResources();
+  const doc = JSON.parse(textured());
+  doc.meshes.push({ primitives: [{ attributes: { POSITION: 0 } }] });
+  doc.nodes.push({ mesh: 1 });
+  const loader = new GLTFLoader().setTextureDecoder(decodeTexture);
+  const result = await loader.parseAsync(doc);
+  expect(result.scene.children[0].material.map.native.disposed).toBe(false);
+  result.dispose();
+  result.dispose();
+  expect(liveResources()).toEqual(before);
+  doc.scenes[0].nodes = [1];
+  await expect(loader.parseAsync(doc)).rejects.toThrow(/outside/);
+  expect(liveResources()).toEqual(before);
+});
+
+it("keeps editable buffers independent across documents and native instances of one asset", async () => {
+  const before = liveResources();
+  const asset = await createGltfLoader({ decodeTexture }).load(
+    new Response(textured()),
+    "shared.gltf",
+  );
+  const original = instantiateGltf(asset);
+  const first = convertGltf(asset);
+  const second = convertGltf(asset);
+  const a = first.scene.children[0];
+  const b = second.scene.children[0];
+  const buffer = b.geometry.native;
+  const source = original.nodes[0].bindGeometry;
+  expect(a.geometry.native).not.toBe(buffer);
+  expect(buffer).not.toBe(source);
+  expect(a.geometry).toBe(first.scene.children[1].geometry);
+  first.dispose();
+  expect(buffer.disposed).toBe(false);
+  expect(b.material.map.native.disposed).toBe(false);
+  expect(b.geometry.getAttribute("position").count).toBe(3);
+  second.dispose();
+  expect(buffer.disposed).toBe(true);
+  expect(source.disposed).toBe(false);
+  expect(original.materials[0].map.disposed).toBe(false);
+  original.dispose();
+  asset.dispose();
+  expect(liveResources()).toEqual(before);
 });
