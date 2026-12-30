@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check camera frusta against disjoint views, inspect light projections and read back depth and normal pixels in both renderers.
+- [x] Exercise mutable animation groups, per-member restoration and packed property mixing. Verify compatibility diagnostics without redirecting native messages.
+
 - [x] Verify camera-facing sprites, shared material state, typed uniform copies and moving rig guides on the compatibility entry points.
 - [x] Test pointer lock, first-person navigation and flight with real keyboard, touch and pointer events. Check teardown and focus loss.
 

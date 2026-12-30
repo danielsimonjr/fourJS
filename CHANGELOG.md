@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Group animation and lighting
+
+Apply one animation to a changing group of objects, inspect visibility across multiple cameras and control when lights refresh their shadows. Editable normal and depth materials use fourJS shader graphs. Applications can redirect compatibility diagnostics through a dedicated callback.
+
 ### 2026-12-30 — Scene materials and navigation
 
 Edit and reload shared material settings, render and pick sprites, inspect bone links and share typed uniform values with native materials. First-person, fly and pointer-lock controls now use the native input system and release held controls on focus loss.

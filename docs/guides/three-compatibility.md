@@ -48,7 +48,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 
-On 2026-12-30 the runtime name inventory found 398 of 443 exports on `three`, 399 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 411 of 443 exports on `three`, 412 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -83,6 +83,8 @@ On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and mat
 For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. Calling `await renderer.setAnimationLoop(callback)` also initializes the WebGPU adapter. `getAnimationLoop()` returns its current callback or `null`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
 
 ## Draw two views
+
+Use `new FrustumArray().setFromArrayCamera(camera)` to test visibility across the subcameras. The union includes an object if at least one active view intersects it. After moving a camera, call `setFromArrayCamera` again. `getFrustum(index)` exposes mutable planes. Shrinking the view count keeps those objects for reuse and excludes the inactive views from queries.
 
 Create a `StereoCamera` and pass its left and right eyes to an `ArrayCamera`. Leave the eyes unparented. The stereo rig writes each eye's world pose from the source camera and preserves its viewport. Call `update` before drawing whenever the source pose or lens changes.
 
@@ -139,6 +141,24 @@ Use `FirstPersonControls` to look and move or `FlyControls` to fly and roll. Pas
 Use `Bone`, `Skeleton` and `SkinnedMesh` for triangles with one material, four joint influences per vertex and unsigned 16-bit joint indices. Call `bind()` after updating the world matrices. The adapter computes vertex poses on the CPU, including for bounds and ray hits. The optional bone palette is a native RGBA32F texture. Its layout differs from a byte-backed `DataTexture`.
 
 Object JSON preserves attached and detached binds. glTF accepts attached binds, including explicit bind matrices. The glTF reader imports `JOINTS_0` and `WEIGHTS_0` and uses identity inverse matrices when the file omits them. Keep joints in the scene that uses them. Each copy gets an independent pose. Bind UUID tracks to the original scene. Skinned lines and points and detached glTF export are unsupported.
+
+### Animate related objects
+
+Use a group for objects sharing a pose. Each active member keeps its own original values for restoration.
+
+```js
+const group = new AnimationObjectGroup(left, right);
+const mixer = new AnimationMixer(group);
+const track = new NumberKeyframeTrack(".position[y]", [0, 1], [0, 2]);
+const clip = new AnimationClip("Rise", 1, [track]);
+mixer.clipAction(clip).play();
+mixer.update(0.25);
+group.add(third);
+mixer.update(0.25);
+mixer.uncacheRoot(group);
+```
+
+`PropertyBinding` accepts supported transform components, quaternions, names, visibility, light and material colors and material opacity. Use a bone’s name or UUID directly. Nested property traversal and indexed material, bone and morph-target paths are unsupported. Groups allow up to 100,000 cached binding slots. For manual `PropertyMixer` updates, alternate the accumulation index after each apply.
 
 ### Load Wavefront files
 
@@ -276,6 +296,12 @@ Use `scene.background` for a flat image, a panorama or a cube. Use `scene.enviro
 
 For a cube, use `CubeTextureLoader.loadAsync` with six equally sized square images ordered +X, −X, +Y, −Y, +Z, −Z. Their combined decoded data is limited to 64 MiB. Pass trusted URLs to the loader. Scene JSON accepts embedded byte images only. Derived panorama faces are limited to 384 pixels per side and use roughness filtering when mipmaps are enabled. Dispose a texture when every scene using it is finished. The texture owns its derived images.
 
+### Inspect shadows and surface data
+
+Change `light.shadow.mapSize`, the shadow camera or bias before the next draw. Set `autoUpdate` to false and `needsUpdate` to true to refresh on demand. The native renderer allocates a square tile using the larger map dimension. Six point-light viewports use a local three-by-two layout. These coordinates describe the light’s faces independently of the packed GPU atlas. Spotlights use the native cone limits. The renderer keeps ownership of its atlas. Disposing a shadow also disposes any custom `map` or `mapPass` assigned to it.
+
+Use `MeshDepthMaterial` for depth packing into one to four channels or `MeshNormalMaterial` for view-space normals. Their texture controls use the primary UV coordinates and byte images. Material and object loaders preserve supported map references. Dispose images separately. These two surfaces support ordinary and skinned meshes. Instanced meshes and variable wireframe widths remain unsupported.
+
 ## Animate a shader value
 
 With the exact aliases above, build a deferred color expression and change its phase between draws. Keep the node and material alive while the scene uses them.
@@ -297,6 +323,10 @@ phase.value = 0.75;
 Bind `surface` to a mesh and dispose it when finished. Uniform slots accept numbers, colors, floating-point vectors and matrices. Preserve the type and the length of uniform arrays. The renderer reads reachable values once per frame and updates object and view data at draw time. `frameId` counts renderer frames, including those where the surface was hidden. The clock starts when the renderer first uses `time` or `deltaTime`. Its delta spans the interval between frames that used the clock.
 
 Integer operations, color transforms, blend modes, UV mapping, oscillators and selected camera and object attributes use the same typed fourJS graph. A helper can require specific input dimensions, geometry attributes or a particular graph stage. Screen passes need the corresponding texture bindings. Tone mapping takes an explicit input color. The [browser test](../../tests/browser/webgpu/mrt.spec.ts) checks the rendered result of changing a uniform on both backends.
+
+## Capture diagnostics
+
+`setConsoleFunction((level, message, ...details) => { /* record the message */ })` handles compatibility messages and loader errors without an explicit callback. Use `getConsoleFunction()` to save the previous function and restore it in a `finally` block. Passing `null` restores the host console. The compatibility helpers retain the upstream message prefix. `warnOnce` remembers up to 4,096 distinct messages. The native fourJS development logger stays independent.
 
 ## Check the application contract
 

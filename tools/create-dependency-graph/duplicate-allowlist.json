@@ -1099,6 +1099,14 @@
         "packages/materials/src/sprite-material.ts"
       ],
       "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
+    },
+    {
+      "names": ["FrustumArray"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/math.ts",
+        "packages/render/src/frustum-array.ts"
+      ],
+      "reason": "Compatibility cameras expose ordered, editable planes through individual Frustum objects. Native render views keep packed culling coefficients in their own pool."
     }
   ]
 }
