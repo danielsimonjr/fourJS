@@ -170,6 +170,30 @@
       "types": "./dist/compat/addons/curves/NURBSVolume.d.ts",
       "import": "./dist/compat/addons/curves/NURBSVolume.js"
     },
+    "./compat/addons/math/Capsule.js": {
+      "types": "./dist/compat/addons/math/Capsule.d.ts",
+      "import": "./dist/compat/addons/math/Capsule.js"
+    },
+    "./compat/addons/math/ColorConverter.js": {
+      "types": "./dist/compat/addons/math/ColorConverter.d.ts",
+      "import": "./dist/compat/addons/math/ColorConverter.js"
+    },
+    "./compat/addons/math/ColorSpaces.js": {
+      "types": "./dist/compat/addons/math/ColorSpaces.d.ts",
+      "import": "./dist/compat/addons/math/ColorSpaces.js"
+    },
+    "./compat/addons/math/Lut.js": {
+      "types": "./dist/compat/addons/math/Lut.d.ts",
+      "import": "./dist/compat/addons/math/Lut.js"
+    },
+    "./compat/addons/math/MeshSurfaceSampler.js": {
+      "types": "./dist/compat/addons/math/MeshSurfaceSampler.d.ts",
+      "import": "./dist/compat/addons/math/MeshSurfaceSampler.js"
+    },
+    "./compat/addons/math/OBB.js": {
+      "types": "./dist/compat/addons/math/OBB.d.ts",
+      "import": "./dist/compat/addons/math/OBB.js"
+    },
     "./compat/addons/math/ImprovedNoise.js": {
       "types": "./dist/compat/addons/math/ImprovedNoise.d.ts",
       "import": "./dist/compat/addons/math/ImprovedNoise.js"

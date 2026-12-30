@@ -49,6 +49,12 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/curves/NURBSSurface.js`          | `./compat/addons/curves/NURBSSurface.js`          |
 | `three/addons/curves/NURBSUtils.js`            | `./compat/addons/curves/NURBSUtils.js`            |
 | `three/addons/curves/NURBSVolume.js`           | `./compat/addons/curves/NURBSVolume.js`           |
+| `three/addons/math/Capsule.js`                 | `./compat/addons/math/Capsule.js`                 |
+| `three/addons/math/ColorConverter.js`          | `./compat/addons/math/ColorConverter.js`          |
+| `three/addons/math/ColorSpaces.js`             | `./compat/addons/math/ColorSpaces.js`             |
+| `three/addons/math/Lut.js`                     | `./compat/addons/math/Lut.js`                     |
+| `three/addons/math/MeshSurfaceSampler.js`      | `./compat/addons/math/MeshSurfaceSampler.js`      |
+| `three/addons/math/OBB.js`                     | `./compat/addons/math/OBB.js`                     |
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 | `three/addons/utils/BufferGeometryUtils.js`    | `./compat/addons/utils/BufferGeometryUtils.js`    |
@@ -574,3 +580,9 @@ const middle = arc.getPoint(0.5);
 ```
 
 Use `NURBSSurface` for rectangular control nets indexed by U then V, and `NURBSVolume` for lattices indexed by U, V then W. Control edits affect the next sample. After editing a curve call `updateArcLengths()` before distance-based queries. The functions in `NURBSUtils.js` use the original knot coordinates. A selected span disambiguates one-sided derivatives at a repeated knot. Degree and derivative order are each limited to 64. Projecting a zero total weight fails.
+
+### Geometry queries and scalar colors
+
+Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample triangles. Set a per-vertex density with `setWeightAttribute(name)`, then call `build()`. A random generator returning values in [0, 1) makes scattering reproducible. Samples are in local coordinates. CPU sampling cannot read a borrowed WebGL buffer.
+
+`ColorConverter` works in the current RGB space. The Display P3, linear Rec. 2020 and extended sRGB descriptors in `ColorSpaces.js` are already registered by fourJS. `Lut` maps a scalar to a range of up to 65,536 intervals. The table includes both endpoints. Creating a legend canvas requires a browser document.

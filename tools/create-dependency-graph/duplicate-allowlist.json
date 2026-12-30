@@ -1242,6 +1242,22 @@
         "packages/geometry/src/merge-vertices.ts"
       ],
       "reason": "The compatibility wrapper selects r187 truncation and maps native welded streams into a compatibility BufferGeometry. Native welding retains its default nearest-grid behavior."
+    },
+    {
+      "names": ["Capsule"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/Capsule.ts",
+        "packages/math/src/capsule.ts"
+      ],
+      "reason": "Expose start and end as live axis aliases and return compatibility vectors from clones while retaining native capsule intersection tests."
+    },
+    {
+      "names": ["MeshSurfaceSampler"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+        "packages/geometry/src/surface-sampler.ts"
+      ],
+      "reason": "The add-on takes a mutable compatibility mesh and positional destinations. Native MeshSurfaceSampler owns the cumulative distribution and interpolates the decoded streams."
     }
   ]
 }

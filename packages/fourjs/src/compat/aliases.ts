@@ -39,6 +39,14 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/curves/NURBSUtils.js": prefix + "addons/curves/NURBSUtils.js",
     "three/addons/curves/NURBSVolume.js":
       prefix + "addons/curves/NURBSVolume.js",
+    "three/addons/math/Capsule.js": prefix + "addons/math/Capsule.js",
+    "three/addons/math/ColorConverter.js":
+      prefix + "addons/math/ColorConverter.js",
+    "three/addons/math/ColorSpaces.js": prefix + "addons/math/ColorSpaces.js",
+    "three/addons/math/Lut.js": prefix + "addons/math/Lut.js",
+    "three/addons/math/MeshSurfaceSampler.js":
+      prefix + "addons/math/MeshSurfaceSampler.js",
+    "three/addons/math/OBB.js": prefix + "addons/math/OBB.js",
     "three/addons/math/ImprovedNoise.js":
       prefix + "addons/math/ImprovedNoise.js",
     "three/addons/math/SimplexNoise.js": prefix + "addons/math/SimplexNoise.js",

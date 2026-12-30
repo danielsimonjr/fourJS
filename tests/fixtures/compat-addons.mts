@@ -605,3 +605,32 @@ export function nurbsExample() {
     1,
   );
 }
+
+import { Capsule } from "three/addons/math/Capsule.js";
+import { OBB } from "three/addons/math/OBB.js";
+import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
+import { Lut } from "three/addons/math/Lut.js";
+import { ColorConverter } from "three/addons/math/ColorConverter.js";
+import {
+  DisplayP3ColorSpace,
+  DisplayP3ColorSpaceImpl,
+} from "three/addons/math/ColorSpaces.js";
+import * as AddonMath from "three";
+
+export function sampleMeshColors(mesh: AddonMath.Mesh) {
+  const capsule = new Capsule();
+  const palette = new Lut("cooltowarm", 64);
+  const canvas: HTMLCanvasElement = palette.createCanvas();
+  const c = palette.getColor(0.5);
+  AddonMath.ColorManagement.define({
+    [DisplayP3ColorSpace]: DisplayP3ColorSpaceImpl,
+  });
+  const hsv = ColorConverter.getHSV(c, { h: 0, s: 0, v: 0 });
+  new MeshSurfaceSampler(mesh).build().sample(capsule.start, null, c);
+  return {
+    canvas,
+    capsule,
+    hsv,
+    inside: new OBB().containsPoint(capsule.start),
+  };
+}
