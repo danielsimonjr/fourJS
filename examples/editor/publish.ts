@@ -78,6 +78,15 @@ export async function publish(session: Session): Promise<Blob> {
         const response = await fetch(new URL(embedded ? name : file, root));
         if (!response.ok)
           throw Error("Build unavailable. Reload the editor and try again.");
+        if (name === "edit.html") {
+          // An exported project belongs to its host. Omit the editor's app
+          // identity and registration while keeping Vite's republish manifest.
+          const html = (await response.text()).replace(
+            /<!-- editor-app -->[\s\S]*?<!-- \/editor-app -->/,
+            "",
+          );
+          return { name, data: encoder.encode(html) };
+        }
         return { name, data: new Uint8Array(await response.arrayBuffer()) };
       },
     ),
