@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 97,
-    "totalSymbols": 7514,
-    "runtimeDuplicates": 82,
+    "duplicateCount": 102,
+    "totalSymbols": 7564,
+    "runtimeDuplicates": 86,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 82,
+      "TRUE_DUPLICATE": 86,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -31,6 +31,10 @@
     "AnimationMixer": [
       "packages/animation/src/mixer.ts",
       "packages/fourjs/src/compat/animation.ts"
+    ],
+    "BatchedMesh": [
+      "packages/fourjs/src/compat/batched-mesh.ts",
+      "packages/render/src/batched-mesh.ts"
     ],
     "Bone": [
       "packages/fourjs/src/compat/skeleton.ts",
@@ -66,6 +70,14 @@
       "packages/fourjs/src/compat/color-management.ts",
       "packages/math/src/color-management.ts"
     ],
+    "CubeCamera": [
+      "packages/fourjs/src/compat/cube-camera.ts",
+      "packages/render/src/cube-camera.ts"
+    ],
+    "CubeRenderTarget": [
+      "packages/fourjs/src/compat/webgpu.ts",
+      "packages/render/src/shader-quad-cube.ts"
+    ],
     "DirectionalLight": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
@@ -77,6 +89,10 @@
     "Euler": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/euler.ts"
+    ],
+    "ExternalTexture": [
+      "packages/fourjs/src/compat/external-texture.ts",
+      "packages/render/src/external-texture.ts"
     ],
     "FirstPersonControls": [
       "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
@@ -109,6 +125,10 @@
     "Group": [
       "packages/fourjs/src/compat/object3d.ts",
       "packages/scene/src/group.ts"
+    ],
+    "HTMLTexture": [
+      "packages/fourjs/src/compat/html-texture.ts",
+      "packages/render/src/html-texture.ts"
     ],
     "HemisphereLight": [
       "packages/fourjs/src/compat/lights.ts",
@@ -242,7 +262,7 @@
       "packages/scene/src/light.ts"
     ],
     "RenderTarget": [
-      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/render-target.ts",
       "packages/render/src/render-target.ts"
     ],
     "RendererOptions": [
@@ -780,6 +800,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "BatchedMesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/batched-mesh.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/batched-mesh.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Bone",
       "category": "class",
       "definers": [
@@ -920,6 +960,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "CubeCamera",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/cube-camera.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/cube-camera.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "DirectionalLight",
       "category": "class",
       "definers": [
@@ -972,6 +1032,26 @@
         {
           "file": "packages/math/src/euler.ts",
           "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "ExternalTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/external-texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/external-texture.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1132,6 +1212,26 @@
         {
           "file": "packages/scene/src/group.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "HTMLTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/html-texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/html-texture.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1584,9 +1684,9 @@
       "category": "class",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/renderer.ts",
+          "file": "packages/fourjs/src/compat/render-target.ts",
           "package": "fourJS",
-          "public": true,
+          "public": false,
           "tag": "PLAIN"
         },
         {
@@ -1596,7 +1696,7 @@
           "tag": "PLAIN"
         }
       ],
-      "canonicalHint": "AMBIGUOUS",
+      "canonicalHint": "packages/render/src/render-target.ts",
       "tag": "TRUE_DUPLICATE"
     },
     {

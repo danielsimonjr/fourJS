@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4542
+  totalFiles: 4573
   totalModules: 6
-  totalExports: 15206
+  totalExports: 15292
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -12873,6 +12873,45 @@ modules:
             - recorded
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-batched-mesh.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - BatchedMesh
+            - buildRenderList
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - resolveWorldTransforms
+          typeOnly: false
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+          imports:
+            - GLTFExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/OBJExporter.ts
+          imports:
+            - OBJExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/STLExporter.ts
+          imports:
+            - STLExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-block-textures.test.mjs:
       externalDependencies:
         - vitest
@@ -12997,6 +13036,32 @@ modules:
             - recorded
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-cube-target.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - encodeFloat16
+            - getMaterialEnvironment
+            - liveRenderTargetCount
+            - liveTextureCount
+            - textureMemoryBytes
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - WebgpuRenderer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-curves.test.mjs:
       externalDependencies:
         - vitest
@@ -13038,6 +13103,55 @@ modules:
           imports:
             - Shape
             - ExtrudeGeometry
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-depth-textures.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - isRenderTargetTexture
+            - liveRenderTargetCount
+            - liveTextureCount
+            - textureMemoryBytes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-device-input.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-drawable.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveTextureCount
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-environment-maps.test.mjs:
@@ -13563,6 +13677,35 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-layered-target.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveRenderTargetCount
+            - liveTextureCount
+            - textureMemoryBytes
+            - renderTargetMemoryBytes
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+            - copyWebglTextureSlice
+            - readWebglTextureSlice
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - WebgpuRenderer
+            - copyWebgpuTextureSlice
+            - readWebgpuTextureSlice
           typeOnly: false
         - file: packages/fourjs/src/compat/webgpu.ts
           imports:
@@ -14848,6 +14991,32 @@ modules:
         - file: packages/render/tests/support/evaluate-screen-graph.mjs
           imports:
             - evaluateScreenGraph
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-tsl-textures.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveTextureCount
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-tsl-uv.test.mjs:
@@ -44689,6 +44858,24 @@ modules:
             - zip
           typeOnly: false
       exports: []
+    tests/browser/compat-batched.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-batched-check.ts
+          imports:
+            - registerBatchedMesh
+          typeOnly: false
+      exports: []
+    tests/browser/compat-depth.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-depth-check.ts
+          imports:
+            - registerDepthTextures
+          typeOnly: false
+      exports: []
     tests/browser/compat-environment.spec.ts:
       externalDependencies:
         - "@playwright/test"
@@ -48111,6 +48298,59 @@ modules:
           typeOnly: false
       exports:
         - probeColladaSkin
+    tests/browser/fixtures/compat-batched-check.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports:
+        - registerBatchedMesh
+    tests/browser/fixtures/compat-batched-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createRenderStatistics
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    tests/browser/fixtures/compat-cube-target-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    tests/browser/fixtures/compat-depth-check.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports:
+        - registerDepthTextures
+    tests/browser/fixtures/compat-depth-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     tests/browser/fixtures/compat-environment-page.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -48142,6 +48382,15 @@ modules:
             - WebGPURenderer
           typeOnly: false
       exports: []
+    tests/browser/fixtures/compat-frame-copy-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     tests/browser/fixtures/compat-instanced-check.ts:
       externalDependencies:
         - "@playwright/test"
@@ -48161,6 +48410,19 @@ modules:
           imports:
             - createRenderStatistics
           typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
+    tests/browser/fixtures/compat-layered-target-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
         - file: packages/fourjs/src/compat/webgpu.ts
           imports:
             - "*"
@@ -49564,9 +49826,12 @@ modules:
           typeOnly: false
         - file: packages/render/src/index.ts
           imports:
-            - ExternalTexture
             - Mesh
             - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - ExternalTexture
           typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
@@ -50756,6 +51021,15 @@ modules:
             - HTMLTexture
             - Texture
             - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - HTMLTexture
+            - WebGLUtils
+            - UnsignedByteType
+            - RGBAFormat
+            - RGBA_S3TC_DXT1_Format
+            - SRGBColorSpace
           typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
@@ -64591,6 +64865,24 @@ modules:
         - file: tests/browser/fixtures/shader-bump-normal-check.ts
           imports:
             - registerShaderBumpNormalTest
+          typeOnly: false
+      exports: []
+    tests/browser/webgpu/compat-batched.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-batched-check.ts
+          imports:
+            - registerBatchedMesh
+          typeOnly: false
+      exports: []
+    tests/browser/webgpu/compat-depth.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-depth-check.ts
+          imports:
+            - registerDepthTextures
           typeOnly: false
       exports: []
     tests/browser/webgpu/compat-environment.spec.ts:
@@ -82756,6 +83048,10 @@ modules:
           imports:
             - BufferGeometry
           typeOnly: true
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -82891,6 +83187,10 @@ modules:
           imports:
             - BufferGeometry
           typeOnly: true
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -83734,6 +84034,145 @@ modules:
         - MaterialColor
         - MeshBasicMaterialParameters
         - MeshBasicMaterial
+    packages/fourjs/src/compat/batch-json.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/three-batch.ts
+          imports:
+            - importThreeBatch
+            - storedGeometryInfo
+          typeOnly: false
+        - file: packages/fourjs/src/three-object-data.ts
+          imports:
+            - doc
+            - finite
+            - id
+            - records
+            - Doc
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-layout.ts
+          imports:
+            - capacity
+            - indexLimit
+            - slotLimit
+            - vertexLimit
+          typeOnly: false
+      exports:
+        - batchTables
+        - batchBudget
+        - BatchInput
+        - readBatch
+    packages/fourjs/src/compat/batch-layout.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+      exports:
+        - BatchRange
+        - BatchSlot
+        - vertexLimit
+        - indexLimit
+        - slotLimit
+        - capacity
+        - BatchIds
+        - checkShape
+        - allocate
+        - pack
+    packages/fourjs/src/compat/batched-mesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
+        - file: packages/fourjs/src/three-batch.ts
+          imports:
+            - batchTextureTables
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/instance-batching.ts
+          imports:
+            - instanceBounds
+          typeOnly: false
+        - file: packages/fourjs/src/compat/json-resources.ts
+          imports:
+            - ResourceTables
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Frustum
+            - Matrix4
+            - Sphere
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - raycastMesh
+            - Intersection
+            - Raycaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-layout.ts
+          imports:
+            - allocate
+            - BatchIds
+            - capacity
+            - checkShape
+            - indexLimit
+            - pack
+            - slotLimit
+            - vertexLimit
+            - BatchRange
+            - BatchSlot
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-json.ts
+          imports:
+            - readBatch
+            - BatchInput
+          typeOnly: false
+      exports:
+        - BatchedMesh
     packages/fourjs/src/compat/camera-helper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84215,6 +84654,50 @@ modules:
           typeOnly: false
       exports:
         - Controls
+    packages/fourjs/src/compat/cube-camera.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - GL_CUBE_FACE_AIMS
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+          typeOnly: true
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - WebgpuRenderer
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+            - Vector4
+            - WebGLCoordinateSystem
+            - WebGPUCoordinateSystem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - ArrayCamera
+            - PerspectiveCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - WebGLCubeRenderTarget
+            - cubeDraw
+          typeOnly: false
+        - file: packages/fourjs/src/compat/renderer.ts
+          imports:
+            - SceneRenderer
+          typeOnly: true
+      exports:
+        - CubeCamera
     packages/fourjs/src/compat/curves.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84247,6 +84730,67 @@ modules:
         - SplineCurve
         - CatmullRomCurve3
         - CurvePath
+    packages/fourjs/src/compat/depth-texture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - MAXIMUM_SURFACE_DIMENSION
+            - RenderTarget
+            - Texture
+            - encodeFloat16
+            - unpackCubeAtlas
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+          typeOnly: true
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - WebgpuRenderer
+          typeOnly: true
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - DepthFormat
+            - FloatType
+            - UnsignedIntType
+            - UnsignedShortType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - Target
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - ClampToEdgeWrapping
+            - CubeReflectionMapping
+            - LinearFilter
+            - NearestFilter
+            - NoColorSpace
+            - Texture
+            - TextureSource
+            - UVMapping
+            - ByteImage
+            - TextureMeta
+          typeOnly: false
+      exports:
+        - DepthAttachment
+        - depthOwners
+        - resizeDepth
+        - resolveDepth
+        - publishDepth
+        - depthSize
+        - DepthTexture
+        - CubeDepthTexture
     packages/fourjs/src/compat/events.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84259,6 +84803,33 @@ modules:
         - Event
         - EventDispatcher
         - Layers
+    packages/fourjs/src/compat/external-texture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - Texture
+            - ExternalTexture
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - importWebglTexture
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - importWebgpuTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+            - LinearFilter
+            - NearestFilter
+            - UVMapping
+            - TextureMeta
+          typeOnly: false
+      exports:
+        - ExternalTexture
     packages/fourjs/src/compat/file-loader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84314,6 +84885,39 @@ modules:
         - linked
         - Fog
         - FogExp2
+    packages/fourjs/src/compat/framebuffer-texture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - TextureSource
+          typeOnly: true
+        - file: packages/fourjs/src/three-texture.ts
+          imports:
+            - sampledSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - HalfFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+            - Source
+            - UVMapping
+            - NearestFilter
+            - UnsignedByteType
+            - RGBAFormat
+            - SRGBColorSpace
+            - TextureMeta
+          typeOnly: false
+      exports:
+        - FramebufferTexture
     packages/fourjs/src/compat/geometry.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84540,6 +85144,45 @@ modules:
         - Box3Helper
         - BoxHelper
         - PlaneHelper
+    packages/fourjs/src/compat/html-texture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - HTMLTexture
+            - HTMLTextureOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - DrawableChild
+          typeOnly: true
+        - file: packages/fourjs/src/three-texture.ts
+          imports:
+            - sampledSource
+          typeOnly: false
+        - file: packages/fourjs/src/three-texture-sampling.ts
+          imports:
+            - filters
+            - wraps
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - LinearFilter
+            - LinearMipmapLinearFilter
+            - NearestFilter
+            - RepeatWrapping
+            - NoColorSpace
+            - RGBAFormat
+            - Source
+            - Texture
+            - UnsignedByteType
+            - UVMapping
+            - TextureMeta
+          typeOnly: false
+      exports:
+        - DrawableChild
+        - HTMLTexture
     packages/fourjs/src/compat/image-loaders.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84605,6 +85248,7 @@ modules:
         - BrowserImage
         - FrameImage
         - ByteImage
+        - DrawableChild
         - TextureImage
         - imageSize
         - checkRaster
@@ -84780,6 +85424,79 @@ modules:
         - resourceTables
         - reference
         - libraries
+    packages/fourjs/src/compat/layer-color.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Rectangle2
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - DEFAULT_RASTER_MAXIMUM_BYTES
+            - MAXIMUM_SURFACE_DIMENSION
+            - renderTargetByteLength
+            - textureChainBytes
+            - textureSliceSize
+            - textureTexelBytes
+            - validateReadbackRegion
+            - RenderTarget
+            - TextureSlice
+            - TextureSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - HalfFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/three-texture-sampling.ts
+          imports:
+            - filters
+            - wraps
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Data3DTexture
+            - DataArrayTexture
+            - LinearFilter
+            - LinearMipmapLinearFilter
+            - LinearSRGBColorSpace
+            - NearestFilter
+            - RedFormat
+            - RGFormat
+            - RGBAFormat
+            - UnsignedByteType
+            - UVMapping
+          typeOnly: false
+      exports:
+        - LayerOptions
+        - VolumeColor
+        - ArrayColor
+        - LayerColor
+    packages/fourjs/src/compat/layered-render-target.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - RenderTarget
+            - WebGLRenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/layer-color.ts
+          imports:
+            - ArrayColor
+            - VolumeColor
+            - LayerColor
+            - LayerOptions
+          typeOnly: false
+      exports:
+        - RenderTarget3D
+        - WebGL3DRenderTarget
+        - WebGLArrayRenderTarget
     packages/fourjs/src/compat/light-helpers.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -85012,6 +85729,11 @@ modules:
             - TextureSource
             - UVMapping
           typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+            - DepthTexture
+          typeOnly: false
         - file: packages/fourjs/src/compat/image-utils.ts
           imports:
             - checkRaster
@@ -85058,6 +85780,15 @@ modules:
             - Vector3
             - Sphere
             - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-json.ts
+          imports:
+            - batchBudget
+            - batchTables
           typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
@@ -85684,6 +86415,81 @@ modules:
         - Intersection
         - Raycaster
         - raycastMesh
+    packages/fourjs/src/compat/render-target.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+            - Texture
+            - encodeFloat16
+            - float16Words
+            - unpackCubeAtlas
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - WebgpuRenderer
+          typeOnly: true
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - HalfFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/three-texture-sampling.ts
+          imports:
+            - filters
+          typeOnly: false
+        - file: packages/fourjs/src/three-environment.ts
+          imports:
+            - panoramaFaces
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+            - Texture
+            - LinearSRGBColorSpace
+            - NoColorSpace
+            - CubeReflectionMapping
+            - LinearFilter
+            - LinearMipmapLinearFilter
+            - NearestFilter
+            - UnsignedByteType
+            - RGBAFormat
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+            - DepthTexture
+            - DepthAttachment
+            - depthOwners
+            - depthSize
+            - publishDepth
+            - resizeDepth
+            - resolveDepth
+          typeOnly: false
+        - file: packages/fourjs/src/compat/layer-color.ts
+          imports:
+            - LayerColor
+          typeOnly: true
+      exports:
+        - PixelBuffer
+        - Target
+        - cubeDraw
+        - RenderTarget
+        - WebGLRenderTarget
+        - WebGLCubeRenderTarget
     packages/fourjs/src/compat/renderer.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -85692,6 +86498,18 @@ modules:
           imports:
             - Rectangle2
           typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - copyWebglFramebufferToTexture
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - copyWebgpuFramebufferToTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/framebuffer-texture.ts
+          imports:
+            - FramebufferTexture
+          typeOnly: true
         - file: packages/scene/src/index.ts
           imports:
             - createFullscreenViewport
@@ -85700,6 +86518,9 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - RenderTarget
+            - encodeFloat16
+            - textureSliceSize
+            - TextureSlice
             - setSceneFog
             - setCubeBackground
             - setEnvironmentLight
@@ -85709,6 +86530,8 @@ modules:
         - file: packages/render-webgl/src/index.ts
           imports:
             - GlBatching
+            - copyWebglTextureSlice
+            - readWebglTextureSlice
             - registerEffectPipeline
             - registerGlShadowAtlas
             - registerShadowPipeline
@@ -85755,6 +86578,11 @@ modules:
           imports:
             - Sprite
           typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+            - resolveDepth
+          typeOnly: false
         - file: packages/fourjs/src/compat/texture.ts
           imports:
             - UVMapping
@@ -85790,10 +86618,24 @@ modules:
             - SRGBColorSpace
             - LinearSRGBColorSpace
           typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - Target
+            - PixelBuffer
+            - cubeDraw
+            - WebGLCubeRenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - RenderTarget
+            - WebGLRenderTarget
+            - WebGLCubeRenderTarget
+          typeOnly: false
       exports:
         - RendererOptions
         - RenderTarget
         - WebGLRenderTarget
+        - WebGLCubeRenderTarget
         - WebGLRenderer
     packages/fourjs/src/compat/shadow-map.ts:
       externalDependencies: []
@@ -86722,6 +87564,10 @@ modules:
             - Mesh
             - MeshSurface
           typeOnly: false
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -86785,8 +87631,19 @@ modules:
           imports:
             - WebGLRenderer
             - WebGLRenderTarget
+            - WebGLCubeRenderTarget
             - RenderTarget
             - RendererOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/layered-render-target.ts
+          imports:
+            - RenderTarget3D
+            - WebGL3DRenderTarget
+            - WebGLArrayRenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cube-camera.ts
+          imports:
+            - CubeCamera
           typeOnly: false
         - file: packages/fourjs/src/compat/xr-controller.ts
           imports:
@@ -86880,6 +87737,11 @@ modules:
             - VideoFrameTexture
             - VideoTexture
           typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - DepthTexture
+            - CubeDepthTexture
+          typeOnly: false
         - file: packages/fourjs/src/compat/compressed-texture.ts
           imports:
             - CompressedArrayTexture
@@ -86959,6 +87821,23 @@ modules:
           imports:
             - TextureUtils
           typeOnly: false
+        - file: packages/fourjs/src/compat/html-texture.ts
+          imports:
+            - HTMLTexture
+            - DrawableChild
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgl-utils.ts
+          imports:
+            - WebGLUtils
+          typeOnly: false
+        - file: packages/fourjs/src/compat/external-texture.ts
+          imports:
+            - ExternalTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/framebuffer-texture.ts
+          imports:
+            - FramebufferTexture
+          typeOnly: false
         - file: packages/fourjs/src/compat/surface-materials.ts
           imports:
             - MeshNormalMaterial
@@ -87011,6 +87890,7 @@ modules:
         - MeshBasicMaterial
         - ColorRepresentation
         - MeshBasicMaterialParameters
+        - BatchedMesh
         - InstancedMesh
         - Bone
         - Skeleton
@@ -87019,11 +87899,18 @@ modules:
         - ArrowHelper
         - WebGLRenderer
         - WebGLRenderTarget
+        - WebGLCubeRenderTarget
         - RenderTarget
         - RendererOptions
+        - RenderTarget3D
+        - WebGL3DRenderTarget
+        - WebGLArrayRenderTarget
+        - CubeCamera
         - WebXRController
         - Raycaster
         - Intersection
+        - DepthTexture
+        - CubeDepthTexture
         - CompressedTextureLoader
         - DecodedBlocks
         - PMREMGenerator
@@ -87041,6 +87928,11 @@ modules:
         - ColorSpaceDefinition
         - createCanvasElement
         - TextureUtils
+        - HTMLTexture
+        - DrawableChild
+        - WebGLUtils
+        - ExternalTexture
+        - FramebufferTexture
         - MeshNormalMaterial
         - MeshDepthMaterial
         - MeshDistanceMaterial
@@ -87620,6 +88512,57 @@ modules:
         - varying
         - transformNormal
         - renderOutput
+    packages/fourjs/src/compat/tsl-textures.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderConvertNode
+            - shaderVolumeNormal
+            - NodeMaterial
+            - ShaderGraphBuilder
+            - ShaderExpression
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - isRenderTargetTexture
+            - RenderTargetTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+            - Data3DTexture
+            - DataArrayTexture
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslNode
+            - TslInput
+          typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/compressed-texture.ts
+          imports:
+            - CompressedCubeTexture
+          typeOnly: true
+      exports:
+        - TslTextureNode
+        - bindTslTextures
+        - texture
+        - textureLevel
+        - textureLoad
+        - texture3D
+        - texture3DLevel
+        - texture3DLoad
+        - cubeTexture
+        - textureSize
+        - maxMipLevel
     packages/fourjs/src/compat/tsl-uniforms.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -88242,6 +89185,19 @@ modules:
           imports:
             - WebGPUPMREMGenerator
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - TslTextureNode
+            - texture
+            - textureLevel
+            - textureLoad
+            - texture3D
+            - texture3DLevel
+            - texture3DLoad
+            - textureSize
+            - maxMipLevel
+            - cubeTexture
+          typeOnly: false
       exports:
         - TslInput
         - TslNode
@@ -88361,6 +89317,16 @@ modules:
         - TslUniform
         - UniformInput
         - PMREMGenerator
+        - TslTextureNode
+        - texture
+        - textureLevel
+        - textureLoad
+        - texture3D
+        - texture3DLevel
+        - texture3DLoad
+        - textureSize
+        - maxMipLevel
+        - cubeTexture
     packages/fourjs/src/compat/uniform-value.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -88434,6 +89400,30 @@ modules:
         - UniformsGroup
         - UniformsUtils
         - UniformsLib
+    packages/fourjs/src/compat/webgl-utils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - textureBlockLayouts
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - NoColorSpace
+            - SRGBColorSpace
+            - UnsignedByteType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture-utils.ts
+          imports:
+            - blockTextureFormat
+          typeOnly: false
+      exports:
+        - WebGLUtils
     packages/fourjs/src/compat/webgpu-lights.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -88453,10 +89443,16 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Rectangle2
+          typeOnly: true
         - file: packages/render-webgpu/src/index.ts
           imports:
             - WebgpuRenderer
             - WgpuBatching
+            - copyWebgpuTextureSlice
+            - readWebgpuTextureSlice
             - registerWebgpuNodeMaterialPipeline
           typeOnly: false
         - file: packages/fourjs/src/compat/instance-batching.ts
@@ -88466,6 +89462,8 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - Texture
+            - TextureSlice
+            - RenderTarget
             - GGX_DFG_LUT_SIZE
             - ggxDfgLutBytes
           typeOnly: false
@@ -88507,6 +89505,7 @@ modules:
             - BackSide
             - BasicDepthPacking
             - BasicShadowMap
+            - BatchedMesh
             - BezierInterpolant
             - BezierSettings
             - BitmapDecodeOptions
@@ -88549,6 +89548,8 @@ modules:
             - ConstantAlphaFactor
             - ConstantColorFactor
             - Controls
+            - CubeCamera
+            - CubeDepthTexture
             - CubeImage
             - CubeReflectionMapping
             - CubeRefractionMapping
@@ -88578,12 +89579,14 @@ modules:
             - DefaultLoadingManager
             - DepthFormat
             - DepthStencilFormat
+            - DepthTexture
             - DetachedBindMode
             - DirectionalLight
             - DirectionalLightHelper
             - DiscreteInterpolant
             - DodecahedronGeometry
             - DoubleSide
+            - DrawableChild
             - DstAlphaFactor
             - DstColorFactor
             - DynamicCopyUsage
@@ -88600,6 +89603,7 @@ modules:
             - EulerOrder
             - Event
             - EventDispatcher
+            - ExternalTexture
             - ExtrudeGeometry
             - FileLoader
             - Float16BufferAttribute
@@ -88608,6 +89612,7 @@ modules:
             - Fog
             - FogExp2
             - FrameImage
+            - FramebufferTexture
             - FrontSide
             - Frustum
             - FrustumArray
@@ -88622,6 +89627,7 @@ modules:
             - GreaterStencilFunc
             - GridHelper
             - Group
+            - HTMLTexture
             - HalfFloatType
             - HemisphereLight
             - HemisphereLightHelper
@@ -88838,6 +89844,7 @@ modules:
             - ReinhardToneMapping
             - RenderObjectRefreshType
             - RenderTarget
+            - RenderTarget3D
             - RendererOptions
             - RepeatWrapping
             - ReplaceStencilOp
@@ -88926,9 +89933,13 @@ modules:
             - VectorKeyframeTrack
             - VideoFrameTexture
             - VideoTexture
+            - WebGL3DRenderTarget
+            - WebGLArrayRenderTarget
             - WebGLCoordinateSystem
+            - WebGLCubeRenderTarget
             - WebGLRenderTarget
             - WebGLRenderer
+            - WebGLUtils
             - WebGPUCoordinateSystem
             - WebXRController
             - WireframeGeometry
@@ -88946,6 +89957,10 @@ modules:
             - setConsoleFunction
             - warn
             - warnOnce
+          typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - WebGLCubeRenderTarget
           typeOnly: false
         - file: packages/fourjs/src/compat/pmrem.ts
           imports:
@@ -88979,11 +89994,16 @@ modules:
             - vec4
             - TslNode
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - bindTslTextures
+          typeOnly: false
         - file: packages/fourjs/src/compat/tsl-uniforms.ts
           imports:
             - bindTslUniforms
           typeOnly: false
       exports:
+        - CubeRenderTarget
         - PMREMGenerator
         - IESSpotLight
         - ProjectorLight
@@ -94629,8 +95649,10 @@ modules:
           typeOnly: false
       exports:
         - importThreeBatch
+        - storedGeometryInfo
         - rememberThreeBatch
         - threeBatchExport
+        - batchTextureTables
     packages/fourjs/src/three-blending.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -111371,6 +112393,7 @@ modules:
           typeOnly: false
       exports:
         - GL_CUBE_FACE_AIMS
+        - unpackCubeAtlas
         - CubeCameraOptions
         - CubeCamera
     packages/render/src/cube-face-ray.ts:
@@ -113033,6 +114056,7 @@ modules:
             - COMPRESSED_TEXTURE_FORMATS
             - Texture
             - compressedLevelBytes
+            - textureChainBytes
             - textureTexelBytes
             - expandNormalizedTexels
             - isNormalizedByteFormat
@@ -113105,6 +114129,7 @@ modules:
           imports:
             - CubeCamera
             - GL_CUBE_FACE_AIMS
+            - unpackCubeAtlas
             - CubeCameraOptions
           typeOnly: false
         - file: packages/render/src/bake-light-probe-grid.ts
@@ -114108,6 +115133,7 @@ modules:
         - COMPRESSED_TEXTURE_FORMATS
         - Texture
         - compressedLevelBytes
+        - textureChainBytes
         - textureTexelBytes
         - expandNormalizedTexels
         - isNormalizedByteFormat
@@ -114138,6 +115164,7 @@ modules:
         - copyCameraProjection
         - CubeCamera
         - GL_CUBE_FACE_AIMS
+        - unpackCubeAtlas
         - CubeCameraOptions
         - bakeLightProbeGrid
         - LightProbeBakeOptions
@@ -135164,33 +136191,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4542
-  totalSourceFiles: 4542
+  totalTypeScriptFiles: 4573
+  totalSourceFiles: 4573
   totalModules: 6
-  totalLinesOfCode: 1174485
-  totalExports: 15206
+  totalLinesOfCode: 1180296
+  totalExports: 15292
   entryRoots: 95
-  reachableFiles: 1567
+  reachableFiles: 1580
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
-  typeOnlyCircularDeps: 29
-  totalTypeOnlyImports: 2255
+  typeOnlyCircularDeps: 30
+  totalTypeOnlyImports: 2275
   noImporterFileCount: 12
-  unusedExportsCount: 184
+  unusedExportsCount: 183
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
-  typeOnlyCyclicComponents: 16
+  typeOnlyCyclicComponents: 17
   runtimeFilesInCycles: 0
-  typeOnlyFilesInCycles: 38
-  totalClasses: 913
-  totalInterfaces: 2014
-  totalFunctions: 3883
+  typeOnlyFilesInCycles: 40
+  totalClasses: 928
+  totalInterfaces: 2018
+  totalFunctions: 3907
   totalTypeGuards: 77
   totalEnums: 25
-  totalConstants: 2267
-  totalReExports: 5493
+  totalConstants: 2275
+  totalReExports: 5522
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -135288,7 +136315,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1567
+  reachableCount: 1580
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

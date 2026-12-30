@@ -623,4 +623,4 @@ The [documentation workflow](../../.github/workflows/doc-gates.yml) checks the c
 | Claim                | Value | Source                                                    |
 | -------------------- | ----- | --------------------------------------------------------- |
 | runtimeCircularDeps  | 0     | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| typeOnlyCircularDeps | 29    | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| typeOnlyCircularDeps | 30    | [dependency-graph.json](repo-tools/dependency-graph.json) |

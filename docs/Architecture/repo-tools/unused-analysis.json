@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 184,
+    "unusedExportCount": 183,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 172,
+    "referencedInModuleCount": 171,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -265,7 +265,6 @@
       "morphNormalShaderLocation",
       "morphPositionShaderLocation"
     ],
-    "packages/render/src/texture.ts": ["textureChainBytes"],
     "packages/render/src/wood-shader-registration.ts": [
       "WoodShaderRegistration"
     ],

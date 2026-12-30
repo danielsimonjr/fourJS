@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4542,
-    "e": 15206,
-    "re": 5493
+    "f": 4573,
+    "e": 15292,
+    "re": 5522
   },
   "s": {
-    "loc": 1174485,
-    "cls": 913,
-    "int": 2014,
-    "fn": 3883,
+    "loc": 1180296,
+    "cls": 928,
+    "int": 2018,
+    "fn": 3907,
     "tg": 77,
     "en": 25,
-    "co": 2267,
-    "toi": 2255
+    "co": 2275,
+    "toi": 2275
   },
-  "c": { "rtc": 0, "toc": 16, "rtf": 0, "tof": 38, "rtp": [] },
+  "c": { "rtc": 0, "toc": 17, "rtf": 0, "tof": 40, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 109,
+      "f": 122,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -437,6 +437,8 @@
         "Color",
         "MaterialColor",
         "MeshBasicMaterial",
+        "BatchIds",
+        "BatchedMesh",
         "CameraHelper",
         "Camera",
         "PerspectiveCamera",
@@ -451,6 +453,7 @@
         "CompressedArrayTexture",
         "CompressedCubeTexture",
         "Controls",
+        "CubeCamera",
         "LineCurve",
         "LineCurve3",
         "QuadraticBezierCurve",
@@ -462,13 +465,17 @@
         "SplineCurve",
         "CatmullRomCurve3",
         "CurvePath",
+        "DepthTexture",
+        "CubeDepthTexture",
         "EventDispatcher",
         "Layers",
+        "ExternalTexture",
         "Loader",
         "FileLoader",
         "LinkedColor",
         "Fog",
         "FogExp2",
+        "FramebufferTexture",
         "BufferGeometry",
         "InstancedBufferGeometry",
         "BoxGeometry",
@@ -497,6 +504,7 @@
         "Box3Helper",
         "BoxHelper",
         "PlaneHelper",
+        "HTMLTexture",
         "ImageLoader",
         "ImageBitmapLoader",
         "TextureLoader",
@@ -513,6 +521,12 @@
         "QuaternionLinearInterpolant",
         "CubicInterpolant",
         "BezierInterpolant",
+        "VolumeColor",
+        "ArrayColor",
+        "LayerColor",
+        "RenderTarget3D",
+        "WebGL3DRenderTarget",
+        "WebGLArrayRenderTarget",
         "DirectionalLightHelper",
         "SpotLightHelper",
         "PointLightHelper",
@@ -566,6 +580,7 @@
         "Raycaster",
         "RenderTarget",
         "WebGLRenderTarget",
+        "WebGLCubeRenderTarget",
         "WebGLRenderer",
         "ShadowMap",
         "ShadowMaterial",
@@ -1990,8 +2005,8 @@
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
+    { "p": "compat/three.ts", "i": 56, "o": 1 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
-    { "p": "src/model-package.ts", "i": 0, "o": 52 },
-    { "p": "src/index.ts", "i": 52, "o": 0 }
+    { "p": "src/model-package.ts", "i": 0, "o": 52 }
   ]
 }
