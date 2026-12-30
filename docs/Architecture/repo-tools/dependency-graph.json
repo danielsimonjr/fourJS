@@ -51141,7 +51141,7 @@
         "internalDependencies": [
           {
             "file": "tests/browser/helpers/wait.ts",
-            "imports": ["framesFor", "waitForFrames"],
+            "imports": ["framesFor"],
             "typeOnly": false
           }
         ],
@@ -152067,7 +152067,7 @@
     "totalTypeScriptFiles": 4403,
     "totalSourceFiles": 4403,
     "totalModules": 6,
-    "totalLinesOfCode": 1144079,
+    "totalLinesOfCode": 1144189,
     "totalExports": 14523,
     "entryRoots": 78,
     "reachableFiles": 1490,
