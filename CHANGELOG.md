@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compressed textures
+
+- Load DDS and KTX 1 files and sample authored block levels in 2D textures, cube faces and image arrays. Update selected array layers on both GPU backends.
+
 ### 2026-12-30 — Instanced geometry
 
 - Use per-instance attributes in mesh position and color graphs. Change the active count without rebuilding the geometry, and retain it through Object JSON export and import.

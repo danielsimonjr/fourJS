@@ -7027,3 +7027,7 @@ Validate all requested layers before publishing any native revisions. A cloned v
 ### 2026-12-30 — Per-instance geometry rates
 
 A shader graph can opt in to matching custom vertex attribute rates to the bound geometry. Keep explicit declarations strict. Native render lists must bypass single-draw merging for repeated meshes. Adjust bounds or disable frustum culling when the vertex graph moves instances outside the original mesh.
+
+### 2026-12-30 — Compressed texture storage
+
+The compressed adapters retain authored mip levels. Native cube uploads group all six faces at each level. Validate the complete input before packing those views. Array updates can stay sparse when all mip buffers are unchanged. Keep original containers for reload because the scene writer cannot represent their compressed blocks.

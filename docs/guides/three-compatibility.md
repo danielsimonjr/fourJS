@@ -350,6 +350,21 @@ mask.clearLayerUpdates();
 
 In this example the native shader graph uses an array sampler named `mask`. Announce each changed layer before setting `needsUpdate`. Conversions, storage replacement and changes to sampling settings can require a full upload. Dispose the texture when finished.
 
+### Load authored block textures
+
+Use `CompressedTextureLoader` or the `DDSLoader` and `KTXLoader` add-on paths for precompressed DDS and KTX 1 files. Pass a single file or an ordered array of six face URLs. Wait for the load to finish before binding the texture.
+
+```js
+import { DDSLoader } from "three/addons/loaders/DDSLoader.js";
+
+const detail = await new DDSLoader().loadAsync("detail.dds");
+const surface = new MeshBasicMaterial({ map: detail });
+```
+
+This example uses the fourJS aliases. For byte views you already have, pass the authored levels to `CompressedTexture`, `CompressedArrayTexture` or `CompressedCubeTexture`. Each level has a pixel width, height and packed byte array. Cube faces use positive and negative X, Y and Z order. A texture array stores every layer at each level. Announce an edited layer with `addLayerUpdate` and set `needsUpdate` to publish its blocks.
+
+Check the native renderer’s `compressedTextureFormats` before selecting a file. The base dimensions must align to the format’s block footprint. The encoded file group and authored block payload each have a 64 MiB limit. Supply the complete set of levels that you intend to sample. Automatic mip generation, vertical flips and premultiplication require preprocessing. Keep the source files for reload because Object JSON cannot carry the compressed levels.
+
 ## Light a scene with an image
 
 Use `scene.background` for a flat image, a panorama or a cube. Use `scene.environment` for lighting. The two assignments can share a texture and have independent rotation and intensity. An ordinary UV texture works as a screen background. Set `EquirectangularReflectionMapping` for a panorama before using it for lighting.
