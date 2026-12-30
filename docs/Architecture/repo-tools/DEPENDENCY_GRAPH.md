@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 109 files
+- **packages/fourjs/compat**: 119 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -8763,7 +8763,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `importThreeBatch`, `rememberThreeBatch`, `threeBatchExport`
+- Functions: `importThreeBatch`, `storedGeometryInfo`, `rememberThreeBatch`, `threeBatchExport`, `batchTextureTables`
 
 ---
 
@@ -10740,6 +10740,7 @@ The codebase is organized into the following modules:
 | `../../lights.js`                   | `DirectionalLight, SpotLight`                                                 | Import             |
 | `../../math.js`                     | `Quaternion, Vector3`                                                         | Import             |
 | `../../geometry.js`                 | `BufferGeometry`                                                              | Import (type-only) |
+| `../../batched-mesh.js`             | `BatchedMesh`                                                                 | Import             |
 | `../../instanced-mesh.js`           | `InstancedMesh`                                                               | Import             |
 | `../../skinning.js`                 | `SkinnedMesh`                                                                 | Import             |
 | `../../mesh.js`                     | `Mesh, MeshSurface`                                                           | Import             |
@@ -10837,6 +10838,7 @@ The codebase is organized into the following modules:
 | `../../mesh-geometry.js`  | `drawGeometry`                                                      | Import             |
 | `../../primitives.js`     | `Line, LineLoop, LineSegments, Points, lineIndices, primitiveRange` | Import             |
 | `../../geometry.js`       | `BufferGeometry`                                                    | Import (type-only) |
+| `../../batched-mesh.js`   | `BatchedMesh`                                                       | Import             |
 | `../../instanced-mesh.js` | `InstancedMesh`                                                     | Import             |
 | `../../mesh.js`           | `Mesh, MeshSurface`                                                 | Import             |
 | `../../object3d.js`       | `Object3D`                                                          | Import (type-only) |
@@ -11368,6 +11370,86 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/batch-json.ts` - Only the small padded data textures emitted for this capacity are valid.
+
+**Workspace Dependencies:**
+
+| Package             | Import           |
+| ------------------- | ---------------- |
+| `@fourjs/materials` | `Material`       |
+| `@fourjs/geometry`  | `BufferGeometry` |
+
+**Internal Dependencies:**
+
+| File                      | Imports                                        | Type   |
+| ------------------------- | ---------------------------------------------- | ------ |
+| `../three-batch.js`       | `importThreeBatch, storedGeometryInfo`         | Import |
+| `../three-object-data.js` | `doc, finite, id, records, Doc`                | Import |
+| `./batch-layout.js`       | `capacity, indexLimit, slotLimit, vertexLimit` | Import |
+
+**Exports:**
+
+- Interfaces: `BatchInput`
+- Functions: `batchTables`, `batchBudget`, `readBatch`
+
+---
+
+### `packages/fourjs/src/compat/batch-layout.ts` - fourJS stages one transformed copy per instance. Bound both the reserved
+
+**Workspace Dependencies:**
+
+| Package            | Import           |
+| ------------------ | ---------------- |
+| `@fourjs/geometry` | `BufferGeometry` |
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type   |
+| --------------- | --------------------------------- | ------ |
+| `./geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+
+**Exports:**
+
+- Classes: `BatchIds`
+- Interfaces: `BatchRange`
+- Types: `BatchSlot`
+- Functions: `capacity`, `checkShape`, `allocate`, `pack`
+- Constants: `vertexLimit`, `indexLimit`, `slotLimit`
+
+---
+
+### `packages/fourjs/src/compat/batched-mesh.ts` - A heterogeneous shared-material mesh. Its public geometry contains the
+
+**Workspace Dependencies:**
+
+| Package             | Import           |
+| ------------------- | ---------------- |
+| `@fourjs/geometry`  | `BufferGeometry` |
+| `@fourjs/materials` | `Material`       |
+| `@fourjs/render`    | `BatchedMesh`    |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                                     | Type               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../three-batch.js`      | `batchTextureTables`                                                                                        | Import             |
+| `./basic.js`             | `Color, MeshBasicMaterial`                                                                                  | Import             |
+| `./standard.js`          | `MeshStandardMaterial`                                                                                      | Import             |
+| `./geometry.js`          | `BufferGeometry`                                                                                            | Import             |
+| `./instance-batching.js` | `instanceBounds`                                                                                            | Import             |
+| `./json-resources.js`    | `ResourceTables`                                                                                            | Import (type-only) |
+| `./math.js`              | `Box3, Frustum, Matrix4, Sphere`                                                                            | Import             |
+| `./mesh.js`              | `Mesh`                                                                                                      | Import             |
+| `./raycaster.js`         | `raycastMesh, Intersection, Raycaster`                                                                      | Import             |
+| `./batch-layout.js`      | `allocate, BatchIds, capacity, checkShape, indexLimit, pack, slotLimit, vertexLimit, BatchRange, BatchSlot` | Import             |
+| `./batch-json.js`        | `readBatch, BatchInput`                                                                                     | Import             |
+
+**Exports:**
+
+- Classes: `BatchedMesh`
+
+---
+
 ### `packages/fourjs/src/compat/camera-helper.ts` - camera-helper module
 
 **Internal Dependencies:**
@@ -11602,6 +11684,32 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/cube-camera.ts` - cube-camera module
+
+**Workspace Dependencies:**
+
+| Package                 | Import              |
+| ----------------------- | ------------------- |
+| `@fourjs/render`        | `GL_CUBE_FACE_AIMS` |
+| `@fourjs/render-webgl`  | `WebglRenderer`     |
+| `@fourjs/render-webgpu` | `WebgpuRenderer`    |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                    | Type               |
+| -------------------- | -------------------------------------------------------------------------- | ------------------ |
+| `./math.js`          | `Matrix4, Vector3, Vector4, WebGLCoordinateSystem, WebGPUCoordinateSystem` | Import             |
+| `./object3d.js`      | `Object3D`                                                                 | Import             |
+| `./cameras.js`       | `ArrayCamera, PerspectiveCamera`                                           | Import             |
+| `./render-target.js` | `WebGLCubeRenderTarget, cubeDraw`                                          | Import             |
+| `./renderer.js`      | `SceneRenderer`                                                            | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CubeCamera`
+
+---
+
 ### `packages/fourjs/src/compat/curves.ts` - Native vector clone preserves the concrete compatibility subclass.
 
 **Workspace Dependencies:**
@@ -11628,6 +11736,35 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/depth-texture.ts` - Sampled raw device depth, replicated in RGB with opaque alpha. The native
+
+**Workspace Dependencies:**
+
+| Package                 | Import                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| `@fourjs/materials`     | `ShaderGraphBuilder`                                                               |
+| `@fourjs/render`        | `MAXIMUM_SURFACE_DIMENSION, RenderTarget, Texture, encodeFloat16, unpackCubeAtlas` |
+| `@fourjs/render-webgl`  | `WebglRenderer`                                                                    |
+| `@fourjs/render-webgpu` | `WebgpuRenderer`                                                                   |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                                                                            | Type               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./constants.js`     | `DepthFormat, FloatType, UnsignedIntType, UnsignedShortType`                                                                                       | Import             |
+| `./image-utils.js`   | `checkRaster`                                                                                                                                      | Import             |
+| `./render-target.js` | `Target`                                                                                                                                           | Import (type-only) |
+| `./texture.js`       | `ClampToEdgeWrapping, CubeReflectionMapping, LinearFilter, NearestFilter, NoColorSpace, Texture, TextureSource, UVMapping, ByteImage, TextureMeta` | Import             |
+
+**Exports:**
+
+- Classes: `DepthTexture`, `CubeDepthTexture`
+- Types: `DepthAttachment`
+- Functions: `depthSize`
+- Constants: `depthOwners`, `resizeDepth`, `resolveDepth`, `publishDepth`
+
+---
+
 ### `packages/fourjs/src/compat/events.ts` - Keep the dispatcher usable by native subclasses such as BufferAttribute
 
 **Workspace Dependencies:**
@@ -11640,6 +11777,28 @@ The codebase is organized into the following modules:
 
 - Classes: `EventDispatcher`, `Layers`
 - Interfaces: `Event`
+
+---
+
+### `packages/fourjs/src/compat/external-texture.ts` - external-texture module
+
+**Workspace Dependencies:**
+
+| Package                 | Import                     |
+| ----------------------- | -------------------------- |
+| `@fourjs/render`        | `Texture, ExternalTexture` |
+| `@fourjs/render-webgl`  | `importWebglTexture`       |
+| `@fourjs/render-webgpu` | `importWebgpuTexture`      |
+
+**Internal Dependencies:**
+
+| File           | Imports                                                        | Type   |
+| -------------- | -------------------------------------------------------------- | ------ |
+| `./texture.js` | `Texture, LinearFilter, NearestFilter, UVMapping, TextureMeta` | Import |
+
+**Exports:**
+
+- Classes: `ExternalTexture`
 
 ---
 
@@ -11684,6 +11843,29 @@ The codebase is organized into the following modules:
 
 - Classes: `LinkedColor`, `Fog`, `FogExp2`
 - Functions: `linked`
+
+---
+
+### `packages/fourjs/src/compat/framebuffer-texture.ts` - framebuffer-texture module
+
+**Workspace Dependencies:**
+
+| Package          | Import          |
+| ---------------- | --------------- |
+| `@fourjs/render` | `TextureSource` |
+
+**Internal Dependencies:**
+
+| File                  | Imports                                                                                                | Type   |
+| --------------------- | ------------------------------------------------------------------------------------------------------ | ------ |
+| `../three-texture.js` | `sampledSource`                                                                                        | Import |
+| `./constants.js`      | `HalfFloatType`                                                                                        | Import |
+| `./image-utils.js`    | `checkRaster`                                                                                          | Import |
+| `./texture.js`        | `Texture, Source, UVMapping, NearestFilter, UnsignedByteType, RGBAFormat, SRGBColorSpace, TextureMeta` | Import |
+
+**Exports:**
+
+- Classes: `FramebufferTexture`
 
 ---
 
@@ -11797,6 +11979,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/html-texture.ts` - html-texture module
+
+**Workspace Dependencies:**
+
+| Package          | Import                            |
+| ---------------- | --------------------------------- |
+| `@fourjs/render` | `HTMLTexture, HTMLTextureOptions` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                      | Type               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `./image-utils.js`             | `DrawableChild`                                                                                                                                              | Import (type-only) |
+| `../three-texture.js`          | `sampledSource`                                                                                                                                              | Import             |
+| `../three-texture-sampling.js` | `filters, wraps`                                                                                                                                             | Import             |
+| `./texture.js`                 | `LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, NoColorSpace, RGBAFormat, Source, Texture, UnsignedByteType, UVMapping, TextureMeta` | Import             |
+
+**Exports:**
+
+- Classes: `HTMLTexture`
+
+---
+
 ### `packages/fourjs/src/compat/image-loaders.ts` - Probe the encoded bytes before invoking the browser's decoder. The caller
 
 **Workspace Dependencies:**
@@ -11833,7 +12038,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `ImageUtils`
-- Interfaces: `BrowserImage`, `FrameImage`, `ByteImage`, `Pixels`
+- Interfaces: `BrowserImage`, `FrameImage`, `ByteImage`, `DrawableChild`, `Pixels`
 - Types: `TextureImage`
 - Functions: `imageSize`, `checkRaster`, `imageSurface`, `videoSurface`, `imagePixels`
 
@@ -12042,6 +12247,7 @@ The codebase is organized into the following modules:
 | `./addons/loaders/geometry-loader.js` | `geometryWithRgb, GeometryLoadingManager`                                                             | Import |
 | `./animation.js`                      | `AnimationClip`                                                                                       | Import |
 | `./texture.js`                        | `CubeTexture, Texture, DataTexture, TextureSource, UVMapping`                                         | Import |
+| `./depth-texture.js`                  | `CubeDepthTexture, DepthTexture`                                                                      | Import |
 | `./image-utils.js`                    | `checkRaster`                                                                                         | Import |
 | `./basic.js`                          | `Color, MeshBasicMaterial`                                                                            | Import |
 | `./shadow-material.js`                | `ShadowMaterial`                                                                                      | Import |
@@ -12050,6 +12256,8 @@ The codebase is organized into the following modules:
 | `./lights.js`                         | `AmbientLight, DirectionalLight, HemisphereLight, PointLight, RectAreaLight, SpotLight, Fog, FogExp2` | Import |
 | `./skinning.js`                       | `Bone, Skeleton, SkinnedMesh`                                                                         | Import |
 | `./math.js`                           | `Euler, Vector2, Vector3, Sphere, Matrix4`                                                            | Import |
+| `./batched-mesh.js`                   | `BatchedMesh`                                                                                         | Import |
+| `./batch-json.js`                     | `batchBudget, batchTables`                                                                            | Import |
 | `./instanced-mesh.js`                 | `InstancedMesh, maxInstances`                                                                         | Import |
 | `./mesh.js`                           | `Mesh`                                                                                                | Import |
 | `./primitives.js`                     | `Line, LineLoop, LineSegments, Points`                                                                | Import |
@@ -12432,6 +12640,36 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/render-target.ts` - render-target module
+
+**Workspace Dependencies:**
+
+| Package                 | Import                                                                |
+| ----------------------- | --------------------------------------------------------------------- |
+| `@fourjs/render`        | `RenderTarget, Texture, encodeFloat16, float16Words, unpackCubeAtlas` |
+| `@fourjs/render-webgl`  | `WebglRenderer`                                                       |
+| `@fourjs/render-webgpu` | `WebgpuRenderer`                                                      |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                | Type   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./constants.js`               | `HalfFloatType`                                                                                                                                                        | Import |
+| `./image-utils.js`             | `checkRaster`                                                                                                                                                          | Import |
+| `../three-texture-sampling.js` | `filters`                                                                                                                                                              | Import |
+| `../three-environment.js`      | `panoramaFaces`                                                                                                                                                        | Import |
+| `./texture.js`                 | `CubeTexture, Texture, LinearSRGBColorSpace, NoColorSpace, CubeReflectionMapping, LinearFilter, LinearMipmapLinearFilter, NearestFilter, UnsignedByteType, RGBAFormat` | Import |
+| `./basic.js`                   | `Color`                                                                                                                                                                | Import |
+| `./depth-texture.js`           | `CubeDepthTexture, DepthTexture, DepthAttachment, depthOwners, depthSize, publishDepth, resizeDepth, resolveDepth`                                                     | Import |
+
+**Exports:**
+
+- Classes: `RenderTarget`, `WebGLRenderTarget`, `WebGLCubeRenderTarget`
+- Types: `PixelBuffer`, `Target`
+- Constants: `cubeDraw`
+
+---
+
 ### `packages/fourjs/src/compat/renderer.ts` - renderer module
 
 **Workspace Dependencies:**
@@ -12439,35 +12677,42 @@ The codebase is organized into the following modules:
 | Package                 | Import                                                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/math`          | `Rectangle2`                                                                                                                                               |
+| `@fourjs/render-webgl`  | `copyWebglFramebufferToTexture`                                                                                                                            |
+| `@fourjs/render-webgpu` | `copyWebgpuFramebufferToTexture`                                                                                                                           |
 | `@fourjs/scene`         | `createFullscreenViewport, resolveWorldTransforms`                                                                                                         |
-| `@fourjs/render`        | `RenderTarget, setSceneFog, setCubeBackground, setEnvironmentLight, setSceneTextureBackground, OUTPUT_TRANSFORM_EFFECT`                                    |
+| `@fourjs/render`        | `RenderTarget, encodeFloat16, setSceneFog, setCubeBackground, setEnvironmentLight, setSceneTextureBackground, OUTPUT_TRANSFORM_EFFECT`                     |
 | `@fourjs/render-webgl`  | `GlBatching, registerEffectPipeline, registerGlShadowAtlas, registerShadowPipeline, registerStandardPipeline, registerNodeMaterialPipeline, WebglRenderer` |
 | `@fourjs/render-webgpu` | `WebgpuRenderer`                                                                                                                                           |
 
 **Internal Dependencies:**
 
-| File                     | Imports                                                | Type               |
-| ------------------------ | ------------------------------------------------------ | ------------------ |
-| `./xr-manager.js`        | `WebXRManager`                                         | Import             |
-| `../webxr-types.js`      | `WebXRFrame`                                           | Import (type-only) |
-| `./basic.js`             | `Color, ColorRepresentation`                           | Import             |
-| `./mesh.js`              | `Mesh, MeshSurface`                                    | Import             |
-| `./instanced-mesh.js`    | `InstancedMesh`                                        | Import             |
-| `./instance-batching.js` | `instanceBatching`                                     | Import             |
-| `./primitives.js`        | `Line, Points`                                         | Import             |
-| `./sprite.js`            | `Sprite`                                               | Import             |
-| `./texture.js`           | `UVMapping, VideoTexture`                              | Import             |
-| `./shadow-map.js`        | `ShadowMap, castsShadow, drawWithShadows, ShadowLight` | Import             |
-| `./object3d.js`          | `Scene, Object3D`                                      | Import             |
-| `./cameras.js`           | `ArrayCamera, Camera`                                  | Import             |
-| `./lod.js`               | `LOD`                                                  | Import             |
-| `./math.js`              | `Vector2`                                              | Import (type-only) |
-| `./texture.js`           | `SRGBColorSpace, LinearSRGBColorSpace`                 | Import             |
+| File                       | Imports                                                  | Type               |
+| -------------------------- | -------------------------------------------------------- | ------------------ |
+| `./framebuffer-texture.js` | `FramebufferTexture`                                     | Import (type-only) |
+| `./xr-manager.js`          | `WebXRManager`                                           | Import             |
+| `../webxr-types.js`        | `WebXRFrame`                                             | Import (type-only) |
+| `./basic.js`               | `Color, ColorRepresentation`                             | Import             |
+| `./mesh.js`                | `Mesh, MeshSurface`                                      | Import             |
+| `./instanced-mesh.js`      | `InstancedMesh`                                          | Import             |
+| `./instance-batching.js`   | `instanceBatching`                                       | Import             |
+| `./primitives.js`          | `Line, Points`                                           | Import             |
+| `./sprite.js`              | `Sprite`                                                 | Import             |
+| `./depth-texture.js`       | `CubeDepthTexture, resolveDepth`                         | Import             |
+| `./texture.js`             | `UVMapping, VideoTexture`                                | Import             |
+| `./shadow-map.js`          | `ShadowMap, castsShadow, drawWithShadows, ShadowLight`   | Import             |
+| `./object3d.js`            | `Scene, Object3D`                                        | Import             |
+| `./cameras.js`             | `ArrayCamera, Camera`                                    | Import             |
+| `./lod.js`                 | `LOD`                                                    | Import             |
+| `./math.js`                | `Vector2`                                                | Import (type-only) |
+| `./texture.js`             | `SRGBColorSpace, LinearSRGBColorSpace`                   | Import             |
+| `./render-target.js`       | `Target, PixelBuffer, cubeDraw, WebGLCubeRenderTarget`   | Import             |
+| `./render-target.js`       | `RenderTarget, WebGLRenderTarget, WebGLCubeRenderTarget` | Re-export          |
 
 **Exports:**
 
-- Classes: `RenderTarget`, `WebGLRenderTarget`, `WebGLRenderer`
+- Classes: `WebGLRenderer`
 - Interfaces: `RendererOptions`
+- Re-exports: `RenderTarget`, `WebGLRenderTarget`, `WebGLCubeRenderTarget`
 
 ---
 
@@ -12795,6 +13040,7 @@ The codebase is organized into the following modules:
 | `./shapes.js`              | `*`                                                                                                                                                      | Re-export |
 | `./lights.js`              | `*`                                                                                                                                                      | Re-export |
 | `./mesh.js`                | `*`                                                                                                                                                      | Re-export |
+| `./batched-mesh.js`        | `BatchedMesh`                                                                                                                                            | Re-export |
 | `./instanced-mesh.js`      | `InstancedMesh`                                                                                                                                          | Re-export |
 | `./primitives.js`          | `*`                                                                                                                                                      | Re-export |
 | `./sprite.js`              | `*`                                                                                                                                                      | Re-export |
@@ -12804,12 +13050,14 @@ The codebase is organized into the following modules:
 | `./camera-helper.js`       | `CameraHelper`                                                                                                                                           | Re-export |
 | `./arrow-helper.js`        | `ArrowHelper`                                                                                                                                            | Re-export |
 | `./primitive-materials.js` | `*`                                                                                                                                                      | Re-export |
-| `./renderer.js`            | `WebGLRenderer, WebGLRenderTarget, RenderTarget, RendererOptions`                                                                                        | Re-export |
+| `./renderer.js`            | `WebGLRenderer, WebGLRenderTarget, WebGLCubeRenderTarget, RenderTarget, RendererOptions`                                                                 | Re-export |
+| `./cube-camera.js`         | `CubeCamera`                                                                                                                                             | Re-export |
 | `./xr-controller.js`       | `WebXRController`                                                                                                                                        | Re-export |
 | `./raycaster.js`           | `Raycaster, Intersection`                                                                                                                                | Re-export |
 | `./animation.js`           | `*`                                                                                                                                                      | Re-export |
 | `./standard.js`            | `*`                                                                                                                                                      | Re-export |
 | `./texture.js`             | `*`                                                                                                                                                      | Re-export |
+| `./depth-texture.js`       | `DepthTexture, CubeDepthTexture`                                                                                                                         | Re-export |
 | `./compressed-texture.js`  | `*`                                                                                                                                                      | Re-export |
 | `./compressed-loader.js`   | `CompressedTextureLoader, DecodedBlocks`                                                                                                                 | Re-export |
 | `./pmrem.js`               | `PMREMGenerator, PMREMTarget`                                                                                                                            | Re-export |
@@ -12824,6 +13072,10 @@ The codebase is organized into the following modules:
 | `./color-management.js`    | `ColorManagement, ColorSpaceDefinition`                                                                                                                  | Re-export |
 | `../canvas-element.js`     | `createCanvasElement`                                                                                                                                    | Re-export |
 | `./texture-utils.js`       | `TextureUtils`                                                                                                                                           | Re-export |
+| `./html-texture.js`        | `HTMLTexture, DrawableChild`                                                                                                                             | Re-export |
+| `./webgl-utils.js`         | `WebGLUtils`                                                                                                                                             | Re-export |
+| `./external-texture.js`    | `ExternalTexture`                                                                                                                                        | Re-export |
+| `./framebuffer-texture.js` | `FramebufferTexture`                                                                                                                                     | Re-export |
 | `./surface-materials.js`   | `MeshNormalMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshDistanceMaterialParameters, MeshNormalMaterialParameters, MeshDepthMaterialParameters` | Re-export |
 | `./matcap.js`              | `MeshMatcapMaterial, MeshMatcapMaterialParameters`                                                                                                       | Re-export |
 | `./classic-materials.js`   | `*`                                                                                                                                                      | Re-export |
@@ -12838,15 +13090,17 @@ The codebase is organized into the following modules:
   Object3D, Group, Scene, LOD, LODLevel, Camera, PerspectiveCamera, OrthographicCamera, ArrayCamera,
   StereoCamera, FrontSide, BackSide, DoubleSide, Color, MeshBasicMaterial, ColorRepresentation,
   MeshBasicMaterialParameters, * from ./shadow-material.js, * from ./geometry.js, * from ./curves.js,
-  * from ./shapes.js, * from ./lights.js, * from ./mesh.js, InstancedMesh, * from ./primitives.js,
-  * from ./sprite.js, Bone, Skeleton, SkinnedMesh, * from ./helpers.js, * from ./light-helpers.js,
-  CameraHelper, ArrowHelper, * from ./primitive-materials.js, WebGLRenderer, WebGLRenderTarget,
-  RenderTarget, RendererOptions, WebXRController, Raycaster, Intersection, * from ./animation.js,
-  * from ./standard.js, * from ./texture.js, * from ./compressed-texture.js, CompressedTextureLoader,
-  DecodedBlocks, PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader, BufferGeometryLoader,
-  AnimationLoader, Controls, LoadingManager, DefaultLoadingManager, Loader, FileLoader,
-  * from ./image-loaders.js, * from ./audio.js, * from ./time.js, * from ./loader-utils.js,
-  ColorManagement, ColorSpaceDefinition, createCanvasElement, TextureUtils, MeshNormalMaterial,
+  * from ./shapes.js, * from ./lights.js, * from ./mesh.js, BatchedMesh, InstancedMesh,
+  * from ./primitives.js, * from ./sprite.js, Bone, Skeleton, SkinnedMesh, * from ./helpers.js,
+  * from ./light-helpers.js, CameraHelper, ArrowHelper, * from ./primitive-materials.js,
+  WebGLRenderer, WebGLRenderTarget, WebGLCubeRenderTarget, RenderTarget, RendererOptions, CubeCamera,
+  WebXRController, Raycaster, Intersection, * from ./animation.js, * from ./standard.js,
+  * from ./texture.js, DepthTexture, CubeDepthTexture, * from ./compressed-texture.js,
+  CompressedTextureLoader, DecodedBlocks, PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader,
+  BufferGeometryLoader, AnimationLoader, Controls, LoadingManager, DefaultLoadingManager, Loader,
+  FileLoader, * from ./image-loaders.js, * from ./audio.js, * from ./time.js,
+  * from ./loader-utils.js, ColorManagement, ColorSpaceDefinition, createCanvasElement, TextureUtils,
+  HTMLTexture, DrawableChild, WebGLUtils, ExternalTexture, FramebufferTexture, MeshNormalMaterial,
   MeshDepthMaterial, MeshDistanceMaterial, MeshDistanceMaterialParameters,
   MeshNormalMaterialParameters, MeshDepthMaterialParameters, MeshMatcapMaterial,
   MeshMatcapMaterialParameters, * from ./classic-materials.js
@@ -13261,6 +13515,28 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/webgl-utils.ts` - webgl-utils module
+
+**Workspace Dependencies:**
+
+| Package        | Import                |
+| -------------- | --------------------- |
+| `@fourjs/core` | `textureBlockLayouts` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                          | Type   |
+| -------------------- | ------------------------------------------------ | ------ |
+| `./constants.js`     | `*`                                              | Import |
+| `./texture.js`       | `NoColorSpace, SRGBColorSpace, UnsignedByteType` | Import |
+| `./texture-utils.js` | `blockTextureFormat`                             | Import |
+
+**Exports:**
+
+- Functions: `WebGLUtils`
+
+---
+
 ### `packages/fourjs/src/compat/webgpu-lights.ts` - webgpu-lights module
 
 **Internal Dependencies:**
@@ -13293,6 +13569,7 @@ The codebase is organized into the following modules:
 | `./instance-batching.js` | `instanceBatching`               | Import             |
 | `./renderer.js`          | `SceneRenderer, RendererOptions` | Import             |
 | `./three.js`             | `*`                              | Re-export          |
+| `./render-target.js`     | `WebGLCubeRenderTarget`          | Re-export          |
 | `./pmrem.js`             | `WebGPUPMREMGenerator`           | Re-export          |
 | `./webgpu-lights.js`     | `IESSpotLight, ProjectorLight`   | Re-export          |
 | `./basic.js`             | `Color, ColorRepresentation`     | Import             |
@@ -13305,7 +13582,7 @@ The codebase is organized into the following modules:
 
 - Classes: `WebGPURenderer`, `MeshBasicNodeMaterial`
 - Interfaces: `MeshBasicNodeMaterialParameters`
-- Re-exports: `* from ./three.js`, `PMREMGenerator`, `IESSpotLight`, `ProjectorLight`
+- Re-exports: `* from ./three.js`, `CubeRenderTarget`, `PMREMGenerator`, `IESSpotLight`, `ProjectorLight`
 
 ---
 
@@ -22206,6 +22483,7 @@ The codebase is organized into the following modules:
 
 - Classes: `CubeCamera`
 - Interfaces: `CubeCameraOptions`
+- Functions: `unpackCubeAtlas`
 - Constants: `GL_CUBE_FACE_AIMS`
 
 ---
@@ -23037,7 +23315,7 @@ The codebase is organized into the following modules:
 | `./raster-limits.js`                  | `DEFAULT_RASTER_MAXIMUM_BYTES`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./host-texture.js`                   | `ImageBitmapTexture, VideoFrameTexture, VideoTexture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./host-texture.js`                   | `ImageReadSurface, HostTextureOptions, VideoTextureSource`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
-| `./cube-camera.js`                    | `CubeCamera, GL_CUBE_FACE_AIMS, CubeCameraOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./cube-camera.js`                    | `CubeCamera, GL_CUBE_FACE_AIMS, unpackCubeAtlas, CubeCameraOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./bake-light-probe-grid.js`          | `bakeLightProbeGrid, LightProbeBakeOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./cube-background.js`                | `getCubeBackground, getCubeBackgroundSettings, setCubeBackground, CubeBackgroundOptions, CubeBackground`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
 | `./environment-light.js`              | `getEnvironmentIntensity, getEnvironmentLight, getMaterialEnvironment, setMaterialEnvironment, setEnvironmentLight, EnvironmentLight`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
@@ -23246,11 +23524,11 @@ The codebase is organized into the following modules:
   HTMLTextureOptions, GpuReadbackSource, isGpuReadbackSource, GpuReadbackSourceOptions,
   DEFAULT_RASTER_MAXIMUM_BYTES, createShaderSourceMap, ShaderSourceLocation, ShaderSourceMap,
   ImageBitmapTexture, VideoFrameTexture, VideoTexture, ImageReadSurface, HostTextureOptions,
-  VideoTextureSource, copyCameraProjection, CubeCamera, GL_CUBE_FACE_AIMS, CubeCameraOptions,
-  bakeLightProbeGrid, LightProbeBakeOptions, getCubeBackground, getCubeBackgroundSettings,
-  setCubeBackground, CubeBackgroundOptions, CubeBackground, getEnvironmentIntensity,
-  getEnvironmentLight, getMaterialEnvironment, setMaterialEnvironment, setEnvironmentLight,
-  EnvironmentLight, projectCubeToSH, bindNodeEnvironment, resolveNodeEnvironment,
+  VideoTextureSource, copyCameraProjection, CubeCamera, GL_CUBE_FACE_AIMS, unpackCubeAtlas,
+  CubeCameraOptions, bakeLightProbeGrid, LightProbeBakeOptions, getCubeBackground,
+  getCubeBackgroundSettings, setCubeBackground, CubeBackgroundOptions, CubeBackground,
+  getEnvironmentIntensity, getEnvironmentLight, getMaterialEnvironment, setMaterialEnvironment,
+  setEnvironmentLight, EnvironmentLight, projectCubeToSH, bindNodeEnvironment, resolveNodeEnvironment,
   NodeEnvironmentBinding, createPrefilteredEnvironment, createIesTexture, AtmosphericSky,
   AtmosphericSkyParameters, createRadianceCube, encodeFloat16, decodeFloat16, float16Words,
   setSceneFog, getSceneFog, packViewFog, SceneFog, TransmissionCapture, projectVisibilityBounds,
@@ -34340,37 +34618,37 @@ The codebase is organized into the following modules:
 | `packages/render/src/render-target`             | 3 files      | 60 files   |
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
+| `packages/fourjs/src/compat/three`              | 55 files     | 1 file     |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
 | `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/fourjs/src/compat/three`              | 48 files     | 1 file     |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
+| `packages/fourjs/src/compat/math`               | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
-| `packages/fourjs/src/compat/math`               | 2 files      | 36 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
-| `packages/fourjs/src/compat/object3d`           | 6 files      | 30 files   |
+| `packages/fourjs/src/compat/object3d`           | 6 files      | 31 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/basic`              | 4 files      | 31 files   |
+| `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
+| `packages/fourjs/src/compat/texture`            | 6 files      | 28 files   |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/fourjs/src/compat/basic`              | 4 files      | 29 files   |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/fourjs/src/compat/loaders`            | 30 files     | 1 file     |
+| `packages/fourjs/src/compat/geometry`           | 8 files      | 24 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/geometry`           | 8 files      | 22 files   |
 | `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
 | `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
 | `packages/math/src/vector3`                     | 5 files      | 24 files   |
 | `packages/motion/src/index`                     | 29 files     | 0 files    |
-| `packages/fourjs/src/compat/texture`            | 6 files      | 22 files   |
 
 ---
 
@@ -34378,10 +34656,10 @@ The codebase is organized into the following modules:
 
 ## Circular Dependency Analysis
 
-**16 cyclic components detected** (strongly connected components of the import graph):
+**17 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 0 (0 files; require attention)
-- **Type-only components**: 16 (38 files; a type-only import closes each cycle)
+- **Type-only components**: 17 (40 files; a type-only import closes each cycle)
 
 ### Type-Only Cyclic Components
 
@@ -34391,6 +34669,8 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (2): `packages/animation/src/controller.ts`, `packages/animation/src/when.ts`
 - packages/fourjs/src/compat/cameras.ts -> packages/fourjs/src/compat/math.ts -> packages/fourjs/src/compat/cameras.ts
   - Members (3): `packages/fourjs/src/compat/cameras.ts`, `packages/fourjs/src/compat/math.ts`, `packages/fourjs/src/compat/object3d.ts`
+- packages/fourjs/src/compat/depth-texture.ts -> packages/fourjs/src/compat/render-target.ts -> packages/fourjs/src/compat/depth-texture.ts
+  - Members (2): `packages/fourjs/src/compat/depth-texture.ts`, `packages/fourjs/src/compat/render-target.ts`
 - packages/fourjs/src/compat/file-loader.ts -> packages/fourjs/src/compat/loading-manager.ts -> packages/fourjs/src/compat/file-loader.ts
   - Members (2): `packages/fourjs/src/compat/file-loader.ts`, `packages/fourjs/src/compat/loading-manager.ts`
 - packages/fourjs/src/compat/lights.ts -> packages/fourjs/src/compat/shadows.ts -> packages/fourjs/src/compat/shadow-map.ts -> packages/fourjs/src/compat/lights.ts
@@ -34405,9 +34685,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (2): `packages/physics/src/solver-registry.ts`, `packages/physics/src/world.ts`
 - packages/render-webgl/src/gl-batch.ts -> packages/render-webgl/src/gl-geometry.ts -> packages/render-webgl/src/gl-batch.ts
   - Members (2): `packages/render-webgl/src/gl-batch.ts`, `packages/render-webgl/src/gl-geometry.ts`
-- packages/render-webgl/src/gl-particles-registry.ts -> packages/render-webgl/src/gl-particles.ts -> packages/render-webgl/src/gl-particles-registry.ts
-  - Members (2): `packages/render-webgl/src/gl-particles-registry.ts`, `packages/render-webgl/src/gl-particles.ts`
-- ... and 6 more
+- ... and 7 more
 
 ---
 
@@ -34498,7 +34776,7 @@ graph TD
         N62[GLTFExporter]
         N63[OBJExporter]
         N64[PLYExporter]
-        N65[...99 more]
+        N65[...109 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -34909,21 +35187,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4542    |
+| Total Source Files          | 4567    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1174485 |
-| Total Exports               | 15206   |
-| Total Re-exports            | 5493    |
-| Total Classes               | 913     |
-| Total Interfaces            | 2014    |
-| Total Functions             | 3883    |
+| Total Lines of Code         | 1178999 |
+| Total Exports               | 15260   |
+| Total Re-exports            | 5508    |
+| Total Classes               | 922     |
+| Total Interfaces            | 2017    |
+| Total Functions             | 3897    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2255    |
+| Type-only Imports           | 2270    |
 | Runtime Cyclic Components   | 0       |
-| Type-only Cyclic Components | 16      |
+| Type-only Cyclic Components | 17      |
 | Files in Runtime Cycles     | 0       |
-| Files in Type-only Cycles   | 38      |
+| Files in Type-only Cycles   | 40      |
 
 ---
 
