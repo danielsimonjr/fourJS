@@ -14,6 +14,7 @@ import { linearToSrgb } from "fourJS/math";
 import { Mesh, Texture } from "fourJS/render";
 import type { Group } from "fourJS/scene";
 import { dashPattern, lineWarning } from "./line-display.js";
+import { pointStyle } from "./material-options.js";
 import type { Item } from "./types.js";
 
 function color(channels: readonly number[]) {
@@ -52,6 +53,8 @@ export function textureImage(texture: Texture) {
   return canvas.toDataURL("image/png");
 }
 
+type DrawStyle = ReturnType<typeof dashPattern> | ReturnType<typeof pointStyle>;
+
 /** Give Three's dashed line shader cumulative distances on a temporary copy.
  * A shared indexed vertex can occur at multiple distances in the draw order. */
 export function sceneJson(
@@ -60,14 +63,14 @@ export function sceneJson(
   items: readonly Item[] = [],
 ) {
   const styles = new Map(items.map((item) => [item.id, item.surface]));
-  const dashed = new Map<Material, ReturnType<typeof dashPattern>>();
+  const draws = new Map<Material, DrawStyle>();
   const restore: (() => void)[] = [];
   let available = 1_000_000;
   try {
     scene.traverse((node) => {
       if (
         !(node instanceof Mesh) ||
-        node.bindGeometry.mode !== "lines" ||
+        node.bindGeometry.mode === "triangles" ||
         !(
           node.material instanceof StandardMaterial ||
           node.material instanceof UnlitMaterial
@@ -77,10 +80,14 @@ export function sceneJson(
       const id = node.metadata.editorId ?? node.parent?.metadata.editorId;
       const surface = typeof id === "string" ? styles.get(id) : undefined;
       const source = node.bindGeometry;
+      if (source.mode === "points") {
+        draws.set(node.material, pointStyle(surface));
+        return;
+      }
       if (surface?.lineStyle !== "dashed" || lineWarning(source, surface))
         return;
       const pattern = dashPattern(surface);
-      dashed.set(node.material, pattern);
+      draws.set(node.material, pattern);
       if (pattern.gapSize === 0) return;
       available -= source.indices?.length ?? source.vertexCount;
       if (available < 0)
@@ -92,7 +99,7 @@ export function sceneJson(
       });
       node.geometry = computeLineDistances(copy);
     });
-    return writeScene(scene, animations, dashed);
+    return writeScene(scene, animations, draws);
   } finally {
     for (const reset of restore) reset();
   }
@@ -101,7 +108,7 @@ export function sceneJson(
 function writeScene(
   scene: Group,
   animations: readonly AnimationClip[],
-  dashed: Map<Material, ReturnType<typeof dashPattern>>,
+  draws: Map<Material, DrawStyle>,
 ) {
   const nodeAnimations = animations.length
     ? new Map([[scene, animations]])
@@ -193,7 +200,7 @@ function writeScene(
           record.type = "MeshPhysicalMaterial";
         return { ...record, ...maps };
       }
-      const pattern = dashed.get(material);
+      const pattern = draws.get(material);
       const rgba =
         material instanceof StandardMaterial
           ? material.baseColor

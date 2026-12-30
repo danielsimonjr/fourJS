@@ -130,6 +130,15 @@ export type SurfaceOptions = Partial<
   graph?: ShaderGraph;
   userData?: Record<string, unknown>;
 };
+/** Keep pixel and perspective point sizing consistent across the inspector, viewport and Object JSON. */
+export function pointStyle(options: SurfaceOptions = {}) {
+  const sizeAttenuation = options.sizeAttenuation ?? false;
+  return {
+    size: options.pointSize ?? (sizeAttenuation ? 0.05 : 3),
+    sizeAttenuation,
+  };
+}
+
 /** Shape of the editable material fields on an item. */
 export interface MaterialFields {
   material?: (typeof materials)[number];

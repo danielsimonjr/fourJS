@@ -7,6 +7,7 @@ import {
   materialColors,
   materialNumbers,
   materials,
+  pointStyle,
   readMaterial,
   textureSlots,
   type MapSlot,
@@ -160,15 +161,9 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
     ),
   );
   if (points) {
-    const attenuation = surface.sizeAttenuation ?? false;
+    const { size, sizeAttenuation: attenuation } = pointStyle(surface);
     panel.append(
-      numeric(
-        "Point size",
-        surface.pointSize ?? (attenuation ? 0.05 : 3),
-        0,
-        1000,
-        (pointSize) => edit({ pointSize }),
-      ),
+      numeric("Point size", size, 0, 1000, (pointSize) => edit({ pointSize })),
       row(
         "Size attenuation",
         toggle("Size attenuation", attenuation, (sizeAttenuation) =>

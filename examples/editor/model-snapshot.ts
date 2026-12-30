@@ -4,12 +4,13 @@ import {
   type GeometryGroup,
 } from "fourJS/geometry";
 import {
+  PointMaterial,
   StandardMaterial,
   UnlitMaterial,
   type Material,
 } from "fourJS/materials";
 import { Euler, linearToSrgb } from "fourJS/math";
-import { Mesh, Texture } from "fourJS/render";
+import { Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
   DirectionalLight,
@@ -215,6 +216,10 @@ export class ModelSnapshot {
     }
     item.metalness = material.metalness;
     item.roughness = material.roughness;
+    if (material instanceof PointMaterial) {
+      surface.pointSize = material.size;
+      surface.sizeAttenuation = material.sizeAttenuation;
+    }
     if (material.flatShading) item.flatShading = true;
     if (material.alphaCutoff) surface.alphaTest = material.alphaCutoff;
     const strength = Math.max(...material.emissive, 1);
@@ -364,7 +369,14 @@ export class ModelSnapshot {
       const keys = frames?.get(node);
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
-      if (node instanceof Mesh) {
+      if (node instanceof PointCloud) {
+        // The render proxy expands points into quads for the active camera.
+        // Keep the authored streams, indices and draw range instead.
+        if (!(node.material instanceof PointMaterial))
+          throw new Error("Expected a point material for the imported cloud.");
+        this.#mesh(item, node.source, explicitState, node.material);
+        this.#append(item, name, parentId);
+      } else if (node instanceof Mesh) {
         const mesh = node as Mesh<Material | readonly Material[]>;
         const { material, skeleton } = mesh;
         const geometry = mesh.bindGeometry;

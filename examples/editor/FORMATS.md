@@ -40,7 +40,9 @@ The editor loads codecs from its own build on demand. Draco and Basis are pinned
 
 PNG, JPEG and WebP material images can be embedded or supplied as companions. BMP, GIF and TGA companions are converted to PNG. A GIF supplies its first frame. The material picker also accepts these formats and scales images to at most 1,536 pixels on the longest edge. For the model importer, each image may be up to 4,096 pixels per edge and the batch can decode up to 16,777,216 pixels. Material data URLs are limited to 4 MiB each and 24 MiB in aggregate. Each material can use up to eight maps. Texture preview and re-export use a maximum edge of 2,048 pixels.
 
-#Object JSON keeps the four edges and zoom of an orthographic camera. Imported orthographic cameras use **Custom frustum** so a change of viewport shape preserves their framing. glTF stores the projected half-width and half-height, including zoom. It requires a centered lens. For an off-center lens, export Object JSON or save the project.
+#Object JSON stores point clouds as editable points with their vertex colors, indices, point size and size attenuation. Orthographic cameras use pixel sizes. With a perspective camera, enable **Size attenuation** for points that shrink with distance.
+
+Object JSON keeps the four edges and zoom of an orthographic camera. Imported orthographic cameras use **Custom frustum** so a change of viewport shape preserves their framing. glTF stores the projected half-width and half-height, including zoom. It requires a centered lens. For an off-center lens, export Object JSON or save the project.
 
 Object JSON and glTF distinguish a cutout from a blended material. An alpha cutoff can hide pixels on an opaque surface even when opacity is less than one. Object JSON also retains depth testing and writing. The project file preserves the editor's additional material controls.
 
