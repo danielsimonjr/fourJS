@@ -3536,11 +3536,11 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/backends-canvas.spec.ts`                                 | (root)                 | tests      | test        |   109 |
 | `tests/browser/backends-svg.spec.ts`                                    | (root)                 | tests      | test        |   123 |
 | `tests/browser/batching.spec.ts`                                        | (root)                 | tests      | test        |   326 |
-| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1192 |
+| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1198 |
 | `tests/browser/bounded-png.spec.ts`                                     | (root)                 | tests      | test        |    66 |
 | `tests/browser/bsdf-ggx.spec.ts`                                        | (root)                 | tests      | test        |     3 |
 | `tests/browser/bump-normal.spec.ts`                                     | (root)                 | tests      | test        |     3 |
-| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   785 |
+| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   806 |
 | `tests/browser/clipping.spec.ts`                                        | (root)                 | tests      | test        |   219 |
 | `tests/browser/collada-document.spec.ts`                                | (root)                 | tests      | test        |    74 |
 | `tests/browser/compat-environment.spec.ts`                              | (root)                 | tests      | test        |    30 |
@@ -4057,7 +4057,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/texture-computation-page.mjs`                   | (root)                 | tests      | test        |   105 |
 | `tests/browser/fixtures/texture-helper-page.ts`                         | (root)                 | tests      | test        |   104 |
 | `tests/browser/fixtures/texture-region-copy-page.mjs`                   | (root)                 | tests      | test        |   159 |
-| `tests/browser/fixtures/texture-upload-check.ts`                        | (root)                 | tests      | test        |  2365 |
+| `tests/browser/fixtures/texture-upload-check.ts`                        | (root)                 | tests      | test        |  2370 |
 | `tests/browser/fixtures/texture-upload-page.ts`                         | (root)                 | tests      | test        |   140 |
 | `tests/browser/fixtures/three-classic-materials-page.ts`                | (root)                 | tests      | test        |   239 |
 | `tests/browser/fixtures/three-ids.mjs`                                  | (root)                 | tests      | test        |    18 |
@@ -4203,8 +4203,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/shadow-pcf.spec.ts`                                      | (root)                 | tests      | test        |     3 |
 | `tests/browser/shape-paint.spec.ts`                                     | (root)                 | tests      | test        |   193 |
 | `tests/browser/skinning.spec.ts`                                        | (root)                 | tests      | test        |   192 |
-| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    71 |
-| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   936 |
+| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    75 |
+| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   964 |
 | `tests/browser/soft-body.spec.ts`                                       | (root)                 | tests      | test        |   110 |
 | `tests/browser/spatial-audio.spec.ts`                                   | (root)                 | tests      | test        |   105 |
 | `tests/browser/standard-material-maps.spec.ts`                          | (root)                 | tests      | test        |    79 |
@@ -4387,7 +4387,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/curve-tube.test.ts`                                  | (root)                 | tests      | test        |    38 |
 | `tests/integration/custom-blend-pipelines.test.ts`                      | (root)                 | tests      | test        |    49 |
 | `tests/integration/debug-overlay-render.test.ts`                        | (root)                 | tests      | test        |   288 |
-| `tests/integration/dev-build-mode.test.ts`                              | (root)                 | tests      | test        |   424 |
+| `tests/integration/dev-build-mode.test.ts`                              | (root)                 | tests      | test        |   440 |
 | `tests/integration/editor-lines.test.ts`                                | (root)                 | tests      | test        |   200 |
 | `tests/integration/editor-meshopt.test.ts`                              | (root)                 | tests      | test        |    59 |
 | `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   462 |
@@ -4592,7 +4592,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2460 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2506 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |
