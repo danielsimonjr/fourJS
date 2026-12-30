@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4508,
+    "totalFiles": 4520,
     "totalModules": 6,
-    "totalExports": 15114
+    "totalExports": 15149
   },
   "modules": {
     "benchmarks": {
@@ -15000,6 +15000,65 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-capture-distance.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["liveMaterialCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveTextureCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-classic-materials.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["liveMaterialCount", "NodeMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "liveTextureCount",
+              "beginShaderDrawUpdates",
+              "toonOutlineMeshes",
+              "NullRenderer"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-console.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -16304,6 +16363,45 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-pmrem.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "Texture",
+              "decodeFloat16",
+              "encodeFloat16",
+              "float16Words",
+              "liveTextureCount",
+              "textureMemoryBytes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["PMREMGenerator"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["PMREMGenerator"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-primitives.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -16580,6 +16678,33 @@
               "WebGLRenderTarget",
               "WebGPURenderer"
             ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-shadow-material.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["liveMaterialCount", "ShadowMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["ShadowMaterial"],
             "typeOnly": false
           }
         ],
@@ -32266,6 +32391,8 @@
             "file": "packages/materials/src/index.ts",
             "imports": [
               "createSubsurfaceMaterial",
+              "isToonShaderMaterial",
+              "createToonShaderMaterial",
               "shaderBasicEnvironment",
               "analyzeShaderGraph",
               "graphForTangentStream",
@@ -52369,6 +52496,11 @@
             "file": "tests/browser/fixtures/cube-background-check.ts",
             "imports": ["loadProbe"],
             "typeOnly": false
+          },
+          {
+            "file": "tests/browser/fixtures/compat-pmrem-check.ts",
+            "imports": ["registerPmremProbe"],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -56410,11 +56542,17 @@
           {
             "file": "packages/fourjs/src/compat/three.ts",
             "imports": [
+              "CubeTexture",
               "CubeTextureLoader",
+              "DataTexture",
               "EquirectangularReflectionMapping",
               "Mesh",
               "MeshStandardMaterial",
+              "OrthographicCamera",
               "PerspectiveCamera",
+              "PlaneGeometry",
+              "PMREMGenerator",
+              "PMREMTarget",
               "Scene",
               "SphereGeometry",
               "SRGBColorSpace",
@@ -56422,6 +56560,11 @@
               "WebGLRenderer",
               "WebGLRenderTarget"
             ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["PMREMGenerator", "WebGPURenderer"],
             "typeOnly": false
           }
         ],
@@ -56485,6 +56628,18 @@
         ],
         "exports": []
       },
+      "tests/browser/fixtures/compat-pmrem-check.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerPmremProbe"]
+      },
       "tests/browser/fixtures/compat-scene-page.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -56538,6 +56693,23 @@
           {
             "file": "packages/fourjs/src/compat/webgpu.ts",
             "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/fixtures/compat-toon-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded-page.mjs",
+            "imports": ["recordedPage"],
             "typeOnly": false
           }
         ],
@@ -76231,6 +76403,18 @@
           {
             "file": "tests/browser/fixtures/shader-bump-normal-check.ts",
             "imports": ["registerShaderBumpNormalTest"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/webgpu/compat-environment.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-pmrem-check.ts",
+            "imports": ["registerPmremProbe"],
             "typeOnly": false
           }
         ],
@@ -98453,6 +98637,101 @@
           "StereoCamera"
         ]
       },
+      "packages/fourjs/src/compat/classic-lights.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["NodeMaterial"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["HemisphereLight", "Node"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["setShaderDrawHooks"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["bindHemispheres"]
+      },
+      "packages/fourjs/src/compat/classic-materials.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": [
+              "createClassicLightingMaterial",
+              "ClassicLightingOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Matrix3", "Matrix4"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "MaterialColor", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/classic-lights.ts",
+            "imports": ["bindHemispheres"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["MultiplyOperation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Euler"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/surface-materials.ts",
+            "imports": [
+              "NormalMappedMaterial",
+              "TextureBinding",
+              "flag",
+              "surfaceScalar",
+              "alphaThreshold",
+              "MeshNormalMaterialParameters"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "CubeRefractionMapping",
+              "EquirectangularRefractionMapping",
+              "Texture"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "MeshLambertMaterialParameters",
+          "MeshToonMaterialParameters",
+          "MeshPhongMaterialParameters",
+          "MeshLambertMaterial",
+          "MeshPhongMaterial",
+          "MeshToonMaterial"
+        ]
+      },
       "packages/fourjs/src/compat/color-management.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -99567,8 +99846,26 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/matcap.ts",
+            "imports": ["MeshMatcapMaterial"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/surface-materials.ts",
-            "imports": ["MeshNormalMaterial", "MeshDepthMaterial"],
+            "imports": [
+              "MeshNormalMaterial",
+              "MeshDepthMaterial",
+              "MeshDistanceMaterial"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/classic-materials.ts",
+            "imports": [
+              "MeshLambertMaterial",
+              "MeshPhongMaterial",
+              "MeshToonMaterial"
+            ],
             "typeOnly": false
           },
           {
@@ -99637,6 +99934,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/shadow-material.ts",
+            "imports": ["ShadowMaterial"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/cameras.ts",
             "imports": ["PerspectiveCamera", "OrthographicCamera"],
             "typeOnly": false
@@ -99667,7 +99969,7 @@
           },
           {
             "file": "packages/fourjs/src/compat/math.ts",
-            "imports": ["Vector2", "Vector3", "Sphere", "Matrix4"],
+            "imports": ["Euler", "Vector2", "Vector3", "Sphere", "Matrix4"],
             "typeOnly": false
           },
           {
@@ -99780,6 +100082,40 @@
           }
         ],
         "exports": ["LODLevel", "restoreLevels", "LOD"]
+      },
+      "packages/fourjs/src/compat/matcap.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["createMatcapMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/surface-materials.ts",
+            "imports": [
+              "NormalMappedMaterial",
+              "TextureBinding",
+              "surfaceScalar",
+              "flag",
+              "alphaThreshold",
+              "MeshNormalMaterialParameters"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["MeshMatcapMaterialParameters", "MeshMatcapMaterial"]
       },
       "packages/fourjs/src/compat/material-id.ts": {
         "externalDependencies": [],
@@ -100056,6 +100392,58 @@
           }
         ],
         "exports": ["Object3D", "Group", "Scene"]
+      },
+      "packages/fourjs/src/compat/pmrem.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "createPrefilteredEnvironment",
+              "pmremCaptureSize",
+              "pmremLodToRoughness",
+              "Texture"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/three-environment.ts",
+            "imports": ["panoramaFaces"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["HalfFloatType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/image-utils.ts",
+            "imports": ["checkRaster"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/renderer.ts",
+            "imports": ["WebGLRenderer"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "CubeReflectionMapping",
+              "CubeTexture",
+              "LinearSRGBColorSpace",
+              "Texture"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["WebGPURenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["PMREMTarget", "PMREMGenerator", "WebGPUPMREMGenerator"]
       },
       "packages/fourjs/src/compat/primitive-materials.ts": {
         "externalDependencies": [],
@@ -100452,6 +100840,28 @@
           "drawWithShadows"
         ]
       },
+      "packages/fourjs/src/compat/shadow-material.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["ShadowMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["MaterialColor", "Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/material.ts",
+            "imports": ["Material", "MaterialParameters"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ShadowMaterialParameters", "ShadowMaterial"]
+      },
       "packages/fourjs/src/compat/shadows.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -100796,6 +101206,7 @@
             "file": "packages/materials/src/index.ts",
             "imports": [
               "createDepthMaterial",
+              "createDistanceMaterial",
               "createNormalMaterial",
               "NodeMaterial"
             ],
@@ -100832,18 +101243,33 @@
           },
           {
             "file": "packages/fourjs/src/compat/math.ts",
-            "imports": ["Vector2"],
+            "imports": ["Vector2", "Vector3"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/compat/texture.ts",
-            "imports": ["Texture", "UVMapping"],
+            "imports": [
+              "Texture",
+              "UVMapping",
+              "CubeTexture",
+              "CubeReflectionMapping",
+              "CubeRefractionMapping",
+              "EquirectangularReflectionMapping",
+              "EquirectangularRefractionMapping"
+            ],
             "typeOnly": false
           }
         ],
         "exports": [
+          "surfaceScalar",
+          "flag",
+          "alphaThreshold",
+          "TextureBinding",
+          "SurfaceParameters",
           "MeshDepthMaterialParameters",
           "MeshDepthMaterial",
+          "MeshDistanceMaterialParameters",
+          "MeshDistanceMaterial",
           "MeshNormalMaterialParameters",
           "MeshNormalMaterial"
         ]
@@ -101300,6 +101726,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/shadow-material.ts",
+            "imports": ["ShadowMaterial", "ShadowMaterialParameters"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/geometry.ts",
             "imports": [
               "BoxGeometry",
@@ -101571,6 +102002,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/pmrem.ts",
+            "imports": ["PMREMGenerator", "PMREMTarget"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/loaders.ts",
             "imports": [
               "ObjectLoader",
@@ -101648,10 +102084,29 @@
           {
             "file": "packages/fourjs/src/compat/surface-materials.ts",
             "imports": [
-              "MeshDepthMaterial",
-              "MeshDepthMaterialParameters",
               "MeshNormalMaterial",
-              "MeshNormalMaterialParameters"
+              "MeshDepthMaterial",
+              "MeshDistanceMaterial",
+              "MeshDistanceMaterialParameters",
+              "MeshNormalMaterialParameters",
+              "MeshDepthMaterialParameters"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/matcap.ts",
+            "imports": ["MeshMatcapMaterial", "MeshMatcapMaterialParameters"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/classic-materials.ts",
+            "imports": [
+              "MeshLambertMaterial",
+              "MeshLambertMaterialParameters",
+              "MeshPhongMaterial",
+              "MeshPhongMaterialParameters",
+              "MeshToonMaterial",
+              "MeshToonMaterialParameters"
             ],
             "typeOnly": false
           }
@@ -101697,6 +102152,8 @@
           "RendererOptions",
           "Raycaster",
           "Intersection",
+          "PMREMGenerator",
+          "PMREMTarget",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -101709,7 +102166,15 @@
           "ColorManagement",
           "ColorSpaceDefinition",
           "createCanvasElement",
-          "TextureUtils"
+          "TextureUtils",
+          "MeshNormalMaterial",
+          "MeshDepthMaterial",
+          "MeshDistanceMaterial",
+          "MeshDistanceMaterialParameters",
+          "MeshNormalMaterialParameters",
+          "MeshDepthMaterialParameters",
+          "MeshMatcapMaterial",
+          "MeshMatcapMaterialParameters"
         ]
       },
       "packages/fourjs/src/compat/time.ts": {
@@ -102925,6 +103390,11 @@
               "vertexIndex"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/pmrem.ts",
+            "imports": ["WebGPUPMREMGenerator"],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -103044,7 +103514,8 @@
           "oscTriangle",
           "mx_timer",
           "TslUniform",
-          "UniformInput"
+          "UniformInput",
+          "PMREMGenerator"
         ]
       },
       "packages/fourjs/src/compat/uniform-value.ts": {
@@ -103391,13 +103862,23 @@
               "MeshBasicMaterialParameters",
               "MeshDepthMaterial",
               "MeshDepthMaterialParameters",
+              "MeshDistanceMaterial",
+              "MeshDistanceMaterialParameters",
+              "MeshLambertMaterial",
+              "MeshLambertMaterialParameters",
+              "MeshMatcapMaterial",
+              "MeshMatcapMaterialParameters",
               "MeshNormalMaterial",
               "MeshNormalMaterialParameters",
+              "MeshPhongMaterial",
+              "MeshPhongMaterialParameters",
               "MeshPhysicalMaterial",
               "MeshPhysicalMaterialParameters",
               "MeshStandardMaterial",
               "MeshStandardMaterialParameters",
               "MeshSurface",
+              "MeshToonMaterial",
+              "MeshToonMaterialParameters",
               "MinEquation",
               "MirroredRepeatWrapping",
               "MixOperation",
@@ -103438,6 +103919,8 @@
               "OrthographicCamera",
               "PCFShadowMap",
               "PCFSoftShadowMap",
+              "PMREMGenerator",
+              "PMREMTarget",
               "PackedAttribute",
               "Path",
               "PerspectiveCamera",
@@ -103522,6 +104005,8 @@
               "SRGBColorSpace",
               "SRGBTransfer",
               "Scene",
+              "ShadowMaterial",
+              "ShadowMaterialParameters",
               "Shape",
               "ShapeGeometry",
               "ShapePath",
@@ -103619,6 +104104,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/pmrem.ts",
+            "imports": ["WebGPUPMREMGenerator"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/webgpu-lights.ts",
             "imports": ["IESSpotLight", "ProjectorLight"],
             "typeOnly": false
@@ -103655,6 +104145,7 @@
           }
         ],
         "exports": [
+          "PMREMGenerator",
           "IESSpotLight",
           "ProjectorLight",
           "WebGPURenderer",
@@ -121848,6 +122339,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "packages/materials/src/graph-displacement.ts",
+            "imports": ["graphDisplacedPosition", "GraphDisplacementOptions"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/materials/src/graph-surface-normal.ts",
             "imports": [
               "graphSurfaceNormal",
@@ -121860,6 +122356,11 @@
             "file": "packages/math/src/index.ts",
             "imports": ["Matrix3"],
             "typeOnly": true
+          },
+          {
+            "file": "packages/materials/src/toon-shader-material.ts",
+            "imports": ["registerToonShaderMaterial"],
+            "typeOnly": false
           },
           {
             "file": "packages/materials/src/material.ts",
@@ -121990,6 +122491,7 @@
           }
         ],
         "exports": [
+          "registerToonShaderMaterial",
           "isToonShaderMaterial",
           "ToonShaderMaterialOptions",
           "createToonShaderMaterial"
@@ -157381,33 +157883,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4508,
-    "totalSourceFiles": 4508,
+    "totalTypeScriptFiles": 4520,
+    "totalSourceFiles": 4520,
     "totalModules": 6,
-    "totalLinesOfCode": 1166910,
-    "totalExports": 15114,
-    "entryRoots": 90,
-    "reachableFiles": 1551,
+    "totalLinesOfCode": 1169749,
+    "totalExports": 15149,
+    "entryRoots": 91,
+    "reachableFiles": 1556,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
-    "typeOnlyCircularDeps": 26,
-    "totalTypeOnlyImports": 2242,
+    "typeOnlyCircularDeps": 28,
+    "totalTypeOnlyImports": 2246,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 181,
+    "unusedExportsCount": 182,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
-    "typeOnlyCyclicComponents": 14,
+    "typeOnlyCyclicComponents": 15,
     "runtimeFilesInCycles": 0,
-    "typeOnlyFilesInCycles": 33,
-    "totalClasses": 887,
-    "totalInterfaces": 2003,
-    "totalFunctions": 3860,
+    "typeOnlyFilesInCycles": 36,
+    "totalClasses": 896,
+    "totalInterfaces": 2010,
+    "totalFunctions": 3866,
     "totalTypeGuards": 77,
     "totalEnums": 25,
     "totalConstants": 2256,
-    "totalReExports": 5470
+    "totalReExports": 5483
   },
   "reachability": {
     "roots": [
@@ -157500,9 +158002,10 @@
       "packages/wasm-kernels/src/geometry-normals.ts",
       "packages/wasm-kernels/src/particles.ts",
       "packages/wasm-kernels/src/physics-soft.ts",
-      "packages/wasm-kernels/src/render.ts"
+      "packages/wasm-kernels/src/render.ts",
+      "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1551,
+    "reachableCount": 1556,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

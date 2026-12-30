@@ -23526,6 +23526,108 @@
           "StereoCamera"
         ]
       },
+      "packages/fourjs/src/compat/classic-lights.ts": {
+        "description": "One constant and three slopes describe the complete sky/ground contribution",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["NodeMaterial"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector3"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["HemisphereLight", "Node"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["setShaderDrawHooks"]
+          }
+        ],
+        "exports": ["bindHemispheres"],
+        "functions": ["bindHemispheres"]
+      },
+      "packages/fourjs/src/compat/classic-materials.ts": {
+        "description": "classic-materials module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["Color", "MaterialColor", "ColorRepresentation"]
+          },
+          {
+            "file": "./classic-lights.js",
+            "imports": ["bindHemispheres"]
+          },
+          {
+            "file": "./constants.js",
+            "imports": ["MultiplyOperation"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Euler"]
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": [
+              "NormalMappedMaterial",
+              "TextureBinding",
+              "flag",
+              "surfaceScalar",
+              "alphaThreshold",
+              "MeshNormalMaterialParameters"
+            ]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "CubeRefractionMapping",
+              "EquirectangularRefractionMapping",
+              "Texture"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "createClassicLightingMaterial",
+              "ClassicLightingOptions"
+            ]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Matrix3", "Matrix4"]
+          }
+        ],
+        "exports": [
+          "MeshLambertMaterial",
+          "MeshPhongMaterial",
+          "MeshToonMaterial"
+        ],
+        "classes": [
+          "MeshLambertMaterial",
+          "MeshPhongMaterial",
+          "MeshToonMaterial"
+        ],
+        "interfaces": [
+          "MeshLambertMaterialParameters",
+          "MeshToonMaterialParameters",
+          "MeshPhongMaterialParameters"
+        ]
+      },
       "packages/fourjs/src/compat/color-management.ts": {
         "description": "color-management module",
         "externalDependencies": [],
@@ -24899,8 +25001,24 @@
             "imports": ["Material"]
           },
           {
+            "file": "./matcap.js",
+            "imports": ["MeshMatcapMaterial"]
+          },
+          {
             "file": "./surface-materials.js",
-            "imports": ["MeshNormalMaterial", "MeshDepthMaterial"]
+            "imports": [
+              "MeshNormalMaterial",
+              "MeshDepthMaterial",
+              "MeshDistanceMaterial"
+            ]
+          },
+          {
+            "file": "./classic-materials.js",
+            "imports": [
+              "MeshLambertMaterial",
+              "MeshPhongMaterial",
+              "MeshToonMaterial"
+            ]
           },
           {
             "file": "../hierarchy-limit.js",
@@ -24954,6 +25072,10 @@
             "imports": ["Color", "MeshBasicMaterial"]
           },
           {
+            "file": "./shadow-material.js",
+            "imports": ["ShadowMaterial"]
+          },
+          {
             "file": "./cameras.js",
             "imports": ["PerspectiveCamera", "OrthographicCamera"]
           },
@@ -24980,7 +25102,7 @@
           },
           {
             "file": "./math.js",
-            "imports": ["Vector2", "Vector3", "Sphere", "Matrix4"]
+            "imports": ["Euler", "Vector2", "Vector3", "Sphere", "Matrix4"]
           },
           {
             "file": "./instanced-mesh.js",
@@ -25111,6 +25233,43 @@
         "classes": ["LOD"],
         "interfaces": ["LODLevel"],
         "functions": ["restoreLevels"]
+      },
+      "packages/fourjs/src/compat/matcap.ts": {
+        "description": "matcap module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["Color", "ColorRepresentation"]
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": [
+              "NormalMappedMaterial",
+              "TextureBinding",
+              "surfaceScalar",
+              "flag",
+              "alphaThreshold",
+              "MeshNormalMaterialParameters"
+            ]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["Texture"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["createMatcapMaterial"]
+          }
+        ],
+        "exports": ["MeshMatcapMaterial"],
+        "classes": ["MeshMatcapMaterial"],
+        "interfaces": ["MeshMatcapMaterialParameters"]
       },
       "packages/fourjs/src/compat/material-id.ts": {
         "description": "Isolate serializable material and texture identities from simulation draws.",
@@ -25421,6 +25580,58 @@
         "exports": ["Object3D", "Group", "Scene"],
         "classes": ["Object3D", "Group", "Scene"]
       },
+      "packages/fourjs/src/compat/pmrem.ts": {
+        "description": "The native PBR samplers read a linear RGBA16F cube with authored radiance",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../three-environment.js",
+            "imports": ["panoramaFaces"]
+          },
+          {
+            "file": "./constants.js",
+            "imports": ["HalfFloatType"]
+          },
+          {
+            "file": "./image-utils.js",
+            "imports": ["checkRaster"]
+          },
+          {
+            "file": "./renderer.js",
+            "imports": ["WebGLRenderer"],
+            "typeOnly": true
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "CubeReflectionMapping",
+              "CubeTexture",
+              "LinearSRGBColorSpace",
+              "Texture"
+            ]
+          },
+          {
+            "file": "./webgpu.js",
+            "imports": ["WebGPURenderer"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "createPrefilteredEnvironment",
+              "pmremCaptureSize",
+              "pmremLodToRoughness",
+              "Texture"
+            ]
+          }
+        ],
+        "exports": ["PMREMGenerator", "WebGPUPMREMGenerator"],
+        "classes": ["PMREMGenerator", "WebGPUPMREMGenerator"]
+      },
       "packages/fourjs/src/compat/primitive-materials.ts": {
         "description": "primitive-materials module",
         "externalDependencies": [],
@@ -25536,7 +25747,7 @@
         "functions": ["primitiveRange", "lineIndices"]
       },
       "packages/fourjs/src/compat/property-binding.ts": {
-        "description": "Use a closed property list. A supplied parsedPath is never authority for a",
+        "description": "Convert the public packed layout to the native adapter's logical value.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25817,6 +26028,31 @@
         "exports": ["ShadowMap", "castsShadow", "drawWithShadows"],
         "classes": ["ShadowMap"],
         "functions": ["castsShadow", "drawWithShadows"]
+      },
+      "packages/fourjs/src/compat/shadow-material.ts": {
+        "description": "shadow-material module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["MaterialColor", "Color", "ColorRepresentation"]
+          },
+          {
+            "file": "./material.js",
+            "imports": ["Material", "MaterialParameters"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["ShadowMaterial"]
+          }
+        ],
+        "exports": ["ShadowMaterial"],
+        "classes": ["ShadowMaterial"],
+        "interfaces": ["ShadowMaterialParameters"]
       },
       "packages/fourjs/src/compat/shadows.ts": {
         "description": "Vector mutations use set(), but x and y also accept direct assignments.",
@@ -26187,11 +26423,19 @@
           },
           {
             "file": "./math.js",
-            "imports": ["Vector2"]
+            "imports": ["Vector2", "Vector3"]
           },
           {
             "file": "./texture.js",
-            "imports": ["Texture", "UVMapping"]
+            "imports": [
+              "Texture",
+              "UVMapping",
+              "CubeTexture",
+              "CubeReflectionMapping",
+              "CubeRefractionMapping",
+              "EquirectangularReflectionMapping",
+              "EquirectangularRefractionMapping"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -26200,6 +26444,7 @@
             "directory": "packages/materials",
             "imports": [
               "createDepthMaterial",
+              "createDistanceMaterial",
               "createNormalMaterial",
               "NodeMaterial"
             ]
@@ -26210,12 +26455,28 @@
             "imports": ["Matrix3"]
           }
         ],
-        "exports": ["MeshDepthMaterial", "MeshNormalMaterial"],
-        "classes": ["MeshDepthMaterial", "MeshNormalMaterial"],
+        "exports": [
+          "surfaceScalar",
+          "flag",
+          "alphaThreshold",
+          "TextureBinding",
+          "MeshDepthMaterial",
+          "MeshDistanceMaterial",
+          "MeshNormalMaterial"
+        ],
+        "classes": [
+          "TextureBinding",
+          "MeshDepthMaterial",
+          "MeshDistanceMaterial",
+          "MeshNormalMaterial"
+        ],
         "interfaces": [
+          "SurfaceParameters",
           "MeshDepthMaterialParameters",
+          "MeshDistanceMaterialParameters",
           "MeshNormalMaterialParameters"
-        ]
+        ],
+        "functions": ["surfaceScalar", "flag", "alphaThreshold"]
       },
       "packages/fourjs/src/compat/texture-utils.ts": {
         "description": "Use the same block dimensions as native uploads, including rectangular",
@@ -26496,6 +26757,11 @@
             "reExport": true
           },
           {
+            "file": "./shadow-material.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
             "file": "./geometry.js",
             "imports": ["*"],
             "reExport": true
@@ -26596,6 +26862,11 @@
             "reExport": true
           },
           {
+            "file": "./pmrem.js",
+            "imports": ["PMREMGenerator", "PMREMTarget"],
+            "reExport": true
+          },
+          {
             "file": "./loaders.js",
             "imports": [
               "ObjectLoader",
@@ -26657,6 +26928,23 @@
           },
           {
             "file": "./surface-materials.js",
+            "imports": [
+              "MeshNormalMaterial",
+              "MeshDepthMaterial",
+              "MeshDistanceMaterial",
+              "MeshDistanceMaterialParameters",
+              "MeshNormalMaterialParameters",
+              "MeshDepthMaterialParameters"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./matcap.js",
+            "imports": ["MeshMatcapMaterial", "MeshMatcapMaterialParameters"],
+            "reExport": true
+          },
+          {
+            "file": "./classic-materials.js",
             "imports": ["*"],
             "reExport": true
           }
@@ -26703,6 +26991,8 @@
           "RendererOptions",
           "Raycaster",
           "Intersection",
+          "PMREMGenerator",
+          "PMREMTarget",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -26715,7 +27005,15 @@
           "ColorManagement",
           "ColorSpaceDefinition",
           "createCanvasElement",
-          "TextureUtils"
+          "TextureUtils",
+          "MeshNormalMaterial",
+          "MeshDepthMaterial",
+          "MeshDistanceMaterial",
+          "MeshDistanceMaterialParameters",
+          "MeshNormalMaterialParameters",
+          "MeshDepthMaterialParameters",
+          "MeshMatcapMaterial",
+          "MeshMatcapMaterialParameters"
         ],
         "reExported": [
           "* from ./constants.js",
@@ -26749,6 +27047,7 @@
           "MeshBasicMaterial",
           "ColorRepresentation",
           "MeshBasicMaterialParameters",
+          "* from ./shadow-material.js",
           "* from ./geometry.js",
           "* from ./curves.js",
           "* from ./shapes.js",
@@ -26774,6 +27073,8 @@
           "* from ./animation.js",
           "* from ./standard.js",
           "* from ./texture.js",
+          "PMREMGenerator",
+          "PMREMTarget",
           "ObjectLoader",
           "MaterialLoader",
           "BufferGeometryLoader",
@@ -26791,7 +27092,15 @@
           "ColorSpaceDefinition",
           "createCanvasElement",
           "TextureUtils",
-          "* from ./surface-materials.js"
+          "MeshNormalMaterial",
+          "MeshDepthMaterial",
+          "MeshDistanceMaterial",
+          "MeshDistanceMaterialParameters",
+          "MeshNormalMaterialParameters",
+          "MeshDepthMaterialParameters",
+          "MeshMatcapMaterial",
+          "MeshMatcapMaterialParameters",
+          "* from ./classic-materials.js"
         ]
       },
       "packages/fourjs/src/compat/time.ts": {
@@ -28141,6 +28450,11 @@
             "file": "./tsl-attributes.js",
             "imports": ["*"],
             "reExport": true
+          },
+          {
+            "file": "./pmrem.js",
+            "imports": ["WebGPUPMREMGenerator"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -28261,7 +28575,8 @@
           "oscTriangle",
           "mx_timer",
           "TslUniform",
-          "UniformInput"
+          "UniformInput",
+          "PMREMGenerator"
         ],
         "reExported": [
           "TslInput",
@@ -28385,7 +28700,8 @@
           "* from ./tsl-color.js",
           "* from ./tsl-integers.js",
           "* from ./tsl-uv.js",
-          "* from ./tsl-attributes.js"
+          "* from ./tsl-attributes.js",
+          "PMREMGenerator"
         ]
       },
       "packages/fourjs/src/compat/uniform-value.ts": {
@@ -28510,6 +28826,11 @@
             "reExport": true
           },
           {
+            "file": "./pmrem.js",
+            "imports": ["WebGPUPMREMGenerator"],
+            "reExport": true
+          },
+          {
             "file": "./webgpu-lights.js",
             "imports": ["IESSpotLight", "ProjectorLight"],
             "reExport": true
@@ -28553,12 +28874,18 @@
           }
         ],
         "exports": [
+          "PMREMGenerator",
           "IESSpotLight",
           "ProjectorLight",
           "WebGPURenderer",
           "MeshBasicNodeMaterial"
         ],
-        "reExported": ["* from ./three.js", "IESSpotLight", "ProjectorLight"],
+        "reExported": [
+          "* from ./three.js",
+          "PMREMGenerator",
+          "IESSpotLight",
+          "ProjectorLight"
+        ],
         "classes": ["WebGPURenderer", "MeshBasicNodeMaterial"],
         "interfaces": ["MeshBasicNodeMaterialParameters"]
       }
@@ -40696,10 +41023,14 @@
         "constants": ["STENCIL_FUNCS", "MAX_STENCIL_VALUE"]
       },
       "packages/materials/src/subsurface-material.ts": {
-        "description": "subsurface-material module",
+        "description": "Accumulate diffuse hemisphere light before material occlusion. Supply the",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./graph-displacement.js",
+            "imports": ["graphDisplacedPosition", "GraphDisplacementOptions"]
+          },
           {
             "file": "./graph-surface-normal.js",
             "imports": [
@@ -40707,6 +41038,10 @@
               "graphWorldSurfaceNormal",
               "SurfaceNormalMaps"
             ]
+          },
+          {
+            "file": "./toon-shader-material.js",
+            "imports": ["registerToonShaderMaterial"]
           },
           {
             "file": "./material.js",
@@ -40830,7 +41165,7 @@
         "interfaces": ["ToonMaterialOptions"]
       },
       "packages/materials/src/toon-shader-material.ts": {
-        "description": "toon-shader-material module",
+        "description": "Shader graph identity survives mutable texture or uniform edits.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -40849,9 +41184,17 @@
           }
         ],
         "workspaceDependencies": [],
-        "exports": ["isToonShaderMaterial", "createToonShaderMaterial"],
+        "exports": [
+          "registerToonShaderMaterial",
+          "isToonShaderMaterial",
+          "createToonShaderMaterial"
+        ],
         "interfaces": ["ToonShaderMaterialOptions"],
-        "functions": ["isToonShaderMaterial", "createToonShaderMaterial"]
+        "functions": [
+          "registerToonShaderMaterial",
+          "isToonShaderMaterial",
+          "createToonShaderMaterial"
+        ]
       },
       "packages/materials/src/uniform-group.ts": {
         "description": "uniform-group module",
@@ -81596,6 +81939,18 @@
       },
       {
         "members": [
+          "packages/fourjs/src/compat/pmrem.ts",
+          "packages/fourjs/src/compat/three.ts",
+          "packages/fourjs/src/compat/webgpu.ts"
+        ],
+        "cycle": [
+          "packages/fourjs/src/compat/pmrem.ts",
+          "packages/fourjs/src/compat/webgpu.ts",
+          "packages/fourjs/src/compat/pmrem.ts"
+        ]
+      },
+      {
+        "members": [
           "packages/geometry/src/path-boolean.ts",
           "packages/geometry/src/path.ts"
         ],
@@ -82301,6 +82656,8 @@
         "packages/fourjs/src/compat/basic.ts",
         "packages/fourjs/src/compat/camera-helper.ts",
         "packages/fourjs/src/compat/cameras.ts",
+        "packages/fourjs/src/compat/classic-lights.ts",
+        "packages/fourjs/src/compat/classic-materials.ts",
         "packages/fourjs/src/compat/color-management.ts",
         "packages/fourjs/src/compat/console.ts",
         "packages/fourjs/src/compat/constants.ts",
@@ -82326,12 +82683,14 @@
         "packages/fourjs/src/compat/loaders.ts",
         "packages/fourjs/src/compat/loading-manager.ts",
         "packages/fourjs/src/compat/lod.ts",
+        "packages/fourjs/src/compat/matcap.ts",
         "packages/fourjs/src/compat/material-id.ts",
         "packages/fourjs/src/compat/material.ts",
         "packages/fourjs/src/compat/math.ts",
         "packages/fourjs/src/compat/mesh-geometry.ts",
         "packages/fourjs/src/compat/mesh.ts",
         "packages/fourjs/src/compat/object3d.ts",
+        "packages/fourjs/src/compat/pmrem.ts",
         "packages/fourjs/src/compat/primitive-materials.ts",
         "packages/fourjs/src/compat/primitives.ts",
         "packages/fourjs/src/compat/property-binding.ts",
@@ -82339,6 +82698,7 @@
         "packages/fourjs/src/compat/raycaster.ts",
         "packages/fourjs/src/compat/renderer.ts",
         "packages/fourjs/src/compat/shadow-map.ts",
+        "packages/fourjs/src/compat/shadow-material.ts",
         "packages/fourjs/src/compat/shadows.ts",
         "packages/fourjs/src/compat/shapes.ts",
         "packages/fourjs/src/compat/skeleton.ts",
