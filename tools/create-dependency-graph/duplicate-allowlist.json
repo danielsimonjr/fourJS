@@ -1258,6 +1258,22 @@
         "packages/geometry/src/surface-sampler.ts"
       ],
       "reason": "The add-on takes a mutable compatibility mesh and positional destinations. Native MeshSurfaceSampler owns the cumulative distribution and interpolates the decoded streams."
+    },
+    {
+      "names": ["ArcballControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
+        "packages/fourjs/src/arcball-controls.ts"
+      ],
+      "reason": "The add-on maps compatibility cameras, scene picks, events and gizmos onto the native arcball rig with its own gesture state and animation clock."
+    },
+    {
+      "names": ["TrackballControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/TrackballControls.ts",
+        "packages/fourjs/src/trackball-controls.ts"
+      ],
+      "reason": "The add-on exposes the r187 gesture lifecycle, camera settings and reset state using the native TrackballControls input driver."
     }
   ]
 }
