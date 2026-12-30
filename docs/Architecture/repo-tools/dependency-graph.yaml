@@ -44518,7 +44518,6 @@ modules:
         - file: tests/browser/helpers/wait.ts
           imports:
             - framesFor
-            - waitForFrames
           typeOnly: false
       exports: []
     tests/browser/clipping.spec.ts:
@@ -134616,7 +134615,7 @@ statistics:
   totalTypeScriptFiles: 4525
   totalSourceFiles: 4525
   totalModules: 6
-  totalLinesOfCode: 1171379
+  totalLinesOfCode: 1171505
   totalExports: 15175
   entryRoots: 91
   reachableFiles: 1558
