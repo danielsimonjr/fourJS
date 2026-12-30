@@ -97,6 +97,12 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/math/ImprovedNoise.js",
     "three/addons/math/SimplexNoise.js": prefix + "addons/math/SimplexNoise.js",
     "three/addons/math/ConvexHull.js": prefix + "addons/math/ConvexHull.js",
+    "three/addons/helpers/VertexNormalsHelper.js":
+      prefix + "addons/helpers/VertexNormalsHelper.js",
+    "three/addons/helpers/VertexTangentsHelper.js":
+      prefix + "addons/helpers/VertexTangentsHelper.js",
+    "three/addons/helpers/OctreeHelper.js":
+      prefix + "addons/helpers/OctreeHelper.js",
     "three/addons/math/Octree.js": prefix + "addons/math/Octree.js",
     "three/addons/loaders/IESLoader.js": prefix + "addons/loaders/IESLoader.js",
     "three/addons/loaders/LUT3dlLoader.js":

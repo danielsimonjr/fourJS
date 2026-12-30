@@ -100,6 +100,9 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/Lut.js`                       | `./compat/addons/math/Lut.js`                       |
 | `three/addons/math/MeshSurfaceSampler.js`        | `./compat/addons/math/MeshSurfaceSampler.js`        |
 | `three/addons/math/OBB.js`                       | `./compat/addons/math/OBB.js`                       |
+| `three/addons/helpers/VertexNormalsHelper.js`    | `./compat/addons/helpers/VertexNormalsHelper.js`    |
+| `three/addons/helpers/VertexTangentsHelper.js`   | `./compat/addons/helpers/VertexTangentsHelper.js`   |
+| `three/addons/helpers/OctreeHelper.js`           | `./compat/addons/helpers/OctreeHelper.js`           |
 | `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
 | `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
 | `three/addons/postprocessing/BloomPass.js`       | `./compat/addons/postprocessing/BloomPass.js`       |
@@ -688,6 +691,10 @@ Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample t
 `ColorConverter` works in the current RGB space. The Display P3, linear Rec. 2020 and extended sRGB descriptors in `ColorSpaces.js` are already registered by fourJS. `Lut` maps a scalar to a range of up to 65,536 intervals. The table includes both endpoints. Creating a legend canvas requires a browser document.
 
 ### Test a model for collisions
+
+Use `VertexNormalsHelper` or `VertexTangentsHelper` to inspect CPU-readable geometry. Add each helper at the scene root and call `update()` after editing attributes or moving the mesh. The helpers draw one segment per vertex from the base geometry. Skinned poses and morph deformation are outside this view. Non-uniform scaling affects the normal and tangent directions independently. The length stays in world units.
+
+`OctreeHelper` draws twelve edges for each nonempty box. Call `update()` after rebuilding the tree. Disposing a helper releases its own rendering resources and leaves the observed object or tree intact.
 
 Build a static world-space snapshot with `new ConvexHull().setFromObject(object)` or `new Octree().fromGraphNode(object)`. Rebuild after editing transforms or geometry. A hull requires a noncoplanar volume and up to 16,384 finite points. Walk its faces using their connected half-edges. Face order depends on the native hull solver.
 

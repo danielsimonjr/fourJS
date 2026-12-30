@@ -447,6 +447,20 @@ import { Box3, Ray, Sphere, Triangle, Vector3 } from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { Octree } from "three/addons/math/Octree.js";
 
+import { VertexNormalsHelper } from "three/addons/helpers/VertexNormalsHelper.js";
+import { VertexTangentsHelper } from "three/addons/helpers/VertexTangentsHelper.js";
+import { OctreeHelper } from "three/addons/helpers/OctreeHelper.js";
+
+export function inspectGeometry(mesh: Mesh, tree: Octree) {
+  const guides = [
+    new VertexNormalsHelper(mesh, 2, 0xff0000),
+    new VertexTangentsHelper(mesh),
+    new OctreeHelper(tree),
+  ];
+  for (const guide of guides) guide.update();
+  return guides;
+}
+
 import { BoxLineGeometry } from "three/addons/geometries/BoxLineGeometry.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";

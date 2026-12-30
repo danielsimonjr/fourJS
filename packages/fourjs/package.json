@@ -206,6 +206,18 @@
       "types": "./dist/compat/addons/math/ConvexHull.d.ts",
       "import": "./dist/compat/addons/math/ConvexHull.js"
     },
+    "./compat/addons/helpers/VertexNormalsHelper.js": {
+      "types": "./dist/compat/addons/helpers/VertexNormalsHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/VertexNormalsHelper.js"
+    },
+    "./compat/addons/helpers/VertexTangentsHelper.js": {
+      "types": "./dist/compat/addons/helpers/VertexTangentsHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/VertexTangentsHelper.js"
+    },
+    "./compat/addons/helpers/OctreeHelper.js": {
+      "types": "./dist/compat/addons/helpers/OctreeHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/OctreeHelper.js"
+    },
     "./compat/addons/math/Octree.js": {
       "types": "./dist/compat/addons/math/Octree.d.ts",
       "import": "./dist/compat/addons/math/Octree.js"
