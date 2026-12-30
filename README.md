@@ -4,7 +4,7 @@ Build 2D and 3D scenes in JavaScript or TypeScript. Shapes, meshes, text,
 controls and physics bodies share a scene graph and a simulation clock.
 You can draw a scene in a browser or step the simulation without a renderer.
 
-[Documentation](docs/README.md) · [Guides](docs/guides/README.md) · [Examples](examples/README.md) · [Three.js migration](docs/guides/three-compatibility.md) · [Contributing](CONTRIBUTING.md)
+[Open editor](https://danielsimonjr.com/fourJS/editor/) · [Install the editor](examples/editor/README.md#install-the-web-app) · [Documentation](docs/README.md) · [Guides](docs/guides/README.md) · [Examples](examples/README.md) · [Three.js migration](docs/guides/three-compatibility.md) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start (§93)
 
