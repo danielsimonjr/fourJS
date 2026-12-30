@@ -2,11 +2,35 @@ import { Matrix3, Vector2, type Vector3 } from "@fourjs/math";
 import { mapTextureUv } from "@fourjs/materials";
 import {
   Texture as NativeTexture,
+  VideoTexture as NativeVideo,
+  VideoFrameTexture as NativeFrame,
+  type VideoTextureSource,
+  DEFAULT_RASTER_MAXIMUM_BYTES,
   markTextureUpdateRanges,
 } from "@fourjs/render";
 import { textureSource } from "../three-texture.js";
 import { wraps } from "../three-texture-sampling.js";
 import { materialResourceUuid } from "./material-id.js";
+import {
+  checkRaster,
+  ImageUtils,
+  imagePixels,
+  imageSize,
+  videoSurface,
+  type BrowserImage,
+  type ByteImage,
+  type FrameImage,
+  type Pixels,
+  type TextureImage,
+} from "./image-utils.js";
+export {
+  ImageUtils,
+  type BrowserImage,
+  type ByteImage,
+  type FrameImage,
+  type TextureImage,
+} from "./image-utils.js";
+export { TextureSource as Source };
 
 export const UVMapping = 300;
 export const RepeatWrapping = 1000,
@@ -27,12 +51,6 @@ export const NoColorSpace = "",
   SRGBColorSpace = "srgb",
   LinearSRGBColorSpace = "srgb-linear";
 
-/** Packed byte samples and their pixel dimensions. */
-export interface ByteImage {
-  width: number;
-  height: number;
-  data: Uint8Array | null;
-}
 type Doc = Record<string, unknown>;
 /** Shared serialized texture and image records indexed by UUID. */
 export interface TextureMeta {
@@ -40,14 +58,45 @@ export interface TextureMeta {
   textures: Record<string, Doc>;
 }
 
-/** Shared CPU-side bytes. Texture clones can use distinct native samplers. */
+let nextSource = 0;
+function serializeImage(source: TextureImage | null) {
+  if (!source) return "";
+  if ("data" in source && source.data instanceof Uint8Array) {
+    checkRaster(source.width, source.height, 1);
+    if (
+      source.data.length >
+      Math.min(DEFAULT_RASTER_MAXIMUM_BYTES, source.width * source.height * 4)
+    )
+      throw new RangeError("Invalid image byte count.");
+    return {
+      width: source.width,
+      height: source.height,
+      type: "Uint8Array",
+      data: Array.from(source.data),
+    };
+  }
+  if (
+    ("data" in source && source.data === null) ||
+    "videoWidth" in source ||
+    "displayWidth" in source
+  )
+    return "";
+  if (!source.width || !source.height) return "";
+  return ImageUtils.getDataURL(source);
+}
+
+/** Shared image or byte storage. Texture clones can use distinct native samplers. */
 export class TextureSource {
   readonly isTextureSource = true;
+  readonly isSource = true;
+  readonly id = nextSource++;
+  dataReady = true;
   uuid = materialResourceUuid();
   version = 0;
-  constructor(public data: ByteImage | null = null) {}
+  constructor(public data: TextureImage | null = null) {}
   getSize<V extends Vector2 | Vector3>(out: V): V {
-    out.set(this.data?.width ?? 0, this.data?.height ?? 0, 0);
+    const { width, height } = imageSize(this.data);
+    out.set(width, height, 0);
     return out;
   }
   set needsUpdate(value: boolean) {
@@ -59,14 +108,7 @@ export class TextureSource {
     const source = this.data;
     const output = {
       uuid: this.uuid,
-      url: source?.data
-        ? {
-            width: source.width,
-            height: source.height,
-            type: "Uint8Array",
-            data: Array.from(source.data),
-          }
-        : "",
+      url: serializeImage(source),
     };
     if (images) images[this.uuid] = output;
     return output;
@@ -130,8 +172,11 @@ export class Texture {
   readonly updateRanges: { start: number; count: number }[] = [];
   #native?: NativeTexture;
   #disposed = false;
+  protected get disposed() {
+    return this.#disposed;
+  }
   constructor(
-    image: ByteImage | null = null,
+    image: TextureImage | null = null,
     public mapping = UVMapping,
     public wrapS = ClampToEdgeWrapping,
     public wrapT = ClampToEdgeWrapping,
@@ -147,14 +192,14 @@ export class Texture {
   get image() {
     return this.source.data;
   }
-  set image(image: ByteImage | null) {
+  set image(image: TextureImage | null) {
     this.source.data = image;
   }
   get width() {
-    return this.image?.width ?? 0;
+    return imageSize(this.image).width;
   }
   get height() {
-    return this.image?.height ?? 0;
+    return imageSize(this.image).height;
   }
   get depth() {
     return 0;
@@ -180,10 +225,15 @@ export class Texture {
       unpackAlignment: this.unpackAlignment,
     };
   }
+  protected pixels(): Pixels | null {
+    return imagePixels(this.image);
+  }
   #read() {
     if (this.type !== UnsignedByteType || this.mapping !== UVMapping)
       throw new RangeError("Expected unsigned-byte data and UV mapping.");
-    const image = this.image;
+    const image = this.source.dataReady
+      ? this.pixels()
+      : { ...imageSize(this.image), data: null };
     const data = image?.data;
     if (data && !(data instanceof Uint8Array))
       throw new TypeError("Expected Uint8Array texture data.");
@@ -195,23 +245,28 @@ export class Texture {
           : this.format === RGBFormat
             ? 3
             : 4;
+    if (image && (this.source.dataReady || image.width || image.height))
+      checkRaster(image.width, image.height, channels === 3 ? 4 : channels);
     const source = textureSource(
       {
         width: data ? image.width : 1,
         height: data ? image.height : 1,
         depth: 1,
-        host: false,
+        host: !!image?.bottomFirst,
         type: UnsignedByteType,
         data: data ?? new Uint8Array(channels),
       },
-      this.#properties(),
+      {
+        ...this.#properties(),
+        flipY: image?.bottomFirst ? !this.flipY : this.flipY,
+      },
     );
     return data
       ? source
       : {
           ...source,
-          width: image?.width ?? 1,
-          height: image?.height ?? 1,
+          width: image?.width || 1,
+          height: image?.height || 1,
           data: undefined,
         };
   }
@@ -370,7 +425,177 @@ export class DataTexture extends Texture {
     this.generateMipmaps = false;
     this.unpackAlignment = 1;
   }
+  override get image(): ByteImage | null {
+    return super.image as ByteImage | null;
+  }
+  override set image(value: ByteImage | null) {
+    super.image = value;
+  }
+  protected override pixels() {
+    return this.image;
+  }
   override clone(): DataTexture {
     return new DataTexture().copy(this);
+  }
+}
+
+type SamplerArgs =
+  ConstructorParameters<typeof Texture> extends [unknown?, ...infer Args]
+    ? Args
+    : never;
+
+/** Capture the canvas on first use and again on each explicit needsUpdate. */
+export class CanvasTexture extends Texture {
+  readonly isCanvasTexture = true;
+  constructor(canvas: BrowserImage | null = null, ...sampler: SamplerArgs) {
+    super(canvas, ...sampler);
+    this.needsUpdate = true;
+  }
+  override clone() {
+    return new CanvasTexture().copy(this);
+  }
+}
+
+function videoPixels(snapshot: NativeTexture): Pixels {
+  return {
+    data: snapshot.data,
+    width: snapshot.width,
+    height: snapshot.height,
+    bottomFirst: true,
+  };
+}
+
+/** Browser video frames use the native callback or ready-state polling path. */
+export class VideoTexture extends Texture {
+  readonly isVideoTexture = true;
+  #input?: VideoTextureSource;
+  #capture?: NativeVideo;
+  constructor(
+    video: VideoTextureSource | null = null,
+    mapping = UVMapping,
+    wrapS = ClampToEdgeWrapping,
+    wrapT = ClampToEdgeWrapping,
+    magFilter = LinearFilter,
+    minFilter = LinearFilter,
+    format = RGBAFormat,
+    type = UnsignedByteType,
+    anisotropy = 1,
+    colorSpace = NoColorSpace,
+  ) {
+    super(
+      video,
+      mapping,
+      wrapS,
+      wrapT,
+      magFilter,
+      minFilter,
+      format,
+      type,
+      anisotropy,
+      colorSpace,
+    );
+    this.generateMipmaps = false;
+    if (video) this.#video();
+  }
+  #video() {
+    if (this.disposed)
+      throw new Error("Cannot update a disposed video texture.");
+    const image = this.image;
+    const video = image && "videoWidth" in image ? image : undefined;
+    if (this.#input !== video) {
+      const capture = video
+        ? new NativeVideo(video, { surface: videoSurface() })
+        : undefined;
+      this.#capture?.dispose();
+      this.#capture = capture;
+      this.#input = video;
+    }
+    return this.#capture;
+  }
+  protected override pixels(): Pixels | null {
+    const snapshot = this.#video();
+    if (!snapshot) return null;
+    if (!snapshot.data) snapshot.update();
+    return videoPixels(snapshot);
+  }
+  /** Publish one new frame when available. The video stays caller-owned. */
+  update(): void {
+    if (this.#video()?.update()) this.needsUpdate = true;
+  }
+  override copy(source: Texture): this {
+    if (this.disposed || (source instanceof VideoTexture && source.disposed))
+      throw new Error("Cannot copy a disposed video texture.");
+    super.copy(source);
+    // Replace the callback even if the receiving texture has never bound.
+    this.#video();
+    return this;
+  }
+  override clone(): VideoTexture {
+    return new VideoTexture().copy(this);
+  }
+  override dispose() {
+    this.#capture?.dispose();
+    super.dispose();
+  }
+}
+
+/** A WebCodecs frame sink. Pixels are copied before setFrame returns. */
+export class VideoFrameTexture extends VideoTexture {
+  readonly isVideoFrameTexture = true;
+  #frame?: NativeFrame;
+  constructor(
+    ...sampler: ConstructorParameters<typeof VideoTexture> extends [
+      unknown?,
+      ...infer Rest,
+    ]
+      ? Rest
+      : never
+  ) {
+    super(null, ...sampler);
+  }
+  /** Supply a decoded frame. The caller may close it immediately afterwards. */
+  setFrame(frame: FrameImage) {
+    if (this.disposed)
+      throw new Error("Cannot update a disposed frame texture.");
+    checkRaster(frame.displayWidth, frame.displayHeight);
+    const target = (this.#frame ??= new NativeFrame({
+      surface: videoSurface(),
+    }));
+    target.setFrame(frame);
+    this.source = new TextureSource(frame);
+    this.needsUpdate = true;
+  }
+  override get width() {
+    return this.#frame?.width ?? 0;
+  }
+  override get height() {
+    return this.#frame?.height ?? 0;
+  }
+  protected override pixels() {
+    return this.#frame ? videoPixels(this.#frame) : null;
+  }
+  override copy(source: Texture): this {
+    if (!(source instanceof VideoFrameTexture))
+      throw new TypeError("Expected a video frame texture.");
+    // Install the snapshot before Texture.copy publishes to an existing
+    // binding. No operation here reads the caller's possibly closed frame.
+    const previous = this.#frame;
+    this.#frame = source.#frame?.clone();
+    try {
+      super.copy(source);
+    } catch (error) {
+      this.#frame?.dispose();
+      this.#frame = previous;
+      throw error;
+    }
+    previous?.dispose();
+    return this;
+  }
+  override clone(): VideoFrameTexture {
+    return new VideoFrameTexture().copy(this);
+  }
+  override dispose() {
+    this.#frame?.dispose();
+    super.dispose();
   }
 }

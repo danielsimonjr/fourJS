@@ -36,3 +36,7 @@ export {
 export { Controls } from "./controls.js";
 export { LoadingManager, DefaultLoadingManager } from "./loading-manager.js";
 export { Loader, FileLoader } from "./file-loader.js";
+export * from "./image-loaders.js";
+export * from "./audio.js";
+export * from "./time.js";
+export * from "./loader-utils.js";

@@ -13,6 +13,7 @@ import {
   type LoadingHooks,
   type LoadingManager,
 } from "./loading-manager.js";
+import { Cache } from "./loader-utils.js";
 
 type Transfer = {
   loaded: number;
@@ -95,7 +96,7 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
     onProgress?: Progress,
     onError?: (error: unknown) => void,
   ): void {
-    void this.#request(url, onLoad, onProgress, onError ?? console.error);
+    void this.request(url, onLoad, onProgress, onError ?? console.error);
   }
 
   /** Promise counterpart, including support for subclasses overriding load. */
@@ -116,11 +117,24 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
     throw new TypeError("A loader must implement load or fetchAndParse.");
   }
 
-  async #request(
+  /** Select the fetch credentials policy for this loader's network requests. */
+  protected get includeCredentials(): boolean {
+    return this.withCredentials;
+  }
+
+  /** Keep one manager item open through transport and per-request decoding. */
+  protected async request(
     url: string,
     onLoad: ((value: T) => void) | undefined,
     onProgress: Progress | undefined,
     onError: (error: unknown) => void,
+    decode: (
+      url: string,
+      assets: AssetManager<AbortSignal>,
+      options: AssetLoadOptions,
+      sourcePath: string,
+    ) => Promise<T> = this.fetchAndParse.bind(this),
+    discard?: (value: T) => void,
   ) {
     const manager = this.manager;
     let resolved: string | undefined;
@@ -135,7 +149,7 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
       // its companion files. Keep all requests under the original settings.
       const request: AssetRequestOptions = {
         headers: { ...this.requestHeader },
-        credentials: this.withCredentials ? "include" : "same-origin",
+        credentials: this.includeCredentials ? "include" : "same-origin",
         priority: this.priority,
         cache: this.cache,
       };
@@ -145,7 +159,7 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
       });
       resolved = path;
       manager.itemStart(path);
-      const value = await this.fetchAndParse(
+      const value = await decode(
         path,
         assets,
         {
@@ -156,6 +170,7 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
         },
         sourcePath,
       );
+      if (signal.aborted) discard?.(value);
       signal.throwIfAborted();
       onLoad?.(value);
     } catch (error) {
@@ -227,6 +242,25 @@ export class FileLoader extends Loader<unknown> {
     assets: AssetManager<AbortSignal>,
     options: AssetLoadOptions,
   ) {
-    return assets.load(url, decoder(this.responseType, this.mimeType), options);
+    const loader = decoder(this.responseType, this.mimeType);
+    if (
+      !Cache.enabled ||
+      this.includeCredentials ||
+      Object.keys(this.requestHeader).length ||
+      this.cache !== "default"
+    )
+      return assets.load(url, loader, options);
+    // Distinct representations must not share a cached value.
+    const key =
+      this.responseType || this.mimeType
+        ? "file-representation:" +
+          JSON.stringify([url, this.responseType, this.mimeType])
+        : "file:" + url;
+    const hit = Cache.get(key);
+    if (hit !== undefined) return Promise.resolve(hit);
+    return assets.load(url, loader, options).then((value) => {
+      Cache.add(key, value);
+      return value;
+    });
   }
 }

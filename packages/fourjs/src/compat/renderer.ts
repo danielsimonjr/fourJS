@@ -18,7 +18,8 @@ import {
 } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { Color, type ColorRepresentation } from "./basic.js";
-import { Mesh } from "./mesh.js";
+import { Mesh, type MeshSurface } from "./mesh.js";
+import { VideoTexture } from "./texture.js";
 import {
   ShadowMap,
   castsShadow,
@@ -224,9 +225,18 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     scene.updateMatrixWorld();
     if (!camera.parent) camera.updateMatrixWorld();
     const lights: ShadowLight[] = [];
+    let videos: Set<VideoTexture> | undefined;
     scene.traverseVisible((node) => {
-      if (node instanceof Mesh) node.syncResources();
-      else if (castsShadow(node)) lights.push(node);
+      if (node instanceof Mesh) {
+        const material: MeshSurface & { map?: unknown } =
+          node.material as MeshSurface;
+        const map = material.map;
+        if (map instanceof VideoTexture && !videos?.has(map)) {
+          (videos ??= new Set()).add(map);
+          map.update();
+        }
+        node.syncResources();
+      } else if (castsShadow(node)) lights.push(node);
     });
     resolveWorldTransforms(scene.native);
     // Render transparencies in linear light and perform the transfer once,
