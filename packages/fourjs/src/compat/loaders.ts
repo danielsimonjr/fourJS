@@ -868,8 +868,14 @@ function cameraSettings(
     for (const key of ["left", "right", "top", "bottom"] as const)
       if (d[key] !== undefined) camera[key] = finite(d[key]);
   }
-  for (const key of ["zoom", "near", "far"] as const)
-    if (d[key] !== undefined) camera[key] = finite(d[key]);
+  // A live shadow camera validates near < far on each write. Move the
+  // far plane out first when the new interval is beyond the current one.
+  if (d.zoom !== undefined) camera.zoom = finite(d.zoom);
+  const near = d.near === undefined ? camera.near : finite(d.near);
+  const far = d.far === undefined ? camera.far : finite(d.far);
+  if (far > camera.far) camera.far = far;
+  camera.near = near;
+  camera.far = far;
   if (d.view != null) {
     const v = doc(d.view);
     camera.view = {

@@ -183,3 +183,33 @@ export function navigate(
   );
   return lock;
 }
+
+import {
+  DirectionalLight,
+  LightShadow,
+  PointLight,
+  SpotLight,
+  type OrthographicCamera,
+  type Vector4,
+} from "three";
+import { LightShadow as WebGPUShadow } from "three/webgpu";
+
+export function configureShadows(
+  sun: DirectionalLight,
+  point: PointLight,
+  spot: SpotLight,
+) {
+  const shadow: LightShadow<OrthographicCamera> = sun.shadow;
+  shadow.camera.left = -10;
+  shadow.updateMatrices(sun);
+  const cube = point.shadow;
+  cube.mapSize.set(256, 256);
+  cube.updateMatrices(point, 2);
+  const tile: Vector4 = cube.getViewport(2);
+  const camera: PerspectiveCamera = cube.getCamera(2);
+  const copy: WebGPUShadow<PerspectiveCamera> = spot.shadow.clone();
+  copy.needsUpdate = true;
+  const lens = new LightShadow(new PerspectiveCamera());
+  lens.copy(copy).updateMatrices(spot);
+  return { tile, camera, fov: lens.camera.fov, bounds: shadow.getFrustum() };
+}
