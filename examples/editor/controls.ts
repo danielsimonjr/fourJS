@@ -1,4 +1,17 @@
 const paths = {
+  play: "M6 3 21 12 6 21Z",
+  pause: "M7 4v16M17 4v16",
+  stop: "M5 5h14v14H5Z",
+  key: "m12 2 10 10-10 10L2 12Z",
+  light: "M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9Zm0 4h6",
+  camera: "M2 6h13v12H2Zm13 4 7-4v12l-7-4Z",
+  folder: "M2 5h7l2 2h11v13H2Z",
+  search: "M16 16l6 6M2 10a8 8 0 1 0 16 0 8 8 0 1 0-16 0",
+  settings:
+    "M3 6h7m4 0h7M3 18h3m4 0h11M3 12h12m4 0h2M10 4h4v4h-4ZM6 16h4v4H6ZM15 10h4v4h-4Z",
+  close: "M5 5l14 14M19 5 5 19",
+  palette:
+    "M20 13a9 9 0 1 0-9 8h2c2 0-1-4 2-5h2q3 0 3-3ZM7 10h1m2-4h1m4 1h1m0 4h1",
   down: "m6 9 6 6 6-6",
   menu: "M3 5H21M3 12H21M3 19H21",
   undo: "M9 4 3 10 9 16M3 10h12a5 5 0 0 1 0 10h-3",
@@ -113,11 +126,13 @@ export function row(label: string, ...children: HTMLElement[]) {
 }
 
 /** A menu label, action, optional shortcut and disabled flag. Null separates groups. */
-export type Entry = [string, () => void, string?, boolean?] | null;
+export type Entry = [string, () => void, string?, boolean?, boolean?] | null;
 let closeMenu: (() => void) | undefined;
 function showMenu(anchor: HTMLElement, entries: Entry[]) {
   closeMenu?.();
   const panel = ui("div", "menu");
+  panel.dataset.menu =
+    anchor.dataset.menu ?? anchor.ariaLabel ?? anchor.textContent ?? "";
   panel.setAttribute("role", "menu");
   const events = new AbortController();
   const close = () => {
@@ -132,13 +147,14 @@ function showMenu(anchor: HTMLElement, entries: Entry[]) {
       panel.append(ui("hr"));
       continue;
     }
-    const [label, run, shortcut, disabled] = entry;
+    const [label, run, shortcut, disabled, userLabel] = entry;
     const button = action(label, () => {
       close();
       anchor.focus();
       run();
     });
     button.setAttribute("role", "menuitem");
+    if (userLabel) button.translate = false;
     if (shortcut) button.append(ui("kbd", "", shortcut));
     button.disabled = !!disabled;
     panel.append(button);
@@ -205,6 +221,7 @@ export function dropdown(
     key,
     showText,
   );
+  button.dataset.menu = label;
   button.setAttribute("aria-haspopup", "menu");
   button.setAttribute("aria-expanded", "false");
   if (chevron) button.append(icon("down", 14));

@@ -1,0 +1,357 @@
+main {
+  grid-template-rows: minmax(0, 1fr) 42px 36px;
+}
+#camera {
+  display: flex;
+  max-width: calc(100% - 132px);
+}
+#camera button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#camera button + button {
+  border-left: 1px solid var(--stroke);
+  border-radius: 0 8px 8px 0;
+}
+#camera button + button svg:first-child {
+  display: none;
+}
+#timeline {
+  background: white;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  border-top: 1px solid var(--stroke);
+  padding: 0 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#timeline button {
+  padding: 4px;
+  height: 30px;
+  width: 30px;
+  font-size: 21px;
+  flex-shrink: 0;
+}
+#timeline button svg {
+  width: 17px;
+}
+#timeline button:first-child {
+  color: var(--accent);
+}
+#timeline input[type="number"] {
+  width: 68px;
+  text-align: center;
+  height: 26px;
+  font-size: 12px;
+  padding: 1px;
+}
+#timeline .rail {
+  position: relative;
+  flex: 1;
+  min-width: 16px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+#timeline .rail input {
+  padding: 0;
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--percent),
+    var(--stroke) var(--percent)
+  );
+  margin: 0;
+  cursor: pointer;
+}
+#timeline .rail input::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+}
+.ticks {
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+}
+.ticks span {
+  position: absolute;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--accent);
+}
+.total {
+  white-space: nowrap;
+  color: #545162;
+  padding: 0 6px;
+}
+#timeline .rail + button,
+.rail ~ button {
+  color: #55515e;
+}
+.playing #tools,
+.playing #compass,
+.playing #camera {
+  visibility: hidden;
+}
+#items .item {
+  position: relative;
+}
+.item button:first-child span,
+#project button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item .disclosure {
+  position: absolute;
+  padding: 2px;
+}
+.item .disclosure[aria-expanded="false"] {
+  transform: rotate(-90deg);
+}
+#tree .drop,
+#root.drop {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#tree .search {
+  margin-bottom: 8px;
+}
+#root button[aria-haspopup] {
+  margin-left: 0;
+}
+.menu[data-menu="Add"],
+.menu[data-menu="Add object"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(380px, calc(100vw - 12px));
+  font-size: 13px;
+}
+.menu {
+  max-height: calc(100dvh - 66px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.menu button {
+  white-space: normal;
+  text-align: left;
+}
+.extended {
+  padding: 0 var(--margin) 25px;
+}
+.fold {
+  border-top: 1px solid var(--stroke);
+  margin: 0;
+}
+#project > .fold:first-of-type,
+#settings > .fold:first-of-type {
+  margin-top: 13px;
+}
+.fold[open] {
+  padding-bottom: 14px;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 14px 0;
+  cursor: pointer;
+  user-select: none;
+}
+.fold > summary:before {
+  content: "";
+  height: 6px;
+  width: 6px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+  margin: 0 3px;
+}
+.fold[open] > summary:before {
+  transform: rotate(45deg) translateY(-2px);
+}
+.fold > summary:hover {
+  color: var(--accent);
+}
+.fold .fold {
+  margin-left: 8px;
+}
+.fold .fold > summary {
+  font-size: 13px;
+}
+.fold button {
+  border: 1px solid var(--stroke);
+  margin: 4px 4px 4px 0;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: normal;
+}
+.fold .row,
+#project .fold .row,
+#settings .row {
+  grid-template-columns: 40% minmax(0, 1fr);
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.fold .row span {
+  overflow-wrap: anywhere;
+}
+.row .inline,
+#project .inline {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.inline img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+#project .inline button,
+.inline button {
+  width: auto;
+  font-size: 12px;
+  padding: 5px 7px;
+}
+select,
+textarea {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  color: inherit;
+  background: white;
+  border: 1px solid #c6c8d2;
+  border-radius: 6px;
+  padding: 5px;
+  outline-color: var(--accent);
+}
+select {
+  height: 30px;
+  width: 100%;
+}
+.fold textarea {
+  resize: vertical;
+  width: 100%;
+  height: 96px;
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+}
+.fold h3 {
+  font-size: 13px;
+}
+.fold p {
+  color: #55525f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.revisions {
+  max-height: 195px;
+  overflow: auto;
+  margin: 6px 0;
+  scrollbar-width: thin;
+}
+#settings .revisions button {
+  justify-content: flex-start;
+  min-height: 28px;
+  padding: 5px 8px;
+  margin: 1px 0;
+  border: 0;
+  text-align: left;
+}
+#settings .revisions button[aria-current="true"] {
+  background: #e8dfff;
+  color: #6020da;
+}
+@media (max-width: 1160px) {
+  nav button {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  #camera button {
+    gap: 6px;
+  }
+}
+@media (max-width: 760px), (max-height: 540px) and (orientation: landscape) {
+  main {
+    grid-template-rows: minmax(0, 1fr) 36px;
+  }
+  #timeline {
+    padding: 0 5px;
+    gap: 2px;
+  }
+  #timeline button {
+    width: 25px;
+  }
+  #timeline .total {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  #timeline input[type="number"] {
+    width: 53px;
+  }
+  #camera {
+    max-width: calc(100% - 92px);
+  }
+  #camera button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  #camera button svg {
+    width: 13px;
+  }
+  .menu[data-menu="Add"] button,
+  .menu[data-menu="Add object"] button {
+    padding: 6px;
+  }
+}
+@media (max-width: 370px) {
+  #timeline .total,
+  #camera button:first-child svg:first-child {
+    display: none;
+  }
+}
+aside {
+  position: relative;
+  min-width: 0;
+}
+.splitter {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 9px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 3;
+}
+.splitter:hover:before,
+.splitter:focus-visible:before,
+.splitter.dragging:before {
+  position: absolute;
+  inset: 0 3px;
+  content: "";
+  background: var(--accent);
+}
+.axis > span {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+@media (max-width: 760px), (max-height: 540px) and (orientation: landscape) {
+  .splitter {
+    display: none;
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-+ouARvHk2N67GUjMtyyLroSk1VShqAkLBug/mhFogTo='; worker-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>fourJS isolated playback</title>
+  </head>
+  <body>
+    <script>
+      // Only the editor can supply a private message port. Script text is
+      // never inserted into this document. The worker inherits this policy.
+      window.addEventListener("message", function load(event) {
+        const port = event.ports[0];
+        if (event.source !== parent || !port) return;
+        window.removeEventListener("message", load);
+        const url = URL.createObjectURL(
+          new Blob([event.data], { type: "text/javascript" }),
+        );
+        const worker = new Worker(url);
+        URL.revokeObjectURL(url);
+        function shutdown() {
+          worker.terminate();
+          port.postMessage(null);
+          port.close();
+        }
+        window.addEventListener("pagehide", shutdown, { once: true });
+        let pending = false;
+        worker.onmessage = ({ data }) => {
+          if (
+            !pending ||
+            !(data instanceof Float64Array) ||
+            data.length > 2560
+          ) {
+            shutdown();
+            return;
+          }
+          pending = false;
+          port.postMessage(data);
+        };
+        worker.onerror = (error) => {
+          error.preventDefault();
+          shutdown();
+        };
+        port.onmessage = ({ data }) => {
+          if (!data || pending) return shutdown();
+          pending = true;
+          worker.postMessage(data);
+        };
+      });
+    </script>
+  </body>
+</html>

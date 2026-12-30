@@ -1,0 +1,39 @@
+.script-line {
+  display: flex;
+  gap: 6px;
+}
+.script-line button:first-child {
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+}
+.script-line span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog.script-dialog {
+  width: min(760px, 95vw);
+  max-height: 94dvh;
+  padding: 18px;
+}
+.script-dialog input[type="text"] {
+  margin: 12px 0;
+}
+.script-code {
+  position: relative;
+  width: 100%;
+  height: min(45dvh, 380px);
+  overflow: hidden;
+  background: #1e1e1e;
+  color: #eee;
+}
+.script-dialog p {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.script-message {
+  color: #ab1836;
+  margin: 6px 0;
+}

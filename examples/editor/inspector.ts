@@ -1,5 +1,5 @@
-import type { SceneEditorSession } from "fourJS/ui/editor";
-import { action, byId, icon, input, row, ui } from "./controls.ts";
+import type { Session } from "./types.ts";
+import { action, byId, input, row, ui } from "./controls.ts";
 import type { Item, Vec } from "./types.ts";
 
 type Transform = "position" | "rotation" | "scale";
@@ -21,12 +21,13 @@ export function toggle(
 
 /** Mount the property controls and return a function to display the selected item. */
 export function inspector(
-  session: SceneEditorSession<Item>,
+  session: Session,
   duplicate: () => void,
   remove: () => void,
   preview: (next: Item) => void,
 ) {
   const panel = byId("properties");
+  let displayed: Item | null = null;
   const empty = ui("p", "empty");
   panel.append(empty);
   const form = ui("div");
@@ -51,7 +52,11 @@ export function inspector(
   form.append(fields);
 
   function edit(patch: Partial<Item>) {
-    if (session.selected) session.update({ ...session.selected, ...patch });
+    if (session.selected)
+      session.update(
+        { ...session.selected, ...patch },
+        "Edit " + session.selected.name,
+      );
   }
 
   function section(label: string, reset?: () => void) {
@@ -83,7 +88,8 @@ export function inspector(
     const axes = ["X", "Y", "Z"].map((axis, i) => {
       const wrapper = ui("label", "axis");
       const field = input(label + " " + axis, "number", "", () => {
-        const item = session.selected;
+        const item =
+          displayed?.id === session.selected?.id ? displayed : session.selected;
         if (!item) return;
         const next: Vec = [...item[key]];
         const value = field.valueAsNumber;
@@ -95,7 +101,12 @@ export function inspector(
           value !== next[i]
         ) {
           next[i] = value;
-          edit({ [key]: next });
+          edit({
+            position: item.position,
+            rotation: item.rotation,
+            scale: item.scale,
+            [key]: next,
+          });
         }
         field.value = next[i].toFixed(3);
       });
@@ -106,7 +117,40 @@ export function inspector(
       readers.push((item) => {
         field.value = item[key][i].toFixed(3);
       });
-      wrapper.append(ui("span", axis, axis), field);
+      const handle = ui("span", axis, axis);
+      handle.title =
+        "Drag to adjust " + axis + ". Hold Shift for smaller steps.";
+      let start = 0,
+        origin = 0;
+      handle.onpointerdown = (event) => {
+        if (!displayed || event.button !== 0) return;
+        event.preventDefault();
+        handle.setPointerCapture(event.pointerId);
+        start = event.clientX;
+        origin = displayed[key][i];
+      };
+      handle.onpointermove = (event) => {
+        if (!displayed || !handle.hasPointerCapture(event.pointerId)) return;
+        const delta =
+          (event.clientX - start) *
+          (key === "rotation" ? 1 : 0.01) *
+          (event.shiftKey ? 0.1 : 1);
+        const vec: Vec = [...displayed[key]];
+        vec[i] = Math.max(min, Math.min(max, origin + delta));
+        field.value = vec[i].toFixed(3);
+        preview({ ...displayed, [key]: vec });
+      };
+      handle.onpointerup = (event) => {
+        if (handle.hasPointerCapture(event.pointerId))
+          field.dispatchEvent(new Event("change"));
+      };
+      handle.onpointercancel = () => {
+        if (displayed) {
+          field.value = displayed[key][i].toFixed(3);
+          preview(displayed);
+        }
+      };
+      wrapper.append(handle, field);
       return wrapper;
     });
     const line = row(label, ...axes);
@@ -165,9 +209,14 @@ export function inspector(
   slider("roughness", "Roughness");
   slider("metalness", "Metalness");
   function refresh(item: Item | null) {
+    displayed = item;
     form.hidden = !item;
     empty.hidden = !!item;
     if (item) {
+      material.parentElement!.hidden =
+        item.kind === "Group" ||
+        item.kind.endsWith(" Camera") ||
+        item.kind.endsWith(" Light");
       name.value = item.name;
       visible.checked = item.visible;
       color.value = item.color;
@@ -179,72 +228,4 @@ export function inspector(
         : "Use Add to place your first object.";
   }
   return refresh;
-}
-
-/** Mount the scene list and reuse rows by item ID as the project changes. */
-export function tree(
-  session: SceneEditorSession<Item>,
-  addButton: HTMLButtonElement,
-  focus: () => void,
-) {
-  const list = byId("items");
-  const toggle = action(
-    "Scene",
-    () => {
-      list.hidden = !list.hidden;
-      toggle.setAttribute("aria-expanded", String(!list.hidden));
-    },
-    "layers",
-    true,
-  );
-  toggle.prepend(icon("down", 16));
-  toggle.setAttribute("aria-expanded", "true");
-  byId("root").append(toggle, addButton);
-  const rows = new Map<string, HTMLElement>();
-  let previousSelection: string | undefined;
-  return () => {
-    const ids = new Set(session.items.map((item) => item.id));
-    for (const [id, el] of rows) {
-      if (!ids.has(id)) {
-        el.remove();
-        rows.delete(id);
-      }
-    }
-    session.items.forEach(({ id, visible, name }, index) => {
-      let line = rows.get(id);
-      if (!line) {
-        line = ui("div", "item");
-        const select = action("Select", () => session.select(id), "cube");
-        select.append(ui("span"));
-        select.ondblclick = focus;
-        const eye = action("Visibility", () => {
-          const item = session.items.find((it) => it.id === id);
-          if (item) session.update({ ...item, visible: !item.visible });
-        });
-        line.append(select, eye);
-        rows.set(id, line);
-      }
-      if (list.children[index] !== line)
-        list.insertBefore(line, list.children[index] ?? null);
-      const [select, eye] = Array.from(line.querySelectorAll("button"));
-      const active = id === session.selected?.id;
-      line.classList.toggle("selected", active);
-      line.classList.toggle("muted", !visible);
-      select.setAttribute("aria-pressed", String(active));
-      select.title = select.ariaLabel = name;
-      select.querySelector("span")!.textContent = name;
-      eye.title = eye.ariaLabel = (visible ? "Hide " : "Show ") + name;
-      eye.replaceChildren(icon(visible ? "eye" : "hide", 17));
-    });
-    const selected = session.selected?.id;
-    if (selected && selected !== previousSelection) {
-      const line = rows.get(selected)!;
-      if (
-        line.offsetTop < list.scrollTop ||
-        line.offsetTop + line.offsetHeight > list.scrollTop + list.clientHeight
-      )
-        list.scrollTop = line.offsetTop;
-    }
-    previousSelection = selected;
-  };
 }
