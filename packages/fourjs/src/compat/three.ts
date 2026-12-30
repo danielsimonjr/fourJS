@@ -27,6 +27,9 @@ export * from "./lights.js";
 export * from "./mesh.js";
 export * from "./primitives.js";
 export * from "./helpers.js";
+export * from "./light-helpers.js";
+export { CameraHelper } from "./camera-helper.js";
+export { ArrowHelper } from "./arrow-helper.js";
 export * from "./primitive-materials.js";
 export {
   WebGLRenderer,

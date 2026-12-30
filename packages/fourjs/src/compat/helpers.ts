@@ -13,19 +13,7 @@ import { Mesh } from "./mesh.js";
 import { Object3D } from "./object3d.js";
 import { LineBasicMaterial } from "./primitive-materials.js";
 import { Line, LineSegments, Points } from "./primitives.js";
-
-// Helpers own their generated buffers and materials, unlike ordinary lines
-// whose inputs may be shared with the rest of the scene.
-function copyPart(
-  target: Line | Mesh,
-  source: Line | Mesh,
-  recursive: boolean,
-) {
-  Object3D.prototype.copy.call(target, source, recursive);
-  target.geometry.copy(source.geometry);
-  target.material.setValues(source.material);
-  target.syncResources();
-}
+import { copyPart } from "./helper-parts.js";
 
 abstract class Outline extends LineSegments {
   constructor(geometry: BufferGeometry, material: LineBasicMaterial) {
