@@ -3,6 +3,7 @@ import { liveMaterialCount, NodeMaterial } from "@fourjs/materials";
 import {
   liveTextureCount,
   beginShaderDrawUpdates,
+  toonOutlineMeshes,
   NullRenderer,
 } from "@fourjs/render";
 import { recorded } from "../../../tools/reference/recorded.mjs";
@@ -377,9 +378,11 @@ it("retains caller ownership across gradient replacement, hemisphere lighting an
   expect(ramp.getUniform("hemisphereConstant")).toHaveLength(3);
   const mesh = new F.Mesh(new F.PlaneGeometry(), material);
   const scene = new F.Scene().add(mesh, mesh.clone());
-  const [a, b] = new F.ObjectLoader().parse(
+  const restored = new F.ObjectLoader().parse(
     JSON.parse(JSON.stringify(scene)),
-  ).children;
+  );
+  const [a, b] = restored.children;
+  expect(toonOutlineMeshes(restored.native)).toEqual([a.native, b.native]);
   expect(a.material).toBeInstanceOf(F.MeshToonMaterial);
   expect(a.material).toBe(b.material);
   expect(a.material.gradientMap.format).toBe(F.RedFormat);
@@ -399,6 +402,8 @@ it("retains caller ownership across gradient replacement, hemisphere lighting an
   expect(ramp.disposed).toBe(true);
   material.gradientMap = null;
   expect(material.native.reflection.textures).toHaveLength(0);
+  mesh.syncResources();
+  expect(toonOutlineMeshes(mesh.native)).toEqual([mesh.native]);
   for (const child of [...scene.children, a, b]) child.native.dispose();
   material.dispose();
   mesh.geometry.dispose();

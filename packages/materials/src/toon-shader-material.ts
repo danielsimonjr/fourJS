@@ -6,10 +6,15 @@ import {
 import { NodeMaterial } from "./node-material.js";
 
 type RGB = readonly [number, number, number];
-/** Materials created by {@link createToonShaderMaterial}, recognised by name. */
+// Shader graph identity survives mutable texture or uniform edits.
 const toonShaderMaterials = /* @__PURE__ */ new WeakSet<NodeMaterial>();
 
-/** Whether a material was created by {@link createToonShaderMaterial}. */
+/** Register a built-in toon response for the outline pass. @internal */
+export function registerToonShaderMaterial(material: NodeMaterial): void {
+  toonShaderMaterials.add(material);
+}
+
+/** Whether a graph uses a built-in scene-lit or authored-light toon response. */
 export function isToonShaderMaterial(material: unknown): boolean {
   return material instanceof NodeMaterial && toonShaderMaterials.has(material);
 }
@@ -168,6 +173,6 @@ export function createToonShaderMaterial(
   }
   g.output.color = g.vec4(rgb, 1);
   const material = g.build({ ...state, uniforms });
-  toonShaderMaterials.add(material);
+  registerToonShaderMaterial(material);
   return material;
 }
