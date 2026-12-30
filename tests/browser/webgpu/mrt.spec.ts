@@ -31,6 +31,10 @@ function canvasTest(name: string, check: (page: Page) => Promise<void>) {
         ? await playwright.chromium.launch({
             ...info.project.use.launchOptions,
             args: [
+              // Keep localhost routed to this runner when replacing ANGLE with Vulkan.
+              ...(info.project.use.launchOptions?.args ?? []).filter((flag) =>
+                flag.startsWith("--host-resolver-rules="),
+              ),
               "--enable-unsafe-webgpu",
               "--use-webgpu-adapter=swiftshader",
               "--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE",

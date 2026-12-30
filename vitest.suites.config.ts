@@ -5,5 +5,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
+    // Parallel Actions runners share a physical CPU. Avoid a worker per
+    // visible core for each job, keeping the existing per-test deadline.
+    ...(process.env["RUNNER_ENVIRONMENT"] === "self-hosted"
+      ? { maxWorkers: 2 }
+      : {}),
   },
 });

@@ -536,6 +536,41 @@ test("runtime, Pages and visual jobs use the configured runner only for trusted 
   }
 });
 
+test("only shared runtime jobs receive additional browser time", () => {
+  const { runtime } = work.jobs;
+  const browser = runtime.steps.find((step) => step.id === "browser");
+  for (const [label, head, minutes] of [
+    ["", "owner/fourJS", 30],
+    ["evo-x2", "owner/fourJS", 60],
+    ["evo-x2", "fork/fourJS", 30],
+    ["evo-x2", null, 30],
+  ]) {
+    const github = {
+      repository: "owner/fourJS",
+      event_name: "pull_request",
+      event: { pull_request: { head: { repo: { full_name: head } } } },
+    };
+    assert.equal(
+      evaluateExpression(runtime["timeout-minutes"], {
+        github,
+        vars: { CI_RUNNER: label },
+      }),
+      minutes,
+    );
+  }
+  for (const [environment, minutes] of [
+    ["github-hosted", 20],
+    ["self-hosted", 45],
+  ]) {
+    assert.equal(
+      evaluateExpression(browser["timeout-minutes"], {
+        runner: { environment },
+      }),
+      minutes,
+    );
+  }
+});
+
 test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
   const { checks, runtime } = work.jobs;
   assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
