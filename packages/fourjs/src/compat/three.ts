@@ -25,6 +25,7 @@ export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";
+export { InstancedMesh } from "./instanced-mesh.js";
 export * from "./primitives.js";
 export * from "./helpers.js";
 export * from "./light-helpers.js";

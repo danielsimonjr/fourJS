@@ -12,6 +12,7 @@ import {
   OUTPUT_TRANSFORM_EFFECT,
 } from "@fourjs/render";
 import {
+  GlBatching,
   registerEffectPipeline,
   registerGlShadowAtlas,
   registerShadowPipeline,
@@ -22,6 +23,8 @@ import {
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { Color, type ColorRepresentation } from "./basic.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
+import { InstancedMesh } from "./instanced-mesh.js";
+import { instanceBatching } from "./instance-batching.js";
 import { Line, Points } from "./primitives.js";
 import { UVMapping, VideoTexture } from "./texture.js";
 import {
@@ -212,6 +215,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getRenderTarget() {
     return this.#target;
   }
+  protected abstract enableInstances(): void;
   render(scene: Object3D, camera: Camera): void {
     if (this.#disposed || !this.#ready)
       throw new Error(
@@ -299,6 +303,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
           node.material as MeshSurface;
         refresh(material.map);
         node.syncResources();
+        if (node instanceof InstancedMesh && node.count > 1)
+          this.enableInstances();
       } else if (castsShadow(node)) lights.push(node);
     });
     resolveWorldTransforms(scene.native);
@@ -390,6 +396,9 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
 /** Synchronous WebGL2 initialization, with explicit failure on unsupported canvases. */
 export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   readonly isWebGLRenderer = true;
+  protected override enableInstances(): void {
+    this.native.batching ??= instanceBatching(new GlBatching());
+  }
   constructor(options: RendererOptions = {}) {
     registerEffectPipeline();
     registerStandardPipeline();

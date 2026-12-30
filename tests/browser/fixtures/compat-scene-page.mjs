@@ -272,3 +272,51 @@ window.compatScene = async () => [
   await sample(Modern, true),
 ];
 document.body.dataset.compatScene = "ready";
+
+/** Verify a real hardware-instanced draw, then update poses and per-copy colors. */
+window.compatInstances = () => {
+  const renderer = new Legacy.WebGLRenderer();
+  renderer.setSize(96, 32);
+  const gl = renderer.getContext();
+  const calls = [];
+  const draw = gl.drawElementsInstanced;
+  gl.drawElementsInstanced = function (...args) {
+    calls.push(args[4]);
+    return draw.apply(this, args);
+  };
+  const camera = new Legacy.OrthographicCamera(-3, 3, 1, -1, 0.1, 10);
+  camera.position.z = 2;
+  const scene = new Legacy.Scene();
+  const geometry = new Legacy.PlaneGeometry();
+  const material = new Legacy.MeshStandardMaterial({ emissive: 0xff0000 });
+  const basic = new Legacy.MeshBasicMaterial();
+  const instances = new Legacy.InstancedMesh(geometry, material, 2);
+  scene.add(instances);
+  const frame = () => {
+    renderer.render(scene, camera);
+    const row = new Uint8Array(96 * 4);
+    gl.readPixels(0, 16, 96, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+    return [16, 48, 80].map((x) => Array.from(row.subarray(4 * x, 4 * x + 3)));
+  };
+  try {
+    instances.setMatrixAt(0, new Legacy.Matrix4().makeTranslation(-2, 0, 0));
+    instances.setMatrixAt(1, new Legacy.Matrix4().makeTranslation(2, 0, 0));
+    const first = frame();
+    instances.setMatrixAt(0, new Legacy.Matrix4());
+    instances.instanceMatrix.needsUpdate = true;
+    const second = frame();
+    instances.material = basic;
+    instances.setColorAt(0, new Legacy.Color(0x00ff00));
+    instances.setColorAt(1, new Legacy.Color(0x0000ff));
+    const third = frame();
+    instances.count = 1;
+    return { calls, frames: [first, second, third, frame()] };
+  } finally {
+    gl.drawElementsInstanced = draw;
+    instances.dispose();
+    geometry.dispose();
+    material.dispose();
+    basic.dispose();
+    renderer.dispose();
+  }
+};

@@ -112,8 +112,8 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     this.native.alphaCutoff = value === 0 ? null : value;
   }
 
-  #apply(options: MeshStandardMaterialParameters): void {
-    super.setValues(options);
+  #apply(options: MeshStandardMaterialParameters, copyUserData = true): void {
+    super.setValues(options, copyUserData);
     if (options.emissive !== undefined) this.#emissive.set(options.emissive);
     if (options.flatShading !== undefined)
       this.flatShading = options.flatShading;
@@ -125,8 +125,11 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     ] as const)
       if (options[field] !== undefined) this[field] = options[field];
   }
-  override setValues(options: MeshStandardMaterialParameters): void {
-    this.#apply(options);
+  override setValues(
+    options: MeshStandardMaterialParameters,
+    copyUserData = true,
+  ): void {
+    this.#apply(options, copyUserData);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
     return {
@@ -343,8 +346,11 @@ export class MeshPhysicalMaterial extends MeshStandardMaterial {
     for (const field of physicalScalars)
       if (options[field] !== undefined) this[field] = options[field];
   }
-  override setValues(options: MeshPhysicalMaterialParameters): void {
-    super.setValues(options);
+  override setValues(
+    options: MeshPhysicalMaterialParameters,
+    copyUserData = true,
+  ): void {
+    super.setValues(options, copyUserData);
     this.#applyPhysical(options);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {

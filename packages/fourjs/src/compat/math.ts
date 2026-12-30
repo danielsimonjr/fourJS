@@ -24,6 +24,7 @@ import {
   setQuaternionFromProperEuler,
 } from "@fourjs/math";
 
+import { refreshInstanceBounds } from "./instance-batching.js";
 import { setBoxFromObject, expandBoxByObject } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
 interface SceneObject {
@@ -172,10 +173,12 @@ export class Plane extends NativePlane {
 /** Axis-aligned bounds supporting transformed object hierarchies. */
 export class Box3 extends NativeBox3 {
   setFromObject(object: SceneObject, precise = false): this {
+    refreshInstanceBounds(object.native);
     setBoxFromObject(this, object.native, precise);
     return this;
   }
   expandByObject(object: SceneObject, precise = false): this {
+    refreshInstanceBounds(object.native);
     expandBoxByObject(this, object.native, precise);
     return this;
   }
