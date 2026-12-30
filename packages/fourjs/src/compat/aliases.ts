@@ -14,6 +14,12 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/controls/TransformControls.js",
     "three/addons/controls/PointerLockControls.js":
       prefix + "addons/controls/PointerLockControls.js",
+    "three/addons/controls/ArcballControls.js":
+      prefix + "addons/controls/ArcballControls.js",
+    "three/addons/controls/TrackballControls.js":
+      prefix + "addons/controls/TrackballControls.js",
+    "three/addons/controls/DragControls.js":
+      prefix + "addons/controls/DragControls.js",
     "three/addons/controls/FlyControls.js":
       prefix + "addons/controls/FlyControls.js",
     "three/addons/controls/FirstPersonControls.js":

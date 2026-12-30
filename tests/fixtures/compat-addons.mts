@@ -168,6 +168,27 @@ import {
   toCreasedNormals,
 } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { TrackballControls } from "three/addons/controls/TrackballControls.js";
+import { ArcballControls } from "three/addons/controls/ArcballControls.js";
+import { DragControls } from "three/addons/controls/DragControls.js";
+
+export function cameraTools(
+  camera: PerspectiveCamera,
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+) {
+  const trackball = new TrackballControls(camera, canvas);
+  trackball.keys = ["KeyW", "KeyS", "KeyP"];
+  trackball.handleResize();
+  trackball.dispose();
+  const ball = new ArcballControls(camera, canvas, scene);
+  ball.setMouseAction("PAN", 0, "CTRL");
+  ball.dispose();
+  const drag = new DragControls(scene.children, camera, canvas);
+  drag.addEventListener("dragend", (event) => event.object.updateMatrixWorld());
+  return drag;
+}
+
 export function prepareGeometry(mesh: Mesh, second: BufferGeometry) {
   const snapshot = computeMorphedAttributes(mesh);
   const position = remapAttribute(snapshot.morphedPositionAttribute, [2, 1, 0]);

@@ -603,6 +603,42 @@ Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a r
 
 Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. Use `setMouseAction(operation, button, modifier?)` and `unsetMouseAction(button, modifier?)` to change those bindings. Two fingers pan, twist and pinch together. Three fingers move the perspective lens. `saveState()` and `reset()` preserve a view in memory. `copyState()` and `pasteState()` share its JSON through the system clipboard or an injected text clipboard. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
 
+### Camera and object gestures through compatibility imports
+
+The exact add-on aliases accept compatibility cameras, scene objects and a DOM
+element. Connect one control to a viewport at a time. `disconnect()` restores
+the previous touch behavior and releases active pointers. Call `dispose()`
+when finished to free any helper geometry and materials.
+
+```ts
+import { TrackballControls } from "fourJS/compat/addons/controls/TrackballControls.js";
+import { ArcballControls } from "fourJS/compat/addons/controls/ArcballControls.js";
+import { DragControls } from "fourJS/compat/addons/controls/DragControls.js";
+
+const orbit = new TrackballControls(camera, canvas);
+orbit.target.set(0, 1, 0);
+orbit.addEventListener("change", redraw);
+orbit.update(); // Repeat in the animation loop for damping.
+orbit.dispose();
+
+const ball = new ArcballControls(camera, canvas, scene);
+ball.cursorZoom = true;
+ball.setMouseAction("PAN", 0, "CTRL");
+ball.saveState();
+ball.dispose();
+
+const drag = new DragControls([model], camera, canvas);
+drag.transformGroup = true;
+drag.addEventListener("drag", ({ object }) => {
+  object.updateMatrixWorld();
+  redraw();
+});
+```
+
+- `TrackballControls` uses a free up axis, left drag to rotate, middle drag or wheel to zoom, and right drag to pan. Hold A, S or D to override the mouse action. Set `noRotate`, `noZoom` or `noPan` to lock an action. Touch supports pinch and pan, with optional two-finger roll through `multiTouchRoll`.
+- `ArcballControls` applies input immediately. Supply a scene for visible rings and double-click or double-tap focus. `getRaycaster()` controls the focus distance and layers. `enableGrid` shows the pan plane. `setCamera()` switches lenses, `setFov()` uses degrees and `setTbRadius()` uses a fraction of the shorter half extent. Use `update()` after editing the camera or target. Clipboard exchange and `setStateFromJSON()` use the native fourJS view format. Gesture callbacks are internal. Clipping planes remain application-controlled.
+- `DragControls` raycasts through the selected camera and preserves the grab point in the camera plane. Right drag rotates around camera axes. `recursive` includes descendants by default. Set `transformGroup` with a single root to move the whole hierarchy. Hover and drag events identify the affected `object`. Dragging edits object transforms, including parented meshes. Individual instances of a batched mesh cannot be moved separately.
+
 ### Map navigation
 
 Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. Set `zoomToCursor` on map or orbit controls to dolly toward an off-center wheel pointer, the start of a middle-button drag, or the midpoint of a pinch. Orthographic cameras retain the world point under the cursor as the lens zooms within `minZoom` and `maxZoom`. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.

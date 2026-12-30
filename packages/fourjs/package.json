@@ -258,6 +258,18 @@
       "types": "./dist/compat/addons/controls/PointerLockControls.d.ts",
       "import": "./dist/compat/addons/controls/PointerLockControls.js"
     },
+    "./compat/addons/controls/ArcballControls.js": {
+      "types": "./dist/compat/addons/controls/ArcballControls.d.ts",
+      "import": "./dist/compat/addons/controls/ArcballControls.js"
+    },
+    "./compat/addons/controls/TrackballControls.js": {
+      "types": "./dist/compat/addons/controls/TrackballControls.d.ts",
+      "import": "./dist/compat/addons/controls/TrackballControls.js"
+    },
+    "./compat/addons/controls/DragControls.js": {
+      "types": "./dist/compat/addons/controls/DragControls.d.ts",
+      "import": "./dist/compat/addons/controls/DragControls.js"
+    },
     "./compat/addons/controls/FlyControls.js": {
       "types": "./dist/compat/addons/controls/FlyControls.d.ts",
       "import": "./dist/compat/addons/controls/FlyControls.js"
