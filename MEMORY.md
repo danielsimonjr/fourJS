@@ -7059,3 +7059,7 @@ The native CSS_COLOR_NAMES lookup is frozen. Color.NAMES reads that same object.
 ## 2026-12-30 — Editable geometry transforms
 
 Base transforms update the existing attributes and leave authored morph streams in their original coordinates. Recompute bounds after direct edits. Bounding spheres enclose each individual pose. Export a transformed primitive as buffered geometry to retain its edited vertices.
+
+## 2026-12-30 — Canvas viewports and clipping
+
+Compatibility canvas regions are logical pixels with a lower-left origin. Native view and effect clipping uses drawing-buffer pixels. Keep projection and output UVs independent from scissor limits. WebGPU scene viewports must fit the active target or mip. Selective manual clear operations remain open.

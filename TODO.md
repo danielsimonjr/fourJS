@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check clipping, projection and color output in WebGL2 and WebGPU with fractional pixel ratios, multiple cameras, offscreen targets and nested mesh regions.
+
 - [x] Compare geometry edits, morph bounds, tangent frames and decal cloning with native and recorded cases.
 
 - [x] Check all 36 recorded Color operations on both renderer import paths, including typed arrays, interpolation and live color updates.
