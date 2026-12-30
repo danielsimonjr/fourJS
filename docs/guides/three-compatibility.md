@@ -339,6 +339,12 @@ Import `PCDLoader` from `three/addons/loaders/PCDLoader.js` with the fourJS alia
 
 Use `GCodeLoader` from `three/addons/loaders/GCodeLoader.js` to display linear travel and extrusion paths in a Y-up scene. Set `splitLayer` to group the segments by layer, up to 5,000 layers. Convert arcs to linear segments before loading. This view describes tool motion and does not simulate the deposited material.
 
+### Draw live HTML into a texture
+
+In a browser with drawable canvas support, insert an element under a canvas with `content="drawable"`. Pass that child to `new HTMLTexture(element)`. The texture listens for paint events and tracks the child's current pixel dimensions. Set `needsUpdate` after moving the element to another canvas. Dispose each cloned texture to release its snapshots and listeners. The host retains its elements and existing event handlers.
+
+Use `WebGLUtils(gl, extensions).convert(format, colorSpace)` for GL enums, where `extensions.get(name)` queries the current device. Check for a null result before using a compressed format. The [browser check](../../tests/browser/fixtures/html-texture-page.ts) tests both live sampling and device-specific enum selection.
+
 ## Use layered pixel data
 
 Use `Data3DTexture` for a volume or `DataArrayTexture` for discrete layers. The constructor takes a packed byte array followed by width, height and depth. Choose `RedFormat`, `RGFormat`, `RGBFormat` or the default `RGBAFormat`. The decoded image must fit in 64 MiB. RGB expands to four bytes per pixel.

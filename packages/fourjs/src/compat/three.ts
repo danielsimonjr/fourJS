@@ -81,6 +81,8 @@ export {
 } from "./color-management.js";
 export { createCanvasElement } from "../canvas-element.js";
 export { TextureUtils } from "./texture-utils.js";
+export { HTMLTexture, type DrawableChild } from "./html-texture.js";
+export { WebGLUtils } from "./webgl-utils.js";
 
 export {
   MeshNormalMaterial,

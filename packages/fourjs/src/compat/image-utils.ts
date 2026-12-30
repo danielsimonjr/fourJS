@@ -33,9 +33,16 @@ export interface ByteImage {
   data: Uint8Array | null;
 }
 
+/** Child of a drawable canvas. No DOM globals are required at module load. */
+export interface DrawableChild {
+  readonly parentElement: object | null;
+  readonly offsetWidth: number;
+  readonly offsetHeight: number;
+}
+
 /** CPU bytes or a host image supplied to the compatibility texture API. */
 export type TextureImage =
-  ByteImage | BrowserImage | VideoTextureSource | FrameImage;
+  ByteImage | BrowserImage | VideoTextureSource | FrameImage | DrawableChild;
 
 /** Resolve intrinsic dimensions independently of CSS layout and video element sizing. */
 export function imageSize(image: TextureImage | null) {
@@ -49,7 +56,8 @@ export function imageSize(image: TextureImage | null) {
       width: image.naturalWidth ?? image.width,
       height: image.naturalHeight ?? image.height,
     };
-  return { width: image.width, height: image.height };
+  if ("width" in image) return { width: image.width, height: image.height };
+  return { width: image.offsetWidth, height: image.offsetHeight };
 }
 
 /** Validate decoded memory before asking a browser to resize or read a canvas. */

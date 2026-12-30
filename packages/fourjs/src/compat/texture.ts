@@ -139,7 +139,8 @@ function serializeImage(source: TextureImage | null) {
   if (
     ("data" in source && source.data === null) ||
     "videoWidth" in source ||
-    "displayWidth" in source
+    "displayWidth" in source ||
+    !("width" in source)
   )
     return "";
   if (!source.width || !source.height) return "";
@@ -230,7 +231,13 @@ export class Texture {
   rotation = 0;
   matrixAutoUpdate = true;
   readonly matrix = new Matrix3();
-  version = 0;
+  #version = 0;
+  get version() {
+    return this.#version;
+  }
+  set version(value: number) {
+    this.#version = value;
+  }
   readonly updateRanges: { start: number; count: number }[] = [];
   #native?: NativeTexture;
   #panorama?: { version: number; cube: NativeTexture };

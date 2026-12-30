@@ -1,5 +1,17 @@
 // Compiled with the exact fourJS aliases only, without ambient Node declarations.
 import { FileLoader, LoadingManager, PerspectiveCamera, Scene } from "three";
+import { HTMLTexture, WebGLUtils, UnsignedByteType } from "three";
+
+export function elementMap(
+  element: HTMLDivElement,
+  gl: WebGL2RenderingContext,
+) {
+  const { convert } = WebGLUtils(gl, { get: (name) => gl.getExtension(name) });
+  const token: number | null = convert(UnsignedByteType);
+  const map = new HTMLTexture(element);
+  map.needsUpdate = true;
+  return { map, token };
+}
 import {
   CompressedTextureLoader,
   CompressedArrayTexture,
