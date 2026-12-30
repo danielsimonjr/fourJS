@@ -62,6 +62,7 @@ export class BufferGeometry extends EventDispatcher {
   index: BufferAttribute | null = null;
   boundingSphere: Sphere | null = null;
   #native: NativeGeometry;
+  #mode: NativeGeometry["mode"];
   #versions = new Map<GeometryAttribute, number>();
   #changed = false;
   #wireframe?: NativeGeometry;
@@ -71,6 +72,7 @@ export class BufferGeometry extends EventDispatcher {
     const native =
       source ?? new NativeGeometry({ positions: new Float32Array() });
     this.#native = native;
+    this.#mode = native.mode;
     if (source) this.#read(native);
   }
   #read(g: NativeGeometry) {
@@ -137,6 +139,9 @@ export class BufferGeometry extends EventDispatcher {
   get native() {
     if (this.#changed) {
       const { position, normal, uv, uv1, tangent, color } = this.attributes;
+      const count = this.index?.count ?? position?.count ?? 0;
+      const size =
+        this.#mode === "triangles" ? 3 : this.#mode === "lines" ? 2 : 1;
       const next = new NativeGeometry({
         positions: position?.toFloat32() ?? new Float32Array(),
         normals: normal?.toFloat32(),
@@ -148,7 +153,9 @@ export class BufferGeometry extends EventDispatcher {
           this.index?.array instanceof Uint8Array
             ? Uint16Array.from(this.index.array)
             : (this.index?.array as GeometryIndexArray | undefined),
-        mode: this.#native.mode,
+        // A compatibility buffer has no topology of its own. Keep unaligned
+        // streams intact for lines and points until a draw supplies its mode.
+        mode: count % size === 0 ? this.#mode : "points",
       });
       const usage = {
         positions: position?.webglUsage,
@@ -269,6 +276,19 @@ export class BufferGeometry extends EventDispatcher {
     this.#changed = true;
     return this;
   }
+  /** Set XYZ positions from spatial or planar points, preserving existing storage. */
+  setFromPoints(points: readonly { x: number; y: number; z?: number }[]): this {
+    const current = this.attributes.position;
+    const position =
+      current ?? new BufferAttribute(new Float32Array(points.length * 3), 3);
+    for (let i = 0; i < Math.min(position.count, points.length); i++) {
+      const point = points[i];
+      position.setXYZ(i, point.x, point.y, point.z ?? 0);
+    }
+    if (current) current.needsUpdate = true;
+    else this.setAttribute("position", position);
+    return this;
+  }
   getAttribute(name: string) {
     return this.attributes[name];
   }
@@ -349,6 +369,7 @@ export class BufferGeometry extends EventDispatcher {
   }
   copy(source: BufferGeometry): this {
     const next = source.native.clone();
+    this.#mode = source.#mode;
     this.#replace(next);
     this.#read(next);
     this.#copyAttributes(source);

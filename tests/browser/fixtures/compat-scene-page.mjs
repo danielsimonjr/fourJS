@@ -199,6 +199,73 @@ window.compatStereo = () => {
   }
 };
 
+/** Sample the centers of dashes and sprites, avoiding rasterization edges. */
+window.compatPrimitives = () => {
+  const renderer = new Legacy.WebGLRenderer();
+  renderer.setSize(64, 64);
+  const gl = renderer.getContext();
+  const scene = new Legacy.Scene();
+  const camera = new Legacy.OrthographicCamera(-4, 4, 4, -4, 0.1, 10);
+  camera.position.z = 5;
+  const stroke = new Legacy.BufferGeometry().setFromPoints([
+    new Legacy.Vector2(-3, 0),
+    new Legacy.Vector2(3, 0),
+  ]);
+  stroke.setAttribute(
+    "color",
+    new Legacy.Float32BufferAttribute([1, 0, 0, 1, 0, 0], 3),
+  );
+  const line = new Legacy.Line(
+    stroke,
+    new Legacy.LineDashedMaterial({
+      dashSize: 1,
+      gapSize: 1,
+      vertexColors: true,
+    }),
+  ).computeLineDistances();
+  line.position.y = 1;
+  const points = new Legacy.Points(
+    new Legacy.BufferGeometry().setFromPoints([new Legacy.Vector3(0, -1, 0)]),
+    new Legacy.PointsMaterial({
+      color: 0x00ff00,
+      size: 8,
+      sizeAttenuation: false,
+    }),
+  );
+  const parent = new Legacy.Group().add(line, points);
+  parent.position.y = 1 / 16;
+  scene.add(parent);
+  const pixel = (x, y) => {
+    const data = new Uint8Array(4);
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    return Array.from(data.slice(0, 3));
+  };
+  const read = () => {
+    renderer.render(scene, camera);
+    return [
+      pixel(12, 40),
+      pixel(20, 40),
+      pixel(32, 24),
+      pixel(35, 24),
+      pixel(40, 24),
+    ];
+  };
+  try {
+    const before = read();
+    line.material.gapSize = 0;
+    points.geometry.setFromPoints([new Legacy.Vector3(1, -1, 0)]);
+    points.material.color.setHex(0x0000ff);
+    return [before, read()];
+  } finally {
+    for (const draw of [line, points]) {
+      draw.dispose();
+      draw.geometry.dispose();
+      draw.material.dispose();
+    }
+    renderer.dispose();
+  }
+};
+
 window.compatScene = async () => [
   recorded("colors"),
   await sample(Legacy, false),

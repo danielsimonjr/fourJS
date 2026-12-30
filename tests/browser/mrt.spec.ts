@@ -36,3 +36,22 @@ test("renders stereo eyes in separate array viewports and switches detail at dis
   const far = [[0, 0, 255], [255, 255, 0], black, black];
   expect(frames).toEqual([near, near, far, near]);
 });
+
+test("updates vertex-tinted line dashes and sized point sprites", async ({
+  page,
+}) => {
+  await loadProbe(page, "compat-scene-page.mjs", "[data-compat-scene=ready]");
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as { compatPrimitives(): number[][][] }
+    ).compatPrimitives(),
+  );
+  const black = [0, 0, 0],
+    red = [255, 0, 0],
+    green = [0, 255, 0],
+    blue = [0, 0, 255];
+  expect(frames).toEqual([
+    [red, black, green, green, black],
+    [red, red, black, black, blue],
+  ]);
+});

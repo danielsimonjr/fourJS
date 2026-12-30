@@ -19,6 +19,7 @@ import {
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { Color, type ColorRepresentation } from "./basic.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
+import { Line, Points } from "./primitives.js";
 import { VideoTexture } from "./texture.js";
 import {
   ShadowMap,
@@ -251,7 +252,11 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     let videos: Set<VideoTexture> | undefined;
     scene.traverseVisible((node) => {
       if (node instanceof LOD && node.autoUpdate) node.update(camera);
-      if (node instanceof Mesh) {
+      if (
+        node instanceof Mesh ||
+        node instanceof Line ||
+        node instanceof Points
+      ) {
         const material: MeshSurface & { map?: unknown } =
           node.material as MeshSurface;
         const map = material.map;

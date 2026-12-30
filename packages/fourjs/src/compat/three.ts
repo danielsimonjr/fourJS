@@ -25,6 +25,8 @@ export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";
+export * from "./primitives.js";
+export * from "./primitive-materials.js";
 export {
   WebGLRenderer,
   WebGLRenderTarget,

@@ -39,6 +39,13 @@ import {
 } from "./lights.js";
 import { Vector3, Sphere } from "./math.js";
 import { Mesh } from "./mesh.js";
+import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
+import {
+  LineBasicMaterial,
+  LineDashedMaterial,
+  PointsMaterial,
+  type LineDashedMaterialParameters,
+} from "./primitive-materials.js";
 import { Shape, ShapeGeometry, ExtrudeGeometry } from "./shapes.js";
 import { LOD, restoreLevels } from "./lod.js";
 import { Group, Object3D, Scene } from "./object3d.js";
@@ -163,7 +170,11 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
         throw new TypeError("Unsupported geometry attribute: " + key);
     }
     const rgb = attrs.color !== undefined && doc(attrs.color).itemSize === 3;
-    const asset = parseThreeBufferGeometry(source);
+    // Object JSON stores topology on the draw, not the vertex data. Decode
+    // once without triangle alignment, including interleaved position data.
+    const asset = parseThreeBufferGeometry(source, { mode: "points" });
+    const count = asset.geometry.indices?.length ?? asset.geometry.vertexCount;
+    if (count % 3 === 0) asset.geometry.mode = "triangles";
     const geometry = rgb
       ? geometryWithRgb(asset.geometry)
       : new G.BufferGeometry(asset.geometry);
@@ -350,12 +361,21 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
     throw new RangeError("Invalid texture unpack alignment.");
   return texture;
 }
-type Surface = MeshBasicMaterial | MeshStandardMaterial;
+type Surface =
+  MeshBasicMaterial | MeshStandardMaterial | LineBasicMaterial | PointsMaterial;
 function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
   const type = id(d.type);
   const basic = type === "MeshBasicMaterial",
+    line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
+    points = type === "PointsMaterial",
     physical = type === "MeshPhysicalMaterial";
-  if (!basic && !physical && type !== "MeshStandardMaterial")
+  if (
+    !basic &&
+    !line &&
+    !points &&
+    !physical &&
+    type !== "MeshStandardMaterial"
+  )
     throw new TypeError("Unsupported material: " + type);
   for (const key of Object.keys(d))
     if (key.endsWith("Map") && d[key] != null)
@@ -369,7 +389,7 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
     d.alphaToCoverage ||
     d.premultipliedAlpha ||
     d.fog === false ||
-    (basic && d.alphaTest)
+    ((basic || line) && d.alphaTest)
   )
     throw new TypeError("Unsupported material render state.");
   const options: MeshPhysicalMaterialParameters = {};
@@ -426,11 +446,52 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
       options.attenuationDistance = finite(d.attenuationDistance);
   }
   const userData = doc(d.userData ?? {});
-  const material = basic
-    ? new MeshBasicMaterial(options)
-    : physical
-      ? new MeshPhysicalMaterial(options)
-      : new MeshStandardMaterial(options);
+  let material: Surface;
+  if (points)
+    material = new PointsMaterial({
+      ...options,
+      size: number(d, "size"),
+      sizeAttenuation:
+        d.sizeAttenuation === undefined ? undefined : bool(d.sizeAttenuation),
+    });
+  else if (line) {
+    const stroke: LineDashedMaterialParameters = {
+      ...options,
+      linewidth: number(d, "linewidth"),
+    };
+    if (d.linecap !== undefined) {
+      if (
+        d.linecap !== "round" &&
+        d.linecap !== "butt" &&
+        d.linecap !== "square"
+      )
+        throw new TypeError("Invalid line cap.");
+      stroke.linecap = d.linecap;
+    }
+    if (d.linejoin !== undefined) {
+      if (
+        d.linejoin !== "round" &&
+        d.linejoin !== "bevel" &&
+        d.linejoin !== "miter"
+      )
+        throw new TypeError("Invalid line join.");
+      stroke.linejoin = d.linejoin;
+    }
+    material =
+      type === "LineDashedMaterial"
+        ? new LineDashedMaterial({
+            ...stroke,
+            dashSize: number(d, "dashSize"),
+            gapSize: number(d, "gapSize"),
+            scale: number(d, "scale"),
+          })
+        : new LineBasicMaterial(stroke);
+  } else
+    material = basic
+      ? new MeshBasicMaterial(options)
+      : physical
+        ? new MeshPhysicalMaterial(options)
+        : new MeshStandardMaterial(options);
   material.userData = { ...userData };
   return material;
 }
@@ -599,15 +660,34 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           return new LOD();
         case "Object3D":
           return new Object3D();
-        case "Mesh":
+        case "Points":
+        case "Line":
+        case "LineLoop":
+        case "LineSegments":
+        case "Mesh": {
           if (Array.isArray(d.material))
             throw new TypeError(
               "Multiple materials on a mesh are unsupported.",
             );
-          return new Mesh(
-            byId(geometries, d.geometry),
-            byId(materials, d.material),
-          );
+          const geometry = byId(geometries, d.geometry);
+          const material = byId(materials, d.material);
+          if (d.type === "Points" && material instanceof PointsMaterial)
+            return new Points(geometry, material);
+          if (material instanceof LineBasicMaterial) {
+            if (d.type === "Line") return new Line(geometry, material);
+            if (d.type === "LineLoop") return new LineLoop(geometry, material);
+            if (d.type === "LineSegments")
+              return new LineSegments(geometry, material);
+          }
+          if (
+            d.type === "Mesh" &&
+            (material instanceof MeshBasicMaterial ||
+              material instanceof MeshStandardMaterial)
+          ) {
+            return new Mesh(geometry, material);
+          }
+          throw new TypeError("Material does not match object type: " + d.type);
+        }
         case "PerspectiveCamera":
           return new PerspectiveCamera();
         case "OrthographicCamera":
@@ -753,6 +833,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
     } catch (error) {
       for (const node of nodes.values())
         if (node instanceof Mesh) node.native.dispose();
+        else if (node instanceof Line || node instanceof Points) node.dispose();
       for (const g of geometries.values()) g.dispose();
       for (const m of materials.values()) m.dispose();
       for (const texture of textures.values()) texture.dispose();

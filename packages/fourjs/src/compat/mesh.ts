@@ -14,6 +14,17 @@ export interface MeshSurface {
   readonly wireframe: boolean;
 }
 
+// BufferGeometry can now retain non-triangle streams for lines and points.
+// Keep malformed triangle streams out of surface draws, including edits.
+function drawGeometry(geometry: BufferGeometry) {
+  const source = geometry.native;
+  if (source.mode === "points")
+    throw new RangeError(
+      "Mesh needs complete triangles. Use Points for point data.",
+    );
+  return source;
+}
+
 /** A triangle mesh sharing geometry and material resources with its copies. */
 export class Mesh<
   G extends BufferGeometry = BufferGeometry,
@@ -26,13 +37,12 @@ export class Mesh<
     public geometry: G = new BufferGeometry() as G,
     public material: M = new MeshBasicMaterial() as MeshSurface as M,
   ) {
-    super(new NativeMesh<Material>(geometry.native, material.native));
+    super(new NativeMesh<Material>(drawGeometry(geometry), material.native));
   }
   /** Refresh replaceable resources and draw flags before handing off to the native renderer. */
   syncResources() {
-    const g = this.material.wireframe
-      ? this.geometry.wireframe()
-      : this.geometry.native;
+    const source = drawGeometry(this.geometry);
+    const g = this.material.wireframe ? this.geometry.wireframe() : source;
     if (this.native.geometry !== g) this.native.geometry = g;
     this.native.material = this.material.native;
     this.native.frustumCulled = this.frustumCulled;
