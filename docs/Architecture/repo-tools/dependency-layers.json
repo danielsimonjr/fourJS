@@ -27862,6 +27862,89 @@
           "unpackUnorm4x8"
         ]
       },
+      "packages/fourjs/src/compat/tsl-lighting.ts": {
+        "description": "Snapshot only named operands. Unrelated properties on a material or light",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./tsl-attributes.js",
+            "imports": [
+              "normalView",
+              "normalViewGeometry",
+              "positionViewDirection"
+            ]
+          },
+          {
+            "file": "./tsl-core.js",
+            "imports": ["node", "snapshot", "TslInput", "TslNode", "TslArray"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "shaderBrdfEon",
+              "shaderBrdfGgx",
+              "shaderBrdfLambert",
+              "shaderBrdfSheen",
+              "shaderDFGLUT",
+              "shaderDGGX",
+              "shaderDGGXAnisotropic",
+              "shaderEnvironmentBrdf",
+              "shaderEonDirectionalAlbedo",
+              "shaderFSchlick",
+              "shaderGetGeometryRoughness",
+              "shaderGetRoughness",
+              "shaderGetShIrradianceAt",
+              "shaderSchlickToF0",
+              "shaderVGGXSmithCorrelated",
+              "shaderVGGXSmithCorrelatedAnisotropic",
+              "ShaderExpression",
+              "ShaderGraphBuilder"
+            ]
+          }
+        ],
+        "exports": [
+          "BRDF_Lambert",
+          "D_GGX",
+          "D_GGX_Anisotropic",
+          "F_Schlick",
+          "Schlick_to_F0",
+          "V_GGX_SmithCorrelated",
+          "V_GGX_SmithCorrelated_Anisotropic",
+          "EON_DirectionalAlbedo",
+          "BRDF_EON",
+          "BRDF_Sheen",
+          "BRDF_GGX",
+          "getGeometryRoughness",
+          "getRoughness",
+          "getShIrradianceAt",
+          "DFGLUT",
+          "EnvironmentBRDF"
+        ],
+        "functions": [
+          "BRDF_EON",
+          "BRDF_Sheen",
+          "BRDF_GGX",
+          "getGeometryRoughness",
+          "getRoughness",
+          "getShIrradianceAt"
+        ],
+        "constants": [
+          "BRDF_Lambert",
+          "D_GGX",
+          "D_GGX_Anisotropic",
+          "F_Schlick",
+          "Schlick_to_F0",
+          "V_GGX_SmithCorrelated",
+          "V_GGX_SmithCorrelated_Anisotropic",
+          "EON_DirectionalAlbedo",
+          "DFGLUT",
+          "EnvironmentBRDF"
+        ]
+      },
       "packages/fourjs/src/compat/tsl-math.ts": {
         "description": "tsl-math module",
         "externalDependencies": [],
@@ -28437,6 +28520,11 @@
             "reExport": true
           },
           {
+            "file": "./tsl-lighting.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
             "file": "./tsl-integers.js",
             "imports": ["*"],
             "reExport": true
@@ -28698,6 +28786,7 @@
           "TslUniform",
           "UniformInput",
           "* from ./tsl-color.js",
+          "* from ./tsl-lighting.js",
           "* from ./tsl-integers.js",
           "* from ./tsl-uv.js",
           "* from ./tsl-attributes.js",
@@ -28866,6 +28955,11 @@
               "WgpuBatching",
               "registerWebgpuNodeMaterialPipeline"
             ]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Texture", "GGX_DFG_LUT_SIZE", "ggxDfgLutBytes"]
           },
           {
             "package": "@fourjs/materials",
@@ -82715,6 +82809,7 @@
         "packages/fourjs/src/compat/tsl-color.ts",
         "packages/fourjs/src/compat/tsl-core.ts",
         "packages/fourjs/src/compat/tsl-integers.ts",
+        "packages/fourjs/src/compat/tsl-lighting.ts",
         "packages/fourjs/src/compat/tsl-math.ts",
         "packages/fourjs/src/compat/tsl-uniforms.ts",
         "packages/fourjs/src/compat/tsl-uv.ts",

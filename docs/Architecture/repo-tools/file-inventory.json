@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4520,
+  "totalFiles": 4522,
   "byDisposition": {
-    "reachable": 1465,
+    "reachable": 1466,
     "build-entry": 91,
     "test-only": 4,
     "orphan": 12,
-    "test": 2670,
+    "test": 2671,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2670,
-    "src": 1572,
+    "tests": 2671,
+    "src": 1573,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 778,
+    "fourJS": 780,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -6267,6 +6267,13 @@
       "loc": 220
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-lighting.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 214
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-math.ts",
       "package": "fourJS",
       "area": "src",
@@ -6292,7 +6299,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 129
+      "loc": 130
     },
     {
       "file": "packages/fourjs/src/compat/uniform-value.ts",
@@ -6320,7 +6327,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 118
+      "loc": 149
     },
     {
       "file": "packages/fourjs/src/compute-pass.ts",
@@ -8813,6 +8820,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 186
+    },
+    {
+      "file": "packages/fourjs/tests/compat-tsl-lighting.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 137
     },
     {
       "file": "packages/fourjs/tests/compat-tsl-uv.test.mjs",
@@ -24996,14 +25010,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 156
+      "loc": 190
     },
     {
       "file": "tests/browser/fixtures/compat-surface-page.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 268
+      "loc": 312
     },
     {
       "file": "tests/browser/fixtures/compat-toon-page.mjs",

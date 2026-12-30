@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 99 files
+- **packages/fourjs/compat**: 100 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -12887,6 +12887,33 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/tsl-lighting.ts` - Snapshot only named operands. Unrelated properties on a material or light
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `shaderBrdfEon, shaderBrdfGgx, shaderBrdfLambert, shaderBrdfSheen, shaderDFGLUT, shaderDGGX, shaderDGGXAnisotropic, shaderEnvironmentBrdf, shaderEonDirectionalAlbedo, shaderFSchlick, shaderGetGeometryRoughness, shaderGetRoughness, shaderGetShIrradianceAt, shaderSchlickToF0, shaderVGGXSmithCorrelated, shaderVGGXSmithCorrelatedAnisotropic, ShaderExpression, ShaderGraphBuilder` |
+
+**Internal Dependencies:**
+
+| File                  | Imports                                                 | Type   |
+| --------------------- | ------------------------------------------------------- | ------ |
+| `./tsl-attributes.js` | `normalView, normalViewGeometry, positionViewDirection` | Import |
+| `./tsl-core.js`       | `node, snapshot, TslInput, TslNode, TslArray`           | Import |
+
+**Exports:**
+
+- Functions: `BRDF_EON`, `BRDF_Sheen`, `BRDF_GGX`, `getGeometryRoughness`, `getRoughness`, `getShIrradianceAt`
+- Constants:
+
+  ```text
+  BRDF_Lambert, D_GGX, D_GGX_Anisotropic, F_Schlick, Schlick_to_F0, V_GGX_SmithCorrelated,
+  V_GGX_SmithCorrelated_Anisotropic, EON_DirectionalAlbedo, DFGLUT, EnvironmentBRDF
+  ```
+
+---
+
 ### `packages/fourjs/src/compat/tsl-math.ts` - tsl-math module
 
 **Workspace Dependencies:**
@@ -13000,6 +13027,7 @@ The codebase is organized into the following modules:
 | `./tsl-math.js`       | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
 | `./tsl-uniforms.js`   | `uniform, uniformArray, time, deltaTime, frameId, oscSine, oscSquare, oscSawtooth, oscTriangle, mx_timer, TslUniform, UniformInput`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
 | `./tsl-color.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-lighting.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
 | `./tsl-integers.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
 | `./tsl-uv.js`         | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
 | `./tsl-attributes.js` | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
@@ -13021,7 +13049,8 @@ The codebase is organized into the following modules:
   bitXor, shiftLeft, shiftRight, atan, clamp, remap, remapClamp, and, or, transformDirection,
   * from ./tsl-math.js, uniform, uniformArray, time, deltaTime, frameId, oscSine, oscSquare,
   oscSawtooth, oscTriangle, mx_timer, TslUniform, UniformInput, * from ./tsl-color.js,
-  * from ./tsl-integers.js, * from ./tsl-uv.js, * from ./tsl-attributes.js, PMREMGenerator
+  * from ./tsl-lighting.js, * from ./tsl-integers.js, * from ./tsl-uv.js, * from ./tsl-attributes.js,
+  PMREMGenerator
   ```
 
 ---
@@ -13098,6 +13127,7 @@ The codebase is organized into the following modules:
 | Package                 | Import                                                             |
 | ----------------------- | ------------------------------------------------------------------ |
 | `@fourjs/render-webgpu` | `WebgpuRenderer, WgpuBatching, registerWebgpuNodeMaterialPipeline` |
+| `@fourjs/render`        | `Texture, GGX_DFG_LUT_SIZE, ggxDfgLutBytes`                        |
 | `@fourjs/materials`     | `NodeMaterialBuilder`                                              |
 
 **Internal Dependencies:**
@@ -34228,7 +34258,7 @@ graph TD
         N62[GLTFExporter]
         N63[OBJExporter]
         N64[PLYExporter]
-        N65[...89 more]
+        N65[...90 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -34639,14 +34669,14 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4520    |
+| Total Source Files          | 4522    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1169749 |
-| Total Exports               | 15149   |
-| Total Re-exports            | 5483    |
+| Total Lines of Code         | 1170210 |
+| Total Exports               | 15165   |
+| Total Re-exports            | 5484    |
 | Total Classes               | 896     |
 | Total Interfaces            | 2010    |
-| Total Functions             | 3866    |
+| Total Functions             | 3872    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2246    |

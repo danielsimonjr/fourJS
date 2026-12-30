@@ -1,8 +1,8 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3610,
+  "totalFiles": 3611,
   "byDisposition": {
-    "reachable": 1462,
+    "reachable": 1463,
     "build-entry": 96,
     "test-only": 4,
     "orphan": 0,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1562,
+    "src": 1563,
     "tests": 1883
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 543,
+    "fourJS": 544,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5607,6 +5607,13 @@
       "loc": 221
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-lighting.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 215
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-math.ts",
       "package": "fourJS",
       "area": "src",
@@ -5632,7 +5639,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 130
+      "loc": 131
     },
     {
       "file": "packages/fourjs/src/compat/uniform-value.ts",
@@ -5660,7 +5667,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 119
+      "loc": 150
     },
     {
       "file": "packages/fourjs/src/compute-pass.ts",
@@ -20990,7 +20997,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 157
+      "loc": 191
     },
     {
       "file": "tests/browser/fixtures/compat-view-clears-check.ts",

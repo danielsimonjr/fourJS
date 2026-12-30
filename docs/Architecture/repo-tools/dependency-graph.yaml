@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4520
+  totalFiles: 4522
   totalModules: 6
-  totalExports: 15149
+  totalExports: 15165
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14665,6 +14665,43 @@ modules:
         - file: packages/fourjs/src/compat/tsl.ts
           imports:
             - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-tsl-lighting.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+            - shaderConvertNode
+            - liveMaterialCount
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - ggxDfgLutBytes
+            - liveTextureCount
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - MeshBasicNodeMaterial
+          typeOnly: false
+        - file: packages/render/tests/support/evaluate-screen-graph.mjs
+          imports:
+            - evaluateScreenGraph
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-tsl-uv.test.mjs:
@@ -48007,6 +48044,10 @@ modules:
       nodeDependencies: []
       internalDependencies:
         - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
           imports:
             - "*"
           typeOnly: false
@@ -86951,6 +86992,62 @@ modules:
         - unpackUnorm2x16
         - unpackSnorm4x8
         - unpackUnorm4x8
+    packages/fourjs/src/compat/tsl-lighting.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderBrdfEon
+            - shaderBrdfGgx
+            - shaderBrdfLambert
+            - shaderBrdfSheen
+            - shaderDFGLUT
+            - shaderDGGX
+            - shaderDGGXAnisotropic
+            - shaderEnvironmentBrdf
+            - shaderEonDirectionalAlbedo
+            - shaderFSchlick
+            - shaderGetGeometryRoughness
+            - shaderGetRoughness
+            - shaderGetShIrradianceAt
+            - shaderSchlickToF0
+            - shaderVGGXSmithCorrelated
+            - shaderVGGXSmithCorrelatedAnisotropic
+            - ShaderExpression
+            - ShaderGraphBuilder
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - normalView
+            - normalViewGeometry
+            - positionViewDirection
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslInput
+            - TslNode
+            - TslArray
+          typeOnly: false
+      exports:
+        - BRDF_Lambert
+        - D_GGX
+        - D_GGX_Anisotropic
+        - F_Schlick
+        - Schlick_to_F0
+        - V_GGX_SmithCorrelated
+        - V_GGX_SmithCorrelated_Anisotropic
+        - EON_DirectionalAlbedo
+        - BRDF_EON
+        - BRDF_Sheen
+        - BRDF_GGX
+        - getGeometryRoughness
+        - getRoughness
+        - getShIrradianceAt
+        - DFGLUT
+        - EnvironmentBRDF
     packages/fourjs/src/compat/tsl-math.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87431,6 +87528,25 @@ modules:
             - workingLuminanceCoefficients
             - workingToColorSpace
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-lighting.ts
+          imports:
+            - BRDF_EON
+            - BRDF_GGX
+            - BRDF_Lambert
+            - BRDF_Sheen
+            - DFGLUT
+            - D_GGX
+            - D_GGX_Anisotropic
+            - EON_DirectionalAlbedo
+            - EnvironmentBRDF
+            - F_Schlick
+            - Schlick_to_F0
+            - V_GGX_SmithCorrelated
+            - V_GGX_SmithCorrelated_Anisotropic
+            - getGeometryRoughness
+            - getRoughness
+            - getShIrradianceAt
+          typeOnly: false
         - file: packages/fourjs/src/compat/tsl-integers.ts
           imports:
             - bitcast
@@ -87839,6 +87955,12 @@ modules:
         - file: packages/fourjs/src/compat/instance-batching.ts
           imports:
             - instanceBatching
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Texture
+            - GGX_DFG_LUT_SIZE
+            - ggxDfgLutBytes
           typeOnly: false
         - file: packages/fourjs/src/compat/renderer.ts
           imports:
@@ -134382,13 +134504,13 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4520
-  totalSourceFiles: 4520
+  totalTypeScriptFiles: 4522
+  totalSourceFiles: 4522
   totalModules: 6
-  totalLinesOfCode: 1169749
-  totalExports: 15149
+  totalLinesOfCode: 1170210
+  totalExports: 15165
   entryRoots: 91
-  reachableFiles: 1556
+  reachableFiles: 1557
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
@@ -134404,11 +134526,11 @@ statistics:
   typeOnlyFilesInCycles: 36
   totalClasses: 896
   totalInterfaces: 2010
-  totalFunctions: 3866
+  totalFunctions: 3872
   totalTypeGuards: 77
   totalEnums: 25
-  totalConstants: 2256
-  totalReExports: 5483
+  totalConstants: 2266
+  totalReExports: 5484
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -134502,7 +134624,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1556
+  reachableCount: 1557
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
