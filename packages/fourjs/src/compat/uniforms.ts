@@ -124,6 +124,7 @@ function clone<T extends Dictionary>(source: T): T {
 /** Clone uniform records. Later names replace earlier declarations before copying owned resources. */
 export const UniformsUtils = {
   clone,
+  /** Copy the final declaration for each name, including math values and texture handles. */
   merge<const S extends readonly Dictionary[]>(sources: S): Merged<S> {
     const selected = Object.fromEntries(
       sources.flatMap((source) => Object.entries(source)),

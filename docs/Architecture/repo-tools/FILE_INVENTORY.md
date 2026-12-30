@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4480
+**Total files**: 4495
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1450 | A `src`-area file that an entry root reaches.                                                |
-| `build-entry` |       88 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
+| `reachable`   |     1455 | A `src`-area file that an entry root reaches.                                                |
+| `build-entry` |       91 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2648 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2655 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      150 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4480** |                                                                                              |
+| **Total**     | **4495** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,22 +32,22 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   150 |
-| `src`        |  1554 |
-| `tests`      |  2648 |
+| `src`        |  1562 |
+| `tests`      |  2655 |
 | `tools`      |    73 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |  1276 |
+| `(root)`                 |  1278 |
 | `@fourjs-tools/docs`     |    20 |
 | `@fourjs/animation`      |    81 |
 | `@fourjs/assets`         |   392 |
 | `@fourjs/core`           |    48 |
 | `@fourjs/diagnostics`    |    33 |
 | `@fourjs/geometry`       |   260 |
-| `@fourjs/input`          |    57 |
+| `@fourjs/input`          |    58 |
 | `@fourjs/materials`      |   207 |
 | `@fourjs/math`           |    99 |
 | `@fourjs/motion`         |    56 |
@@ -67,7 +67,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/text`           |    90 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    25 |
-| `fourJS`                 |   746 |
+| `fourJS`                 |   758 |
 
 ## All files
 
@@ -870,9 +870,13 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/collada.ts`                                        | fourJS                 | src        | reachable   |   338 |
 | `packages/fourjs/src/collider-debug.ts`                                 | fourJS                 | src        | reachable   |   237 |
 | `packages/fourjs/src/color-environment.ts`                              | fourJS                 | src        | reachable   |    11 |
+| `packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts`     | fourJS                 | src        | build-entry |    72 |
+| `packages/fourjs/src/compat/addons/controls/FlyControls.ts`             | fourJS                 | src        | build-entry |    29 |
 | `packages/fourjs/src/compat/addons/controls/MapControls.ts`             | fourJS                 | src        | build-entry |    48 |
 | `packages/fourjs/src/compat/addons/controls/OrbitControls.ts`           | fourJS                 | src        | build-entry |   539 |
+| `packages/fourjs/src/compat/addons/controls/PointerLockControls.ts`     | fourJS                 | src        | build-entry |    66 |
 | `packages/fourjs/src/compat/addons/controls/TransformControls.ts`       | fourJS                 | src        | build-entry |   471 |
+| `packages/fourjs/src/compat/addons/controls/navigation.ts`              | fourJS                 | src        | reachable   |    77 |
 | `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`           | fourJS                 | src        | build-entry |   397 |
 | `packages/fourjs/src/compat/addons/exporters/OBJExporter.ts`            | fourJS                 | src        | build-entry |    29 |
 | `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`            | fourJS                 | src        | build-entry |    85 |
@@ -889,13 +893,13 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/loaders/gltf-surface.ts`             | fourJS                 | src        | reachable   |   186 |
 | `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts`               | fourJS                 | src        | build-entry |     8 |
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                | fourJS                 | src        | build-entry |    18 |
-| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    45 |
+| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    51 |
 | `packages/fourjs/src/compat/animation.ts`                               | fourJS                 | src        | reachable   |  1105 |
 | `packages/fourjs/src/compat/arrow-helper.ts`                            | fourJS                 | src        | reachable   |    73 |
 | `packages/fourjs/src/compat/attribute-updates.ts`                       | fourJS                 | src        | reachable   |    26 |
 | `packages/fourjs/src/compat/attributes.ts`                              | fourJS                 | src        | reachable   |   651 |
 | `packages/fourjs/src/compat/audio.ts`                                   | fourJS                 | src        | reachable   |   631 |
-| `packages/fourjs/src/compat/basic.ts`                                   | fourJS                 | src        | reachable   |   424 |
+| `packages/fourjs/src/compat/basic.ts`                                   | fourJS                 | src        | reachable   |   305 |
 | `packages/fourjs/src/compat/camera-helper.ts`                           | fourJS                 | src        | reachable   |    96 |
 | `packages/fourjs/src/compat/cameras.ts`                                 | fourJS                 | src        | reachable   |   377 |
 | `packages/fourjs/src/compat/color-management.ts`                        | fourJS                 | src        | reachable   |   186 |
@@ -907,7 +911,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/fog.ts`                                     | fourJS                 | src        | reachable   |    82 |
 | `packages/fourjs/src/compat/geometry.ts`                                | fourJS                 | src        | reachable   |   887 |
 | `packages/fourjs/src/compat/helper-parts.ts`                            | fourJS                 | src        | reachable   |    60 |
-| `packages/fourjs/src/compat/helpers.ts`                                 | fourJS                 | src        | reachable   |   309 |
+| `packages/fourjs/src/compat/helpers.ts`                                 | fourJS                 | src        | reachable   |   443 |
 | `packages/fourjs/src/compat/image-loaders.ts`                           | fourJS                 | src        | reachable   |   391 |
 | `packages/fourjs/src/compat/image-utils.ts`                             | fourJS                 | src        | reachable   |   179 |
 | `packages/fourjs/src/compat/instance-batching.ts`                       | fourJS                 | src        | reachable   |    80 |
@@ -918,10 +922,11 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/light-helpers.ts`                           | fourJS                 | src        | reachable   |   239 |
 | `packages/fourjs/src/compat/lights.ts`                                  | fourJS                 | src        | reachable   |   406 |
 | `packages/fourjs/src/compat/loader-utils.ts`                            | fourJS                 | src        | reachable   |    49 |
-| `packages/fourjs/src/compat/loaders.ts`                                 | fourJS                 | src        | reachable   |  1068 |
+| `packages/fourjs/src/compat/loaders.ts`                                 | fourJS                 | src        | reachable   |  1238 |
 | `packages/fourjs/src/compat/loading-manager.ts`                         | fourJS                 | src        | reachable   |   105 |
 | `packages/fourjs/src/compat/lod.ts`                                     | fourJS                 | src        | reachable   |   166 |
 | `packages/fourjs/src/compat/material-id.ts`                             | fourJS                 | src        | reachable   |     8 |
+| `packages/fourjs/src/compat/material.ts`                                | fourJS                 | src        | reachable   |   337 |
 | `packages/fourjs/src/compat/math.ts`                                    | fourJS                 | src        | reachable   |   305 |
 | `packages/fourjs/src/compat/mesh-geometry.ts`                           | fourJS                 | src        | reachable   |    11 |
 | `packages/fourjs/src/compat/mesh.ts`                                    | fourJS                 | src        | reachable   |    75 |
@@ -929,16 +934,17 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/primitive-materials.ts`                     | fourJS                 | src        | reachable   |   190 |
 | `packages/fourjs/src/compat/primitives.ts`                              | fourJS                 | src        | reachable   |   286 |
 | `packages/fourjs/src/compat/raycaster.ts`                               | fourJS                 | src        | reachable   |   141 |
-| `packages/fourjs/src/compat/renderer.ts`                                | fourJS                 | src        | reachable   |   427 |
+| `packages/fourjs/src/compat/renderer.ts`                                | fourJS                 | src        | reachable   |   429 |
 | `packages/fourjs/src/compat/shadow-map.ts`                              | fourJS                 | src        | reachable   |    74 |
 | `packages/fourjs/src/compat/shadows.ts`                                 | fourJS                 | src        | reachable   |   182 |
 | `packages/fourjs/src/compat/shapes.ts`                                  | fourJS                 | src        | reachable   |   422 |
 | `packages/fourjs/src/compat/skeleton.ts`                                | fourJS                 | src        | reachable   |   255 |
 | `packages/fourjs/src/compat/skinning.ts`                                | fourJS                 | src        | reachable   |   257 |
-| `packages/fourjs/src/compat/standard.ts`                                | fourJS                 | src        | reachable   |   364 |
+| `packages/fourjs/src/compat/sprite.ts`                                  | fourJS                 | src        | reachable   |   228 |
+| `packages/fourjs/src/compat/standard.ts`                                | fourJS                 | src        | reachable   |   367 |
 | `packages/fourjs/src/compat/texture-utils.ts`                           | fourJS                 | src        | reachable   |   167 |
 | `packages/fourjs/src/compat/texture.ts`                                 | fourJS                 | src        | reachable   |   751 |
-| `packages/fourjs/src/compat/three.ts`                                   | fourJS                 | src        | build-entry |    63 |
+| `packages/fourjs/src/compat/three.ts`                                   | fourJS                 | src        | build-entry |    67 |
 | `packages/fourjs/src/compat/time.ts`                                    | fourJS                 | src        | reachable   |    77 |
 | `packages/fourjs/src/compat/tsl-attribute-bindings.ts`                  | fourJS                 | src        | reachable   |    98 |
 | `packages/fourjs/src/compat/tsl-attributes.ts`                          | fourJS                 | src        | reachable   |   366 |
@@ -946,11 +952,13 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/tsl-core.ts`                                | fourJS                 | src        | reachable   |   939 |
 | `packages/fourjs/src/compat/tsl-integers.ts`                            | fourJS                 | src        | reachable   |   220 |
 | `packages/fourjs/src/compat/tsl-math.ts`                                | fourJS                 | src        | reachable   |   178 |
-| `packages/fourjs/src/compat/tsl-uniforms.ts`                            | fourJS                 | src        | reachable   |   195 |
+| `packages/fourjs/src/compat/tsl-uniforms.ts`                            | fourJS                 | src        | reachable   |   172 |
 | `packages/fourjs/src/compat/tsl-uv.ts`                                  | fourJS                 | src        | reachable   |   688 |
 | `packages/fourjs/src/compat/tsl.ts`                                     | fourJS                 | src        | build-entry |   127 |
+| `packages/fourjs/src/compat/uniform-value.ts`                           | fourJS                 | src        | reachable   |    34 |
+| `packages/fourjs/src/compat/uniforms.ts`                                | fourJS                 | src        | reachable   |   188 |
 | `packages/fourjs/src/compat/webgpu-lights.ts`                           | fourJS                 | src        | reachable   |    64 |
-| `packages/fourjs/src/compat/webgpu.ts`                                  | fourJS                 | src        | build-entry |   118 |
+| `packages/fourjs/src/compat/webgpu.ts`                                  | fourJS                 | src        | build-entry |   162 |
 | `packages/fourjs/src/compute-pass.ts`                                   | fourJS                 | src        | reachable   |   154 |
 | `packages/fourjs/src/core.ts`                                           | fourJS                 | src        | build-entry |     1 |
 | `packages/fourjs/src/css-renderer.ts`                                   | fourJS                 | src        | reachable   |   346 |
@@ -1060,7 +1068,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/plugins.ts`                                        | fourJS                 | src        | reachable   |    71 |
 | `packages/fourjs/src/ply-scene.ts`                                      | fourJS                 | src        | reachable   |    45 |
 | `packages/fourjs/src/point-light-helper.ts`                             | fourJS                 | src        | reachable   |    40 |
-| `packages/fourjs/src/pointer-lock-controls.ts`                          | fourJS                 | src        | reachable   |   143 |
+| `packages/fourjs/src/pointer-lock-controls.ts`                          | fourJS                 | src        | reachable   |   150 |
 | `packages/fourjs/src/posed-positions.ts`                                | fourJS                 | src        | reachable   |    35 |
 | `packages/fourjs/src/reduce-scene-vertices.ts`                          | fourJS                 | src        | reachable   |    51 |
 | `packages/fourjs/src/render-canvas.ts`                                  | fourJS                 | src        | build-entry |     1 |
@@ -1252,7 +1260,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-gltf-loader.test.mjs`                     | fourJS                 | tests      | test        |   589 |
 | `packages/fourjs/tests/compat-gltf-primitives.test.mjs`                 | fourJS                 | tests      | test        |   291 |
 | `packages/fourjs/tests/compat-gltf-skinning.test.mjs`                   | fourJS                 | tests      | test        |   215 |
-| `packages/fourjs/tests/compat-helpers.test.mjs`                         | fourJS                 | tests      | test        |   276 |
+| `packages/fourjs/tests/compat-helpers.test.mjs`                         | fourJS                 | tests      | test        |   361 |
 | `packages/fourjs/tests/compat-image-loaders.test.mjs`                   | fourJS                 | tests      | test        |   316 |
 | `packages/fourjs/tests/compat-instanced-mesh.test.mjs`                  | fourJS                 | tests      | test        |   364 |
 | `packages/fourjs/tests/compat-interleaved.test.mjs`                     | fourJS                 | tests      | test        |   251 |
@@ -1265,10 +1273,12 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-lod.test.mjs`                             | fourJS                 | tests      | test        |   156 |
 | `packages/fourjs/tests/compat-map-controls.test.mjs`                    | fourJS                 | tests      | test        |   118 |
 | `packages/fourjs/tests/compat-map-transform.test.mjs`                   | fourJS                 | tests      | test        |   104 |
+| `packages/fourjs/tests/compat-materials.test.mjs`                       | fourJS                 | tests      | test        |   405 |
 | `packages/fourjs/tests/compat-math.test.mjs`                            | fourJS                 | tests      | test        |   141 |
 | `packages/fourjs/tests/compat-media-textures.test.mjs`                  | fourJS                 | tests      | test        |   375 |
 | `packages/fourjs/tests/compat-mesh-exporters.test.mjs`                  | fourJS                 | tests      | test        |   332 |
 | `packages/fourjs/tests/compat-multiview.test.mjs`                       | fourJS                 | tests      | test        |   201 |
+| `packages/fourjs/tests/compat-navigation.test.mjs`                      | fourJS                 | tests      | test        |   320 |
 | `packages/fourjs/tests/compat-object-resources.test.mjs`                | fourJS                 | tests      | test        |   194 |
 | `packages/fourjs/tests/compat-object3d.test.mjs`                        | fourJS                 | tests      | test        |   334 |
 | `packages/fourjs/tests/compat-optical-helpers.test.mjs`                 | fourJS                 | tests      | test        |   321 |
@@ -1287,6 +1297,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-shadow-map.test.mjs`                      | fourJS                 | tests      | test        |   203 |
 | `packages/fourjs/tests/compat-shape-loaders.test.mjs`                   | fourJS                 | tests      | test        |   134 |
 | `packages/fourjs/tests/compat-skinning.test.mjs`                        | fourJS                 | tests      | test        |   473 |
+| `packages/fourjs/tests/compat-sprite.test.mjs`                          | fourJS                 | tests      | test        |   244 |
 | `packages/fourjs/tests/compat-standard.test.mjs`                        | fourJS                 | tests      | test        |   171 |
 | `packages/fourjs/tests/compat-texture.test.mjs`                         | fourJS                 | tests      | test        |   202 |
 | `packages/fourjs/tests/compat-time.test.mjs`                            | fourJS                 | tests      | test        |   120 |
@@ -1298,6 +1309,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-tsl-values.test.mjs`                      | fourJS                 | tests      | test        |   213 |
 | `packages/fourjs/tests/compat-typed-attributes.test.mjs`                | fourJS                 | tests      | test        |   305 |
 | `packages/fourjs/tests/compat-types.test.mjs`                           | fourJS                 | tests      | test        |    96 |
+| `packages/fourjs/tests/compat-uniforms.test.mjs`                        | fourJS                 | tests      | test        |   161 |
 | `packages/fourjs/tests/compat-wavefront.test.mjs`                       | fourJS                 | tests      | test        |   171 |
 | `packages/fourjs/tests/composite-tube-reference.test.mjs`               | fourJS                 | tests      | test        |    69 |
 | `packages/fourjs/tests/compute-pass.test.ts`                            | fourJS                 | tests      | test        |   127 |
@@ -1382,7 +1394,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/plugins.test.ts`                                 | fourJS                 | tests      | test        |   338 |
 | `packages/fourjs/tests/ply-scene.test.ts`                               | fourJS                 | tests      | test        |    45 |
 | `packages/fourjs/tests/point-light-helper.test.mjs`                     | fourJS                 | tests      | test        |    48 |
-| `packages/fourjs/tests/pointer-lock-controls.test.ts`                   | fourJS                 | tests      | test        |   121 |
+| `packages/fourjs/tests/pointer-lock-controls.test.ts`                   | fourJS                 | tests      | test        |   138 |
 | `packages/fourjs/tests/r187-backend-shaders.test.mjs`                   | fourJS                 | tests      | test        |   210 |
 | `packages/fourjs/tests/r187-batch-edits.test.mjs`                       | fourJS                 | tests      | test        |   171 |
 | `packages/fourjs/tests/r187-bundle-group.test.mjs`                      | fourJS                 | tests      | test        |   117 |
@@ -1839,8 +1851,8 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/geometry/tests/wireframe-r187.test.mjs`                       | @fourjs/geometry       | tests      | test        |    30 |
 | `packages/geometry/tests/world-wide-lines.test.ts`                      | @fourjs/geometry       | tests      | test        |    81 |
 | `packages/input/src/drag.ts`                                            | @fourjs/input          | src        | reachable   |   382 |
-| `packages/input/src/first-person-controls.ts`                           | @fourjs/input          | src        | reachable   |   246 |
-| `packages/input/src/fly-controls.ts`                                    | @fourjs/input          | src        | reachable   |   190 |
+| `packages/input/src/first-person-controls.ts`                           | @fourjs/input          | src        | reachable   |   250 |
+| `packages/input/src/fly-controls.ts`                                    | @fourjs/input          | src        | reachable   |   204 |
 | `packages/input/src/gesture-input.ts`                                   | @fourjs/input          | src        | reachable   |   232 |
 | `packages/input/src/index.ts`                                           | @fourjs/input          | src        | build-entry |   135 |
 | `packages/input/src/key-events.ts`                                      | @fourjs/input          | src        | reachable   |   270 |
@@ -1873,6 +1885,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/input/tests/keyboard-state.test.ts`                           | @fourjs/input          | tests      | test        |   132 |
 | `packages/input/tests/keyboard.test.ts`                                 | @fourjs/input          | tests      | test        |   572 |
 | `packages/input/tests/line-loop-range-reference.test.mjs`               | @fourjs/input          | tests      | test        |    58 |
+| `packages/input/tests/navigation-capture.test.mjs`                      | @fourjs/input          | tests      | test        |    75 |
 | `packages/input/tests/pick-alpha.test.ts`                               | @fourjs/input          | tests      | test        |   228 |
 | `packages/input/tests/pick-broadphase.test.ts`                          | @fourjs/input          | tests      | test        |   131 |
 | `packages/input/tests/pick-geometry.test.ts`                            | @fourjs/input          | tests      | test        |   401 |
@@ -3497,6 +3510,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/collada-document.spec.ts`                                | (root)                 | tests      | test        |    74 |
 | `tests/browser/compat-environment.spec.ts`                              | (root)                 | tests      | test        |    27 |
 | `tests/browser/compat-media.spec.ts`                                    | (root)                 | tests      | test        |    43 |
+| `tests/browser/compat-navigation.spec.ts`                               | (root)                 | tests      | test        |    71 |
 | `tests/browser/context-loss.spec.ts`                                    | (root)                 | tests      | test        |   237 |
 | `tests/browser/control-flow.spec.ts`                                    | (root)                 | tests      | test        |     3 |
 | `tests/browser/cube-background.spec.ts`                                 | (root)                 | tests      | test        |     8 |
@@ -3599,7 +3613,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/collada-skin-page.ts`                           | (root)                 | tests      | test        |    72 |
 | `tests/browser/fixtures/compat-environment-page.ts`                     | (root)                 | tests      | test        |   103 |
 | `tests/browser/fixtures/compat-media-page.ts`                           | (root)                 | tests      | test        |   125 |
-| `tests/browser/fixtures/compat-scene-page.mjs`                          | (root)                 | tests      | test        |   322 |
+| `tests/browser/fixtures/compat-navigation-page.ts`                      | (root)                 | tests      | test        |    66 |
+| `tests/browser/fixtures/compat-scene-page.mjs`                          | (root)                 | tests      | test        |   370 |
 | `tests/browser/fixtures/compat-view-clears-check.ts`                    | (root)                 | tests      | test        |    44 |
 | `tests/browser/fixtures/compat-view-clears-page.mjs`                    | (root)                 | tests      | test        |    89 |
 | `tests/browser/fixtures/composer-mask-page.ts`                          | (root)                 | tests      | test        |    99 |
@@ -4090,7 +4105,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/mechanism.spec.ts`                                       | (root)                 | tests      | test        |   954 |
 | `tests/browser/mipmaps.spec.ts`                                         | (root)                 | tests      | test        |   233 |
 | `tests/browser/motor-digital-twin.spec.ts`                              | (root)                 | tests      | test        |  1072 |
-| `tests/browser/mrt.spec.ts`                                             | (root)                 | tests      | test        |    86 |
+| `tests/browser/mrt.spec.ts`                                             | (root)                 | tests      | test        |   107 |
 | `tests/browser/msdf-text.spec.ts`                                       | (root)                 | tests      | test        |     2 |
 | `tests/browser/native-shaping.spec.ts`                                  | (root)                 | tests      | test        |    81 |
 | `tests/browser/node-material.spec.ts`                                   | (root)                 | tests      | test        |   196 |
