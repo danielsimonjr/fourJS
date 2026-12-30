@@ -3,12 +3,14 @@ import type { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import type { StandardMaterial } from "@fourjs/materials";
 import { Mesh as NativeMesh } from "@fourjs/render";
 import {
+  Bone as NativeBone,
   DirectionalLight as NativeDirectional,
   OrthographicCamera as NativeOrtho,
   PerspectiveCamera as NativePerspective,
   PointLight as NativePoint,
   SpotLight as NativeSpot,
   type Node,
+  type Skeleton as NativeSkeleton,
 } from "@fourjs/scene";
 import { instantiateEditableGltf } from "../../../gltf.js";
 import {
@@ -26,13 +28,14 @@ import {
 } from "../../cameras.js";
 import { BufferAttribute, BufferGeometry } from "../../geometry.js";
 import { DirectionalLight, PointLight, SpotLight } from "../../lights.js";
-import { Mesh } from "../../mesh.js";
+import { Mesh, type MeshSurface } from "../../mesh.js";
+import { Bone, Skeleton, SkinnedMesh } from "../../skinning.js";
 import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
 import {
   LineBasicMaterial,
   PointsMaterial,
 } from "../../primitive-materials.js";
-import { Vector3 } from "../../math.js";
+import { Matrix4, Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
 import type { DataTexture } from "../../texture.js";
 import { gltfExtras, gltfSurface } from "./gltf-surface.js";
@@ -45,11 +48,12 @@ export interface GLTF {
   animations: AnimationClip[];
   asset: { version: "2.0" };
   userData: Record<string, unknown>;
-  /** Dispose the geometry, materials and textures created for this document. */
+  /** Dispose the geometry, materials, textures and pose buffers created for this document. */
   dispose(): void;
 }
 
 function optics(node: Node): Object3D {
+  if (node instanceof NativeBone) return new Bone();
   if (node instanceof NativePerspective)
     return new PerspectiveCamera(
       (node.fieldOfView * 180) / Math.PI,
@@ -91,15 +95,28 @@ function optics(node: Node): Object3D {
 function checkFeatures(asset: GltfAsset) {
   if (!asset.scenes.length) throw new Error("No glTF scene to load.");
   if (
-    asset.skins.length ||
     asset.meshes.some(
       (mesh) =>
         mesh.morphTargetCount || mesh.primitives.some((p) => p.gaussianSplats),
     )
   )
     throw new Error(
-      "Use instantiateGltf for skins, morph targets or Gaussian splats.",
+      "Use instantiateGltf for morph targets or Gaussian splats.",
     );
+  for (const node of asset.nodes) {
+    if (node.skin === null) continue;
+    if (asset.skins[node.skin].joints.length > 65536)
+      throw new RangeError("A skin may address at most 65,536 joints.");
+    if (
+      node.mesh === null ||
+      asset.meshes[node.mesh].primitives.some(
+        (p) => p.mode !== "triangles" || !p.joints || !p.weights,
+      )
+    )
+      throw new Error(
+        "GLTFLoader needs triangles with JOINTS_0 and WEIGHTS_0 on each skinned primitive.",
+      );
+  }
   if (
     asset.animations.some((clip) =>
       clip.channels.some((channel) => channel.interpolation === "hermite"),
@@ -107,6 +124,13 @@ function checkFeatures(asset: GltfAsset) {
   )
     throw new Error("Use instantiateGltf for CUBICSPLINE animation tracks.");
 }
+
+function sceneOf(node: Object3D) {
+  while (node.parent) node = node.parent;
+  return node;
+}
+
+type SurfaceMesh = SkinnedMesh<BufferGeometry, MeshSurface>;
 
 /** Convert the validated native graph once, retaining resource identity across scenes. */
 export function convertGltf(asset: GltfAsset): GLTF {
@@ -120,7 +144,8 @@ export function convertGltf(asset: GltfAsset): GLTF {
     Map<string, ReturnType<typeof gltfSurface>>
   >();
   const textures = new Set<DataTexture>();
-  const generated = new Set<Line | Points>();
+  const generated = new Set<{ dispose(): void }>();
+  const skins = new Map<NativeSkeleton, SurfaceMesh[]>();
   function draw(source: NativeMesh<StandardMaterial>) {
     const buffer = source.bindGeometry;
     const primitive = records.get(buffer)!;
@@ -171,6 +196,15 @@ export function convertGltf(asset: GltfAsset): GLTF {
       generated.add(object);
       return object;
     }
+    if (source.skeleton) {
+      const mesh = new SkinnedMesh(geom, material);
+      generated.add(mesh);
+      mesh.frustumCulled = source.frustumCulled;
+      let meshes = skins.get(source.skeleton);
+      if (!meshes) skins.set(source.skeleton, (meshes = []));
+      meshes.push(mesh);
+      return mesh;
+    }
     return new Mesh(geom, material);
   }
   function convert(node: Node): Object3D {
@@ -205,6 +239,30 @@ export function convertGltf(asset: GltfAsset): GLTF {
   };
   try {
     const scenes = instance.scenes.map((group) => convert(group) as Group);
+    // Joints often follow the mesh or live in a separate root of its scene.
+    // Native skeleton identity already distinguishes repeated scene roots.
+    for (const [rig, meshes] of skins) {
+      const owner = sceneOf(meshes[0]);
+      if (meshes.some((mesh) => sceneOf(mesh) !== owner))
+        throw new Error("A skin cannot bind joints across different scenes.");
+      const bones = rig.bones.map((bone) => {
+        const joint = objects.get(bone);
+        if (!(joint instanceof Bone) || sceneOf(joint) !== owner)
+          throw new Error("A skin joint lies outside its mesh's scene.");
+        return joint;
+      });
+      const skeleton = new Skeleton(
+        bones,
+        bones.map((_, i) =>
+          new Matrix4().fromArray(rig.inverseBindMatrices, 16 * i),
+        ),
+      );
+      generated.add(skeleton);
+      // glTF inverse binds already include the mesh bind frame. Supplying
+      // identity avoids recapturing rest transforms from an animated pose.
+      const frame = new Matrix4();
+      for (const mesh of meshes) mesh.bind(skeleton, frame);
+    }
     const scene = scenes[asset.defaultScene ?? 0];
     const animations = asset.animations.map((clip, index) => {
       const tracks = clip.channels.map(
