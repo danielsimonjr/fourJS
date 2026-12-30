@@ -59,13 +59,18 @@ export class SavePass extends Pass {
 
   override render(
     renderer: PassRenderer,
-    _writeBuffer: PassTarget,
+    writeBuffer: PassTarget,
     readBuffer: PassTarget,
     _deltaTime = 0,
     maskActive = false,
   ) {
     this.assertLive(maskActive);
     const target = this.renderTarget;
+    // A later pass can overwrite either composer buffer, even if this pass never swaps.
+    if (target.native === writeBuffer.native)
+      throw new Error(
+        "SavePass needs a snapshot separate from the composer write buffer.",
+      );
     checkSize(target, target.width, target.height);
     const { floatRenderTargets, maxTextureSize, maxSamples } =
       renderer.native.capabilities;

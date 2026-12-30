@@ -220,6 +220,25 @@ it("saves without redirecting the composer and leaves borrowed snapshots live", 
   expect(memory()).toEqual(before);
 });
 
+it("rejects either composer slot as a snapshot without drawing or taking ownership", () => {
+  const before = memory();
+  const { renderer, draws } = device();
+  const read = rgba(),
+    write = rgba();
+  const pass = new SavePass(write);
+  expect(() => pass.render(renderer, write, read)).toThrow(/write buffer/);
+  expect(() => pass.render(renderer, read, write)).toThrow(/feedback/);
+  expect(draws).toEqual([]);
+  expect(pass.needsSwap).toBe(false);
+  expect(pass.uniforms.tDiffuse.value).toBeNull();
+  pass.dispose();
+  expect(write.native.disposed).toBe(false);
+  expect(read.native.disposed).toBe(false);
+  write.dispose();
+  read.dispose();
+  expect(memory()).toEqual(before);
+});
+
 it("checks snapshot attachment shape, lifetime and sample count", () => {
   const cube = new F.WebGLCubeRenderTarget(2);
   const samples = new F.WebGLRenderTarget(2, 2, { samples: 8 });
