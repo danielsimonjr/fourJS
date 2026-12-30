@@ -10,6 +10,7 @@ import { AnimationClip, NumberKeyframeTrack } from "../../animation.js";
 import { Loader } from "../../file-loader.js";
 import { BufferAttribute } from "../../geometry.js";
 
+/** Absolute point-cache frames, weight animation and a direct sampler. */
 export interface MDD {
   morphTargets: BufferAttribute<Float32Array>[];
   clip: AnimationClip;

@@ -333,7 +333,13 @@ export class Texture {
         );
       const images = this.images;
       if (!images.length || !this.source.dataReady)
-        return { ...this.#source(null), dimension: "cube" };
+        return {
+          ...this.#source(null),
+          ...(this.type === FloatType
+            ? { format: "rgba16float" as const }
+            : {}),
+          dimension: "cube",
+        };
       checkFaces(images);
       const faces = images.map((face) =>
         this.#source(imagePixels(faceImage(face))),

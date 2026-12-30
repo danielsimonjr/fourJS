@@ -3,6 +3,7 @@ import {
   pmremCaptureSize,
   pmremLodToRoughness,
   Texture as NativeTexture,
+  textureTexelBytes,
 } from "@fourjs/render";
 import { panoramaFaces } from "../three-environment.js";
 import { HalfFloatType } from "./constants.js";
@@ -123,16 +124,18 @@ function readable(input: PanoramaInput, cube: boolean): NativeTexture {
   if (
     source.disposed ||
     source.dimension !== (cube ? "cube" : "2d") ||
-    (source.format !== "rgba8unorm" && source.format !== "rgba16float") ||
+    (source.format !== "rgba8unorm" &&
+      source.format !== "rgba16float" &&
+      (cube || source.format !== "rgba32float")) ||
     !source.data ||
     source.data.byteLength !==
       source.width *
         source.height *
         (cube ? 6 : 1) *
-        (source.format === "rgba16float" ? 8 : 4)
+        textureTexelBytes(source.format)
   )
     throw new TypeError(
-      "Expected readable RGBA8 or RGBA16F environment pixels.",
+      "Expected readable RGBA8 or RGBA16F pixels, or an RGBA32F panorama.",
     );
   return source;
 }

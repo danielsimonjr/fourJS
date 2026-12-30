@@ -17,6 +17,7 @@ export type PDBAtom = [
   [number, number, number],
   string,
 ];
+/** Atom positions, molecular bonds and element details for a selected model. */
 export interface PDB {
   geometryAtoms: BufferGeometry;
   geometryBonds: BufferGeometry;
