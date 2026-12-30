@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4404
+**Total files**: 4411
 
 ## Disposition counts
 
@@ -21,9 +21,9 @@ This report lists each source file that the map census finds, with a disposition
 | `test`        |     2611 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
-| `example`     |      159 | A file in `examples/` or `docs/`.                                                            |
+| `example`     |      166 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4404** |                                                                                              |
+| **Total**     | **4411** |                                                                                              |
 
 ## Per-area counts
 
@@ -31,7 +31,7 @@ This report lists each source file that the map census finds, with a disposition
 | ------------ | ----: |
 | `benchmarks` |    33 |
 | `config`     |    22 |
-| `examples`   |   159 |
+| `examples`   |   166 |
 | `src`        |  1506 |
 | `tests`      |  2611 |
 | `tools`      |    73 |
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |  1287 |
+| `(root)`                 |  1294 |
 | `@fourjs-tools/docs`     |    20 |
 | `@fourjs/animation`      |    81 |
 | `@fourjs/assets`         |   391 |
@@ -115,13 +115,16 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/color-loom/main.ts`                                           | (root)                 | examples   | example     |    47 |
 | `examples/convex-lantern/main.ts`                                       | (root)                 | examples   | example     |    47 |
 | `examples/crystal-shell/main.ts`                                        | (root)                 | examples   | example     |    72 |
-| `examples/editor/animation-tracks.ts`                                   | (root)                 | examples   | example     |   296 |
-| `examples/editor/assemblies.ts`                                         | (root)                 | examples   | example     |   415 |
+| `examples/editor/animation-tracks.ts`                                   | (root)                 | examples   | example     |   317 |
+| `examples/editor/assemblies.ts`                                         | (root)                 | examples   | example     |   423 |
+| `examples/editor/bake-layers.ts`                                        | (root)                 | examples   | example     |   289 |
 | `examples/editor/basis-module.d.ts`                                     | (root)                 | examples   | example     |     4 |
 | `examples/editor/camera-lens.ts`                                        | (root)                 | examples   | example     |    18 |
 | `examples/editor/clip-editor.ts`                                        | (root)                 | examples   | example     |   347 |
-| `examples/editor/clip-playback.ts`                                      | (root)                 | examples   | example     |   177 |
+| `examples/editor/clip-layers.ts`                                        | (root)                 | examples   | example     |   351 |
+| `examples/editor/clip-playback.ts`                                      | (root)                 | examples   | example     |   192 |
 | `examples/editor/controls.ts`                                           | (root)                 | examples   | example     |   246 |
+| `examples/editor/curve-interchange.ts`                                  | (root)                 | examples   | example     |   173 |
 | `examples/editor/desktop/main.cjs`                                      | (root)                 | examples   | example     |   213 |
 | `examples/editor/desktop/package.mjs`                                   | (root)                 | examples   | example     |    74 |
 | `examples/editor/desktop/policy.cjs`                                    | (root)                 | examples   | example     |   129 |
@@ -131,76 +134,80 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/desktop/stage.test.mjs`                                | (root)                 | tests      | test        |    27 |
 | `examples/editor/draco-codec.ts`                                        | (root)                 | examples   | example     |   110 |
 | `examples/editor/draco-modules.d.ts`                                    | (root)                 | examples   | example     |    14 |
-| `examples/editor/formats.ts`                                            | (root)                 | examples   | example     |   196 |
-| `examples/editor/geometry-modifiers.ts`                                 | (root)                 | examples   | example     |   130 |
-| `examples/editor/geometry-tools.ts`                                     | (root)                 | examples   | example     |   127 |
+| `examples/editor/formats.ts`                                            | (root)                 | examples   | example     |   209 |
+| `examples/editor/geometry-modifiers.ts`                                 | (root)                 | examples   | example     |   137 |
+| `examples/editor/geometry-tools.ts`                                     | (root)                 | examples   | example     |   132 |
 | `examples/editor/gltf-extension.ts`                                     | (root)                 | examples   | example     |    38 |
 | `examples/editor/graph-editor.ts`                                       | (root)                 | examples   | example     |   113 |
-| `examples/editor/hierarchy.ts`                                          | (root)                 | examples   | example     |   703 |
-| `examples/editor/imported-mesh.ts`                                      | (root)                 | examples   | example     |    89 |
-| `examples/editor/inspector.ts`                                          | (root)                 | examples   | example     |   291 |
-| `examples/editor/languages.ts`                                          | (root)                 | examples   | example     |   153 |
+| `examples/editor/hierarchy.ts`                                          | (root)                 | examples   | example     |   732 |
+| `examples/editor/imported-mesh.ts`                                      | (root)                 | examples   | example     |    90 |
+| `examples/editor/inspector.ts`                                          | (root)                 | examples   | example     |   386 |
+| `examples/editor/languages.ts`                                          | (root)                 | examples   | example     |   162 |
 | `examples/editor/lights-controls.ts`                                    | (root)                 | examples   | example     |    89 |
 | `examples/editor/line-display.ts`                                       | (root)                 | examples   | example     |   107 |
-| `examples/editor/main.ts`                                               | (root)                 | examples   | example     |   949 |
-| `examples/editor/material-options.ts`                                   | (root)                 | examples   | example     |   258 |
-| `examples/editor/materials.ts`                                          | (root)                 | examples   | example     |   360 |
+| `examples/editor/main.ts`                                               | (root)                 | examples   | example     |  1011 |
+| `examples/editor/material-options.ts`                                   | (root)                 | examples   | example     |   339 |
+| `examples/editor/materials.ts`                                          | (root)                 | examples   | example     |   468 |
 | `examples/editor/meshopt-attributes.ts`                                 | (root)                 | examples   | example     |   159 |
 | `examples/editor/meshopt-decoder.ts`                                    | (root)                 | examples   | example     |    40 |
 | `examples/editor/meshopt-filters.ts`                                    | (root)                 | examples   | example     |   137 |
 | `examples/editor/meshopt-indices.ts`                                    | (root)                 | examples   | example     |   170 |
-| `examples/editor/messages.ts`                                           | (root)                 | examples   | example     |   407 |
-| `examples/editor/model-animation.ts`                                    | (root)                 | examples   | example     |   864 |
+| `examples/editor/messages.ts`                                           | (root)                 | examples   | example     |   471 |
+| `examples/editor/model-animation.ts`                                    | (root)                 | examples   | example     |   907 |
 | `examples/editor/model-basis.ts`                                        | (root)                 | examples   | example     |    99 |
-| `examples/editor/model-files.ts`                                        | (root)                 | examples   | example     |   140 |
+| `examples/editor/model-files.ts`                                        | (root)                 | examples   | example     |   210 |
+| `examples/editor/model-folders.ts`                                      | (root)                 | examples   | example     |    90 |
 | `examples/editor/model-images.ts`                                       | (root)                 | examples   | example     |    74 |
-| `examples/editor/model-json.ts`                                         | (root)                 | examples   | example     |   257 |
-| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   598 |
-| `examples/editor/model-snapshot.ts`                                     | (root)                 | examples   | example     |   516 |
+| `examples/editor/model-json.ts`                                         | (root)                 | examples   | example     |   298 |
+| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   624 |
+| `examples/editor/model-snapshot.ts`                                     | (root)                 | examples   | example     |   536 |
 | `examples/editor/model-world-write.ts`                                  | (root)                 | examples   | example     |   145 |
 | `examples/editor/model-world.ts`                                        | (root)                 | examples   | example     |   166 |
 | `examples/editor/morph-controls.ts`                                     | (root)                 | examples   | example     |   119 |
 | `examples/editor/morph-targets.ts`                                      | (root)                 | examples   | example     |   148 |
-| `examples/editor/motion.ts`                                             | (root)                 | examples   | example     |   295 |
+| `examples/editor/motion.ts`                                             | (root)                 | examples   | example     |   349 |
 | `examples/editor/node-graphs.ts`                                        | (root)                 | examples   | example     |   262 |
 | `examples/editor/objects.ts`                                            | (root)                 | examples   | example     |   417 |
 | `examples/editor/offline-worker.js`                                     | (root)                 | examples   | example     |    75 |
 | `examples/editor/outliner.ts`                                           | (root)                 | examples   | example     |   186 |
-| `examples/editor/panels.ts`                                             | (root)                 | examples   | example     |   449 |
+| `examples/editor/panels.ts`                                             | (root)                 | examples   | example     |   750 |
 | `examples/editor/panorama.ts`                                           | (root)                 | examples   | example     |   114 |
-| `examples/editor/path-tracer.ts`                                        | (root)                 | examples   | example     |   356 |
+| `examples/editor/path-tracer.ts`                                        | (root)                 | examples   | example     |   403 |
 | `examples/editor/playback-api.js`                                       | (root)                 | examples   | example     |    26 |
 | `examples/editor/playback-worker.js`                                    | (root)                 | examples   | example     |   146 |
-| `examples/editor/player.ts`                                             | (root)                 | examples   | example     |   100 |
+| `examples/editor/player.ts`                                             | (root)                 | examples   | example     |   101 |
 | `examples/editor/point-display.ts`                                      | (root)                 | examples   | example     |    68 |
 | `examples/editor/preferences.ts`                                        | (root)                 | examples   | example     |   218 |
 | `examples/editor/primitives.ts`                                         | (root)                 | examples   | example     |   413 |
-| `examples/editor/project.ts`                                            | (root)                 | examples   | example     |   641 |
-| `examples/editor/properties.ts`                                         | (root)                 | examples   | example     |   375 |
+| `examples/editor/project.ts`                                            | (root)                 | examples   | example     |   716 |
+| `examples/editor/properties.ts`                                         | (root)                 | examples   | example     |   376 |
 | `examples/editor/public/install.js`                                     | (root)                 | examples   | example     |    84 |
 | `examples/editor/publish.ts`                                            | (root)                 | examples   | example     |    96 |
-| `examples/editor/ray-index.ts`                                          | (root)                 | examples   | example     |   173 |
-| `examples/editor/render-dialog.ts`                                      | (root)                 | examples   | example     |   353 |
+| `examples/editor/ray-index.ts`                                          | (root)                 | examples   | example     |   178 |
+| `examples/editor/render-dialog.ts`                                      | (root)                 | examples   | example     |   356 |
 | `examples/editor/resize.ts`                                             | (root)                 | examples   | example     |    63 |
 | `examples/editor/resources.ts`                                          | (root)                 | examples   | example     |    85 |
 | `examples/editor/scene-nodes.ts`                                        | (root)                 | examples   | example     |   283 |
 | `examples/editor/script-runtime.ts`                                     | (root)                 | examples   | example     |   477 |
 | `examples/editor/scripts.ts`                                            | (root)                 | examples   | example     |   132 |
 | `examples/editor/sprite-display.ts`                                     | (root)                 | examples   | example     |   156 |
-| `examples/editor/studio.ts`                                             | (root)                 | examples   | example     |   435 |
-| `examples/editor/surface-state.ts`                                      | (root)                 | examples   | example     |   115 |
+| `examples/editor/studio.ts`                                             | (root)                 | examples   | example     |   461 |
+| `examples/editor/surface-state.ts`                                      | (root)                 | examples   | example     |   122 |
 | `examples/editor/templates.ts`                                          | (root)                 | examples   | example     |   455 |
 | `examples/editor/text-mesh.ts`                                          | (root)                 | examples   | example     |    77 |
-| `examples/editor/texture-cache.ts`                                      | (root)                 | examples   | example     |    77 |
+| `examples/editor/texture-cache.ts`                                      | (root)                 | examples   | example     |   130 |
 | `examples/editor/texture-library.ts`                                    | (root)                 | examples   | example     |   104 |
-| `examples/editor/timeline.ts`                                           | (root)                 | examples   | example     |   293 |
+| `examples/editor/texture-uv.ts`                                         | (root)                 | examples   | example     |   282 |
+| `examples/editor/timeline.ts`                                           | (root)                 | examples   | example     |   335 |
 | `examples/editor/trace-environment.ts`                                  | (root)                 | examples   | example     |   151 |
-| `examples/editor/trace-scene.ts`                                        | (root)                 | examples   | example     |   351 |
-| `examples/editor/trace-types.ts`                                        | (root)                 | examples   | example     |    89 |
+| `examples/editor/trace-material.ts`                                     | (root)                 | examples   | example     |   171 |
+| `examples/editor/trace-scene.ts`                                        | (root)                 | examples   | example     |   457 |
+| `examples/editor/trace-types.ts`                                        | (root)                 | examples   | example     |   140 |
 | `examples/editor/trace-worker.ts`                                       | (root)                 | examples   | example     |     9 |
-| `examples/editor/traced-image.ts`                                       | (root)                 | examples   | example     |    80 |
-| `examples/editor/types.ts`                                              | (root)                 | examples   | example     |   261 |
-| `examples/editor/viewport.ts`                                           | (root)                 | examples   | example     |   890 |
+| `examples/editor/traced-image.ts`                                       | (root)                 | examples   | example     |    81 |
+| `examples/editor/transform-curves.ts`                                   | (root)                 | examples   | example     |   196 |
+| `examples/editor/types.ts`                                              | (root)                 | examples   | example     |   289 |
+| `examples/editor/viewport.ts`                                           | (root)                 | examples   | example     |   912 |
 | `examples/editor/vite.config.mjs`                                       | (root)                 | config     | config      |   114 |
 | `examples/editor/webm.ts`                                               | (root)                 | examples   | example     |   206 |
 | `examples/editor/widgets.ts`                                            | (root)                 | examples   | example     |   153 |
@@ -423,7 +430,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/assets/src/gcode.ts`                                          | @fourjs/assets         | src        | reachable   |   178 |
 | `packages/assets/src/gltf-gaussian-splats.ts`                           | @fourjs/assets         | src        | reachable   |   150 |
 | `packages/assets/src/gltf-meshopt.ts`                                   | @fourjs/assets         | src        | reachable   |   154 |
-| `packages/assets/src/gltf.ts`                                           | @fourjs/assets         | src        | reachable   |  5594 |
+| `packages/assets/src/gltf.ts`                                           | @fourjs/assets         | src        | reachable   |  5607 |
 | `packages/assets/src/gzip.ts`                                           | @fourjs/assets         | src        | reachable   |   130 |
 | `packages/assets/src/ies.ts`                                            | @fourjs/assets         | src        | reachable   |   187 |
 | `packages/assets/src/image-lut.ts`                                      | @fourjs/assets         | src        | reachable   |   103 |
@@ -616,7 +623,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/assets/tests/gltf-meshopt.test.ts`                            | @fourjs/assets         | tests      | test        |   204 |
 | `packages/assets/tests/gltf-quantization.test.ts`                       | @fourjs/assets         | tests      | test        |   110 |
 | `packages/assets/tests/gltf-resource-path.test.mjs`                     | @fourjs/assets         | tests      | test        |    48 |
-| `packages/assets/tests/gltf.test.ts`                                    | @fourjs/assets         | tests      | test        |  4637 |
+| `packages/assets/tests/gltf.test.ts`                                    | @fourjs/assets         | tests      | test        |  4681 |
 | `packages/assets/tests/gzip.test.ts`                                    | @fourjs/assets         | tests      | test        |   141 |
 | `packages/assets/tests/hash-before-decode.test.ts`                      | @fourjs/assets         | tests      | test        |   104 |
 | `packages/assets/tests/ies.test.ts`                                     | @fourjs/assets         | tests      | test        |    71 |
@@ -3424,7 +3431,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/dom-overlay.spec.ts`                                     | (root)                 | tests      | test        |    98 |
 | `tests/browser/editor-install.spec.ts`                                  | (root)                 | tests      | test        |    82 |
 | `tests/browser/editor-playback.spec.ts`                                 | (root)                 | tests      | test        |   376 |
-| `tests/browser/editor-workspace.spec.ts`                                | (root)                 | tests      | test        |   858 |
+| `tests/browser/editor-workspace.spec.ts`                                | (root)                 | tests      | test        |  1585 |
 | `tests/browser/example.spec.ts`                                         | (root)                 | tests      | test        |   318 |
 | `tests/browser/first-3d-scene.spec.ts`                                  | (root)                 | tests      | test        |   760 |
 | `tests/browser/first-person-controls.spec.ts`                           | (root)                 | tests      | test        |    78 |
@@ -4246,19 +4253,19 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/debug-overlay-render.test.ts`                        | (root)                 | tests      | test        |   288 |
 | `tests/integration/dev-build-mode.test.ts`                              | (root)                 | tests      | test        |   424 |
 | `tests/integration/editor-appearance.test.ts`                           | (root)                 | tests      | test        |   323 |
-| `tests/integration/editor-clips.test.ts`                                | (root)                 | tests      | test        |   237 |
-| `tests/integration/editor-interpolation.test.ts`                        | (root)                 | tests      | test        |   574 |
+| `tests/integration/editor-clips.test.ts`                                | (root)                 | tests      | test        |   978 |
+| `tests/integration/editor-interpolation.test.ts`                        | (root)                 | tests      | test        |   827 |
 | `tests/integration/editor-lines.test.ts`                                | (root)                 | tests      | test        |   200 |
 | `tests/integration/editor-meshopt.test.ts`                              | (root)                 | tests      | test        |    59 |
-| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   888 |
+| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |  1201 |
 | `tests/integration/editor-morphs.test.ts`                               | (root)                 | tests      | test        |   304 |
 | `tests/integration/editor-offline.test.ts`                              | (root)                 | tests      | test        |   116 |
 | `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   412 |
-| `tests/integration/editor-primitives.test.ts`                           | (root)                 | tests      | test        |   187 |
-| `tests/integration/editor-project.test.ts`                              | (root)                 | tests      | test        |   511 |
+| `tests/integration/editor-primitives.test.ts`                           | (root)                 | tests      | test        |   224 |
+| `tests/integration/editor-project.test.ts`                              | (root)                 | tests      | test        |   563 |
 | `tests/integration/editor-sprites.test.ts`                              | (root)                 | tests      | test        |   305 |
 | `tests/integration/editor-trace-environment.test.ts`                    | (root)                 | tests      | test        |   348 |
-| `tests/integration/editor-tracing.test.ts`                              | (root)                 | tests      | test        |   206 |
+| `tests/integration/editor-tracing.test.ts`                              | (root)                 | tests      | test        |   712 |
 | `tests/integration/editor-track-limits.test.ts`                         | (root)                 | tests      | test        |   131 |
 | `tests/integration/editor-world.test.ts`                                | (root)                 | tests      | test        |   266 |
 | `tests/integration/examples-build-coverage.test.ts`                     | (root)                 | tests      | test        |   108 |
@@ -4314,7 +4321,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/retarget-bvh.test.ts`                                | (root)                 | tests      | test        |    35 |
 | `tests/integration/rockefeller.test.ts`                                 | (root)                 | tests      | test        |    70 |
 | `tests/integration/scene-depth.test.ts`                                 | (root)                 | tests      | test        |    11 |
-| `tests/integration/scene-editor-renderer.test.ts`                       | (root)                 | tests      | test        |   290 |
+| `tests/integration/scene-editor-renderer.test.ts`                       | (root)                 | tests      | test        |   326 |
 | `tests/integration/scene-layers.test.ts`                                | (root)                 | tests      | test        |  1025 |
 | `tests/integration/scene-roundtrip.test.ts`                             | (root)                 | tests      | test        |   823 |
 | `tests/integration/screen-camera.test.ts`                               | (root)                 | tests      | test        |   256 |
