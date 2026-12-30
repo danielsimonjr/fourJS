@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Batched meshes
+
+- Draw multiple shapes in one batch with editable instance transforms, colors and visibility. Preserve batch data through Object JSON and support picking individual instances.
+
 ### 2026-12-30 — Point clouds and toolpaths
 
 - Read PCD files and display linear G-code paths. Retain vertex alpha in PLY and OBJ models. Dispose canceled imports and loaded geometry with no receiving callback.
