@@ -28,12 +28,19 @@ import {
   type InterleavedCopies,
   type InterleavedJSON,
 } from "./interleaved.js";
+import {
+  GLBufferAttribute,
+  glFields,
+  requireReadableFields,
+} from "./gl-buffer-attribute.js";
+export { GLBufferAttribute };
 export * from "./attributes.js";
 export * from "./interleaved.js";
 
 /** Supported packed and strided fields for mesh editing and native rendering. */
 export type GeometryAttribute = PackedAttribute | InterleavedBufferAttribute;
 
+type Input = GeometryAttribute | GLBufferAttribute;
 const streams = {
   position: 3,
   normal: 3,
@@ -44,6 +51,8 @@ const streams = {
   skinWeight: 4,
   color: 4,
 } as const;
+type Fields = Record<string, Input> &
+  Record<keyof typeof streams, GeometryAttribute>;
 function checkIndex(value: BufferAttribute | null) {
   if (
     value &&
@@ -60,7 +69,11 @@ function checkIndex(value: BufferAttribute | null) {
   )
     throw new TypeError("Expected a packed unsigned index.");
 }
-function checkField(name: string, attribute: GeometryAttribute) {
+function checkField(name: string, attribute: Input) {
+  if (attribute instanceof GLBufferAttribute && Object.hasOwn(streams, name))
+    throw new TypeError(
+      "GLBufferAttribute requires a named custom input. Standard geometry streams require CPU access.",
+    );
   if (
     Object.hasOwn(streams, name)
       ? (attribute.itemSize !== streams[name as keyof typeof streams] &&
@@ -113,10 +126,7 @@ export class BufferGeometry extends EventDispatcher {
   name = "";
   userData: Record<string, unknown> = {};
   parameters: Record<string, unknown> = {};
-  attributes: Record<string, GeometryAttribute> = Object.create(null) as Record<
-    string,
-    GeometryAttribute
-  >;
+  attributes = Object.create(null) as Fields;
   index: BufferAttribute | null = null;
   boundingSphere: Sphere | null = null;
   #native: NativeGeometry;
@@ -141,7 +151,7 @@ export class BufferGeometry extends EventDispatcher {
     if (source) this.#read(native);
   }
   #read(g: NativeGeometry) {
-    this.attributes = Object.create(null) as Record<string, GeometryAttribute>;
+    this.attributes = Object.create(null) as Fields;
     const usage = g.webglUsage;
     const stream = (
       array: Float32Array,
@@ -200,14 +210,23 @@ export class BufferGeometry extends EventDispatcher {
   }
   #remember() {
     this.#versions.clear();
-    const attributes: GeometryAttribute[] = Object.values(this.attributes);
-    if (this.index) attributes.push(this.index);
-    for (const a of attributes)
+    glFields.delete(this);
+    const attributes = Object.entries(this.attributes);
+    if (this.index) attributes.push(["", this.index]);
+    for (const [name, a] of attributes) {
+      if (a instanceof GLBufferAttribute) {
+        let fields = glFields.get(this);
+        if (!fields)
+          glFields.set(this, (fields = new Map<string, GLBufferAttribute>()));
+        fields.set(name, a);
+        continue;
+      }
       this.#versions.set(a, {
         version: a.version,
         array: a.array,
         webglUsage: a.webglUsage,
       });
+    }
     this.#changed = false;
   }
   #replace(next: NativeGeometry) {
@@ -271,7 +290,12 @@ export class BufferGeometry extends EventDispatcher {
         setWebglGeometryUsage(next, usage);
       try {
         for (const [key, attribute] of Object.entries(this.attributes))
-          if (!Object.hasOwn(streams, key))
+          if (attribute instanceof GLBufferAttribute) {
+            if (attribute.count !== next.vertexCount)
+              throw new RangeError(
+                "GLBufferAttribute count must match the position stream.",
+              );
+          } else if (!Object.hasOwn(streams, key))
             next.setAttribute(key, attribute.native);
       } catch (error) {
         next.dispose();
@@ -390,13 +414,15 @@ export class BufferGeometry extends EventDispatcher {
     else this.setAttribute("position", position);
     return this;
   }
+  getAttribute(name: keyof typeof streams): GeometryAttribute;
+  getAttribute(name: string): Input;
   getAttribute(name: string) {
     return this.attributes[name];
   }
   hasAttribute(name: string) {
     return Object.hasOwn(this.attributes, name);
   }
-  setAttribute(name: string, attribute: GeometryAttribute) {
+  setAttribute(name: string, attribute: Input) {
     checkField(name, attribute);
     this.attributes[name] = attribute;
     this.#changed = true;
@@ -443,9 +469,13 @@ export class BufferGeometry extends EventDispatcher {
     this.#publishNormals();
   }
   #copyAttributes(source: BufferGeometry, order?: GeometryIndexArray) {
-    if (!source.attributes.position) delete this.attributes.position;
+    if (!source.attributes.position) this.deleteAttribute("position");
     const copies: InterleavedCopies = {};
     for (const [key, src] of Object.entries(source.attributes)) {
+      if (src instanceof GLBufferAttribute) {
+        this.attributes[key] = src.clone();
+        continue;
+      }
       const attr =
         src instanceof InterleavedBufferAttribute
           ? order && src.rate === "vertex"
@@ -461,6 +491,7 @@ export class BufferGeometry extends EventDispatcher {
   }
   toNonIndexed(): BufferGeometry {
     if (!this.index) return this;
+    requireReadableFields(this);
     const data = this.native.toNonIndexed();
     const expanded =
       this instanceof InstancedBufferGeometry
@@ -487,6 +518,7 @@ export class BufferGeometry extends EventDispatcher {
   }
   /** Preserve constructor parameters for reloading or emit editable buffer streams. */
   toJSON(): Record<string, unknown> {
+    requireReadableFields(this);
     const result: Record<string, unknown> = {
       metadata: {
         version: 4.7,

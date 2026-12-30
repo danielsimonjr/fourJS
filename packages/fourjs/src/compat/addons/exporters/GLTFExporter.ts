@@ -1,3 +1,4 @@
+import { requireReadableFields } from "../../gl-buffer-attribute.js";
 import { reportLoadFailure } from "../../console.js";
 import {
   parseThreeAnimationClip,
@@ -320,6 +321,7 @@ export class GLTFExporter {
           throw new TypeError(
             "Expand InstancedMesh before exporting this format.",
           );
+        if (isMesh(object)) requireReadableFields(object.geometry);
         // Publish edits to the bind mode or inverse matrices before export,
         // even when the application hasn't rendered a frame yet.
         if (object instanceof SkinnedMesh) object.syncResources();

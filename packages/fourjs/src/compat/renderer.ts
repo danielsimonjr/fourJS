@@ -21,6 +21,8 @@ import {
   GlBatching,
   copyWebglTextureSlice,
   readWebglTextureSlice,
+  bindWebglBufferAttribute,
+  type WebglBufferAttributeContext,
   registerEffectPipeline,
   registerGlShadowAtlas,
   registerShadowPipeline,
@@ -32,6 +34,8 @@ import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { WebXRManager } from "./xr-manager.js";
 import type { WebXRFrame } from "../webxr-types.js";
 import { Color, type ColorRepresentation } from "./basic.js";
+import { glFields } from "./gl-buffer-attribute.js";
+import type { BufferGeometry } from "./geometry.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
 import { InstancedMesh } from "./instanced-mesh.js";
 import { instanceBatching } from "./instance-batching.js";
@@ -57,6 +61,11 @@ interface Surface {
   getContext(id: "webgl2"): unknown;
 }
 type Loop = (time: number, frame?: WebXRFrame) => void;
+type BrowserGL = typeof globalThis extends {
+  WebGL2RenderingContext: { prototype: infer T };
+}
+  ? T
+  : WebglBufferAttributeContext;
 type BrowserCanvas = typeof globalThis extends {
   HTMLCanvasElement: { prototype: infer T };
 }
@@ -418,6 +427,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       return view;
     });
     const lights: ShadowLight[] = [];
+    let borrowed: Set<BufferGeometry> | undefined;
     scene.traverseVisible((node) => {
       if (node instanceof LOD && node.autoUpdate) node.update(camera);
       if (
@@ -431,6 +441,24 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         refresh(material.map);
         refresh(material.envMap);
         node.syncResources();
+        const geometry =
+          node instanceof Sprite
+            ? undefined
+            : (node.geometry as BufferGeometry);
+        if (geometry && glFields.has(geometry)) {
+          if (!(this.native instanceof WebglRenderer))
+            throw new TypeError("GLBufferAttribute requires a WebGL renderer.");
+          if (
+            !(node instanceof Mesh) ||
+            node instanceof InstancedMesh ||
+            "isSkinnedMesh" in node ||
+            node.native.bindGeometry !== geometry.native
+          )
+            throw new TypeError(
+              "GLBufferAttribute requires a mesh with its original vertex layout.",
+            );
+          (borrowed ??= new Set()).add(geometry);
+        }
         if (node instanceof InstancedMesh && node.count > 1)
           this.enableInstances();
       } else if (castsShadow(node)) lights.push(node);
@@ -465,11 +493,31 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       if (target.width !== width || target.height !== height)
         target.resize(width, height);
     }
-    drawWithShadows(this.shadowMap, lights, () => {
-      if (xr && this.native instanceof WebglRenderer)
-        this.native.render(scene.native, views, undefined, xr.surface());
-      else this.native.render(scene.native, views, undefined, target);
-    });
+    const draw = () =>
+      drawWithShadows(this.shadowMap, lights, () => {
+        if (xr && this.native instanceof WebglRenderer)
+          this.native.render(scene.native, views, undefined, xr.surface());
+        else this.native.render(scene.native, views, undefined, target);
+      });
+    if (borrowed) {
+      // Check allocation and context ownership every submission, even if a
+      // caller resized the same buffer without changing the descriptor.
+      const gl = this.domElement.getContext(
+        "webgl2",
+      ) as WebglBufferAttributeContext | null;
+      if (!gl) throw new Error("Missing WebGL context for GLBufferAttribute.");
+      const release: (() => void)[] = [];
+      try {
+        for (const geometry of borrowed) {
+          const native = geometry.native;
+          for (const [name, field] of glFields.get(geometry)!)
+            release.push(bindWebglBufferAttribute(gl, native, name, field));
+        }
+        draw();
+      } finally {
+        for (const detach of release) detach();
+      }
+    } else draw();
     if (depth && !(depth instanceof CubeDepthTexture) && target)
       depth[resolveDepth](this.native, target);
     if (slice && target) this.copyLayer(target, slice);
@@ -651,6 +699,6 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
     );
   }
   getContext() {
-    return this.domElement.getContext("webgl2");
+    return this.domElement.getContext("webgl2") as BrowserGL | null;
   }
 }

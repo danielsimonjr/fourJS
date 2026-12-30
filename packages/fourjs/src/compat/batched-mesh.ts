@@ -1,3 +1,4 @@
+import { requireReadableFields } from "./gl-buffer-attribute.js";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
 import { BatchedMesh as NativeBatch } from "@fourjs/render";
@@ -137,6 +138,7 @@ export class BatchedMesh<M extends Surface = MeshBasicMaterial> extends Mesh<
     reservedVertexCount = -1,
     reservedIndexCount = -1,
   ): number {
+    requireReadableFields(geometry);
     const g = geometry.native;
     const initialized = this.geometry.hasAttribute("position");
     checkShape(g, initialized ? !!this.geometry.index : undefined);
@@ -193,6 +195,7 @@ export class BatchedMesh<M extends Surface = MeshBasicMaterial> extends Mesh<
     return id;
   }
   setGeometryAt(id: number, geometry: BufferGeometry): number {
+    requireReadableFields(geometry);
     const slot = this.#slot(id),
       g = geometry.native;
     checkShape(g, !!this.geometry.index);

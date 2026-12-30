@@ -1,3 +1,4 @@
+import { requireReadableFields } from "../../gl-buffer-attribute.js";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import { drawGeometry } from "../../mesh-geometry.js";
 import {
@@ -28,7 +29,10 @@ export function visitMeshes(
       throw new TypeError("Expand BatchedMesh before exporting this format.");
     if (object instanceof InstancedMesh)
       throw new TypeError("Expand InstancedMesh before exporting this format.");
-    if (object instanceof Mesh) visit(object);
+    if (object instanceof Mesh) {
+      requireReadableFields((object as ExportMesh).geometry);
+      visit(object);
+    }
   });
 }
 
@@ -36,6 +40,7 @@ type Draw = { object: ExportMesh | Line | Points; geometry: NativeGeometry };
 
 function authoredGeometry(object: Draw["object"]) {
   const geometry = object.geometry;
+  requireReadableFields(geometry);
   return object instanceof Mesh ? drawGeometry(geometry) : geometry.native;
 }
 

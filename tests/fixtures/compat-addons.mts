@@ -153,8 +153,44 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
 
 import { MeshBasicNodeMaterial } from "three/webgpu";
 
-import { InstancedBufferGeometry, type BufferGeometry } from "three";
+import {
+  GLBufferAttribute,
+  InstancedBufferGeometry,
+  type BufferGeometry,
+} from "three";
 import { attribute, positionLocal } from "three/tsl";
+
+export function attachExternalPaint(
+  renderer: WebGLRenderer,
+  geometry: BufferGeometry,
+  buffer: WebGLBuffer,
+) {
+  const gl = renderer.getContext();
+  if (!gl) throw Error("WebGL2 is unavailable.");
+  const count = geometry.getAttribute("position").count;
+  const paint = new GLBufferAttribute(
+    buffer,
+    gl.UNSIGNED_BYTE,
+    3,
+    1,
+    count,
+    true,
+  );
+  paint
+    .setBuffer(buffer)
+    .setType(gl.UNSIGNED_BYTE, 1)
+    .setItemSize(3)
+    .setCount(count);
+  paint.needsUpdate = true;
+  geometry.setAttribute("paint", paint);
+  const field = geometry.getAttribute("paint");
+  if (field instanceof GLBufferAttribute)
+    gl.bindBuffer(gl.ARRAY_BUFFER, field.buffer);
+  return new Mesh(
+    geometry,
+    new MeshBasicNodeMaterial({ colorNode: attribute("paint", "vec3") }),
+  );
+}
 
 export function customInstances(base: BufferGeometry) {
   const geometry = new InstancedBufferGeometry().copy(base);
