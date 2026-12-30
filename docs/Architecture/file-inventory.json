@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3596,
+  "totalFiles": 3603,
   "byDisposition": {
-    "reachable": 1452,
+    "reachable": 1457,
     "build-entry": 96,
     "test-only": 4,
     "orphan": 0,
-    "test": 1879,
+    "test": 1881,
     "tool": 6,
     "config": 19,
     "example": 140
@@ -15,16 +15,16 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1552,
-    "tests": 1879
+    "src": 1557,
+    "tests": 1881
   },
   "byPackage": {
-    "(root)": 873,
+    "(root)": 874,
     "@fourjs/animation": 69,
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 532,
+    "fourJS": 538,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5023,7 +5023,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 398
+      "loc": 399
     },
     {
       "file": "packages/fourjs/src/compat/addons/exporters/mesh-export.ts",
@@ -5079,7 +5079,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 219
+      "loc": 220
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts",
@@ -5093,7 +5093,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 162
+      "loc": 163
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -5142,7 +5142,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1106
+      "loc": 1041
     },
     {
       "file": "packages/fourjs/src/compat/arrow-helper.ts",
@@ -5201,6 +5201,13 @@
       "loc": 187
     },
     {
+      "file": "packages/fourjs/src/compat/console.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 63
+    },
+    {
       "file": "packages/fourjs/src/compat/constants.ts",
       "package": "fourJS",
       "area": "src",
@@ -5233,7 +5240,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 267
+      "loc": 268
     },
     {
       "file": "packages/fourjs/src/compat/fog.ts",
@@ -5248,6 +5255,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 888
+    },
+    {
+      "file": "packages/fourjs/src/compat/graph-material.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 54
     },
     {
       "file": "packages/fourjs/src/compat/helper-parts.ts",
@@ -5268,7 +5282,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 392
+      "loc": 393
     },
     {
       "file": "packages/fourjs/src/compat/image-utils.ts",
@@ -5324,7 +5338,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 407
+      "loc": 412
     },
     {
       "file": "packages/fourjs/src/compat/loader-utils.ts",
@@ -5338,7 +5352,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1239
+      "loc": 1311
     },
     {
       "file": "packages/fourjs/src/compat/loading-manager.ts",
@@ -5373,7 +5387,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 306
+      "loc": 382
     },
     {
       "file": "packages/fourjs/src/compat/mesh-geometry.ts",
@@ -5411,6 +5425,20 @@
       "loc": 287
     },
     {
+      "file": "packages/fourjs/src/compat/property-binding.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 495
+    },
+    {
+      "file": "packages/fourjs/src/compat/property-mixer.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 104
+    },
+    {
       "file": "packages/fourjs/src/compat/raycaster.ts",
       "package": "fourJS",
       "area": "src",
@@ -5429,14 +5457,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 75
+      "loc": 76
     },
     {
       "file": "packages/fourjs/src/compat/shadows.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 183
+      "loc": 423
     },
     {
       "file": "packages/fourjs/src/compat/shapes.ts",
@@ -5474,6 +5502,13 @@
       "loc": 368
     },
     {
+      "file": "packages/fourjs/src/compat/surface-materials.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 414
+    },
+    {
       "file": "packages/fourjs/src/compat/texture-utils.ts",
       "package": "fourJS",
       "area": "src",
@@ -5492,14 +5527,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 68
+      "loc": 78
     },
     {
       "file": "packages/fourjs/src/compat/time.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 78
+      "loc": 79
     },
     {
       "file": "packages/fourjs/src/compat/tsl-attribute-bindings.ts",
@@ -5576,7 +5611,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 189
+      "loc": 190
     },
     {
       "file": "packages/fourjs/src/compat/webgpu-lights.ts",
@@ -5590,7 +5625,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 163
+      "loc": 118
     },
     {
       "file": "packages/fourjs/src/compute-pass.ts",
@@ -7502,6 +7537,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 19
+    },
+    {
+      "file": "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 45
     },
     {
       "file": "packages/fourjs/tests/compat-basic-types.test.ts",
@@ -20902,6 +20944,13 @@
       "loc": 67
     },
     {
+      "file": "tests/browser/fixtures/compat-surface-check.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 48
+    },
+    {
       "file": "tests/browser/fixtures/compat-view-clears-check.ts",
       "package": "(root)",
       "area": "tests",
@@ -22810,7 +22859,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 108
+      "loc": 111
     },
     {
       "file": "tests/browser/msdf-text.spec.ts",
@@ -23559,7 +23608,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 111
+      "loc": 114
     },
     {
       "file": "tests/browser/webgpu/node-points-sprite.spec.ts",

@@ -22330,6 +22330,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../../console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
             "file": "../../mesh-geometry.js",
             "imports": ["drawGeometry"]
           },
@@ -22565,6 +22569,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../../console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
             "file": "../../file-loader.js",
             "imports": ["Loader"]
           },
@@ -22650,6 +22658,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../../console.js",
+            "imports": ["reportLoadFailure"]
+          },
           {
             "file": "../../file-loader.js",
             "imports": ["Loader"]
@@ -23026,7 +23038,7 @@
         "functions": ["threeAliases", "threeViteAliases"]
       },
       "packages/fourjs/src/compat/animation.ts": {
-        "description": "Longest track name resolved against a hierarchy. The track grammar's pattern",
+        "description": "Mixer for transform, color, visibility and name channels.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -23059,13 +23071,29 @@
             "imports": ["MathUtils", "Quaternion"]
           },
           {
-            "file": "./basic.js",
-            "imports": ["Color"]
+            "file": "./property-binding.js",
+            "imports": [
+              "AnimationObjectGroup",
+              "AnimationTargets",
+              "prepareTrack",
+              "retainChannels",
+              "releaseChannels",
+              "AnimationRoot"
+            ]
           },
           {
-            "file": "./object3d.js",
-            "imports": ["Object3D"],
-            "typeOnly": true
+            "file": "./property-binding.js",
+            "imports": [
+              "AnimationObjectGroup",
+              "PropertyBinding",
+              "AnimationRoot"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./property-mixer.js",
+            "imports": ["PropertyMixer"],
+            "reExport": true
           },
           {
             "file": "./interpolant.js",
@@ -23079,16 +23107,9 @@
             "directory": "packages/animation",
             "imports": [
               "AnimationActionMixer",
-              "animationBinding",
-              "createBinding",
-              "AnimationBindingTarget",
-              "PropertyBinding",
-              "ColorRGBA",
-              "ValueAdapter",
               "AnimationAction",
               "parseThreeAnimationClip",
               "flattenThreeKeyframes",
-              "parseThreeTrackPath",
               "keyframeOrder",
               "reorderKeyframeValues",
               "PackedSample"
@@ -23096,6 +23117,10 @@
           }
         ],
         "exports": [
+          "AnimationObjectGroup",
+          "PropertyBinding",
+          "AnimationRoot",
+          "PropertyMixer",
           "LoopOnce",
           "LoopRepeat",
           "LoopPingPong",
@@ -23114,7 +23139,13 @@
           "AnimationAction",
           "AnimationMixer"
         ],
-        "reExported": ["* from ./interpolant.js"],
+        "reExported": [
+          "AnimationObjectGroup",
+          "PropertyBinding",
+          "AnimationRoot",
+          "PropertyMixer",
+          "* from ./interpolant.js"
+        ],
         "classes": [
           "ColorKeyframeTrack",
           "BooleanKeyframeTrack",
@@ -23515,6 +23546,37 @@
         "exports": ["authoredColors", "ColorManagement"],
         "interfaces": ["ColorSpaceDefinition"],
         "constants": ["authoredColors", "ColorManagement"]
+      },
+      "packages/fourjs/src/compat/console.ts": {
+        "description": "Keep this callback independent from development-only diagnostics so an",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["DevConsoleFunction"]
+          }
+        ],
+        "exports": [
+          "getConsoleFunction",
+          "setConsoleFunction",
+          "log",
+          "warn",
+          "warnOnce",
+          "error",
+          "reportLoadFailure"
+        ],
+        "functions": [
+          "getConsoleFunction",
+          "setConsoleFunction",
+          "log",
+          "warn",
+          "warnOnce",
+          "error",
+          "reportLoadFailure"
+        ]
       },
       "packages/fourjs/src/compat/constants.ts": {
         "description": "Compatibility identifiers shared by the three and three/webgpu aliases.",
@@ -24002,6 +24064,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
             "file": "./loading-manager.js",
             "imports": [
               "DefaultLoadingManager",
@@ -24185,6 +24251,25 @@
         ],
         "interfaces": ["PrimitiveConstructor"]
       },
+      "packages/fourjs/src/compat/graph-material.ts": {
+        "description": "graph-material module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./material.js",
+            "imports": ["Material", "MaterialState"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["NodeMaterial"]
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/src/compat/helper-parts.ts": {
         "description": "helper-parts module",
         "externalDependencies": [],
@@ -24306,6 +24391,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./console.js",
+            "imports": ["reportLoadFailure"]
+          },
           {
             "file": "./file-loader.js",
             "imports": ["Loader"]
@@ -24712,7 +24801,17 @@
           },
           {
             "file": "./shadows.js",
-            "imports": ["ShadowSettings"]
+            "imports": ["createShadow", "LightShadow"]
+          },
+          {
+            "file": "./cameras.js",
+            "imports": ["OrthographicCamera", "PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "./shadows.js",
+            "imports": ["LightShadow"],
+            "reExport": true
           },
           {
             "file": "./object3d.js",
@@ -24744,6 +24843,7 @@
         "exports": [
           "Fog",
           "FogExp2",
+          "LightShadow",
           "Light",
           "AmbientLight",
           "DirectionalLight",
@@ -24753,7 +24853,7 @@
           "RectAreaLight",
           "LightProbe"
         ],
-        "reExported": ["Fog", "FogExp2"],
+        "reExported": ["Fog", "FogExp2", "LightShadow"],
         "classes": [
           "Light",
           "AmbientLight",
@@ -24787,12 +24887,20 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
             "file": "./file-loader.js",
             "imports": ["Loader"]
           },
           {
             "file": "./material.js",
             "imports": ["Material"]
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": ["MeshNormalMaterial", "MeshDepthMaterial"]
           },
           {
             "file": "../hierarchy-limit.js",
@@ -24872,7 +24980,7 @@
           },
           {
             "file": "./math.js",
-            "imports": ["Vector3", "Sphere", "Matrix4"]
+            "imports": ["Vector2", "Vector3", "Sphere", "Matrix4"]
           },
           {
             "file": "./instanced-mesh.js",
@@ -25053,6 +25161,11 @@
           {
             "file": "./instance-batching.js",
             "imports": ["refreshInstanceBounds"]
+          },
+          {
+            "file": "./cameras.js",
+            "imports": ["ArrayCamera"],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -25137,7 +25250,8 @@
           "Box3",
           "Sphere",
           "Triangle",
-          "Frustum"
+          "Frustum",
+          "FrustumArray"
         ],
         "reExported": [
           "Box2",
@@ -25163,7 +25277,8 @@
           "Box3",
           "Sphere",
           "Triangle",
-          "Frustum"
+          "Frustum",
+          "FrustumArray"
         ],
         "constants": ["MathUtils"]
       },
@@ -25420,6 +25535,94 @@
         "classes": ["Line", "LineLoop", "LineSegments", "Points"],
         "functions": ["primitiveRange", "lineIndices"]
       },
+      "packages/fourjs/src/compat/property-binding.ts": {
+        "description": "Use a closed property list. A supplied parsedPath is never authority for a",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["MathUtils", "Quaternion", "Vector3"]
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Object3D"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/animation",
+            "directory": "packages/animation",
+            "imports": [
+              "AnimationTargetGroup",
+              "animationBinding",
+              "booleanAdapter",
+              "colorAdapter",
+              "createBinding",
+              "discreteAdapter",
+              "numberAdapter",
+              "parseThreeTrackPath",
+              "quaternionAdapter",
+              "sanitizeAnimationNodeName",
+              "vector3Adapter",
+              "MAXIMUM_THREE_TRACK_PATH_LENGTH",
+              "AnimationBindingTarget",
+              "ColorRGBA",
+              "PropertyBinding",
+              "ThreeTrackPath",
+              "ValueAdapter"
+            ]
+          }
+        ],
+        "exports": [
+          "unpackSample",
+          "PropertyBinding",
+          "AnimationTargets",
+          "retainChannels",
+          "releaseChannels",
+          "AnimationObjectGroup",
+          "CompositeBinding",
+          "prepareTrack",
+          "mixerFormat"
+        ],
+        "classes": [
+          "PropertyBinding",
+          "AnimationTargets",
+          "AnimationObjectGroup",
+          "CompositeBinding"
+        ],
+        "functions": ["unpackSample", "prepareTrack", "mixerFormat"],
+        "constants": ["retainChannels", "releaseChannels"]
+      },
+      "packages/fourjs/src/compat/property-mixer.ts": {
+        "description": "Accumulate packed samples from the first valueSize entries of buffer.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./property-binding.js",
+            "imports": [
+              "PropertyBinding",
+              "CompositeBinding",
+              "mixerFormat",
+              "unpackSample"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/animation",
+            "directory": "packages/animation",
+            "imports": ["PropertySampleMixer", "PropertyBinding"]
+          }
+        ],
+        "exports": ["PropertyMixer"],
+        "classes": ["PropertyMixer"]
+      },
       "packages/fourjs/src/compat/raycaster.ts": {
         "description": "raycaster module",
         "externalDependencies": [],
@@ -25616,17 +25819,34 @@
         "functions": ["castsShadow", "drawWithShadows"]
       },
       "packages/fourjs/src/compat/shadows.ts": {
-        "description": "The native renderer owns its atlas. Explicitly assigned map handles belong",
+        "description": "Vector mutations use set(), but x and y also accept direct assignments.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../three-object-optics.js",
+            "imports": ["threeDirectionalLens"]
+          },
+          {
             "file": "./cameras.js",
-            "imports": ["OrthographicCamera", "PerspectiveCamera"]
+            "imports": ["Camera", "OrthographicCamera", "PerspectiveCamera"]
+          },
+          {
+            "file": "./shadow-map.js",
+            "imports": ["ShadowLight"],
+            "typeOnly": true
           },
           {
             "file": "./math.js",
-            "imports": ["Vector2"]
+            "imports": [
+              "Frustum",
+              "Matrix4",
+              "Vector2",
+              "Vector3",
+              "Vector4",
+              "WebGLCoordinateSystem",
+              "WebGPUCoordinateSystem"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -25635,15 +25855,26 @@
             "directory": "packages/scene",
             "imports": [
               "DirectionalLight",
-              "SpotLight",
+              "MAXIMUM_SHADOW_MAP_SIZE",
               "PointLight",
-              "setSpotShadowProjection",
-              "OrthographicCamera"
+              "PunctualLightShadow",
+              "SpotLight",
+              "setSpotShadowProjection"
+            ]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "computeAtlasGrid",
+              "MAX_SPOT_SHADOW_FOV",
+              "SHADOW_CUBE_FACES"
             ]
           }
         ],
-        "exports": ["ShadowSettings"],
-        "classes": ["ShadowSettings"]
+        "exports": ["LightShadow", "createShadow"],
+        "classes": ["LightShadow"],
+        "functions": ["createShadow"]
       },
       "packages/fourjs/src/compat/shapes.ts": {
         "description": "shapes module",
@@ -25928,6 +26159,64 @@
           "MeshPhysicalMaterialParameters"
         ]
       },
+      "packages/fourjs/src/compat/surface-materials.ts": {
+        "description": "The native graph captures UV transforms as constants. Track the matrix per",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./constants.js",
+            "imports": [
+              "BasicDepthPacking",
+              "TangentSpaceNormalMap",
+              "ObjectSpaceNormalMap"
+            ]
+          },
+          {
+            "file": "./graph-material.js",
+            "imports": ["GraphMaterial"]
+          },
+          {
+            "file": "./json-resources.js",
+            "imports": ["libraries", "resourceTables"]
+          },
+          {
+            "file": "./material.js",
+            "imports": ["MaterialParameters"],
+            "typeOnly": true
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Vector2"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["Texture", "UVMapping"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "createDepthMaterial",
+              "createNormalMaterial",
+              "NodeMaterial"
+            ]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Matrix3"]
+          }
+        ],
+        "exports": ["MeshDepthMaterial", "MeshNormalMaterial"],
+        "classes": ["MeshDepthMaterial", "MeshNormalMaterial"],
+        "interfaces": [
+          "MeshDepthMaterialParameters",
+          "MeshNormalMaterialParameters"
+        ]
+      },
       "packages/fourjs/src/compat/texture-utils.ts": {
         "description": "Use the same block dimensions as native uploads, including rectangular",
         "externalDependencies": [],
@@ -26138,6 +26427,18 @@
           {
             "file": "./constants.js",
             "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./console.js",
+            "imports": [
+              "getConsoleFunction",
+              "setConsoleFunction",
+              "log",
+              "warn",
+              "warnOnce",
+              "error"
+            ],
             "reExport": true
           },
           {
@@ -26353,10 +26654,21 @@
             "file": "./texture-utils.js",
             "imports": ["TextureUtils"],
             "reExport": true
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": ["*"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
+          "getConsoleFunction",
+          "setConsoleFunction",
+          "log",
+          "warn",
+          "warnOnce",
+          "error",
           "Material",
           "MaterialParameters",
           "EventDispatcher",
@@ -26407,6 +26719,12 @@
         ],
         "reExported": [
           "* from ./constants.js",
+          "getConsoleFunction",
+          "setConsoleFunction",
+          "log",
+          "warn",
+          "warnOnce",
+          "error",
           "Material",
           "MaterialParameters",
           "* from ./math.js",
@@ -26472,7 +26790,8 @@
           "ColorManagement",
           "ColorSpaceDefinition",
           "createCanvasElement",
-          "TextureUtils"
+          "TextureUtils",
+          "* from ./surface-materials.js"
         ]
       },
       "packages/fourjs/src/compat/time.ts": {
@@ -26480,6 +26799,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./console.js",
+            "imports": ["warn"]
+          },
           {
             "file": "../frame-timer.js",
             "imports": ["FrameTimer"]
@@ -26489,7 +26812,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["DEV", "devWarn"]
+            "imports": ["DEV"]
           }
         ],
         "exports": ["Timer", "Clock"],
@@ -28197,7 +28520,12 @@
           },
           {
             "file": "./material.js",
-            "imports": ["Material", "MaterialParameters", "MaterialState"]
+            "imports": ["MaterialParameters"],
+            "typeOnly": true
+          },
+          {
+            "file": "./graph-material.js",
+            "imports": ["GraphMaterial"]
           },
           {
             "file": "./tsl-core.js",
@@ -28221,7 +28549,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["NodeMaterialBuilder", "NodeMaterial"]
+            "imports": ["NodeMaterialBuilder"]
           }
         ],
         "exports": [
@@ -81232,6 +81560,18 @@
       },
       {
         "members": [
+          "packages/fourjs/src/compat/cameras.ts",
+          "packages/fourjs/src/compat/math.ts",
+          "packages/fourjs/src/compat/object3d.ts"
+        ],
+        "cycle": [
+          "packages/fourjs/src/compat/cameras.ts",
+          "packages/fourjs/src/compat/math.ts",
+          "packages/fourjs/src/compat/cameras.ts"
+        ]
+      },
+      {
+        "members": [
           "packages/fourjs/src/compat/file-loader.ts",
           "packages/fourjs/src/compat/loading-manager.ts"
         ],
@@ -81239,6 +81579,19 @@
           "packages/fourjs/src/compat/file-loader.ts",
           "packages/fourjs/src/compat/loading-manager.ts",
           "packages/fourjs/src/compat/file-loader.ts"
+        ]
+      },
+      {
+        "members": [
+          "packages/fourjs/src/compat/lights.ts",
+          "packages/fourjs/src/compat/shadow-map.ts",
+          "packages/fourjs/src/compat/shadows.ts"
+        ],
+        "cycle": [
+          "packages/fourjs/src/compat/lights.ts",
+          "packages/fourjs/src/compat/shadows.ts",
+          "packages/fourjs/src/compat/shadow-map.ts",
+          "packages/fourjs/src/compat/lights.ts"
         ]
       },
       {
@@ -81949,6 +82302,7 @@
         "packages/fourjs/src/compat/camera-helper.ts",
         "packages/fourjs/src/compat/cameras.ts",
         "packages/fourjs/src/compat/color-management.ts",
+        "packages/fourjs/src/compat/console.ts",
         "packages/fourjs/src/compat/constants.ts",
         "packages/fourjs/src/compat/controls.ts",
         "packages/fourjs/src/compat/curves.ts",
@@ -81956,6 +82310,7 @@
         "packages/fourjs/src/compat/file-loader.ts",
         "packages/fourjs/src/compat/fog.ts",
         "packages/fourjs/src/compat/geometry.ts",
+        "packages/fourjs/src/compat/graph-material.ts",
         "packages/fourjs/src/compat/helper-parts.ts",
         "packages/fourjs/src/compat/helpers.ts",
         "packages/fourjs/src/compat/image-loaders.ts",
@@ -81979,6 +82334,8 @@
         "packages/fourjs/src/compat/object3d.ts",
         "packages/fourjs/src/compat/primitive-materials.ts",
         "packages/fourjs/src/compat/primitives.ts",
+        "packages/fourjs/src/compat/property-binding.ts",
+        "packages/fourjs/src/compat/property-mixer.ts",
         "packages/fourjs/src/compat/raycaster.ts",
         "packages/fourjs/src/compat/renderer.ts",
         "packages/fourjs/src/compat/shadow-map.ts",
@@ -81988,6 +82345,7 @@
         "packages/fourjs/src/compat/skinning.ts",
         "packages/fourjs/src/compat/sprite.ts",
         "packages/fourjs/src/compat/standard.ts",
+        "packages/fourjs/src/compat/surface-materials.ts",
         "packages/fourjs/src/compat/texture-utils.ts",
         "packages/fourjs/src/compat/texture.ts",
         "packages/fourjs/src/compat/three.ts",

@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3596
+**Total files**: 3603
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1452 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1457 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |       96 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1879 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1881 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3596** |                                                                                                              |
+| **Total**     | **3603** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,15 +32,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1552 |
-| `tests`    |  1879 |
+| `src`      |  1557 |
+| `tests`    |  1881 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   873 |
+| `(root)`                 |   874 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   361 |
 | `@fourjs/core`           |    43 |
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text`           |    74 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   532 |
+| `fourJS`                 |   538 |
 
 ## All files
 
@@ -808,6 +808,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/camera-helper.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/cameras.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/color-management.ts`                       | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/console.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/constants.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/controls.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/curves.ts`                                 | fourJS                 | src      | reachable   |
@@ -815,6 +816,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/file-loader.ts`                            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/fog.ts`                                    | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/geometry.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/graph-material.ts`                         | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/helper-parts.ts`                           | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/helpers.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/image-loaders.ts`                          | fourJS                 | src      | reachable   |
@@ -838,6 +840,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/object3d.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/primitive-materials.ts`                    | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/primitives.ts`                             | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/property-binding.ts`                       | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/property-mixer.ts`                         | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/raycaster.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/renderer.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/shadow-map.ts`                             | fourJS                 | src      | reachable   |
@@ -847,6 +851,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/skinning.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/sprite.ts`                                 | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/standard.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/surface-materials.ts`                      | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/texture-utils.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/texture.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/three.ts`                                  | fourJS                 | src      | build-entry |
@@ -1137,6 +1142,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/tests/collada.test.ts`                                | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/collider-debug.test.ts`                         | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/color-environment.test.ts`                      | fourJS                 | tests    | test        |
+| `packages/fourjs/tests/compat-animation-bindings-types.test.ts`        | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/compat-basic-types.test.ts`                     | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/compute-pass.test.ts`                           | fourJS                 | tests    | test        |
 | `packages/fourjs/tests/css-renderer.test.ts`                           | fourJS                 | tests    | test        |
@@ -3051,6 +3057,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/compat-environment-page.ts`                    | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-media-page.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-navigation-page.ts`                     | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-surface-check.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-view-clears-check.ts`                   | (root)                 | tests    | test        |
 | `tests/browser/fixtures/composer-mask-page.ts`                         | (root)                 | tests    | test        |
 | `tests/browser/fixtures/composite-depth-page.ts`                       | (root)                 | tests    | test        |
