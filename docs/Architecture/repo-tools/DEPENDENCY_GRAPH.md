@@ -32860,15 +32860,15 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4397    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1141104 |
-| Total Exports               | 14509   |
+| Total Lines of Code         | 1141655 |
+| Total Exports               | 14510   |
 | Total Re-exports            | 5304    |
 | Total Classes               | 770     |
 | Total Interfaces            | 1979    |
-| Total Functions             | 3732    |
+| Total Functions             | 3733    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2191    |
+| Type-only Imports           | 2190    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 11      |
 | Files in Runtime Cycles     | 0       |

@@ -489,7 +489,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 592
+      "loc": 701
     },
     {
       "file": "examples/editor/imported-mesh.ts",
@@ -538,14 +538,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 247
+      "loc": 256
     },
     {
       "file": "examples/editor/materials.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 339
+      "loc": 334
     },
     {
       "file": "examples/editor/meshopt-attributes.ts",
@@ -615,21 +615,21 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 200
+      "loc": 230
     },
     {
       "file": "examples/editor/model-readers.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 504
+      "loc": 509
     },
     {
       "file": "examples/editor/model-snapshot.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 432
+      "loc": 473
     },
     {
       "file": "examples/editor/morph-controls.ts",
@@ -727,7 +727,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 67
+      "loc": 68
     },
     {
       "file": "examples/editor/preferences.ts",
@@ -5963,7 +5963,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 624
+      "loc": 626
     },
     {
       "file": "packages/fourjs/src/export-morph-clips.ts",
@@ -7174,7 +7174,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 648
+      "loc": 657
     },
     {
       "file": "packages/fourjs/src/three-shader-node.ts",
@@ -9617,7 +9617,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 294
+      "loc": 334
     },
     {
       "file": "packages/fourjs/tests/three-shader-node.test.mjs",
@@ -29259,7 +29259,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 722
+      "loc": 888
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",
@@ -29294,7 +29294,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 367
+      "loc": 511
     },
     {
       "file": "tests/integration/editor-trace-environment.test.ts",

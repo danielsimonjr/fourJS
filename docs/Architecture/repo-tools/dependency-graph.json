@@ -5,7 +5,7 @@
     "language": "typescript",
     "totalFiles": 4397,
     "totalModules": 6,
-    "totalExports": 14509
+    "totalExports": 14510
   },
   "modules": {
     "benchmarks": {
@@ -1836,7 +1836,8 @@
               "held",
               "pose",
               "outgoing",
-              "previousKeyTime"
+              "previousKeyTime",
+              "rotationQuaternion"
             ],
             "typeOnly": false
           },
@@ -2172,6 +2173,7 @@
           "materialNumbers",
           "materialColors",
           "SurfaceOptions",
+          "pointStyle",
           "MaterialFields",
           "readMaterial",
           "materialImageBytes"
@@ -2200,6 +2202,7 @@
               "materialColors",
               "materialNumbers",
               "materials",
+              "pointStyle",
               "readMaterial",
               "textureSlots",
               "MapSlot",
@@ -2446,6 +2449,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/material-options.ts",
+            "imports": ["pointStyle"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/types.ts",
             "imports": ["Item"],
             "typeOnly": true
@@ -2606,7 +2614,12 @@
           },
           {
             "file": "packages/fourjs/src/materials.ts",
-            "imports": ["StandardMaterial", "UnlitMaterial", "Material"],
+            "imports": [
+              "PointMaterial",
+              "StandardMaterial",
+              "UnlitMaterial",
+              "Material"
+            ],
             "typeOnly": false
           },
           {
@@ -2616,7 +2629,7 @@
           },
           {
             "file": "packages/fourjs/src/render.ts",
-            "imports": ["Mesh", "Texture"],
+            "imports": ["Mesh", "PointCloud", "Texture"],
             "typeOnly": false
           },
           {
@@ -3123,8 +3136,8 @@
           },
           {
             "file": "examples/editor/material-options.ts",
-            "imports": ["SurfaceOptions"],
-            "typeOnly": true
+            "imports": ["pointStyle", "SurfaceOptions"],
+            "typeOnly": false
           },
           {
             "file": "examples/editor/surface-state.ts",
@@ -78481,7 +78494,13 @@
           },
           {
             "file": "packages/fourjs/src/scene.ts",
-            "imports": ["Bone", "Group", "Skeleton", "MorphWeights"],
+            "imports": [
+              "Bone",
+              "Group",
+              "Skeleton",
+              "MorphWeights",
+              "OrthographicCamera"
+            ],
             "typeOnly": false
           },
           {
@@ -78497,6 +78516,11 @@
           {
             "file": "examples/editor/project.ts",
             "imports": ["load", "object", "save"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/camera-lens.ts",
+            "imports": ["cameraLens"],
             "typeOnly": false
           },
           {
@@ -78652,6 +78676,11 @@
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/controls.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
           {
             "file": "packages/fourjs/src/ui/editor.ts",
             "imports": ["SceneEditorSession"],
@@ -151656,8 +151685,8 @@
     "totalTypeScriptFiles": 4397,
     "totalSourceFiles": 4397,
     "totalModules": 6,
-    "totalLinesOfCode": 1141104,
-    "totalExports": 14509,
+    "totalLinesOfCode": 1141655,
+    "totalExports": 14510,
     "entryRoots": 78,
     "reachableFiles": 1490,
     "dormantFiles": 16,
@@ -151665,7 +151694,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 22,
-    "totalTypeOnlyImports": 2191,
+    "totalTypeOnlyImports": 2190,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -151675,7 +151704,7 @@
     "typeOnlyFilesInCycles": 25,
     "totalClasses": 770,
     "totalInterfaces": 1979,
-    "totalFunctions": 3732,
+    "totalFunctions": 3733,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2081,

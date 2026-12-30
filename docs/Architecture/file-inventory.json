@@ -221,7 +221,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 593
+      "loc": 702
     },
     {
       "file": "examples/editor/imported-mesh.ts",
@@ -270,14 +270,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 248
+      "loc": 257
     },
     {
       "file": "examples/editor/materials.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 340
+      "loc": 335
     },
     {
       "file": "examples/editor/meshopt-attributes.ts",
@@ -347,21 +347,21 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 201
+      "loc": 231
     },
     {
       "file": "examples/editor/model-readers.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 505
+      "loc": 510
     },
     {
       "file": "examples/editor/model-snapshot.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 433
+      "loc": 474
     },
     {
       "file": "examples/editor/morph-controls.ts",
@@ -438,7 +438,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 68
+      "loc": 69
     },
     {
       "file": "examples/editor/preferences.ts",
@@ -5296,7 +5296,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 625
+      "loc": 627
     },
     {
       "file": "packages/fourjs/src/export-morph-clips.ts",
@@ -6507,7 +6507,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 649
+      "loc": 658
     },
     {
       "file": "packages/fourjs/src/three-shader-node.ts",
@@ -24084,7 +24084,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 723
+      "loc": 889
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",
@@ -24119,7 +24119,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 368
+      "loc": 512
     },
     {
       "file": "tests/integration/editor-trace-environment.test.ts",
