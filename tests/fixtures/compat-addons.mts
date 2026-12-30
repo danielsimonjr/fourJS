@@ -419,6 +419,34 @@ export function primitiveNodes(geometry: BufferGeometry) {
   ];
 }
 
+import { Ray, Sphere, Triangle, Vector3 } from "three";
+import { ConvexHull } from "three/addons/math/ConvexHull.js";
+import { Octree } from "three/addons/math/Octree.js";
+
+export function queryScene(
+  scene: Scene,
+  ray: Ray,
+  capsule: Parameters<Octree["capsuleIntersect"]>[0],
+) {
+  const hull = new ConvexHull().setFromObject(scene);
+  const face = hull.faces[0].getEdge(-1).twin.face;
+  const entry = hull.intersectRay(ray, new Vector3());
+  const tree = new Octree().fromGraphNode(scene);
+  const candidates: Triangle[] = [];
+  tree.getRayTriangles(ray, candidates);
+  const hit = tree.rayIntersect(ray);
+  const point = hit && hit.position;
+  if (point && entry) point.distanceTo(entry);
+  return {
+    face,
+    entry,
+    candidates,
+    point,
+    sphere: tree.sphereIntersect(new Sphere()),
+    capsule: tree.capsuleIntersect(capsule),
+  };
+}
+
 export function navigate(
   camera: PerspectiveCamera,
   viewport: HTMLCanvasElement,

@@ -202,6 +202,14 @@
       "types": "./dist/compat/addons/math/SimplexNoise.d.ts",
       "import": "./dist/compat/addons/math/SimplexNoise.js"
     },
+    "./compat/addons/math/ConvexHull.js": {
+      "types": "./dist/compat/addons/math/ConvexHull.d.ts",
+      "import": "./dist/compat/addons/math/ConvexHull.js"
+    },
+    "./compat/addons/math/Octree.js": {
+      "types": "./dist/compat/addons/math/Octree.d.ts",
+      "import": "./dist/compat/addons/math/Octree.js"
+    },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
