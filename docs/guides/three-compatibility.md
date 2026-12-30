@@ -362,6 +362,20 @@ In a browser with drawable canvas support, insert an element under a canvas with
 
 Use `WebGLUtils(gl, extensions).convert(format, colorSpace)` for GL enums, where `extensions.get(name)` queries the current device. Check for a null result before using a compressed format. The [browser check](../../tests/browser/fixtures/html-texture-page.ts) tests both live sampling and device-specific enum selection.
 
+### Borrow GPU textures and copy framebuffers
+
+For an application-owned 2D WebGL color texture, configure filtering and wrapping on the host, then use `new ExternalTexture(handle, width, height)` as a map. Assign another live handle of the same dimensions to `sourceTexture` to reuse the binding. For WebGPU, use `await ExternalTexture.fromWebGPU(device, handle, "linear")` or select `"nearest"`. Import each new WebGPU handle before use. The graphics context or device must match the renderer. Clones have independent lifetimes. Disposing a view leaves the application responsible for the GPU allocation.
+
+To copy pixels, render into an ordinary 2D target and keep it selected. The origin is the lower left of the source. Copying writes directly into the selected level of the destination, which remains available after the next draw.
+
+```js
+const snapshot = new FramebufferTexture(128, 128);
+renderer.copyFramebufferToTexture(snapshot, new Vector2(16, 16));
+material.map = snapshot;
+```
+
+The destination defaults to linear RGBA bytes, nearest filtering and no mipmaps. For linear RGBA16F targets, set `snapshot.type = HalfFloatType` before first use. Select a nonzero level with the third argument only when the destination has a mip chain. The rectangle must fit and the base image is limited to 64 MiB. Canvas copies require a compatible capture surface. Recreate both kinds of device texture after loading a saved scene.
+
 ## Use layered pixel data
 
 Use `Data3DTexture` for a volume or `DataArrayTexture` for discrete layers. The constructor takes a packed byte array followed by width, height and depth. Choose `RedFormat`, `RGFormat`, `RGBFormat` or the default `RGBAFormat`. The decoded image must fit in 64 MiB. RGB expands to four bytes per pixel.

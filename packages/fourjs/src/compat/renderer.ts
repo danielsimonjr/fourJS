@@ -1,4 +1,7 @@
 import { Rectangle2 } from "@fourjs/math";
+import { copyWebglFramebufferToTexture } from "@fourjs/render-webgl";
+import { copyWebgpuFramebufferToTexture } from "@fourjs/render-webgpu";
+import type { FramebufferTexture } from "./framebuffer-texture.js";
 import {
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -237,6 +240,39 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   }
   getRenderTarget() {
     return this.#target;
+  }
+  /** Copy a bottom-left rectangle from a 2D target or capture-enabled canvas into a device texture. */
+  copyFramebufferToTexture(
+    texture: FramebufferTexture,
+    position: Pick<Vector2, "x" | "y"> | null = null,
+    level = 0,
+  ): void {
+    if (this.#disposed || !this.#ready)
+      throw new Error("A live initialized renderer is required.");
+    const target = this.#target;
+    if (
+      target instanceof WebGLCubeRenderTarget ||
+      (!target && this.presentation?.isPresenting)
+    )
+      throw new RangeError(
+        "Select an ordinary 2D target or the presentation canvas for a framebuffer copy.",
+      );
+    const source = target?.native ?? null;
+    const destination = texture.native;
+    const region = new Rectangle2(
+      position?.x ?? 0,
+      position?.y ?? 0,
+      Math.max(1, Math.floor(destination.width / 2 ** level)),
+      Math.max(1, Math.floor(destination.height / 2 ** level)),
+    );
+    const options = { region, mipLevel: level };
+    if (this.native instanceof WebglRenderer)
+      copyWebglFramebufferToTexture(this.native, destination, {
+        ...options,
+        source,
+      });
+    else
+      copyWebgpuFramebufferToTexture(this.native, source, destination, options);
   }
   protected abstract enableInstances(): void;
   protected get presentation(): WebXRManager | undefined {

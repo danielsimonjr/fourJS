@@ -188,6 +188,27 @@ export function registerSurfaceTest(gpu: boolean) {
     });
   });
 
+  test("framebuffer copy preserves the selected pixels across renders", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-frame-copy-page.mjs",
+      "[data-compat-copy=ready]",
+    );
+    expect(
+      await page.evaluate(
+        (enabled) =>
+          (
+            window as unknown as {
+              compatFrameCopy(gpu: boolean): Promise<unknown>;
+            }
+          ).compatFrameCopy(enabled),
+        gpu,
+      ),
+    ).toEqual([[255, 0, 0, 255], [0, 255, 0, 255], 2]);
+  });
+
   test("CubeCamera captures and samples all six directions, then refreshes a single face", async ({
     page,
   }) => {

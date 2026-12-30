@@ -1162,6 +1162,14 @@
         "packages/render/src/html-texture.ts"
       ],
       "reason": "The r187 adapter handles Source sharing, copy and compatibility sampler values. The native renderer owns the drawable paint snapshots. The public modules each expose their own HTMLTexture contract."
+    },
+    {
+      "names": ["ExternalTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/external-texture.ts",
+        "packages/render/src/external-texture.ts"
+      ],
+      "reason": "The r187 adapter accepts handles and provides a stable material sampler. The native ExternalTexture holds the context-checked borrowing record and leaves the GPU allocation with the caller."
     }
   ]
 }
