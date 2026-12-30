@@ -6,6 +6,7 @@ import {
   pose,
   outgoing,
   previousKeyTime,
+  rotationQuaternion,
 } from "./motion.js";
 import type { Item, Session, Vec, Keyframe } from "./types.js";
 import { notify } from "./controls.js";
@@ -135,7 +136,60 @@ function differs(a: Vec, b: Vec) {
   return a.some((value, i) => Math.abs(value - b[i]) > 1e-8);
 }
 
-function moved(items: readonly Item[], item: Item, parentId?: string): Item {
+// All moves in one edit share the allocation limit. Removing a group frees
+// its own track, but each child may need a different number of baked keys.
+function movement(items: readonly Item[], removed?: Item) {
+  let total = items.reduce(
+    (count, item) =>
+      count + (item === removed ? 0 : (item.keyframes?.length ?? 0)),
+    0,
+  );
+  return (item: Item, parentId?: string) => {
+    let count = item.keyframes?.length ?? 0;
+    function reserve(n: number) {
+      count += n;
+      total += n;
+      if (count > 2000)
+        throw Error(
+          "Changing parents would exceed 2,000 keyframes on one object.",
+        );
+      if (total > 20000)
+        throw Error("Changing parents would exceed 20,000 project keyframes.");
+    }
+    return moved(items, item, parentId, reserve);
+  };
+}
+
+function distance(a: Vec, b: Vec) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+// A complete orbit can revisit the same point at every probe. Split large
+// source rotations before trusting samples of the resulting child trajectory.
+function largeTurn(sources: Item[], a: number, b: number) {
+  let travel = 0;
+  for (const source of sources) {
+    if (!source.keyframes?.length) continue;
+    const mode = outgoing(source, a).interpolation?.rotation;
+    if (mode === "step") continue;
+    const start = pose(source, a).rotation;
+    const end = pose(source, b).rotation;
+    if (mode === "spherical")
+      travel += rotationQuaternion(start).angleTo(rotationQuaternion(end));
+    else
+      for (let i = 0; i < 3; i++)
+        if (!held(mode, i)) travel += Math.abs(end[i] - start[i]) * radians;
+    if (travel > Math.PI / 2) return true;
+  }
+  return false;
+}
+
+function moved(
+  items: readonly Item[],
+  item: Item,
+  parentId: string | undefined,
+  reserve: (n: number) => void,
+): Item {
   if (item.parentId === parentId) return item;
   const from = ancestry(items, item.parentId),
     to = ancestry(items, parentId);
@@ -150,9 +204,22 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
   // child had no local animation. The new parent can still animate its children.
   for (const ancestor of from)
     for (const frame of ancestor.keyframes ?? []) times.add(frame.time);
-  if (times.size > 2000)
-    throw Error("Changing parents would exceed 2,000 keyframes on one object.");
+  reserve(times.size - (item.keyframes?.length ?? 0));
   if (times.size) {
+    const inherited = from.some((ancestor) => ancestor.keyframes?.length);
+    // Reverse the new parent's motion over the inherited interval. Include
+    // its cuts so a jump is never mistaken for a very steep continuous arc.
+    // Outside this interval, children continue to follow the new parent.
+    if (inherited && to.length && times.size > 1) {
+      const start = Math.min(...times);
+      const stop = Math.max(...times);
+      for (const ancestor of to)
+        for (const { time } of ancestor.keyframes ?? [])
+          if (time > start && time < stop && !times.has(time)) {
+            reserve(1);
+            times.add(time);
+          }
+    }
     function frame(time: number): Keyframe {
       const sample = pose(item, time);
       return {
@@ -165,12 +232,10 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
     const keys = Array.from(times)
       .sort((a, b) => a - b)
       .map(frame);
-    const sources = [...from, item];
-    next.keyframes = [];
-    for (const [i, key] of keys.entries()) {
-      next.keyframes.push(key);
-      const end = keys[i + 1];
-      if (!end) continue;
+    const sources = inherited ? [...from, ...to, item] : [...from, item];
+    const baked: Keyframe[] = [];
+    function interval(key: Keyframe, end: Keyframe, depth: number) {
+      let extra: Keyframe | undefined;
       const modes = sources.map((s) => outgoing(s, key.time).interpolation);
       const settings = { ...key.interpolation };
       if (
@@ -222,21 +287,67 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
             throw Error(
               "The animated parent changes too close to the next key.",
             );
-          const extra = frame(t);
+          extra = frame(t);
           const hold = { ...settings };
           for (const k of channels)
             if (differs(before[k], end[k])) hold[k] = "step";
           extra.interpolation = hold;
-          next.keyframes.push(extra);
+        }
+      }
+      if (inherited) {
+        const stop = extra ?? end;
+        const span = stop.time - key.time;
+        const candidate = {
+          ...item,
+          keyframes: [{ ...key, interpolation: settings }, stop],
+        };
+        // Check the interpolation the editor will actually use, including
+        // holds. The final tick of a combined jump has no interior sample.
+        function deviates() {
+          if (largeTurn(sources, key.time, stop.time)) return true;
+          for (const u of [0.25, 0.5, 0.75]) {
+            const at = key.time + span * u;
+            const sample = frame(at);
+            const predicted = pose(candidate, at);
+            if (
+              distance(predicted.position, sample.position) > 0.001 ||
+              distance(predicted.scale, sample.scale) > 0.001 ||
+              rotationQuaternion(predicted.rotation).angleTo(
+                rotationQuaternion(sample.rotation),
+              ) > 0.001
+            )
+              return true;
+          }
+          return false;
+        }
+        if (deviates()) {
+          const time = key.time + span / 2;
+          if (
+            depth >= 16 ||
+            Math.fround(time) <= Math.fround(key.time) ||
+            Math.fround(time) >= Math.fround(stop.time)
+          )
+            throw Error(
+              "Inherited motion is too sharp for the timeline precision.",
+            );
+          reserve(1);
+          const middle = frame(time);
+          interval(key, middle, depth + 1);
+          interval(middle, end, depth + 1);
+          return;
         }
       }
       if (Object.keys(settings).length) key.interpolation = settings;
       else delete key.interpolation;
+      baked.push(key);
+      if (extra) {
+        reserve(1);
+        baked.push(extra);
+      }
     }
-    if (next.keyframes.length > 2000)
-      throw Error(
-        "Changing parents would exceed 2,000 keyframes on one object.",
-      );
+    for (let i = 1; i < keys.length; i++) interval(keys[i - 1], keys[i], 0);
+    baked.push(keys.at(-1)!);
+    next.keyframes = baked;
   }
   return next;
 }
@@ -344,7 +455,7 @@ export function hierarchy(session: Session, redraw: () => void) {
         descendants(session.items, new Set([item.id])).has(parentId)
       )
         throw Error("An object cannot be its own ancestor.");
-      const next = moved(session.items, item, parentId);
+      const next = movement(session.items)(item, parentId);
       apply(
         session.items.map((it) => (it === item ? next : it)),
         item.id,
@@ -393,11 +504,10 @@ export function hierarchy(session: Session, redraw: () => void) {
       new Set(session.items.map((it) => it.name)),
     );
     const items = [...session.items, group];
+    const move = movement(items);
     try {
       apply(
-        items.map((it) =>
-          targets.includes(it) ? moved(items, it, group.id) : it,
-        ),
+        items.map((it) => (targets.includes(it) ? move(it, group.id) : it)),
         group.id,
         "Group objects",
       );
@@ -413,14 +523,13 @@ export function hierarchy(session: Session, redraw: () => void) {
       return;
     }
     const child = session.items.find((it) => it.parentId === group.id);
+    const move = movement(session.items, group);
     try {
       apply(
         session.items
           .filter((it) => it !== group)
           .map((it) =>
-            it.parentId === group.id
-              ? moved(session.items, it, group.parentId)
-              : it,
+            it.parentId === group.id ? move(it, group.parentId) : it,
           ),
         child?.id ?? null,
         "Ungroup " + group.name,
