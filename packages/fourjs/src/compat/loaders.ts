@@ -52,6 +52,7 @@ import { Vector3, Sphere, Matrix4 } from "./math.js";
 import { InstancedMesh, maxInstances } from "./instanced-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
+import { Sprite, SpriteMaterial } from "./sprite.js";
 import {
   LineBasicMaterial,
   LineDashedMaterial,
@@ -462,17 +463,23 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
   return texture;
 }
 type Surface =
-  MeshBasicMaterial | MeshStandardMaterial | LineBasicMaterial | PointsMaterial;
+  | MeshBasicMaterial
+  | MeshStandardMaterial
+  | LineBasicMaterial
+  | PointsMaterial
+  | SpriteMaterial;
 function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
   const type = id(d.type);
   const basic = type === "MeshBasicMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
     points = type === "PointsMaterial",
+    sprite = type === "SpriteMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
     !basic &&
     !line &&
     !points &&
+    !sprite &&
     !physical &&
     type !== "MeshStandardMaterial"
   )
@@ -485,7 +492,7 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
     (d.depthFunc !== undefined && d.depthFunc !== 3) ||
     d.stencilWrite ||
     d.polygonOffset ||
-    d.alphaHash ||
+    (!sprite && d.alphaHash) ||
     d.alphaToCoverage ||
     d.premultipliedAlpha ||
     d.fog === false ||
@@ -547,7 +554,15 @@ function materialFrom(d: Doc, textures: ReadonlyMap<string, Texture>): Surface {
   }
   const userData = doc(d.userData ?? {});
   let material: Surface;
-  if (points)
+  if (sprite)
+    material = new SpriteMaterial({
+      ...options,
+      rotation: number(d, "rotation"),
+      alphaHash: d.alphaHash === undefined ? undefined : bool(d.alphaHash),
+      sizeAttenuation:
+        d.sizeAttenuation === undefined ? undefined : bool(d.sizeAttenuation),
+    });
+  else if (points)
     material = new PointsMaterial({
       ...options,
       size: number(d, "size"),
@@ -806,6 +821,15 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           return new LOD();
         case "Object3D":
           return new Object3D();
+        case "Sprite": {
+          const material = byId(materials, d.material);
+          if (!(material instanceof SpriteMaterial))
+            throw new TypeError("Sprite requires a SpriteMaterial.");
+          const center = vector(d.center ?? [0.5, 0.5], 2);
+          const sprite = new Sprite(material);
+          sprite.center.fromArray(center);
+          return sprite;
+        }
         case "Points":
         case "Line":
         case "LineLoop":
@@ -940,6 +964,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       const node = create(d);
       nodes.set(uuid ?? node.uuid, node);
       properties(node, d);
+      if (node instanceof Sprite) node.syncResources();
       node.animations = records(d.animations).map((key) => byId(clips, key));
       if (
         node instanceof PerspectiveCamera ||
@@ -1056,7 +1081,12 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         if (node instanceof InstancedMesh || node instanceof SkinnedMesh)
           node.dispose();
         else if (node instanceof Mesh) node.native.dispose();
-        else if (node instanceof Line || node instanceof Points) node.dispose();
+        else if (
+          node instanceof Line ||
+          node instanceof Points ||
+          node instanceof Sprite
+        )
+          node.dispose();
       for (const g of geometries.values()) g.dispose();
       for (const m of materials.values()) m.dispose();
       for (const texture of textures.values()) texture.dispose();

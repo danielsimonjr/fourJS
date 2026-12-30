@@ -273,6 +273,54 @@ window.compatScene = async () => [
 ];
 document.body.dataset.compatScene = "ready";
 
+/** Read a two-color billboard as its center, screen angle and camera distance change. */
+window.compatBillboard = () => {
+  const renderer = new Legacy.WebGLRenderer();
+  renderer.setSize(64, 64);
+  const gl = renderer.getContext();
+  const camera = new Legacy.PerspectiveCamera(90, 1, 0.1, 20);
+  camera.position.z = 2;
+  const texture = new Legacy.DataTexture(
+    Uint8Array.of(255, 0, 0, 255, 0, 255, 0, 255),
+    2,
+    1,
+  );
+  texture.magFilter = texture.minFilter = Legacy.NearestFilter;
+  const material = new Legacy.SpriteMaterial({ map: texture });
+  const sprite = new Legacy.Sprite(material);
+  sprite.center.set(0, 0.5);
+  sprite.scale.set(1, 0.5, 1);
+  const scene = new Legacy.Scene();
+  scene.add(sprite);
+  const frame = (...points) => {
+    renderer.render(scene, camera);
+    return points.map(([x, y]) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return Array.from(pixel.slice(0, 3));
+    });
+  };
+  try {
+    const front = frame([24, 32], [36, 32], [44, 32]);
+    material.rotation = Math.PI / 2;
+    const rotated = frame([44, 32], [32, 36], [32, 44]);
+    material.rotation = 0;
+    camera.position.set(4, 0, 0);
+    camera.lookAt(0, 0, 0);
+    const far = frame([33, 32], [38, 32], [53, 32]);
+    material.sizeAttenuation = false;
+    const fixed = frame([24, 32], [38, 32], [53, 32]);
+    material.map = null;
+    material.color.setHex(0x0000ff);
+    return [front, rotated, far, fixed, frame([53, 32])];
+  } finally {
+    sprite.dispose();
+    material.dispose();
+    texture.dispose();
+    renderer.dispose();
+  }
+};
+
 /** Verify a real hardware-instanced draw, then update poses and per-copy colors. */
 window.compatInstances = () => {
   const renderer = new Legacy.WebGLRenderer();

@@ -26,6 +26,7 @@ import { Mesh, type MeshSurface } from "./mesh.js";
 import { InstancedMesh } from "./instanced-mesh.js";
 import { instanceBatching } from "./instance-batching.js";
 import { Line, Points } from "./primitives.js";
+import { Sprite } from "./sprite.js";
 import { UVMapping, VideoTexture } from "./texture.js";
 import {
   ShadowMap,
@@ -303,7 +304,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       if (
         node instanceof Mesh ||
         node instanceof Line ||
-        node instanceof Points
+        node instanceof Points ||
+        node instanceof Sprite
       ) {
         const material: MeshSurface & { map?: unknown } =
           node.material as MeshSurface;

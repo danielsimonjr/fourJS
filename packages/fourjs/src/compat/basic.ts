@@ -6,7 +6,11 @@ import {
 import { UVMapping, type Texture } from "./texture.js";
 import { authoredColors } from "./color-management.js";
 import { materialResourceUuid } from "./material-id.js";
-import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
+import {
+  UnlitMaterial,
+  type StandardMaterial,
+  type SpriteMaterial,
+} from "@fourjs/materials";
 import {
   ColorManagement as NativeColorManagement,
   packRgbHex,
@@ -201,7 +205,7 @@ export interface MeshBasicMaterialParameters {
 
 /** Shared render state of the built-in compatibility mesh materials. */
 export abstract class MeshMaterialView<
-  M extends UnlitMaterial | StandardMaterial,
+  M extends UnlitMaterial | StandardMaterial | SpriteMaterial,
 > {
   readonly isMaterial = true;
   abstract readonly type: string;
@@ -217,6 +221,7 @@ export abstract class MeshMaterialView<
     this.#material = material;
     this.#color = new MaterialColor((r, g, b) => {
       if ("setBaseColor" in material) material.setBaseColor(r, g, b);
+      else if ("setTint" in material) material.setTint(r, g, b);
       else material.setColor(r, g, b);
     });
   }
@@ -236,11 +241,13 @@ export abstract class MeshMaterialView<
       throw new Error("Cannot bind a disposed texture.");
     // A rejected transform must leave the old material and texture paired.
     this.syncMapTransform(value);
-    this.#material.map = resolved;
+    if ("map" in this.#material) this.#material.map = resolved;
     this.#map = value;
   }
   /** Validate and upload a transform before committing a new map. */
-  protected syncMapTransform(_map: Texture | RenderTargetTexture | null): void {}
+  protected syncMapTransform(
+    _map: Texture | RenderTargetTexture | null,
+  ): void {}
   get color(): Color {
     return this.#color;
   }
@@ -284,10 +291,11 @@ export abstract class MeshMaterialView<
     this.#material.visible = value;
   }
   get vertexColors(): boolean {
-    return this.#material.vertexColors;
+    return "vertexColors" in this.#material && this.#material.vertexColors;
   }
   set vertexColors(value: boolean) {
-    this.#material.vertexColors = value;
+    if ("vertexColors" in this.#material) this.#material.vertexColors = value;
+    else if (value) throw new TypeError("Sprites have no vertex color stream.");
   }
   get side(): 0 | 1 | 2 {
     return this.#material.side === "front"

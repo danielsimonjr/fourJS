@@ -56,6 +56,27 @@ test("updates vertex-tinted line dashes and sized point sprites", async ({
   ]);
 });
 
+test("faces a textured billboard toward a moving camera and updates rotation and attenuation", async ({
+  page,
+}) => {
+  await loadProbe(page, "compat-scene-page.mjs", "[data-compat-scene=ready]");
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as { compatBillboard(): number[][][] }
+    ).compatBillboard(),
+  );
+  const black = [0, 0, 0],
+    red = [255, 0, 0],
+    green = [0, 255, 0];
+  expect(frames).toEqual([
+    [black, red, green],
+    [black, red, green],
+    [red, green, black],
+    [black, red, green],
+    [[0, 0, 255]],
+  ]);
+});
+
 test("issues instanced GL draws and refreshes edited matrices, tints and active count", async ({
   page,
 }) => {
