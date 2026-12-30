@@ -52,6 +52,10 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Compose screen effects
+
+The [compatibility guide](../../docs/guides/three-compatibility.md#compose-screen-effects) shows how to chain `RenderPass`, `FXAAPass` and `OutputPass` on WebGL2 and WebGPU. The exact `./compat/addons/postprocessing/Pass.js` entry exports `Pass` and `FullScreenQuad` for your own typed steps. The composer keeps offscreen targets linear and transfers to sRGB on presentation through `OutputPass`.
+
 ## Color and texture helpers
 
 The compatibility entry points share one `ColorManagement` context. Conversions

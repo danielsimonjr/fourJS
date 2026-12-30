@@ -25,6 +25,7 @@ function dimensions(
   height: number,
   ratio: number,
   half: boolean,
+  samples: number,
 ) {
   if (
     !Number.isFinite(ratio) ||
@@ -37,7 +38,16 @@ function dimensions(
     throw new RangeError("Invalid composer size or pixel ratio.");
   const w = Math.max(1, Math.floor(width * ratio)),
     h = Math.max(1, Math.floor(height * ratio));
-  checkRaster(w, h, half ? 8 : 4);
+  if (
+    samples > (renderer.capabilities.maxSamples ?? 4) ||
+    (samples !== 1 && samples !== 4)
+  )
+    throw new RangeError("Unsupported sample count for a composer surface.");
+  if (half && !renderer.capabilities.floatRenderTargets)
+    throw new Error(
+      "The renderer does not support half-float composer surfaces.",
+    );
+  checkRaster(w, h, (half ? 8 : 4) * samples);
   const limit = renderer.capabilities.maxTextureSize;
   if (limit > 0 && (w > limit || h > limit))
     throw new RangeError(
@@ -64,7 +74,14 @@ function buffers(renderer: PassRenderer, target?: PassTarget): Buffers {
   const ratio = target ? 1 : renderer.getPixelRatio();
   const width = target?.width ?? size.x,
     height = target?.height ?? size.y;
-  const { w, h } = dimensions(renderer, width, height, ratio, half);
+  const { w, h } = dimensions(
+    renderer,
+    width,
+    height,
+    ratio,
+    half,
+    target?.native.samples ?? 1,
+  );
   const create = () =>
     new WebGLRenderTarget(w, h, {
       type: half ? HalfFloatType : undefined,
@@ -186,6 +203,12 @@ export class EffectComposer {
       release(next);
       throw error;
     }
+    // Reusing an active buffer never transfers ownership to the caller.
+    if (
+      next.first === this.renderTarget2 ||
+      (!this.#pair.borrowed && next.first === this.renderTarget1)
+    )
+      next.borrowed = false;
     release(this.#pair, next.first);
     this.#pair = next;
     this.writeBuffer = next.first;
@@ -205,6 +228,7 @@ export class EffectComposer {
       height,
       ratio,
       this.renderTarget1.native.format === "rgba16float",
+      this.renderTarget1.native.samples,
     );
     this.renderTarget1.setSize(w, h);
     this.renderTarget2.setSize(w, h);

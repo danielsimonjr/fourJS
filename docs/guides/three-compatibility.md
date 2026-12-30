@@ -136,6 +136,52 @@ On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and mat
 
 For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. Calling `await renderer.setAnimationLoop(callback)` also initializes the WebGPU adapter. `getAnimationLoop()` returns its current callback or `null`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
 
+## Compose screen effects
+
+Use the exact postprocessing imports below. Each resolves to the corresponding `./compat/addons/postprocessing/` module. Both compatibility backends use the same synchronous passes. Await `renderer.init()` before building the chain so the composer can choose half-float buffers when the backend supports them.
+
+```js
+import { ReinhardToneMapping } from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+await renderer.init();
+renderer.toneMapping = ReinhardToneMapping;
+renderer.toneMappingExposure = 1.25;
+
+const composer = new EffectComposer(renderer);
+const passes = [
+  new RenderPass(scene, camera),
+  new FXAAPass(),
+  new OutputPass(),
+];
+for (const pass of passes) composer.addPass(pass);
+
+function resize(width, height, ratio) {
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(width, height);
+  composer.setPixelRatio(ratio);
+  composer.setSize(width, height);
+}
+
+function draw(deltaSeconds) {
+  composer.render(deltaSeconds);
+}
+
+function releaseEffects() {
+  composer.dispose();
+  for (const pass of passes) pass.dispose();
+}
+```
+
+The composer renders enabled passes in order. A scene pass writes into the current read buffer. A swapping pass reads that buffer and writes into the other one. Only the last enabled pass presents to the screen. Keep `OutputPass` last for sRGB display. Direct scene rendering and composed output support linear, Reinhard, Cineon, ACES Filmic, AgX and Neutral tone mapping. With tone mapping disabled, changing exposure has no effect. Set `composer.renderToScreen = false` to sample `composer.readBuffer.texture` after rendering. Offscreen output retains linear RGB, including after tone mapping.
+
+The default buffers use RGBA16F when available and RGBA8 otherwise. A supplied `WebGLRenderTarget` must be a live 2D target without a sampled depth attachment. Use one sample or, where supported, four samples per pixel. Its initial dimensions are physical pixels at ratio 1. The composer resizes that borrowed target along with its own scratch surface. `reset()` returns to the renderer’s current size and pixel ratio. The composer releases the targets it allocates. The application owns supplied targets and passes. A zero logical dimension pauses draws. Each color surface must fit the backend texture limits and the 64 MiB raster limit, including multisample storage.
+
+Import `Pass` and `FullScreenQuad` from `three/addons/postprocessing/Pass.js` to build a custom step with a compatibility material. Keep the sampled texture separate from the write target. Dispose the quad and its borrowed material separately. `RenderPass` supports mesh overrides that respect `allowOverride`. The native scene draw starts with fresh depth even when `clear = false` retains color. Stencil masks, custom tone mapping and raw shader strings are unsupported.
+
 ## Draw two views
 
 Use `new FrustumArray().setFromArrayCamera(camera)` to test visibility across the subcameras. The union includes an object if at least one active view intersects it. After moving a camera, call `setFromArrayCamera` again. `getFrustum(index)` exposes mutable planes. Shrinking the view count keeps those objects for reuse and excludes the inactive views from queries.
