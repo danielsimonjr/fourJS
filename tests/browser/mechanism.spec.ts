@@ -491,23 +491,34 @@ async function readCounters(page: Page): Promise<SwitchCounters> {
   return { left: Number(left), right: Number(right) };
 }
 
+/** Freeze the browser clock before the first requestAnimationFrame callback. */
+async function openClockedMechanism(page: Page): Promise<ErrorLog> {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+  return openMechanism(page);
+}
+
 /** One cadence measurement: closures per second over a measured window. */
 interface Cadence {
   /** Combined closures observed. */
   readonly hits: number;
-  /** Seconds the window actually lasted (wall clock, so never assumed). */
+  /** Seconds advanced by the clock driving the mechanism. */
   readonly seconds: number;
   /** `hits / seconds`. */
   readonly rate: number;
 }
 
-/** Counts limit-switch closures over `seconds` of wall clock. */
+/**
+ * Measure both speeds on the browser clock that supplies the animation deltas.
+ * Counting host-side command latency as drive time can change the ratio under load.
+ */
 async function measureCadence(page: Page, seconds: number): Promise<Cadence> {
   const before = await readCounters(page);
-  const startedAt = Date.now();
-  await waitForFrames(page, framesFor(seconds));
+  const startedAt = await page.evaluate(() => performance.now());
+  await page.clock.runFor(seconds * 1000);
   const after = await readCounters(page);
-  const elapsed = (Date.now() - startedAt) / 1000;
+  const elapsed =
+    ((await page.evaluate(() => performance.now())) - startedAt) / 1000;
   const hits = combined(after) - combined(before);
   return { hits, seconds: elapsed, rate: hits / elapsed };
 }
@@ -648,6 +659,8 @@ async function clickWorldPoint(
     rect.x + ((point.x - VIEW_LEFT) / (VIEW_RIGHT - VIEW_LEFT)) * rect.width,
     rect.y + ((VIEW_TOP - point.y) / (VIEW_TOP - VIEW_BOTTOM)) * rect.height,
   );
+  // The render loop publishes the changed motor state on the next step.
+  await page.clock.runFor(32);
 }
 
 // --- tests -------------------------------------------------------------------
@@ -706,9 +719,7 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
   }) => {
     // Observe the initial counters before the first physics update. A busy
     // runner can otherwise finish a revolution before the first read.
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(60_000);
-    const errors = await openMechanism(page);
+    const errors = await openClockedMechanism(page);
     const canvas = page.locator("#scene");
     await waitForRunning(page);
 
@@ -811,10 +822,11 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
   test("clicking the motor plate releases the drive, and clicking it again restores it (§28)", async ({
     page,
   }) => {
-    const errors = await openMechanism(page);
+    const errors = await openClockedMechanism(page);
     const canvas = page.locator("#scene");
     const status = page.locator("#status");
     await waitForRunning(page);
+    await page.clock.runFor(32);
 
     // How fast the switches close while the motor is driving — the baseline the
     // coast is compared against, measured on this machine rather than assumed.
@@ -879,10 +891,11 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
   test("the − and + plates retune the motor, and the cadence follows (§28)", async ({
     page,
   }) => {
-    const errors = await openMechanism(page);
+    const errors = await openClockedMechanism(page);
     const canvas = page.locator("#scene");
     const status = page.locator("#status");
     await waitForRunning(page);
+    await page.clock.runFor(32);
     const rect = await cssRectOf(canvas);
 
     const baseline = await measureCadence(page, CADENCE_SECONDS);
@@ -899,7 +912,7 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
     );
     // Let the shaft reach the new rate before timing it (measured: it is there
     // within a few frames, and the probe allowed 800 ms).
-    await waitForFrames(page, framesFor(0.8));
+    await page.clock.runFor(800);
 
     const fast = await measureCadence(page, CADENCE_SECONDS);
     expect(
@@ -919,7 +932,7 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
     await clickWorldPoint(page, rect, SLOWER_PLATE_POINT);
     await clickWorldPoint(page, rect, SLOWER_PLATE_POINT);
     await expect(status).toHaveAttribute("data-target", TARGET_DEFAULT);
-    await waitForFrames(page, framesFor(0.8));
+    await page.clock.runFor(800);
 
     const restoredSpin = Number(await status.getAttribute("data-spin"));
     expect(restoredSpin).toBeLessThan(8);
