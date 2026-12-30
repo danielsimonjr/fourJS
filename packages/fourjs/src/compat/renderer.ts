@@ -27,7 +27,8 @@ import {
   type ShadowLight,
 } from "./shadow-map.js";
 import { Scene, type Object3D } from "./object3d.js";
-import type { Camera } from "./cameras.js";
+import { ArrayCamera, type Camera } from "./cameras.js";
+import { LOD } from "./lod.js";
 import type { Vector2 } from "./math.js";
 
 interface Surface {
@@ -214,19 +215,42 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       );
     const { width, height } = this.domElement;
     if (!this.#target && (!width || !height)) return;
-    const view = createFullscreenViewport(camera.native);
+    const array = camera instanceof ArrayCamera;
+    if (array && camera.cameras.length === 0) return;
     const background = scene instanceof Scene ? scene.background : null;
-    if (background || this.autoClear)
-      view.clearColor = background
-        ? [...background.native, 1]
-        : [...this.#clear.native, this.#alpha];
     if (scene instanceof Scene)
       setSceneFog(scene.native, scene.fog?.native ?? null);
     scene.updateMatrixWorld();
     if (!camera.parent) camera.updateMatrixWorld();
+    const views = (array ? camera.cameras : [camera]).map((eye, index) => {
+      if (array) eye.updateWorldMatrix(true, true);
+      const view = createFullscreenViewport(
+        eye.native,
+        array ? "camera-" + index : "main",
+      );
+      if (array) {
+        view.cameraIndex = index;
+        if (eye.viewport) {
+          const { x, y, z: width, w: height } = eye.viewport;
+          if (
+            ![x, y, width, height].every(Number.isFinite) ||
+            width < 0 ||
+            height < 0
+          )
+            throw new RangeError("Invalid ArrayCamera viewport.");
+          Object.assign(view, { x, y, width, height, normalized: false });
+        }
+      }
+      if (background || this.autoClear)
+        view.clearColor = background
+          ? [...background.native, 1]
+          : [...this.#clear.native, this.#alpha];
+      return view;
+    });
     const lights: ShadowLight[] = [];
     let videos: Set<VideoTexture> | undefined;
     scene.traverseVisible((node) => {
+      if (node instanceof LOD && node.autoUpdate) node.update(camera);
       if (node instanceof Mesh) {
         const material: MeshSurface & { map?: unknown } =
           node.material as MeshSurface;
@@ -255,7 +279,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       target = this.#output;
     }
     drawWithShadows(this.shadowMap, lights, () =>
-      this.native.render(scene.native, [view], undefined, target),
+      this.native.render(scene.native, views, undefined, target),
     );
     if (convert && target) {
       this.native.renderEffect({

@@ -3,7 +3,14 @@ export * from "./constants.js";
 export * from "./math.js";
 export { EventDispatcher, Layers, type Event } from "./events.js";
 export { Object3D, Group, Scene } from "./object3d.js";
-export { Camera, PerspectiveCamera, OrthographicCamera } from "./cameras.js";
+export { LOD, type LODLevel } from "./lod.js";
+export {
+  Camera,
+  PerspectiveCamera,
+  OrthographicCamera,
+  ArrayCamera,
+  StereoCamera,
+} from "./cameras.js";
 export {
   FrontSide,
   BackSide,

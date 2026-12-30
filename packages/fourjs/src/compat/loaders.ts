@@ -40,6 +40,7 @@ import {
 import { Vector3, Sphere } from "./math.js";
 import { Mesh } from "./mesh.js";
 import { Shape, ShapeGeometry, ExtrudeGeometry } from "./shapes.js";
+import { LOD, restoreLevels } from "./lod.js";
 import { Group, Object3D, Scene } from "./object3d.js";
 import {
   MeshPhysicalMaterial,
@@ -594,6 +595,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           return sceneFrom(d);
         case "Group":
           return new Group();
+        case "LOD":
+          return new LOD();
         case "Object3D":
           return new Object3D();
         case "Mesh":
@@ -692,6 +695,20 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       }
       for (const child of records(d.children))
         node.add(read(doc(child), depth + 1));
+      if (node instanceof LOD) {
+        if (d.autoUpdate !== undefined) node.autoUpdate = bool(d.autoUpdate);
+        restoreLevels(
+          node,
+          records(d.levels).map((record) => {
+            const level = doc(record);
+            return {
+              object: byId(nodes, level.object),
+              distance: finite(level.distance),
+              hysteresis: number(level, "hysteresis") ?? 0,
+            };
+          }),
+        );
+      }
       return node;
     }
     let root: Object3D;
