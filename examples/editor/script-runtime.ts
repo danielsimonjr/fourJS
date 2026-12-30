@@ -1,13 +1,14 @@
 import { cameraLens } from "./camera-lens.js";
+import { hasPaint, paintHex, paintRGB } from "./motion.js";
 import type { Item, Vec } from "./types.js";
 import frameSource from "./script-host.html?raw";
 import workerSource from "./playback-worker.js?raw";
 
-/** Playback returns transient transforms. It never changes a project or its history. */
+/** Playback returns transient transforms and appearance. It never changes a project or its history. */
 export interface ScriptPlayback {
   /** Elapsed seconds continue across loops, while time follows the playhead. */
   step(time: number, animatedItems?: readonly Item[], elapsed?: number): Item[];
-  /** Wait for this precise frame during offline video encoding. */
+  /** Wait for this precise frame during image or video rendering. */
   sample(
     time: number,
     animatedItems?: readonly Item[],
@@ -31,14 +32,13 @@ const events = [
 ];
 
 // Only the isolated worker receives this text. Page and frame code stay static.
-function program(targets: readonly Item[], api: string) {
+function program(sources: string[][], api: string) {
   const handlers = events
     .map((name) => name + ":typeof " + name + '==="function"?' + name + ":null")
     .join(",");
-  const groups = targets.map((item) => {
-    const scripts = (item.scripts ?? []).map(
-      ({ source }) =>
-        "function(){\n" + source + "\nreturn {" + handlers + "};\n}",
+  const groups = sources.map((group) => {
+    const scripts = group.map(
+      (source) => "function(){\n" + source + "\nreturn {" + handlers + "};\n}",
     );
     return "[" + scripts.join(",") + "]";
   });
@@ -132,17 +132,25 @@ function capture(signal: AbortSignal, viewport: HTMLCanvasElement | null) {
   return queue;
 }
 
-function valid(data: unknown, count: number): data is Float64Array {
+// Keep the fixed packet layout in sync with playback-worker.js and script-host.html.
+const stride = 14;
+type PreviewPaint = { rgb: Vec; opacity: number } | undefined;
+
+function valid(data: unknown, paints: PreviewPaint[]): data is Float64Array {
   return (
     data instanceof Float64Array &&
-    data.length === count * 10 &&
+    data.length === paints.length * stride &&
+    data.byteLength === data.buffer.byteLength &&
     data.every((value, index) => {
       if (!Number.isFinite(value)) return false;
-      const column = index % 10;
+      const column = index % stride;
       if (column < 3) return Math.abs(value) <= 10000;
       if (column < 6) return Math.abs(value) <= 1e6;
       if (column < 9) return value >= 0.001 && value <= 1000;
-      return value === 0 || value === 1;
+      if (column === 9) return value === 0 || value === 1;
+      return paints[Math.floor(index / stride)]
+        ? value >= 0 && value <= 1
+        : value === 0;
     })
   );
 }
@@ -153,14 +161,15 @@ function compose(
   original: Item,
   data: Float64Array,
   index: number,
+  paint: PreviewPaint,
 ): Item {
-  const offset = index * 10;
+  const offset = index * stride;
   const vector = (read: (i: number) => number): Vec => [
     read(0),
     read(1),
     read(2),
   ];
-  return {
+  const result: Item = {
     ...item,
     position: vector((i) =>
       Math.max(
@@ -192,6 +201,24 @@ function compose(
         ? item.visible
         : !!data[offset + 9],
   };
+  // The worker owns its preview copy across frames. Leave untouched channels
+  // on their animated values, including sub-swatch precision and stepped keys.
+  const tinted = paint?.rgb.some((v, i) => v !== data[offset + 10 + i]);
+  const faded = paint && paint.opacity !== data[offset + 13];
+  if (tinted || faded || result.visible !== item.visible) {
+    const { visible, opacity, color } = original;
+    result.sampledAppearance = {
+      base: { visible, opacity, color },
+      ...item.sampledAppearance,
+    };
+    if (tinted) {
+      const channels = vector((i) => data[offset + 10 + i]);
+      result.sampledAppearance.rgb = channels;
+      result.color = paintHex(channels);
+    }
+    if (faded) result.opacity = data[offset + 13];
+  }
+  return result;
 }
 
 // Dynamic imports cannot be canceled. Stop waiting, and never attach their
@@ -227,23 +254,30 @@ export async function startScripts(
     sample: (_time, animated = items) => Promise.resolve([...animated]),
     stop() {},
   };
-  const scripts = items.flatMap((it) => it.scripts ?? []);
+  // Capture only the approved script bodies. Loading the worker is asynchronous.
+  const sources = items.map((it) => it.scripts?.map((s) => s.source) ?? []);
+  const scripts = sources.flat();
   if (!scripts.length || signal?.aborted) return idle;
   if (
     scripts.length > 64 ||
-    scripts.reduce((sum, s) => sum + s.source.length, 0) > 524288
+    scripts.reduce((sum, s) => sum + s.length, 0) > 524288
   ) {
     report("Script playback supports up to 64 scripts and 512 KiB of source.");
     return idle;
   }
   if (
     !window.confirm(
-      "Run the JavaScript attached to this project? Only allow scripts you trust. Scripts can read playback controls and change the preview. Cancel plays without scripts.",
+      "Run the JavaScript attached to this project? Only allow scripts you trust. Scripts can read playback controls and change the preview. Cancel continues without scripts.",
     )
   )
     return idle;
 
   const indices = new Map(items.map((it, i) => [it.id, i]));
+  const paints = items.map((item) =>
+    hasPaint(item)
+      ? { rgb: paintRGB(item), opacity: item.opacity ?? 1 }
+      : undefined,
+  );
   let api: string | undefined;
   try {
     api = await loadApi(signal);
@@ -333,7 +367,7 @@ export async function startScripts(
     return animated.map((item) => {
       const i = indices.get(item.id);
       return result && i !== undefined
-        ? compose(item, items[i], result, i)
+        ? compose(item, items[i], result, i, paints[i])
         : item;
     });
   }
@@ -344,8 +378,10 @@ export async function startScripts(
       else sendStop();
       return;
     }
-    if (!pending || !valid(event.data, items.length)) {
-      fail("Script playback stopped. Check your code and transform values.");
+    if (!pending || !valid(event.data, paints)) {
+      fail(
+        "Script playback stopped. Check your code, transform and material values.",
+      );
       return;
     }
     result = event.data;
@@ -355,23 +391,41 @@ export async function startScripts(
   };
   frame.onload = () => {
     if (stopped) return;
-    frame.contentWindow?.postMessage(program(items, api), "*", [port2]);
+    if (
+      items.length !== sources.length ||
+      items.some(
+        (it, i) =>
+          indices.get(it.id) !== i ||
+          (it.scripts?.length ?? 0) !== sources[i].length ||
+          it.scripts?.some((script, j) => script.source !== sources[i][j]),
+      )
+    ) {
+      fail(
+        "Project scripts changed. Restart playback to review and allow them.",
+      );
+      return;
+    }
+    frame.contentWindow?.postMessage(program(sources, api), "*", [port2]);
     const aspect = viewAspect();
     request({
       cameraId,
       aspect,
       objects: items.map(
-        ({
-          id,
-          parentId,
-          kind,
-          name,
-          position,
-          rotation,
-          scale,
-          visible,
-          camera,
-        }) => ({
+        (
+          {
+            id,
+            parentId,
+            kind,
+            name,
+            position,
+            rotation,
+            scale,
+            visible,
+            camera,
+          },
+          index,
+        ) => ({
+          paint: paints[index],
           camera:
             kind === "Perspective Camera" || kind === "Orthographic Camera"
               ? cameraLens(camera, aspect)

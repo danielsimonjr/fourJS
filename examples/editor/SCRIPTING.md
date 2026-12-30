@@ -53,9 +53,27 @@ When a timeline loops, `event.time` wraps to the beginning and `event.delta` sti
 
 The worker processes one frame at a time. The interactive viewport uses the most recent completed frame. Video export waits for each frame. Input queues hold up to 32 events per frame.
 
+## Changing a material
+
+On a shape or an imported mesh with one editable paint, use `this.material.color` and `this.material.opacity`. The material copy belongs to that object. Groups, cameras, lights, sprites and rover assemblies have no script material. Access another object's paint with `scene.getObjectByName("Box")?.material`.
+
+For example, attach this script to a Box to change its tint when you press the viewport and fade it over time.
+
+```js
+function pointerdown() {
+  this.material.color.setHex(0x20a8ff);
+}
+
+function update(event) {
+  this.material.opacity = 0.6 + 0.4 * Math.cos(event.time / 500);
+}
+```
+
+The color is a `FOUR.Color`. Use `setHex()` for packed sRGB or `setRGB(r, g, b)` for linear light. Each linear component and opacity must be a finite number from 0 through 1. The worker starts with the saved color and opacity. A different color overrides the whole keyed RGB value. A different opacity overrides only keyed opacity. Returning either property to its starting value restores its animation. Stopping discards the preview. A material with transparency explicitly disabled may appear opaque, and a custom shader graph can ignore the tint.
+
 ## Connecting objects
 
-Use `scene.getObjectByName("Ball")` to find the first preview object named Ball. The worker creates every object before installing its scripts. Each copy has `parent`, `children`, `name`, `id`, `uuid` and `type`. Use `getObjectById(id)`, `getObjectByProperty(key, value)` or `traverse(callback)` on the scene or a subtree. Only transforms and visibility affect rendering.
+Use `scene.getObjectByName("Ball")` to find the first preview object named Ball. The worker creates every object before installing its scripts. Each copy has `parent`, `children`, `name`, `id`, `uuid` and `type`. Use `getObjectById(id)`, `getObjectByProperty(key, value)` or `traverse(callback)` on the scene or a subtree. Transforms, visibility and supported material color and opacity affect rendering.
 
 Add a Box, then attach this script to a second object. Press Space in the viewport to jump the box up by half a unit. The handler runs with the box as `this`.
 
@@ -94,13 +112,15 @@ Edit the Glider script to change steering. The Pulse script controls collisions,
 
 ## Trust and limits
 
-Review scripts before allowing playback. The project runs in a dedicated worker created by an isolated, opaque-origin frame. Its content security policy blocks external resources and network requests. Scripts receive copies of object properties and playback events. They have no access to the editor DOM, browser storage or live renderer. Only validated numeric transforms and visibility return to the editor. Script exceptions, invalid transforms and timeouts stop script playback. Abnormal termination may skip the stop callback.
+Review scripts before allowing playback. The project runs in a dedicated worker created by an isolated, opaque-origin frame. Its content security policy blocks external resources and network requests. Scripts receive copies of object properties and playback events. They have no access to the editor DOM, browser storage or live renderer. The editor accepts only validated numeric transforms, visibility, linear RGB and opacity. Script exceptions, invalid values and timeouts stop script playback. A change to the script source during startup requires fresh approval. Abnormal termination may skip the stop callback.
 
 Each object can store eight scripts of up to 65,536 characters each. One preview can run up to 64 scripts totaling 524,288 characters. Browsers must permit a sandboxed frame and a blob worker for script playback.
 
 ## Rendering an image or video
 
 Choose **Render → Image…** for a PNG or JPEG, or **Render → Video…** for a silent WebM clip. Choose the editor view or a scene camera, set the shading mode and output size, then press **Render**. The download omits editor overlays. Cancel during rendering to discard the result and return to the editor.
+
+Image rendering asks for script permission when you press **Render**. If approved, a fresh worker calls `init()`, `start()` and a single `update()` at the current playhead with zero delta. A stopped timeline uses the static pose and the starting time of the selected range. Prior inputs and accumulated motion are discarded. Both raster and path-traced stills use this sample. Cancel the prompt to render the displayed pose without script changes.
 
 Video uses the selected clip or the full timeline and respects playback speed, direction and looping. Choose a duration in seconds, frame rate from 1 to 60 fps and target bitrate from 2 to 12 Mbps. Frames are sampled at fixed intervals, so a slow render keeps its timing. The last frame rounds the clip up to a whole number of frames. Approve scripts at the prompt to include their animation in the video. Cancel the prompt for keyframes alone.
 

@@ -51,7 +51,7 @@ function editScript(script: Script, save: (next: Script) => void) {
     ui(
       "p",
       "",
-      "Play asks before running scripts. Use this.position, this.rotation (radians), this.scale and this.visible. Event time and delta are in milliseconds.",
+      "Play and Render ask before running scripts. Use this.position, this.rotation (radians), this.scale and this.visible. Where available, this.material.color.setRGB(r, g, b) and this.material.opacity use values from 0 to 1. Event time and delta are in milliseconds.",
     ),
     status,
     buttons,

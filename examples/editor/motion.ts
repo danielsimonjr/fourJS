@@ -70,12 +70,27 @@ export function hasPaint(item: Item) {
   );
 }
 
-function rgb(item: Item): Vec {
+/** Read the exact sampled linear RGB, or decode the static swatch. */
+export function paintRGB(item: Item): Vec {
   return (
     item.sampledAppearance?.rgb ??
     ([1, 3, 5].map((i) =>
       srgbToLinear(parseInt(item.color.slice(i, i + 2), 16) / 255),
     ) as Vec)
+  );
+}
+
+/** Map a bounded linear preview to the inspector’s sRGB swatch. */
+export function paintHex(channels: Vec) {
+  return (
+    "#" +
+    channels
+      .map((v) =>
+        Math.round(255 * linearToSrgb(v))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
   );
 }
 
@@ -87,7 +102,7 @@ export function appearanceKey(item: Item) {
     appearance: {
       ...(first.visible !== undefined && { visible: item.visible }),
       ...(first.opacity !== undefined && { opacity: item.opacity ?? 1 }),
-      ...(first.color && { color: rgb(item) }),
+      ...(first.color && { color: paintRGB(item) }),
     },
   };
 }
@@ -142,15 +157,7 @@ export function pose(item: Item, time: number): Item {
         a.interpolation?.color === "step" ? v : v + (end.color![i] - v) * u,
       ) as Vec;
       result.sampledAppearance.rgb = channels;
-      result.color =
-        "#" +
-        channels
-          .map((v) =>
-            Math.round(255 * linearToSrgb(v))
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join("");
+      result.color = paintHex(channels);
     }
   }
   // A transform-only key in an older project retains the authored blend.
@@ -243,7 +250,7 @@ export function editAppearance(
         };
         const values = next.appearance!;
         if (edit.enable) {
-          if (key === "color") values.color ??= rgb(item);
+          if (key === "color") values.color ??= paintRGB(item);
           else if (key === "opacity") values.opacity ??= item.opacity ?? 1;
           else values.visible ??= item.visible;
         } else {
@@ -275,7 +282,7 @@ export function editAppearance(
     else delete frame.interpolation;
   } else if (edit.channel === "color") {
     if (!/^#[\da-f]{6}$/i.test(edit.value)) throw Error("Invalid color.");
-    frame.appearance.color = rgb({
+    frame.appearance.color = paintRGB({
       ...item,
       color: edit.value,
       sampledAppearance: undefined,
