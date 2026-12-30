@@ -812,6 +812,8 @@ export {
 } from "./shader-light.js";
 export {
   setShaderAttributeReferences,
+  setGeometryAttributeRates,
+  usesGeometryAttributeRate,
   resolveShaderAttributeReference,
   type ShaderAttributeReference,
 } from "./shader-attribute-references.js";

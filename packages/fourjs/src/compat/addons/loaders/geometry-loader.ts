@@ -26,8 +26,10 @@ export abstract class GeometryLoader<
 }
 
 /** Three loader color attributes have three components, including on Magics meshes with separate opacity. */
-export function geometryWithRgb(native: NativeGeometry): BufferGeometry {
-  const geometry = new BufferGeometry(native);
+export function geometryWithRgb(
+  native: NativeGeometry,
+  geometry = new BufferGeometry(native),
+): BufferGeometry {
   if (native.colors) {
     const rgb = new Float32Array(native.vertexCount * 3);
     for (let i = 0; i < native.vertexCount; i++) {

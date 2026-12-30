@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4522,
-    "e": 15165,
-    "re": 5484
+    "f": 4530,
+    "e": 15182,
+    "re": 5489
   },
   "s": {
-    "loc": 1170210,
-    "cls": 896,
-    "int": 2010,
-    "fn": 3872,
+    "loc": 1172021,
+    "cls": 900,
+    "int": 2011,
+    "fn": 3879,
     "tg": 77,
     "en": 25,
     "co": 2266,
-    "toi": 2246
+    "toi": 2248
   },
-  "c": { "rtc": 0, "toc": 15, "rtf": 0, "tof": 36, "rtp": [] },
+  "c": { "rtc": 0, "toc": 16, "rtf": 0, "tof": 38, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -462,6 +462,7 @@
         "Fog",
         "FogExp2",
         "BufferGeometry",
+        "InstancedBufferGeometry",
         "BoxGeometry",
         "PlaneGeometry",
         "CircleGeometry",
@@ -582,6 +583,8 @@
         "TextureSource",
         "Texture",
         "DataTexture",
+        "Data3DTexture",
+        "DataArrayTexture",
         "CubeTexture",
         "CanvasTexture",
         "VideoTexture",
@@ -1457,7 +1460,7 @@
       ]
     },
     "packages/render-webgpu": {
-      "f": 70,
+      "f": 71,
       "exp": [
         "ALPHA_HASH_WGSL",
         "queryWebgpuBoundsVisibility",
@@ -1502,6 +1505,7 @@
         "WgpuCubeBackground",
         "WgpuGeometryCache",
         "WgpuGpuTimer",
+        "MaterialEnvironments",
         "WgpuNodePipelineStore",
         "WgpuParticleSimulation",
         "WgpuParticleTrails",

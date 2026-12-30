@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4522
+  totalFiles: 4530
   totalModules: 6
-  totalExports: 15165
+  totalExports: 15182
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13356,6 +13356,32 @@ modules:
             - ClampToEdgeWrapping
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-instanced-geometry.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - usesGeometryAttributeRate
+          typeOnly: false
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-instanced-mesh.test.mjs:
       externalDependencies:
         - vitest
@@ -13496,6 +13522,25 @@ modules:
         - file: packages/fourjs/tests/three-export.mjs
           imports:
             - readByThree
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-layer-textures.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveTextureCount
+            - ArrayTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-light-resources.test.mjs:
@@ -13658,6 +13703,22 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-material-environment.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - getMaterialEnvironment
+            - liveTextureCount
+            - textureMemoryBytes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-materials.test.mjs:
@@ -32718,6 +32779,9 @@ modules:
             - setCubeBackground
             - getEnvironmentIntensity
             - getEnvironmentLight
+            - StandardRenderItem
+            - getMaterialEnvironment
+            - setMaterialEnvironment
             - setEnvironmentLight
           typeOnly: false
       exports: []
@@ -34729,6 +34793,7 @@ modules:
             - liveRenderTargetCount
             - renderTargetMemoryBytes
             - liveTextureCount
+            - textureDisposalCount
             - textureMemoryBytes
           typeOnly: false
         - file: packages/render/src/texture.ts
@@ -35385,6 +35450,8 @@ modules:
           imports:
             - beginShaderDrawUpdates
             - setShaderAttributeReferences
+            - usesGeometryAttributeRate
+            - setGeometryAttributeRates
             - resolveShaderAttributeReference
             - setShaderDrawHooks
             - createShaderPropertyUpdates
@@ -37650,6 +37717,7 @@ modules:
       internalDependencies:
         - file: packages/render/src/index.ts
           imports:
+            - setGeometryAttributeRates
             - setShaderAttributeReferences
           typeOnly: false
         - file: packages/geometry/src/index.ts
@@ -37676,8 +37744,9 @@ modules:
           typeOnly: false
         - file: packages/render-webgl/src/gl-geometry.ts
           imports:
+            - drawGeometryRange
             - GeometryRecord
-          typeOnly: true
+          typeOnly: false
         - file: packages/render-webgl/src/gl-node-program.ts
           imports:
             - emitShaderGraphGlsl
@@ -38351,6 +38420,7 @@ modules:
             - setSceneFog
             - setSceneTextureBackground
             - setEnvironmentLight
+            - setMaterialEnvironment
             - RenderTarget
             - Renderable
             - Sprite
@@ -39277,6 +39347,8 @@ modules:
           imports:
             - Texture
             - setEnvironmentLight
+            - setMaterialEnvironment
+            - StandardRenderItem
             - setCubeBackground
             - PARTICLE_INSTANCE_FLOATS
             - Renderable
@@ -39807,6 +39879,7 @@ modules:
             - Renderable
             - RenderTarget
             - setShaderAttributeReferences
+            - setGeometryAttributeRates
             - Texture
             - createRenderStatistics
             - MAX_LIGHT_SLOTS
@@ -44514,6 +44587,15 @@ modules:
             - registerPmremProbe
           typeOnly: false
       exports: []
+    tests/browser/compat-instanced.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-instanced-check.ts
+          imports:
+            - registerInstancedGeometry
+          typeOnly: false
+      exports: []
     tests/browser/compat-media.spec.ts:
       externalDependencies:
         - "@playwright/test"
@@ -47925,6 +48007,7 @@ modules:
             - EquirectangularReflectionMapping
             - Mesh
             - MeshStandardMaterial
+            - MeshPhysicalMaterial
             - OrthographicCamera
             - PerspectiveCamera
             - PlaneGeometry
@@ -47941,6 +48024,34 @@ modules:
           imports:
             - PMREMGenerator
             - WebGPURenderer
+          typeOnly: false
+      exports: []
+    tests/browser/fixtures/compat-instanced-check.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports:
+        - registerInstancedGeometry
+    tests/browser/fixtures/compat-instanced-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createRenderStatistics
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     tests/browser/fixtures/compat-media-page.ts:
@@ -60931,6 +61042,13 @@ modules:
           imports:
             - planeGeometry
           typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - Data3DTexture
+            - DataArrayTexture
+            - LinearFilter
+            - LinearMipmapLinearFilter
+          typeOnly: false
         - file: packages/materials/src/index.ts
           imports:
             - NodeMaterialBuilder
@@ -64353,6 +64471,15 @@ modules:
         - file: tests/browser/fixtures/compat-pmrem-check.ts
           imports:
             - registerPmremProbe
+          typeOnly: false
+      exports: []
+    tests/browser/webgpu/compat-instanced.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-instanced-check.ts
+          imports:
+            - registerInstancedGeometry
           typeOnly: false
       exports: []
     tests/browser/webgpu/graph-resolve.spec.ts:
@@ -83953,6 +84080,7 @@ modules:
       exports:
         - GeometryAttribute
         - BufferGeometry
+        - InstancedBufferGeometry
         - PrimitiveConstructor
         - BoxGeometry
         - PlaneGeometry
@@ -85664,6 +85792,21 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - isRenderTargetTexture
+            - setMaterialEnvironment
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Euler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+            - UVMapping
+          typeOnly: false
+        - file: packages/fourjs/src/compat/json-resources.ts
+          imports:
+            - resourceTables
+            - libraries
           typeOnly: false
         - file: packages/materials/src/index.ts
           imports:
@@ -85793,6 +85936,7 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - Texture
+            - ArrayTexture
             - VideoTexture
             - VideoFrameTexture
             - VideoTextureSource
@@ -85876,6 +86020,9 @@ modules:
         - TextureSource
         - Texture
         - DataTexture
+        - LayerImage
+        - Data3DTexture
+        - DataArrayTexture
         - CubeTexture
         - CanvasTexture
         - VideoTexture
@@ -86173,6 +86320,7 @@ modules:
             - GeometryAttribute
             - IcosahedronGeometry
             - InstancedBufferAttribute
+            - InstancedBufferGeometry
             - InstancedInterleavedBuffer
             - Int16BufferAttribute
             - Int32BufferAttribute
@@ -86360,11 +86508,14 @@ modules:
             - CubeReflectionMapping
             - CubeRefractionMapping
             - CubeTexture
+            - Data3DTexture
+            - DataArrayTexture
             - DataTexture
             - EquirectangularReflectionMapping
             - EquirectangularRefractionMapping
             - FrameImage
             - ImageUtils
+            - LayerImage
             - LinearFilter
             - LinearMipmapLinearFilter
             - LinearMipmapNearestFilter
@@ -86580,6 +86731,7 @@ modules:
             - createShaderPropertyUpdates
             - createShaderTransformReader
             - setShaderAttributeReferences
+            - setGeometryAttributeRates
             - ShaderAttributeReference
             - ShaderCameraMember
             - ShaderDrawHooks
@@ -86596,6 +86748,7 @@ modules:
       exports:
         - cameraValue
         - transformValue
+        - inferAttributeRate
         - streamValue
         - tslAttributeHooks
     packages/fourjs/src/compat/tsl-attributes.ts:
@@ -86638,6 +86791,7 @@ modules:
           imports:
             - cameraValue
             - streamValue
+            - inferAttributeRate
             - transformValue
           typeOnly: false
         - file: packages/fourjs/src/compat/tsl-uv.ts
@@ -88053,6 +88207,8 @@ modules:
             - CustomToneMapping
             - CylinderGeometry
             - Cylindrical
+            - Data3DTexture
+            - DataArrayTexture
             - DataTexture
             - DataTextureLoader
             - DataUtils
@@ -88116,6 +88272,7 @@ modules:
             - IncrementStencilOp
             - IncrementWrapStencilOp
             - InstancedBufferAttribute
+            - InstancedBufferGeometry
             - InstancedInterleavedBuffer
             - InstancedMesh
             - Int16BufferAttribute
@@ -88139,6 +88296,7 @@ modules:
             - LOD
             - LODLevel
             - LatheGeometry
+            - LayerImage
             - Layers
             - LessCompare
             - LessDepth
@@ -111034,6 +111192,10 @@ modules:
           imports:
             - Node
           typeOnly: true
+        - file: packages/render/src/render-list.ts
+          imports:
+            - StandardRenderItem
+          typeOnly: true
         - file: packages/render/src/texture.ts
           imports:
             - Texture
@@ -111043,6 +111205,8 @@ modules:
         - getEnvironmentIntensity
         - setEnvironmentLight
         - getEnvironmentLight
+        - setMaterialEnvironment
+        - getMaterialEnvironment
     packages/render/src/external-texture.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -112294,6 +112458,7 @@ modules:
             - liveRenderTargetCount
             - renderTargetMemoryBytes
             - liveTextureCount
+            - textureDisposalCount
             - textureMemoryBytes
           typeOnly: false
         - file: packages/render/src/resource-warnings.ts
@@ -112503,6 +112668,8 @@ modules:
           imports:
             - getEnvironmentIntensity
             - getEnvironmentLight
+            - getMaterialEnvironment
+            - setMaterialEnvironment
             - setEnvironmentLight
             - EnvironmentLight
           typeOnly: false
@@ -112707,6 +112874,8 @@ modules:
         - file: packages/render/src/shader-attribute-references.ts
           imports:
             - setShaderAttributeReferences
+            - setGeometryAttributeRates
+            - usesGeometryAttributeRate
             - resolveShaderAttributeReference
             - ShaderAttributeReference
           typeOnly: false
@@ -113400,6 +113569,7 @@ modules:
         - liveRenderTargetCount
         - renderTargetMemoryBytes
         - liveTextureCount
+        - textureDisposalCount
         - textureMemoryBytes
         - DisposedResourceKind
         - warnDisposedInUse
@@ -113522,6 +113692,8 @@ modules:
         - CubeBackground
         - getEnvironmentIntensity
         - getEnvironmentLight
+        - getMaterialEnvironment
+        - setMaterialEnvironment
         - setEnvironmentLight
         - EnvironmentLight
         - projectCubeToSH
@@ -113606,6 +113778,8 @@ modules:
         - ShaderBoundLight
         - ShaderLightProperty
         - setShaderAttributeReferences
+        - setGeometryAttributeRates
+        - usesGeometryAttributeRate
         - resolveShaderAttributeReference
         - ShaderAttributeReference
         - bindShaderBufferAttribute
@@ -115229,6 +115403,7 @@ modules:
         - noteTexture
         - noteRenderTarget
         - textureMemoryBytes
+        - textureDisposalCount
         - renderTargetMemoryBytes
         - liveTextureCount
         - liveRenderTargetCount
@@ -115577,6 +115752,8 @@ modules:
         - setDerivedShaderAttribute
         - setShaderAttributeReferences
         - resolveShaderAttributeReference
+        - setGeometryAttributeRates
+        - usesGeometryAttributeRate
     packages/render/src/shader-background.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -118456,6 +118633,10 @@ modules:
             - morphPositionLocation
             - WebglContext
           typeOnly: false
+        - file: packages/render-webgl/src/gl-batch.ts
+          imports:
+            - InstanceGlContext
+          typeOnly: true
         - file: packages/render-webgl/src/gl-program.ts
           imports:
             - GlBuffer
@@ -118628,6 +118809,7 @@ modules:
           imports:
             - resolveShaderVertexColor
             - resolveShaderAttributeReference
+            - usesGeometryAttributeRate
           typeOnly: false
         - file: packages/render/src/index.ts
           imports:
@@ -119601,6 +119783,7 @@ modules:
           typeOnly: true
         - file: packages/render/src/index.ts
           imports:
+            - EnvironmentLight
             - SceneLights
             - StandardRenderItem
             - TransmissionCapture
@@ -119749,6 +119932,7 @@ modules:
           typeOnly: true
         - file: packages/render/src/index.ts
           imports:
+            - textureDisposalCount
             - warnDisposedInUse
           typeOnly: false
         - file: packages/render-webgl/src/gl-program.ts
@@ -120656,6 +120840,8 @@ modules:
             - RendererCapabilities
             - RendererResourceAllocations
             - ScissorRect
+            - getMaterialEnvironment
+            - EnvironmentLight
             - SceneLights
             - RendererEventMap
             - RendererOptions
@@ -122248,6 +122434,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: packages/render-webgpu/src/wgpu-material-environments.ts
+          imports:
+            - MaterialEnvironments
+          typeOnly: false
         - file: packages/render-webgpu/src/wgpu-static-bundle.ts
           imports:
             - StaticDrawBundles
@@ -122335,6 +122525,7 @@ modules:
             - packViewFog
             - copyCameraProjection
             - getEnvironmentLight
+            - getMaterialEnvironment
             - buildViewRenderList
             - MAX_SKINNING_JOINTS
             - MAX_TEXTURE_SKINNING_JOINTS
@@ -123090,6 +123281,17 @@ modules:
         - shadedVertexStageWgsl
         - litShaderSource
         - litFragmentStageWgsl
+    packages/render-webgpu/src/wgpu-material-environments.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - EnvironmentLight
+            - StandardRenderItem
+          typeOnly: true
+      exports:
+        - MaterialEnvironments
     packages/render-webgpu/src/wgpu-material-face.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -123151,6 +123353,7 @@ modules:
             - countDraw
             - resolveShaderVertexColor
             - resolveShaderAttributeReference
+            - usesGeometryAttributeRate
           typeOnly: false
         - file: packages/render-webgpu/src/alpha-hash.ts
           imports:
@@ -124539,6 +124742,7 @@ modules:
           typeOnly: true
         - file: packages/render/src/index.ts
           imports:
+            - textureDisposalCount
             - warnDisposedInUse
           typeOnly: false
         - file: packages/render-webgpu/src/webgpu-device.ts
@@ -134504,33 +134708,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4522
-  totalSourceFiles: 4522
+  totalTypeScriptFiles: 4530
+  totalSourceFiles: 4530
   totalModules: 6
-  totalLinesOfCode: 1170210
-  totalExports: 15165
+  totalLinesOfCode: 1172021
+  totalExports: 15182
   entryRoots: 91
-  reachableFiles: 1557
+  reachableFiles: 1558
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
-  typeOnlyCircularDeps: 28
-  totalTypeOnlyImports: 2246
+  typeOnlyCircularDeps: 29
+  totalTypeOnlyImports: 2248
   noImporterFileCount: 12
   unusedExportsCount: 182
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
-  typeOnlyCyclicComponents: 15
+  typeOnlyCyclicComponents: 16
   runtimeFilesInCycles: 0
-  typeOnlyFilesInCycles: 36
-  totalClasses: 896
-  totalInterfaces: 2010
-  totalFunctions: 3872
+  typeOnlyFilesInCycles: 38
+  totalClasses: 900
+  totalInterfaces: 2011
+  totalFunctions: 3879
   totalTypeGuards: 77
   totalEnums: 25
   totalConstants: 2266
-  totalReExports: 5484
+  totalReExports: 5489
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -134624,7 +134828,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1557
+  reachableCount: 1558
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

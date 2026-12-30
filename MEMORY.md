@@ -7023,3 +7023,7 @@ Each standard surface borrows its environment. A disposed override restores scen
 ### 2026-12-30 — Array texture uploads
 
 Validate all requested layers before publishing any native revisions. A cloned view shares its source but tracks uploads independently. Only unchanged byte layouts can use partial uploads. The recorded WebGL volume reference applies on both native backends because r187 WebGPU leaves the volume mip chain empty.
+
+### 2026-12-30 — Per-instance geometry rates
+
+A shader graph can opt in to matching custom vertex attribute rates to the bound geometry. Keep explicit declarations strict. Native render lists must bypass single-draw merging for repeated meshes. Adjust bounds or disable frustum culling when the vertex graph moves instances outside the original mesh.

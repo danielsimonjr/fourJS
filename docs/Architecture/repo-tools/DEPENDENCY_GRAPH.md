@@ -84,7 +84,7 @@ The codebase is organized into the following modules:
 - **packages/render-canvas**: 6 files
 - **packages/render-svg**: 8 files
 - **packages/render-webgl**: 69 files
-- **packages/render-webgpu**: 70 files
+- **packages/render-webgpu**: 71 files
 - **packages/scene**: 38 files
 - **packages/serialization**: 9 files
 - **packages/text/bidi**: 6 files
@@ -11547,7 +11547,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/geometry.ts` - The compatibility API accepts integer-valued float indices as well as
+### `packages/fourjs/src/compat/geometry.ts` - Repeats the same topology with per-instance shader inputs. The native
 
 **Workspace Dependencies:**
 
@@ -11576,10 +11576,10 @@ The codebase is organized into the following modules:
 - Classes:
 
   ```text
-  BufferGeometry, BoxGeometry, PlaneGeometry, CircleGeometry, SphereGeometry, RingGeometry,
-  CylinderGeometry, ConeGeometry, CapsuleGeometry, LatheGeometry, TorusGeometry, TorusKnotGeometry,
-  TetrahedronGeometry, OctahedronGeometry, DodecahedronGeometry, IcosahedronGeometry,
-  WireframeGeometry, EdgesGeometry, PolyhedronGeometry, TubeGeometry
+  BufferGeometry, InstancedBufferGeometry, BoxGeometry, PlaneGeometry, CircleGeometry, SphereGeometry,
+  RingGeometry, CylinderGeometry, ConeGeometry, CapsuleGeometry, LatheGeometry, TorusGeometry,
+  TorusKnotGeometry, TetrahedronGeometry, OctahedronGeometry, DodecahedronGeometry,
+  IcosahedronGeometry, WireframeGeometry, EdgesGeometry, PolyhedronGeometry, TubeGeometry
   ```
 
 - Interfaces: `PrimitiveConstructor`
@@ -12510,17 +12510,20 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                  |
-| ------------------- | ----------------------- |
-| `@fourjs/math`      | `Matrix3`               |
-| `@fourjs/render`    | `isRenderTargetTexture` |
-| `@fourjs/materials` | `StandardMaterial`      |
+| Package             | Import                                          |
+| ------------------- | ----------------------------------------------- |
+| `@fourjs/math`      | `Matrix3`                                       |
+| `@fourjs/render`    | `isRenderTargetTexture, setMaterialEnvironment` |
+| `@fourjs/materials` | `StandardMaterial`                              |
 
 **Internal Dependencies:**
 
-| File         | Imports                                                                                    | Type   |
-| ------------ | ------------------------------------------------------------------------------------------ | ------ |
-| `./basic.js` | `Color, MaterialColor, MeshMaterialView, ColorRepresentation, MeshBasicMaterialParameters` | Import |
+| File                  | Imports                                                                                    | Type   |
+| --------------------- | ------------------------------------------------------------------------------------------ | ------ |
+| `./math.js`           | `Euler`                                                                                    | Import |
+| `./texture.js`        | `Texture, UVMapping`                                                                       | Import |
+| `./json-resources.js` | `resourceTables, libraries`                                                                | Import |
+| `./basic.js`          | `Color, MaterialColor, MeshMaterialView, ColorRepresentation, MeshBasicMaterialParameters` | Import |
 
 **Exports:**
 
@@ -12584,11 +12587,11 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/math`      | `Matrix3, Vector2, Vector3`                                                                                                                                             |
-| `@fourjs/materials` | `mapTextureUv`                                                                                                                                                          |
-| `@fourjs/render`    | `Texture, VideoTexture, VideoFrameTexture, VideoTextureSource, DEFAULT_RASTER_MAXIMUM_BYTES, createPrefilteredEnvironment, createRadianceCube, markTextureUpdateRanges` |
+| Package             | Import                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`      | `Matrix3, Vector2, Vector3`                                                                                                                                                           |
+| `@fourjs/materials` | `mapTextureUv`                                                                                                                                                                        |
+| `@fourjs/render`    | `Texture, ArrayTexture, VideoTexture, VideoFrameTexture, VideoTextureSource, DEFAULT_RASTER_MAXIMUM_BYTES, createPrefilteredEnvironment, createRadianceCube, markTextureUpdateRanges` |
 
 **Internal Dependencies:**
 
@@ -12604,8 +12607,14 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Classes: `TextureSource`, `Texture`, `DataTexture`, `CubeTexture`, `CanvasTexture`, `VideoTexture`, `VideoFrameTexture`
-- Interfaces: `TextureMeta`
+- Classes:
+
+  ```text
+  TextureSource, Texture, DataTexture, Data3DTexture, DataArrayTexture, CubeTexture, CanvasTexture,
+  VideoTexture, VideoFrameTexture
+  ```
+
+- Interfaces: `TextureMeta`, `LayerImage`
 - Types: `CubeImage`
 - Constants:
 
@@ -12723,10 +12732,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                            |
-| `@fourjs/render`    | `ShaderCameraBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, ShaderAttributeReference, ShaderCameraMember, ShaderDrawHooks, ShaderTransformMember` |
+| Package             | Import                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                                                       |
+| `@fourjs/render`    | `ShaderCameraBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, setGeometryAttributeRates, ShaderAttributeReference, ShaderCameraMember, ShaderDrawHooks, ShaderTransformMember` |
 
 **Internal Dependencies:**
 
@@ -12737,7 +12746,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `cameraValue`, `transformValue`, `streamValue`, `tslAttributeHooks`
+- Functions: `cameraValue`, `transformValue`, `inferAttributeRate`, `streamValue`, `tslAttributeHooks`
 
 ---
 
@@ -12758,7 +12767,7 @@ The codebase is organized into the following modules:
 | `./attributes.js`             | `InstancedBufferAttribute, Uint8ClampedBufferAttribute`                               | Import             |
 | `./object3d.js`               | `Object3D`                                                                            | Import (type-only) |
 | `./tsl-core.js`               | `node, snapshot, TslInput, TslNode`                                                   | Import             |
-| `./tsl-attribute-bindings.js` | `cameraValue, streamValue, transformValue`                                            | Import             |
+| `./tsl-attribute-bindings.js` | `cameraValue, streamValue, inferAttributeRate, transformValue`                        | Import             |
 | `./tsl-uv.js`                 | `faceDirection, modelWorldMatrix, normalGeometry, normalWorldGeometry, positionLocal` | Import             |
 
 **Exports:**
@@ -22198,7 +22207,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/render/src/environment-light.ts` - environment-light module
+### `packages/render/src/environment-light.ts` - Override a standard surface's incident radiance with a borrowed cube. Clearing
 
 **Workspace Dependencies:**
 
@@ -22212,12 +22221,13 @@ The codebase is organized into the following modules:
 | File                   | Imports                 | Type               |
 | ---------------------- | ----------------------- | ------------------ |
 | `./cube-background.js` | `CubeBackgroundOptions` | Import (type-only) |
+| `./render-list.js`     | `StandardRenderItem`    | Import (type-only) |
 | `./texture.js`         | `Texture`               | Import (type-only) |
 
 **Exports:**
 
 - Interfaces: `EnvironmentLight`
-- Functions: `getEnvironmentIntensity`, `setEnvironmentLight`, `getEnvironmentLight`
+- Functions: `getEnvironmentIntensity`, `setEnvironmentLight`, `getEnvironmentLight`, `setMaterialEnvironment`, `getMaterialEnvironment`
 
 ---
 
@@ -22798,7 +22808,7 @@ The codebase is organized into the following modules:
 | `./weak-owners.js`                    | `CacheSweepSchedule, WeakOwners`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
 | `./surface-size.js`                   | `SurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export (type-only) |
 | `./surface-size.js`                   | `MAXIMUM_SURFACE_DIMENSION, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
-| `./resource-memory.js`                | `liveRenderTargetCount, renderTargetMemoryBytes, liveTextureCount, textureMemoryBytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./resource-memory.js`                | `liveRenderTargetCount, renderTargetMemoryBytes, liveTextureCount, textureDisposalCount, textureMemoryBytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./resource-warnings.js`              | `DisposedResourceKind`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export (type-only) |
 | `./resource-warnings.js`              | `warnDisposedInUse`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./statistics.js`                     | `RenderStatistics, RenderStatisticsReporter`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export (type-only) |
@@ -22824,7 +22834,7 @@ The codebase is organized into the following modules:
 | `./cube-camera.js`                    | `CubeCamera, GL_CUBE_FACE_AIMS, CubeCameraOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./bake-light-probe-grid.js`          | `bakeLightProbeGrid, LightProbeBakeOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./cube-background.js`                | `getCubeBackground, getCubeBackgroundSettings, setCubeBackground, CubeBackgroundOptions, CubeBackground`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
-| `./environment-light.js`              | `getEnvironmentIntensity, getEnvironmentLight, setEnvironmentLight, EnvironmentLight`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./environment-light.js`              | `getEnvironmentIntensity, getEnvironmentLight, getMaterialEnvironment, setMaterialEnvironment, setEnvironmentLight, EnvironmentLight`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./cube-spherical-harmonics.js`       | `projectCubeToSH`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Re-export             |
 | `./node-environment.js`               | `bindNodeEnvironment, resolveNodeEnvironment, NodeEnvironmentBinding`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./prefilter-environment.js`          | `createPrefilteredEnvironment`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
@@ -22862,7 +22872,7 @@ The codebase is organized into the following modules:
 | `./convolution.js`                    | `createConvolutionEffect, createDirectionalBlurEffect, createGaussianKernel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./shader-background.js`              | `ShaderBackgroundBindings, getSceneBackgroundDefaults, setSceneBackgroundDefaults, SceneBackgroundDefaults`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./shader-light.js`                   | `ShaderLightBindings, ShaderBoundLight, ShaderLightProperty`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
-| `./shader-attribute-references.js`    | `setShaderAttributeReferences, resolveShaderAttributeReference, ShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
+| `./shader-attribute-references.js`    | `setShaderAttributeReferences, setGeometryAttributeRates, usesGeometryAttributeRate, resolveShaderAttributeReference, ShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./shader-buffer-attribute.js`        | `bindShaderBufferAttribute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./shader-vertex-color.js`            | `resolveShaderVertexColor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export             |
 | `./shader-velocity.js`                | `ShaderVelocityBindings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
@@ -23008,82 +23018,85 @@ The codebase is organized into the following modules:
   RenderInterpolation, Renderer, RendererBackend, RendererCapabilities, RendererResourceAllocations,
   RendererEventMap, RendererOptions, ResizeRecord, NullRenderer, CacheSweepSchedule, WeakOwners,
   SurfaceSize, MAXIMUM_SURFACE_DIMENSION, resolveSurfaceSize, liveRenderTargetCount,
-  renderTargetMemoryBytes, liveTextureCount, textureMemoryBytes, DisposedResourceKind,
-  warnDisposedInUse, RenderStatistics, RenderStatisticsReporter, createRenderStatistics, countDraw,
-  resetRenderStatistics, supportsRenderStatistics, ArcOptions, CircleOptions, EllipseOptions,
-  ConicGradientPaint, GradientStop, LinearGradientPaint, LineOptions, ObjectPaint, Paint,
-  PathShapeOptions, PatternPaint, PolygonOptions, PolylineOptions, RadialGradientPaint,
-  RectangleOptions, RegularPolygonOptions, RingOptions, SectorOptions, ResolvedConicGradientPaint,
-  ResolvedGradientStop, ResolvedLinearGradientPaint, ResolvedObjectPaint, ResolvedPaint,
-  ResolvedPatternPaint, ResolvedRadialGradientPaint, ResolvedShapeFill, ResolvedSolidPaint,
-  ResolvedStrokeStyle, Shape2DOptions, ShapeFill, ShapePaintPlan, ShapePaintSupport, SolidPaint,
-  StarOptions, StrokeStyle, Arc, Circle, clearRegisteredShapePaints, Ellipse, Line, PathShape,
-  Polygon, Polyline, Rectangle, MAXIMUM_SHAPE_COUNT, RegularPolygon, resolveShapePaintSupport, Ring,
-  Sector, setShapePaintSupport, Shape2D, Star, registerShapePaints, SpriteFrame, SpriteOptions,
-  SpriteTextureCarrier, SpriteTextureRun, Sprite, groupSpritesByTexture, NineSliceSprite,
-  NormalMappedSprite, NineSliceOptions, TextureDimension, TextureFilter, TextureMapRole,
-  TextureMinFilter, TextureSource, Float32TextureSource, TextureWrap, COMPRESSED_BLOCK_BYTES,
-  COMPRESSED_TEXTURE_FORMATS, Texture, compressedLevelBytes, textureTexelBytes,
-  expandNormalizedTexels, isNormalizedByteFormat, TextureFormat, RenderItemSort, RenderListViewport,
-  ViewRenderListOptions, RenderListSorting, buildViewRenderList, buildUnculledViewRenderList,
-  sortRenderListByDepth, HtmlReadbackContext, HTMLTexture, HTMLTextureOptions, GpuReadbackSource,
-  isGpuReadbackSource, GpuReadbackSourceOptions, DEFAULT_RASTER_MAXIMUM_BYTES, createShaderSourceMap,
-  ShaderSourceLocation, ShaderSourceMap, ImageBitmapTexture, VideoFrameTexture, VideoTexture,
-  ImageReadSurface, HostTextureOptions, VideoTextureSource, copyCameraProjection, CubeCamera,
-  GL_CUBE_FACE_AIMS, CubeCameraOptions, bakeLightProbeGrid, LightProbeBakeOptions, getCubeBackground,
-  getCubeBackgroundSettings, setCubeBackground, CubeBackgroundOptions, CubeBackground,
-  getEnvironmentIntensity, getEnvironmentLight, setEnvironmentLight, EnvironmentLight,
-  projectCubeToSH, bindNodeEnvironment, resolveNodeEnvironment, NodeEnvironmentBinding,
-  createPrefilteredEnvironment, createIesTexture, AtmosphericSky, AtmosphericSkyParameters,
-  createRadianceCube, encodeFloat16, decodeFloat16, float16Words, setSceneFog, getSceneFog,
-  packViewFog, SceneFog, TransmissionCapture, projectVisibilityBounds, VisibilityRegion,
-  ClippingGroup, IesProfileBank, validateColorAttachments, AttachmentShader, TextureSliceTarget,
-  textureSliceSize, validateTextureSliceCopy, TextureSlice, setVarianceShadows, VarianceShadowOptions,
-  BatchedMesh, shaderBatchInputs, BatchedMeshOptions, BatchSortMode, FrustumArray, FrustumView,
-  createConvexHullFromObject, setBoxFromObject, expandBoxByObject, BlendMode, captureVoxelShadowMaps,
-  VoxelShadowVisibility, ShadowMapViewer, ShadowMapCapture, PointCloud, createSceneTransitionPass,
-  SceneTransitionOptions, createBrightnessContrastEffect, createExposureEffect,
-  createHueSaturationEffect, createColorCorrectionEffect, createSepiaEffect, createColorifyEffect,
-  createTechnicolorEffect, createTriangleBlurEffect, createContrastAdaptiveSharpenEffect,
-  DotScreenPass, FilmPass, createImageEdgeEffect, createHeightNormalEffect, ImageEdgeFilter,
-  registerExtendedTextureFormats, CameraFacingSprite, CameraFacingSpriteOptions, ArrayTexture,
-  createVignetteEffect, createMirrorEffect, createKaleidoscopeEffect, MirrorSide,
-  createTiltShiftEffect, createFocusEffect, createLuminosityHighPassEffect, createConvolutionEffect,
-  createDirectionalBlurEffect, createGaussianKernel, ShaderBackgroundBindings,
-  getSceneBackgroundDefaults, setSceneBackgroundDefaults, SceneBackgroundDefaults,
-  ShaderLightBindings, ShaderBoundLight, ShaderLightProperty, setShaderAttributeReferences,
-  resolveShaderAttributeReference, ShaderAttributeReference, bindShaderBufferAttribute,
-  resolveShaderVertexColor, ShaderVelocityBindings, shaderToneMapRgb, shaderToneMapping,
-  shaderToneMappingExposure, updateShaderToneMappingExposure, ShaderToneMappingOperator,
-  shaderRenderOutput, ShaderRenderOutputOptions, filmicToneShader, ExternalTexture,
-  createPoissonDenoisePass, PoissonDenoiseOptions, getSceneBackgroundColor, setSceneBackgroundColor,
-  getSceneTextureBackground, setSceneTextureBackground, packStandardLightClusters,
-  StandardLightClusterOptions, LightMapper, IrradianceSampler, LightMapperOptions,
-  assignClusteredLights, ClusteredLambertMaterial, ClusteredLambertOptions, scalarVolumeParameters,
-  ScalarVolume, createCopyEffect, createBlendEffect, createTextureOverlayEffect,
-  createDepthVisualizationEffect, DepthVisualizationOptions, MaskedEffectSequence, MaskedEffectStep,
-  ShaderRenderTexture, convertToShaderTexture, ShaderRenderTextureOptions, MultiscaleBloomPass,
-  markTextureUpdateRanges, copyTextureSource, cloneDataTexture, cloneRenderTarget,
-  createFlakeNormalMap, FlakeSurface, TextureComputation, TextureVariable, WoodMaterial,
-  WoodMaterialOptions, WoodProjection, resolveTextureRegionCopy, TextureRegionCopy, LiveWoodMaterial,
-  registerLiveWood, LiveWoodOptions, GGX_ENERGY_WORDS, GGX_DFG_LUT_HALVES, GGX_DFG_LUT_SIZE,
-  ggxDfgLutBytes, woodShaders, resolveFramebufferCopy, FramebufferCopyRegion, validateAttachmentClear,
-  AttachmentClear, Fog, FogExp2, ShadowAtlasRefresh, ShadowView, shaderIntegerLiteral,
-  shaderVaryingName, shaderPackingExpression, VoxelConeTracer, VoxelConeOptions, VoxelConeSample,
-  VoxelIrradianceVolume, VoxelMipLevel, gatherVoxelScreen, voxelDiffuseEffect, VoxelScreenOptions,
-  ShaderMorphBindings, ShaderInstanceBindings, ShaderInstanceSource, materialXNoiseSource,
-  materialXNoiseCall, PassNode, PassTexture, ToonOutlinePassNode, depthPass, pass, passTexture,
-  toonOutlineMeshes, toonOutlinePass, PassNodeOptions, PassNodeScope, ToonOutlinePassOptions,
-  SHADER_REFLECTOR_FLIP, SHADER_REFLECTOR_PROJECTION, ShaderReflector, shaderReflectorSample,
-  ShaderReflectorOptions, ShaderReflectorOutput, ShaderReflectorRenderer, CubeRenderTarget, QuadMesh,
-  CubeCaptureOptions, CubeRenderTargetOptions, ChainMap, Color4, InspectorBase, RendererBlendMode,
-  rendererUtils, resetRendererAndSceneState, resetRendererState, resetSceneState,
-  restoreRendererAndSceneState, restoreRendererState, restoreSceneState, saveRendererAndSceneState,
-  saveRendererState, saveSceneState, InspectorEventMap, RendererAndSceneState, RendererBlendingMode,
-  RendererState, RenderObjectFunction, RenderStateHost, SceneState, PMREM_BLUR_SAMPLES,
-  PMREM_GGX_SAMPLES, PMREM_INTEGRATION_LEVELS, PMREM_INTEGRATION_SIZE, PMREM_LOD_MIN, PMREM_MIN_SIZE,
-  PmremGenerator, createPmremCube, pmremCaptureSize, pmremCubeDirection, pmremLodToRoughness,
-  PmremCube, PmremFromSceneOptions, PmremResult, contactShadowPass, weightedTransparencyPass,
+  renderTargetMemoryBytes, liveTextureCount, textureDisposalCount, textureMemoryBytes,
+  DisposedResourceKind, warnDisposedInUse, RenderStatistics, RenderStatisticsReporter,
+  createRenderStatistics, countDraw, resetRenderStatistics, supportsRenderStatistics, ArcOptions,
+  CircleOptions, EllipseOptions, ConicGradientPaint, GradientStop, LinearGradientPaint, LineOptions,
+  ObjectPaint, Paint, PathShapeOptions, PatternPaint, PolygonOptions, PolylineOptions,
+  RadialGradientPaint, RectangleOptions, RegularPolygonOptions, RingOptions, SectorOptions,
+  ResolvedConicGradientPaint, ResolvedGradientStop, ResolvedLinearGradientPaint, ResolvedObjectPaint,
+  ResolvedPaint, ResolvedPatternPaint, ResolvedRadialGradientPaint, ResolvedShapeFill,
+  ResolvedSolidPaint, ResolvedStrokeStyle, Shape2DOptions, ShapeFill, ShapePaintPlan,
+  ShapePaintSupport, SolidPaint, StarOptions, StrokeStyle, Arc, Circle, clearRegisteredShapePaints,
+  Ellipse, Line, PathShape, Polygon, Polyline, Rectangle, MAXIMUM_SHAPE_COUNT, RegularPolygon,
+  resolveShapePaintSupport, Ring, Sector, setShapePaintSupport, Shape2D, Star, registerShapePaints,
+  SpriteFrame, SpriteOptions, SpriteTextureCarrier, SpriteTextureRun, Sprite, groupSpritesByTexture,
+  NineSliceSprite, NormalMappedSprite, NineSliceOptions, TextureDimension, TextureFilter,
+  TextureMapRole, TextureMinFilter, TextureSource, Float32TextureSource, TextureWrap,
+  COMPRESSED_BLOCK_BYTES, COMPRESSED_TEXTURE_FORMATS, Texture, compressedLevelBytes,
+  textureTexelBytes, expandNormalizedTexels, isNormalizedByteFormat, TextureFormat, RenderItemSort,
+  RenderListViewport, ViewRenderListOptions, RenderListSorting, buildViewRenderList,
+  buildUnculledViewRenderList, sortRenderListByDepth, HtmlReadbackContext, HTMLTexture,
+  HTMLTextureOptions, GpuReadbackSource, isGpuReadbackSource, GpuReadbackSourceOptions,
+  DEFAULT_RASTER_MAXIMUM_BYTES, createShaderSourceMap, ShaderSourceLocation, ShaderSourceMap,
+  ImageBitmapTexture, VideoFrameTexture, VideoTexture, ImageReadSurface, HostTextureOptions,
+  VideoTextureSource, copyCameraProjection, CubeCamera, GL_CUBE_FACE_AIMS, CubeCameraOptions,
+  bakeLightProbeGrid, LightProbeBakeOptions, getCubeBackground, getCubeBackgroundSettings,
+  setCubeBackground, CubeBackgroundOptions, CubeBackground, getEnvironmentIntensity,
+  getEnvironmentLight, getMaterialEnvironment, setMaterialEnvironment, setEnvironmentLight,
+  EnvironmentLight, projectCubeToSH, bindNodeEnvironment, resolveNodeEnvironment,
+  NodeEnvironmentBinding, createPrefilteredEnvironment, createIesTexture, AtmosphericSky,
+  AtmosphericSkyParameters, createRadianceCube, encodeFloat16, decodeFloat16, float16Words,
+  setSceneFog, getSceneFog, packViewFog, SceneFog, TransmissionCapture, projectVisibilityBounds,
+  VisibilityRegion, ClippingGroup, IesProfileBank, validateColorAttachments, AttachmentShader,
+  TextureSliceTarget, textureSliceSize, validateTextureSliceCopy, TextureSlice, setVarianceShadows,
+  VarianceShadowOptions, BatchedMesh, shaderBatchInputs, BatchedMeshOptions, BatchSortMode,
+  FrustumArray, FrustumView, createConvexHullFromObject, setBoxFromObject, expandBoxByObject,
+  BlendMode, captureVoxelShadowMaps, VoxelShadowVisibility, ShadowMapViewer, ShadowMapCapture,
+  PointCloud, createSceneTransitionPass, SceneTransitionOptions, createBrightnessContrastEffect,
+  createExposureEffect, createHueSaturationEffect, createColorCorrectionEffect, createSepiaEffect,
+  createColorifyEffect, createTechnicolorEffect, createTriangleBlurEffect,
+  createContrastAdaptiveSharpenEffect, DotScreenPass, FilmPass, createImageEdgeEffect,
+  createHeightNormalEffect, ImageEdgeFilter, registerExtendedTextureFormats, CameraFacingSprite,
+  CameraFacingSpriteOptions, ArrayTexture, createVignetteEffect, createMirrorEffect,
+  createKaleidoscopeEffect, MirrorSide, createTiltShiftEffect, createFocusEffect,
+  createLuminosityHighPassEffect, createConvolutionEffect, createDirectionalBlurEffect,
+  createGaussianKernel, ShaderBackgroundBindings, getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults, SceneBackgroundDefaults, ShaderLightBindings, ShaderBoundLight,
+  ShaderLightProperty, setShaderAttributeReferences, setGeometryAttributeRates,
+  usesGeometryAttributeRate, resolveShaderAttributeReference, ShaderAttributeReference,
+  bindShaderBufferAttribute, resolveShaderVertexColor, ShaderVelocityBindings, shaderToneMapRgb,
+  shaderToneMapping, shaderToneMappingExposure, updateShaderToneMappingExposure,
+  ShaderToneMappingOperator, shaderRenderOutput, ShaderRenderOutputOptions, filmicToneShader,
+  ExternalTexture, createPoissonDenoisePass, PoissonDenoiseOptions, getSceneBackgroundColor,
+  setSceneBackgroundColor, getSceneTextureBackground, setSceneTextureBackground,
+  packStandardLightClusters, StandardLightClusterOptions, LightMapper, IrradianceSampler,
+  LightMapperOptions, assignClusteredLights, ClusteredLambertMaterial, ClusteredLambertOptions,
+  scalarVolumeParameters, ScalarVolume, createCopyEffect, createBlendEffect,
+  createTextureOverlayEffect, createDepthVisualizationEffect, DepthVisualizationOptions,
+  MaskedEffectSequence, MaskedEffectStep, ShaderRenderTexture, convertToShaderTexture,
+  ShaderRenderTextureOptions, MultiscaleBloomPass, markTextureUpdateRanges, copyTextureSource,
+  cloneDataTexture, cloneRenderTarget, createFlakeNormalMap, FlakeSurface, TextureComputation,
+  TextureVariable, WoodMaterial, WoodMaterialOptions, WoodProjection, resolveTextureRegionCopy,
+  TextureRegionCopy, LiveWoodMaterial, registerLiveWood, LiveWoodOptions, GGX_ENERGY_WORDS,
+  GGX_DFG_LUT_HALVES, GGX_DFG_LUT_SIZE, ggxDfgLutBytes, woodShaders, resolveFramebufferCopy,
+  FramebufferCopyRegion, validateAttachmentClear, AttachmentClear, Fog, FogExp2, ShadowAtlasRefresh,
+  ShadowView, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, VoxelConeTracer,
+  VoxelConeOptions, VoxelConeSample, VoxelIrradianceVolume, VoxelMipLevel, gatherVoxelScreen,
+  voxelDiffuseEffect, VoxelScreenOptions, ShaderMorphBindings, ShaderInstanceBindings,
+  ShaderInstanceSource, materialXNoiseSource, materialXNoiseCall, PassNode, PassTexture,
+  ToonOutlinePassNode, depthPass, pass, passTexture, toonOutlineMeshes, toonOutlinePass,
+  PassNodeOptions, PassNodeScope, ToonOutlinePassOptions, SHADER_REFLECTOR_FLIP,
+  SHADER_REFLECTOR_PROJECTION, ShaderReflector, shaderReflectorSample, ShaderReflectorOptions,
+  ShaderReflectorOutput, ShaderReflectorRenderer, CubeRenderTarget, QuadMesh, CubeCaptureOptions,
+  CubeRenderTargetOptions, ChainMap, Color4, InspectorBase, RendererBlendMode, rendererUtils,
+  resetRendererAndSceneState, resetRendererState, resetSceneState, restoreRendererAndSceneState,
+  restoreRendererState, restoreSceneState, saveRendererAndSceneState, saveRendererState,
+  saveSceneState, InspectorEventMap, RendererAndSceneState, RendererBlendingMode, RendererState,
+  RenderObjectFunction, RenderStateHost, SceneState, PMREM_BLUR_SAMPLES, PMREM_GGX_SAMPLES,
+  PMREM_INTEGRATION_LEVELS, PMREM_INTEGRATION_SIZE, PMREM_LOD_MIN, PMREM_MIN_SIZE, PmremGenerator,
+  createPmremCube, pmremCaptureSize, pmremCubeDirection, pmremLodToRoughness, PmremCube,
+  PmremFromSceneOptions, PmremResult, contactShadowPass, weightedTransparencyPass,
   ContactShadowOptions, DepthImage
   ```
 
@@ -24112,7 +24125,12 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `noteTexture`, `noteRenderTarget`, `textureMemoryBytes`, `renderTargetMemoryBytes`, `liveTextureCount`, `liveRenderTargetCount`, `trackRenderDisposable`, `releaseRenderDisposable`
+- Functions:
+
+  ```text
+  noteTexture, noteRenderTarget, textureMemoryBytes, textureDisposalCount, renderTargetMemoryBytes,
+  liveTextureCount, liveRenderTargetCount, trackRenderDisposable, releaseRenderDisposable
+  ```
 
 ---
 
@@ -24397,7 +24415,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Types: `ShaderAttributeReference`
-- Functions: `setDerivedShaderAttribute`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`
+- Functions: `setDerivedShaderAttribute`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `setGeometryAttributeRates`, `usesGeometryAttributeRate`
 
 ---
 
@@ -26602,6 +26620,7 @@ The codebase is organized into the following modules:
 | File              | Imports                                                                                                                                                                                                                                                                                                              | Type               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `./gl-program.js` | `COLOR_ATTRIBUTE_LOCATION, GL, JOINTS_ATTRIBUTE_LOCATION, NORMAL_ATTRIBUTE_LOCATION, TANGENT_ATTRIBUTE_LOCATION, NORMAL1_ATTRIBUTE_LOCATION, POSITION_ATTRIBUTE_LOCATION, POSITION1_ATTRIBUTE_LOCATION, UV_ATTRIBUTE_LOCATION, WEIGHTS_ATTRIBUTE_LOCATION, morphNormalLocation, morphPositionLocation, WebglContext` | Import             |
+| `./gl-batch.js`   | `InstanceGlContext`                                                                                                                                                                                                                                                                                                  | Import (type-only) |
 | `./gl-program.js` | `GlBuffer, GlVertexArray`                                                                                                                                                                                                                                                                                            | Import (type-only) |
 
 **Exports:**
@@ -26758,10 +26777,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                      |
-| ---------------- | ----------------------------------------------------------- |
-| `@fourjs/render` | `resolveShaderVertexColor, resolveShaderAttributeReference` |
-| `@fourjs/render` | `NodeRenderItem, ShaderCustomAttribute`                     |
+| Package          | Import                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `resolveShaderVertexColor, resolveShaderAttributeReference, usesGeometryAttributeRate` |
+| `@fourjs/render` | `NodeRenderItem, ShaderCustomAttribute`                                                |
 
 **Internal Dependencies:**
 
@@ -27326,11 +27345,11 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                 |
-| ---------------- | ------------------------------------------------------ |
-| `@fourjs/scene`  | `Camera, Node`                                         |
-| `@fourjs/math`   | `Matrix4`                                              |
-| `@fourjs/render` | `SceneLights, StandardRenderItem, TransmissionCapture` |
+| Package          | Import                                                                   |
+| ---------------- | ------------------------------------------------------------------------ |
+| `@fourjs/scene`  | `Camera, Node`                                                           |
+| `@fourjs/math`   | `Matrix4`                                                                |
+| `@fourjs/render` | `EnvironmentLight, SceneLights, StandardRenderItem, TransmissionCapture` |
 
 **Internal Dependencies:**
 
@@ -27411,7 +27430,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render` | `float16Words, textureTexelBytes`         |
 | `@fourjs/core`   | `DEV, FourError, devWarnOnce`             |
 | `@fourjs/render` | `SpriteRenderItem`                        |
-| `@fourjs/render` | `warnDisposedInUse`                       |
+| `@fourjs/render` | `textureDisposalCount, warnDisposedInUse` |
 
 **Internal Dependencies:**
 
@@ -27753,15 +27772,15 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `woodShaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@fourjs/core`   | `DEV, devWarnOnce, EventEmitter, FourError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@fourjs/math`   | `Frustum, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@fourjs/render` | `MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, buildViewRenderList, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectUnshadowedSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, intersectScissor, resolveViewRect, validateReadbackRegion, COLOR_GRADE_DEFAULTS, EffectRenderPass, StaticBatchScene, InstancedRun, GraphEffect, PickingService, RenderItem, RenderItemKind, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, ScissorRect, SceneLights, RendererEventMap, RendererOptions, ScreenEffectRenderer` |
+| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `woodShaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@fourjs/core`   | `DEV, devWarnOnce, EventEmitter, FourError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@fourjs/math`   | `Frustum, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@fourjs/render` | `MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, buildViewRenderList, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectUnshadowedSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, intersectScissor, resolveViewRect, validateReadbackRegion, COLOR_GRADE_DEFAULTS, EffectRenderPass, StaticBatchScene, InstancedRun, GraphEffect, PickingService, RenderItem, RenderItemKind, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, ScissorRect, getMaterialEnvironment, EnvironmentLight, SceneLights, RendererEventMap, RendererOptions, ScreenEffectRenderer` |
 
 **Internal Dependencies:**
 
@@ -28403,57 +28422,58 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@fourjs/math`   | `Frustum, writeNormalMatrixOrIdentity, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@fourjs/render` | `COLOR_GRADE_DEFAULTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, copyCameraProjection, getEnvironmentLight, buildViewRenderList, MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, SKIN_PALETTE_TEXELS_PER_JOINT, SKIN_PALETTE_TEXTURE_WIDTH, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, isSkinnedLitItem, isSkinnedUnlitItem, intersectScissor, resolveViewRect, PixelRect, validateReadbackRegion, EffectRenderPass, StaticBatchScene, InstancedRun, RenderBatch, PickingService, RenderInterpolation, RenderItem, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, RendererEventMap, RendererOptions, ScissorRect, TONE_MAPPING_OPERATORS` |
-| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@fourjs/math`   | `Frustum, writeNormalMatrixOrIdentity, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@fourjs/render` | `COLOR_GRADE_DEFAULTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, copyCameraProjection, getEnvironmentLight, getMaterialEnvironment, buildViewRenderList, MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, SKIN_PALETTE_TEXELS_PER_JOINT, SKIN_PALETTE_TEXTURE_WIDTH, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, isSkinnedLitItem, isSkinnedUnlitItem, intersectScissor, resolveViewRect, PixelRect, validateReadbackRegion, EffectRenderPass, StaticBatchScene, InstancedRun, RenderBatch, PickingService, RenderInterpolation, RenderItem, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, RendererEventMap, RendererOptions, ScissorRect, TONE_MAPPING_OPERATORS` |
+| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Internal Dependencies:**
 
-| File                            | Imports                                                                                                                                                                                                                                                      | Type               |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| `./wgpu-static-bundle.js`       | `StaticDrawBundles`                                                                                                                                                                                                                                          | Import             |
-| `./counted-compute-kernel.js`   | `createCountedComputeKernel, CountedComputeKernel, CountedComputeKernelOptions`                                                                                                                                                                              | Import             |
-| `./wgpu-pipeline-cache.js`      | `materialBlend`                                                                                                                                                                                                                                              | Import             |
-| `./wgpu-depth-bias.js`          | `polygonBias`                                                                                                                                                                                                                                                | Import             |
-| `./wgpu-multisample.js`         | `targetColorAttachment, targetPipeline, multisampleScenePass`                                                                                                                                                                                                | Import             |
-| `./wgpu-fog.js`                 | `FOG_OFFSET, FOG_BINDING_BYTES`                                                                                                                                                                                                                              | Import             |
-| `./wgpu-ies-registry.js`        | `wgpuClusters, wgpuIes, wgpuProbeGrid`                                                                                                                                                                                                                       | Import             |
-| `./target-resources.js`         | `webgpuTargetResources`                                                                                                                                                                                                                                      | Import             |
-| `./visibility-target.js`        | `webgpuVisibilityTarget`                                                                                                                                                                                                                                     | Import             |
-| `./wgpu-cube-background.js`     | `WgpuCubeBackground, textureBackgroundSource`                                                                                                                                                                                                                | Import             |
-| `./webgpu-device.js`            | `GPU_BUFFER_USAGE, GPU_TEXTURE_USAGE, UNIFORM_STRIDE_BYTES, Gpu, GpuBindGroup, GpuBindGroupLayout, GpuBuffer, GpuCanvasContext, GpuCommandEncoder, GpuDevice, GpuRenderPassEncoder, GpuRenderPipeline, GpuSampler, GpuTexture, GpuTextureView, WebgpuCanvas` | Import             |
-| `./wgpu-bindings.js`            | `DRAW_COLOR_OFFSET, DRAW_MODEL_OFFSET, DRAW_NORMAL_OFFSET, DRAW_VIEW_PROJECTION_OFFSET, MAP_BIND_GROUP_INDEX, createDrawBindGroupLayout, createSurfaceBindGroupLayout`                                                                                       | Import             |
-| `./wgpu-cutout.js`              | `writeCutoutUvRows`                                                                                                                                                                                                                                          | Import             |
-| `./wgpu-batch.js`               | `WgpuRenderBatching`                                                                                                                                                                                                                                         | Import (type-only) |
-| `./wgpu-effect.js`              | `EFFECT_BIND_GROUP_INDEX, EFFECT_PASS_VERTEX_COUNT, EFFECT_UNIFORM_BYTES, createEffectBindGroupLayout, WgpuEffectKind`                                                                                                                                       | Import             |
-| `./wgpu-geometry.js`            | `geometryTopology, submitMeshDraw, CacheableGeometry, WgpuGeometryCache, WgpuGeometryRecord`                                                                                                                                                                 | Import             |
-| `./wgpu-gpu-timer.js`           | `WgpuGpuTimer`                                                                                                                                                                                                                                               | Import             |
-| `./wgpu-lights.js`              | `LIGHTS_BIND_GROUP_INDEX, LIGHT_BINDING_BYTES, LIGHT_UNIFORM_STRIDE_BYTES, LIGHT_UNIFORM_STRIDE_FLOATS, SHADED_MAP_BIND_GROUP_INDEX, SHADED_MR_BIND_GROUP_INDEX, createLightsBindGroupLayout, writeLightUniforms`                                            | Import             |
-| `./wgpu-compute.js`             | `WgpuComputeCache, createComputeBuffer, readComputeBufferBytes, writeComputeBuffer, ComputeBufferOptions, ComputePassDescriptor, WgpuComputeBuffer`                                                                                                          | Import             |
-| `./wgpu-readback-buffer.js`     | `ComputeReadbackOptions, WgpuReadbackBuffer`                                                                                                                                                                                                                 | Import (type-only) |
-| `./wgpu-particles.js`           | `PARTICLE_MODEL_OFFSET, PARTICLE_PROJECTION_OFFSET, PARTICLE_VIEW_OFFSET, WgpuParticleCache, createParticleBindGroupLayout, WgpuParticleRecord`                                                                                                              | Import             |
-| `./wgpu-particle-simulation.js` | `ParticleDepthSource, WgpuParticleSimulation, WgpuParticleSimulationOptions`                                                                                                                                                                                 | Import             |
-| `./wgpu-pipeline-cache.js`      | `WgpuPipelineCache, materialDepthTest, WgpuPipelineDescriptor`                                                                                                                                                                                               | Import             |
-| `./wgpu-pipeline-memo.js`       | `WgpuPipelineMemo, createPipelineRequest`                                                                                                                                                                                                                    | Import             |
-| `./wgpu-storage-texture.js`     | `WgpuStorageTexture, StorageTextureOptions`                                                                                                                                                                                                                  | Import (type-only) |
-| `./wgpu-readback.js`            | `readTexturePixels, readbackBytesPerRow`                                                                                                                                                                                                                     | Import             |
-| `./wgpu-render-target.js`       | `RENDER_TARGET_COLOR_FORMAT, RENDER_TARGET_DEPTH_TEXTURE_FORMAT, WgpuRenderTargetCache, WgpuTransientTargetPool, WgpuRenderTargetRecord`                                                                                                                     | Import             |
-| `./wgpu-standard.js`            | `STANDARD_EMISSIVE_OFFSET, STANDARD_MORPH_WEIGHTS_OFFSET, STANDARD_SURFACE_OFFSET, STANDARD_COAT_OFFSET, STANDARD_UNIFORM_BYTES, STANDARD_UV_UNIFORM_BYTES, createStandardBindGroupLayout`                                                                   | Import             |
-| `./wgpu-sprite.js`              | `createSpriteBindGroupLayout`                                                                                                                                                                                                                                | Import             |
-| `./wgpu-shadow.js`              | `SHADOW_LIGHT_UNIFORM_BYTES, SHADOW_MAP_BINDING, SHADOW_SAMPLER_BINDING, createShadowLightsBindGroupLayout, createShadowSampler, writeShadowUniforms`                                                                                                        | Import             |
-| `./wgpu-stencil.js`             | `CLEAR_STENCIL, applyStencilReference, frameWantsStencil, stencilDescriptor`                                                                                                                                                                                 | Import             |
-| `./wgpu-texture.js`             | `WgpuTextureCache, supportedCompressedFormats, WgpuCacheableTexture, WgpuTextureRecord`                                                                                                                                                                      | Import             |
-| `./wgpu-node-registry.js`       | `resolveWebgpuNodeMaterialPipelineFactory, WgpuNodeFrameState, WgpuNodeMaterialPipelines`                                                                                                                                                                    | Import             |
-| `./wgpu-picking-registry.js`    | `resolvePickingServiceFactory, PickingRendererHost`                                                                                                                                                                                                          | Import             |
-| `./wgpu-skinning-registry.js`   | `resolveSkinningPipelineFactory, SkinnedPrograms, SkinningPipelineHost, WgpuSkinnedDrawDescriptor, WgpuSkinnedShadowDescriptor`                                                                                                                              | Import             |
-| `./wgpu-surface-group.js`       | `WgpuSurfaceGroupCache, SurfaceSources`                                                                                                                                                                                                                      | Import             |
-| `./wgpu-unlit.js`               | `CLEAR_VERTEX_COUNT, DRAW_MORPH_WEIGHT_OFFSET, DRAW_MORPH_WEIGHTS_OFFSET, morphHasNormals, morphTargetCount, morphVariant, WgpuMorph`                                                                                                                        | Import             |
+| File                              | Imports                                                                                                                                                                                                                                                      | Type               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `./wgpu-material-environments.js` | `MaterialEnvironments`                                                                                                                                                                                                                                       | Import             |
+| `./wgpu-static-bundle.js`         | `StaticDrawBundles`                                                                                                                                                                                                                                          | Import             |
+| `./counted-compute-kernel.js`     | `createCountedComputeKernel, CountedComputeKernel, CountedComputeKernelOptions`                                                                                                                                                                              | Import             |
+| `./wgpu-pipeline-cache.js`        | `materialBlend`                                                                                                                                                                                                                                              | Import             |
+| `./wgpu-depth-bias.js`            | `polygonBias`                                                                                                                                                                                                                                                | Import             |
+| `./wgpu-multisample.js`           | `targetColorAttachment, targetPipeline, multisampleScenePass`                                                                                                                                                                                                | Import             |
+| `./wgpu-fog.js`                   | `FOG_OFFSET, FOG_BINDING_BYTES`                                                                                                                                                                                                                              | Import             |
+| `./wgpu-ies-registry.js`          | `wgpuClusters, wgpuIes, wgpuProbeGrid`                                                                                                                                                                                                                       | Import             |
+| `./target-resources.js`           | `webgpuTargetResources`                                                                                                                                                                                                                                      | Import             |
+| `./visibility-target.js`          | `webgpuVisibilityTarget`                                                                                                                                                                                                                                     | Import             |
+| `./wgpu-cube-background.js`       | `WgpuCubeBackground, textureBackgroundSource`                                                                                                                                                                                                                | Import             |
+| `./webgpu-device.js`              | `GPU_BUFFER_USAGE, GPU_TEXTURE_USAGE, UNIFORM_STRIDE_BYTES, Gpu, GpuBindGroup, GpuBindGroupLayout, GpuBuffer, GpuCanvasContext, GpuCommandEncoder, GpuDevice, GpuRenderPassEncoder, GpuRenderPipeline, GpuSampler, GpuTexture, GpuTextureView, WebgpuCanvas` | Import             |
+| `./wgpu-bindings.js`              | `DRAW_COLOR_OFFSET, DRAW_MODEL_OFFSET, DRAW_NORMAL_OFFSET, DRAW_VIEW_PROJECTION_OFFSET, MAP_BIND_GROUP_INDEX, createDrawBindGroupLayout, createSurfaceBindGroupLayout`                                                                                       | Import             |
+| `./wgpu-cutout.js`                | `writeCutoutUvRows`                                                                                                                                                                                                                                          | Import             |
+| `./wgpu-batch.js`                 | `WgpuRenderBatching`                                                                                                                                                                                                                                         | Import (type-only) |
+| `./wgpu-effect.js`                | `EFFECT_BIND_GROUP_INDEX, EFFECT_PASS_VERTEX_COUNT, EFFECT_UNIFORM_BYTES, createEffectBindGroupLayout, WgpuEffectKind`                                                                                                                                       | Import             |
+| `./wgpu-geometry.js`              | `geometryTopology, submitMeshDraw, CacheableGeometry, WgpuGeometryCache, WgpuGeometryRecord`                                                                                                                                                                 | Import             |
+| `./wgpu-gpu-timer.js`             | `WgpuGpuTimer`                                                                                                                                                                                                                                               | Import             |
+| `./wgpu-lights.js`                | `LIGHTS_BIND_GROUP_INDEX, LIGHT_BINDING_BYTES, LIGHT_UNIFORM_STRIDE_BYTES, LIGHT_UNIFORM_STRIDE_FLOATS, SHADED_MAP_BIND_GROUP_INDEX, SHADED_MR_BIND_GROUP_INDEX, createLightsBindGroupLayout, writeLightUniforms`                                            | Import             |
+| `./wgpu-compute.js`               | `WgpuComputeCache, createComputeBuffer, readComputeBufferBytes, writeComputeBuffer, ComputeBufferOptions, ComputePassDescriptor, WgpuComputeBuffer`                                                                                                          | Import             |
+| `./wgpu-readback-buffer.js`       | `ComputeReadbackOptions, WgpuReadbackBuffer`                                                                                                                                                                                                                 | Import (type-only) |
+| `./wgpu-particles.js`             | `PARTICLE_MODEL_OFFSET, PARTICLE_PROJECTION_OFFSET, PARTICLE_VIEW_OFFSET, WgpuParticleCache, createParticleBindGroupLayout, WgpuParticleRecord`                                                                                                              | Import             |
+| `./wgpu-particle-simulation.js`   | `ParticleDepthSource, WgpuParticleSimulation, WgpuParticleSimulationOptions`                                                                                                                                                                                 | Import             |
+| `./wgpu-pipeline-cache.js`        | `WgpuPipelineCache, materialDepthTest, WgpuPipelineDescriptor`                                                                                                                                                                                               | Import             |
+| `./wgpu-pipeline-memo.js`         | `WgpuPipelineMemo, createPipelineRequest`                                                                                                                                                                                                                    | Import             |
+| `./wgpu-storage-texture.js`       | `WgpuStorageTexture, StorageTextureOptions`                                                                                                                                                                                                                  | Import (type-only) |
+| `./wgpu-readback.js`              | `readTexturePixels, readbackBytesPerRow`                                                                                                                                                                                                                     | Import             |
+| `./wgpu-render-target.js`         | `RENDER_TARGET_COLOR_FORMAT, RENDER_TARGET_DEPTH_TEXTURE_FORMAT, WgpuRenderTargetCache, WgpuTransientTargetPool, WgpuRenderTargetRecord`                                                                                                                     | Import             |
+| `./wgpu-standard.js`              | `STANDARD_EMISSIVE_OFFSET, STANDARD_MORPH_WEIGHTS_OFFSET, STANDARD_SURFACE_OFFSET, STANDARD_COAT_OFFSET, STANDARD_UNIFORM_BYTES, STANDARD_UV_UNIFORM_BYTES, createStandardBindGroupLayout`                                                                   | Import             |
+| `./wgpu-sprite.js`                | `createSpriteBindGroupLayout`                                                                                                                                                                                                                                | Import             |
+| `./wgpu-shadow.js`                | `SHADOW_LIGHT_UNIFORM_BYTES, SHADOW_MAP_BINDING, SHADOW_SAMPLER_BINDING, createShadowLightsBindGroupLayout, createShadowSampler, writeShadowUniforms`                                                                                                        | Import             |
+| `./wgpu-stencil.js`               | `CLEAR_STENCIL, applyStencilReference, frameWantsStencil, stencilDescriptor`                                                                                                                                                                                 | Import             |
+| `./wgpu-texture.js`               | `WgpuTextureCache, supportedCompressedFormats, WgpuCacheableTexture, WgpuTextureRecord`                                                                                                                                                                      | Import             |
+| `./wgpu-node-registry.js`         | `resolveWebgpuNodeMaterialPipelineFactory, WgpuNodeFrameState, WgpuNodeMaterialPipelines`                                                                                                                                                                    | Import             |
+| `./wgpu-picking-registry.js`      | `resolvePickingServiceFactory, PickingRendererHost`                                                                                                                                                                                                          | Import             |
+| `./wgpu-skinning-registry.js`     | `resolveSkinningPipelineFactory, SkinnedPrograms, SkinningPipelineHost, WgpuSkinnedDrawDescriptor, WgpuSkinnedShadowDescriptor`                                                                                                                              | Import             |
+| `./wgpu-surface-group.js`         | `WgpuSurfaceGroupCache, SurfaceSources`                                                                                                                                                                                                                      | Import             |
+| `./wgpu-unlit.js`                 | `CLEAR_VERTEX_COUNT, DRAW_MORPH_WEIGHT_OFFSET, DRAW_MORPH_WEIGHTS_OFFSET, morphHasNormals, morphTargetCount, morphVariant, WgpuMorph`                                                                                                                        | Import             |
 
 **Exports:**
 
@@ -28800,6 +28820,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/render-webgpu/src/wgpu-material-environments.ts` - Frame-local light block indices. Slot zero always contains scene lighting,
+
+**Workspace Dependencies:**
+
+| Package          | Import                                 |
+| ---------------- | -------------------------------------- |
+| `@fourjs/render` | `EnvironmentLight, StandardRenderItem` |
+
+**Exports:**
+
+- Classes: `MaterialEnvironments`
+
+---
+
 ### `packages/render-webgpu/src/wgpu-material-face.ts` - wgpu-material-face module
 
 **Exports:**
@@ -28832,7 +28866,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render` | `isShaderComparison, isShaderIntegerType, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, resolveNodeEnvironment, writeEffectViewport`                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@fourjs/render` | `effectColorAttachments, effectAttachmentFeedback, EffectRenderPass`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@fourjs/scene`  | `Node`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference, usesGeometryAttributeRate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@fourjs/render` | `EffectDestinationRect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@fourjs/render` | `renderItemFace`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@fourjs/core`   | `DEV, FourError, devWarnOnce, Disposable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -29508,7 +29542,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render` | `textureTexelBytes, float16Words, encodeFloat16, decodeFloat16` |
 | `@fourjs/core`   | `DEV, FourError, devWarnOnce`                                   |
 | `@fourjs/render` | `RenderItem`                                                    |
-| `@fourjs/render` | `warnDisposedInUse`                                             |
+| `@fourjs/render` | `textureDisposalCount, warnDisposedInUse`                       |
 
 **Internal Dependencies:**
 
@@ -34106,8 +34140,8 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
 | `packages/fourjs/src/compat/three`              | 45 files     | 1 file     |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
@@ -34117,8 +34151,8 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
+| `packages/fourjs/src/compat/math`               | 2 files      | 34 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/fourjs/src/compat/math`               | 2 files      | 33 files   |
 | `packages/fourjs/src/compat/object3d`           | 6 files      | 28 files   |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
 | `packages/fourjs/src/compat/basic`              | 4 files      | 29 files   |
@@ -34138,10 +34172,10 @@ The codebase is organized into the following modules:
 
 ## Circular Dependency Analysis
 
-**15 cyclic components detected** (strongly connected components of the import graph):
+**16 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 0 (0 files; require attention)
-- **Type-only components**: 15 (36 files; a type-only import closes each cycle)
+- **Type-only components**: 16 (38 files; a type-only import closes each cycle)
 
 ### Type-Only Cyclic Components
 
@@ -34163,11 +34197,11 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (5): `packages/math/src/matrix3.ts`, `packages/math/src/matrix4.ts`, `packages/math/src/quaternion.ts`, `packages/math/src/vector2.ts`, `packages/math/src/vector3.ts`
 - packages/physics/src/solver-registry.ts -> packages/physics/src/world.ts -> packages/physics/src/solver-registry.ts
   - Members (2): `packages/physics/src/solver-registry.ts`, `packages/physics/src/world.ts`
+- packages/render-webgl/src/gl-batch.ts -> packages/render-webgl/src/gl-geometry.ts -> packages/render-webgl/src/gl-batch.ts
+  - Members (2): `packages/render-webgl/src/gl-batch.ts`, `packages/render-webgl/src/gl-geometry.ts`
 - packages/render-webgl/src/gl-particles-registry.ts -> packages/render-webgl/src/gl-particles.ts -> packages/render-webgl/src/gl-particles-registry.ts
   - Members (2): `packages/render-webgl/src/gl-particles-registry.ts`, `packages/render-webgl/src/gl-particles.ts`
-- packages/render-webgl/src/gl-probe-grid-registry.ts -> packages/render-webgl/src/gl-program.ts -> packages/render-webgl/src/gl-probe-grid-registry.ts
-  - Members (2): `packages/render-webgl/src/gl-probe-grid-registry.ts`, `packages/render-webgl/src/gl-program.ts`
-- ... and 5 more
+- ... and 6 more
 
 ---
 
@@ -34472,7 +34506,7 @@ graph TD
         N219[external-texture]
         N220[framebuffer-copy]
         N221[fxaa-r187.wgsl]
-        N222[...60 more]
+        N222[...61 more]
     end
 
     subgraph Packages/scene
@@ -34669,21 +34703,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4522    |
+| Total Source Files          | 4530    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1170210 |
-| Total Exports               | 15165   |
-| Total Re-exports            | 5484    |
-| Total Classes               | 896     |
-| Total Interfaces            | 2010    |
-| Total Functions             | 3872    |
+| Total Lines of Code         | 1172021 |
+| Total Exports               | 15182   |
+| Total Re-exports            | 5489    |
+| Total Classes               | 900     |
+| Total Interfaces            | 2011    |
+| Total Functions             | 3879    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2246    |
+| Type-only Imports           | 2248    |
 | Runtime Cyclic Components   | 0       |
-| Type-only Cyclic Components | 15      |
+| Type-only Cyclic Components | 16      |
 | Files in Runtime Cycles     | 0       |
-| Files in Type-only Cycles   | 36      |
+| Files in Type-only Cycles   | 38      |
 
 ---
 

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4522,
+    "totalFiles": 4530,
     "totalModules": 6,
-    "totalExports": 15165
+    "totalExports": 15182
   },
   "modules": {
     "benchmarks": {
@@ -15572,6 +15572,38 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-instanced-geometry.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["usesGeometryAttributeRate"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-instanced-mesh.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -15735,6 +15767,28 @@
           {
             "file": "packages/fourjs/tests/three-export.mjs",
             "imports": ["readByThree"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-layer-textures.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveTextureCount", "ArrayTexture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -15926,6 +15980,27 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-material-environment.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "getMaterialEnvironment",
+              "liveTextureCount",
+              "textureMemoryBytes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -38591,6 +38666,9 @@
               "setCubeBackground",
               "getEnvironmentIntensity",
               "getEnvironmentLight",
+              "StandardRenderItem",
+              "getMaterialEnvironment",
+              "setMaterialEnvironment",
               "setEnvironmentLight"
             ],
             "typeOnly": false
@@ -40967,6 +41045,7 @@
               "liveRenderTargetCount",
               "renderTargetMemoryBytes",
               "liveTextureCount",
+              "textureDisposalCount",
               "textureMemoryBytes"
             ],
             "typeOnly": false
@@ -41770,6 +41849,8 @@
             "imports": [
               "beginShaderDrawUpdates",
               "setShaderAttributeReferences",
+              "usesGeometryAttributeRate",
+              "setGeometryAttributeRates",
               "resolveShaderAttributeReference",
               "setShaderDrawHooks",
               "createShaderPropertyUpdates",
@@ -44458,7 +44539,10 @@
         "internalDependencies": [
           {
             "file": "packages/render/src/index.ts",
-            "imports": ["setShaderAttributeReferences"],
+            "imports": [
+              "setGeometryAttributeRates",
+              "setShaderAttributeReferences"
+            ],
             "typeOnly": false
           },
           {
@@ -44488,8 +44572,8 @@
           },
           {
             "file": "packages/render-webgl/src/gl-geometry.ts",
-            "imports": ["GeometryRecord"],
-            "typeOnly": true
+            "imports": ["drawGeometryRange", "GeometryRecord"],
+            "typeOnly": false
           },
           {
             "file": "packages/render-webgl/src/gl-node-program.ts",
@@ -45293,6 +45377,7 @@
               "setSceneFog",
               "setSceneTextureBackground",
               "setEnvironmentLight",
+              "setMaterialEnvironment",
               "RenderTarget",
               "Renderable",
               "Sprite",
@@ -46385,6 +46470,8 @@
             "imports": [
               "Texture",
               "setEnvironmentLight",
+              "setMaterialEnvironment",
+              "StandardRenderItem",
               "setCubeBackground",
               "PARTICLE_INSTANCE_FLOATS",
               "Renderable",
@@ -46992,6 +47079,7 @@
               "Renderable",
               "RenderTarget",
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
               "Texture",
               "createRenderStatistics",
               "MAX_LIGHT_SLOTS",
@@ -52551,6 +52639,18 @@
         ],
         "exports": []
       },
+      "tests/browser/compat-instanced.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-instanced-check.ts",
+            "imports": ["registerInstancedGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/compat-media.spec.ts": {
         "externalDependencies": ["@playwright/test", "vite"],
         "nodeDependencies": ["node:url"],
@@ -56594,6 +56694,7 @@
               "EquirectangularReflectionMapping",
               "Mesh",
               "MeshStandardMaterial",
+              "MeshPhysicalMaterial",
               "OrthographicCamera",
               "PerspectiveCamera",
               "PlaneGeometry",
@@ -56611,6 +56712,40 @@
           {
             "file": "packages/fourjs/src/compat/webgpu.ts",
             "imports": ["PMREMGenerator", "WebGPURenderer"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/fixtures/compat-instanced-check.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerInstancedGeometry"]
+      },
+      "tests/browser/fixtures/compat-instanced-page.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createRenderStatistics"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -72406,6 +72541,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "Data3DTexture",
+              "DataArrayTexture",
+              "LinearFilter",
+              "LinearMipmapLinearFilter"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/materials/src/index.ts",
             "imports": ["NodeMaterialBuilder", "shaderBlurredTexture"],
             "typeOnly": false
@@ -76466,6 +76611,18 @@
           {
             "file": "tests/browser/fixtures/compat-pmrem-check.ts",
             "imports": ["registerPmremProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/webgpu/compat-instanced.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-instanced-check.ts",
+            "imports": ["registerInstancedGeometry"],
             "typeOnly": false
           }
         ],
@@ -99261,6 +99418,7 @@
         "exports": [
           "GeometryAttribute",
           "BufferGeometry",
+          "InstancedBufferGeometry",
           "PrimitiveConstructor",
           "BoxGeometry",
           "PlaneGeometry",
@@ -101222,7 +101380,22 @@
           },
           {
             "file": "packages/render/src/index.ts",
-            "imports": ["isRenderTargetTexture"],
+            "imports": ["isRenderTargetTexture", "setMaterialEnvironment"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Euler"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture", "UVMapping"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/json-resources.ts",
+            "imports": ["resourceTables", "libraries"],
             "typeOnly": false
           },
           {
@@ -101386,6 +101559,7 @@
             "file": "packages/render/src/index.ts",
             "imports": [
               "Texture",
+              "ArrayTexture",
               "VideoTexture",
               "VideoFrameTexture",
               "VideoTextureSource",
@@ -101483,6 +101657,9 @@
           "TextureSource",
           "Texture",
           "DataTexture",
+          "LayerImage",
+          "Data3DTexture",
+          "DataArrayTexture",
           "CubeTexture",
           "CanvasTexture",
           "VideoTexture",
@@ -101799,6 +101976,7 @@
               "GeometryAttribute",
               "IcosahedronGeometry",
               "InstancedBufferAttribute",
+              "InstancedBufferGeometry",
               "InstancedInterleavedBuffer",
               "Int16BufferAttribute",
               "Int32BufferAttribute",
@@ -102020,11 +102198,14 @@
               "CubeReflectionMapping",
               "CubeRefractionMapping",
               "CubeTexture",
+              "Data3DTexture",
+              "DataArrayTexture",
               "DataTexture",
               "EquirectangularReflectionMapping",
               "EquirectangularRefractionMapping",
               "FrameImage",
               "ImageUtils",
+              "LayerImage",
               "LinearFilter",
               "LinearMipmapLinearFilter",
               "LinearMipmapNearestFilter",
@@ -102270,6 +102451,7 @@
               "createShaderPropertyUpdates",
               "createShaderTransformReader",
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
               "ShaderAttributeReference",
               "ShaderCameraMember",
               "ShaderDrawHooks",
@@ -102291,6 +102473,7 @@
         "exports": [
           "cameraValue",
           "transformValue",
+          "inferAttributeRate",
           "streamValue",
           "tslAttributeHooks"
         ]
@@ -102340,7 +102523,12 @@
           },
           {
             "file": "packages/fourjs/src/compat/tsl-attribute-bindings.ts",
-            "imports": ["cameraValue", "streamValue", "transformValue"],
+            "imports": [
+              "cameraValue",
+              "streamValue",
+              "inferAttributeRate",
+              "transformValue"
+            ],
             "typeOnly": false
           },
           {
@@ -103866,6 +104054,8 @@
               "CustomToneMapping",
               "CylinderGeometry",
               "Cylindrical",
+              "Data3DTexture",
+              "DataArrayTexture",
               "DataTexture",
               "DataTextureLoader",
               "DataUtils",
@@ -103929,6 +104119,7 @@
               "IncrementStencilOp",
               "IncrementWrapStencilOp",
               "InstancedBufferAttribute",
+              "InstancedBufferGeometry",
               "InstancedInterleavedBuffer",
               "InstancedMesh",
               "Int16BufferAttribute",
@@ -103952,6 +104143,7 @@
               "LOD",
               "LODLevel",
               "LatheGeometry",
+              "LayerImage",
               "Layers",
               "LessCompare",
               "LessDepth",
@@ -130672,6 +130864,11 @@
             "typeOnly": true
           },
           {
+            "file": "packages/render/src/render-list.ts",
+            "imports": ["StandardRenderItem"],
+            "typeOnly": true
+          },
+          {
             "file": "packages/render/src/texture.ts",
             "imports": ["Texture"],
             "typeOnly": true
@@ -130681,7 +130878,9 @@
           "EnvironmentLight",
           "getEnvironmentIntensity",
           "setEnvironmentLight",
-          "getEnvironmentLight"
+          "getEnvironmentLight",
+          "setMaterialEnvironment",
+          "getMaterialEnvironment"
         ]
       },
       "packages/render/src/external-texture.ts": {
@@ -132184,6 +132383,7 @@
               "liveRenderTargetCount",
               "renderTargetMemoryBytes",
               "liveTextureCount",
+              "textureDisposalCount",
               "textureMemoryBytes"
             ],
             "typeOnly": false
@@ -132440,6 +132640,8 @@
             "imports": [
               "getEnvironmentIntensity",
               "getEnvironmentLight",
+              "getMaterialEnvironment",
+              "setMaterialEnvironment",
               "setEnvironmentLight",
               "EnvironmentLight"
             ],
@@ -132694,6 +132896,8 @@
             "file": "packages/render/src/shader-attribute-references.ts",
             "imports": [
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
+              "usesGeometryAttributeRate",
               "resolveShaderAttributeReference",
               "ShaderAttributeReference"
             ],
@@ -133459,6 +133663,7 @@
           "liveRenderTargetCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
+          "textureDisposalCount",
           "textureMemoryBytes",
           "DisposedResourceKind",
           "warnDisposedInUse",
@@ -133581,6 +133786,8 @@
           "CubeBackground",
           "getEnvironmentIntensity",
           "getEnvironmentLight",
+          "getMaterialEnvironment",
+          "setMaterialEnvironment",
           "setEnvironmentLight",
           "EnvironmentLight",
           "projectCubeToSH",
@@ -133665,6 +133872,8 @@
           "ShaderBoundLight",
           "ShaderLightProperty",
           "setShaderAttributeReferences",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate",
           "resolveShaderAttributeReference",
           "ShaderAttributeReference",
           "bindShaderBufferAttribute",
@@ -135517,6 +135726,7 @@
           "noteTexture",
           "noteRenderTarget",
           "textureMemoryBytes",
+          "textureDisposalCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
           "liveRenderTargetCount",
@@ -135917,7 +136127,9 @@
           "ShaderAttributeReference",
           "setDerivedShaderAttribute",
           "setShaderAttributeReferences",
-          "resolveShaderAttributeReference"
+          "resolveShaderAttributeReference",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate"
         ]
       },
       "packages/render/src/shader-background.ts": {
@@ -139274,6 +139486,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/render-webgl/src/gl-batch.ts",
+            "imports": ["InstanceGlContext"],
+            "typeOnly": true
+          },
+          {
             "file": "packages/render-webgl/src/gl-program.ts",
             "imports": ["GlBuffer", "GlVertexArray"],
             "typeOnly": true
@@ -139467,7 +139684,8 @@
             "file": "packages/render/src/index.ts",
             "imports": [
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ],
             "typeOnly": false
           },
@@ -140620,6 +140838,7 @@
           {
             "file": "packages/render/src/index.ts",
             "imports": [
+              "EnvironmentLight",
               "SceneLights",
               "StandardRenderItem",
               "TransmissionCapture"
@@ -140798,7 +141017,7 @@
           },
           {
             "file": "packages/render/src/index.ts",
-            "imports": ["warnDisposedInUse"],
+            "imports": ["textureDisposalCount", "warnDisposedInUse"],
             "typeOnly": false
           },
           {
@@ -141870,6 +142089,8 @@
               "RendererCapabilities",
               "RendererResourceAllocations",
               "ScissorRect",
+              "getMaterialEnvironment",
+              "EnvironmentLight",
               "SceneLights",
               "RendererEventMap",
               "RendererOptions",
@@ -143741,6 +143962,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "packages/render-webgpu/src/wgpu-material-environments.ts",
+            "imports": ["MaterialEnvironments"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/render-webgpu/src/wgpu-static-bundle.ts",
             "imports": ["StaticDrawBundles"],
             "typeOnly": false
@@ -143846,6 +144072,7 @@
               "packViewFog",
               "copyCameraProjection",
               "getEnvironmentLight",
+              "getMaterialEnvironment",
               "buildViewRenderList",
               "MAX_SKINNING_JOINTS",
               "MAX_TEXTURE_SKINNING_JOINTS",
@@ -144744,6 +144971,18 @@
           "litFragmentStageWgsl"
         ]
       },
+      "packages/render-webgpu/src/wgpu-material-environments.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["EnvironmentLight", "StandardRenderItem"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["MaterialEnvironments"]
+      },
       "packages/render-webgpu/src/wgpu-material-face.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -144819,7 +145058,8 @@
             "imports": [
               "countDraw",
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ],
             "typeOnly": false
           },
@@ -146515,7 +146755,7 @@
           },
           {
             "file": "packages/render/src/index.ts",
-            "imports": ["warnDisposedInUse"],
+            "imports": ["textureDisposalCount", "warnDisposedInUse"],
             "typeOnly": false
           },
           {
@@ -158023,33 +158263,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4522,
-    "totalSourceFiles": 4522,
+    "totalTypeScriptFiles": 4530,
+    "totalSourceFiles": 4530,
     "totalModules": 6,
-    "totalLinesOfCode": 1170210,
-    "totalExports": 15165,
+    "totalLinesOfCode": 1172021,
+    "totalExports": 15182,
     "entryRoots": 91,
-    "reachableFiles": 1557,
+    "reachableFiles": 1558,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
-    "typeOnlyCircularDeps": 28,
-    "totalTypeOnlyImports": 2246,
+    "typeOnlyCircularDeps": 29,
+    "totalTypeOnlyImports": 2248,
     "noImporterFileCount": 12,
     "unusedExportsCount": 182,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
-    "typeOnlyCyclicComponents": 15,
+    "typeOnlyCyclicComponents": 16,
     "runtimeFilesInCycles": 0,
-    "typeOnlyFilesInCycles": 36,
-    "totalClasses": 896,
-    "totalInterfaces": 2010,
-    "totalFunctions": 3872,
+    "typeOnlyFilesInCycles": 38,
+    "totalClasses": 900,
+    "totalInterfaces": 2011,
+    "totalFunctions": 3879,
     "totalTypeGuards": 77,
     "totalEnums": 25,
     "totalConstants": 2266,
-    "totalReExports": 5484
+    "totalReExports": 5489
   },
   "reachability": {
     "roots": [
@@ -158145,7 +158385,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1557,
+    "reachableCount": 1558,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

@@ -44,6 +44,7 @@ import { bindTslUniforms } from "./tsl-uniforms.js";
 export interface MeshBasicNodeMaterialParameters extends MaterialParameters {
   color?: ColorRepresentation;
   colorNode?: TslNode | null;
+  positionNode?: TslNode | null;
   opacityNode?: TslNode | null;
 }
 
@@ -54,6 +55,9 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
   override readonly type = "MeshBasicNodeMaterial";
   readonly color = new Color();
   colorNode: TslNode | null = null;
+  /** Object-local vertex position, before the model and camera transforms. */
+  positionNode: TslNode | null = null;
+  #positionNode?: TslNode | null;
   opacityNode: TslNode | null = null;
   #colorNode?: TslNode | null;
   #opacityNode?: TslNode | null;
@@ -66,6 +70,8 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
   override setValues(options: MeshBasicNodeMaterialParameters) {
     super.setValues(options);
     if (options.color !== undefined) this.color.set(options.color);
+    if (options.positionNode !== undefined)
+      this.positionNode = options.positionNode;
     if (options.colorNode !== undefined) this.colorNode = options.colorNode;
     if (options.opacityNode !== undefined)
       this.opacityNode = options.opacityNode;
@@ -82,11 +88,20 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
     if (
       !this.nativeMaterial ||
       this.colorNode !== this.#colorNode ||
+      this.positionNode !== this.#positionNode ||
       this.opacityNode !== this.#opacityNode ||
       (!this.colorNode && !this.#constant.equals(this.color)) ||
       this.nativeMaterial.transparent !== this.transparent
     ) {
       const builder = new NodeMaterialBuilder();
+      if (this.positionNode) {
+        const position = snapshot(this.positionNode)(builder);
+        if (builder.typeOf(position) !== "vec3")
+          throw new TypeError("Use vec3 for positionNode.");
+        builder.output.positionOffset = position.subtract(
+          builder.attribute("position"),
+        );
+      }
       const expr = snapshot(
         this.colorNode ?? vec4(this.color.r, this.color.g, this.color.b, 1),
       )(builder);
@@ -134,6 +149,7 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
       this.nativeMaterial = next;
       this.#constant.copy(this.color);
       this.#colorNode = this.colorNode;
+      this.#positionNode = this.positionNode;
       this.#opacityNode = this.opacityNode;
     }
     return this.syncGraph(

@@ -219,8 +219,12 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
     const source = doc(input),
       data = doc(source.data),
       attrs = doc(data.attributes);
-    if (
+    const instanced =
       source.type === "InstancedBufferGeometry" ||
+      source.isInstancedBufferGeometry === true;
+    if (
+      (source.isInstancedBufferGeometry !== undefined &&
+        source.isInstancedBufferGeometry !== instanced) ||
       (data.morphAttributes !== undefined &&
         Object.keys(doc(data.morphAttributes)).length > 0) ||
       (attrs.skinIndex === undefined) !== (attrs.skinWeight === undefined)
@@ -256,40 +260,50 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
     const rgb = attrs.color !== undefined && doc(attrs.color).itemSize === 3;
     // Object JSON stores topology on the draw, not the vertex data. Decode
     // once without triangle alignment, including interleaved position data.
-    const asset = parseThreeBufferGeometry(source, { mode: "points" });
-    const count = asset.geometry.indices?.length ?? asset.geometry.vertexCount;
-    if (count % 3 === 0) asset.geometry.mode = "triangles";
-    const geometry = rgb
-      ? geometryWithRgb(asset.geometry)
-      : new G.BufferGeometry(asset.geometry);
-    if (data.index && doc(data.index).type === "Uint8Array") {
-      geometry.setIndex(
-        new G.Uint8BufferAttribute(doc(data.index).array as number[], 1),
-      );
-    }
-    // Native vertex streams carry the usage hint, but neither of these fields.
-    const field = restoreFields(data);
-    for (const [key, value] of Object.entries(attrs)) {
-      const info = doc(value);
-      if (info.isInterleavedBufferAttribute === true)
-        geometry.setAttribute(key, field(info));
-      else restorePacked(geometry, key, info);
-      const { name, gpuType } = info;
-      if (name !== undefined) {
-        if (typeof name !== "string")
-          throw new TypeError("Expected a geometry attribute name.");
-        geometry.attributes[key].name = name;
+    const asset = parseThreeBufferGeometry(
+      instanced ? { ...source, isInstancedBufferGeometry: true } : source,
+      { mode: "points" },
+    );
+    try {
+      const count =
+        asset.geometry.indices?.length ?? asset.geometry.vertexCount;
+      if (count % 3 === 0) asset.geometry.mode = "triangles";
+      const geometry = instanced
+        ? new G.InstancedBufferGeometry(asset.geometry)
+        : new G.BufferGeometry(asset.geometry);
+      if (rgb) geometryWithRgb(asset.geometry, geometry);
+      if (data.index && doc(data.index).type === "Uint8Array") {
+        geometry.setIndex(
+          new G.Uint8BufferAttribute(doc(data.index).array as number[], 1),
+        );
       }
-      if (gpuType !== undefined)
-        geometry.attributes[key].gpuType = finite(gpuType);
+      // Native vertex streams carry the usage hint, but neither of these fields.
+      const field = restoreFields(data);
+      for (const [key, value] of Object.entries(attrs)) {
+        const info = doc(value);
+        if (info.isInterleavedBufferAttribute === true)
+          geometry.setAttribute(key, field(info));
+        else restorePacked(geometry, key, info);
+        const { name, gpuType } = info;
+        if (name !== undefined) {
+          if (typeof name !== "string")
+            throw new TypeError("Expected a geometry attribute name.");
+          geometry.attributes[key].name = name;
+        }
+        if (gpuType !== undefined)
+          geometry.attributes[key].gpuType = finite(gpuType);
+      }
+      geometry.name = asset.name;
+      geometry.userData = { ...asset.userData };
+      const b = asset.boundingSphere;
+      const boundingSphere = b
+        ? new Sphere(new Vector3().fromArray(b.center), b.radius)
+        : null;
+      return Object.assign(geometry, { boundingSphere });
+    } catch (error) {
+      asset.geometry.dispose();
+      throw error;
     }
-    geometry.name = asset.name;
-    geometry.userData = { ...asset.userData };
-    const b = asset.boundingSphere;
-    const boundingSphere = b
-      ? new Sphere(new Vector3().fromArray(b.center), b.radius)
-      : null;
-    return Object.assign(geometry, { boundingSphere });
   }
 }
 
@@ -314,7 +328,8 @@ const primitives = {
 };
 function geometryFrom(d: Doc, table: Record<string, Shape>) {
   const type = id(d.type);
-  if (type === "BufferGeometry") return new BufferGeometryLoader().parse(d);
+  if (type === "BufferGeometry" || type === "InstancedBufferGeometry")
+    return new BufferGeometryLoader().parse(d);
   const userData = doc(d.userData ?? {});
   let geometry: G.BufferGeometry;
   if (type === "ShapeGeometry" || type === "ExtrudeGeometry") {

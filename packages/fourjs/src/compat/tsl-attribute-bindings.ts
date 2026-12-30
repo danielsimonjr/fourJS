@@ -8,6 +8,7 @@ import {
   createShaderPropertyUpdates,
   createShaderTransformReader,
   setShaderAttributeReferences,
+  setGeometryAttributeRates,
   type ShaderAttributeReference,
   type ShaderCameraMember,
   type ShaderDrawHooks,
@@ -19,6 +20,7 @@ import { Object3D } from "./object3d.js";
 type Transform = ReturnType<typeof createShaderTransformReader>;
 class Accessors {
   camera?: ShaderCameraBindings;
+  inferred?: Set<string>;
   readonly transforms = new Map<string, Transform>();
   readonly attributes = new Map<string, ShaderAttributeReference>();
 }
@@ -63,6 +65,13 @@ export function transformValue(
     return b.uniform(name, layout[member]);
   });
 }
+/** TSL attributes with no explicit rate defer that part of their layout to the draw. */
+export function inferAttributeRate(
+  builder: ShaderGraphBuilder,
+  name: string,
+): void {
+  (bindings(builder).inferred ??= new Set()).add(name);
+}
 /** Bind a captured stream independently of the geometry's named attributes. */
 export function streamValue(
   type: ShaderCustomAttribute["type"],
@@ -83,6 +92,11 @@ export function tslAttributeHooks(
 ): ShaderDrawHooks | undefined {
   const data = tracked.get(builder);
   if (!data) return;
+  if (data.inferred) {
+    setGeometryAttributeRates(material, data.inferred);
+    // Static geometry metadata alone needs no per-frame or per-object hooks.
+    if (!data.camera && !data.attributes.size && !data.transforms.size) return;
+  }
   if (data.attributes.size)
     setShaderAttributeReferences(material, Object.fromEntries(data.attributes));
   const names = new Set(material.reflection.uniforms.map((u) => u.name));
