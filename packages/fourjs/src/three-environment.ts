@@ -24,7 +24,11 @@ function coefficient(value: unknown, fallback: number) {
   return value;
 }
 /** Project readable scene pixels onto six linear faces, within the native image budget. */
-export function panoramaFaces(source: Texture, maxSize = source.height) {
+export function panoramaFaces(
+  source: Texture,
+  maxSize = source.height,
+  exact = false,
+) {
   const pixels = source.data;
   if (!pixels || !["rgba8unorm", "rgba16float"].includes(source.format))
     throw new RangeError(
@@ -41,11 +45,13 @@ export function panoramaFaces(source: Texture, maxSize = source.height) {
   return equirectangularToCube(
     { width: source.width, height: source.height, data },
     {
-      faceSize: Math.min(
-        source.height,
-        maxSize,
-        Math.floor(Math.sqrt(DEFAULT_MAXIMUM_BYTES / 96)),
-      ),
+      faceSize: exact
+        ? maxSize
+        : Math.min(
+            source.height,
+            maxSize,
+            Math.floor(Math.sqrt(DEFAULT_MAXIMUM_BYTES / 96)),
+          ),
       filter: source.filter,
     },
   );

@@ -13937,6 +13937,30 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
     return (fy * 1024 + fx * 4 + channel) % 251;
   }
 
+  it("bounds synchronous rectangles before allocating readback memory", async () => {
+    const { renderer, gl } = await initialized();
+    const large = new RenderTarget({
+      width: 4096,
+      height: 4096,
+      format: "rgba16float",
+    });
+    const small = new RenderTarget({ width: 3, height: 2 });
+    gl.reset();
+    expect(() => renderer.readPixelsSync(large)).toThrow(/64 MiB/);
+    expect(() =>
+      renderer.readPixelsSync(small, new Rectangle2(0, 0, 4, 1)),
+    ).toThrow();
+    expect(gl.callsOf("readPixels")).toHaveLength(0);
+    expect(
+      new Uint8Array(
+        renderer.readPixelsSync(small, new Rectangle2(1, 1, 1, 1)),
+      )[0],
+    ).toBe(patternByte(1, 1, 0));
+    expect(renderer.readPixelsSync(small).byteLength).toBe(24);
+    large.dispose();
+    small.dispose();
+    renderer.dispose();
+  });
   it("allocates half-float colour attachments only on supported contexts and reads floats", async () => {
     const { renderer, gl } = await initialized();
     const target = new RenderTarget({

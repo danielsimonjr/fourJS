@@ -665,6 +665,7 @@ export { copyCameraProjection } from "@fourjs/scene";
 export {
   CubeCamera,
   GL_CUBE_FACE_AIMS,
+  unpackCubeAtlas,
   type CubeCameraOptions,
 } from "./cube-camera.js";
 export {

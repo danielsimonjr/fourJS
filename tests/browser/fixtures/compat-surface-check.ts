@@ -187,4 +187,38 @@ export function registerSurfaceTest(gpu: boolean) {
       );
     });
   });
+
+  test("CubeCamera captures and samples all six directions, then refreshes a single face", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-cube-target-page.mjs",
+      "[data-compat-cube=ready]",
+    );
+    const pixels = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatCubePasses(gpu: boolean): Promise<number[][]>;
+          }
+        ).compatCubePasses(enabled),
+      gpu,
+    );
+    const colors = [
+      [255, 0, 0, 255],
+      [0, 255, 0, 255],
+      [0, 0, 255, 255],
+      [255, 255, 0, 255],
+      [255, 0, 255, 255],
+      [0, 255, 255, 255],
+    ];
+    expect(pixels).toEqual([
+      ...colors,
+      ...colors,
+      colors[3],
+      [255, 255, 255, 255],
+      colors[0],
+    ]);
+  });
 }

@@ -3692,6 +3692,19 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     });
   }
 
+  /** Blocking readback for synchronous capture workflows. Keep the result
+   * within 64 MiB, including the float32 expansion of a half-float target. */
+  readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
+    if (region) validateReadbackRegion(region, target.width, target.height);
+    const { width, height } = region ?? target;
+    if (
+      width * height * (target.format === "rgba16float" ? 16 : 4) >
+      64 * 1024 * 1024
+    )
+      throw new RangeError("Synchronous readback exceeds 64 MiB.");
+    return this.#readPixelsSync(target, region);
+  }
+
   /** The synchronous body of {@link WebglRenderer.readPixels}. */
   #readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
     const gl = this.#requireContext("readPixels", true);

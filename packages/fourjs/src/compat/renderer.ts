@@ -5,6 +5,7 @@ import {
 } from "@fourjs/scene";
 import {
   RenderTarget as NativeTarget,
+  encodeFloat16,
   setSceneFog,
   setCubeBackground,
   setEnvironmentLight,
@@ -72,36 +73,31 @@ export interface RendererOptions {
 }
 import { SRGBColorSpace, LinearSRGBColorSpace } from "./texture.js";
 
-/** Resizable linear RGBA8 target, with optional depth attachment. */
-export class RenderTarget {
-  readonly isRenderTarget = true;
-  readonly native: NativeTarget;
-  constructor(width = 1, height = 1, options: { depthBuffer?: boolean } = {}) {
-    this.native = new NativeTarget({
-      width,
-      height,
-      depth: options.depthBuffer ?? true,
-    });
-  }
-  get width() {
-    return this.native.width;
-  }
-  get height() {
-    return this.native.height;
-  }
-  get texture() {
-    return this.native.colorTexture;
-  }
-  setSize(width: number, height: number) {
-    this.native.resize(width, height);
-  }
-  dispose() {
-    this.native.dispose();
-  }
-}
-/** Resizable color attachment for WebGL rendering and readback. */
-export class WebGLRenderTarget extends RenderTarget {
-  readonly isWebGLRenderTarget = true;
+import {
+  type Target,
+  type PixelBuffer,
+  cubeDraw,
+  WebGLCubeRenderTarget,
+} from "./render-target.js";
+export {
+  RenderTarget,
+  WebGLRenderTarget,
+  WebGLCubeRenderTarget,
+} from "./render-target.js";
+
+function readColor(target: Target, data: ArrayBuffer, buffer?: PixelBuffer) {
+  const half = target.native.format === "rgba16float";
+  const pixels = half
+    ? Uint16Array.from(new Float32Array(data), encodeFloat16)
+    : new Uint8Array(data);
+  if (!buffer) return pixels;
+  if (
+    !(buffer instanceof (half ? Uint16Array : Uint8Array)) ||
+    buffer.length < pixels.length
+  )
+    throw new RangeError("Invalid render target readback buffer.");
+  buffer.set(pixels);
+  return buffer;
 }
 
 /** Shared scene, canvas and render target behavior for the compatibility backends. */
@@ -112,7 +108,9 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #pixelRatio = 1;
   #alpha: number;
   readonly #clear = new Color(0);
-  #target: RenderTarget | null = null;
+  #target: Target | null = null;
+  #face = 0;
+  #level = 0;
   #output?: NativeTarget;
   #frame?: number;
   #loop: Loop | null = null;
@@ -218,8 +216,24 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getClearAlpha() {
     return this.#alpha;
   }
-  setRenderTarget(target: RenderTarget | null) {
+  setRenderTarget(
+    target: Target | null,
+    activeCubeFace = 0,
+    activeMipmapLevel = 0,
+  ) {
+    if (target instanceof WebGLCubeRenderTarget)
+      target.edge(activeMipmapLevel, activeCubeFace);
+    else if (activeCubeFace !== 0 || activeMipmapLevel !== 0)
+      throw new RangeError("Face and mip selection requires a cube target.");
+    this.#face = activeCubeFace;
+    this.#level = activeMipmapLevel;
     this.#target = target;
+  }
+  getActiveCubeFace() {
+    return this.#face;
+  }
+  getActiveMipmapLevel() {
+    return this.#level;
   }
   getRenderTarget() {
     return this.#target;
@@ -229,6 +243,17 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     return undefined;
   }
   render(scene: Object3D, source: Camera): void {
+    if (this.#target instanceof WebGLCubeRenderTarget) {
+      if (!(this.native instanceof WebglRenderer))
+        throw new Error("Use renderAsync to publish a WebGPU cube face.");
+      void this.#target[cubeDraw](this.native, this.#level, this.#face, () =>
+        this.#draw(scene, source),
+      );
+      return;
+    }
+    this.#draw(scene, source);
+  }
+  #draw(scene: Object3D, source: Camera) {
     if (this.#disposed || !this.#ready)
       throw new Error(
         "Expected a live initialized renderer. Await init() before rendering.",
@@ -367,25 +392,31 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   }
   async renderAsync(scene: Object3D, camera: Camera) {
     await this.init();
-    this.render(scene, camera);
+    if (this.#target instanceof WebGLCubeRenderTarget)
+      await this.#target[cubeDraw](this.native, this.#level, this.#face, () =>
+        this.#draw(scene, camera),
+      );
+    else this.render(scene, camera);
   }
   async readRenderTargetPixelsAsync(
-    target: RenderTarget,
+    target: Target,
     x: number,
     y: number,
     width: number,
     height: number,
-    buffer?: Uint8Array,
+    buffer?: PixelBuffer,
+    activeCubeFaceIndex = 0,
   ) {
-    const pixels = new Uint8Array(
+    if (target instanceof WebGLCubeRenderTarget)
+      return target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
+    return readColor(
+      target,
       await this.native.readPixels(
         target.native,
         new Rectangle2(x, y, width, height),
       ),
+      buffer,
     );
-    if (!buffer) return pixels;
-    buffer.set(pixels);
-    return buffer;
   }
   protected get ready() {
     return this.#ready;
@@ -463,6 +494,29 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   }
   setAnimationLoop(callback: Loop | null) {
     this.scheduleLoop(callback);
+  }
+  /** Read one color rectangle immediately, selecting a published cube face if applicable. */
+  readRenderTargetPixels(
+    target: Target,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    buffer: PixelBuffer,
+    activeCubeFaceIndex = 0,
+  ) {
+    if (target instanceof WebGLCubeRenderTarget) {
+      target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
+      return;
+    }
+    readColor(
+      target,
+      this.native.readPixelsSync(
+        target.native,
+        new Rectangle2(x, y, width, height),
+      ),
+      buffer,
+    );
   }
   getContext() {
     return this.domElement.getContext("webgl2");

@@ -706,6 +706,31 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Compatibility cube cameras
+
+Use a compatibility `CubeCamera` to capture reflections at a point in a scene. The six cameras follow the parent transform and share the probe's layer mask. A single update renders a 3 by 2 atlas, restores the renderer's previous target, face and mip level, and updates the existing texture. Assign that texture to a scene background, scene environment or standard material environment map.
+
+```js
+import { CubeCamera, WebGLCubeRenderTarget } from "fourJS/compat/three";
+
+const target = new WebGLCubeRenderTarget(128);
+const probe = new CubeCamera(0.1, 100, target);
+probe.position.set(0, 2, 0);
+await renderer.init();
+await probe.update(renderer, scene);
+preview.background = target.texture;
+
+// When the preview closes, detach the borrowed texture and release the target.
+preview.background = null;
+target.dispose();
+```
+
+WebGL publishes the result synchronously using a blocking readback. With `fourJS/compat/webgpu`, `CubeRenderTarget` is also available. Await `renderer.init()` before the first update and await each WebGPU capture before sampling, recapturing or resizing. The capture uses CPU staging. Keep probe resolution and update frequency modest. Each full readback must fit in 64 MiB, including expansion of half-float components to 32 bits. The atlas must fit the device's texture limits.
+
+For a single face, bind `renderer.setRenderTarget(target, face, mipLevel)`, call `await renderer.renderAsync(scene, camera)`, then restore the previous binding. WebGL also accepts synchronous `render()`. Faces run in +X, −X, +Y, −Y, +Z, −Z order. Use `probe.activeMipmapLevel` for six-face captures of a specific level. Explicit levels preserve other authored levels and start empty. A base capture can use `{ generateMipmaps: true }` for automatic filtering before explicit levels are authored.
+
+The target stores linear RGBA8 by default. Use `{ type: HalfFloatType }` for HDR on supported devices. To read a region, pass a `Uint8Array` or a half-word `Uint16Array` and the face index to `renderer.readRenderTargetPixelsAsync(target, x, y, width, height, buffer, face)`. Reads use the published base level. `target.clear(renderer)` fills the six base color faces with the current clear color. Depth and stencil remain private to the draw surfaces. `target.fromEquirectangularTexture(renderer, panorama)` converts a readable local panorama. Captured cubes are runtime resources and cannot be serialized as static image assets.
+
 ### WebXR controllers and WebGL presentation
 
 `fourJS/compat/three` and `fourJS/compat/webgpu` expose `WebXRController`. For a live session, use `WebGLRenderer.xr` in a secure browser context. Attach the camera and input spaces to a common group. Moving or turning that group moves the eyes, hands and pointing rays together. The runtime continues to supply local poses in meters.

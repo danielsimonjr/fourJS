@@ -11,6 +11,7 @@ import {
 } from "@fourjs/render";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
+export { WebGLCubeRenderTarget as CubeRenderTarget } from "./render-target.js";
 export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
 export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 
