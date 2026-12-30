@@ -75,4 +75,9 @@ export {
 export { createCanvasElement } from "../canvas-element.js";
 export { TextureUtils } from "./texture-utils.js";
 
-export * from "./surface-materials.js";
+export {
+  MeshNormalMaterial,
+  MeshDepthMaterial,
+  type MeshNormalMaterialParameters,
+  type MeshDepthMaterialParameters,
+} from "./surface-materials.js";
