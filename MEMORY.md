@@ -8,6 +8,13 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-30 — `@fourjs/ui/editor` secondary DOM pointer polish:** Mounted
+  the inline quick-fix lightbulb on `rootEl` (aligned to `glyphMarginLeft + 2`)
+  rather than inside `gutterLayer` so pooled gutter row indexing remains
+  1-to-1 with `linesLayer`. Custom vertical/horizontal scrollbars and minimap
+  drags track pointer movement on `document` until `mouseup` so drags never
+  stall when leaving the 10 px track.
+
 ## Standing facts
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

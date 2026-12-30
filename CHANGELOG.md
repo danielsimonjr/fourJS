@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — `@fourjs/ui/editor` secondary DOM pointer polish
+
+- Wire gutter fold chevron clicks, sticky scroll header click-to-jump, minimap and custom vertical/horizontal scrollbar click/drag scrolling, and an inline clickable quick-fix lightbulb glyph in `EditorDOMRenderer` and `CodeEditorDOMBridge`.
+
 ### 2026-12-30 — FBX animation in editor projects
 
 - Keep the first connected layer of each FBX take on import. Reopen bone animations and progressive blend shapes from the saved project and bake their motion to glTF.
