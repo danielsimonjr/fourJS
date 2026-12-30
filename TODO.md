@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check all 36 recorded Color operations on both renderer import paths, including typed arrays, interpolation and live color updates.
+
 - [x] Verify cube orientation, individual face refresh, HDR mip levels, readback limits and target restoration on both graphics backends.
 
 - [x] Verify independent HTML paint listeners, live rendering, resource disposal and WebGL format conversion in a browser.
