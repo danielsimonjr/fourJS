@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4595,
-    "e": 15390,
-    "re": 5535
+    "f": 4598,
+    "e": 15413,
+    "re": 5542
   },
   "s": {
-    "loc": 1183854,
+    "loc": 1184854,
     "cls": 941,
     "int": 2026,
-    "fn": 3963,
+    "fn": 3979,
     "tg": 77,
     "en": 25,
     "co": 2281,
-    "toi": 2283
+    "toi": 2284
   },
   "c": { "rtc": 0, "toc": 18, "rtf": 0, "tof": 42, "rtp": [] },
   "mod": {
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 133,
+      "f": 135,
       "exp": [
         "FirstPersonControls",
         "FlyControls",

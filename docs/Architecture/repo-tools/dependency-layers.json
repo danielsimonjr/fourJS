@@ -23361,6 +23361,172 @@
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": {
+        "description": "Replacing an edited field rebuilds the compatibility streams. Native-only",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../constants.js",
+            "imports": [
+              "TrianglesDrawMode",
+              "TriangleFanDrawMode",
+              "TriangleStripDrawMode"
+            ]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": [
+              "BufferAttribute",
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "InstancedBufferGeometry",
+              "GeometryAttribute"
+            ]
+          },
+          {
+            "file": "../../gl-buffer-attribute.js",
+            "imports": ["requireReadableFields"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": true
+          },
+          {
+            "file": "./attribute-utils.js",
+            "imports": [
+              "compatible",
+              "mergeAttributes",
+              "readable",
+              "remapAttribute"
+            ]
+          },
+          {
+            "file": "./attribute-utils.js",
+            "imports": [
+              "deepCloneAttribute",
+              "deinterleaveAttribute",
+              "deinterleaveGeometry",
+              "estimateBytesUsed",
+              "interleaveAttributes",
+              "mergeAttributes",
+              "remapAttribute"
+            ],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "creasedNormalsGeometry",
+              "mergeGeometries",
+              "mergeGroups",
+              "mergeVertices",
+              "withMikkTangents",
+              "BufferGeometry",
+              "MikkTSpaceGenerator"
+            ]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["computeMorphedAttributes"]
+          }
+        ],
+        "exports": [
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "interleaveAttributes",
+          "mergeAttributes",
+          "remapAttribute",
+          "mergeGeometries",
+          "mergeGroups",
+          "mergeVertices",
+          "toTrianglesDrawMode",
+          "computeMikkTSpaceTangents",
+          "toCreasedNormals",
+          "computeMorphedAttributes"
+        ],
+        "reExported": [
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "interleaveAttributes",
+          "mergeAttributes",
+          "remapAttribute"
+        ],
+        "functions": [
+          "mergeGeometries",
+          "mergeGroups",
+          "mergeVertices",
+          "toTrianglesDrawMode",
+          "computeMikkTSpaceTangents",
+          "toCreasedNormals",
+          "computeMorphedAttributes"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/utils/attribute-utils.ts": {
+        "description": "attribute-utils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": [
+              "BufferAttribute",
+              "Float16BufferAttribute",
+              "GLBufferAttribute",
+              "InstancedBufferAttribute",
+              "InstancedInterleavedBuffer",
+              "InterleavedBuffer",
+              "InterleavedBufferAttribute",
+              "Uint8ClampedBufferAttribute",
+              "BufferGeometry",
+              "GeometryAttribute",
+              "PackedAttribute"
+            ]
+          },
+          {
+            "file": "../../gl-buffer-attribute.js",
+            "imports": ["requireReadableFields"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["remapVertexStream"]
+          }
+        ],
+        "exports": [
+          "readable",
+          "compatible",
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "remapAttribute",
+          "mergeAttributes",
+          "interleaveAttributes"
+        ],
+        "functions": [
+          "readable",
+          "compatible",
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "remapAttribute",
+          "mergeAttributes",
+          "interleaveAttributes"
+        ]
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
         "externalDependencies": [],
@@ -84820,6 +84986,8 @@
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
         "packages/fourjs/src/compat/aliases.ts",
         "packages/fourjs/src/compat/animation.ts",
         "packages/fourjs/src/compat/arrow-helper.ts",

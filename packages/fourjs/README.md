@@ -861,6 +861,37 @@ To teleport, pass an offset reference space to `xr.setReferenceSpace()`. Pass `n
 
 The compatibility renderer draws directly to the WebGL base layer with each eye's projection and viewport. It skips the desktop output-conversion pass. The aggregate camera uses the viewer pose and the first eye's projection. For asymmetric projection work use `xr.getCamera().cameras`. For layers, depth sensing, anchors and environmental hit tests, use the native `startWebXRPresentation` API instead. WebGPU headset presentation is unavailable.
 
+### Buffer geometry utilities
+
+Use `fourJS/compat/addons/utils/BufferGeometryUtils.js` directly or map
+`three/addons/utils/BufferGeometryUtils.js` with the exact aliases. The add-on
+accepts compatibility geometries and attributes.
+
+```ts
+import {
+  estimateBytesUsed,
+  mergeGeometries,
+  mergeVertices,
+  toCreasedNormals,
+} from "fourJS/compat/addons/utils/BufferGeometryUtils.js";
+
+const combined = mergeGeometries([wall, trim], true);
+if (combined) {
+  const welded = mergeVertices(combined);
+  const shaded = toCreasedNormals(welded, Math.PI / 4);
+  console.log(estimateBytesUsed(shaded));
+  combined.dispose();
+  welded.dispose();
+  // Use shaded on the mesh and dispose it when finished.
+}
+```
+
+- `mergeGeometries` joins local-space meshes. Pass `true` for a material group per input. Indexed and nonindexed meshes must be merged separately. `mergeVertices` retains distinct UV, normal, skin and native morph values when welding within a tolerance. `mergeGroups` sorts and coalesces complete visible primitives in place. `toTrianglesDrawMode` expands triangle strips and fans into independent indexed triangles.
+- `deepCloneAttribute`, `deinterleaveAttribute` and `remapAttribute(field, indices)` produce independent packed fields. Each index selects the source tuple for one output slot. `deinterleaveGeometry` updates the geometry in place. `interleaveAttributes` requires matching scalar storage, count and instance rate. Binary16 fields require packed storage. Incompatible layouts return `null` from `interleaveAttributes`, `mergeAttributes` and `mergeGeometries`.
+- `toCreasedNormals` returns expanded geometry for indexed input and updates nonindexed geometry in place. `computeMikkTSpaceTangents(geometry, generator, negateSign)` updates the geometry in place, expands indexed corners and flips handedness by default. Supply an initialized MikkTSpace implementation with `generateTangents(positions, normals, uvs)` returning a `Float32Array`.
+- `computeMorphedAttributes(mesh)` returns bind fields and independent local-space position and normal snapshots of the current native pose. Morphing precedes skinning. Vertices outside complete draws stay zero and missing normals stay undefined.
+- CPU operations reject borrowed `GLBufferAttribute` streams. `estimateBytesUsed` uses field metadata to sum logical attribute and index bytes, excluding padding. Attribute concatenation, interleaving and remapping allow up to 64 MiB per output stream. Geometry merging accepts up to 256 MiB of native input streams in total.
+
 ### Compatibility controls and glTF
 
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.

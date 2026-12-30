@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4595,
+  "totalFiles": 4598,
   "byDisposition": {
-    "reachable": 1492,
-    "build-entry": 99,
+    "reachable": 1493,
+    "build-entry": 100,
     "test-only": 4,
     "orphan": 12,
-    "test": 2710,
+    "test": 2711,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2710,
-    "src": 1607,
+    "tests": 2711,
+    "src": 1609,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 830,
+    "fourJS": 833,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5854,11 +5854,25 @@
       "loc": 18
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 328
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 210
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 62
+      "loc": 64
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8717,6 +8731,13 @@
       "loc": 198
     },
     {
+      "file": "packages/fourjs/tests/compat-geometry-utils.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 438
+    },
+    {
       "file": "packages/fourjs/tests/compat-geometry.test.mjs",
       "package": "fourJS",
       "area": "tests",
@@ -11472,7 +11493,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 444
+      "loc": 452
     },
     {
       "file": "packages/geometry/src/mesh-edges.ts",
@@ -12340,7 +12361,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 121
+      "loc": 135
     },
     {
       "file": "packages/geometry/tests/mesh-edges.test.ts",

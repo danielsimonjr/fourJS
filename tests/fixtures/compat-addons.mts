@@ -160,6 +160,22 @@ import {
 } from "three";
 import { attribute, positionLocal } from "three/tsl";
 
+import {
+  computeMorphedAttributes,
+  interleaveAttributes,
+  mergeGeometries,
+  remapAttribute,
+  toCreasedNormals,
+} from "three/addons/utils/BufferGeometryUtils.js";
+
+export function prepareGeometry(mesh: Mesh, second: BufferGeometry) {
+  const snapshot = computeMorphedAttributes(mesh);
+  const position = remapAttribute(snapshot.morphedPositionAttribute, [2, 1, 0]);
+  const streams = interleaveAttributes([position]);
+  const merged = mergeGeometries([mesh.geometry, second], true);
+  return { streams, normals: merged && toCreasedNormals(merged) };
+}
+
 export function attachExternalPaint(
   renderer: WebGLRenderer,
   geometry: BufferGeometry,

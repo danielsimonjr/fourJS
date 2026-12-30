@@ -1178,6 +1178,70 @@
         "packages/materials/src/node-material.ts"
       ],
       "reason": "The compatibility NodeMaterial binds editable r187 inputs and per-draw values. Native NodeMaterial owns the resulting immutable typed graph and pipeline, shared by both backends."
+    },
+    {
+      "names": ["computeMorphedAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/render/src/morphed-attributes.ts"
+      ],
+      "reason": "The add-on maps a compatibility mesh and its current pose to the native draw-range evaluator and returns compatibility attributes."
+    },
+    {
+      "names": ["deinterleaveAttribute"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleave-attributes.ts"
+      ],
+      "reason": "The add-on detaches a compatibility attribute with its typed scalar codec and divisor. Native deinterleaveAttribute accepts geometry stream descriptors."
+    },
+    {
+      "names": ["deinterleaveGeometry"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleaved-stream.ts"
+      ],
+      "reason": "The add-on mutates the named and morph attributes of a compatibility BufferGeometry. The native API consumes an interleaved stream."
+    },
+    {
+      "names": ["interleaveAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleave-attributes.ts"
+      ],
+      "reason": "The compatibility entry point returns typed shared InterleavedBufferAttribute views and preserves the instance divisor and GPU type. The native API returns packed geometry data."
+    },
+    {
+      "names": ["mergeAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/merge-geometries.ts"
+      ],
+      "reason": "The add-on joins typed compatibility attributes, preserving GPU metadata and the signed or normalized representation, with a nullable outcome for incompatible layouts."
+    },
+    {
+      "names": ["mergeGeometries"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-geometries.ts"
+      ],
+      "reason": "The compatibility BufferGeometry adapter validates authored layouts, manages groups and morph fields and uses native mergeGeometries for geometry assembly."
+    },
+    {
+      "names": ["mergeGroups"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-groups.ts"
+      ],
+      "reason": "The add-on updates a caller's mutable BufferGeometry using native group consolidation."
+    },
+    {
+      "names": ["mergeVertices"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-vertices.ts"
+      ],
+      "reason": "The compatibility wrapper selects r187 truncation and maps native welded streams into a compatibility BufferGeometry. Native welding retains its default nearest-grid behavior."
     }
   ]
 }

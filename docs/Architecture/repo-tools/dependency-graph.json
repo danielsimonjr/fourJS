@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4595,
+    "totalFiles": 4598,
     "totalModules": 6,
-    "totalExports": 15390
+    "totalExports": 15413
   },
   "modules": {
     "benchmarks": {
@@ -15444,6 +15444,33 @@
           },
           {
             "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-geometry-utils.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["liveGeometryCount", "setMorphColorTargets"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["MorphWeights"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
             "imports": ["*"],
             "typeOnly": false
           }
@@ -99518,6 +99545,143 @@
         ],
         "exports": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "creasedNormalsGeometry",
+              "mergeGeometries",
+              "mergeGroups",
+              "mergeVertices",
+              "withMikkTangents",
+              "BufferGeometry",
+              "MikkTSpaceGenerator"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["computeMorphedAttributes"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": [
+              "TrianglesDrawMode",
+              "TriangleFanDrawMode",
+              "TriangleStripDrawMode"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": [
+              "BufferAttribute",
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "InstancedBufferGeometry",
+              "GeometryAttribute"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/gl-buffer-attribute.ts",
+            "imports": ["requireReadableFields"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+            "imports": [
+              "compatible",
+              "mergeAttributes",
+              "readable",
+              "remapAttribute"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+            "imports": [
+              "deepCloneAttribute",
+              "deinterleaveAttribute",
+              "deinterleaveGeometry",
+              "estimateBytesUsed",
+              "interleaveAttributes",
+              "mergeAttributes",
+              "remapAttribute"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "interleaveAttributes",
+          "mergeAttributes",
+          "remapAttribute",
+          "mergeGeometries",
+          "mergeGroups",
+          "mergeVertices",
+          "toTrianglesDrawMode",
+          "computeMikkTSpaceTangents",
+          "toCreasedNormals",
+          "computeMorphedAttributes"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/utils/attribute-utils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["remapVertexStream"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": [
+              "BufferAttribute",
+              "Float16BufferAttribute",
+              "GLBufferAttribute",
+              "InstancedBufferAttribute",
+              "InstancedInterleavedBuffer",
+              "InterleavedBuffer",
+              "InterleavedBufferAttribute",
+              "Uint8ClampedBufferAttribute",
+              "BufferGeometry",
+              "GeometryAttribute",
+              "PackedAttribute"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/gl-buffer-attribute.ts",
+            "imports": ["requireReadableFields"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "readable",
+          "compatible",
+          "deepCloneAttribute",
+          "deinterleaveAttribute",
+          "deinterleaveGeometry",
+          "estimateBytesUsed",
+          "remapAttribute",
+          "mergeAttributes",
+          "interleaveAttributes"
+        ]
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -160945,19 +161109,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4595,
-    "totalSourceFiles": 4595,
+    "totalTypeScriptFiles": 4598,
+    "totalSourceFiles": 4598,
     "totalModules": 6,
-    "totalLinesOfCode": 1183854,
-    "totalExports": 15390,
-    "entryRoots": 99,
-    "reachableFiles": 1591,
+    "totalLinesOfCode": 1184854,
+    "totalExports": 15413,
+    "entryRoots": 100,
+    "reachableFiles": 1593,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 31,
-    "totalTypeOnlyImports": 2283,
+    "totalTypeOnlyImports": 2284,
     "noImporterFileCount": 12,
     "unusedExportsCount": 184,
     "circularDepsTruncated": false,
@@ -160967,11 +161131,11 @@
     "typeOnlyFilesInCycles": 42,
     "totalClasses": 941,
     "totalInterfaces": 2026,
-    "totalFunctions": 3963,
+    "totalFunctions": 3979,
     "totalTypeGuards": 77,
     "totalEnums": 25,
     "totalConstants": 2281,
-    "totalReExports": 5535
+    "totalReExports": 5542
   },
   "reachability": {
     "roots": [
@@ -161023,6 +161187,7 @@
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
       "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
       "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
+      "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
       "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/OBJLoader.ts",
@@ -161075,7 +161240,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1591,
+    "reachableCount": 1593,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

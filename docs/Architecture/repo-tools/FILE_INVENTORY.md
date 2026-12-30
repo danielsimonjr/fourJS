@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4595
+**Total files**: 4598
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1492 | A `src`-area file that an entry root reaches.                                                |
-| `build-entry` |       99 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
+| `reachable`   |     1493 | A `src`-area file that an entry root reaches.                                                |
+| `build-entry` |      100 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2710 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2711 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      150 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4595** |                                                                                              |
+| **Total**     | **4598** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   150 |
-| `src`        |  1607 |
-| `tests`      |  2710 |
+| `src`        |  1609 |
+| `tests`      |  2711 |
 | `tools`      |    73 |
 
 ## Per-package counts
@@ -67,7 +67,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/text`           |    90 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    25 |
-| `fourJS`                 |   830 |
+| `fourJS`                 |   833 |
 
 ## All files
 
@@ -902,7 +902,9 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/loaders/gltf-surface.ts`             | fourJS                 | src        | reachable   |   186 |
 | `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts`               | fourJS                 | src        | build-entry |     8 |
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                | fourJS                 | src        | build-entry |    18 |
-| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    62 |
+| `packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts`        | fourJS                 | src        | build-entry |   328 |
+| `packages/fourjs/src/compat/addons/utils/attribute-utils.ts`            | fourJS                 | src        | reachable   |   210 |
+| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    64 |
 | `packages/fourjs/src/compat/animation.ts`                               | fourJS                 | src        | reachable   |  1040 |
 | `packages/fourjs/src/compat/arrow-helper.ts`                            | fourJS                 | src        | reachable   |    73 |
 | `packages/fourjs/src/compat/attribute-updates.ts`                       | fourJS                 | src        | reachable   |    26 |
@@ -1311,6 +1313,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-frustum-array.test.mjs`                   | fourJS                 | tests      | test        |   100 |
 | `packages/fourjs/tests/compat-geometry-loaders.test.mjs`                | fourJS                 | tests      | test        |   163 |
 | `packages/fourjs/tests/compat-geometry-streams.test.mjs`                | fourJS                 | tests      | test        |   198 |
+| `packages/fourjs/tests/compat-geometry-utils.test.mjs`                  | fourJS                 | tests      | test        |   438 |
 | `packages/fourjs/tests/compat-geometry.test.mjs`                        | fourJS                 | tests      | test        |   170 |
 | `packages/fourjs/tests/compat-gl-buffer.test.mjs`                       | fourJS                 | tests      | test        |   278 |
 | `packages/fourjs/tests/compat-gltf-exporter.test.mjs`                   | fourJS                 | tests      | test        |   330 |
@@ -1704,7 +1707,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/geometry/src/marching-cubes.ts`                               | @fourjs/geometry       | src        | reachable   |   658 |
 | `packages/geometry/src/merge-geometries.ts`                             | @fourjs/geometry       | src        | reachable   |   240 |
 | `packages/geometry/src/merge-groups.ts`                                 | @fourjs/geometry       | src        | reachable   |    78 |
-| `packages/geometry/src/merge-vertices.ts`                               | @fourjs/geometry       | src        | reachable   |   444 |
+| `packages/geometry/src/merge-vertices.ts`                               | @fourjs/geometry       | src        | reachable   |   452 |
 | `packages/geometry/src/mesh-edges.ts`                                   | @fourjs/geometry       | src        | reachable   |   454 |
 | `packages/geometry/src/mesh-export-ranges.ts`                           | @fourjs/geometry       | src        | reachable   |    32 |
 | `packages/geometry/src/meshlet-lods.ts`                                 | @fourjs/geometry       | src        | reachable   |   103 |
@@ -1828,7 +1831,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/geometry/tests/merge-groups.test.ts`                          | @fourjs/geometry       | tests      | test        |   117 |
 | `packages/geometry/tests/merge-material-ranges.test.mjs`                | @fourjs/geometry       | tests      | test        |    28 |
 | `packages/geometry/tests/merge-named-attributes.test.mjs`               | @fourjs/geometry       | tests      | test        |    53 |
-| `packages/geometry/tests/merge-vertices.test.ts`                        | @fourjs/geometry       | tests      | test        |   121 |
+| `packages/geometry/tests/merge-vertices.test.ts`                        | @fourjs/geometry       | tests      | test        |   135 |
 | `packages/geometry/tests/mesh-edges.test.ts`                            | @fourjs/geometry       | tests      | test        |   193 |
 | `packages/geometry/tests/meshlet-lods.test.ts`                          | @fourjs/geometry       | tests      | test        |    58 |
 | `packages/geometry/tests/meshlets.test.ts`                              | @fourjs/geometry       | tests      | test        |    41 |

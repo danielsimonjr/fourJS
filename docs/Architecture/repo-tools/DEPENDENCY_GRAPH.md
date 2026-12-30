@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 133 files
+- **packages/fourjs/compat**: 135 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -11293,6 +11293,59 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts` - Replacing an edited field rebuilds the compatibility streams. Native-only
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `creasedNormalsGeometry, mergeGeometries, mergeGroups, mergeVertices, withMikkTangents, BufferGeometry, MikkTSpaceGenerator` |
+| `@fourjs/render`   | `computeMorphedAttributes`                                                                                                   |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                     | Type               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../../constants.js`           | `TrianglesDrawMode, TriangleFanDrawMode, TriangleStripDrawMode`                                                                             | Import             |
+| `../../geometry.js`            | `BufferAttribute, BufferGeometry, Float32BufferAttribute, InstancedBufferGeometry, GeometryAttribute`                                       | Import             |
+| `../../gl-buffer-attribute.js` | `requireReadableFields`                                                                                                                     | Import             |
+| `../../mesh.js`                | `Mesh, MeshSurface`                                                                                                                         | Import (type-only) |
+| `./attribute-utils.js`         | `compatible, mergeAttributes, readable, remapAttribute`                                                                                     | Import             |
+| `./attribute-utils.js`         | `deepCloneAttribute, deinterleaveAttribute, deinterleaveGeometry, estimateBytesUsed, interleaveAttributes, mergeAttributes, remapAttribute` | Re-export          |
+
+**Exports:**
+
+- Functions: `mergeGeometries`, `mergeGroups`, `mergeVertices`, `toTrianglesDrawMode`, `computeMikkTSpaceTangents`, `toCreasedNormals`, `computeMorphedAttributes`
+- Re-exports: `deepCloneAttribute`, `deinterleaveAttribute`, `deinterleaveGeometry`, `estimateBytesUsed`, `interleaveAttributes`, `mergeAttributes`, `remapAttribute`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/attribute-utils.ts` - attribute-utils module
+
+**Workspace Dependencies:**
+
+| Package            | Import              |
+| ------------------ | ------------------- |
+| `@fourjs/geometry` | `remapVertexStream` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                                                                                            | Type   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../../geometry.js`            | `BufferAttribute, Float16BufferAttribute, GLBufferAttribute, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, Uint8ClampedBufferAttribute, BufferGeometry, GeometryAttribute, PackedAttribute` | Import |
+| `../../gl-buffer-attribute.js` | `requireReadableFields`                                                                                                                                                                                                                            | Import |
+
+**Exports:**
+
+- Functions:
+
+  ```text
+  readable, compatible, deepCloneAttribute, deinterleaveAttribute, deinterleaveGeometry,
+  estimateBytesUsed, remapAttribute, mergeAttributes, interleaveAttributes
+  ```
 
 ---
 
@@ -34983,10 +35036,10 @@ The codebase is organized into the following modules:
 | `packages/fourjs/src/compat/texture`            | 6 files      | 32 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
+| `packages/fourjs/src/compat/geometry`           | 9 files      | 28 files   |
 | `packages/fourjs/src/compat/object3d`           | 6 files      | 31 files   |
 | `packages/fourjs/src/compat/basic`              | 4 files      | 32 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/fourjs/src/compat/geometry`           | 9 files      | 26 files   |
 | `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
@@ -35122,7 +35175,7 @@ graph TD
         N62[NURBSCurve]
         N63[NURBSSurface]
         N64[NURBSUtils]
-        N65[...123 more]
+        N65[...125 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -35533,17 +35586,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4595    |
+| Total Source Files          | 4598    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1183854 |
-| Total Exports               | 15390   |
-| Total Re-exports            | 5535    |
+| Total Lines of Code         | 1184854 |
+| Total Exports               | 15413   |
+| Total Re-exports            | 5542    |
 | Total Classes               | 941     |
 | Total Interfaces            | 2026    |
-| Total Functions             | 3963    |
+| Total Functions             | 3979    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2283    |
+| Type-only Imports           | 2284    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 0       |

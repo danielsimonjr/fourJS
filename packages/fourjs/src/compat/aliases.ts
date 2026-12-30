@@ -18,6 +18,8 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/controls/FlyControls.js",
     "three/addons/controls/FirstPersonControls.js":
       prefix + "addons/controls/FirstPersonControls.js",
+    "three/addons/utils/BufferGeometryUtils.js":
+      prefix + "addons/utils/BufferGeometryUtils.js",
     "three/addons/loaders/DDSLoader.js": prefix + "addons/loaders/DDSLoader.js",
     "three/addons/loaders/KTXLoader.js": prefix + "addons/loaders/KTXLoader.js",
     "three/addons/loaders/GLTFLoader.js":

@@ -182,6 +182,10 @@
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
     },
+    "./compat/addons/utils/BufferGeometryUtils.js": {
+      "types": "./dist/compat/addons/utils/BufferGeometryUtils.d.ts",
+      "import": "./dist/compat/addons/utils/BufferGeometryUtils.js"
+    },
     "./compat/addons/loaders/DDSLoader.js": {
       "types": "./dist/compat/addons/loaders/DDSLoader.d.ts",
       "import": "./dist/compat/addons/loaders/DDSLoader.js"

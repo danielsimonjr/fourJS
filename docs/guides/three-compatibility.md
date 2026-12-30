@@ -51,6 +51,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/curves/NURBSVolume.js`           | `./compat/addons/curves/NURBSVolume.js`           |
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
+| `three/addons/utils/BufferGeometryUtils.js`    | `./compat/addons/utils/BufferGeometryUtils.js`    |
 
 On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
