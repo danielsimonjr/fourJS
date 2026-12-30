@@ -32327,15 +32327,17 @@ The codebase is organized into the following modules:
 
 ## Circular Dependency Analysis
 
-**11 cyclic components detected** (strongly connected components of the import graph):
+**12 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 0 (0 files; require attention)
-- **Type-only components**: 11 (25 files; a type-only import closes each cycle)
+- **Type-only components**: 12 (27 files; a type-only import closes each cycle)
 
 ### Type-Only Cyclic Components
 
 Each component needs a type-only import to close its cycle. Type imports are erased at runtime. Each line shows the shortest cycle through the first member:
 
+- examples/editor/material-options.ts -> examples/editor/texture-uv.ts -> examples/editor/material-options.ts
+  - Members (2): `examples/editor/material-options.ts`, `examples/editor/texture-uv.ts`
 - packages/animation/src/controller.ts -> packages/animation/src/when.ts -> packages/animation/src/controller.ts
   - Members (2): `packages/animation/src/controller.ts`, `packages/animation/src/when.ts`
 - packages/geometry/src/path-boolean.ts -> packages/geometry/src/path.ts -> packages/geometry/src/path-boolean.ts
@@ -32354,9 +32356,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (2): `packages/render/src/gpu-readback.ts`, `packages/render/src/raster.ts`
 - packages/render/src/picking.ts -> packages/render/src/renderer.ts -> packages/render/src/picking.ts
   - Members (2): `packages/render/src/picking.ts`, `packages/render/src/renderer.ts`
-- packages/render/src/render-target-bytes.ts -> packages/render/src/render-target.ts -> packages/render/src/render-target-bytes.ts
-  - Members (2): `packages/render/src/render-target-bytes.ts`, `packages/render/src/render-target.ts`
-- ... and 1 more
+- ... and 2 more
 
 ---
 
@@ -32858,21 +32858,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4404    |
+| Total Source Files          | 4411    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1145205 |
-| Total Exports               | 14530   |
+| Total Lines of Code         | 1150544 |
+| Total Exports               | 14585   |
 | Total Re-exports            | 5304    |
 | Total Classes               | 771     |
-| Total Interfaces            | 1979    |
-| Total Functions             | 3751    |
+| Total Interfaces            | 1983    |
+| Total Functions             | 3790    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2196    |
+| Type-only Imports           | 2208    |
 | Runtime Cyclic Components   | 0       |
-| Type-only Cyclic Components | 11      |
+| Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |
-| Files in Type-only Cycles   | 25      |
+| Files in Type-only Cycles   | 27      |
 
 ---
 
