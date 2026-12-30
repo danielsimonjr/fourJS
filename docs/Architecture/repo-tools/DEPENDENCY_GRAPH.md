@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 135 files
+- **packages/fourjs/compat**: 136 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -12706,10 +12706,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `@fourjs/materials` | `createMatcapMaterial, createNormalMaterial, NodeMaterialBuilder, NodeMaterial, ShaderExpression` |
-| `@fourjs/render`    | `Texture, GGX_DFG_LUT_SIZE, ggxDfgLutBytes`                                                       |
+| Package             | Import                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `createMatcapMaterial, createNormalMaterial, NodeMaterialBuilder, NodeMaterial, NodeMaterialOptions, ShaderExpression` |
+| `@fourjs/render`    | `Texture, GGX_DFG_LUT_SIZE, ggxDfgLutBytes`                                                                            |
 
 **Internal Dependencies:**
 
@@ -12730,6 +12730,34 @@ The codebase is organized into the following modules:
 - Classes: `NodeMaterial`, `MeshBasicNodeMaterial`, `MeshNormalNodeMaterial`, `MeshMatcapNodeMaterial`
 - Interfaces: `NodeMaterialParameters`, `MeshNormalNodeMaterialParameters`, `MeshMatcapNodeMaterialParameters`
 - Types: `MeshBasicNodeMaterialParameters`
+
+---
+
+### `packages/fourjs/src/compat/node-primitives.ts` - node-primitives module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/materials` | `NodeMaterialBuilder, NodeMaterialOptions, SHADER_LIGHT_SLOTS, ShaderPointMaterial, shaderLineDashMask, shaderPointSpriteNodeClipPosition, shaderSpriteNodeClipPosition` |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                  | Type   |
+| ------------------------ | ---------------------------------------- | ------ |
+| `./material.js`          | `DoubleSide`                             | Import |
+| `./node-material.js`     | `NodeMaterial, NodeMaterialParameters`   | Import |
+| `./surface-materials.js` | `flag, surfaceScalar`                    | Import |
+| `./tsl-attributes.js`    | `cameraProjectionMatrix, cameraViewport` | Import |
+| `./tsl-core.js`          | `snapshot, TslNode`                      | Import |
+| `./tsl-uniforms.js`      | `materialValue`                          | Import |
+| `./tsl-uv.js`            | `normalWorldGeometry`                    | Import |
+
+**Exports:**
+
+- Classes: `LineBasicNodeMaterial`, `LineDashedNodeMaterial`, `SpriteNodeMaterial`, `PointsNodeMaterial`, `ShadowNodeMaterial`
+- Interfaces: `LineDashedNodeMaterialParameters`, `SpriteNodeMaterialParameters`, `PointsNodeMaterialParameters`
+- Types: `LineBasicNodeMaterialParameters`, `ShadowNodeMaterialParameters`
 
 ---
 
@@ -12810,18 +12838,19 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                              |
-| ------------------- | --------------------------------------------------- |
-| `@fourjs/geometry`  | `BufferGeometry, expandDrawIndices`                 |
-| `@fourjs/input`     | `PrimitivePickGeometry, PickHit, PickPrimitiveKind` |
-| `@fourjs/materials` | `UnlitMaterial`                                     |
-| `@fourjs/render`    | `Mesh, PointCloud`                                  |
-| `@fourjs/scene`     | `resolveWorldTransform`                             |
+| Package             | Import                                                            |
+| ------------------- | ----------------------------------------------------------------- |
+| `@fourjs/geometry`  | `BufferGeometry, expandDrawIndices`                               |
+| `@fourjs/input`     | `PrimitivePickGeometry, PickHit, PickPrimitiveKind`               |
+| `@fourjs/materials` | `UnlitMaterial, NodeMaterial, PointMaterial, ShaderPointMaterial` |
+| `@fourjs/render`    | `Mesh, PointCloud`                                                |
+| `@fourjs/scene`     | `resolveWorldTransform`                                           |
 
 **Internal Dependencies:**
 
 | File                           | Imports                                                 | Type               |
 | ------------------------------ | ------------------------------------------------------- | ------------------ |
+| `./node-primitives.js`         | `LineBasicNodeMaterial, PointsNodeMaterial`             | Import (type-only) |
 | `../three-line-dashes.js`      | `threeLineDashes`                                       | Import             |
 | `../three-instance-sources.js` | `threePrimitiveSources`                                 | Import             |
 | `./geometry.js`                | `BufferAttribute, BufferGeometry`                       | Import             |
@@ -13153,14 +13182,15 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                  | Imports                                         | Type               |
-| --------------------- | ----------------------------------------------- | ------------------ |
-| `./basic.js`          | `MeshMaterialView, MeshBasicMaterialParameters` | Import             |
-| `./geometry.js`       | `BufferGeometry`                                | Import             |
-| `./json-resources.js` | `reference, ResourceTables`                     | Import             |
-| `./math.js`           | `Vector2, Vector3, Frustum`                     | Import             |
-| `./object3d.js`       | `Object3D`                                      | Import             |
-| `./raycaster.js`      | `Intersection, Raycaster`                       | Import (type-only) |
+| File                   | Imports                                         | Type               |
+| ---------------------- | ----------------------------------------------- | ------------------ |
+| `./node-primitives.js` | `SpriteNodeMaterial`                            | Import (type-only) |
+| `./basic.js`           | `MeshMaterialView, MeshBasicMaterialParameters` | Import             |
+| `./geometry.js`        | `BufferGeometry`                                | Import             |
+| `./json-resources.js`  | `reference, ResourceTables`                     | Import             |
+| `./math.js`            | `Vector2, Vector3, Frustum`                     | Import             |
+| `./object3d.js`        | `Object3D`                                      | Import             |
+| `./raycaster.js`       | `Intersection, Raycaster`                       | Import (type-only) |
 
 **Exports:**
 
@@ -13970,6 +14000,7 @@ The codebase is organized into the following modules:
 | `./webgpu-lights.js`     | `IESSpotLight, ProjectorLight`                                                                                                                                                                                     | Re-export |
 | `./node-material.js`     | `NodeMaterial, MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters, MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters` | Re-export |
 | `./node-lighting.js`     | `*`                                                                                                                                                                                                                | Re-export |
+| `./node-primitives.js`   | `*`                                                                                                                                                                                                                | Re-export |
 
 **Exports:**
 
@@ -13980,7 +14011,7 @@ The codebase is organized into the following modules:
   * from ./three.js, CubeRenderTarget, PMREMGenerator, IESSpotLight, ProjectorLight, NodeMaterial,
   MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters,
   MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters,
-  * from ./node-lighting.js
+  * from ./node-lighting.js, * from ./node-primitives.js
   ```
 
 ---
@@ -22513,7 +22544,7 @@ The codebase is organized into the following modules:
 
 | Package             | Import                                          |
 | ------------------- | ----------------------------------------------- |
-| `@fourjs/materials` | `SpriteMaterial`                                |
+| `@fourjs/materials` | `SpriteMaterial, NodeMaterial`                  |
 | `@fourjs/math`      | `Matrix4, Vector3`                              |
 | `@fourjs/scene`     | `resolveWorldTransform, Camera, Node, Viewport` |
 
@@ -26146,12 +26177,12 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import             |
-| ------------------- | ------------------ |
-| `@fourjs/core`      | `Disposable`       |
-| `@fourjs/geometry`  | `BufferGeometry`   |
-| `@fourjs/math`      | `Vector2, Matrix3` |
-| `@fourjs/materials` | `SpriteMaterial`   |
+| Package             | Import                         |
+| ------------------- | ------------------------------ |
+| `@fourjs/core`      | `Disposable`                   |
+| `@fourjs/geometry`  | `BufferGeometry`               |
+| `@fourjs/math`      | `Vector2, Matrix3`             |
+| `@fourjs/materials` | `SpriteMaterial, NodeMaterial` |
 
 **Internal Dependencies:**
 
@@ -35175,7 +35206,7 @@ graph TD
         N62[NURBSCurve]
         N63[NURBSSurface]
         N64[NURBSUtils]
-        N65[...125 more]
+        N65[...126 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -35586,17 +35617,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4598    |
+| Total Source Files          | 4604    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1184854 |
-| Total Exports               | 15413   |
-| Total Re-exports            | 5542    |
-| Total Classes               | 941     |
-| Total Interfaces            | 2026    |
-| Total Functions             | 3979    |
+| Total Lines of Code         | 1185937 |
+| Total Exports               | 15424   |
+| Total Re-exports            | 5543    |
+| Total Classes               | 946     |
+| Total Interfaces            | 2029    |
+| Total Functions             | 3980    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2284    |
+| Type-only Imports           | 2286    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 0       |

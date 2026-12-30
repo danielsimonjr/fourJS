@@ -26809,6 +26809,7 @@
               "createNormalMaterial",
               "NodeMaterialBuilder",
               "NodeMaterial",
+              "NodeMaterialOptions",
               "ShaderExpression"
             ]
           },
@@ -26834,6 +26835,75 @@
           "NodeMaterialParameters",
           "MeshNormalNodeMaterialParameters",
           "MeshMatcapNodeMaterialParameters"
+        ]
+      },
+      "packages/fourjs/src/compat/node-primitives.ts": {
+        "description": "node-primitives module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./material.js",
+            "imports": ["DoubleSide"]
+          },
+          {
+            "file": "./node-material.js",
+            "imports": ["NodeMaterial", "NodeMaterialParameters"]
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": ["flag", "surfaceScalar"]
+          },
+          {
+            "file": "./tsl-attributes.js",
+            "imports": ["cameraProjectionMatrix", "cameraViewport"]
+          },
+          {
+            "file": "./tsl-core.js",
+            "imports": ["snapshot", "TslNode"]
+          },
+          {
+            "file": "./tsl-uniforms.js",
+            "imports": ["materialValue"]
+          },
+          {
+            "file": "./tsl-uv.js",
+            "imports": ["normalWorldGeometry"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "NodeMaterialBuilder",
+              "NodeMaterialOptions",
+              "SHADER_LIGHT_SLOTS",
+              "ShaderPointMaterial",
+              "shaderLineDashMask",
+              "shaderPointSpriteNodeClipPosition",
+              "shaderSpriteNodeClipPosition"
+            ]
+          }
+        ],
+        "exports": [
+          "LineBasicNodeMaterial",
+          "LineDashedNodeMaterial",
+          "SpriteNodeMaterial",
+          "PointsNodeMaterial",
+          "ShadowNodeMaterial"
+        ],
+        "classes": [
+          "LineBasicNodeMaterial",
+          "LineDashedNodeMaterial",
+          "SpriteNodeMaterial",
+          "PointsNodeMaterial",
+          "ShadowNodeMaterial"
+        ],
+        "interfaces": [
+          "LineDashedNodeMaterialParameters",
+          "SpriteNodeMaterialParameters",
+          "PointsNodeMaterialParameters"
         ]
       },
       "packages/fourjs/src/compat/object3d.ts": {
@@ -27000,6 +27070,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./node-primitives.js",
+            "imports": ["LineBasicNodeMaterial", "PointsNodeMaterial"],
+            "typeOnly": true
+          },
+          {
             "file": "../three-line-dashes.js",
             "imports": ["threeLineDashes"]
           },
@@ -27051,7 +27126,12 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["UnlitMaterial"]
+            "imports": [
+              "UnlitMaterial",
+              "NodeMaterial",
+              "PointMaterial",
+              "ShaderPointMaterial"
+            ]
           },
           {
             "package": "@fourjs/render",
@@ -27800,6 +27880,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./node-primitives.js",
+            "imports": ["SpriteNodeMaterial"],
+            "typeOnly": true
+          },
           {
             "file": "./basic.js",
             "imports": ["MeshMaterialView", "MeshBasicMaterialParameters"]
@@ -30942,6 +31027,11 @@
             "file": "./node-lighting.js",
             "imports": ["*"],
             "reExport": true
+          },
+          {
+            "file": "./node-primitives.js",
+            "imports": ["*"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -30996,7 +31086,8 @@
           "MeshBasicNodeMaterialParameters",
           "MeshNormalNodeMaterialParameters",
           "MeshMatcapNodeMaterialParameters",
-          "* from ./node-lighting.js"
+          "* from ./node-lighting.js",
+          "* from ./node-primitives.js"
         ],
         "classes": ["WebGPURenderer"]
       },
@@ -52259,7 +52350,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["SpriteMaterial"]
+            "imports": ["SpriteMaterial", "NodeMaterial"]
           },
           {
             "package": "@fourjs/math",
@@ -61072,7 +61163,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["SpriteMaterial"]
+            "imports": ["SpriteMaterial", "NodeMaterial"]
           }
         ],
         "exports": ["groupSpritesByTexture", "Sprite"],
@@ -85045,6 +85136,7 @@
         "packages/fourjs/src/compat/mesh.ts",
         "packages/fourjs/src/compat/node-lighting.ts",
         "packages/fourjs/src/compat/node-material.ts",
+        "packages/fourjs/src/compat/node-primitives.ts",
         "packages/fourjs/src/compat/object3d.ts",
         "packages/fourjs/src/compat/pmrem.ts",
         "packages/fourjs/src/compat/primitive-materials.ts",
