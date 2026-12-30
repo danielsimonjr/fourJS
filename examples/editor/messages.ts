@@ -406,6 +406,8 @@ export const messages: [string, string, string, string, string, string][] = [
   ["Emissive map", "Carte d’émission", "نقشهٔ تابش", "自发光贴图", "発光マップ", "발광 맵"],
   ["Roughness map", "Carte de rugosité", "نقشهٔ زبری", "粗糙度贴图", "粗さマップ", "거칠기 맵"],
   ["Metalness map", "Carte de métallicité", "نقشهٔ فلزی بودن", "金属度贴图", "金属度マップ", "금속성 맵"],
+  ["Normal scale", "Échelle des normales", "مقیاس بردار عمود", "法线缩放", "法線スケール", "노멀 배율"],
+  ["Normal scale Y", "Échelle Y des normales", "مقیاس عمودی Y", "法线 Y 缩放", "法線 Y スケール", "노멀 Y 배율"],
   ["Normal map", "Carte de normales", "نقشهٔ بردار عمود", "法线贴图", "法線マップ", "노멀 맵"],
   ["Bump map", "Carte de relief", "نقشهٔ برجستگی", "凹凸贴图", "バンプマップ", "범프 맵"],
   ["Displacement map", "Carte de déplacement", "نقشهٔ جابه‌جایی", "置换贴图", "変位マップ", "변위 맵"],

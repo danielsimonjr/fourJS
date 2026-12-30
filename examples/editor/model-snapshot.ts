@@ -22,7 +22,11 @@ import {
   type Node,
   type Skeleton,
 } from "fourJS/scene";
-import type { MapSlot, SurfaceOptions } from "./material-options.js";
+import {
+  factorMaps,
+  type MapSlot,
+  type SurfaceOptions,
+} from "./material-options.js";
 import { spriteBlending } from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
@@ -296,10 +300,11 @@ export class ModelSnapshot {
         surface.sheenColor = swatch(material.sheenColor.map((c) => c / sheen));
       }
     }
+    const factors = factorMaps(material);
     const slots: [MapSlot, unknown][] = [
       [material.heightMapped ? "bump" : "normal", material.normalMap],
-      ["roughness", material.roughnessMap],
-      ["metalness", material.metalnessMap],
+      ["roughness", factors.roughness],
+      ["metalness", factors.metalness],
       ["emissive", material.emissiveMap],
       ["ao", material.occlusionMap],
       ["light", material.lightMap],
@@ -323,7 +328,11 @@ export class ModelSnapshot {
       surface.maps[key] = uri;
     }
     const normal = Math.max(-10, Math.min(10, material.normalScale));
-    if (surface.maps?.normal) surface.normalScale = normal;
+    if (surface.maps?.normal) {
+      surface.normalScale = normal;
+      const y = material.normalScaleY * (material.normalMapFlipY ? -1 : 1);
+      if (y !== normal) surface.normalScaleY = Math.max(-10, Math.min(10, y));
+    }
     if (surface.maps?.bump) surface.bumpScale = normal;
     if (surface.maps?.ao) surface.aoIntensity = material.occlusionStrength;
     if (surface.maps?.light)

@@ -1,3 +1,5 @@
+import { factorMaps } from "./material-options.js";
+import { channel } from "./trace-material.js";
 import { StandardMaterial } from "fourJS/materials";
 import { Matrix3, Matrix4, Vector3, parseColor } from "fourJS/math";
 import { CameraFacingSprite, Mesh, Texture, float16Words } from "fourJS/render";
@@ -21,6 +23,7 @@ import type {
   TraceWorld,
   TraceMesh,
   TraceScene,
+  TraceTexture,
 } from "./trace-types.js";
 import type { Vec, ViewSettings } from "./types.js";
 import { lighting } from "./scene-nodes.js";
@@ -143,14 +146,48 @@ export function traceScene(
   width: number,
   height: number,
   customFrustum = false,
+  details?: TraceMaps["details"],
 ): TraceScene {
   if (!(width > 0 && height > 0 && Number.isFinite(width / height)))
     throw Error("Invalid render dimensions.");
   const meshes: TraceMesh[] = [],
     lights: TraceLight[] = [];
-  const textures = new Map<Texture, NonNullable<TraceMesh["texture"]>>();
+  // Match the 16,777,216 decoded pixel import budget. Aliased packed maps
+  // and textures shared by many meshes count only once.
+  const textures = new Map<Texture, TraceTexture>();
+  const materialBuffers: ArrayBuffer[] = [];
+  let pixels = 0;
+  function snapshot(map: unknown): TraceTexture | undefined {
+    if (
+      !(map instanceof Texture) ||
+      map.disposed ||
+      map.dimension !== "2d" ||
+      map.format !== "rgba8unorm" ||
+      !map.data
+    )
+      return;
+    const cached = textures.get(map);
+    if (cached) return cached;
+    const { width, height, wrapS, wrapT, filter } = map;
+    pixels += width * height;
+    if (
+      width > 4096 ||
+      height > 4096 ||
+      pixels > 16_777_216 ||
+      map.data.byteLength !== width * height * 4
+    )
+      throw Error(
+        "Path tracing supports 64 MiB of decoded material images and up to 4096 pixels per edge. Reduce texture sizes before rendering.",
+      );
+    const rgba = new Uint8Array(map.data);
+    const result = { width, height, wrapS, wrapT, filter, rgba };
+    textures.set(map, result);
+    materialBuffers.push(rgba.buffer);
+    return result;
+  }
   let triangles = 0;
-  const vector = new Vector3();
+  const vector = new Vector3(),
+    offset = new Vector3();
   const normalMatrix = new Matrix3();
   function visit(node: Node) {
     if (!node.visible || !node.enabled) return;
@@ -181,11 +218,24 @@ export function traceScene(
           ? undefined
           : geometry.normals?.slice();
         if (normals) normalMatrix.getNormalMatrix(matrix);
+        const extras = details?.get(node);
+        const { uvs } = geometry;
+        const displacement =
+          uvs && geometry.normals ? snapshot(extras?.displacement) : undefined;
         for (let i = 0; i < positions.length; i += 3) {
-          vector
-            .fromArray(positions, i)
-            .applyMatrix4(matrix)
-            .toArray(positions, i);
+          vector.fromArray(positions, i);
+          if (displacement && uvs && geometry.normals) {
+            const j = 2 * (i / 3);
+            const h =
+              channel(displacement, uvs[j], uvs[j + 1], 0) *
+                (extras?.displacementScale ?? 1) +
+              (extras?.displacementBias ?? 0);
+            vector.addScaledVector(
+              offset.fromArray(geometry.normals, i).normalize(),
+              h,
+            );
+          }
+          vector.applyMatrix4(matrix).toArray(positions, i);
           if (normals)
             vector
               .fromArray(normals, i)
@@ -202,6 +252,12 @@ export function traceScene(
           roughness: material.roughness,
           metalness: material.metalness,
           opacity: material.opacity * material.baseColor[3],
+          side: material.side,
+          unlit: material.unlit,
+          transparent: material.transparent,
+          specularIntensity: material.specularIntensity,
+          specularColor: rgb(material.specularColor),
+          ior: material.ior,
           alphaCutoff: material.alphaCutoff ?? undefined,
           castShadow: node.castShadow,
           receiveShadow: node.receiveShadow,
@@ -212,23 +268,36 @@ export function traceScene(
             { length: 3 * count },
             (_, i) => start + i,
           );
-        const map = material.map;
-        if (
-          map instanceof Texture &&
-          map.format === "rgba8unorm" &&
-          map.dimension === "2d" &&
-          map.data
-        ) {
-          let texture = textures.get(map);
-          if (!texture) {
-            texture = {
-              width: map.width,
-              height: map.height,
-              rgba: map.data.slice(),
-            };
-            textures.set(map, texture);
+        if (uvs) {
+          const factors = factorMaps(material);
+          output.texture = snapshot(material.map);
+          const maps = {
+            alpha: snapshot(extras?.alpha),
+            normal: material.heightMapped
+              ? undefined
+              : snapshot(material.normalMap),
+            bump: snapshot(
+              extras?.bump ??
+                (material.heightMapped ? material.normalMap : null),
+            ),
+            ao: snapshot(material.occlusionMap),
+            light: snapshot(material.lightMap),
+            emissive: snapshot(material.emissiveMap),
+            metalness: snapshot(factors.metalness),
+            roughness: snapshot(factors.roughness),
+            specular: snapshot(material.specularColorMap),
+          };
+          if (Object.values(maps).some(Boolean)) {
+            output.maps = maps;
+            output.aoIntensity = material.occlusionStrength;
+            output.lightIntensity = material.lightMapIntensity;
+            output.normalScale = material.normalScale;
+            output.normalScaleY =
+              material.normalScaleY * (material.normalMapFlipY ? -1 : 1);
+            output.bumpScale =
+              extras?.bumpScale ??
+              (material.heightMapped ? material.normalScale : 1);
           }
-          output.texture = texture;
         }
         meshes.push(output);
       }
@@ -241,6 +310,7 @@ export function traceScene(
   visit(root);
   return {
     camera: rays(camera, width / height, customFrustum),
+    materialBuffers,
     meshes,
     lights,
   };

@@ -15,7 +15,7 @@ import { Mesh, Texture } from "fourJS/render";
 import type { Group } from "fourJS/scene";
 import { dashPattern, lineWarning } from "./line-display.js";
 import { EditorSprite } from "./sprite-display.js";
-import { pointStyle } from "./material-options.js";
+import { factorMaps, pointStyle } from "./material-options.js";
 import type { Item } from "./types.js";
 
 function color(channels: readonly number[]) {
@@ -161,12 +161,21 @@ function writeScene(
     )
       add("map", material.map);
     if (material instanceof StandardMaterial) {
-      add("normalMap", material.normalMap);
-      add("roughnessMap", material.roughnessMap);
-      add("metalnessMap", material.metalnessMap);
+      const factors = factorMaps(material);
+      add(material.heightMapped ? "bumpMap" : "normalMap", material.normalMap);
+      if (maps.normalMap)
+        maps.normalScale = [
+          material.normalScale,
+          material.normalScaleY * (material.normalMapFlipY ? -1 : 1),
+        ];
+      if (maps.bumpMap) maps.bumpScale = material.normalScale;
+      add("roughnessMap", factors.roughness);
+      add("metalnessMap", factors.metalness);
       add("emissiveMap", material.emissiveMap);
       add("aoMap", material.occlusionMap);
       add("lightMap", material.lightMap);
+      if (maps.aoMap) maps.aoMapIntensity = material.occlusionStrength;
+      if (maps.lightMap) maps.lightMapIntensity = material.lightMapIntensity;
       if (!material.unlit) {
         add("specularColorMap", material.specularColorMap);
         add("clearcoatMap", material.clearcoatMap);

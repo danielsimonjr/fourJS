@@ -1175,3 +1175,152 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("traces mapped materials and reopens packed glTF factors with the normal Y sign intact", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const [packed, normal, cyan, cutout] = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext("2d")!;
+    return ["#c0e0ff", "#8080ff", "#00ffff", "#ff00ff"].map((color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 2, 2);
+      return canvas.toDataURL();
+    });
+  });
+  const object = {
+    visible: true,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#000000",
+    roughness: 0.8,
+    metalness: 1,
+  };
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Materials",
+    settings: {
+      cameraId: "lens",
+      background: "#ff0000",
+      environment: "none",
+      toneMapping: "none",
+    },
+    items: [
+      {
+        ...object,
+        id: "lens",
+        kind: "Perspective Camera",
+        name: "Lens",
+        position: [0, 0, 5],
+        camera: { fov: 60, near: 0.1, far: 100 },
+      },
+      {
+        ...object,
+        id: "lit",
+        kind: "Box",
+        name: "Mapped",
+        position: [-1, 0, 0],
+        emissive: "#ffffff",
+        surface: {
+          normalScale: 0.5,
+          normalScaleY: -0.5,
+          maps: {
+            normal,
+            roughness: packed,
+            metalness: packed,
+            emissive: cyan,
+          },
+        },
+      },
+      {
+        ...object,
+        id: "mask",
+        kind: "Box",
+        name: "Mask",
+        position: [1, 0, 0],
+        emissive: "#ffffff",
+        surface: {
+          alphaTest: 0.1,
+          transparent: false,
+          maps: { alpha: cutout },
+        },
+      },
+    ],
+  };
+  await page.locator("#file").setInputFiles({
+    name: "Materials.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(button(page, "Mapped")).toBeVisible();
+  await button(page, "Mapped").click();
+  await page.getByText("Advanced material", { exact: true }).click();
+  await page.getByText("Texture maps", { exact: true }).click();
+  const y = page.getByLabel("Normal scale Y", { exact: true });
+  await expect(y).toHaveValue("-0.5");
+  await number(page, "Normal scale Y", "0.5");
+  await button(page, "Undo").click();
+  await expect(y).toHaveValue("-0.5");
+  await menu(page, "Render", "Image…");
+  const dialog = page.getByRole("dialog", { name: "Render image" });
+  await dialog.getByLabel("Shading").selectOption("trace");
+  await dialog.getByLabel("Width").fill("64");
+  await dialog.getByLabel("Height").fill("64");
+  await dialog.getByLabel("Samples").fill("1");
+  const pending = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Render", exact: true }).click();
+  const png = await readFile(await (await pending).path());
+  const pixels = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(
+      new Blob([Uint8Array.from(data)], { type: "image/png" }),
+    );
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    image.close();
+    return [21, 43].map((x) => Array.from(ctx.getImageData(x, 32, 1, 1).data));
+  }, Array.from(png));
+  expect(pixels[0][0]).toBeLessThan(20);
+  expect(pixels[0].slice(1)).toEqual([255, 255, 255]);
+  expect(pixels[1]).toEqual([255, 0, 0, 255]);
+  const file = await download(page, "GLTF");
+  const gltf = JSON.parse(file.toString());
+  expect(gltf.materials).toContainEqual(
+    expect.objectContaining({
+      normalTexture: expect.objectContaining({ scale: 0.5 }),
+      pbrMetallicRoughness: expect.objectContaining({
+        metallicRoughnessTexture: expect.any(Object),
+      }),
+    }),
+  );
+  await menu(page, "File", "New scene");
+  await page
+    .locator("#models")
+    .setInputFiles({
+      name: "Materials.gltf",
+      mimeType: "model/gltf+json",
+      buffer: file,
+    });
+  await expect(page.locator("#items")).toContainText("Mapped");
+  const restored = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  const surface = restored.items.find(
+    (i: { surface?: { maps?: { normal?: string } } }) =>
+      i.surface?.maps?.normal,
+  )?.surface;
+  expect(surface.maps.roughness).toMatch(/^data:image\/png;base64,/);
+  expect(surface.maps.metalness).toBe(surface.maps.roughness);
+  expect(surface.normalScaleY).toBe(-0.5);
+  const json = JSON.parse((await download(page, "Object (.json)")).toString());
+  const material = json.materials.find(
+    (m: { normalMap?: string }) => m.normalMap,
+  );
+  expect(material.roughnessMap).toBeTruthy();
+  expect(material.roughnessMap).toBe(material.metalnessMap);
+  expect(material.normalScale).toEqual([0.5, -0.5]);
+  expect(errors).toEqual([]);
+});

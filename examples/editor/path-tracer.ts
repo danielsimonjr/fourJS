@@ -1,3 +1,4 @@
+import { channel, colorMap, detailNormal } from "./trace-material.js";
 import { rayIndex, type SurfaceHit } from "./ray-index.js";
 import {
   fogOpacity,
@@ -31,8 +32,6 @@ const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (v: Vec) => scale(v, 1 / Math.max(1e-18, Math.sqrt(dot(v, v))));
 const white: Vec = [1, 1, 1];
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const linear = (u: number) =>
-  u < 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4;
 const fallback: TraceLight = {
   kind: "directional",
   color: [1, 0.97, 0.93],
@@ -61,29 +60,30 @@ function vertex(values: Float32Array, hit: SurfaceHit, size: number): Vec {
     attribute(values, hit, size, 2),
   ];
 }
-function texelOffset(hit: SurfaceHit) {
-  const { texture, uvs } = hit.mesh;
-  if (!texture || !uvs) return;
-  const texel = (n: number, size: number) =>
-    Math.floor((n - Math.floor(n)) * size);
-  return (
-    4 *
-    (texel(attribute(uvs, hit, 2, 0), texture.width) +
-      texel(attribute(uvs, hit, 2, 1), texture.height) * texture.width)
-  );
-}
 function coverage(hit: SurfaceHit) {
-  const { opacity, colors, positions, texture, alphaCutoff } = hit.mesh;
+  const {
+    opacity,
+    colors,
+    positions,
+    texture,
+    maps,
+    uvs,
+    alphaCutoff,
+    transparent,
+  } = hit.mesh;
   let alpha = opacity;
   if (colors && colors.length * 3 === positions.length * 4)
     alpha *= attribute(colors, hit, 4, 3);
-  if (texture) {
-    const offset = texelOffset(hit);
-    if (offset !== undefined) alpha *= texture.rgba[offset + 3] / 255;
+  if (uvs && (texture || maps?.alpha)) {
+    const u = attribute(uvs, hit, 2, 0),
+      v = attribute(uvs, hit, 2, 1);
+    if (texture) alpha *= channel(texture, u, v, 3);
+    if (maps?.alpha) alpha *= channel(maps.alpha, u, v, 1);
   }
-  return alpha < (alphaCutoff ?? 0) ? 0 : clamp(alpha);
+  if (alphaCutoff && alpha < alphaCutoff) return 0;
+  return transparent === false ? 1 : clamp(alpha);
 }
-function albedo(hit: SurfaceHit) {
+function albedo(hit: SurfaceHit, u: number, v: number) {
   const { colors, positions, texture, uvs } = hit.mesh;
   let color = hit.mesh.color;
   if (colors)
@@ -91,15 +91,7 @@ function albedo(hit: SurfaceHit) {
       color,
       vertex(colors, hit, (3 * colors.length) / positions.length),
     );
-  if (texture && uvs) {
-    const { rgba } = texture;
-    const i = texelOffset(hit)!;
-    color = mul(color, [
-      linear(rgba[i] / 255),
-      linear(rgba[i + 1] / 255),
-      linear(rgba[i + 2] / 255),
-    ]);
-  }
+  if (texture && uvs) color = mul(color, colorMap(texture, u, v));
   return color;
 }
 function display(value: number, mode: ViewSettings["toneMapping"]) {
@@ -232,23 +224,67 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       if (dot(n, n) < 1e-14) n = target.normal;
       n = unit(n);
       if (dot(n, direction) > 0) n = scale(n, -1);
-      origin = plus(origin, n, epsilon);
-      const paint = albedo(target);
+      const { maps, uvs } = mesh;
+      const mapped = maps || mesh.texture;
+      const u = mapped && uvs ? attribute(uvs, target, 2, 0) : 0;
+      const v = mapped && uvs ? attribute(uvs, target, 2, 1) : 0;
+      const paint = albedo(target, u, v);
+      const emission = maps?.emissive
+        ? mul(mesh.emission, colorMap(maps.emissive, u, v))
+        : mesh.emission;
+      radiance = plus(radiance, mul(gain, emission));
+      if (maps?.light)
+        radiance = plus(
+          radiance,
+          mul(
+            gain,
+            mul(paint, [
+              channel(maps.light, u, v, 0),
+              channel(maps.light, u, v, 1),
+              channel(maps.light, u, v, 2),
+            ]),
+          ),
+          mesh.lightIntensity ?? 1,
+        );
+      const occlusion = maps?.ao
+        ? clamp(1 - (mesh.aoIntensity ?? 1) * (1 - channel(maps.ao, u, v, 0)))
+        : 1;
+      if (mesh.unlit) return plus(radiance, mul(gain, paint), occlusion);
+      if (maps?.normal || maps?.bump) {
+        // A perturbed normal affects lighting, never the geometric ray offset.
+        const geometric = unit(target.normal);
+        origin = plus(
+          origin,
+          geometric,
+          dot(geometric, direction) > 0 ? -epsilon : epsilon,
+        );
+        const detail = detailNormal(target, n, u, v);
+        if (dot(detail, direction) <= 0) n = detail;
+      } else origin = plus(origin, n, epsilon);
+      const metalness =
+        mesh.metalness *
+        (maps?.metalness ? channel(maps.metalness, u, v, 2) : 1);
+      const roughness =
+        mesh.roughness *
+        (maps?.roughness ? channel(maps.roughness, u, v, 1) : 1);
+      const ior = mesh.ior ?? 1.5;
+      const dielectric =
+        ((ior - 1) / (ior + 1)) ** 2 * (mesh.specularIntensity ?? 1);
+      const tint = mesh.specularColor ?? white;
       const f0 = plus(
-        scale(white, 0.04 * (1 - mesh.metalness)),
+        scale(
+          maps?.specular ? mul(tint, colorMap(maps.specular, u, v)) : tint,
+          dielectric * (1 - metalness),
+        ),
         paint,
-        mesh.metalness,
+        metalness,
       );
       const fresnel = plus(
         f0,
         plus(white, f0, -1),
         (1 - clamp(-dot(n, direction))) ** 5,
       );
-      const base = scale(
-        mul(paint, plus(white, fresnel, -1)),
-        1 - mesh.metalness,
-      );
-      radiance = plus(radiance, mul(gain, mesh.emission));
+      const base = scale(mul(paint, plus(white, fresnel, -1)), 1 - metalness);
       for (const light of lights) {
         let power = light.intensity;
         if (light.kind === "ambient" || light.kind === "hemisphere") {
@@ -258,7 +294,11 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
             light.groundColor ?? [0, 0, 0],
             1 - t,
           );
-          radiance = plus(radiance, mul(gain, mul(color, base)), power);
+          radiance = plus(
+            radiance,
+            mul(gain, mul(color, base)),
+            power * occlusion,
+          );
           continue;
         }
         let to = scale(light.direction, -1),
@@ -292,10 +332,7 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
           power *= 1 - shadow;
         }
         const half = unit(plus(to, direction, -1));
-        const shine = Math.max(
-          1,
-          2 / Math.max(0.0002, mesh.roughness ** 4) - 2,
-        );
+        const shine = Math.max(1, 2 / Math.max(0.0002, roughness ** 4) - 2);
         const spec =
           ((shine + 2) * Math.pow(Math.max(0, dot(n, half)), shine)) / 8;
         const lightColor = mul(light.color, plus(base, fresnel, spec));
@@ -308,17 +345,17 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       // Pure metals have no diffuse lobe. Spending samples on it only adds
       // variance to reflections and can make a mirror black at one sample.
       const probability =
-        mesh.metalness === 1
+        metalness === 1
           ? 1
           : Math.min(0.95, Math.max(0.05, Math.max(...fresnel)));
       if (random() < probability) {
         const reflected = plus(direction, n, -2 * dot(direction, n));
-        const mix = mesh.roughness ** 2;
+        const mix = roughness ** 2;
         direction = unit(plus(scale(reflected, 1 - mix), diffuse(n), mix));
         gain = scale(mul(gain, fresnel), 1 / probability);
       } else {
         direction = diffuse(n);
-        gain = scale(mul(gain, base), 1 / (1 - probability));
+        gain = scale(mul(gain, base), occlusion / (1 - probability));
       }
       if (Math.max(...gain) < 0.00001) break;
     }

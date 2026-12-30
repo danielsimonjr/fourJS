@@ -302,6 +302,7 @@ export function renderDialog(
           import("./trace-scene.js"),
         ]);
         signal.throwIfAborted();
+        const maps = viewport.tracingMaps();
         const snapshot = viewport.withScene((root) =>
           traceScene(
             root,
@@ -310,6 +311,7 @@ export function renderDialog(
             h,
             cameras.find((item) => item.id === view.cameraId)?.camera
               ?.customFrustum,
+            maps.details,
           ),
         );
         const started = performance.now();
@@ -332,7 +334,7 @@ export function renderDialog(
               ((performance.now() - started) / 1000).toFixed(1) +
               " s";
           },
-          viewport.tracingMaps(),
+          maps,
         );
       } else if (!video)
         output = await image(viewport, w, h, file.value, Number(quality.value));

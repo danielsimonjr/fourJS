@@ -57,11 +57,14 @@ export function authoredFinish(mat: StandardMaterial, item: Item, maps: Maps) {
   mat.map = maps.albedo ?? null;
   mat.normalMap = maps.normal ?? maps.bump ?? null;
   mat.heightMapped = !!maps.bump && !maps.normal;
-  mat.normalScale = mat.normalScaleY = mat.heightMapped
+  mat.normalMapFlipY = false;
+  mat.normalScale = mat.heightMapped
     ? (s.bumpScale ?? 1)
     : (s.normalScale ?? 1);
-  mat.roughnessMap = maps.roughness ?? null;
-  mat.metalnessMap = maps.metalness ?? null;
+  mat.normalScaleY = mat.heightMapped
+    ? mat.normalScale
+    : (s.normalScaleY ?? mat.normalScale);
+  mat.setMetalRoughnessMaps(maps.roughness ?? null, maps.metalness ?? null);
   mat.occlusionMap = maps.ao ?? null;
   mat.occlusionStrength = s.aoIntensity ?? 1;
   mat.lightMap = maps.light ?? null;
@@ -111,5 +114,6 @@ export function surfaceUniforms(s: SurfaceOptions) {
     materialColors,
   ) as (keyof typeof materialColors)[])
     values[key] = parseColor(s[key] ?? "#ffffff").slice(0, 3);
+  values.normalScaleY = s.normalScaleY ?? s.normalScale ?? 1;
   return values;
 }

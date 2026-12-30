@@ -1,5 +1,5 @@
 import { readNodeGraph } from "./node-graphs.js";
-import type { ShaderGraph } from "fourJS/materials";
+import type { ShaderGraph, StandardMaterial } from "fourJS/materials";
 
 /** Surface models implemented by the editor preview. */
 export const materials = [
@@ -82,6 +82,7 @@ export const materialNumbers = {
   gapSize: ["Gap size", 0.15, 0, 10000],
   dashScale: ["Dash scale", 1, 0.0001, 10000],
   normalScale: ["Normal scale", 1, -10, 10],
+  normalScaleY: ["Normal scale Y", 1, -10, 10],
   bumpScale: ["Bump scale", 1, -10, 10],
   displacementScale: ["Displacement", 1, -100, 100],
   displacementBias: ["Bias", 0, -100, 100],
@@ -132,6 +133,19 @@ export type SurfaceOptions = Partial<
   graph?: ShaderGraph;
   userData?: Record<string, unknown>;
 };
+/** Resolve a packed glTF or shared Object JSON image to both texture slots.
+ * A single independently assigned map must leave the other factor alone.
+ */
+export function factorMaps(material: StandardMaterial) {
+  const { roughnessMap, metalnessMap } = material;
+  const packed =
+    roughnessMap || metalnessMap ? null : material.metalRoughnessMap;
+  return {
+    roughness: roughnessMap ?? packed,
+    metalness: metalnessMap ?? packed,
+  };
+}
+
 /** Keep pixel and perspective point sizing consistent across the inspector, viewport and Object JSON. */
 export function pointStyle(options: SurfaceOptions = {}) {
   const sizeAttenuation = options.sizeAttenuation ?? false;

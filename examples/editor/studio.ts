@@ -135,12 +135,17 @@ export function studioLighting(features: Features) {
     function mapped(slot: "normal" | "clearcoatNormal") {
       const normal = sample(slot).swizzle("xyz").multiply(2).subtract(1);
       const slope = tangent
-        .multiply(normal.swizzle("x"))
-        .add(bitangent.multiply(normal.swizzle("y")));
-      return n
-        .multiply(normal.swizzle("z"))
-        .add(slope.multiply(scalar("normalScale")))
-        .normalize();
+        .multiply(normal.swizzle("x").multiply(scalar("normalScale")))
+        .add(
+          bitangent.multiply(
+            normal
+              .swizzle("y")
+              .multiply(
+                scalar(slot === "normal" ? "normalScaleY" : "normalScale"),
+              ),
+          ),
+        );
+      return n.multiply(normal.swizzle("z")).add(slope).normalize();
     }
     if (has("normal")) n = mapped("normal");
     if (has("bump")) {

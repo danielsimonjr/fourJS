@@ -53,6 +53,12 @@ The editor loads codecs from its own build on demand. Draco and Basis are pinned
 
 PNG, JPEG and WebP material images can be embedded or supplied as companions. BMP, GIF and TGA companions are converted to PNG. A GIF supplies its first frame. The material picker also accepts these formats and scales images to at most 1,536 pixels on the longest edge. For the model importer, each image may be up to 4,096 pixels per edge and the batch can decode up to 16,777,216 pixels. Material data URLs are limited to 4 MiB each and 24 MiB in aggregate. Each material can use up to eight maps. Texture preview and re-export use a maximum edge of 2,048 pixels.
 
+A packed glTF metallic-roughness texture supplies **Roughness** from the green channel and **Metalness** from the blue channel. A shared Object JSON image works the same way. Both map slots are editable and each counts toward the eight-slot limit. Assigning an image to only one factor leaves the other factor at its scalar value. The editor copies the shared decoded pixels only once per CPU still.
+
+Under **Advanced material → Texture maps**, **Normal scale** sets X and also Y until you set **Normal scale Y**. A negative Y carries the glTF normal direction into the editor’s bottom-up texture coordinates. Object JSON supports independent X and Y scales. GLB and glTF require equal magnitudes. Use the same or opposite signs to match the image.
+
+Only the primary UV stream survives model import. Bake additional UV sets, per-map transforms and sampler settings into the material before import for predictable results. Model exchange can lose separate alpha, bump and displacement maps. Keep the project file to preserve the editing controls.
+
 Object JSON keeps a camera-facing Sprite and its SpriteMaterial with center, tint, local color map, screen rotation, size attenuation, opacity, alpha test, alpha hash, blending and depth controls. Use an untransformed color map. Sprites resized with **Width** or **Height** export under an extra transform so their children and animated scale stay unchanged. Prefer **Scale** when you want a single node.
 
 Mesh formats cannot preserve a camera-facing sprite. Hide sprites to export the other objects or choose **Object (.json)** to keep them. OBJ checks only the selected subtree. Use raster rendering for stills and video that include sprites.

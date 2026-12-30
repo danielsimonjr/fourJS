@@ -213,7 +213,9 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   }
   const number = (key: keyof typeof materialNumbers) => {
     const [label, initial, min, max] = materialNumbers[key];
-    return numeric(label, surface[key] ?? initial, min, max, (value) =>
+    const fallback =
+      key === "normalScaleY" ? (surface.normalScale ?? initial) : initial;
+    return numeric(label, surface[key] ?? fallback, min, max, (value) =>
       edit({ [key]: value }),
     );
   };
@@ -309,7 +311,8 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
         ),
       );
       if (!image) continue;
-      if (slot === "normal") maps.append(number("normalScale"));
+      if (slot === "normal")
+        maps.append(number("normalScale"), number("normalScaleY"));
       if (slot === "bump") maps.append(number("bumpScale"));
       if (slot === "ao") maps.append(number("aoIntensity"));
       if (slot === "light") maps.append(number("lightIntensity"));
