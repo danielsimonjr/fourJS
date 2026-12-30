@@ -18623,13 +18623,17 @@
         ],
         "exports": [
           "importThreeBatch",
+          "storedGeometryInfo",
           "rememberThreeBatch",
-          "threeBatchExport"
+          "threeBatchExport",
+          "batchTextureTables"
         ],
         "functions": [
           "importThreeBatch",
+          "storedGeometryInfo",
           "rememberThreeBatch",
-          "threeBatchExport"
+          "threeBatchExport",
+          "batchTextureTables"
         ]
       },
       "packages/fourjs/src/three-blending.ts": {
@@ -22373,6 +22377,10 @@
             "typeOnly": true
           },
           {
+            "file": "../../batched-mesh.js",
+            "imports": ["BatchedMesh"]
+          },
+          {
             "file": "../../instanced-mesh.js",
             "imports": ["InstancedMesh"]
           },
@@ -22543,6 +22551,10 @@
             "file": "../../geometry.js",
             "imports": ["BufferGeometry"],
             "typeOnly": true
+          },
+          {
+            "file": "../../batched-mesh.js",
+            "imports": ["BatchedMesh"]
           },
           {
             "file": "../../instanced-mesh.js",
@@ -23564,6 +23576,154 @@
         "reExported": ["FrontSide", "BackSide", "DoubleSide"],
         "classes": ["Color", "MaterialColor", "MeshBasicMaterial"],
         "interfaces": ["MeshBasicMaterialParameters"]
+      },
+      "packages/fourjs/src/compat/batch-json.ts": {
+        "description": "Only the small padded data textures emitted for this capacity are valid.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../three-batch.js",
+            "imports": ["importThreeBatch", "storedGeometryInfo"]
+          },
+          {
+            "file": "../three-object-data.js",
+            "imports": ["doc", "finite", "id", "records", "Doc"]
+          },
+          {
+            "file": "./batch-layout.js",
+            "imports": ["capacity", "indexLimit", "slotLimit", "vertexLimit"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["Material"]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          }
+        ],
+        "exports": ["batchTables", "batchBudget", "readBatch"],
+        "interfaces": ["BatchInput"],
+        "functions": ["batchTables", "batchBudget", "readBatch"]
+      },
+      "packages/fourjs/src/compat/batch-layout.ts": {
+        "description": "fourJS stages one transformed copy per instance. Bound both the reserved",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./geometry.js",
+            "imports": ["BufferAttribute", "BufferGeometry"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          }
+        ],
+        "exports": [
+          "vertexLimit",
+          "indexLimit",
+          "slotLimit",
+          "capacity",
+          "BatchIds",
+          "checkShape",
+          "allocate",
+          "pack"
+        ],
+        "classes": ["BatchIds"],
+        "interfaces": ["BatchRange"],
+        "functions": ["capacity", "checkShape", "allocate", "pack"],
+        "constants": ["vertexLimit", "indexLimit", "slotLimit"]
+      },
+      "packages/fourjs/src/compat/batched-mesh.ts": {
+        "description": "A heterogeneous shared-material mesh. Its public geometry contains the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../three-batch.js",
+            "imports": ["batchTextureTables"]
+          },
+          {
+            "file": "./basic.js",
+            "imports": ["Color", "MeshBasicMaterial"]
+          },
+          {
+            "file": "./standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "./instance-batching.js",
+            "imports": ["instanceBounds"]
+          },
+          {
+            "file": "./json-resources.js",
+            "imports": ["ResourceTables"],
+            "typeOnly": true
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Box3", "Frustum", "Matrix4", "Sphere"]
+          },
+          {
+            "file": "./mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "./raycaster.js",
+            "imports": ["raycastMesh", "Intersection", "Raycaster"]
+          },
+          {
+            "file": "./batch-layout.js",
+            "imports": [
+              "allocate",
+              "BatchIds",
+              "capacity",
+              "checkShape",
+              "indexLimit",
+              "pack",
+              "slotLimit",
+              "vertexLimit",
+              "BatchRange",
+              "BatchSlot"
+            ]
+          },
+          {
+            "file": "./batch-json.js",
+            "imports": ["readBatch", "BatchInput"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["Material"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["BatchedMesh"]
+          }
+        ],
+        "exports": ["BatchedMesh"],
+        "classes": ["BatchedMesh"]
       },
       "packages/fourjs/src/compat/camera-helper.ts": {
         "description": "camera-helper module",
@@ -24739,6 +24899,51 @@
           "PlaneHelper"
         ]
       },
+      "packages/fourjs/src/compat/html-texture.ts": {
+        "description": "html-texture module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./image-utils.js",
+            "imports": ["DrawableChild"],
+            "typeOnly": true
+          },
+          {
+            "file": "../three-texture.js",
+            "imports": ["sampledSource"]
+          },
+          {
+            "file": "../three-texture-sampling.js",
+            "imports": ["filters", "wraps"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": [
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "NearestFilter",
+              "RepeatWrapping",
+              "NoColorSpace",
+              "RGBAFormat",
+              "Source",
+              "Texture",
+              "UnsignedByteType",
+              "UVMapping",
+              "TextureMeta"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["HTMLTexture", "HTMLTextureOptions"]
+          }
+        ],
+        "exports": ["DrawableChild", "HTMLTexture"],
+        "classes": ["HTMLTexture"]
+      },
       "packages/fourjs/src/compat/image-loaders.ts": {
         "description": "Probe the encoded bytes before invoking the browser's decoder. The caller",
         "externalDependencies": [],
@@ -24836,7 +25041,13 @@
           "ImageUtils"
         ],
         "classes": ["ImageUtils"],
-        "interfaces": ["BrowserImage", "FrameImage", "ByteImage", "Pixels"],
+        "interfaces": [
+          "BrowserImage",
+          "FrameImage",
+          "ByteImage",
+          "DrawableChild",
+          "Pixels"
+        ],
         "functions": [
           "imageSize",
           "checkRaster",
@@ -25354,6 +25565,14 @@
           {
             "file": "./math.js",
             "imports": ["Euler", "Vector2", "Vector3", "Sphere", "Matrix4"]
+          },
+          {
+            "file": "./batched-mesh.js",
+            "imports": ["BatchedMesh"]
+          },
+          {
+            "file": "./batch-json.js",
+            "imports": ["batchBudget", "batchTables"]
           },
           {
             "file": "./instanced-mesh.js",
@@ -27065,6 +27284,11 @@
             "reExport": true
           },
           {
+            "file": "./batched-mesh.js",
+            "imports": ["BatchedMesh"],
+            "reExport": true
+          },
+          {
             "file": "./instanced-mesh.js",
             "imports": ["InstancedMesh"],
             "reExport": true
@@ -27220,6 +27444,16 @@
             "reExport": true
           },
           {
+            "file": "./html-texture.js",
+            "imports": ["HTMLTexture", "DrawableChild"],
+            "reExport": true
+          },
+          {
+            "file": "./webgl-utils.js",
+            "imports": ["WebGLUtils"],
+            "reExport": true
+          },
+          {
             "file": "./surface-materials.js",
             "imports": [
               "MeshNormalMaterial",
@@ -27272,6 +27506,7 @@
           "MeshBasicMaterial",
           "ColorRepresentation",
           "MeshBasicMaterialParameters",
+          "BatchedMesh",
           "InstancedMesh",
           "Bone",
           "Skeleton",
@@ -27302,6 +27537,9 @@
           "ColorSpaceDefinition",
           "createCanvasElement",
           "TextureUtils",
+          "HTMLTexture",
+          "DrawableChild",
+          "WebGLUtils",
           "MeshNormalMaterial",
           "MeshDepthMaterial",
           "MeshDistanceMaterial",
@@ -27349,6 +27587,7 @@
           "* from ./shapes.js",
           "* from ./lights.js",
           "* from ./mesh.js",
+          "BatchedMesh",
           "InstancedMesh",
           "* from ./primitives.js",
           "* from ./sprite.js",
@@ -27392,6 +27631,9 @@
           "ColorSpaceDefinition",
           "createCanvasElement",
           "TextureUtils",
+          "HTMLTexture",
+          "DrawableChild",
+          "WebGLUtils",
           "MeshNormalMaterial",
           "MeshDepthMaterial",
           "MeshDistanceMaterial",
@@ -29184,6 +29426,34 @@
         "exports": ["Uniform", "UniformsGroup", "UniformsUtils", "UniformsLib"],
         "classes": ["Uniform", "UniformsGroup"],
         "constants": ["UniformsUtils", "UniformsLib"]
+      },
+      "packages/fourjs/src/compat/webgl-utils.ts": {
+        "description": "webgl-utils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./constants.js",
+            "imports": ["*"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["NoColorSpace", "SRGBColorSpace", "UnsignedByteType"]
+          },
+          {
+            "file": "./texture-utils.js",
+            "imports": ["blockTextureFormat"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["textureBlockLayouts"]
+          }
+        ],
+        "exports": ["WebGLUtils"],
+        "functions": ["WebGLUtils"]
       },
       "packages/fourjs/src/compat/webgpu-lights.ts": {
         "description": "webgpu-lights module",
@@ -83238,6 +83508,9 @@
         "packages/fourjs/src/compat/attributes.ts",
         "packages/fourjs/src/compat/audio.ts",
         "packages/fourjs/src/compat/basic.ts",
+        "packages/fourjs/src/compat/batch-json.ts",
+        "packages/fourjs/src/compat/batch-layout.ts",
+        "packages/fourjs/src/compat/batched-mesh.ts",
         "packages/fourjs/src/compat/camera-helper.ts",
         "packages/fourjs/src/compat/cameras.ts",
         "packages/fourjs/src/compat/classic-lights.ts",
@@ -83256,6 +83529,7 @@
         "packages/fourjs/src/compat/graph-material.ts",
         "packages/fourjs/src/compat/helper-parts.ts",
         "packages/fourjs/src/compat/helpers.ts",
+        "packages/fourjs/src/compat/html-texture.ts",
         "packages/fourjs/src/compat/image-loaders.ts",
         "packages/fourjs/src/compat/image-utils.ts",
         "packages/fourjs/src/compat/instance-batching.ts",
@@ -83308,6 +83582,7 @@
         "packages/fourjs/src/compat/tsl.ts",
         "packages/fourjs/src/compat/uniform-value.ts",
         "packages/fourjs/src/compat/uniforms.ts",
+        "packages/fourjs/src/compat/webgl-utils.ts",
         "packages/fourjs/src/compat/webgpu-lights.ts",
         "packages/fourjs/src/compat/webgpu.ts",
         "packages/fourjs/src/compat/xr-controller.ts",
