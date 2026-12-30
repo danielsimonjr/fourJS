@@ -26361,6 +26361,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./math.js",
+            "imports": ["Euler"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["Texture", "UVMapping"]
+          },
+          {
+            "file": "./json-resources.js",
+            "imports": ["resourceTables", "libraries"]
+          },
+          {
             "file": "./basic.js",
             "imports": [
               "Color",
@@ -26380,7 +26392,7 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["isRenderTargetTexture"]
+            "imports": ["isRenderTargetTexture", "setMaterialEnvironment"]
           },
           {
             "package": "@fourjs/materials",
@@ -51002,13 +51014,18 @@
         ]
       },
       "packages/render/src/environment-light.ts": {
-        "description": "environment-light module",
+        "description": "Override a standard surface's incident radiance with a borrowed cube. Clearing",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "./cube-background.js",
             "imports": ["CubeBackgroundOptions"],
+            "typeOnly": true
+          },
+          {
+            "file": "./render-list.js",
+            "imports": ["StandardRenderItem"],
             "typeOnly": true
           },
           {
@@ -51032,13 +51049,17 @@
         "exports": [
           "getEnvironmentIntensity",
           "setEnvironmentLight",
-          "getEnvironmentLight"
+          "getEnvironmentLight",
+          "setMaterialEnvironment",
+          "getMaterialEnvironment"
         ],
         "interfaces": ["EnvironmentLight"],
         "functions": [
           "getEnvironmentIntensity",
           "setEnvironmentLight",
-          "getEnvironmentLight"
+          "getEnvironmentLight",
+          "setMaterialEnvironment",
+          "getMaterialEnvironment"
         ]
       },
       "packages/render/src/external-texture.ts": {
@@ -52574,6 +52595,7 @@
               "liveRenderTargetCount",
               "renderTargetMemoryBytes",
               "liveTextureCount",
+              "textureDisposalCount",
               "textureMemoryBytes"
             ],
             "reExport": true
@@ -52825,6 +52847,8 @@
             "imports": [
               "getEnvironmentIntensity",
               "getEnvironmentLight",
+              "getMaterialEnvironment",
+              "setMaterialEnvironment",
               "setEnvironmentLight",
               "EnvironmentLight"
             ],
@@ -53916,6 +53940,7 @@
           "liveRenderTargetCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
+          "textureDisposalCount",
           "textureMemoryBytes",
           "DisposedResourceKind",
           "warnDisposedInUse",
@@ -54038,6 +54063,8 @@
           "CubeBackground",
           "getEnvironmentIntensity",
           "getEnvironmentLight",
+          "getMaterialEnvironment",
+          "setMaterialEnvironment",
           "setEnvironmentLight",
           "EnvironmentLight",
           "projectCubeToSH",
@@ -54679,6 +54706,7 @@
           "liveRenderTargetCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
+          "textureDisposalCount",
           "textureMemoryBytes",
           "DisposedResourceKind",
           "warnDisposedInUse",
@@ -54801,6 +54829,8 @@
           "CubeBackground",
           "getEnvironmentIntensity",
           "getEnvironmentLight",
+          "getMaterialEnvironment",
+          "setMaterialEnvironment",
           "setEnvironmentLight",
           "EnvironmentLight",
           "projectCubeToSH",
@@ -56935,6 +56965,7 @@
           "noteTexture",
           "noteRenderTarget",
           "textureMemoryBytes",
+          "textureDisposalCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
           "liveRenderTargetCount",
@@ -56945,6 +56976,7 @@
           "noteTexture",
           "noteRenderTarget",
           "textureMemoryBytes",
+          "textureDisposalCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
           "liveRenderTargetCount",
@@ -62785,6 +62817,7 @@
             "package": "@fourjs/render",
             "directory": "packages/render",
             "imports": [
+              "EnvironmentLight",
               "SceneLights",
               "StandardRenderItem",
               "TransmissionCapture"
@@ -62979,7 +63012,7 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["warnDisposedInUse"]
+            "imports": ["textureDisposalCount", "warnDisposedInUse"]
           }
         ],
         "exports": [
@@ -64398,6 +64431,8 @@
               "RendererCapabilities",
               "RendererResourceAllocations",
               "ScissorRect",
+              "getMaterialEnvironment",
+              "EnvironmentLight",
               "SceneLights",
               "RendererEventMap",
               "RendererOptions",
@@ -66622,6 +66657,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./wgpu-material-environments.js",
+            "imports": ["MaterialEnvironments"]
+          },
+          {
             "file": "./wgpu-static-bundle.js",
             "imports": ["StaticDrawBundles"]
           },
@@ -66954,6 +66993,7 @@
               "packViewFog",
               "copyCameraProjection",
               "getEnvironmentLight",
+              "getMaterialEnvironment",
               "buildViewRenderList",
               "MAX_SKINNING_JOINTS",
               "MAX_TEXTURE_SKINNING_JOINTS",
@@ -67725,6 +67765,21 @@
           "INSTANCE_BUFFER_LAYOUT",
           "NORMAL_MATRIX_WGSL"
         ]
+      },
+      "packages/render-webgpu/src/wgpu-material-environments.ts": {
+        "description": "Frame-local light block indices. Slot zero always contains scene lighting,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["EnvironmentLight", "StandardRenderItem"]
+          }
+        ],
+        "exports": ["MaterialEnvironments"],
+        "classes": ["MaterialEnvironments"]
       },
       "packages/render-webgpu/src/wgpu-material-face.ts": {
         "description": "wgpu-material-face module",
@@ -69689,7 +69744,7 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["warnDisposedInUse"]
+            "imports": ["textureDisposalCount", "warnDisposedInUse"]
           }
         ],
         "exports": [
@@ -83611,6 +83666,7 @@
         "packages/render-webgpu/src/wgpu-iridescence.ts",
         "packages/render-webgpu/src/wgpu-lights.ts",
         "packages/render-webgpu/src/wgpu-lit.ts",
+        "packages/render-webgpu/src/wgpu-material-environments.ts",
         "packages/render-webgpu/src/wgpu-material-face.ts",
         "packages/render-webgpu/src/wgpu-multisample.ts",
         "packages/render-webgpu/src/wgpu-node-program.ts",

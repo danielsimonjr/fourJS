@@ -10,13 +10,13 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3611
+**Total files**: 3612
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1463 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1464 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |       96 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
@@ -24,7 +24,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3611** |                                                                                                              |
+| **Total**     | **3612** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1563 |
+| `src`      |  1564 |
 | `tests`    |  1883 |
 | `tools`    |     6 |
 
@@ -60,7 +60,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/render-canvas`  |    10 |
 | `@fourjs/render-svg`     |    11 |
 | `@fourjs/render-webgl`   |   106 |
-| `@fourjs/render-webgpu`  |   127 |
+| `@fourjs/render-webgpu`  |   128 |
 | `@fourjs/scene`          |    76 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    74 |
@@ -2169,6 +2169,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/render-webgpu/src/wgpu-iridescence.ts`                       | @fourjs/render-webgpu  | src      | reachable   |
 | `packages/render-webgpu/src/wgpu-lights.ts`                            | @fourjs/render-webgpu  | src      | reachable   |
 | `packages/render-webgpu/src/wgpu-lit.ts`                               | @fourjs/render-webgpu  | src      | reachable   |
+| `packages/render-webgpu/src/wgpu-material-environments.ts`             | @fourjs/render-webgpu  | src      | reachable   |
 | `packages/render-webgpu/src/wgpu-material-face.ts`                     | @fourjs/render-webgpu  | src      | reachable   |
 | `packages/render-webgpu/src/wgpu-multisample.ts`                       | @fourjs/render-webgpu  | src      | reachable   |
 | `packages/render-webgpu/src/wgpu-node-program.ts`                      | @fourjs/render-webgpu  | src      | reachable   |
