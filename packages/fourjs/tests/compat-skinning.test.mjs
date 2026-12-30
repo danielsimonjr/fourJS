@@ -1,7 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import { Bone as NativeBone } from "@fourjs/scene";
-import { buildRenderList } from "@fourjs/render";
+import { buildRenderList, Mesh as NativeMesh } from "@fourjs/render";
+import { createGltfLoader } from "@fourjs/assets";
+import { instantiateGltf } from "../src/gltf.js";
+import { exportMeshSceneGlb } from "../src/export-mesh-scene.js";
+import { GLTFExporter } from "../src/compat/addons/exporters/GLTFExporter.js";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 import * as F from "../src/compat/three.js";
 
@@ -363,5 +367,54 @@ it("resolves skinned, instanced and ordinary meshes and shared material IDs in o
     mesh.dispose();
   }
   cleanup(posed);
+  cleanup(skin);
+});
+
+it("bakes attached bind frames once for glTF, preserving posed vertices on a native re-export", async () => {
+  const skin = new F.SkinnedMesh(geometry());
+  const tip = new F.Bone(),
+    root = new F.Bone();
+  skin.name = "primary";
+  skin.position.set(3, 4, 0);
+  skin.scale.set(2, 3, 1);
+  root.position.set(2, 1, 0);
+  tip.position.y = 1;
+  skin.add(root);
+  root.add(tip);
+  skin.bind(new F.Skeleton([root, tip]));
+  const other = skin.clone(false);
+  other.name = "secondary";
+  other.bind(skin.skeleton, new F.Matrix4().makeTranslation(-2, 0, 0));
+  tip.position.z = 2;
+  const scene = new F.Scene().add(skin, other);
+  const exporter = new GLTFExporter();
+  const original = skin.skeleton.native.inverseBindMatrices.slice();
+  let bytes = await exporter.parseAsync(scene, { binary: true });
+  expect(skin.skeleton.native.inverseBindMatrices).toEqual(original);
+  for (let pass = 0; pass < 2; pass++) {
+    const asset = await createGltfLoader().load(new Response(bytes), "rig.glb");
+    const imported = instantiateGltf(asset);
+    for (const mesh of [skin, other]) {
+      const actual = imported.nodes.find((n) => n.name === mesh.name);
+      actual.skinningMode = "cpu";
+      const positions = actual.geometry.positions;
+      mesh.native.geometry.positions.forEach((v, i) =>
+        expect(positions[i]).toBeCloseTo(v, 5),
+      );
+    }
+    if (pass === 0) bytes = exportMeshSceneGlb(imported.scene);
+    for (const node of imported.nodes) {
+      if (node instanceof NativeMesh) {
+        node.bindGeometry.dispose();
+        node.dispose();
+      }
+    }
+    for (const material of imported.materials) material.dispose();
+  }
+  other.bindMode = F.DetachedBindMode;
+  await expect(exporter.parseAsync(scene)).rejects.toThrow(
+    /Rebind the detached mesh/,
+  );
+  other.dispose();
   cleanup(skin);
 });
