@@ -6,8 +6,12 @@ import {
   VideoFrameTexture as NativeFrame,
   type VideoTextureSource,
   DEFAULT_RASTER_MAXIMUM_BYTES,
+  createPrefilteredEnvironment,
+  createRadianceCube,
   markTextureUpdateRanges,
 } from "@fourjs/render";
+import { packThreeCubeFaces } from "../three-cube-faces.js";
+import { panoramaFaces } from "../three-environment.js";
 import { textureSource } from "../three-texture.js";
 import { wraps } from "../three-texture-sampling.js";
 import { materialResourceUuid } from "./material-id.js";
@@ -33,6 +37,10 @@ export {
 export { TextureSource as Source };
 
 export const UVMapping = 300;
+export const CubeReflectionMapping = 301,
+  CubeRefractionMapping = 302,
+  EquirectangularReflectionMapping = 303,
+  EquirectangularRefractionMapping = 304;
 export const RepeatWrapping = 1000,
   ClampToEdgeWrapping = 1001,
   MirroredRepeatWrapping = 1002;
@@ -56,6 +64,37 @@ type Doc = Record<string, unknown>;
 export interface TextureMeta {
   images: Record<string, Doc>;
   textures: Record<string, Doc>;
+}
+
+/** One decoded cubemap face, with a shared cube-wide sampler. */
+export type CubeImage = BrowserImage | ByteImage | DataTexture;
+type Storage = TextureImage | CubeImage[] | null;
+
+function faceImage(face: CubeImage) {
+  return face instanceof DataTexture ? face.image : face;
+}
+function sizeOf(image: Storage) {
+  return imageSize(Array.isArray(image) ? faceImage(image[0]) : image);
+}
+
+// Validate all six dimensions and the total expanded byte budget before
+// allocating a canvas, converting any pixels or serializing large arrays.
+function checkFaces(images: CubeImage[]) {
+  if (images.length !== 6)
+    throw new RangeError("A cube texture requires six faces.");
+  const { width } = sizeOf(images);
+  checkRaster(width, width, 6 * 4);
+  for (const face of images) {
+    const size = imageSize(faceImage(face));
+    if (size.width !== width || size.height !== width)
+      throw new RangeError("Cube faces must be equally sized squares.");
+  }
+}
+
+function serializeStorage(source: Storage) {
+  if (!Array.isArray(source)) return serializeImage(source);
+  if (source.length) checkFaces(source);
+  return source.map((face) => serializeImage(faceImage(face)));
 }
 
 let nextSource = 0;
@@ -93,9 +132,9 @@ export class TextureSource {
   dataReady = true;
   uuid = materialResourceUuid();
   version = 0;
-  constructor(public data: TextureImage | null = null) {}
+  constructor(public data: Storage = null) {}
   getSize<V extends Vector2 | Vector3>(out: V): V {
-    const { width, height } = imageSize(this.data);
+    const { width, height } = sizeOf(this.data);
     out.set(width, height, 0);
     return out;
   }
@@ -108,7 +147,7 @@ export class TextureSource {
     const source = this.data;
     const output = {
       uuid: this.uuid,
-      url: serializeImage(source),
+      url: serializeStorage(source),
     };
     if (images) images[this.uuid] = output;
     return output;
@@ -171,12 +210,13 @@ export class Texture {
   version = 0;
   readonly updateRanges: { start: number; count: number }[] = [];
   #native?: NativeTexture;
+  #panorama?: { version: number; cube: NativeTexture };
   #disposed = false;
-  protected get disposed() {
+  get disposed() {
     return this.#disposed;
   }
   constructor(
-    image: TextureImage | null = null,
+    image: Storage = null,
     public mapping = UVMapping,
     public wrapS = ClampToEdgeWrapping,
     public wrapT = ClampToEdgeWrapping,
@@ -192,14 +232,14 @@ export class Texture {
   get image() {
     return this.source.data;
   }
-  set image(image: TextureImage | null) {
+  set image(image: Storage) {
     this.source.data = image;
   }
   get width() {
-    return imageSize(this.image).width;
+    return sizeOf(this.image).width;
   }
   get height() {
-    return imageSize(this.image).height;
+    return sizeOf(this.image).height;
   }
   get depth() {
     return 0;
@@ -226,14 +266,47 @@ export class Texture {
     };
   }
   protected pixels(): Pixels | null {
+    if (Array.isArray(this.image))
+      throw new TypeError("Face arrays require a CubeTexture.");
     return imagePixels(this.image);
   }
-  #read() {
-    if (this.type !== UnsignedByteType || this.mapping !== UVMapping)
-      throw new RangeError("Expected unsigned-byte data and UV mapping.");
-    const image = this.source.dataReady
-      ? this.pixels()
-      : { ...imageSize(this.image), data: null };
+  #read(): NativeTexture["source"] {
+    if (this.type !== UnsignedByteType)
+      throw new RangeError("Expected unsigned-byte texture data.");
+    if (this instanceof CubeTexture) {
+      if (
+        this.mapping !== CubeReflectionMapping &&
+        this.mapping !== CubeRefractionMapping
+      )
+        throw new RangeError(
+          "Expected a cube reflection or refraction mapping.",
+        );
+      const images = this.images;
+      if (!images.length || !this.source.dataReady)
+        return { ...this.#source(null), dimension: "cube" };
+      checkFaces(images);
+      const faces = images.map((face) =>
+        this.#source(imagePixels(faceImage(face))),
+      );
+      return {
+        ...faces[0],
+        dimension: "cube",
+        data: packThreeCubeFaces(faces, DEFAULT_RASTER_MAXIMUM_BYTES),
+      };
+    }
+    if (
+      this.mapping !== UVMapping &&
+      this.mapping !== EquirectangularReflectionMapping &&
+      this.mapping !== EquirectangularRefractionMapping
+    )
+      throw new RangeError("Expected UV or equirectangular mapping.");
+    return this.#source(
+      this.source.dataReady
+        ? this.pixels()
+        : { ...sizeOf(this.image), data: null },
+    );
+  }
+  #source(image: Pixels | null) {
     const data = image?.data;
     if (data && !(data instanceof Uint8Array))
       throw new TypeError("Expected Uint8Array texture data.");
@@ -279,6 +352,31 @@ export class Texture {
       throw new Error("Cannot bind a disposed texture.");
     return (this.#native ??= new NativeTexture(this.#read()));
   }
+  /** Borrow a native environment image. Generated panorama cubes belong to this texture. */
+  get nativeCube(): NativeTexture | null {
+    if (this.#disposed) return null;
+    if (this.mapping === UVMapping)
+      throw new RangeError(
+        "An environment requires cube or equirectangular mapping.",
+      );
+    const texture = this.native;
+    if (texture.disposed || !texture.data) return null;
+    if (texture.dimension === "cube") return texture;
+    if (!this.#panorama || this.#panorama.version !== texture.version) {
+      // WebGL cannot always generate mipmaps for half floats. Author the
+      // full chain once, with native roughness filtering and bounded work.
+      const faces = panoramaFaces(texture, 384);
+      const cube = texture.mipmaps
+        ? createPrefilteredEnvironment(faces, {
+            faceSize: faces.width,
+            samples: 16,
+          })
+        : createRadianceCube(faces, { filter: texture.filter });
+      this.#panorama?.cube.dispose();
+      this.#panorama = { version: texture.version, cube };
+    }
+    return this.#panorama.cube;
+  }
   set needsUpdate(value: boolean) {
     if (!value) return;
     const texture = this.#native;
@@ -302,6 +400,8 @@ export class Texture {
         markTextureUpdateRanges(texture, this.updateRanges);
       else texture.source = next;
     }
+    this.#panorama?.cube.dispose();
+    this.#panorama = undefined;
     this.version++;
     this.source.needsUpdate = true;
   }
@@ -388,6 +488,7 @@ export class Texture {
   }
   dispose(): void {
     this.#disposed = true;
+    this.#panorama?.cube.dispose();
     this.#native?.dispose();
   }
 }
@@ -443,6 +544,55 @@ type SamplerArgs =
   ConstructorParameters<typeof Texture> extends [unknown?, ...infer Args]
     ? Args
     : never;
+
+/** A single cube sampler, authored in +X, -X, +Y, -Y, +Z, -Z order. */
+export class CubeTexture extends Texture {
+  readonly isCubeTexture = true;
+  constructor(
+    images: CubeImage[] = [],
+    mapping = CubeReflectionMapping,
+    wrapS = ClampToEdgeWrapping,
+    wrapT = ClampToEdgeWrapping,
+    magFilter = LinearFilter,
+    minFilter = LinearMipmapLinearFilter,
+    format = RGBAFormat,
+    type = UnsignedByteType,
+    anisotropy = 1,
+    colorSpace = NoColorSpace,
+  ) {
+    super(
+      images,
+      mapping,
+      wrapS,
+      wrapT,
+      magFilter,
+      minFilter,
+      format,
+      type,
+      anisotropy,
+      colorSpace,
+    );
+    this.flipY = false;
+  }
+  override get image(): CubeImage[] {
+    const faces = super.image;
+    if (!Array.isArray(faces))
+      throw new TypeError("Expected a cube face array.");
+    return faces;
+  }
+  override set image(faces: CubeImage[]) {
+    super.image = faces;
+  }
+  get images() {
+    return this.image;
+  }
+  set images(faces: CubeImage[]) {
+    this.image = faces;
+  }
+  override clone(): CubeTexture {
+    return new CubeTexture().copy(this);
+  }
+}
 
 /** Capture the canvas on first use and again on each explicit needsUpdate. */
 export class CanvasTexture extends Texture {

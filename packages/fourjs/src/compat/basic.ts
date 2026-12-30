@@ -3,7 +3,7 @@ import {
   isRenderTargetTexture,
   type RenderTargetTexture,
 } from "@fourjs/render";
-import type { Texture } from "./texture.js";
+import { UVMapping, type Texture } from "./texture.js";
 import { materialResourceUuid } from "./material-id.js";
 import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
 import {
@@ -172,6 +172,8 @@ export abstract class MeshMaterialView<
     return this.#map;
   }
   set map(value: Texture | RenderTargetTexture | null) {
+    if (value && !isRenderTargetTexture(value) && value.mapping !== UVMapping)
+      throw new RangeError("Material color maps require UV mapping.");
     this.#material.map = isRenderTargetTexture(value)
       ? value
       : (value?.native ?? null);

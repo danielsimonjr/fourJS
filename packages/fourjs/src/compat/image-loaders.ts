@@ -8,7 +8,13 @@ import {
   DEFAULT_MAXIMUM_DECODED_BYTES,
 } from "@fourjs/assets";
 import { Loader } from "./file-loader.js";
-import { DataTexture, Texture, type ByteImage } from "./texture.js";
+import {
+  CubeTexture,
+  SRGBColorSpace,
+  DataTexture,
+  Texture,
+  type ByteImage,
+} from "./texture.js";
 
 type Progress = Parameters<Loader["load"]>[2];
 type Errors = Parameters<Loader["load"]>[3];
@@ -43,10 +49,21 @@ async function decode<T extends ImageBitmapLike>(
   assets: AssetManager<AbortSignal>,
   options: AssetLoadOptions,
   read: (blob: Blob) => Promise<T>,
+  cube = false,
 ): Promise<T> {
   const bytes = await assets.load(url, binaryLoader, options);
   const loader = createImageLoader((data) => read(new Blob([data])), {
-    probe: probeImage,
+    probe: cube
+      ? (bytes) => {
+          const info = probeImage(bytes);
+          if (info && info.width !== info.height)
+            throw new RangeError("Cube faces must be square.");
+          return info;
+        }
+      : probeImage,
+    maximumDecodedBytes: cube
+      ? Math.floor(DEFAULT_MAXIMUM_DECODED_BYTES / 6)
+      : DEFAULT_MAXIMUM_DECODED_BYTES,
     requireProbe: true,
   });
   const result = await loader.load(new Response(bytes), url);
@@ -58,23 +75,30 @@ async function loadElement(
   url: string,
   assets: AssetManager<AbortSignal>,
   options: AssetLoadOptions,
+  cube = false,
 ) {
-  await decode(url, assets, options, async (blob) => {
-    const local = URL.createObjectURL(blob);
-    try {
-      image.src = local;
-      await image.decode();
-      return {
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        close: () => {
-          image.src = "";
-        },
-      };
-    } finally {
-      URL.revokeObjectURL(local);
-    }
-  });
+  await decode(
+    url,
+    assets,
+    options,
+    async (blob) => {
+      const local = URL.createObjectURL(blob);
+      try {
+        image.src = local;
+        await image.decode();
+        return {
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          close: () => {
+            image.src = "";
+          },
+        };
+      } finally {
+        URL.revokeObjectURL(local);
+      }
+    },
+    cube,
+  );
   return image;
 }
 
@@ -210,6 +234,75 @@ export class TextureLoader extends RasterLoader<Texture> {
       },
     );
     return texture;
+  }
+}
+
+/** Load six bounded, independently tracked images into one live cube sampler. */
+export class CubeTextureLoader extends RasterLoader<CubeTexture> {
+  override load(
+    urls: readonly string[] | string,
+    onLoad?: (texture: CubeTexture) => void,
+    onProgress?: Progress,
+    onError: Errors = console.error,
+  ): CubeTexture {
+    if (
+      !Array.isArray(urls) ||
+      urls.length !== 6 ||
+      !Array.from(urls).every((url) => typeof url === "string" && url.length)
+    )
+      throw new RangeError("CubeTextureLoader expects six image URLs.");
+    const texture = new CubeTexture();
+    texture.colorSpace = SRGBColorSpace;
+    const faces: ElementImage[] = [];
+    let remaining = 6;
+    let failed = false;
+    function fail(error: unknown) {
+      if (failed) return;
+      failed = true;
+      for (const image of faces) if (image) image.src = "";
+      onError(error);
+    }
+    // Keep the bindable placeholder intact until the last face has decoded.
+    // A failed group cannot publish a partial cube or abort another group.
+    function ready() {
+      if (failed || --remaining) return;
+      texture.images = faces;
+      texture.needsUpdate = true;
+      onLoad?.(texture);
+    }
+    const paths: readonly string[] = urls;
+    for (const [index, url] of paths.entries()) {
+      void this.request(
+        url,
+        ready,
+        onProgress,
+        fail,
+        async (path, assets, options) => {
+          const image = createElement(this.crossOrigin);
+          faces[index] = image;
+          await loadElement(image, path, assets, options, true);
+          if (failed) image.src = "";
+          else if (
+            image.naturalHeight !== image.naturalWidth ||
+            faces.some(
+              (face) =>
+                face.naturalWidth && face.naturalWidth !== image.naturalWidth,
+            )
+          )
+            throw new RangeError("Cube faces must be equally sized squares.");
+          return texture;
+        },
+      );
+    }
+    return texture;
+  }
+  override loadAsync(
+    urls: readonly string[] | string,
+    onProgress?: Progress,
+  ): Promise<CubeTexture> {
+    return new Promise((resolve, reject) => {
+      this.load(urls, resolve, onProgress, reject);
+    });
   }
 }
 

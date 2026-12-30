@@ -105,10 +105,12 @@ export const NeverCompare = 512,
 export const MultiplyOperation = 0,
   MixOperation = 1,
   AddOperation = 2;
-export const CubeReflectionMapping = 301,
-  CubeRefractionMapping = 302,
-  EquirectangularReflectionMapping = 303,
-  EquirectangularRefractionMapping = 304;
+export {
+  CubeReflectionMapping,
+  CubeRefractionMapping,
+  EquirectangularReflectionMapping,
+  EquirectangularRefractionMapping,
+} from "./texture.js";
 
 /** Output transforms and color transfer functions. */
 export const NoToneMapping = 0,

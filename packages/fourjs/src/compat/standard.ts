@@ -65,8 +65,8 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     // Resolve potentially invalid image data before changing either binding.
     if (value && !isRenderTargetTexture(value) && value.native.disposed)
       throw new Error("Cannot bind a disposed texture.");
-    this.#syncMap(value);
     super.map = value;
+    this.#syncMap(value);
   }
   override get native() {
     this.#syncMap(super.map);

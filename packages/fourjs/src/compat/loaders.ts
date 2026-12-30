@@ -23,7 +23,14 @@ import {
   type GeometryLoadingManager,
 } from "./addons/loaders/geometry-loader.js";
 import { AnimationClip } from "./animation.js";
-import { Texture, DataTexture, TextureSource } from "./texture.js";
+import {
+  CubeTexture,
+  Texture,
+  DataTexture,
+  TextureSource,
+  UVMapping,
+} from "./texture.js";
+import { checkRaster } from "./image-utils.js";
 import { Color, MeshBasicMaterial } from "./basic.js";
 import { PerspectiveCamera, OrthographicCamera } from "./cameras.js";
 import * as G from "./geometry.js";
@@ -285,15 +292,31 @@ export class AnimationLoader extends JsonLoader<AnimationClip[]> {
 function imageFrom(record: Doc) {
   // TextureSource.toJSON emits the empty string for a texture with no image.
   if (record.url === "") return new TextureSource();
-  if (typeof record.url === "string" || Array.isArray(record.url))
-    throw new TypeError(
-      "Expected an embedded unsigned-byte image, not an external URL or cube texture.",
+  if (Array.isArray(record.url)) {
+    const faces: unknown[] = record.url;
+    if (faces.length !== 6)
+      throw new RangeError("A cube texture requires six embedded faces.");
+    return new TextureSource(
+      Array.from(faces, (face) => readBytes(face, true)),
     );
-  const image = doc(record.url);
+  }
+  return new TextureSource(readBytes(record.url));
+}
+
+function readBytes(input: unknown, cube = false) {
+  if (typeof input === "string")
+    throw new TypeError(
+      "Expected an embedded unsigned-byte image, not an external URL.",
+    );
+  const image = doc(input);
   if (image.type !== "Uint8Array" && image.type !== "Uint8ClampedArray")
     throw new TypeError("Expected unsigned-byte image data.");
   const width = finite(image.width),
     height = finite(image.height);
+  if (cube) {
+    checkRaster(width, height, 6 * 4);
+    if (width !== height) throw new RangeError("Cube faces must be square.");
+  }
   const pixels = width * height,
     values = records(image.data);
   if (
@@ -313,7 +336,7 @@ function imageFrom(record: Doc) {
       throw new RangeError("Invalid image byte.");
     return byte;
   });
-  return new TextureSource({ width, height, data });
+  return { width, height, data };
 }
 
 function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
@@ -325,7 +348,11 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
   )
     throw new TypeError("Unsupported texture format or UV channel.");
   const source = byId(images, d.image);
-  const texture = source.data ? new DataTexture() : new Texture();
+  const texture = Array.isArray(source.data)
+    ? new CubeTexture()
+    : source.data
+      ? new DataTexture()
+      : new Texture();
   // Match r187's initial upload flag without marking a shared source dirty.
   if (source.data) texture.needsUpdate = true;
   texture.source = source;
@@ -570,17 +597,31 @@ function cameraSettings(
   }
   camera.updateProjectionMatrix();
 }
-function sceneFrom(d: Doc) {
+function sceneFrom(d: Doc, textures: ReadonlyMap<string, Texture>) {
   const scene = new Scene();
-  if (d.environment != null)
-    throw new TypeError("Environment textures are unsupported.");
-  if (d.background != null) scene.background = new Color(finite(d.background));
+  if (d.environment != null) {
+    scene.environment = byId(textures, d.environment);
+    if (scene.environment.mapping === UVMapping)
+      throw new TypeError("Expected a cube or equirectangular environment.");
+  }
+  if (d.background != null)
+    scene.background =
+      typeof d.background === "string"
+        ? byId(textures, d.background)
+        : new Color(finite(d.background));
   for (const key of [
     "backgroundBlurriness",
     "backgroundIntensity",
     "environmentIntensity",
   ] as const)
     if (d[key] !== undefined) scene[key] = finite(d[key]);
+  if (
+    scene.backgroundBlurriness < 0 ||
+    scene.backgroundBlurriness > 1 ||
+    scene.backgroundIntensity < 0 ||
+    scene.environmentIntensity < 0
+  )
+    throw new RangeError("Invalid scene background blur or intensity.");
   for (const key of ["backgroundRotation", "environmentRotation"] as const)
     if (d[key] !== undefined) scene[key].copy(parseThreeEuler(d[key]));
   if (d.fog != null) {
@@ -653,7 +694,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         intensity = number(d, "intensity");
       switch (d.type) {
         case "Scene":
-          return sceneFrom(d);
+          return sceneFrom(d, textures);
         case "Group":
           return new Group();
         case "LOD":

@@ -23,7 +23,8 @@ function coefficient(value: unknown, fallback: number) {
     throw new RangeError("Invalid Three scene environment intensity or blur.");
   return value;
 }
-function panoramaCube(source: Texture): Texture {
+/** Project readable scene pixels onto six linear faces, within the native image budget. */
+export function panoramaFaces(source: Texture, maxSize = source.height) {
   const pixels = source.data;
   if (!pixels || !["rgba8unorm", "rgba16float"].includes(source.format))
     throw new RangeError(
@@ -37,23 +38,25 @@ function panoramaCube(source: Texture): Texture {
             ? srgbToLinear(n / 255)
             : n / 255,
         );
-  return createRadianceCube(
-    equirectangularToCube(
-      { width: source.width, height: source.height, data },
-      {
-        faceSize: Math.min(
-          source.height,
-          Math.floor(Math.sqrt(DEFAULT_MAXIMUM_BYTES / 96)),
-        ),
-        filter: source.filter,
-      },
-    ),
+  return equirectangularToCube(
+    { width: source.width, height: source.height, data },
     {
+      faceSize: Math.min(
+        source.height,
+        maxSize,
+        Math.floor(Math.sqrt(DEFAULT_MAXIMUM_BYTES / 96)),
+      ),
       filter: source.filter,
-      mipmaps: source.mipmaps,
-      minFilter: source.minFilter,
     },
   );
+}
+
+function panoramaCube(source: Texture): Texture {
+  return createRadianceCube(panoramaFaces(source), {
+    filter: source.filter,
+    mipmaps: source.mipmaps,
+    minFilter: source.minFilter,
+  });
 }
 
 /** Resolves the scene's visible backdrop and independent image-based lighting into native render state. */

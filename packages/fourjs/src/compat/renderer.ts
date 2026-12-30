@@ -6,6 +6,9 @@ import {
 import {
   RenderTarget as NativeTarget,
   setSceneFog,
+  setCubeBackground,
+  setEnvironmentLight,
+  setSceneTextureBackground,
   OUTPUT_TRANSFORM_EFFECT,
 } from "@fourjs/render";
 import {
@@ -20,7 +23,7 @@ import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { Color, type ColorRepresentation } from "./basic.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
 import { Line, Points } from "./primitives.js";
-import { VideoTexture } from "./texture.js";
+import { UVMapping, VideoTexture } from "./texture.js";
 import {
   ShadowMap,
   castsShadow,
@@ -219,8 +222,43 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     const array = camera instanceof ArrayCamera;
     if (array && camera.cameras.length === 0) return;
     const background = scene instanceof Scene ? scene.background : null;
-    if (scene instanceof Scene)
+    let videos: Set<VideoTexture> | undefined;
+    function refresh(map: unknown) {
+      if (map instanceof VideoTexture && !map.disposed && !videos?.has(map)) {
+        (videos ??= new Set()).add(map);
+        map.update();
+      }
+    }
+    if (scene instanceof Scene) {
       setSceneFog(scene.native, scene.fog?.native ?? null);
+      const texture =
+        background && "isTexture" in background && !background.disposed
+          ? background
+          : null;
+      refresh(texture);
+      refresh(scene.environment);
+      const screen = texture?.mapping === UVMapping ? texture : null;
+      if (screen?.matrixAutoUpdate) screen.updateMatrix();
+      setSceneTextureBackground(scene.native, screen?.native ?? null, {
+        intensity: scene.backgroundIntensity,
+        matrix: screen?.matrix,
+      });
+      setCubeBackground(
+        scene.native,
+        screen ? null : (texture?.nativeCube ?? null),
+        {
+          intensity: scene.backgroundIntensity,
+          blurriness: scene.backgroundBlurriness,
+          rotation: scene.backgroundRotation,
+        },
+      );
+      setEnvironmentLight(
+        scene.native,
+        scene.environment?.nativeCube ?? null,
+        scene.environmentIntensity,
+        scene.environmentRotation,
+      );
+    }
     scene.updateMatrixWorld();
     if (!camera.parent) camera.updateMatrixWorld();
     const views = (array ? camera.cameras : [camera]).map((eye, index) => {
@@ -243,13 +281,13 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         }
       }
       if (background || this.autoClear)
-        view.clearColor = background
-          ? [...background.native, 1]
-          : [...this.#clear.native, this.#alpha];
+        view.clearColor =
+          background && "isColor" in background
+            ? [...background.native, 1]
+            : [...this.#clear.native, this.#alpha];
       return view;
     });
     const lights: ShadowLight[] = [];
-    let videos: Set<VideoTexture> | undefined;
     scene.traverseVisible((node) => {
       if (node instanceof LOD && node.autoUpdate) node.update(camera);
       if (
@@ -259,11 +297,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       ) {
         const material: MeshSurface & { map?: unknown } =
           node.material as MeshSurface;
-        const map = material.map;
-        if (map instanceof VideoTexture && !videos?.has(map)) {
-          (videos ??= new Set()).add(map);
-          map.update();
-        }
+        refresh(material.map);
         node.syncResources();
       } else if (castsShadow(node)) lights.push(node);
     });
