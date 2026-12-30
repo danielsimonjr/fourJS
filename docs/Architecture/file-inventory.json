@@ -5149,7 +5149,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 42
+      "loc": 54
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts",
@@ -5198,7 +5198,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 13
+      "loc": 20
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
@@ -5611,7 +5611,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 399
+      "loc": 408
     },
     {
       "file": "packages/fourjs/src/compat/image-utils.ts",
@@ -5786,7 +5786,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 222
+      "loc": 225
     },
     {
       "file": "packages/fourjs/src/compat/primitive-materials.ts",
@@ -5912,7 +5912,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1045
+      "loc": 1051
     },
     {
       "file": "packages/fourjs/src/compat/three.ts",
@@ -7242,7 +7242,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 135
+      "loc": 160
     },
     {
       "file": "packages/fourjs/src/three-euler.ts",

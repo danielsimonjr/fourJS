@@ -2,7 +2,7 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4636
+  totalFiles: 4637
   totalModules: 6
   totalExports: 15469
 modules:
@@ -13197,6 +13197,41 @@ modules:
             - Vector3
             - WebGLRenderer
             - WebGPURenderer
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-float-panorama.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - exportExr
+            - exportRgbe
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Texture
+            - encodeFloat16
+            - float16Words
+            - liveTextureCount
+            - textureMemoryBytes
+          typeOnly: false
+        - file: packages/fourjs/src/three-environment.ts
+          imports:
+            - panoramaFaces
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/EXRLoader.ts
+          imports:
+            - EXRLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/HDRLoader.ts
+          imports:
+            - HDRLoader
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-frustum-array.test.mjs:
@@ -87804,6 +87839,7 @@ modules:
             - pmremCaptureSize
             - pmremLodToRoughness
             - Texture
+            - textureTexelBytes
           typeOnly: false
         - file: packages/fourjs/src/three-environment.ts
           imports:
@@ -97677,6 +97713,7 @@ modules:
             - setSceneBackgroundDefaults
             - setSceneTextureBackground
             - setEnvironmentLight
+            - textureTexelBytes
           typeOnly: false
         - file: packages/scene/src/index.ts
           imports:
@@ -138066,10 +138103,10 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4636
-  totalSourceFiles: 4636
+  totalTypeScriptFiles: 4637
+  totalSourceFiles: 4637
   totalModules: 6
-  totalLinesOfCode: 1189780
+  totalLinesOfCode: 1190016
   totalExports: 15469
   entryRoots: 119
   reachableFiles: 1617

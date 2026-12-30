@@ -18854,7 +18854,8 @@
               "setSceneBackgroundColor",
               "setSceneBackgroundDefaults",
               "setSceneTextureBackground",
-              "setEnvironmentLight"
+              "setEnvironmentLight",
+              "textureTexelBytes"
             ]
           },
           {
@@ -27746,7 +27747,8 @@
               "createPrefilteredEnvironment",
               "pmremCaptureSize",
               "pmremLodToRoughness",
-              "Texture"
+              "Texture",
+              "textureTexelBytes"
             ]
           }
         ],

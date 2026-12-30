@@ -8875,12 +8875,12 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/assets` | `DEFAULT_MAXIMUM_BYTES, equirectangularToCube`                                                                                                                                     |
-| `@fourjs/math`   | `srgbToLinear`                                                                                                                                                                     |
-| `@fourjs/render` | `Texture, createRadianceCube, decodeFloat16, float16Words, setCubeBackground, setSceneBackgroundColor, setSceneBackgroundDefaults, setSceneTextureBackground, setEnvironmentLight` |
-| `@fourjs/scene`  | `Node`                                                                                                                                                                             |
+| Package          | Import                                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `DEFAULT_MAXIMUM_BYTES, equirectangularToCube`                                                                                                                                                        |
+| `@fourjs/math`   | `srgbToLinear`                                                                                                                                                                                        |
+| `@fourjs/render` | `Texture, createRadianceCube, decodeFloat16, float16Words, setCubeBackground, setSceneBackgroundColor, setSceneBackgroundDefaults, setSceneTextureBackground, setEnvironmentLight, textureTexelBytes` |
+| `@fourjs/scene`  | `Node`                                                                                                                                                                                                |
 
 **Internal Dependencies:**
 
@@ -13258,9 +13258,9 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                         |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `@fourjs/render` | `createPrefilteredEnvironment, pmremCaptureSize, pmremLodToRoughness, Texture` |
+| Package          | Import                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `createPrefilteredEnvironment, pmremCaptureSize, pmremLodToRoughness, Texture, textureTexelBytes` |
 
 **Internal Dependencies:**
 
@@ -36092,9 +36092,9 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4636    |
+| Total Source Files          | 4637    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1189780 |
+| Total Lines of Code         | 1190016 |
 | Total Exports               | 15469   |
 | Total Re-exports            | 5544    |
 | Total Classes               | 967     |

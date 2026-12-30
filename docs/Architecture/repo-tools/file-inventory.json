@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4636,
+  "totalFiles": 4637,
   "byDisposition": {
     "reachable": 1498,
     "build-entry": 119,
     "test-only": 4,
     "orphan": 12,
-    "test": 2725,
+    "test": 2726,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,7 +15,7 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2725,
+    "tests": 2726,
     "src": 1633,
     "tools": 73
   },
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 862,
+    "fourJS": 863,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5809,7 +5809,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 41
+      "loc": 53
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts",
@@ -5837,7 +5837,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 12
+      "loc": 19
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
@@ -6271,7 +6271,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 398
+      "loc": 407
     },
     {
       "file": "packages/fourjs/src/compat/image-utils.ts",
@@ -6446,7 +6446,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 221
+      "loc": 224
     },
     {
       "file": "packages/fourjs/src/compat/primitive-materials.ts",
@@ -6572,7 +6572,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1044
+      "loc": 1050
     },
     {
       "file": "packages/fourjs/src/compat/three.ts",
@@ -7902,7 +7902,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 134
+      "loc": 159
     },
     {
       "file": "packages/fourjs/src/three-euler.ts",
@@ -8878,6 +8878,13 @@
       "loc": 404
     },
     {
+      "file": "packages/fourjs/tests/compat-float-panorama.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 125
+    },
+    {
       "file": "packages/fourjs/tests/compat-frustum-array.test.mjs",
       "package": "fourJS",
       "area": "tests",
@@ -9330,7 +9337,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 196
+      "loc": 245
     },
     {
       "file": "packages/fourjs/tests/compat-texture.test.mjs",
