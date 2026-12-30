@@ -54,6 +54,7 @@ export function batchBudget() {
     slots: slotLimit,
   };
 }
+/** Serialized batch and borrowed resources validated against the shared scene budget. */
 export interface BatchInput {
   object: Doc;
   source: NativeGeometry;
