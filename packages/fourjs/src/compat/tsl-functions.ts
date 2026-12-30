@@ -34,7 +34,7 @@ export type TslFnLayout =
       readonly inputs: readonly ShaderTslFnInput[];
     };
 type Named = Readonly<Record<string, TslInput>>;
-type Arguments = readonly TslInput[] | readonly [Named];
+type Arguments = readonly TslInput[] | readonly [Named, ...TslInput[]];
 type Layout = ShaderTslFn["layout"];
 
 /** Callable expression factory. Each invocation is materialized independently in each graph. */
@@ -107,8 +107,8 @@ function capture(args: Arguments) {
   size(args.length);
   const first = args[0];
   if (first !== undefined && named(first)) {
-    if (args.length !== 1)
-      throw new TypeError("Use either named or positional Fn arguments.");
+    // A leading record supplies every lookup. Keep the original call arity
+    // for the parameter proxy without building unused trailing expressions.
     const names = Object.keys(first);
     size(names.length);
     const reads = names.map((key) => {

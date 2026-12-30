@@ -748,7 +748,7 @@ When writing Three Object JSON, untextured physical surfaces retain their physic
 
 ### Reuse a typed shader expression
 
-Import `Fn` and `overloadingFn` from `fourJS/compat/tsl` or use the exact `three/tsl` alias. A function takes positional arguments or one record. It returns a typed expression that you can reuse in several materials. The body runs when each graph first builds the call, so use a uniform for values that change between frames.
+Import `Fn` and `overloadingFn` from `fourJS/compat/tsl` or use the exact `three/tsl` alias. A function takes positional arguments or a leading record. When the first argument is a record, it supplies all parameter values. Trailing arguments count toward the call length and remain unevaluated. It returns a typed expression that you can reuse in several materials. The body runs when each graph first builds the call, so use a uniform for values that change between frames.
 
 ```js
 import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";

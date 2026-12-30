@@ -351,7 +351,7 @@ export function functionSurface() {
     y: "float",
     return: "float",
   });
-  const intensity = Fn(([value]) => offset({ x: value })).setLayout({
+  const intensity = Fn(([value]) => offset({ x: value }, 9)).setLayout({
     name: "intensity",
     type: "float",
     inputs: [{ name: "value", type: "float" }],

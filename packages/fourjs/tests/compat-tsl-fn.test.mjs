@@ -166,7 +166,6 @@ it("refuses malformed typed calls, foreign build methods, code strings and recur
   ).toThrow(/unique/);
   expect(() => Fn(() => 0, "prototype")).toThrow(/graph type/);
   expect(() => identity([0, 1])).toThrow(/plain parameter/);
-  expect(() => identity({ x: 1 }, 2)).toThrow(/either named/);
   expect(() =>
     identity({
       get x() {
@@ -210,4 +209,15 @@ it("keeps omitted layout slots in place for iterable bodies called by name", () 
   expect(
     compile(vec4(rest({ y: 3 }), rest({ x: 3 }), rest({}), rest(3))),
   ).toEqual([2, 1, 0, 1]);
+});
+
+it("reads a leading parameter record and counts trailing positional arguments without evaluating them", () => {
+  const unused = Fn(() => {
+    throw new Error("unused trailing operand");
+  })();
+  const pick = Fn((params) => vec2(params.x, params.length));
+  const typed = Fn(({ x }) => x, { x: "float", return: "float" });
+  expect(
+    compile(vec4(pick({ x: 0.25 }, 9), typed({ x: 0.75 }, unused), 1)),
+  ).toEqual([0.25, 2, 0.75, 1]);
 });
