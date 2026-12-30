@@ -11,7 +11,7 @@ import type { Object3D } from "../../object3d.js";
 type Keyboard = FlightKeyboard & EventTarget;
 
 /** Use the viewport's own window for keyboard input, including iframe canvases. */
-export type Viewport = FirstPersonSurface &
+export type NavigationElement = FirstPersonSurface &
   FlightSurface & {
     readonly ownerDocument: EventTarget & {
       readonly defaultView?: Keyboard | null;
@@ -40,7 +40,7 @@ export abstract class NavigationControls<
   T extends Object3D,
   D extends FirstPersonControls | FlyControls,
 > extends Controls<T> {
-  declare domElement: Viewport | null;
+  declare domElement: NavigationElement | null;
   #disposed = false;
   protected constructor(
     object: T,
@@ -49,7 +49,7 @@ export abstract class NavigationControls<
     super(object);
     forward(this, driver, "enabled");
   }
-  override connect(element: Viewport) {
+  override connect(element: NavigationElement) {
     super.connect(element);
     const keyboard =
       element.ownerDocument.defaultView ??

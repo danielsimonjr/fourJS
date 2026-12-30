@@ -1059,6 +1059,46 @@
         "packages/fourjs/src/spot-light-helper.ts"
       ],
       "reason": "The r187 SpotLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+    },
+    {
+      "names": ["FirstPersonControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+        "packages/input/src/first-person-controls.ts"
+      ],
+      "reason": "The exact add-on constructor binds a compatibility camera and a browser element to the native first-person input controller."
+    },
+    {
+      "names": ["FlyControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
+        "packages/input/src/fly-controls.ts"
+      ],
+      "reason": "The add-on adapts an Object3D and browser events to the native flight controls and forwards movement settings."
+    },
+    {
+      "names": ["PointerLockControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
+        "packages/fourjs/src/pointer-lock-controls.ts"
+      ],
+      "reason": "The camera add-on implements the lock and event API for the opt-in imports. The native input wrapper operates on native nodes."
+    },
+    {
+      "names": ["Sprite"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/sprite.ts",
+        "packages/render/src/sprite.ts"
+      ],
+      "reason": "The compatibility Object3D owns camera-facing geometry and ray queries. The native render sprite retains its independent quad and anchor API."
+    },
+    {
+      "names": ["SpriteMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/sprite.ts",
+        "packages/materials/src/sprite-material.ts"
+      ],
+      "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
     }
   ]
 }

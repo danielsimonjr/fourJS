@@ -1,7 +1,11 @@
 import { FirstPersonControls as NativeFirstPerson } from "@fourjs/input";
 import type { Camera } from "../../cameras.js";
 import { Vector3 } from "../../math.js";
-import { forward, NavigationControls, type Viewport } from "./navigation.js";
+import {
+  forward,
+  NavigationControls,
+  type NavigationElement,
+} from "./navigation.js";
 
 /** Yaw-relative walking, damped press-relative steering and one- or two-finger travel. */
 export class FirstPersonControls extends NavigationControls<
@@ -23,7 +27,7 @@ export class FirstPersonControls extends NavigationControls<
   viewHalfX = 0;
   viewHalfY = 0;
 
-  constructor(object: Camera, domElement: Viewport | null = null) {
+  constructor(object: Camera, domElement: NavigationElement | null = null) {
     super(object, new NativeFirstPerson(object.native));
     forward(
       this,
@@ -46,7 +50,7 @@ export class FirstPersonControls extends NavigationControls<
   get mouseDragOn() {
     return this.driver.mouseDragOn;
   }
-  override connect(element: Viewport) {
+  override connect(element: NavigationElement) {
     super.connect(element);
     this.handleResize();
   }
