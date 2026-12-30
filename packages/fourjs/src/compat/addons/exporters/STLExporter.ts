@@ -8,12 +8,15 @@ import { posedPositions } from "../../../posed-positions.js";
 import type { Object3D } from "../../object3d.js";
 import { visitMeshes } from "./mesh-export.js";
 
+/** Choose between ASCII and binary STL serialization. */
 export interface STLExporterOptions {
   binary?: boolean;
 }
+/** Return a DataView containing little-endian triangle records. */
 export interface STLExporterOptionsBinary extends STLExporterOptions {
   binary: true;
 }
+/** Return an ASCII STL solid. */
 export interface STLExporterOptionsString extends STLExporterOptions {
   binary?: false;
 }

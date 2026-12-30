@@ -101,15 +101,19 @@ function convert<T extends ColorValue>(
  * affects subsequent color operations only. Native renderers still consume
  * linear sRGB and do not change their output transforms or shader settings. */
 export const ColorManagement = {
+  /** Whether automatic input and output color conversions are active. */
   get enabled() {
     return authoredColors.enabled;
   },
+  /** Enable or disable automatic conversion for subsequent operations. */
   set enabled(enabled: boolean) {
     authoredColors.enabled = enabled;
   },
+  /** The space used for color components during authoring. */
   get workingColorSpace() {
     return authoredColors.workingColorSpace;
   },
+  /** Select the registered linear working space for future color operations. */
   set workingColorSpace(space: string) {
     authoredColors.workingColorSpace = space;
   },

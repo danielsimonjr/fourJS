@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Compare scene guides, color conversion and texture layout with recorded data. Verify that mesh instances share draws, retain distinct hit IDs and follow edits. Check that stopping a clip restores material colors, light colors, names and visibility.
+
 - [x] Check indexed and non-indexed points, line segments, strips and loops through glTF and GLB exchange.
 
 - [x] Check live line and point updates, export topology, cube face orientation and panorama reflections with native fourJS adapters.

@@ -43,7 +43,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 364 of 443 exports on `three`, 367 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 383 of 443 exports on `three`, 386 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -176,6 +176,35 @@ sound.setBuffer(await new AudioLoader().loadAsync("cue.wav"));
 - Use `Timer.update(timestamp)` with frame timestamps in milliseconds and read deltas in seconds. Connect the timer to a document to exclude hidden time. Backward samples are clamped. The compatibility module also supplies the legacy `Clock` class.
 - `Cache` is disabled by default. Enabling it lets `FileLoader` reuse successful default-policy requests without custom headers or explicit credential inclusion. Decoded representations have separate entries. Use `Cache.remove` or `Cache.clear` to release references. Cache eviction does not dispose application objects.
 
+## Set up a scene
+
+Use `AxesHelper`, `GridHelper`, `PolarGridHelper` and `ArrowHelper` as visual references. `PlaneHelper` and `Box3Helper` track a plane and an explicit box. Call `BoxHelper.update()` after moving the object it encloses. Call `update()` on a camera helper after changing its projection or on a light helper after changing the aim, color or cone. Camera helpers accept a finite second argument to draw a frustum with an infinite far plane. Remove and dispose of each guide when finished. Recreate guides from the scene objects they describe after loading a scene.
+
+For repeated objects, allocate the capacity once and set `count` to the active prefix. This example creates two boxes with a shared geometry and material.
+
+```js
+import {
+  BoxGeometry,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+} from "three";
+
+const boxes = new InstancedMesh(
+  new BoxGeometry(),
+  new MeshStandardMaterial(),
+  2,
+);
+boxes.setMatrixAt(0, new Matrix4().makeTranslation(-1, 0, 0));
+boxes.setMatrixAt(1, new Matrix4().makeTranslation(1, 0, 0));
+boxes.instanceMatrix.needsUpdate = true;
+scene.add(boxes);
+```
+
+Each ray hit includes an `instanceId`. Use `setColorAt` for individual tints and mark the color buffer for upload after a batch of edits. Standard and physical instances can share a native instanced draw. Unlit instances use merged batches. Distinct tints can split the draws. The adapter supports one material, rigid transforms and up to 100,000 poses per set or imported document. Use Object JSON to preserve instances. Expand them into ordinary meshes before exporting glTF, OBJ, PLY or STL.
+
+See the [color and texture example](../../packages/fourjs/README.md) for color conversion, texture fitting and byte sizing. The working space applies to subsequent color edits. Native lighting still expects linear sRGB.
+
 ## Draw lines and points
 
 Use `BufferGeometry.setFromPoints` with a `Line`, `LineLoop`, `LineSegments` or `Points` draw. These objects can share geometry. A loop closes the strip. Segments consume independent pairs and ignore an unmatched last point. Set `vertexColors` to use the color attribute. Call `computeLineDistances()` on a non-indexed line before using `LineDashedMaterial`. Picking uses the logical line, including gaps in the dashes.
@@ -217,8 +246,8 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 - **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Secondary UVs use `uv1` with two components. The four-component `tangent` stores handedness in the last component. Both streams survive cloning, vertex expansion and geometry JSON round trips. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
 - **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. This adapter does not add instanced draw calls.
 - **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
-- **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and transform clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.
-- **Animation** supports packed position, scale, quaternion and scalar transform tracks. Actions bind to the root, a name or a UUID. Scalar and vector tracks accept discrete, linear, smooth and Bézier interpolation. Pass paired `inTangents` and `outTangents` arrays of absolute time and value coordinates after `InterpolateBezier`. Quaternion tracks use discrete or linear interpolation. Use `AnimationUtils.subclip` for a half-open frame range or `makeClipAdditive` to convert a clip relative to a sampled pose.
+- **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and supported animation clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.
+- **Animation** supports packed position, scale, quaternion and scalar transform tracks. Actions bind to the root, a name or a UUID. Animate light colors with `ColorKeyframeTrack` on `.color` and `.groundColor`, or use `.material.color` and `.material.emissive` on an object with a single compatible material. Each key supplies three working RGB components. `BooleanKeyframeTrack` on `.visible` and `StringKeyframeTrack` on `.name` hold each value until the next key. These paths are explicit. The mixer rejects arbitrary property traversal. Scalar, color and vector tracks accept discrete, linear, smooth and Bézier interpolation. Pass paired `inTangents` and `outTangents` arrays of absolute time and value coordinates after `InterpolateBezier`. Quaternion tracks use discrete or linear interpolation. Use `AnimationUtils.subclip` for a half-open frame range or `makeClipAdditive` to convert a clip relative to a sampled pose.
 - **Shaders** support deferred numeric expressions and selected typed operations. [RFC 0012](../rfcs/0012-shader-source-compatibility.md) excludes arbitrary GLSL and WGSL input. No runtime compilation of supplied shader strings or source patches is provided.
 
 Use [the method review](../R187-METHOD-REVIEW.md) to find native comparisons. Those comparisons include internal renderer behavior, constructor slots and empty base methods. Some have no public adapter. The aliases do not provide a universal substitute for every r187 package, add-on or private module.
