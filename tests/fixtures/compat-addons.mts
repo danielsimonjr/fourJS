@@ -18,6 +18,8 @@ import {
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 import { PLYExporter } from "three/addons/exporters/PLYExporter.js";
@@ -102,6 +104,18 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
 }
 
 import { MeshBasicNodeMaterial } from "three/webgpu";
+
+export function readWavefront(obj: string, mtl: string) {
+  const library = new MTLLoader().parse(mtl, "models/");
+  try {
+    const group = new OBJLoader().setMaterials(library).parse(obj);
+    const scene = new Scene();
+    scene.add(group);
+    return { scene, libraries: group.materialLibraries };
+  } finally {
+    library.dispose();
+  }
+}
 import {
   AnimationClip,
   BooleanKeyframeTrack,

@@ -166,6 +166,14 @@
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
     },
+    "./compat/addons/loaders/OBJLoader.js": {
+      "types": "./dist/compat/addons/loaders/OBJLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/OBJLoader.js"
+    },
+    "./compat/addons/loaders/MTLLoader.js": {
+      "types": "./dist/compat/addons/loaders/MTLLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/MTLLoader.js"
+    },
     "./compat/addons/loaders/PLYLoader.js": {
       "types": "./dist/compat/addons/loaders/PLYLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PLYLoader.js"
