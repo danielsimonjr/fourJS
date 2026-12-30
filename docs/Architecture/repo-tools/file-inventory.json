@@ -23351,7 +23351,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1192
+      "loc": 1198
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -23379,7 +23379,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 785
+      "loc": 806
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -27915,7 +27915,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 71
+      "loc": 75
     },
     {
       "file": "tests/browser/smoothness.spec.ts",

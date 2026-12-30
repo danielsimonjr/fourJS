@@ -3401,11 +3401,11 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/backends-canvas.spec.ts`                                 | (root)                 | tests      | test        |   109 |
 | `tests/browser/backends-svg.spec.ts`                                    | (root)                 | tests      | test        |   123 |
 | `tests/browser/batching.spec.ts`                                        | (root)                 | tests      | test        |   326 |
-| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1192 |
+| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1198 |
 | `tests/browser/bounded-png.spec.ts`                                     | (root)                 | tests      | test        |    66 |
 | `tests/browser/bsdf-ggx.spec.ts`                                        | (root)                 | tests      | test        |     3 |
 | `tests/browser/bump-normal.spec.ts`                                     | (root)                 | tests      | test        |     3 |
-| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   785 |
+| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   806 |
 | `tests/browser/clipping.spec.ts`                                        | (root)                 | tests      | test        |   219 |
 | `tests/browser/collada-document.spec.ts`                                | (root)                 | tests      | test        |    74 |
 | `tests/browser/context-loss.spec.ts`                                    | (root)                 | tests      | test        |   237 |
@@ -4053,7 +4053,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/shadow-pcf.spec.ts`                                      | (root)                 | tests      | test        |     3 |
 | `tests/browser/shape-paint.spec.ts`                                     | (root)                 | tests      | test        |   193 |
 | `tests/browser/skinning.spec.ts`                                        | (root)                 | tests      | test        |   192 |
-| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    71 |
+| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    75 |
 | `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   936 |
 | `tests/browser/soft-body.spec.ts`                                       | (root)                 | tests      | test        |   110 |
 | `tests/browser/spatial-audio.spec.ts`                                   | (root)                 | tests      | test        |   105 |
