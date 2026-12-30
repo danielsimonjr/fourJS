@@ -22,6 +22,7 @@ export class ShadowMap {
   }
 }
 
+/** Lights whose shadow cameras can feed the renderer's depth atlas. */
 export type ShadowLight = DirectionalLight | PointLight | SpotLight;
 
 /** Collect authored lights separately from meshes, which must retain their caster flags. */
