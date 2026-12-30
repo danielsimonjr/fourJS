@@ -7035,3 +7035,7 @@ The compressed adapters retain authored mip levels. Native cube uploads group al
 ### 2026-12-30 — Shared XR session ownership
 
 An XR session can have only one active presentation loop across the compatibility and native APIs. Each eye has its own projection. The compatibility WebGL manager draws directly to the host base layer. The recorded stereo test covers submission and transform behavior. Hardware color, optics and tracking still require headset verification.
+
+### 2026-12-30 — Native point clouds and toolpaths
+
+Use the native PCD reader for binary and field-major LZF data. G-code visualization groups linear paths by move type and optionally layer. Release model-owned geometry and materials if a completed load is canceled or no callback takes ownership.

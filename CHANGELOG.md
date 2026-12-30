@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Point clouds and toolpaths
+
+- Read PCD files and display linear G-code paths. Retain vertex alpha in PLY and OBJ models. Dispose canceled imports and loaded geometry with no receiving callback.
+
 ### 2026-12-30 — XR controllers and stereo presentation
 
 - Track target rays, grips and hand joints. Dispatch input events from the tracked groups, and render the stereo eye views to a WebGL base layer. Keep one frame loop per session.

@@ -333,6 +333,12 @@ group.dispose();
 
 The snapshot accepts finite scalars, vectors, colors and matrices. Each bound material shares later edits to the snapshot. Changes to the original cells remain independent.
 
+## Import point clouds and toolpaths
+
+Import `PCDLoader` from `three/addons/loaders/PCDLoader.js` with the fourJS alias map. It reads ASCII, binary and LZF-compressed point clouds. Set `littleEndian` before parsing binary fields. Check the returned points geometry for normal, color, intensity and label attributes.
+
+Use `GCodeLoader` from `three/addons/loaders/GCodeLoader.js` to display linear travel and extrusion paths in a Y-up scene. Set `splitLayer` to group the segments by layer, up to 5,000 layers. Convert arcs to linear segments before loading. This view describes tool motion and does not simulate the deposited material.
+
 ## Use layered pixel data
 
 Use `Data3DTexture` for a volume or `DataArrayTexture` for discrete layers. The constructor takes a packed byte array followed by width, height and depth. Choose `RedFormat`, `RGFormat`, `RGBFormat` or the default `RGBAFormat`. The decoded image must fit in 64 MiB. RGB expands to four bytes per pixel.
