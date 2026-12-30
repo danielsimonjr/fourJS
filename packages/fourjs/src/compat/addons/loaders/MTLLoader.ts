@@ -14,7 +14,7 @@ import { LoaderUtils } from "../../loader-utils.js";
 import { MeshStandardMaterial } from "../../standard.js";
 
 /** Wavefront color and transparency conventions and optional texture lookup. */
-export interface MaterialOptions extends MtlLoaderOptions {
+export interface WavefrontMaterialOptions extends MtlLoaderOptions {
   side?: MeshBasicMaterialParameters["side"];
   /** Resolve diffuse maps from caller-owned resources. No companion requests are implicit. */
   resolveMap?: (
@@ -37,7 +37,7 @@ class MaterialCreator {
   constructor(
     readonly baseUrl: string,
     library: ReadonlyMap<string, MtlMaterial>,
-    readonly options: MaterialOptions,
+    readonly options: WavefrontMaterialOptions,
   ) {
     if (library.size > 10000)
       throw new RangeError("MTL exceeds 10000 named materials.");
@@ -92,8 +92,8 @@ class MaterialCreator {
 
 /** Read bounded MTL files into a reusable library of native standard materials. */
 export class MTLLoader extends Loader<MaterialCreator> {
-  materialOptions: MaterialOptions = {};
-  setMaterialOptions(options: MaterialOptions) {
+  materialOptions: WavefrontMaterialOptions = {};
+  setMaterialOptions(options: WavefrontMaterialOptions) {
     this.materialOptions = { ...options };
     return this;
   }
