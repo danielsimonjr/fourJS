@@ -1,3 +1,4 @@
+import { checkCurves } from "./transform-curves.js";
 import { hasPaint, restoreAppearance } from "./motion.js";
 import { readMaterial, materialImageBytes } from "./material-options.js";
 import { validateGeometry } from "./primitives.js";
@@ -463,6 +464,25 @@ export function readItem(value: unknown): Item {
       if (time <= last) throw Error(invalid);
       last = time;
       const frameData: Keyframe = { time, ...transform(raw) };
+      if (raw.tangents !== undefined) {
+        const entries = Object.entries(record(raw.tangents));
+        if (!entries.length) throw Error(invalid);
+        frameData.tangents = {};
+        for (const [key, sides] of entries) {
+          if (key !== "position" && key !== "scale") throw Error(invalid);
+          const pair = Object.entries(record(sides));
+          if (!pair.length) throw Error(invalid);
+          frameData.tangents[key] = {};
+          for (const [side, value] of pair) {
+            if (side !== "in" && side !== "out") throw Error(invalid);
+            frameData.tangents[key][side] = vector(
+              value,
+              -Number.MAX_VALUE,
+              Number.MAX_VALUE,
+            );
+          }
+        }
+      }
       const keys = raw.appearance === undefined ? {} : record(raw.appearance);
       const values: NonNullable<Keyframe["appearance"]> = {};
       if (keys.visible !== undefined) {
@@ -523,6 +543,7 @@ export function readItem(value: unknown): Item {
         weights: raw.weights.map((weight) => numberIn(weight, -10, 10)),
       };
     });
+    checkCurves(item.keyframes);
   }
   if (input.scripts !== undefined) {
     if (!Array.isArray(input.scripts) || input.scripts.length > 8)

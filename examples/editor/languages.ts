@@ -30,6 +30,8 @@ const fixedOptions = new Set([
   "Side",
   "Modifier",
   "Blending",
+  "Position interpolation",
+  "Scale interpolation",
 ]);
 
 /** Localize editor controls as panels are rebuilt. The returned factory creates the Settings field. */

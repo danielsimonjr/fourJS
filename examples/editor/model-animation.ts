@@ -1,3 +1,8 @@
+import {
+  vectorCurves,
+  exportCurves,
+  attachCurves,
+} from "./curve-interchange.js";
 import type { GltfInstance, MeshSceneClip, ThreeObjectAsset } from "fourJS";
 import {
   AnimationClip,
@@ -17,6 +22,7 @@ import { MorphWeights, type Node } from "fourJS/scene";
 import {
   appearanceKey,
   held,
+  keyTangents,
   outgoing,
   pose,
   previousKeyTime,
@@ -43,6 +49,7 @@ function clipped(item: Item, range?: ClipRange): Keyframe[] {
       scale,
       weights: sampledWeights,
       ...outgoing(item, at),
+      ...keyTangents(item, at),
       ...appearanceKey(sample),
     };
   };
@@ -181,6 +188,7 @@ function samples(
         keys.push({
           ...a,
           time,
+          tangents: undefined,
           [key]: from.map((value, axis) =>
             held(mode(a), axis) ? value : value + u * (to[axis] - value),
           ),
@@ -261,6 +269,10 @@ function sceneAnimation(
     // Keep quaternion tracks intact if a clip also contains spherical motion.
     const intervals = byId ? frames.slice(0, -1) : [];
     const split = (key: keyof KeyModes) =>
+      !(
+        (key === "position" || key === "scale") &&
+        intervals.some((f) => f.tangents?.[key]?.out)
+      ) &&
       intervals.some((f) => Array.isArray(f.interpolation?.[key])) &&
       !(
         key === "rotation" &&
@@ -314,6 +326,7 @@ function sceneAnimation(
         tracks.push(
           new AnimationTrack({
             ...data,
+            ...exportCurves(keys, key),
             adapter: vector3Adapter,
             values: keys.map((frame) => new Vector3(...frame[key])),
           }),
@@ -571,6 +584,7 @@ function importTimes(
   start: number,
   itemKeys: number,
   projectKeys: number,
+  curves: ReturnType<typeof vectorCurves>,
 ) {
   const times = new Set<number>([0, duration]);
   const probes: ReturnType<typeof curveProbe>[] = [];
@@ -592,7 +606,12 @@ function importTimes(
       times.add(time);
       check();
     }
-    if (track.interpolation !== "linear" && track.interpolation !== "step")
+    if (
+      track.interpolation !== "linear" &&
+      track.interpolation !== "step" &&
+      track !== curves.get("position") &&
+      track !== curves.get("scale")
+    )
       probes.push(curveProbe(track));
   }
   const ordered = () => [...times].sort((a, b) => a - b);
@@ -666,12 +685,14 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
     for (const [node, frames] of result) {
       const channels = targets.get(node);
       const modes = modesFor(channels);
+      const curves = vectorCurves(channels);
       const times = importTimes(
         channels,
         duration,
         start,
         frames.length,
         count,
+        curves,
       );
       count += times.length;
       for (const time of times) {
@@ -728,6 +749,7 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
         }
         frames.push(frame);
       }
+      attachCurves(curves, frames, times);
     }
     start += duration + 0.001;
   }

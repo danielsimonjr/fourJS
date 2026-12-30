@@ -1,3 +1,4 @@
+import { editCurve, removeKey, type CurveEdit } from "./transform-curves.js";
 import { action, byId, icon, notify, ui } from "./controls.ts";
 import { firstTime, playbackFrame, playbackRange } from "./clip-playback.js";
 import {
@@ -45,14 +46,12 @@ export function timeline(
     "Remove keyframe",
     () => {
       const item = session.selected;
-      if (item)
-        session.update(
-          {
-            ...item,
-            keyframes: item.keyframes?.filter((k) => k.time !== time),
-          },
-          "Remove keyframe",
-        );
+      if (!item) return;
+      try {
+        session.update(removeKey(item, time), "Remove keyframe");
+      } catch (error) {
+        notify(String(error));
+      }
     },
     "trash",
   );
@@ -165,13 +164,13 @@ export function timeline(
     show([...session.items], false);
     inspect(session.selected);
   }
-  let editingAppearance = false;
+  let editingTrack = false;
   let previousItems = session.items;
   function changed() {
     halt();
     // Selection and settings edits retain the immutable item list. Keep the
     // playhead pose when inspecting another track at the same time.
-    if (session.items !== previousItems) preview = editingAppearance;
+    if (session.items !== previousItems) preview = editingTrack;
     previousItems = session.items;
     const next = playbackRange(settings());
     const entry = firstTime(settings());
@@ -245,7 +244,7 @@ export function timeline(
   function keyframe() {
     record();
   }
-  function record(edit?: AppearanceEdit) {
+  function record(edit?: AppearanceEdit | CurveEdit) {
     const current = session.selected;
     if (!current) return;
     if (edit && (running || starting)) halt();
@@ -255,20 +254,25 @@ export function timeline(
         ? time
         : clamp(keyTime(current, time));
     try {
-      const item = edit
-        ? editAppearance(current, at, edit)
-        : keyed(preview ? pose(current, time) : current, at, true);
+      const item = !edit
+        ? keyed(preview ? pose(current, at) : current, at, true)
+        : "key" in edit
+          ? editCurve(current, at, edit)
+          : editAppearance(current, at, edit);
       if (item.keyframes!.length > 2000) throw Error("Track limit reached.");
       checkCapacity(session.items.map((it) => (it === current ? item : it)));
       // Keep Remove and Previous/Next aligned when recording a paused frame.
       time = at;
-      editingAppearance = !!edit;
-      session.update(item, "Set keyframe");
+      editingTrack = !!edit;
+      session.update(
+        item,
+        edit && "key" in edit ? "Edit transform curve" : "Set keyframe",
+      );
     } catch (e) {
       notify(String(e));
       inspect(preview ? pose(current, time) : current);
     } finally {
-      editingAppearance = false;
+      editingTrack = false;
     }
   }
   refresh();
@@ -285,7 +289,7 @@ export function timeline(
       else void start();
     },
     keyframe,
-    appearance: record,
+    editTrack: record,
     seek,
     playing: () => running || starting,
     current: (item: Item) => (preview ? pose(item, time) : item),

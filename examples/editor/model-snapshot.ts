@@ -436,6 +436,7 @@ export class ModelSnapshot {
                 rotation,
                 scale,
                 appearance,
+                tangents,
                 interpolation,
               }) => {
                 const modes = { ...interpolation };
@@ -446,6 +447,7 @@ export class ModelSnapshot {
                   rotation,
                   scale,
                   ...(appearance && { appearance }),
+                  ...(tangents && { tangents }),
                   ...(Object.keys(modes).length && { interpolation: modes }),
                 };
               },

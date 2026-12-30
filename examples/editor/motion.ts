@@ -1,3 +1,4 @@
+import { checkCurves, cubicVector, cutTangents } from "./transform-curves.js";
 import { Euler, Quaternion, linearToSrgb, srgbToLinear } from "fourJS/math";
 import type { Item, Keyframe, KeyModes, Vec } from "./types.js";
 
@@ -18,6 +19,15 @@ export function outgoing(item: Item, time: number) {
   const frames = item.keyframes;
   const mode = frames?.length && frames[segment(frames, time)].interpolation;
   return mode ? { interpolation: { ...mode } } : {};
+}
+
+/** Preserve independent derivatives at a key or split a cubic interval exactly. */
+export function keyTangents(item: Item, time: number) {
+  const frames = item.keyframes;
+  if (!frames?.length) return {};
+  const i = segment(frames, time);
+  const tangents = cutTangents(frames[i], frames[i + 1], time);
+  return tangents ? { tangents } : {};
 }
 
 const rad = Math.PI / 180;
@@ -129,6 +139,12 @@ export function pose(item: Item, time: number): Item {
     const mode = a.interpolation?.[prop];
     if (prop === "rotation" && a.interpolation?.rotation === "spherical")
       return spherical(a.rotation, b.rotation, u);
+    if (prop !== "rotation") {
+      const left = a.tangents?.[prop]?.out;
+      const right = b.tangents?.[prop]?.in;
+      if (left && right)
+        return cubicVector(a[prop], b[prop], left, right, b.time - a.time, u);
+    }
     return a[prop].map((n, i) =>
       held(mode, i) ? n : n + (b[prop][i] - n) * u,
     ) as Vec;
@@ -205,6 +221,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     rotation,
     scale,
     ...outgoing(item, at),
+    ...keyTangents(item, at),
     ...(item.keyframes?.[0]?.appearance &&
       appearanceKey(item.sampledAppearance ? item : pose(item, at))),
   };
@@ -217,6 +234,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     keyframes: [...rest, frame].sort((a, b) => a.time - b.time),
   };
   delete next.sampledWeights;
+  checkCurves(next.keyframes);
   return next;
 }
 

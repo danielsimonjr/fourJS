@@ -112,6 +112,71 @@ test("scrubs a motion track without persisting the preview pose", async ({
   await expect(button(page, "Remove keyframe")).toBeEnabled();
 });
 
+test("edits cubic transform slopes, previews the path and reopens a glTF with its handles", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await menu(page, "Add", "Box");
+  await button(page, "Add keyframe").click();
+  await number(page, "Time in seconds", "2");
+  await button(page, "Add keyframe").click();
+  await button(page, "Previous keyframe").click();
+  await button(page, "Transform curves").click();
+  const field = (name: string) =>
+    page.locator("#properties").getByLabel(name, { exact: true });
+  await field("Position interpolation").selectOption("cubic");
+  await field("Scale interpolation").selectOption("cubic");
+  await number(page, "Scale outgoing slope X", "-7");
+  await expect(page.locator("#toast")).toContainText("allowed scale range");
+  await expect(field("Scale outgoing slope X")).toHaveValue("0");
+  await number(page, "Position outgoing slope X", "4");
+  await button(page, "Next keyframe").click();
+  await number(page, "Position incoming slope X", "-4");
+  await button(page, "Undo").click();
+  await expect(field("Position incoming slope X")).toHaveValue("0");
+  await button(page, "Redo").click();
+  await expect(field("Position incoming slope X")).toHaveValue("-4");
+  await button(page, "Animation tracks").click();
+  await button(page, "Motion path").click();
+  await expect(button(page, "Motion path")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await number(page, "Time in seconds", "1");
+  await expect(field("Position X")).toHaveValue("2.000");
+  const file = await download(page, "GLTF");
+  const gltf = JSON.parse(file.toString());
+  expect(
+    gltf.animations[0].samplers.filter(
+      (s: { interpolation: string }) => s.interpolation === "CUBICSPLINE",
+    ),
+  ).toHaveLength(2);
+  await menu(page, "File", "New scene");
+  await page.locator("#models").setInputFiles({
+    name: "Bend.gltf",
+    mimeType: "model/gltf+json",
+    buffer: file,
+  });
+  await expect(page.locator("#stats")).not.toContainText("Objects 0");
+  const saved = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  const box = saved.items.find(
+    (item: { keyframes?: unknown[] }) => item.keyframes?.length,
+  );
+  expect(box.keyframes).toHaveLength(2);
+  expect(box.keyframes[0].tangents.position.out).toEqual([4, 0, 0]);
+  expect(box.keyframes[1].tangents.position.in).toEqual([-4, 0, 0]);
+  await button(page, box.name).click();
+  await number(page, "Time in seconds", "0");
+  await expect(field("Position outgoing slope X")).toHaveValue("4");
+  await number(page, "Position outgoing slope X", "8");
+  await number(page, "Time in seconds", "1");
+  await expect(field("Position X")).toHaveValue("3.000");
+  expect(errors).toEqual([]);
+});
+
 test("imports a model folder with repeated file names as one undoable edit", async ({
   page,
 }, info) => {

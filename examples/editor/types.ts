@@ -151,6 +151,12 @@ export interface KeyModes {
   opacity?: "step";
   color?: "step";
 }
+/** A cubic interval pairs one key's outgoing derivative with the next key's incoming derivative. */
+export type TransformChannel = "position" | "scale";
+/** Editable slopes in local units per second, independent on the two sides of a key. */
+export type KeyTangents = Partial<
+  Record<TransformChannel, { in?: Vec; out?: Vec }>
+>;
 /** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {
   time: number;
@@ -166,6 +172,7 @@ export interface Keyframe {
     color?: Vec;
   };
   interpolation?: KeyModes;
+  tangents?: KeyTangents;
 }
 /** Editable scene object. Angles are in degrees. */
 export interface Item extends MaterialFields {

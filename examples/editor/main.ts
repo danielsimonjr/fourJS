@@ -828,7 +828,7 @@ const refreshInspector = inspector(
   duplicate,
   remove,
   sync,
-  (edit) => player.appearance(edit),
+  (edit) => player.editTrack(edit),
   () => player.playhead(),
 );
 const player = timeline(session, show, (item) => {
