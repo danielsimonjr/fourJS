@@ -52,6 +52,8 @@ import { FlyControls } from "three/addons/controls/FlyControls.js";
 import { FirstPersonControls } from "three/addons/controls/FirstPersonControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { PCDLoader } from "three/addons/loaders/PCDLoader.js";
+import { GCodeLoader } from "three/addons/loaders/GCodeLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
@@ -323,6 +325,22 @@ export function surfaceEnvironments(target: PMREMTarget, cube: CubeTexture) {
   metal.envMap = null;
   glass.envMapIntensity = 0.25;
   return { metal, glass };
+}
+
+export async function survey(
+  manager: LoadingManager,
+  data: ArrayBuffer,
+  url: string,
+) {
+  const pcd = new PCDLoader(manager);
+  pcd.littleEndian = true;
+  const points = pcd.parse(data);
+  points.material.size = 0.2;
+  points.geometry.computeBoundingSphere();
+  const gcode = new GCodeLoader(manager);
+  gcode.splitLayer = true;
+  const group = await gcode.loadAsync(url);
+  return { points, group };
 }
 
 const volume = new Data3DTexture(new Uint8Array(8), 1, 1, 2);

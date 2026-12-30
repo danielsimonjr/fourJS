@@ -1,7 +1,7 @@
-import { createPlyLoader } from "@fourjs/assets";
+import { createPlyLoader, DEFAULT_MAXIMUM_BYTES } from "@fourjs/assets";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import { BufferGeometry, Float32BufferAttribute } from "../../geometry.js";
-import { GeometryLoader, geometryWithRgb } from "./geometry-loader.js";
+import { GeometryLoader, geometryWithVertexColors } from "./geometry-loader.js";
 
 /** Reads PLY point clouds or triangle meshes, including mapped scalar and vector properties. */
 export class PLYLoader extends GeometryLoader {
@@ -16,6 +16,8 @@ export class PLYLoader extends GeometryLoader {
     return this;
   }
   parse(data: ArrayBuffer | string): BufferGeometry {
+    if (typeof data === "string" && data.length > DEFAULT_MAXIMUM_BYTES)
+      throw new RangeError("PLY exceeds input limit.");
     const bytes =
       typeof data === "string"
         ? new TextEncoder().encode(data)
@@ -24,7 +26,7 @@ export class PLYLoader extends GeometryLoader {
       propertyNames: this.propertyNameMapping,
       vertexProperties: this.customPropertyMapping,
     }).parse(bytes);
-    const result = geometryWithRgb(new NativeGeometry(mesh));
+    const result = geometryWithVertexColors(new NativeGeometry(mesh));
     try {
       for (const [name, values] of Object.entries(mesh.properties ?? {})) {
         const size = mesh.propertySizes?.[name];
@@ -38,6 +40,7 @@ export class PLYLoader extends GeometryLoader {
         const attribute = new Float32BufferAttribute(values, size);
         result.setAttribute(name, attribute);
       }
+      result.computeBoundingSphere();
       return result;
     } catch (error) {
       result.dispose();

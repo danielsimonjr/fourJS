@@ -182,6 +182,14 @@
       "types": "./dist/compat/addons/loaders/MTLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/MTLLoader.js"
     },
+    "./compat/addons/loaders/GCodeLoader.js": {
+      "types": "./dist/compat/addons/loaders/GCodeLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/GCodeLoader.js"
+    },
+    "./compat/addons/loaders/PCDLoader.js": {
+      "types": "./dist/compat/addons/loaders/PCDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PCDLoader.js"
+    },
     "./compat/addons/loaders/PLYLoader.js": {
       "types": "./dist/compat/addons/loaders/PLYLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PLYLoader.js"
