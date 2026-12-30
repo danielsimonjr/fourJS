@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3649,
+  "totalFiles": 3654,
   "byDisposition": {
-    "reachable": 1483,
-    "build-entry": 100,
+    "reachable": 1484,
+    "build-entry": 104,
     "test-only": 4,
     "orphan": 0,
     "test": 1897,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1587,
+    "src": 1592,
     "tests": 1897
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 567,
+    "fourJS": 572,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5019,6 +5019,41 @@
       "loc": 472
     },
     {
+      "file": "packages/fourjs/src/compat/addons/curves/nurbs-support.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 86
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/curves/NURBSCurve.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 101
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 46
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 182
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 57
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "package": "fourJS",
       "area": "src",
@@ -5163,7 +5198,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 57
+      "loc": 63
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -5317,7 +5352,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 410
+      "loc": 412
     },
     {
       "file": "packages/fourjs/src/compat/events.ts",
@@ -12373,7 +12408,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 248
+      "loc": 249
     },
     {
       "file": "packages/motion/src/integrators.ts",
@@ -12401,7 +12436,7 @@
       "package": "@fourjs/motion",
       "area": "src",
       "disposition": "reachable",
-      "loc": 482
+      "loc": 520
     },
     {
       "file": "packages/motion/src/path-planning.ts",
@@ -12590,7 +12625,7 @@
       "package": "@fourjs/motion",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 84
     },
     {
       "file": "packages/motion/tests/path-planning.test.ts",

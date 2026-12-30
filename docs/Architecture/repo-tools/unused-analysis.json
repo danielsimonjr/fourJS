@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 183,
+    "unusedExportCount": 184,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 171,
+    "referencedInModuleCount": 172,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -157,6 +157,7 @@
       "RhinoTables"
     ],
     "packages/assets/src/vtk-data.ts": ["VtkCells"],
+    "packages/fourjs/src/compat/addons/curves/nurbs-support.ts": ["Control"],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "GLTFExporterOptions",
       "GLTFExporterPlugin",

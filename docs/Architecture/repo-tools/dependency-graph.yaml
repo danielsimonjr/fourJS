@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4577
+  totalFiles: 4583
   totalModules: 6
-  totalExports: 15296
+  totalExports: 15323
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14133,6 +14133,36 @@ modules:
         - file: packages/fourjs/src/compat/aliases.ts
           imports:
             - threeAliases
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-nurbs.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - Vector2
+            - Vector3
+            - Vector4
+            - Curve
+            - TubeGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSCurve.ts
+          imports:
+            - NURBSCurve
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSSurface.ts
+          imports:
+            - NURBSSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSVolume.ts
+          imports:
+            - NURBSVolume
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-object-resources.test.mjs:
@@ -29254,6 +29284,7 @@ modules:
             - NurbsLattice
             - NurbsTrajectory
             - sampleNurbsBasis
+            - sampleNurbsBasisAtKnot
           typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
@@ -83055,6 +83086,141 @@ modules:
       exports:
         - NavigationElement
         - forward
+    packages/fourjs/src/compat/addons/curves/NURBSCurve.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/curves.ts
+          imports:
+            - Curve
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
+          imports:
+            - calcBSplinePoint
+            - calcNURBSDerivatives
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/nurbs-support.ts
+          imports:
+            - Row
+            - controlVector
+            - knotParameter
+            - axisCount
+            - checkDimension
+            - basis
+          typeOnly: false
+      exports:
+        - NURBSCurve
+    packages/fourjs/src/compat/addons/curves/NURBSSurface.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
+          imports:
+            - calcSurfacePoint
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/nurbs-support.ts
+          imports:
+            - Net
+            - controlVector
+            - knotParameter
+            - axisCount
+            - checkDimension
+          typeOnly: false
+      exports:
+        - NURBSSurface
+    packages/fourjs/src/compat/addons/curves/NURBSUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/motion/src/index.ts
+          imports:
+            - rationalCurveDerivatives
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/nurbs-support.ts
+          imports:
+            - Row
+            - Net
+            - Grid
+            - accumulate
+            - basis
+            - derivativeCount
+            - checkResult
+            - checkDimension
+          typeOnly: false
+      exports:
+        - findSpan
+        - calcBasisFunctions
+        - calcBasisFunctionDerivatives
+        - calcKoverI
+        - calcBSplinePoint
+        - calcBSplineDerivatives
+        - calcRationalCurveDerivatives
+        - calcNURBSDerivatives
+        - calcSurfacePoint
+        - calcVolumePoint
+    packages/fourjs/src/compat/addons/curves/NURBSVolume.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
+          imports:
+            - calcVolumePoint
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/curves/nurbs-support.ts
+          imports:
+            - Grid
+            - controlVector
+            - knotParameter
+            - axisCount
+            - checkDimension
+          typeOnly: false
+      exports:
+        - NURBSVolume
+    packages/fourjs/src/compat/addons/curves/nurbs-support.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/motion/src/index.ts
+          imports:
+            - sampleNurbsBasisAtKnot
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector4
+          typeOnly: false
+      exports:
+        - Control
+        - Row
+        - Net
+        - Grid
+        - controlVector
+        - axisCount
+        - derivativeCount
+        - knotParameter
+        - basis
+        - checkDimension
+        - accumulate
+        - checkResult
     packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -107721,6 +107887,7 @@ modules:
             - NurbsTrajectory
             - NurbsLattice
             - sampleNurbsBasis
+            - sampleNurbsBasisAtKnot
             - NurbsAxis
             - NurbsTrajectoryOptions
           typeOnly: false
@@ -107924,6 +108091,7 @@ modules:
         - NurbsTrajectory
         - NurbsLattice
         - sampleNurbsBasis
+        - sampleNurbsBasisAtKnot
         - NurbsAxis
         - NurbsTrajectoryOptions
         - classicTrajectory
@@ -108051,6 +108219,7 @@ modules:
         - rationalCurveDerivatives
         - NurbsTrajectory
         - sampleNurbsBasis
+        - sampleNurbsBasisAtKnot
         - NurbsLattice
     packages/motion/src/path-planning.ts:
       externalDependencies: []
@@ -136301,13 +136470,13 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4577
-  totalSourceFiles: 4577
+  totalTypeScriptFiles: 4583
+  totalSourceFiles: 4583
   totalModules: 6
-  totalLinesOfCode: 1180972
-  totalExports: 15296
-  entryRoots: 95
-  reachableFiles: 1581
+  totalLinesOfCode: 1181633
+  totalExports: 15323
+  entryRoots: 99
+  reachableFiles: 1586
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
@@ -136315,19 +136484,19 @@ statistics:
   typeOnlyCircularDeps: 31
   totalTypeOnlyImports: 2278
   noImporterFileCount: 12
-  unusedExportsCount: 183
+  unusedExportsCount: 184
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 42
-  totalClasses: 929
+  totalClasses: 932
   totalInterfaces: 2018
-  totalFunctions: 3908
+  totalFunctions: 3927
   totalTypeGuards: 77
   totalEnums: 25
   totalConstants: 2276
-  totalReExports: 5522
+  totalReExports: 5523
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -136371,6 +136540,10 @@ reachability:
     - packages/fourjs/src/compat/webgpu.ts
     - packages/fourjs/src/compat/tsl.ts
     - packages/fourjs/src/compat/aliases.ts
+    - packages/fourjs/src/compat/addons/curves/NURBSCurve.ts
+    - packages/fourjs/src/compat/addons/curves/NURBSSurface.ts
+    - packages/fourjs/src/compat/addons/curves/NURBSUtils.ts
+    - packages/fourjs/src/compat/addons/curves/NURBSVolume.ts
     - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
     - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
     - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
@@ -136425,7 +136598,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1581
+  reachableCount: 1586
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

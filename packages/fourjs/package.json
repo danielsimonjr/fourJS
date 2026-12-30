@@ -154,6 +154,22 @@
       "types": "./dist/compat/aliases.d.ts",
       "import": "./dist/compat/aliases.js"
     },
+    "./compat/addons/curves/NURBSCurve.js": {
+      "types": "./dist/compat/addons/curves/NURBSCurve.d.ts",
+      "import": "./dist/compat/addons/curves/NURBSCurve.js"
+    },
+    "./compat/addons/curves/NURBSSurface.js": {
+      "types": "./dist/compat/addons/curves/NURBSSurface.d.ts",
+      "import": "./dist/compat/addons/curves/NURBSSurface.js"
+    },
+    "./compat/addons/curves/NURBSUtils.js": {
+      "types": "./dist/compat/addons/curves/NURBSUtils.d.ts",
+      "import": "./dist/compat/addons/curves/NURBSUtils.js"
+    },
+    "./compat/addons/curves/NURBSVolume.js": {
+      "types": "./dist/compat/addons/curves/NURBSVolume.d.ts",
+      "import": "./dist/compat/addons/curves/NURBSVolume.js"
+    },
     "./compat/addons/math/ImprovedNoise.js": {
       "types": "./dist/compat/addons/math/ImprovedNoise.d.ts",
       "import": "./dist/compat/addons/math/ImprovedNoise.js"

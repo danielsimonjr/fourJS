@@ -22333,6 +22333,188 @@
         "exports": ["forward"],
         "functions": ["forward"]
       },
+      "packages/fourjs/src/compat/addons/curves/NURBSCurve.ts": {
+        "description": "NURBSCurve module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../curves.js",
+            "imports": ["Curve"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3", "Vector4"]
+          },
+          {
+            "file": "./NURBSUtils.js",
+            "imports": ["calcBSplinePoint", "calcNURBSDerivatives"]
+          },
+          {
+            "file": "./nurbs-support.js",
+            "imports": [
+              "Row",
+              "controlVector",
+              "knotParameter",
+              "axisCount",
+              "checkDimension",
+              "basis"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["NURBSCurve"],
+        "classes": ["NURBSCurve"]
+      },
+      "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts": {
+        "description": "NURBSSurface module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3", "Vector4"]
+          },
+          {
+            "file": "./NURBSUtils.js",
+            "imports": ["calcSurfacePoint"]
+          },
+          {
+            "file": "./nurbs-support.js",
+            "imports": [
+              "Net",
+              "controlVector",
+              "knotParameter",
+              "axisCount",
+              "checkDimension"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["NURBSSurface"],
+        "classes": ["NURBSSurface"]
+      },
+      "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts": {
+        "description": "NURBSUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3", "Vector4"]
+          },
+          {
+            "file": "./nurbs-support.js",
+            "imports": [
+              "Row",
+              "Net",
+              "Grid",
+              "accumulate",
+              "basis",
+              "derivativeCount",
+              "checkResult",
+              "checkDimension"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/motion",
+            "directory": "packages/motion",
+            "imports": ["rationalCurveDerivatives"]
+          }
+        ],
+        "exports": [
+          "findSpan",
+          "calcBasisFunctions",
+          "calcBasisFunctionDerivatives",
+          "calcKoverI",
+          "calcBSplinePoint",
+          "calcBSplineDerivatives",
+          "calcRationalCurveDerivatives",
+          "calcNURBSDerivatives",
+          "calcSurfacePoint",
+          "calcVolumePoint"
+        ],
+        "functions": [
+          "findSpan",
+          "calcBasisFunctions",
+          "calcBasisFunctionDerivatives",
+          "calcKoverI",
+          "calcBSplinePoint",
+          "calcBSplineDerivatives",
+          "calcRationalCurveDerivatives",
+          "calcNURBSDerivatives",
+          "calcSurfacePoint",
+          "calcVolumePoint"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts": {
+        "description": "NURBSVolume module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3", "Vector4"]
+          },
+          {
+            "file": "./NURBSUtils.js",
+            "imports": ["calcVolumePoint"]
+          },
+          {
+            "file": "./nurbs-support.js",
+            "imports": [
+              "Grid",
+              "controlVector",
+              "knotParameter",
+              "axisCount",
+              "checkDimension"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["NURBSVolume"],
+        "classes": ["NURBSVolume"]
+      },
+      "packages/fourjs/src/compat/addons/curves/nurbs-support.ts": {
+        "description": "nurbs-support module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector4"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/motion",
+            "directory": "packages/motion",
+            "imports": ["sampleNurbsBasisAtKnot"]
+          }
+        ],
+        "exports": [
+          "controlVector",
+          "axisCount",
+          "derivativeCount",
+          "knotParameter",
+          "basis",
+          "checkDimension",
+          "accumulate",
+          "checkResult"
+        ],
+        "functions": [
+          "controlVector",
+          "axisCount",
+          "derivativeCount",
+          "knotParameter",
+          "basis",
+          "checkDimension",
+          "accumulate",
+          "checkResult"
+        ]
+      },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "description": "glTF has connected line modes, whereas native GPU draws expand them",
         "externalDependencies": [],
@@ -45059,6 +45241,7 @@
               "NurbsTrajectory",
               "NurbsLattice",
               "sampleNurbsBasis",
+              "sampleNurbsBasisAtKnot",
               "NurbsAxis",
               "NurbsTrajectoryOptions"
             ],
@@ -45272,6 +45455,7 @@
           "NurbsTrajectory",
           "NurbsLattice",
           "sampleNurbsBasis",
+          "sampleNurbsBasisAtKnot",
           "NurbsAxis",
           "NurbsTrajectoryOptions",
           "classicTrajectory",
@@ -45462,6 +45646,7 @@
           "NurbsTrajectory",
           "NurbsLattice",
           "sampleNurbsBasis",
+          "sampleNurbsBasisAtKnot",
           "NurbsAxis",
           "NurbsTrajectoryOptions",
           "classicTrajectory",
@@ -45628,11 +45813,16 @@
           "rationalCurveDerivatives",
           "NurbsTrajectory",
           "sampleNurbsBasis",
+          "sampleNurbsBasisAtKnot",
           "NurbsLattice"
         ],
         "classes": ["NurbsTrajectory", "NurbsLattice"],
         "interfaces": ["NurbsTrajectoryOptions", "NurbsAxis"],
-        "functions": ["rationalCurveDerivatives", "sampleNurbsBasis"]
+        "functions": [
+          "rationalCurveDerivatives",
+          "sampleNurbsBasis",
+          "sampleNurbsBasisAtKnot"
+        ]
       },
       "packages/motion/src/path-planning.ts": {
         "description": "path-planning module",
@@ -84207,6 +84397,11 @@
         "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
         "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
         "packages/fourjs/src/compat/addons/controls/navigation.ts",
+        "packages/fourjs/src/compat/addons/curves/NURBSCurve.ts",
+        "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts",
+        "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
+        "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts",
+        "packages/fourjs/src/compat/addons/curves/nurbs-support.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",

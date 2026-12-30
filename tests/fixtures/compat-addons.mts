@@ -464,3 +464,24 @@ export function layeredColorTargets(
   const material = new MeshBasicNodeMaterial({ colorNode });
   return { target, other, array, material, size: textureSize(layer) };
 }
+
+import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
+import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
+import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
+import * as NURBSUtils from "three/addons/curves/NURBSUtils.js";
+export function nurbsExample() {
+  const knots = [0, 1],
+    point = { x: 1, y: 2, z: 3 };
+  const curve = new NURBSCurve(0, knots, [point]);
+  const surface = new NURBSSurface(0, 0, knots, knots, [[point]]);
+  const volume = new NURBSVolume(0, 0, 0, knots, knots, knots, [[[point]]]);
+  const target = curve.getPoint(0);
+  surface.getPoint(0.25, 0.75, target);
+  volume.getPoint(0, 0, 0, target);
+  return NURBSUtils.calcBSplinePoint(
+    curve.degree,
+    curve.knots,
+    curve.controlPoints,
+    1,
+  );
+}

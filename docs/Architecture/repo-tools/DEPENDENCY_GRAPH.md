@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 123 files
+- **packages/fourjs/compat**: 128 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10718,6 +10718,103 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/curves/NURBSCurve.ts` - NURBSCurve module
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                               | Type   |
+| -------------------- | --------------------------------------------------------------------- | ------ |
+| `../../curves.js`    | `Curve`                                                               | Import |
+| `../../math.js`      | `Vector3, Vector4`                                                    | Import |
+| `./NURBSUtils.js`    | `calcBSplinePoint, calcNURBSDerivatives`                              | Import |
+| `./nurbs-support.js` | `Row, controlVector, knotParameter, axisCount, checkDimension, basis` | Import |
+
+**Exports:**
+
+- Classes: `NURBSCurve`
+
+---
+
+### `packages/fourjs/src/compat/addons/curves/NURBSSurface.ts` - NURBSSurface module
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                        | Type   |
+| -------------------- | -------------------------------------------------------------- | ------ |
+| `../../math.js`      | `Vector3, Vector4`                                             | Import |
+| `./NURBSUtils.js`    | `calcSurfacePoint`                                             | Import |
+| `./nurbs-support.js` | `Net, controlVector, knotParameter, axisCount, checkDimension` | Import |
+
+**Exports:**
+
+- Classes: `NURBSSurface`
+
+---
+
+### `packages/fourjs/src/compat/addons/curves/NURBSUtils.ts` - NURBSUtils module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/motion` | `rationalCurveDerivatives` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                           | Type   |
+| -------------------- | --------------------------------------------------------------------------------- | ------ |
+| `../../math.js`      | `Vector3, Vector4`                                                                | Import |
+| `./nurbs-support.js` | `Row, Net, Grid, accumulate, basis, derivativeCount, checkResult, checkDimension` | Import |
+
+**Exports:**
+
+- Functions:
+
+  ```text
+  findSpan, calcBasisFunctions, calcBasisFunctionDerivatives, calcKoverI, calcBSplinePoint,
+  calcBSplineDerivatives, calcRationalCurveDerivatives, calcNURBSDerivatives, calcSurfacePoint,
+  calcVolumePoint
+  ```
+
+---
+
+### `packages/fourjs/src/compat/addons/curves/NURBSVolume.ts` - NURBSVolume module
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                         | Type   |
+| -------------------- | --------------------------------------------------------------- | ------ |
+| `../../math.js`      | `Vector3, Vector4`                                              | Import |
+| `./NURBSUtils.js`    | `calcVolumePoint`                                               | Import |
+| `./nurbs-support.js` | `Grid, controlVector, knotParameter, axisCount, checkDimension` | Import |
+
+**Exports:**
+
+- Classes: `NURBSVolume`
+
+---
+
+### `packages/fourjs/src/compat/addons/curves/nurbs-support.ts` - nurbs-support module
+
+**Workspace Dependencies:**
+
+| Package          | Import                   |
+| ---------------- | ------------------------ |
+| `@fourjs/motion` | `sampleNurbsBasisAtKnot` |
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector4` | Import |
+
+**Exports:**
+
+- Types: `Control`, `Row`, `Net`, `Grid`
+- Functions: `controlVector`, `axisCount`, `derivativeCount`, `knotParameter`, `basis`, `checkDimension`, `accumulate`, `checkResult`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - glTF has connected line modes, whereas native GPU draws expand them
 
 **Workspace Dependencies:**
@@ -19966,7 +20063,7 @@ The codebase is organized into the following modules:
 | `./steering.js`               | `followWaypoints`                                                                                                                                                                                                                                                                                              | Re-export             |
 | `./steering.js`               | `WaypointCursor, FollowWaypointsOptions`                                                                                                                                                                                                                                                                       | Re-export (type-only) |
 | `./capabilities.js`           | `PATH_PLANNERS`                                                                                                                                                                                                                                                                                                | Re-export             |
-| `./nurbs.js`                  | `rationalCurveDerivatives, NurbsTrajectory, NurbsLattice, sampleNurbsBasis, NurbsAxis, NurbsTrajectoryOptions`                                                                                                                                                                                                 | Re-export             |
+| `./nurbs.js`                  | `rationalCurveDerivatives, NurbsTrajectory, NurbsLattice, sampleNurbsBasis, sampleNurbsBasisAtKnot, NurbsAxis, NurbsTrajectoryOptions`                                                                                                                                                                         | Re-export             |
 | `./classic-trajectories.js`   | `classicTrajectory, ClassicTrajectoryName`                                                                                                                                                                                                                                                                     | Re-export             |
 | `./cardinal-path.js`          | `cardinalSplineTrajectory, CardinalSplineOptions`                                                                                                                                                                                                                                                              | Re-export             |
 | `./ccd-joint-rotation.js`     | `constrainCCDRotation, CCDRotationBounds`                                                                                                                                                                                                                                                                      | Re-export             |
@@ -20016,9 +20113,9 @@ The codebase is organized into the following modules:
   PathPlannerCapabilities, PathPlannerAdapter, PlannedPathToTrajectoryOptions, WaypointGraphPlanner,
   WaypointGraphOptions, followWaypoints, WaypointCursor, FollowWaypointsOptions, PATH_PLANNERS,
   computePathFrames, PathFrames, rationalCurveDerivatives, NurbsTrajectory, NurbsLattice,
-  sampleNurbsBasis, NurbsAxis, NurbsTrajectoryOptions, classicTrajectory, ClassicTrajectoryName,
-  cardinalSplineTrajectory, CardinalSplineOptions, constrainCCDRotation, CCDRotationBounds,
-  solveCCDPose, CCDPoseLink
+  sampleNurbsBasis, sampleNurbsBasisAtKnot, NurbsAxis, NurbsTrajectoryOptions, classicTrajectory,
+  ClassicTrajectoryName, cardinalSplineTrajectory, CardinalSplineOptions, constrainCCDRotation,
+  CCDRotationBounds, solveCCDPose, CCDPoseLink
   ```
 
 ---
@@ -20105,7 +20202,7 @@ The codebase is organized into the following modules:
 
 - Classes: `NurbsTrajectory`, `NurbsLattice`
 - Interfaces: `NurbsTrajectoryOptions`, `NurbsAxis`
-- Functions: `rationalCurveDerivatives`, `sampleNurbsBasis`
+- Functions: `rationalCurveDerivatives`, `sampleNurbsBasis`, `sampleNurbsBasisAtKnot`
 
 ---
 
@@ -34731,11 +34828,11 @@ The codebase is organized into the following modules:
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
+| `packages/fourjs/src/compat/math`               | 2 files      | 43 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
-| `packages/fourjs/src/compat/math`               | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
@@ -34877,10 +34974,10 @@ graph TD
         N59[PointerLockControls]
         N60[TransformControls]
         N61[navigation]
-        N62[GLTFExporter]
-        N63[OBJExporter]
-        N64[PLYExporter]
-        N65[...113 more]
+        N62[NURBSCurve]
+        N63[NURBSSurface]
+        N64[NURBSUtils]
+        N65[...118 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -35236,6 +35333,8 @@ graph TD
     N56 --> N61
     N57 --> N58
     N59 --> N61
+    N62 --> N64
+    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -35279,8 +35378,6 @@ graph TD
     N134 --> N139
     N134 --> N140
     N134 --> N142
-    N134 --> N143
-    N135 --> N140
 ```
 
 ---
@@ -35291,14 +35388,14 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4577    |
+| Total Source Files          | 4583    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1180972 |
-| Total Exports               | 15296   |
-| Total Re-exports            | 5522    |
-| Total Classes               | 929     |
+| Total Lines of Code         | 1181633 |
+| Total Exports               | 15323   |
+| Total Re-exports            | 5523    |
+| Total Classes               | 932     |
 | Total Interfaces            | 2018    |
-| Total Functions             | 3908    |
+| Total Functions             | 3927    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2278    |

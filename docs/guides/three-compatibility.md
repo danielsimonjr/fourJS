@@ -45,6 +45,10 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/PLYLoader.js`            | `./compat/addons/loaders/PLYLoader.js`            |
 | `three/addons/loaders/STLLoader.js`            | `./compat/addons/loaders/STLLoader.js`            |
 | `three/addons/loaders/XYZLoader.js`            | `./compat/addons/loaders/XYZLoader.js`            |
+| `three/addons/curves/NURBSCurve.js`            | `./compat/addons/curves/NURBSCurve.js`            |
+| `three/addons/curves/NURBSSurface.js`          | `./compat/addons/curves/NURBSSurface.js`          |
+| `three/addons/curves/NURBSUtils.js`            | `./compat/addons/curves/NURBSUtils.js`            |
+| `three/addons/curves/NURBSVolume.js`           | `./compat/addons/curves/NURBSVolume.js`           |
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 
@@ -547,3 +551,25 @@ const material = new MeshBasicNodeMaterial({
 Use a named vertex-rate field with one to four components and the original mesh vertex count. The renderer validates context and allocation at draw time, binds the custom input for that draw and then restores the previous bindings. Clones share the underlying WebGL buffer. Replace lost handles and delete buffers when all users have finished.
 
 Keep positions, indices and built-in attributes on the CPU. Derived layouts such as wireframes, instanced and skinned adapters, lines, points, CPU conversion, export and WebGPU require ordinary attributes.
+
+### Sample a rational curve
+
+The curve, surface and volume classes accept normalized parameters. A control point stores Cartesian coordinates and a weight, defaulting to one. This quadratic curve traces a quarter circle.
+
+```js
+import { Vector4 } from "three";
+import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
+
+const arc = new NURBSCurve(
+  2,
+  [0, 0, 0, 1, 1, 1],
+  [
+    new Vector4(1, 0, 0, 1),
+    new Vector4(1, 1, 0, Math.SQRT1_2),
+    new Vector4(0, 1, 0, 1),
+  ],
+);
+const middle = arc.getPoint(0.5);
+```
+
+Use `NURBSSurface` for rectangular control nets indexed by U then V, and `NURBSVolume` for lattices indexed by U, V then W. Control edits affect the next sample. After editing a curve call `updateArcLengths()` before distance-based queries. The functions in `NURBSUtils.js` use the original knot coordinates. A selected span disambiguates one-sided derivatives at a repeated knot. Degree and derivative order are each limited to 64. Projecting a zero total weight fails.

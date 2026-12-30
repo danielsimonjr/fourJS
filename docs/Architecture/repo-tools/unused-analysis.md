@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 183
+- **Potentially unused exports**: 184
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 171
+  - **Referenced in their own module**: 172
   - **Not classified**: 0
 
 ## Caveats
@@ -125,6 +125,7 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-subd-level.ts`: `SubDSavedPoints`
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
+- `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`: `Control`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`: `PLYExporterOptions`, `PLYExporterOptionsBinary`, `PLYExporterOptionsString`
 - `packages/fourjs/src/compat/addons/exporters/STLExporter.ts`: `STLExporterOptions`, `STLExporterOptionsBinary`, `STLExporterOptionsString`
