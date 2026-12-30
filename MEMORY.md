@@ -7043,3 +7043,7 @@ Use the native PCD reader for binary and field-major LZF data. G-code visualizat
 ### 2026-12-30 — Batch identity and bounds
 
 Compatibility batches reuse vacant IDs in ascending order. Native allocation keeps increasing by default. The facade bounds both reserved source slots and the packed transformed copies. Use indexed batch bounds to exclude unreferenced positions.
+
+### 2026-12-30 — Host drawable ownership
+
+A compatibility HTML texture borrows the DOM child and owns its native paint capture. Cloning shares the child but creates new subscriptions. Disposing a clone releases its listener and native image without removing the caller's canvas elements.

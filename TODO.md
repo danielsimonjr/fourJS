@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify independent HTML paint listeners, live rendering, resource disposal and WebGL format conversion in a browser.
+
 - [x] Check packed source slots, selection, culling, deleted ID reuse and single-draw output on WebGL2 and WebGPU.
 
 - [x] Verify point attributes, linear travel and extrusion paths, vertex alpha and canceled geometry imports.

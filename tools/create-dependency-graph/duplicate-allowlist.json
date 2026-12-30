@@ -1139,6 +1139,14 @@
         "packages/render/src/batched-mesh.ts"
       ],
       "reason": "The r187 mesh facade owns editable geometry reservations, reusable instance IDs and Object JSON. It delegates draw packing, visibility and picking to the native BatchedMesh whose constructor accepts one native material and options."
+    },
+    {
+      "names": ["HTMLTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/html-texture.ts",
+        "packages/render/src/html-texture.ts"
+      ],
+      "reason": "The r187 adapter handles Source sharing, copy and compatibility sampler values. The native renderer owns the drawable paint snapshots. The public modules each expose their own HTMLTexture contract."
     }
   ]
 }

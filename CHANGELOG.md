@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Browser texture adapters
+
+- Track canvas child repaints through HTML textures. Convert texture formats to WebGL enums and check required extensions against the current device.
+
 ### 2026-12-30 — Batched meshes
 
 - Draw multiple shapes in one batch with editable instance transforms, colors and visibility. Preserve batch data through Object JSON and support picking individual instances.
