@@ -403,7 +403,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 289
+      "loc": 296
     },
     {
       "file": "examples/editor/node-graphs.ts",
@@ -508,7 +508,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 342
+      "loc": 354
     },
     {
       "file": "examples/editor/resize.ts",
@@ -536,7 +536,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 424
+      "loc": 478
     },
     {
       "file": "examples/editor/scripts.ts",
@@ -20157,7 +20157,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 231
+      "loc": 377
     },
     {
       "file": "tests/browser/editor-workspace.spec.ts",
@@ -24140,7 +24140,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 229
+      "loc": 413
     },
     {
       "file": "tests/integration/editor-primitives.test.ts",

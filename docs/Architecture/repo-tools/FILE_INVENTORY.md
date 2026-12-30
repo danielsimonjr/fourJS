@@ -125,7 +125,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/desktop/main.cjs`                                      | (root)                 | examples   | example     |   213 |
 | `examples/editor/desktop/package.mjs`                                   | (root)                 | examples   | example     |    74 |
 | `examples/editor/desktop/policy.cjs`                                    | (root)                 | examples   | example     |   129 |
-| `examples/editor/desktop/policy.test.cjs`                               | (root)                 | tests      | test        |   152 |
+| `examples/editor/desktop/policy.test.cjs`                               | (root)                 | tests      | test        |   153 |
 | `examples/editor/desktop/smoke.test.mjs`                                | (root)                 | tests      | test        |    93 |
 | `examples/editor/desktop/stage.mjs`                                     | (root)                 | examples   | example     |    49 |
 | `examples/editor/desktop/stage.test.mjs`                                | (root)                 | tests      | test        |    27 |
@@ -161,7 +161,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/model-world.ts`                                        | (root)                 | examples   | example     |   166 |
 | `examples/editor/morph-controls.ts`                                     | (root)                 | examples   | example     |   119 |
 | `examples/editor/morph-targets.ts`                                      | (root)                 | examples   | example     |   148 |
-| `examples/editor/motion.ts`                                             | (root)                 | examples   | example     |   288 |
+| `examples/editor/motion.ts`                                             | (root)                 | examples   | example     |   295 |
 | `examples/editor/node-graphs.ts`                                        | (root)                 | examples   | example     |   262 |
 | `examples/editor/objects.ts`                                            | (root)                 | examples   | example     |   417 |
 | `examples/editor/offline-worker.js`                                     | (root)                 | examples   | example     |    75 |
@@ -170,7 +170,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/panorama.ts`                                           | (root)                 | examples   | example     |   114 |
 | `examples/editor/path-tracer.ts`                                        | (root)                 | examples   | example     |   356 |
 | `examples/editor/playback-api.js`                                       | (root)                 | examples   | example     |    26 |
-| `examples/editor/playback-worker.js`                                    | (root)                 | examples   | example     |   131 |
+| `examples/editor/playback-worker.js`                                    | (root)                 | examples   | example     |   146 |
 | `examples/editor/player.ts`                                             | (root)                 | examples   | example     |   100 |
 | `examples/editor/point-display.ts`                                      | (root)                 | examples   | example     |    68 |
 | `examples/editor/preferences.ts`                                        | (root)                 | examples   | example     |   218 |
@@ -180,11 +180,11 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/public/install.js`                                     | (root)                 | examples   | example     |    84 |
 | `examples/editor/publish.ts`                                            | (root)                 | examples   | example     |    96 |
 | `examples/editor/ray-index.ts`                                          | (root)                 | examples   | example     |   173 |
-| `examples/editor/render-dialog.ts`                                      | (root)                 | examples   | example     |   341 |
+| `examples/editor/render-dialog.ts`                                      | (root)                 | examples   | example     |   353 |
 | `examples/editor/resize.ts`                                             | (root)                 | examples   | example     |    63 |
 | `examples/editor/resources.ts`                                          | (root)                 | examples   | example     |    85 |
 | `examples/editor/scene-nodes.ts`                                        | (root)                 | examples   | example     |   283 |
-| `examples/editor/script-runtime.ts`                                     | (root)                 | examples   | example     |   423 |
+| `examples/editor/script-runtime.ts`                                     | (root)                 | examples   | example     |   477 |
 | `examples/editor/scripts.ts`                                            | (root)                 | examples   | example     |   132 |
 | `examples/editor/sprite-display.ts`                                     | (root)                 | examples   | example     |   156 |
 | `examples/editor/studio.ts`                                             | (root)                 | examples   | example     |   435 |
@@ -3423,7 +3423,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/culling.spec.ts`                                         | (root)                 | tests      | test        |   164 |
 | `tests/browser/dom-overlay.spec.ts`                                     | (root)                 | tests      | test        |    98 |
 | `tests/browser/editor-install.spec.ts`                                  | (root)                 | tests      | test        |    82 |
-| `tests/browser/editor-playback.spec.ts`                                 | (root)                 | tests      | test        |   230 |
+| `tests/browser/editor-playback.spec.ts`                                 | (root)                 | tests      | test        |   376 |
 | `tests/browser/editor-workspace.spec.ts`                                | (root)                 | tests      | test        |   858 |
 | `tests/browser/example.spec.ts`                                         | (root)                 | tests      | test        |   318 |
 | `tests/browser/first-3d-scene.spec.ts`                                  | (root)                 | tests      | test        |   760 |
@@ -4253,7 +4253,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   888 |
 | `tests/integration/editor-morphs.test.ts`                               | (root)                 | tests      | test        |   304 |
 | `tests/integration/editor-offline.test.ts`                              | (root)                 | tests      | test        |   116 |
-| `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   228 |
+| `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   412 |
 | `tests/integration/editor-primitives.test.ts`                           | (root)                 | tests      | test        |   187 |
 | `tests/integration/editor-project.test.ts`                              | (root)                 | tests      | test        |   511 |
 | `tests/integration/editor-sprites.test.ts`                              | (root)                 | tests      | test        |   305 |

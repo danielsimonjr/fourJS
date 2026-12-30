@@ -5,7 +5,7 @@
     "language": "typescript",
     "totalFiles": 4404,
     "totalModules": 6,
-    "totalExports": 14528
+    "totalExports": 14530
   },
   "modules": {
     "benchmarks": {
@@ -2932,6 +2932,8 @@
           "rotationQuaternion",
           "held",
           "hasPaint",
+          "paintRGB",
+          "paintHex",
           "appearanceKey",
           "restoreAppearance",
           "pose",
@@ -3591,7 +3593,7 @@
           },
           {
             "file": "examples/editor/clip-playback.ts",
-            "imports": ["playbackFrame", "videoDuration"],
+            "imports": ["firstTime", "playbackFrame", "videoDuration"],
             "typeOnly": false
           },
           {
@@ -3774,6 +3776,11 @@
           {
             "file": "examples/editor/camera-lens.ts",
             "imports": ["cameraLens"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["hasPaint", "paintHex", "paintRGB"],
             "typeOnly": false
           },
           {
@@ -78939,7 +78946,12 @@
           },
           {
             "file": "examples/editor/project.ts",
-            "imports": ["object"],
+            "imports": ["object", "save"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["pose", "restoreAppearance"],
             "typeOnly": false
           },
           {
@@ -152113,8 +152125,8 @@
     "totalTypeScriptFiles": 4404,
     "totalSourceFiles": 4404,
     "totalModules": 6,
-    "totalLinesOfCode": 1144786,
-    "totalExports": 14528,
+    "totalLinesOfCode": 1145205,
+    "totalExports": 14530,
     "entryRoots": 78,
     "reachableFiles": 1490,
     "dormantFiles": 16,
@@ -152132,7 +152144,7 @@
     "typeOnlyFilesInCycles": 25,
     "totalClasses": 771,
     "totalInterfaces": 1979,
-    "totalFunctions": 3749,
+    "totalFunctions": 3751,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2081,
