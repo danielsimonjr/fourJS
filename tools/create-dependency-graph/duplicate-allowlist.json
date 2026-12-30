@@ -1115,6 +1115,14 @@
         "packages/fourjs/src/compat/tsl-core.ts"
       ],
       "reason": "The core console function emits a diagnostic. The TSL module exposes the natural logarithm of a shader expression. Exact module imports distinguish the two functions."
+    },
+    {
+      "names": ["ShadowMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/shadow-material.ts",
+        "packages/materials/src/shadow-material.ts"
+      ],
+      "reason": "The optional material adapter edits receiver tint, tracks lifecycle events and writes JSON. It delegates the shadow-only rendering to the native material."
     }
   ]
 }

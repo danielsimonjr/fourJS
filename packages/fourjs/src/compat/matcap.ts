@@ -3,7 +3,7 @@ import { Color, type ColorRepresentation } from "./basic.js";
 import {
   NormalMappedMaterial,
   TextureBinding,
-  scalar,
+  surfaceScalar,
   flag,
   alphaThreshold,
   type MeshNormalMaterialParameters,
@@ -108,9 +108,9 @@ export class MeshMatcapMaterial extends NormalMappedMaterial {
     });
   }
   override get native() {
-    this.#tint[0] = scalar(this.color.r);
-    this.#tint[1] = scalar(this.color.g);
-    this.#tint[2] = scalar(this.color.b);
+    this.#tint[0] = surfaceScalar(this.color.r);
+    this.#tint[1] = surfaceScalar(this.color.g);
+    this.#tint[2] = surfaceScalar(this.color.b);
     const graph = super.native;
     graph.setUniform("tint", this.#tint);
     return graph;

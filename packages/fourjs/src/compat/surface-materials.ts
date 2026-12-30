@@ -27,7 +27,7 @@ import {
 const packings = ["basic", "rgba", "rgb", "rg"] as const;
 
 /** Reject values that cannot be uploaded as single precision uniforms. */
-export function scalar(value: number): number {
+export function surfaceScalar(value: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)))
     throw new RangeError("Expected a finite material scalar.");
   return value;
@@ -150,13 +150,13 @@ export abstract class SurfaceMaterial extends GraphMaterial {
     return this.#scale;
   }
   set displacementScale(value: number) {
-    this.#scale = scalar(value);
+    this.#scale = surfaceScalar(value);
   }
   get displacementBias() {
     return this.#bias;
   }
   set displacementBias(value: number) {
-    this.#bias = scalar(value);
+    this.#bias = surfaceScalar(value);
   }
 
   override setValues(options: SurfaceParameters) {
@@ -168,7 +168,7 @@ export abstract class SurfaceMaterial extends GraphMaterial {
     if (options.displacementBias !== undefined)
       this.displacementBias = options.displacementBias;
     if (options.wireframeLinewidth !== undefined)
-      this.wireframeLinewidth = scalar(options.wireframeLinewidth);
+      this.wireframeLinewidth = surfaceScalar(options.wireframeLinewidth);
   }
   protected graphOptions() {
     return {
@@ -381,13 +381,16 @@ export class MeshDistanceMaterial extends CoverageSurface {
     this.farDistance = far;
   }
   #validate(near: number, far: number, point: Vector3) {
-    if (scalar(near) < 0 || Math.fround(scalar(far)) <= Math.fround(near))
+    if (
+      surfaceScalar(near) < 0 ||
+      Math.fround(surfaceScalar(far)) <= Math.fround(near)
+    )
       throw new RangeError(
         "Expected distinct increasing nonnegative float distances.",
       );
-    scalar(point.x);
-    scalar(point.y);
-    scalar(point.z);
+    surfaceScalar(point.x);
+    surfaceScalar(point.y);
+    surfaceScalar(point.z);
   }
   protected override build() {
     return createDistanceMaterial({
@@ -478,13 +481,13 @@ export abstract class NormalMappedMaterial extends SurfaceMaterial {
     return this.#height;
   }
   set bumpScale(value: number) {
-    this.#height = scalar(value);
+    this.#height = surfaceScalar(value);
   }
   get normalScale() {
     return this.#scale;
   }
   set normalScale(value: Vector2) {
-    this.#scale.set(scalar(value.x), scalar(value.y));
+    this.#scale.set(surfaceScalar(value.x), surfaceScalar(value.y));
   }
 
   override setValues(options: MeshNormalMaterialParameters) {
@@ -512,8 +515,8 @@ export abstract class NormalMappedMaterial extends SurfaceMaterial {
     } as const;
   }
   override get native() {
-    this.#strength[0] = scalar(this.#scale.x);
-    this.#strength[1] = scalar(this.#scale.y);
+    this.#strength[0] = surfaceScalar(this.#scale.x);
+    this.#strength[1] = surfaceScalar(this.#scale.y);
     const graph = this.surface(this.opacity);
     if (this.normalMap) {
       if (this.#space === TangentSpaceNormalMap)

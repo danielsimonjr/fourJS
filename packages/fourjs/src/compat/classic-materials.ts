@@ -11,7 +11,7 @@ import {
   NormalMappedMaterial,
   TextureBinding,
   flag,
-  scalar,
+  surfaceScalar,
   alphaThreshold,
   type MeshNormalMaterialParameters,
 } from "./surface-materials.js";
@@ -102,20 +102,20 @@ abstract class DiffuseMaterial extends NormalMappedMaterial {
     return this.#intensity;
   }
   set emissiveIntensity(value: number) {
-    this.#intensity = scalar(value);
+    this.#intensity = surfaceScalar(value);
     this.updateEmission();
   }
   get lightMapIntensity() {
     return this.#irradiance;
   }
   set lightMapIntensity(value: number) {
-    this.#irradiance = scalar(value);
+    this.#irradiance = surfaceScalar(value);
   }
   get aoMapIntensity() {
     return this.#occlusion;
   }
   set aoMapIntensity(value: number) {
-    this.#occlusion = scalar(value);
+    this.#occlusion = surfaceScalar(value);
   }
   get vertexColors() {
     return this.#vertex;
@@ -196,7 +196,9 @@ abstract class DiffuseMaterial extends NormalMappedMaterial {
 
   private updateEmission() {
     for (let i = 0; i < 3; i++)
-      this.#emission[i] = scalar(this.#emissive.native[i] * this.#intensity);
+      this.#emission[i] = surfaceScalar(
+        this.#emissive.native[i] * this.#intensity,
+      );
     this.nativeMaterial?.setUniform("emissive", this.#emission);
   }
   protected lighting(): ClassicLightingOptions {
@@ -284,13 +286,13 @@ abstract class ClassicMaterial extends DiffuseMaterial {
     return this.#reflectivity;
   }
   set reflectivity(value: number) {
-    this.#reflectivity = scalar(value);
+    this.#reflectivity = surfaceScalar(value);
   }
   get refractionRatio() {
     return this.#ratio;
   }
   set refractionRatio(value: number) {
-    this.#ratio = scalar(value);
+    this.#ratio = surfaceScalar(value);
   }
   get combine(): number {
     return this.#combine;
@@ -425,7 +427,7 @@ export class MeshPhongMaterial extends ClassicMaterial {
     return this.#gloss;
   }
   set shininess(value: number) {
-    this.#gloss = scalar(value);
+    this.#gloss = surfaceScalar(value);
     this.nativeMaterial?.setUniform("shininess", value);
   }
   override setValues(options: MeshPhongMaterialParameters) {
