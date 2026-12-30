@@ -40,7 +40,11 @@ The editor loads codecs from its own build on demand. Draco and Basis are pinned
 
 PNG, JPEG and WebP material images can be embedded or supplied as companions. BMP, GIF and TGA companions are converted to PNG. A GIF supplies its first frame. The material picker also accepts these formats and scales images to at most 1,536 pixels on the longest edge. For the model importer, each image may be up to 4,096 pixels per edge and the batch can decode up to 16,777,216 pixels. Material data URLs are limited to 4 MiB each and 24 MiB in aggregate. Each material can use up to eight maps. Texture preview and re-export use a maximum edge of 2,048 pixels.
 
-### Animation and skinning
+#Object JSON keeps the four edges and zoom of an orthographic camera. Imported orthographic cameras use **Custom frustum** so a change of viewport shape preserves their framing. glTF stores the projected half-width and half-height, including zoom. It requires a centered lens. For an off-center lens, export Object JSON or save the project.
+
+Object JSON and glTF distinguish a cutout from a blended material. An alpha cutoff can hide pixels on an opaque surface even when opacity is less than one. Object JSON also retains depth testing and writing. The project file preserves the editor's additional material controls.
+
+## Animation and skinning
 
 The editor keeps authored key times on supported glTF and Three JSON tracks. Clips in a model follow one another in file order with a millisecond between them. The project timeline expands to fit. Models imported together can have overlapping ranges. Duplicate clip names receive distinct labels. **Project → Animation** selects one of up to 64 named ranges. The editor holds each stepped channel until its next key. In Object JSON, separate transform axes and morph weights can have different timing. For example, X can jump at the next key while Y moves continuously. A component track takes precedence over the corresponding part of a vector track. Project files preserve these independent holds, including after a key is inserted. Older whole-channel step and spherical modes still load. Linear quaternion tracks follow the shortest arc between orientations. New rotations authored in the editor still interpolate XYZ angles so a full turn plays through. The graph shows jumps as vertical steps. A position track with a jump has no continuous motion path.
 

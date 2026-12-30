@@ -68,7 +68,14 @@ function describe(node: Node) {
       zoom: node.zoom,
       ...(node instanceof PerspectiveCamera
         ? { fov: node.fieldOfView * degrees }
-        : { size: node.top - node.bottom }),
+        : {
+            size: Math.min(10000, Math.max(0.01, node.top - node.bottom)),
+            customFrustum: true,
+            left: node.left,
+            right: node.right,
+            top: node.top,
+            bottom: node.bottom,
+          }),
     };
   } else if (
     node instanceof DirectionalLight ||
@@ -163,7 +170,11 @@ export class ModelSnapshot {
     return image;
   }
 
-  #finish(item: Item, material: StandardMaterial | UnlitMaterial) {
+  #finish(
+    item: Item,
+    material: StandardMaterial | UnlitMaterial,
+    explicitState: boolean,
+  ) {
     const rgba =
       material instanceof StandardMaterial
         ? material.baseColor
@@ -180,9 +191,19 @@ export class ModelSnapshot {
       surface.lineStyle = "dashed";
       [surface.dashSize, surface.gapSize, surface.dashScale] = pattern;
     }
-    if (material.transparent) surface.transparent = true;
+    // The editor normally enables blending for textures and low opacity.
+    // glTF and Object JSON can explicitly keep an opaque or cutout surface.
+    if (
+      material.transparent ||
+      (explicitState &&
+        (opacity < 1 ||
+          image ||
+          (material instanceof StandardMaterial && material.transmission > 0)))
+    )
+      surface.transparent = material.transparent;
     if (!material.depthTest) surface.depthTest = false;
-    if (!material.depthWrite) surface.depthWrite = false;
+    if (!material.depthWrite || (explicitState && opacity < 1))
+      surface.depthWrite = material.depthWrite;
     if (material.forceSinglePass) surface.forceSinglePass = true;
     if (item.mesh?.colors && !material.vertexColors)
       surface.vertexColors = false;
@@ -276,6 +297,7 @@ export class ModelSnapshot {
   #mesh(
     item: Item,
     geometry: BufferGeometry,
+    explicitState: boolean,
     material?: Material,
     group?: GeometryGroup,
   ) {
@@ -316,7 +338,7 @@ export class ModelSnapshot {
       material instanceof StandardMaterial ||
       material instanceof UnlitMaterial
     )
-      this.#finish(item, material);
+      this.#finish(item, material, explicitState);
   }
 
   /** Retain local transforms and turn multi-material draws into separately editable children. */
@@ -324,6 +346,7 @@ export class ModelSnapshot {
     root: Node,
     filename: string,
     frames?: ReadonlyMap<Node, Keyframe[]>,
+    explicitState = false,
   ): void {
     const joints = new Map<Bone, string>();
     const pending: {
@@ -379,6 +402,7 @@ export class ModelSnapshot {
             this.#mesh(
               draw,
               geometry,
+              explicitState,
               material[group.materialIndex] as Material | undefined,
               group,
             );
@@ -400,7 +424,12 @@ export class ModelSnapshot {
           const surface: unknown = Array.isArray(material)
             ? material[geometry.groups[0]?.materialIndex ?? 0]
             : material;
-          this.#mesh(item, geometry, surface as Material | undefined);
+          this.#mesh(
+            item,
+            geometry,
+            explicitState,
+            surface as Material | undefined,
+          );
           rememberDeformation(item);
           this.#append(item, name, parentId);
         }
