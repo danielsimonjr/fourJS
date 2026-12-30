@@ -2,6 +2,10 @@ import {
   parseThreeAnimationClip,
   parseThreeTrackPath,
 } from "@fourjs/animation";
+import {
+  BufferGeometry as NativeGeometry,
+  geometryPrimitiveRange,
+} from "@fourjs/geometry";
 import { Group, type Node } from "@fourjs/scene";
 import {
   exportMeshSceneGlbAsync,
@@ -14,6 +18,7 @@ import { DirectionalLight, SpotLight } from "../../lights.js";
 import { Quaternion, Vector3 } from "../../math.js";
 import type { BufferGeometry } from "../../geometry.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
+import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
 import { type Object3D, Scene } from "../../object3d.js";
 
 type Input = Object3D | readonly Object3D[];
@@ -26,13 +31,66 @@ type Document = Definition & {
   extensionsRequired?: string[];
 };
 type Result = Document | ArrayBuffer;
-type ExportMesh = Mesh<
-  BufferGeometry,
-  MeshSurface & { name?: string; userData?: Definition }
->;
+type ExportMesh =
+  | Line
+  | Points
+  | Mesh<
+      BufferGeometry,
+      MeshSurface & { name?: string; userData?: Definition }
+    >;
 function isMesh(object?: Object3D): object is ExportMesh {
-  return object instanceof Mesh;
+  return (
+    object instanceof Mesh || object instanceof Line || object instanceof Points
+  );
 }
+function lineMode(line: Line) {
+  return line instanceof LineSegments ? 1 : line instanceof LineLoop ? 2 : 3;
+}
+
+// glTF has connected line modes, whereas native GPU draws expand them
+// into independent pairs. Encode the original stream with element stride
+// one, then set the glTF mode before plugins see the mesh definition.
+class PrimitiveViews {
+  readonly #views = new Map<NativeGeometry, Map<number, NativeGeometry>>();
+  get(object: Line | Points) {
+    const source = object.geometry.native;
+    const mode = object instanceof Line ? lineMode(object) : 0;
+    let modes = this.#views.get(source);
+    if (!modes) {
+      modes = new Map<number, NativeGeometry>();
+      this.#views.set(source, modes);
+    }
+    const existing = modes.get(mode);
+    if (existing) return existing;
+    const { positions, normals, uvs, uvs1, tangents, colors, indices } = source;
+    const view = new NativeGeometry({
+      mode: "points",
+      positions,
+      normals,
+      uvs,
+      uvs1,
+      tangents,
+      colors,
+      indices,
+    });
+    modes.set(mode, view);
+    for (const [name, attribute] of source.attributes?.entries() ?? [])
+      view.setAttribute(name, attribute);
+    view.setDrawRange(source.drawRange.start, source.drawRange.count);
+    const { start, count } = geometryPrimitiveRange(view);
+    if (count < (mode === 0 ? 1 : 2))
+      throw new RangeError(
+        "glTF needs at least one point or two line vertices.",
+      );
+    if (mode === 1 && count % 2) view.setDrawRange(start, count - 1);
+    return view;
+  }
+  dispose() {
+    for (const modes of this.#views.values())
+      for (const view of modes.values()) view.dispose();
+  }
+}
+
 type MaybeAsync = void | PromiseLike<void>;
 
 /** glTF output format and scene selection. Animations always use local TRS. */
@@ -166,6 +224,7 @@ async function writeDefinitions(
       if (!seen.has(mesh)) {
         seen.add(mesh);
         for (const primitive of mesh.primitives as Definition[]) {
+          if (object instanceof Line) primitive.mode = lineMode(object);
           if (typeof primitive.material !== "number") continue;
           const material = json.materials![primitive.material];
           if (seen.has(material)) continue;
@@ -252,6 +311,7 @@ export class GLTFExporter {
         if (
           object instanceof DirectionalLight ||
           object instanceof SpotLight ||
+          object instanceof Line ||
           (isMesh(object) &&
             (object.material.name ||
               Object.keys(object.material.userData ?? {}).length))
@@ -262,6 +322,7 @@ export class GLTFExporter {
     }
     if (loose.length) scenes.push(new LooseRoots(loose));
     const opts = writer.options;
+    const views = new PrimitiveViews();
     const config: MeshSceneGlbAsyncOptions = {
       cameras: true,
       lights: true,
@@ -278,7 +339,8 @@ export class GLTFExporter {
         const mesh = objects.get(node);
         if (isMesh(mesh))
           return {
-            geometry: mesh.geometry.native,
+            geometry:
+              mesh instanceof Mesh ? mesh.geometry.native : views.get(mesh),
             material: mesh.material.native,
           };
       },
@@ -295,13 +357,17 @@ export class GLTFExporter {
     let binary: ArrayBuffer | undefined;
     let end = 0;
     let source: string;
-    if (opts.binary) {
-      binary = await exportMeshSceneGlbAsync(scenes, config);
-      if (!editDocument) return binary;
-      const length = new DataView(binary).getUint32(12, true);
-      end = 20 + length;
-      source = new TextDecoder().decode(new Uint8Array(binary, 20, length));
-    } else source = await exportMeshSceneGltfAsync(scenes, config);
+    try {
+      if (opts.binary) {
+        binary = await exportMeshSceneGlbAsync(scenes, config);
+        if (!editDocument) return binary;
+        const length = new DataView(binary).getUint32(12, true);
+        end = 20 + length;
+        source = new TextDecoder().decode(new Uint8Array(binary, 20, length));
+      } else source = await exportMeshSceneGltfAsync(scenes, config);
+    } finally {
+      views.dispose();
+    }
     const json = Object.assign(writer.json, JSON.parse(source) as Document);
     if (!editDocument) return json;
     await writeDefinitions(writer, plugins, nodes);

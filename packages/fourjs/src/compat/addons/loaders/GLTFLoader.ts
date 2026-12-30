@@ -60,7 +60,7 @@ async function bitmapPixels(data: ArrayBuffer) {
   }
 }
 
-/** Loads triangle scenes through the bounded fourJS glTF 2.0 and GLB decoder. */
+/** Loads triangles, line primitives and points through the bounded fourJS glTF 2.0 and GLB decoder. */
 export class GLTFLoader extends Loader<GLTF> {
   #meshopt?: GltfMeshoptDecoder;
   #pixels: TexelDecodeLike = bitmapPixels;
@@ -112,6 +112,23 @@ export class GLTFLoader extends Loader<GLTF> {
         }
       },
     });
+  }
+
+  /** Release decoded scene resources if cancellation wins just before delivery. */
+  override load(
+    url: string,
+    onLoad?: (scene: GLTF) => void,
+    onProgress?: Parameters<Loader<GLTF>["load"]>[2],
+    onError?: (error: unknown) => void,
+  ): void {
+    void this.request(
+      url,
+      onLoad,
+      onProgress,
+      onError ?? console.error,
+      undefined,
+      (scene) => scene.dispose(),
+    );
   }
 
   protected override async fetchAndParse(

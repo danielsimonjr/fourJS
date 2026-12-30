@@ -11,6 +11,10 @@ import {
   FrontSide,
   MeshBasicMaterial,
 } from "../../basic.js";
+import {
+  LineBasicMaterial,
+  PointsMaterial,
+} from "../../primitive-materials.js";
 import { MeshPhysicalMaterial, MeshStandardMaterial } from "../../standard.js";
 import {
   DataTexture,
@@ -57,6 +61,8 @@ export function gltfSurface(
   source: StandardMaterial,
   record: GltfMaterialRecord | undefined,
   textures: Set<DataTexture>,
+  mode: "triangles" | "lines" | "points",
+  vertexColors: boolean,
 ) {
   const images = new Map<string, DataTexture>();
   for (const [i, slot] of STANDARD_TEXTURE_SLOTS.entries()) {
@@ -91,9 +97,19 @@ export function gltfSurface(
     side: source.side === "double" ? DoubleSide : FrontSide,
     transparent: source.transparent,
     depthWrite: !source.transparent,
-    vertexColors: source.vertexColors,
+    vertexColors,
     map: images.get("map"),
   } as const;
+  if (mode === "points") {
+    // glTF specifies points, but no screen footprint or attenuation.
+    return new PointsMaterial({
+      ...common,
+      size: 1,
+      sizeAttenuation: false,
+      alphaTest: source.alphaCutoff ?? 0,
+    });
+  }
+  if (mode === "lines") return new LineBasicMaterial(common);
   if (
     source.unlit &&
     source.alphaCutoff === null &&

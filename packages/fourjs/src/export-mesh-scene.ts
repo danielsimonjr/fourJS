@@ -15,7 +15,7 @@ import {
   type MaterialTexture,
   type Material,
 } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Mesh, PointCloud } from "@fourjs/render";
 import {
   Camera,
   MorphWeights,
@@ -71,7 +71,7 @@ export interface MeshSceneGlbOptions {
     index?: number,
     contentIndex?: number,
   ) => unknown;
-  /** Supply authored geometry and material without changing a live mesh's display resources. */
+  /** Supply authored geometry and material without changing a live mesh or point cloud. */
   readonly meshResources?: (
     source: Node,
   ) => { geometry: BufferGeometry; material: Material } | undefined;
@@ -492,7 +492,9 @@ function prepareScene(
     let surface: GlbSurface | undefined;
     let draws: GlbMeshNode["draws"];
     const resources =
-      node instanceof Mesh ? options.meshResources?.(node) : undefined;
+      node instanceof Mesh || node instanceof PointCloud
+        ? options.meshResources?.(node)
+        : undefined;
     if (resources) surface = surfaceFor(resources.material);
     else if (node instanceof Mesh) {
       if (Array.isArray(node.material)) {

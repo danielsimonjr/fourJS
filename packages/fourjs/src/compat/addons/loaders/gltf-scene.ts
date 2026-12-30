@@ -10,7 +10,7 @@ import {
   SpotLight as NativeSpot,
   type Node,
 } from "@fourjs/scene";
-import { instantiateGltf } from "../../../gltf.js";
+import { gltfGeometryRecords, instantiateGltf } from "../../../gltf.js";
 import {
   AnimationClip,
   InterpolateDiscrete,
@@ -24,9 +24,14 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
 } from "../../cameras.js";
-import { BufferGeometry } from "../../geometry.js";
+import { BufferAttribute, BufferGeometry } from "../../geometry.js";
 import { DirectionalLight, PointLight, SpotLight } from "../../lights.js";
 import { Mesh } from "../../mesh.js";
+import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
+import {
+  LineBasicMaterial,
+  PointsMaterial,
+} from "../../primitive-materials.js";
 import { Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
 import type { DataTexture } from "../../texture.js";
@@ -89,12 +94,11 @@ function checkFeatures(asset: GltfAsset) {
     asset.skins.length ||
     asset.meshes.some(
       (mesh) =>
-        mesh.morphTargetCount ||
-        mesh.primitives.some((p) => p.mode !== "triangles"),
+        mesh.morphTargetCount || mesh.primitives.some((p) => p.gaussianSplats),
     )
   )
     throw new Error(
-      "Use instantiateGltf for skins, morph targets or non-triangle primitives.",
+      "Use instantiateGltf for skins, morph targets or Gaussian splats.",
     );
   if (
     asset.animations.some((clip) =>
@@ -111,22 +115,63 @@ export function convertGltf(asset: GltfAsset): GLTF {
   const cameras: Camera[] = [];
   const objects = new Map<Node, Object3D>();
   const geometry = new Map<NativeGeometry, BufferGeometry>();
-  const materials = new Map<StandardMaterial, ReturnType<typeof gltfSurface>>();
-  const records = new Map(
-    instance.materials.map((material, i) => [material, asset.materials[i]]),
-  );
+  const records = gltfGeometryRecords(asset);
+  const materials = new Map<
+    StandardMaterial,
+    Map<string, ReturnType<typeof gltfSurface>>
+  >();
   const textures = new Set<DataTexture>();
+  const generated = new Set<Line | Points>();
   function draw(source: NativeMesh<StandardMaterial>) {
     const buffer = source.bindGeometry;
+    const primitive = records.get(buffer)!;
+    const authored = primitive.authoredLine;
     let geom = geometry.get(buffer);
-    if (!geom) geometry.set(buffer, (geom = new BufferGeometry(buffer)));
+    if (!geom) {
+      geom = new BufferGeometry(buffer);
+      geometry.set(buffer, geom);
+      // Reuse the decoded pre-expansion accessor. A sequential strip or
+      // loop has no authored index, even though its native draw uses pairs.
+      if (authored)
+        geom.setIndex(
+          authored.indices ? new BufferAttribute(authored.indices, 1) : null,
+        );
+    }
     const surface = source.material;
-    let material = materials.get(surface);
-    if (!material)
-      materials.set(
-        surface,
-        (material = gltfSurface(surface, records.get(surface), textures)),
-      );
+    let variants = materials.get(surface);
+    if (!variants) {
+      variants = new Map<string, ReturnType<typeof gltfSurface>>();
+      materials.set(surface, variants);
+    }
+    // One glTF material can drive both primitive types, with and without
+    // vertex tints. Unlit draws with no color attribute must keep their tint.
+    const colored = !!buffer.colors && surface.vertexColors;
+    const key = buffer.mode + (colored ? "-color" : "");
+    let material = variants.get(key);
+    if (!material) {
+      const record =
+        primitive.material === null
+          ? undefined
+          : asset.materials[primitive.material];
+      material = gltfSurface(surface, record, textures, buffer.mode, colored);
+      variants.set(key, material);
+    }
+    if (material instanceof PointsMaterial) {
+      const object = new Points(geom, material);
+      generated.add(object);
+      return object;
+    }
+    if (material instanceof LineBasicMaterial) {
+      const Type =
+        authored?.mode === 2
+          ? LineLoop
+          : authored?.mode === 3
+            ? Line
+            : LineSegments;
+      const object = new Type(geom, material);
+      generated.add(object);
+      return object;
+    }
     return new Mesh(geom, material);
   }
   function convert(node: Node): Object3D {
@@ -148,8 +193,11 @@ export function convertGltf(asset: GltfAsset): GLTF {
     return object;
   }
   const dispose = () => {
+    for (const draw of generated) draw.dispose();
+    generated.clear();
     for (const resource of geometry.values()) resource.dispose();
-    for (const resource of materials.values()) resource.dispose();
+    for (const variants of materials.values())
+      for (const resource of variants.values()) resource.dispose();
     for (const texture of textures) texture.dispose();
     geometry.clear();
     materials.clear();

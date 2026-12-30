@@ -90,6 +90,7 @@ import type {
   GltfCameraRecord,
   GltfChannelRecord,
   GltfMaterialRecord,
+  GltfPrimitiveRecord,
 } from "@fourjs/assets";
 import {
   AnimationClip,
@@ -303,6 +304,16 @@ function channelTrack<T>(
 
 /** Scratch for matrix-form node decomposition (§7b: no per-call allocation). */
 const matrixScratch = /* @__PURE__ */ new Matrix4();
+
+/** Join a decoded primitive to its native draw, including repeated instances of the same mesh. */
+export function gltfGeometryRecords(asset: GltfAsset) {
+  const { geometries } = resourcesFor(asset);
+  const records = new Map<BufferGeometry, GltfPrimitiveRecord>();
+  for (const [meshIndex, mesh] of asset.meshes.entries())
+    for (const [index, primitive] of mesh.primitives.entries())
+      records.set(geometries[meshIndex][index], primitive);
+  return records;
+}
 
 /** Builds (once) the geometry, texture, and clip share for one asset. */
 function resourcesFor(asset: GltfAsset): SharedResources {
