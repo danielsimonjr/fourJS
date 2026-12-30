@@ -64,7 +64,14 @@ it("loads Radiance into a previously bound map, preserving precision and header 
 it("publishes six matching radiance faces, rejects an incomplete or mismatched group", async () => {
   const loader = new HDRCubeTextureLoader().setDataType(F.FloatType);
   const urls = Array(6).fill(dataUrl(encoded));
-  const cube = await loader.loadAsync(urls);
+  let cube;
+  const ready = new Promise((resolve, reject) => {
+    cube = loader.load(urls, resolve, undefined, reject);
+  });
+  const pending = cube.native;
+  expect(pending.format).toBe("rgba16float");
+  expect(await ready).toBe(cube);
+  expect(cube.native).toBe(pending);
   expect(cube.native.format).toBe("rgba16float");
   expect(cube.native.dimension).toBe("cube");
   expect(cube.native.data.byteLength).toBe(6 * 4 * 8);
@@ -193,4 +200,46 @@ it("refuses incompatible float layouts before allocating native pixels", () => {
     fourJSFormat: "rgba32float",
   });
   data.dispose();
+});
+
+it("rejects late data after a placeholder is disposed", async () => {
+  let texture;
+  const ready = new Promise((resolve, reject) => {
+    texture = new HDRLoader().load(
+      dataUrl(encoded),
+      resolve,
+      undefined,
+      reject,
+    );
+  });
+  const original = texture.image;
+  texture.dispose();
+  await expect(ready).rejects.toThrow(/disposed/);
+  expect(texture.image).toBe(original);
+  expect(texture.image.data).toBeNull();
+});
+
+it("isolates concurrent radiance and OpenEXR decoder settings", async () => {
+  const hdr = new HDRLoader();
+  const first = hdr.setDataType(F.FloatType).loadAsync(dataUrl(encoded));
+  const next = hdr.setDataType(F.HalfFloatType).loadAsync(dataUrl(encoded));
+  const source = new F.DataTexture(values, 2, 2, F.RGBAFormat, F.FloatType);
+  const image = dataUrl(await new EXRExporter().parse(source));
+  const exr = new EXRLoader();
+  const single = exr.setOutputFormat(F.RedFormat).loadAsync(image);
+  const pair = exr
+    .setOutputFormat(F.RGFormat)
+    .setDataType(F.FloatType)
+    .loadAsync(image);
+  exr.setPart(8);
+  const textures = await Promise.all([first, next, single, pair]);
+  expect(
+    textures.map((t) => [t.image.data.constructor, t.image.data.length]),
+  ).toEqual([
+    [Float32Array, 16],
+    [Uint16Array, 16],
+    [Uint16Array, 4],
+    [Float32Array, 8],
+  ]);
+  for (const texture of [...textures, source]) texture.dispose();
 });

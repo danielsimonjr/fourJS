@@ -18,8 +18,20 @@ export class EXRLoader extends RadianceLoader {
     this.part = part;
     return this;
   }
-  override async parse(buffer: ArrayBuffer) {
+  protected override parserForRequest() {
     const { type, part, outputFormat } = this;
+    return (buffer: ArrayBuffer) =>
+      this.#decode(buffer, type, part, outputFormat);
+  }
+  override parse(buffer: ArrayBuffer) {
+    return this.#decode(buffer, this.type, this.part, this.outputFormat);
+  }
+  async #decode(
+    buffer: ArrayBuffer,
+    type: number,
+    part: number,
+    outputFormat: number,
+  ) {
     const image = await createExrLoader({
       part,
       sampleType: radianceStorage(type),
