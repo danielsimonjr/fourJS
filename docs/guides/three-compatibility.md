@@ -67,6 +67,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/lines/webgpu/Line2.js`             | `./compat/addons/lines/webgpu/Line2.js`             |
 | `three/addons/lines/webgpu/LineSegments2.js`     | `./compat/addons/lines/webgpu/LineSegments2.js`     |
 | `three/addons/lines/webgpu/Wireframe.js`         | `./compat/addons/lines/webgpu/Wireframe.js`         |
+| `three/addons/loaders/BVHLoader.js`              | `./compat/addons/loaders/BVHLoader.js`              |
 | `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
 | `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
 | `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
@@ -78,13 +79,16 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
 | `three/addons/loaders/LUTCubeLoader.js`          | `./compat/addons/loaders/LUTCubeLoader.js`          |
 | `three/addons/loaders/LUTImageLoader.js`         | `./compat/addons/loaders/LUTImageLoader.js`         |
+| `three/addons/loaders/MDDLoader.js`              | `./compat/addons/loaders/MDDLoader.js`              |
 | `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
 | `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
+| `three/addons/loaders/PDBLoader.js`              | `./compat/addons/loaders/PDBLoader.js`              |
 | `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
 | `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
 | `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
 | `three/addons/loaders/TGALoader.js`              | `./compat/addons/loaders/TGALoader.js`              |
 | `three/addons/loaders/TIFFLoader.js`             | `./compat/addons/loaders/TIFFLoader.js`             |
+| `three/addons/loaders/VTKLoader.js`              | `./compat/addons/loaders/VTKLoader.js`              |
 | `three/addons/loaders/XYZLoader.js`              | `./compat/addons/loaders/XYZLoader.js`              |
 | `three/addons/math/Capsule.js`                   | `./compat/addons/math/Capsule.js`                   |
 | `three/addons/math/ColorConverter.js`            | `./compat/addons/math/ColorConverter.js`            |
