@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Lighting models and reflections
+
+Render Lambert, Phong, toon, matcap, distance and shadow materials through the compatibility entry points. Generate filtered environment maps from local images. Native outline passes now recognize toon lighting graphs.
+
 ### 2026-12-30 — Group animation and lighting
 
 Apply one animation to a changing group of objects, inspect visibility across multiple cameras and control when lights refresh their shadows. Editable normal and depth materials use fourJS shader graphs. Applications can redirect compatibility diagnostics through a dedicated callback.

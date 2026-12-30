@@ -48,7 +48,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
 | `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
 
-On 2026-12-30 the runtime name inventory found 411 of 443 exports on `three`, 412 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 358 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -301,6 +301,18 @@ For a cube, use `CubeTextureLoader.loadAsync` with six equally sized square imag
 Change `light.shadow.mapSize`, the shadow camera or bias before the next draw. Set `autoUpdate` to false and `needsUpdate` to true to refresh on demand. The native renderer allocates a square tile using the larger map dimension. Six point-light viewports use a local three-by-two layout. These coordinates describe the light’s faces independently of the packed GPU atlas. Spotlights use the native cone limits. The renderer keeps ownership of its atlas. Disposing a shadow also disposes any custom `map` or `mapPass` assigned to it.
 
 Use `MeshDepthMaterial` for depth packing into one to four channels or `MeshNormalMaterial` for view-space normals. Their texture controls use the primary UV coordinates and byte images. Material and object loaders preserve supported map references. Dispose images separately. These two surfaces support ordinary and skinned meshes. Instanced meshes and variable wireframe widths remain unsupported.
+
+### Choose a lighting model
+
+`MeshLambertMaterial`, `MeshPhongMaterial` and `MeshToonMaterial` use scene lights. Use a gradient map to set toon bands. Native light slot limits apply. Rectangular emitters and light probes are outside the classic model. `MeshMatcapMaterial` samples a capture using view-space normals and falls back to a grey gradient. `MeshDistanceMaterial` measures radial distance to its reference point and writes the normalized value to red. Its near and far distances must remain distinct as float32 values.
+
+`ShadowMaterial` draws a tinted receiver where a light's shadow falls. It supports a constant tint and opacity. Leave its texture slots empty. Use these materials on ordinary or skinned triangle meshes. Instanced surfaces and secondary UV sets remain unsupported.
+
+### Filter a scene environment
+
+Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`. Assign the returned target’s texture to `scene.environment`. The WebGPU and TSL entry points also expose asynchronous generation methods. Generation filters local pixels on the CPU and builds linear half-float cube mip levels. Reuse a target of the same size to replace the image. The generator limits decoded input to 64 MiB and produces faces of 256 to 512 pixels.
+
+The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. Scene capture, shader precompilation and serialization of generated mip levels are unsupported.
 
 ## Animate a shader value
 

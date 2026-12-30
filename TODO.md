@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check radial depth, captured lighting, shadow receivers and lit materials against WebGL and WebGPU pixels, then verify their material and scene records.
+- [x] Generate and replace environment reflections while preserving HDR values and caller-owned resources. Check scene-lit toon outlines.
+
 - [x] Check camera frusta against disjoint views, inspect light projections and read back depth and normal pixels in both renderers.
 - [x] Exercise mutable animation groups, per-member restoration and packed property mixing. Verify compatibility diagnostics without redirecting native messages.
 

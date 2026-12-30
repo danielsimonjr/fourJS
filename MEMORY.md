@@ -7007,3 +7007,7 @@ Keep the public material state tied to the native draw state. Give materials own
 ### 2026-12-30 — Group animation and shadow inspection
 
 Keep bindings restricted to supported native channels. Group members share the blended pose and own their restoration state. The compatibility frustum array reuses editable plane objects while its active count changes. Light shadow viewports describe the light's local projections. Native ShadowView data remains authoritative for atlas coordinates. Depth and normal surfaces use typed native graphs. Isolate compatibility logging so changing a callback leaves the fourJS development logger untouched.
+
+### 2026-12-30 — Classic lighting and image filtering
+
+Route lighting variants through native graph materials. The classic and toon paths share light collection and mapped surface state. Use the private native registry for outline eligibility. Shadow receivers use the native shadow-only pipeline. Filtered half-float environments belong to the returned target. Replacing a texture in place must preserve its native identity. Scene references borrow that texture.
