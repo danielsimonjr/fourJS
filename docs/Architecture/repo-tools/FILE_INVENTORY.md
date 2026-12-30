@@ -149,12 +149,12 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/meshopt-filters.ts`                                    | (root)                 | examples   | example     |   137 |
 | `examples/editor/meshopt-indices.ts`                                    | (root)                 | examples   | example     |   170 |
 | `examples/editor/messages.ts`                                           | (root)                 | examples   | example     |   385 |
-| `examples/editor/model-animation.ts`                                    | (root)                 | examples   | example     |   515 |
+| `examples/editor/model-animation.ts`                                    | (root)                 | examples   | example     |   520 |
 | `examples/editor/model-basis.ts`                                        | (root)                 | examples   | example     |    99 |
 | `examples/editor/model-files.ts`                                        | (root)                 | examples   | example     |   136 |
 | `examples/editor/model-images.ts`                                       | (root)                 | examples   | example     |    74 |
 | `examples/editor/model-json.ts`                                         | (root)                 | examples   | example     |   200 |
-| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   499 |
+| `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   514 |
 | `examples/editor/model-snapshot.ts`                                     | (root)                 | examples   | example     |   427 |
 | `examples/editor/morph-controls.ts`                                     | (root)                 | examples   | example     |   119 |
 | `examples/editor/morph-targets.ts`                                      | (root)                 | examples   | example     |   148 |
@@ -4245,7 +4245,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/editor-interpolation.test.ts`                        | (root)                 | tests      | test        |   188 |
 | `tests/integration/editor-lines.test.ts`                                | (root)                 | tests      | test        |   200 |
 | `tests/integration/editor-meshopt.test.ts`                              | (root)                 | tests      | test        |    59 |
-| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   663 |
+| `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   713 |
 | `tests/integration/editor-morphs.test.ts`                               | (root)                 | tests      | test        |   304 |
 | `tests/integration/editor-offline.test.ts`                              | (root)                 | tests      | test        |   116 |
 | `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   211 |

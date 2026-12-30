@@ -66108,6 +66108,7 @@ modules:
         - file: packages/fourjs/src/materials.ts
           imports:
             - StandardMaterial
+            - liveMaterialCount
           typeOnly: false
         - file: packages/fourjs/src/render.ts
           imports:
@@ -129002,7 +129003,7 @@ statistics:
   totalTypeScriptFiles: 4397
   totalSourceFiles: 4397
   totalModules: 6
-  totalLinesOfCode: 1140160
+  totalLinesOfCode: 1140230
   totalExports: 14507
   entryRoots: 78
   reachableFiles: 1490

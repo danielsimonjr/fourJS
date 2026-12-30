@@ -587,7 +587,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 515
+      "loc": 520
     },
     {
       "file": "examples/editor/model-basis.ts",
@@ -622,7 +622,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 499
+      "loc": 514
     },
     {
       "file": "examples/editor/model-snapshot.ts",
@@ -29259,7 +29259,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 663
+      "loc": 713
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",
