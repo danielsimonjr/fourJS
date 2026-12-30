@@ -290,20 +290,35 @@ async function readModel(
           probeTexture: probeMaterialImage,
         }),
       );
+      let instance: ReturnType<typeof instantiateGltf> | undefined;
+      const dispose = () => {
+        if (instance) {
+          // The file-indexed table omits generated default and variant
+          // materials. Release those on every scene and any detached roots.
+          for (const material of instance.materials) material.dispose();
+          const release = (node: Node) => {
+            if (!(node instanceof Mesh)) return;
+            const { material } = node as Mesh;
+            if (!material.disposed) material.dispose();
+            node.dispose();
+          };
+          for (const root of instance.scenes) root.traverse(release);
+          for (const node of instance.nodes)
+            if (!node.parent) node.traverse(release);
+        }
+        asset.dispose();
+      };
       try {
-        const instance = instantiateGltf(asset, { maximumSceneCopies: 256 });
+        instance = instantiateGltf(asset, { maximumSceneCopies: 256 });
         const scene = instance.scene ?? instance.scenes[0];
         if (!scene) throw new Error("The glTF contains no scene.");
         return {
           scene,
           frames: importedAnimation(instance, ranges),
-          dispose() {
-            for (const material of instance.materials) material.dispose();
-            asset.dispose();
-          },
+          dispose,
         };
       } catch (error) {
-        asset.dispose();
+        dispose();
         throw error;
       }
     }

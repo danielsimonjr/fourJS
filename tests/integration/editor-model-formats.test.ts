@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeModelArchive } from "fourJS/assets";
 import { BufferGeometry, boxGeometry } from "fourJS/geometry";
-import { StandardMaterial } from "fourJS/materials";
+import { StandardMaterial, liveMaterialCount } from "fourJS/materials";
 import { Mesh } from "fourJS/render";
 import { Bone, Group, Skeleton, MorphWeights } from "fourJS/scene";
 import {
@@ -206,7 +206,7 @@ describe("scene editor model interchange", () => {
       }
     },
   );
-  it("applies packed glTF weights only to the target primitives and restores their bind blend for other clips", async () => {
+  function packedAnimation() {
     const streams = [
       [0, 0, 0, 1, 0, 0, 0, 1, 0], // bind triangle
       [0, 0, 0, 0, 0, 0, 0, 1, 0], // first target deltas
@@ -261,6 +261,11 @@ describe("scene editor model interchange", () => {
         channels: [{ sampler: 0, target: { node: i, path } }],
       })),
     };
+    return { model, bytes, name };
+  }
+
+  it("applies packed glTF weights only to the target primitives and restores their bind blend for other clips", async () => {
+    const { model, bytes, name } = packedAnimation();
     const clips: ClipRange[] = [];
     const items = await importModels(
       [
@@ -285,6 +290,51 @@ describe("scene editor model interchange", () => {
     const child = items.find((i) => i.name === "Child");
     expect(child?.keyframes?.at(-1)?.position).toEqual([2, 0, 0]);
     expect(child?.keyframes?.some((k) => k.weights)).toBe(false);
+  });
+
+  it("skips animations from other glTF scenes and releases materials on both success and rejection", async () => {
+    const { model, bytes, name } = packedAnimation();
+    // The referenced node indices still exist in the animation target table
+    // even when the default scene contains only the shared Child node.
+    const selected = {
+      ...model,
+      scene: 1,
+      scenes: [{ nodes: [0, 1] }, { nodes: [1] }],
+      nodes: [{ mesh: 0 }, model.nodes[1]],
+      materials: [{ name: "Declared" }],
+      animations: [
+        model.animations[0],
+        {
+          ...model.animations[1],
+          channels: [{ sampler: 0, target: { node: 0, path: "translation" } }],
+        },
+        model.animations[1],
+      ],
+    };
+    const input = [
+      new File([JSON.stringify(selected)], "scenes.gltf"),
+      new File([bytes], "packed.bin"),
+    ];
+    const before = liveMaterialCount();
+    const ranges: ClipRange[] = [];
+    const visible = await importModels(input, ranges);
+    expect(ranges).toEqual([{ name: name.slice(0, 128), start: 0, end: 1 }]);
+    expect(
+      visible
+        .find((item) => item.name === "Child")
+        ?.keyframes?.map((k) => k.time),
+    ).toEqual([0, 1]);
+    expect(liveMaterialCount()).toBe(before);
+
+    const full = Array.from({ length: 64 }, (_, i) => ({
+      name: String(i),
+      start: 0,
+      end: 1,
+    }));
+    await expect(importModels(input, full)).rejects.toThrow(
+      /64 animation clips/,
+    );
+    expect(liveMaterialCount()).toBe(before);
   });
   it.each(["glb", "gltf", "json"])(
     "round trips physical material and transparency through %s",

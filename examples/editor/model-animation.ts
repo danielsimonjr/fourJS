@@ -426,6 +426,10 @@ export function importedAnimation(
   const index = instance.scene ? instance.scenes.indexOf(instance.scene) : 0;
   const { nodes } = instance.getSceneAnimationTarget(index);
   const indexed = new Set<Node>(nodes);
+  // The target table covers the whole file, with shared nodes rebound to
+  // their scene-local copies. Ignore tracks outside the imported subtree.
+  const selected = new Set<Node>();
+  instance.scenes[index].traverse((node) => selected.add(node));
   return timeline(
     instance.animations.map((clip) => {
       const take: Take = {
@@ -437,11 +441,12 @@ export function importedAnimation(
         const weight = /^morphWeights\.(\d+)\.(\d+)$/.exec(track.path);
         if (weight) {
           const node = nodes[Number(weight[1])];
+          if (!selected.has(node)) continue;
           if (node instanceof Mesh) putWeight(take, node, weight[2], track);
           // Native multi-primitive meshes have one drawable child per primitive.
           // Explicit glTF child nodes have their own independent animation.
           else
-            for (const child of node?.children ?? [])
+            for (const child of node.children)
               if (!indexed.has(child)) putWeight(take, child, weight[2], track);
           continue;
         }
@@ -451,7 +456,7 @@ export function importedAnimation(
           );
         if (!match) continue;
         const node = nodes[Number(match[1])];
-        if (node) put(take, node, match[2], track);
+        if (selected.has(node)) put(take, node, match[2], track);
       }
       return take;
     }),
