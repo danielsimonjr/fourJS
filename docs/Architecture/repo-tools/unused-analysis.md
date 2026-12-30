@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 184
+- **Potentially unused exports**: 183
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 172
+  - **Referenced in their own module**: 171
   - **Not classified**: 0
 
 ## Caveats
@@ -167,7 +167,6 @@ No other file imports these names, but their own module uses them.
 - `packages/render-webgpu/src/wgpu-skinning.ts`: `JOINT_TEXTURE_BINDING`, `JOINT_TEXTURE_INFO_BINDING`, `JOINT_TEXTURE_INFO_STRIDE`, `createJointPaletteTextureBindGroupLayout`
 - `packages/render-webgpu/src/wgpu-texture.ts`: `compressedFeature`
 - `packages/render-webgpu/src/wgpu-unlit.ts`: `morphNormalShaderLocation`, `morphPositionShaderLocation`
-- `packages/render/src/texture.ts`: `textureChainBytes`
 - `packages/render/src/wood-shader-registration.ts`: `WoodShaderRegistration`
 - `packages/serialization/src/four-binary-writer.ts`: `assertWellFormedKey`
 - `packages/text/src/bidi/embedding-levels.d.ts`: `EmbeddingLevelsResult`
