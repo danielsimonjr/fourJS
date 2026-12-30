@@ -46,7 +46,7 @@ app.dispose();
 | This workspace         | `fourJS/application`                | `fourJS/scene`                |
 | Installed npm package  | `@danielsimonjr/fourjs/application` | `@danielsimonjr/fourjs/scene` |
 
-The workspace name `fourJS` is case-sensitive. The [package map](docs/Architecture/OVERVIEW.md#package-map-25-packages)
+The workspace name `fourJS` is case-sensitive. The [package map](docs/Architecture/OVERVIEW.md#package-map)
 also lists individual libraries. Check your version with `npm ls @danielsimonjr/fourjs`.
 For example, `npm view @danielsimonjr/fourjs@0.1.0 exports --json` lists the
 paths in 0.1.0. That release predates the [Three.js adapters](docs/guides/three-compatibility.md).
@@ -134,13 +134,16 @@ explains why the example passes elapsed seconds to `app.step`.
 - [Motion](packages/motion/README.md) and [animation](packages/animation/README.md) move nodes over time.
 - [Physics](packages/physics/README.md) connects rigid bodies to Rapier, Box2D or PhysJS.
 
+See the [architecture guides](docs/Architecture/) for package boundaries and frame order.
+Explore [imports and test reachability](docs/Architecture/OVERVIEW.md#repository-reports) across the workspace.
+
 ## Development
 
 After installing dependencies, run `bun run find-api Mesh` to see each public
 import, definition and test command. This works before the first build.
 After building, run `bun run test --package=scene` to test one of the 26 workspace packages.
 
-[Contributor commands](CONTRIBUTING.md#2-commands) · [Package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) · [API by task](docs/Architecture/API.md)
+[Contributor commands](CONTRIBUTING.md#2-commands) · [Package map](docs/Architecture/OVERVIEW.md#package-map) · [API by task](docs/Architecture/API.md)
 
 ## Compatibility
 

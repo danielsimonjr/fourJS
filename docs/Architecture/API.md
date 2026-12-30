@@ -2,7 +2,7 @@
 
 Choose a task below or run `bun run find-api Mesh` from the repository root
 to find a symbol, its imports, source and tests. Run `bun run docs` for the
-full TypeDoc reference. See also the [package map](OVERVIEW.md#package-map-25-packages),
+full TypeDoc reference. See also the [package map](OVERVIEW.md#package-map),
 [guides](../guides/README.md) and [specification](../SPECIFICATION.md).
 
 ## Table of Contents
@@ -45,6 +45,20 @@ The [workspace export map](../../packages/fourjs/package.json) also includes
 [Three.js migration](../guides/three-compatibility.md). Both require explicit
 imports and postdate npm 0.1.0. See [version and TypeScript guidance](../COMPATIBILITY.md)
 and [how to find an implementation](../../packages/fourjs/README.md#find-an-implementation).
+
+### Editor entry points
+
+Import `SceneEditorSession`, `createEditor` and `createDiffEditor` from `fourJS/ui/editor` in the workspace.
+The [umbrella](../../packages/fourjs/src/ui/editor.ts) forwards the [UI editor module](../../packages/ui/src/editor/index.ts).
+Use [package export surfaces](repo-tools/package-export-surfaces.json) to locate a name.
+Check the [UI manifest](../../packages/ui/package.json) for the subpath that exposes the name.
+
+A [scene session](../../packages/ui/src/editor/scene-editor.ts) accepts a project and an optional history limit.
+Each item needs a unique, nonblank string ID.
+`replace(project, selectedId, label)` records a project change as one edit.
+`undo()` and `redo()` restore the project and selection together.
+`dispose()` releases snapshots and subscriptions. The host releases item resources.
+See [session tests](../../packages/ui/tests/scene-editor.test.ts) and the [browser editor](../../examples/editor/main.ts).
 
 ## Bootstrapping an Application
 
@@ -709,10 +723,11 @@ _Cross-references: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [guides index](../guides/README.md) · generated API reference: `bun run docs`
 (TypeDoc)._
 
-<!-- repo-map:no-verification -->
-
 ## Verification
 
-`repo-tools check` does not check this document, because it states no number that the gate measures.
-`package-export-surfaces.json` lists the public names of each package, and `bun run graph` writes it.
-The gate does not compare this document with that file.
+These totals count exports across files. A symbol can appear in several barrels. Check the package manifest for the consumer import.
+
+| Claim          | Value | Source                                                    |
+| -------------- | ----- | --------------------------------------------------------- |
+| totalExports   | 14464 | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalReExports | 5282  | [dependency-graph.json](repo-tools/dependency-graph.json) |

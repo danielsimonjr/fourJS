@@ -1,7 +1,7 @@
 # Contributing to fourJS
 
 Start with the [documentation index](docs/README.md) for a task or the
-[package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) for source
+[package map](docs/Architecture/OVERVIEW.md#package-map) for source
 and tests. Contributions use the [MIT license](LICENSE) and follow the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
