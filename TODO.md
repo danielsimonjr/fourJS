@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check indexed and non-indexed points, line segments, strips and loops through glTF and GLB exchange.
+
 - [x] Check live line and point updates, export topology, cube face orientation and panorama reflections with native fourJS adapters.
 
 - [x] Route OBJ, PLY and STL exporter imports to the fourJS mesh writers. Test world transforms, draw ranges, material groups, byte order and typed return values.

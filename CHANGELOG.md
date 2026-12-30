@@ -10,6 +10,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-30 — Scene primitives and lighting
 
+- Keep points and the original line topology editable across glTF and GLB import and export. Retain authored strip and loop indices alongside the native segment draw.
+
 - Draw, pick and serialize lines and point sprites with shared buffer geometry. Keep authored edges and point data when exporting meshes.
 - Use scene-level cube and panorama lighting with independent backgrounds in the compatibility renderers.
 

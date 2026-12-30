@@ -6977,3 +6977,7 @@ Read authored geometry when exporting, including when the renderer temporarily b
 ### 2026-12-30 — Primitive streams and scene maps
 
 Use draw-specific topology over authored positions shared by meshes, lines and points. Reject incomplete triangle data on Mesh JSON. Preserve explicit native point geometry supplied by applications. Make exporters borrow the original streams even when drawing dashes. A panoramic texture owns its derived lighting cube. Compute the mip chain with the native roughness filter for WebGL implementations without automatic half-float mip generation.
+
+### 2026-12-30 — glTF primitive exchange
+
+Keep the native paired-segment draw intact. Store the original strip or loop mode and a reference to its validated index stream so an editor can reconstruct the authored primitive. Preserve logical edges when writing glTF. Core glTF has no portable stroke pattern, width or point size.
