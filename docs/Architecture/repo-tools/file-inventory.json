@@ -349,7 +349,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 255
+      "loc": 252
     },
     {
       "file": "examples/editor/assemblies.ts",
@@ -489,7 +489,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 566
+      "loc": 592
     },
     {
       "file": "examples/editor/imported-mesh.ts",
@@ -587,7 +587,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 520
+      "loc": 720
     },
     {
       "file": "examples/editor/model-basis.ts",
@@ -629,7 +629,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 427
+      "loc": 432
     },
     {
       "file": "examples/editor/morph-controls.ts",
@@ -650,7 +650,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 135
+      "loc": 143
     },
     {
       "file": "examples/editor/node-graphs.ts",
@@ -748,7 +748,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 590
+      "loc": 606
     },
     {
       "file": "examples/editor/properties.ts",
@@ -909,7 +909,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 244
+      "loc": 246
     },
     {
       "file": "examples/editor/viewport.ts",
@@ -23484,7 +23484,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 457
+      "loc": 458
     },
     {
       "file": "tests/browser/example.spec.ts",
@@ -29238,7 +29238,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 188
+      "loc": 574
     },
     {
       "file": "tests/integration/editor-lines.test.ts",
@@ -29294,7 +29294,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 351
+      "loc": 367
     },
     {
       "file": "tests/integration/editor-trace-environment.test.ts",
@@ -29315,7 +29315,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 100
+      "loc": 131
     },
     {
       "file": "tests/integration/examples-build-coverage.test.ts",

@@ -5,7 +5,7 @@
     "language": "typescript",
     "totalFiles": 4397,
     "totalModules": 6,
-    "totalExports": 14507
+    "totalExports": 14509
   },
   "modules": {
     "benchmarks": {
@@ -1415,7 +1415,7 @@
           },
           {
             "file": "examples/editor/motion.ts",
-            "imports": ["outgoing", "pose"],
+            "imports": ["held", "outgoing", "pose"],
             "typeOnly": false
           },
           {
@@ -1831,7 +1831,13 @@
           },
           {
             "file": "examples/editor/motion.ts",
-            "imports": ["authoredPose", "pose", "outgoing", "previousKeyTime"],
+            "imports": [
+              "authoredPose",
+              "held",
+              "pose",
+              "outgoing",
+              "previousKeyTime"
+            ],
             "typeOnly": false
           },
           {
@@ -2320,7 +2326,13 @@
           },
           {
             "file": "examples/editor/motion.ts",
-            "imports": ["outgoing", "pose", "previousKeyTime"],
+            "imports": [
+              "held",
+              "outgoing",
+              "pose",
+              "previousKeyTime",
+              "rotationQuaternion"
+            ],
             "typeOnly": false
           },
           {
@@ -2737,13 +2749,15 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["Item", "Keyframe", "Vec"],
+            "imports": ["Item", "Keyframe", "KeyModes", "Vec"],
             "typeOnly": true
           }
         ],
         "exports": [
           "outgoing",
           "previousKeyTime",
+          "rotationQuaternion",
+          "held",
           "pose",
           "authoredPose",
           "keyTime",
@@ -151642,8 +151656,8 @@
     "totalTypeScriptFiles": 4397,
     "totalSourceFiles": 4397,
     "totalModules": 6,
-    "totalLinesOfCode": 1140416,
-    "totalExports": 14507,
+    "totalLinesOfCode": 1141104,
+    "totalExports": 14509,
     "entryRoots": 78,
     "reachableFiles": 1490,
     "dormantFiles": 16,
@@ -151661,7 +151675,7 @@
     "typeOnlyFilesInCycles": 25,
     "totalClasses": 770,
     "totalInterfaces": 1979,
-    "totalFunctions": 3730,
+    "totalFunctions": 3732,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2081,
