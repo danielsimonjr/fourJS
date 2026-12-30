@@ -870,6 +870,7 @@
       "BakeRetargetOptions",
       "BasicDepthPacking",
       "BasicShadowMap",
+      "BatchedMesh",
       "BezierInterpolant",
       "Bone",
       "BooleanKeyframeTrack",

@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3625
+**Total files**: 3632
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1469 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1472 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |      100 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1887 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1891 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3625** |                                                                                                              |
+| **Total**     | **3632** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,15 +32,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1573 |
-| `tests`    |  1887 |
+| `src`      |  1576 |
+| `tests`    |  1891 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   880 |
+| `(root)`                 |   884 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   361 |
 | `@fourjs/core`           |    43 |
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text`           |    74 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   553 |
+| `fourJS`                 |   556 |
 
 ## All files
 
@@ -809,6 +809,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/attributes.ts`                             | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/audio.ts`                                  | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/basic.ts`                                  | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/batch-json.ts`                             | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/batch-layout.ts`                           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/batched-mesh.ts`                           | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/camera-helper.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/cameras.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/classic-lights.ts`                         | fourJS                 | src      | reachable   |
@@ -3010,6 +3013,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/character-controller.spec.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/clipping.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/collada-document.spec.ts`                               | (root)                 | tests    | test        |
+| `tests/browser/compat-batched.spec.ts`                                 | (root)                 | tests    | test        |
 | `tests/browser/compat-environment.spec.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/compat-instanced.spec.ts`                               | (root)                 | tests    | test        |
 | `tests/browser/compat-media.spec.ts`                                   | (root)                 | tests    | test        |
@@ -3071,6 +3075,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/collada-document-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/collada-optics-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/collada-skin-page.ts`                          | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-batched-check.ts`                       | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-batched-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-environment-page.ts`                    | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-instanced-check.ts`                     | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-instanced-page.ts`                      | (root)                 | tests    | test        |
@@ -3449,6 +3455,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/webgpu/babylon-render.spec.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/webgpu/bsdf-ggx.spec.ts`                                | (root)                 | tests    | test        |
 | `tests/browser/webgpu/bump-normal.spec.ts`                             | (root)                 | tests    | test        |
+| `tests/browser/webgpu/compat-batched.spec.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/webgpu/compat-environment.spec.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/webgpu/compat-instanced.spec.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/webgpu/graph-resolve.spec.ts`                           | (root)                 | tests    | test        |

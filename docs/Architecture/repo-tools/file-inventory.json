@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4542,
+  "totalFiles": 4550,
   "byDisposition": {
-    "reachable": 1472,
+    "reachable": 1475,
     "build-entry": 95,
     "test-only": 4,
     "orphan": 12,
-    "test": 2681,
+    "test": 2686,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,17 +15,17 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2681,
-    "src": 1583,
+    "tests": 2686,
+    "src": 1586,
     "tools": 73
   },
   "byPackage": {
-    "(root)": 1287,
+    "(root)": 1291,
     "@fourjs/animation": 81,
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 795,
+    "fourJS": 799,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5683,7 +5683,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 398
+      "loc": 403
     },
     {
       "file": "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
@@ -5711,7 +5711,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 91
+      "loc": 96
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
@@ -5866,6 +5866,27 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 305
+    },
+    {
+      "file": "packages/fourjs/src/compat/batch-json.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 191
+    },
+    {
+      "file": "packages/fourjs/src/compat/batch-layout.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 152
+    },
+    {
+      "file": "packages/fourjs/src/compat/batched-mesh.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 548
     },
     {
       "file": "packages/fourjs/src/compat/camera-helper.ts",
@@ -6068,7 +6089,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1457
+      "loc": 1521
     },
     {
       "file": "packages/fourjs/src/compat/loading-manager.ts",
@@ -6264,7 +6285,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 97
+      "loc": 98
     },
     {
       "file": "packages/fourjs/src/compat/time.ts",
@@ -7503,7 +7524,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 539
+      "loc": 559
     },
     {
       "file": "packages/fourjs/src/three-blending.ts",
@@ -8435,6 +8456,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 105
+    },
+    {
+      "file": "packages/fourjs/tests/compat-batched-mesh.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 371
     },
     {
       "file": "packages/fourjs/tests/compat-block-textures.test.mjs",
@@ -18794,7 +18822,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 799
+      "loc": 811
     },
     {
       "file": "packages/render/src/bloom.ts",
@@ -20166,7 +20194,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 339
+      "loc": 376
     },
     {
       "file": "packages/render/tests/bokeh-rings.test.ts",
@@ -24362,6 +24390,13 @@
       "loc": 74
     },
     {
+      "file": "tests/browser/compat-batched.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 2
+    },
+    {
       "file": "tests/browser/compat-environment.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -25088,6 +25123,20 @@
       "area": "tests",
       "disposition": "test",
       "loc": 72
+    },
+    {
+      "file": "tests/browser/fixtures/compat-batched-check.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 45
+    },
+    {
+      "file": "tests/browser/fixtures/compat-batched-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 93
     },
     {
       "file": "tests/browser/fixtures/compat-environment-page.ts",
@@ -29281,6 +29330,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 3
+    },
+    {
+      "file": "tests/browser/webgpu/compat-batched.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 2
     },
     {
       "file": "tests/browser/webgpu/compat-environment.spec.ts",

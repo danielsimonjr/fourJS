@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4542
+  totalFiles: 4550
   totalModules: 6
-  totalExports: 15206
+  totalExports: 15225
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -12871,6 +12871,45 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-batched-mesh.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - BatchedMesh
+            - buildRenderList
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - resolveWorldTransforms
+          typeOnly: false
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+          imports:
+            - GLTFExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/OBJExporter.ts
+          imports:
+            - OBJExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/STLExporter.ts
+          imports:
+            - STLExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-block-textures.test.mjs:
@@ -44689,6 +44728,15 @@ modules:
             - zip
           typeOnly: false
       exports: []
+    tests/browser/compat-batched.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-batched-check.ts
+          imports:
+            - registerBatchedMesh
+          typeOnly: false
+      exports: []
     tests/browser/compat-environment.spec.ts:
       externalDependencies:
         - "@playwright/test"
@@ -48111,6 +48159,30 @@ modules:
           typeOnly: false
       exports:
         - probeColladaSkin
+    tests/browser/fixtures/compat-batched-check.ts:
+      externalDependencies:
+        - "@playwright/test"
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/cube-background-check.ts
+          imports:
+            - loadProbe
+          typeOnly: false
+      exports:
+        - registerBatchedMesh
+    tests/browser/fixtures/compat-batched-page.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createRenderStatistics
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports: []
     tests/browser/fixtures/compat-environment-page.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -64591,6 +64663,15 @@ modules:
         - file: tests/browser/fixtures/shader-bump-normal-check.ts
           imports:
             - registerShaderBumpNormalTest
+          typeOnly: false
+      exports: []
+    tests/browser/webgpu/compat-batched.spec.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tests/browser/fixtures/compat-batched-check.ts
+          imports:
+            - registerBatchedMesh
           typeOnly: false
       exports: []
     tests/browser/webgpu/compat-environment.spec.ts:
@@ -82756,6 +82837,10 @@ modules:
           imports:
             - BufferGeometry
           typeOnly: true
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -82891,6 +82976,10 @@ modules:
           imports:
             - BufferGeometry
           typeOnly: true
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -83734,6 +83823,145 @@ modules:
         - MaterialColor
         - MeshBasicMaterialParameters
         - MeshBasicMaterial
+    packages/fourjs/src/compat/batch-json.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/three-batch.ts
+          imports:
+            - importThreeBatch
+            - storedGeometryInfo
+          typeOnly: false
+        - file: packages/fourjs/src/three-object-data.ts
+          imports:
+            - doc
+            - finite
+            - id
+            - records
+            - Doc
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-layout.ts
+          imports:
+            - capacity
+            - indexLimit
+            - slotLimit
+            - vertexLimit
+          typeOnly: false
+      exports:
+        - batchTables
+        - batchBudget
+        - BatchInput
+        - readBatch
+    packages/fourjs/src/compat/batch-layout.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+      exports:
+        - BatchRange
+        - BatchSlot
+        - vertexLimit
+        - indexLimit
+        - slotLimit
+        - capacity
+        - BatchIds
+        - checkShape
+        - allocate
+        - pack
+    packages/fourjs/src/compat/batched-mesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
+        - file: packages/fourjs/src/three-batch.ts
+          imports:
+            - batchTextureTables
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/instance-batching.ts
+          imports:
+            - instanceBounds
+          typeOnly: false
+        - file: packages/fourjs/src/compat/json-resources.ts
+          imports:
+            - ResourceTables
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Frustum
+            - Matrix4
+            - Sphere
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - raycastMesh
+            - Intersection
+            - Raycaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-layout.ts
+          imports:
+            - allocate
+            - BatchIds
+            - capacity
+            - checkShape
+            - indexLimit
+            - pack
+            - slotLimit
+            - vertexLimit
+            - BatchRange
+            - BatchSlot
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-json.ts
+          imports:
+            - readBatch
+            - BatchInput
+          typeOnly: false
+      exports:
+        - BatchedMesh
     packages/fourjs/src/compat/camera-helper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -85058,6 +85286,15 @@ modules:
             - Vector3
             - Sphere
             - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/batch-json.ts
+          imports:
+            - batchBudget
+            - batchTables
           typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
@@ -86722,6 +86959,10 @@ modules:
             - Mesh
             - MeshSurface
           typeOnly: false
+        - file: packages/fourjs/src/compat/batched-mesh.ts
+          imports:
+            - BatchedMesh
+          typeOnly: false
         - file: packages/fourjs/src/compat/instanced-mesh.ts
           imports:
             - InstancedMesh
@@ -87011,6 +87252,7 @@ modules:
         - MeshBasicMaterial
         - ColorRepresentation
         - MeshBasicMaterialParameters
+        - BatchedMesh
         - InstancedMesh
         - Bone
         - Skeleton
@@ -88507,6 +88749,7 @@ modules:
             - BackSide
             - BasicDepthPacking
             - BasicShadowMap
+            - BatchedMesh
             - BezierInterpolant
             - BezierSettings
             - BitmapDecodeOptions
@@ -94629,8 +94872,10 @@ modules:
           typeOnly: false
       exports:
         - importThreeBatch
+        - storedGeometryInfo
         - rememberThreeBatch
         - threeBatchExport
+        - batchTextureTables
     packages/fourjs/src/three-blending.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -135164,19 +135409,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4542
-  totalSourceFiles: 4542
+  totalTypeScriptFiles: 4550
+  totalSourceFiles: 4550
   totalModules: 6
-  totalLinesOfCode: 1174485
-  totalExports: 15206
+  totalLinesOfCode: 1176033
+  totalExports: 15225
   entryRoots: 95
-  reachableFiles: 1567
+  reachableFiles: 1570
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 29
-  totalTypeOnlyImports: 2255
+  totalTypeOnlyImports: 2260
   noImporterFileCount: 12
   unusedExportsCount: 184
   circularDepsTruncated: false
@@ -135184,13 +135429,13 @@ statistics:
   typeOnlyCyclicComponents: 16
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 38
-  totalClasses: 913
-  totalInterfaces: 2014
-  totalFunctions: 3883
+  totalClasses: 915
+  totalInterfaces: 2016
+  totalFunctions: 3893
   totalTypeGuards: 77
   totalEnums: 25
-  totalConstants: 2267
-  totalReExports: 5493
+  totalConstants: 2270
+  totalReExports: 5494
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -135288,7 +135533,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1567
+  reachableCount: 1570
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 109 files
+- **packages/fourjs/compat**: 112 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -8763,7 +8763,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `importThreeBatch`, `rememberThreeBatch`, `threeBatchExport`
+- Functions: `importThreeBatch`, `storedGeometryInfo`, `rememberThreeBatch`, `threeBatchExport`, `batchTextureTables`
 
 ---
 
@@ -10740,6 +10740,7 @@ The codebase is organized into the following modules:
 | `../../lights.js`                   | `DirectionalLight, SpotLight`                                                 | Import             |
 | `../../math.js`                     | `Quaternion, Vector3`                                                         | Import             |
 | `../../geometry.js`                 | `BufferGeometry`                                                              | Import (type-only) |
+| `../../batched-mesh.js`             | `BatchedMesh`                                                                 | Import             |
 | `../../instanced-mesh.js`           | `InstancedMesh`                                                               | Import             |
 | `../../skinning.js`                 | `SkinnedMesh`                                                                 | Import             |
 | `../../mesh.js`                     | `Mesh, MeshSurface`                                                           | Import             |
@@ -10837,6 +10838,7 @@ The codebase is organized into the following modules:
 | `../../mesh-geometry.js`  | `drawGeometry`                                                      | Import             |
 | `../../primitives.js`     | `Line, LineLoop, LineSegments, Points, lineIndices, primitiveRange` | Import             |
 | `../../geometry.js`       | `BufferGeometry`                                                    | Import (type-only) |
+| `../../batched-mesh.js`   | `BatchedMesh`                                                       | Import             |
 | `../../instanced-mesh.js` | `InstancedMesh`                                                     | Import             |
 | `../../mesh.js`           | `Mesh, MeshSurface`                                                 | Import             |
 | `../../object3d.js`       | `Object3D`                                                          | Import (type-only) |
@@ -11365,6 +11367,86 @@ The codebase is organized into the following modules:
 - Interfaces: `MeshBasicMaterialParameters`
 - Types: `ColorRepresentation`
 - Re-exports: `FrontSide`, `BackSide`, `DoubleSide`
+
+---
+
+### `packages/fourjs/src/compat/batch-json.ts` - Only the small padded data textures emitted for this capacity are valid.
+
+**Workspace Dependencies:**
+
+| Package             | Import           |
+| ------------------- | ---------------- |
+| `@fourjs/materials` | `Material`       |
+| `@fourjs/geometry`  | `BufferGeometry` |
+
+**Internal Dependencies:**
+
+| File                      | Imports                                        | Type   |
+| ------------------------- | ---------------------------------------------- | ------ |
+| `../three-batch.js`       | `importThreeBatch, storedGeometryInfo`         | Import |
+| `../three-object-data.js` | `doc, finite, id, records, Doc`                | Import |
+| `./batch-layout.js`       | `capacity, indexLimit, slotLimit, vertexLimit` | Import |
+
+**Exports:**
+
+- Interfaces: `BatchInput`
+- Functions: `batchTables`, `batchBudget`, `readBatch`
+
+---
+
+### `packages/fourjs/src/compat/batch-layout.ts` - fourJS stages one transformed copy per instance. Bound both the reserved
+
+**Workspace Dependencies:**
+
+| Package            | Import           |
+| ------------------ | ---------------- |
+| `@fourjs/geometry` | `BufferGeometry` |
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type   |
+| --------------- | --------------------------------- | ------ |
+| `./geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+
+**Exports:**
+
+- Classes: `BatchIds`
+- Interfaces: `BatchRange`
+- Types: `BatchSlot`
+- Functions: `capacity`, `checkShape`, `allocate`, `pack`
+- Constants: `vertexLimit`, `indexLimit`, `slotLimit`
+
+---
+
+### `packages/fourjs/src/compat/batched-mesh.ts` - A heterogeneous shared-material mesh. Its public geometry contains the
+
+**Workspace Dependencies:**
+
+| Package             | Import           |
+| ------------------- | ---------------- |
+| `@fourjs/geometry`  | `BufferGeometry` |
+| `@fourjs/materials` | `Material`       |
+| `@fourjs/render`    | `BatchedMesh`    |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                                                                     | Type               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../three-batch.js`      | `batchTextureTables`                                                                                        | Import             |
+| `./basic.js`             | `Color, MeshBasicMaterial`                                                                                  | Import             |
+| `./standard.js`          | `MeshStandardMaterial`                                                                                      | Import             |
+| `./geometry.js`          | `BufferGeometry`                                                                                            | Import             |
+| `./instance-batching.js` | `instanceBounds`                                                                                            | Import             |
+| `./json-resources.js`    | `ResourceTables`                                                                                            | Import (type-only) |
+| `./math.js`              | `Box3, Frustum, Matrix4, Sphere`                                                                            | Import             |
+| `./mesh.js`              | `Mesh`                                                                                                      | Import             |
+| `./raycaster.js`         | `raycastMesh, Intersection, Raycaster`                                                                      | Import             |
+| `./batch-layout.js`      | `allocate, BatchIds, capacity, checkShape, indexLimit, pack, slotLimit, vertexLimit, BatchRange, BatchSlot` | Import             |
+| `./batch-json.js`        | `readBatch, BatchInput`                                                                                     | Import             |
+
+**Exports:**
+
+- Classes: `BatchedMesh`
 
 ---
 
@@ -12050,6 +12132,8 @@ The codebase is organized into the following modules:
 | `./lights.js`                         | `AmbientLight, DirectionalLight, HemisphereLight, PointLight, RectAreaLight, SpotLight, Fog, FogExp2` | Import |
 | `./skinning.js`                       | `Bone, Skeleton, SkinnedMesh`                                                                         | Import |
 | `./math.js`                           | `Euler, Vector2, Vector3, Sphere, Matrix4`                                                            | Import |
+| `./batched-mesh.js`                   | `BatchedMesh`                                                                                         | Import |
+| `./batch-json.js`                     | `batchBudget, batchTables`                                                                            | Import |
 | `./instanced-mesh.js`                 | `InstancedMesh, maxInstances`                                                                         | Import |
 | `./mesh.js`                           | `Mesh`                                                                                                | Import |
 | `./primitives.js`                     | `Line, LineLoop, LineSegments, Points`                                                                | Import |
@@ -12795,6 +12879,7 @@ The codebase is organized into the following modules:
 | `./shapes.js`              | `*`                                                                                                                                                      | Re-export |
 | `./lights.js`              | `*`                                                                                                                                                      | Re-export |
 | `./mesh.js`                | `*`                                                                                                                                                      | Re-export |
+| `./batched-mesh.js`        | `BatchedMesh`                                                                                                                                            | Re-export |
 | `./instanced-mesh.js`      | `InstancedMesh`                                                                                                                                          | Re-export |
 | `./primitives.js`          | `*`                                                                                                                                                      | Re-export |
 | `./sprite.js`              | `*`                                                                                                                                                      | Re-export |
@@ -12838,18 +12923,18 @@ The codebase is organized into the following modules:
   Object3D, Group, Scene, LOD, LODLevel, Camera, PerspectiveCamera, OrthographicCamera, ArrayCamera,
   StereoCamera, FrontSide, BackSide, DoubleSide, Color, MeshBasicMaterial, ColorRepresentation,
   MeshBasicMaterialParameters, * from ./shadow-material.js, * from ./geometry.js, * from ./curves.js,
-  * from ./shapes.js, * from ./lights.js, * from ./mesh.js, InstancedMesh, * from ./primitives.js,
-  * from ./sprite.js, Bone, Skeleton, SkinnedMesh, * from ./helpers.js, * from ./light-helpers.js,
-  CameraHelper, ArrowHelper, * from ./primitive-materials.js, WebGLRenderer, WebGLRenderTarget,
-  RenderTarget, RendererOptions, WebXRController, Raycaster, Intersection, * from ./animation.js,
-  * from ./standard.js, * from ./texture.js, * from ./compressed-texture.js, CompressedTextureLoader,
-  DecodedBlocks, PMREMGenerator, PMREMTarget, ObjectLoader, MaterialLoader, BufferGeometryLoader,
-  AnimationLoader, Controls, LoadingManager, DefaultLoadingManager, Loader, FileLoader,
-  * from ./image-loaders.js, * from ./audio.js, * from ./time.js, * from ./loader-utils.js,
-  ColorManagement, ColorSpaceDefinition, createCanvasElement, TextureUtils, MeshNormalMaterial,
-  MeshDepthMaterial, MeshDistanceMaterial, MeshDistanceMaterialParameters,
-  MeshNormalMaterialParameters, MeshDepthMaterialParameters, MeshMatcapMaterial,
-  MeshMatcapMaterialParameters, * from ./classic-materials.js
+  * from ./shapes.js, * from ./lights.js, * from ./mesh.js, BatchedMesh, InstancedMesh,
+  * from ./primitives.js, * from ./sprite.js, Bone, Skeleton, SkinnedMesh, * from ./helpers.js,
+  * from ./light-helpers.js, CameraHelper, ArrowHelper, * from ./primitive-materials.js,
+  WebGLRenderer, WebGLRenderTarget, RenderTarget, RendererOptions, WebXRController, Raycaster,
+  Intersection, * from ./animation.js, * from ./standard.js, * from ./texture.js,
+  * from ./compressed-texture.js, CompressedTextureLoader, DecodedBlocks, PMREMGenerator, PMREMTarget,
+  ObjectLoader, MaterialLoader, BufferGeometryLoader, AnimationLoader, Controls, LoadingManager,
+  DefaultLoadingManager, Loader, FileLoader, * from ./image-loaders.js, * from ./audio.js,
+  * from ./time.js, * from ./loader-utils.js, ColorManagement, ColorSpaceDefinition,
+  createCanvasElement, TextureUtils, MeshNormalMaterial, MeshDepthMaterial, MeshDistanceMaterial,
+  MeshDistanceMaterialParameters, MeshNormalMaterialParameters, MeshDepthMaterialParameters,
+  MeshMatcapMaterial, MeshMatcapMaterialParameters, * from ./classic-materials.js
   ```
 
 ---
@@ -34344,9 +34429,9 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
+| `packages/fourjs/src/compat/three`              | 49 files     | 1 file     |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/fourjs/src/compat/three`              | 48 files     | 1 file     |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
@@ -34355,17 +34440,17 @@ The codebase is organized into the following modules:
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
-| `packages/fourjs/src/compat/math`               | 2 files      | 36 files   |
+| `packages/fourjs/src/compat/math`               | 2 files      | 37 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
 | `packages/fourjs/src/compat/object3d`           | 6 files      | 30 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/basic`              | 4 files      | 30 files   |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/fourjs/src/compat/basic`              | 4 files      | 29 files   |
+| `packages/fourjs/src/compat/loaders`            | 32 files     | 1 file     |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/fourjs/src/compat/loaders`            | 30 files     | 1 file     |
+| `packages/fourjs/src/compat/geometry`           | 8 files      | 24 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/geometry`           | 8 files      | 22 files   |
 | `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
 | `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
 | `packages/math/src/vector3`                     | 5 files      | 24 files   |
@@ -34498,7 +34583,7 @@ graph TD
         N62[GLTFExporter]
         N63[OBJExporter]
         N64[PLYExporter]
-        N65[...99 more]
+        N65[...102 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -34909,17 +34994,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4542    |
+| Total Source Files          | 4550    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1174485 |
-| Total Exports               | 15206   |
-| Total Re-exports            | 5493    |
-| Total Classes               | 913     |
-| Total Interfaces            | 2014    |
-| Total Functions             | 3883    |
+| Total Lines of Code         | 1176033 |
+| Total Exports               | 15225   |
+| Total Re-exports            | 5494    |
+| Total Classes               | 915     |
+| Total Interfaces            | 2016    |
+| Total Functions             | 3893    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2255    |
+| Type-only Imports           | 2260    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 16      |
 | Files in Runtime Cycles     | 0       |
