@@ -1,6 +1,9 @@
 // Compiled with the exact fourJS aliases only, without ambient Node declarations.
 import { FileLoader, LoadingManager, PerspectiveCamera, Scene } from "three";
 import {
+  Audio,
+  type AudioListener,
+  AudioLoader,
   DataUtils,
   InstancedBufferAttribute,
   Float16BufferAttribute,
@@ -16,6 +19,11 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+
+export async function loadSound(listener: AudioListener, url: string) {
+  const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
+  return new Audio(listener).setBuffer(buffer);
+}
 
 export function drawPanel() {
   const curve = new LineCurve(new Vector2(), new Vector2(2, 2));

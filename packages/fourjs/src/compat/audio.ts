@@ -610,11 +610,13 @@ export class AudioAnalyser {
 
 /** Decode a copy of the bounded download using the context active at load time. */
 export class AudioLoader extends Loader<Block> {
+  // Preserve the consumer's AudioBuffer type when declarations are built
+  // in a host that only has the structural audio fallback.
   protected override fetchAndParse(
     url: string,
     assets: AssetManager<AbortSignal>,
     options: AssetLoadOptions,
-  ) {
+  ): Promise<Block> {
     const context = AudioContext.getContext();
     const loader = createAudioBufferLoader<Block>({
       decodeAudioData(bytes) {
