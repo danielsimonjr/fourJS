@@ -496,7 +496,7 @@ export function primitiveNodes(geometry: BufferGeometry) {
   ];
 }
 
-import { Box3, Ray, Sphere, Triangle, Vector3 } from "three";
+import { Box3, Quaternion, Ray, Sphere, Triangle, Vector3 } from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { Octree } from "three/addons/math/Octree.js";
 
@@ -516,7 +516,10 @@ export function inspectGeometry(mesh: Mesh, tree: Octree) {
 
 import { BoxLineGeometry } from "three/addons/geometries/BoxLineGeometry.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
-import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+import {
+  DecalGeometry,
+  DecalVertex,
+} from "three/addons/geometries/DecalGeometry.js";
 import { LoftGeometry } from "three/addons/geometries/LoftGeometry.js";
 import { ParametricFunctions } from "three/addons/geometries/ParametricFunctions.js";
 import { ParametricGeometry } from "three/addons/geometries/ParametricGeometry.js";
@@ -611,6 +614,28 @@ export async function readCapture(
   const [x, y, z, rgb, symbol] = model.json.atoms[0];
   const grid: BufferGeometry = new VTKLoader(manager).parse(bytes);
   return { mixer, target, clip, model, grid, x, y, z, rgb, symbol };
+}
+
+export function transformGeometry(
+  geometry: BufferGeometry,
+  direction: Vector3,
+) {
+  const transformed: BufferGeometry = geometry
+    .applyMatrix4(new Matrix4())
+    .applyQuaternion(new Quaternion())
+    .translate(3, 2, 1)
+    .scale(1, 2, 1)
+    .rotateX(0.5)
+    .rotateY(1)
+    .rotateZ(-0.5)
+    .lookAt(direction)
+    .center();
+  transformed.computeBoundingBox();
+  transformed.computeBoundingSphere();
+  transformed.computeTangents();
+  const bounds = transformed.boundingBox?.getCenter(new Vector3());
+  const vertex: DecalVertex = new DecalVertex(new Vector3(), direction).clone();
+  return { bounds, vertex };
 }
 
 export async function geometryAddons(sections: Vector3[][], url: string) {

@@ -4,12 +4,19 @@ import {
   type AttributeSize,
   type GeometryIndexArray,
   type WebglBufferUsage,
+  computeTangents,
   curveTubeGeometry,
   edgesGeometry,
   setWebglGeometryUsage,
   wireframeGeometry,
 } from "@fourjs/geometry";
-import type { PathFrames } from "@fourjs/math";
+import {
+  Matrix3,
+  Matrix4,
+  type PathFrames,
+  type Quaternion,
+  type Vector3 as Point3,
+} from "@fourjs/math";
 import { parseObjectGeometry } from "../three-primitive.js";
 import { reserve, segments } from "../three-primitive-surface.js";
 import { curvePath } from "../three-tube.js";
@@ -17,6 +24,8 @@ import { Curve } from "./curves.js";
 import { EventDispatcher } from "./events.js";
 import {
   checkMorphExpansion,
+  maximumMorphChannels,
+  gltfMorphs,
   prepareMorphs,
   copyMorphs,
   type MorphAttributes,
@@ -136,7 +145,9 @@ export class BufferGeometry extends EventDispatcher {
   morphAttributes: MorphAttributes = {};
   morphTargetsRelative = false;
   index: BufferAttribute | null = null;
+  boundingBox: Box3 | null = null;
   boundingSphere: Sphere | null = null;
+  #baked = false;
   #native: NativeGeometry;
   #mode: NativeGeometry["mode"];
   #versions = new Map<
@@ -156,7 +167,11 @@ export class BufferGeometry extends EventDispatcher {
       source ?? new NativeGeometry({ positions: new Float32Array() });
     this.#native = native;
     this.#mode = native.mode;
-    if (source) this.#read(native);
+    if (source) {
+      this.#read(native);
+      if (source.positions1 || source.extraMorphTargets?.length)
+        this.morphAttributes = gltfMorphs(source, undefined);
+    }
   }
   #read(g: NativeGeometry) {
     this.attributes = Object.create(null) as Fields;
@@ -248,6 +263,9 @@ export class BufferGeometry extends EventDispatcher {
     return this.#mode;
   }
   get native(): NativeGeometry {
+    return this.#syncNative();
+  }
+  #syncNative(): NativeGeometry {
     if (this.#changed) {
       // copy() can replace the declaration of an already attached attribute.
       checkIndex(this.index);
@@ -423,8 +441,10 @@ export class BufferGeometry extends EventDispatcher {
       const point = points[i];
       position.setXYZ(i, point.x, point.y, point.z ?? 0);
     }
-    if (current) current.needsUpdate = true;
-    else this.setAttribute("position", position);
+    if (current) {
+      current.needsUpdate = true;
+      this.#refreshBounds();
+    } else this.setAttribute("position", position);
     return this;
   }
   getAttribute(name: keyof typeof streams): GeometryAttribute;
@@ -437,28 +457,196 @@ export class BufferGeometry extends EventDispatcher {
   }
   setAttribute(name: string, attribute: Input) {
     checkField(name, attribute);
+    if (name === "position") this.boundingBox = this.boundingSphere = null;
     this.attributes[name] = attribute;
     this.#changed = true;
     return this;
   }
   deleteAttribute(name: string) {
+    if (name === "position") this.boundingBox = this.boundingSphere = null;
     delete this.attributes[name];
     this.#changed = true;
     return this;
   }
-  /** Use the furthest vertex from the box center, as required by Three's frustum test. */
+  #refreshBounds() {
+    if (this.boundingBox) this.computeBoundingBox();
+    if (this.boundingSphere) this.computeBoundingSphere();
+  }
+  /** Bake the base streams in place. Keep morph attributes in their authored coordinate space. */
+  applyMatrix4(matrix: Matrix4): this {
+    if (!matrix.elements.every(Number.isFinite))
+      throw new RangeError("Expected a finite transform.");
+    const normalMatrix = new Matrix3().getNormalMatrix(matrix);
+    const point = new Vector3();
+    // Stage just the affected fields. A failed perspective divide must not
+    // leave part of a mesh transformed or dirty a shared interleaved buffer.
+    const writes: { field: GeometryAttribute; data: PackedAttribute }[] = [];
+    for (const name of ["position", "normal", "tangent"] as const) {
+      const field = this.attributes[name];
+      if (!field) continue;
+      checkField(name, field);
+      const data = field.clone();
+      for (let i = 0; i < field.count; i++) {
+        point.fromBufferAttribute(field, i);
+        if (name === "position") point.applyMatrix4(matrix);
+        else if (name === "normal")
+          point.applyMatrix3(normalMatrix).normalize();
+        else point.transformDirection(matrix).normalize();
+        if (
+          !Number.isFinite(Math.fround(point.x)) ||
+          !Number.isFinite(Math.fround(point.y)) ||
+          !Number.isFinite(Math.fround(point.z))
+        )
+          throw new RangeError(
+            "Transformed coordinates must fit finite Float32 storage.",
+          );
+        data.setXYZ(i, point.x, point.y, point.z);
+      }
+      writes.push({ field, data });
+    }
+    for (const { field, data } of writes) {
+      if (field instanceof InterleavedBufferAttribute) {
+        const { itemSize, offset, array } = field;
+        for (let i = 0; i < field.count; i++)
+          for (let c = 0; c < 3; c++)
+            array[i * field.data.stride + offset + c] =
+              data.array[i * itemSize + c];
+        field.data.native.markDirty();
+      } else {
+        field.array.set(data.array);
+        field.markDirty();
+      }
+    }
+    this.#baked = true;
+    // Publish in-place edits to any native geometry already held by a mesh.
+    if (!this.#changed) this.#syncNative();
+    this.#refreshBounds();
+    return this;
+  }
+  /** Apply a unit quaternion about the local origin. */
+  applyQuaternion(rotation: Quaternion): this {
+    return this.applyMatrix4(
+      new Matrix4().makeRotationFromQuaternion(rotation),
+    );
+  }
+  /** Rotate around local X by an angle in radians. */
+  rotateX(angle: number): this {
+    return this.applyMatrix4(new Matrix4().makeRotationX(angle));
+  }
+  /** Rotate around local Y by an angle in radians. */
+  rotateY(angle: number): this {
+    return this.applyMatrix4(new Matrix4().makeRotationY(angle));
+  }
+  /** Rotate around local Z by an angle in radians. */
+  rotateZ(angle: number): this {
+    return this.applyMatrix4(new Matrix4().makeRotationZ(angle));
+  }
+  /** Move the base vertices without translating normals or tangent directions. */
+  translate(x: number, y: number, z: number): this {
+    return this.applyMatrix4(new Matrix4().makeTranslation(x, y, z));
+  }
+  /** Scale about the origin and transform normals by the inverse transpose. */
+  scale(x: number, y: number, z: number): this {
+    return this.applyMatrix4(new Matrix4().makeScale(x, y, z));
+  }
+  /** Rotate the positive Z axis toward a target, with positive Y up. */
+  lookAt(target: Point3): this {
+    return this.applyMatrix4(
+      new Matrix4().lookAt(target, new Vector3(), new Vector3(0, 1, 0)),
+    );
+  }
+  /** Translate by the negative midpoint of the local bounding box. */
+  center(): this {
+    this.computeBoundingBox();
+    const c = this.boundingBox!.getCenter(new Vector3());
+    return this.translate(-c.x, -c.y, -c.z);
+  }
+  #bounds() {
+    const position = this.attributes.position;
+    const box = new Box3();
+    const targets = this.morphAttributes.position ?? [];
+    if (!position) return box;
+    if (targets.length > maximumMorphChannels)
+      throw new RangeError("Too many morph targets for bounds.");
+    checkMorphExpansion(this.morphAttributes, position.count);
+    box.setFromBufferAttribute(position);
+    const extent = new Box3();
+    const offset = new Vector3();
+    for (const target of targets) {
+      if (
+        !target ||
+        target.itemSize !== 3 ||
+        target.count !== position.count ||
+        target.rate !== "vertex"
+      )
+        throw new RangeError("Expected one XYZ tuple per morph vertex.");
+      extent.setFromBufferAttribute(target);
+      if (this.morphTargetsRelative) {
+        // A relative channel contributes only its negative and positive
+        // excursions. Multiple channels can act at once.
+        box.min.add(extent.min.min(offset));
+        box.max.add(extent.max.max(offset));
+      } else box.union(extent);
+    }
+    if (
+      position.count &&
+      (!Number.isFinite(box.min.lengthSq()) ||
+        !Number.isFinite(box.max.lengthSq()))
+    )
+      throw new RangeError("Expected finite vertex and morph positions.");
+    return box;
+  }
+  /** Enclose the base stream and position morph targets, including CPU palettes. */
+  computeBoundingBox(): void {
+    const box = this.#bounds();
+    (this.boundingBox ??= new Box3()).copy(box);
+  }
+  /** Measure the furthest authored vertex from the morph-aware box midpoint. */
   computeBoundingSphere(): void {
+    const center = this.#bounds().getCenter(new Vector3());
     const sphere = (this.boundingSphere ??= new Sphere());
     const position = this.attributes.position;
-    if (!position) return;
-    new Box3().setFromBufferAttribute(position).getCenter(sphere.center);
-    const vertex = new Vector3();
-    let radiusSq = 0;
-    for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i);
-      radiusSq = Math.max(radiusSq, vertex.distanceToSquared(sphere.center));
+    if (!position) {
+      sphere.makeEmpty();
+      return;
     }
+    const vertex = new Vector3(),
+      base = new Vector3();
+    let radiusSq = 0;
+    const measure = (field: GeometryAttribute, relative: boolean) => {
+      for (let i = 0; i < field.count; i++) {
+        vertex.fromBufferAttribute(field, i);
+        if (relative) vertex.add(base.fromBufferAttribute(position, i));
+        radiusSq = Math.max(radiusSq, vertex.distanceToSquared(center));
+      }
+    };
+    measure(position, false);
+    for (const target of this.morphAttributes.position ?? [])
+      measure(target, this.morphTargetsRelative);
+    sphere.center.copy(center);
     sphere.radius = Math.sqrt(radiusSq);
+  }
+  /** Compute XYZW tangent frames from UV gradients, normals and triangle groups. */
+  computeTangents(): void {
+    const source = this.native;
+    const values = computeTangents(source);
+    const field = this.attributes.tangent;
+    if (!field) {
+      source.tangents = values;
+      this.attributes.tangent = new BufferAttribute(values, 4);
+      this.#remember();
+    } else {
+      for (let i = 0; i < field.count; i++)
+        field.setXYZW(
+          i,
+          values[4 * i],
+          values[4 * i + 1],
+          values[4 * i + 2],
+          values[4 * i + 3],
+        );
+      this.#syncNative();
+    }
+    this.#baked = true;
   }
   #publishNormals() {
     const values = this.#native.normals;
@@ -522,7 +710,9 @@ export class BufferGeometry extends EventDispatcher {
     this.#replace(next);
     this.#read(next);
     this.#copyAttributes(source);
+    this.boundingBox = source.boundingBox?.clone() ?? null;
     this.boundingSphere = source.boundingSphere?.clone() ?? null;
+    this.#baked = source.#baked;
     this.name = source.name;
     this.userData = source.userData;
     this.parameters = { ...source.parameters };
@@ -550,9 +740,9 @@ export class BufferGeometry extends EventDispatcher {
       name: this.name,
     };
     if (Object.keys(this.userData).length) result.userData = this.userData;
-    // Primitive constructors cannot reproduce authored joint assignments.
+    // Primitive constructors cannot reproduce baked edits or joint assignments.
     // Keep the resource UUID and serialize the actual vertex streams instead.
-    if (this.attributes.skinIndex || this.attributes.skinWeight)
+    if (this.#baked || this.attributes.skinIndex || this.attributes.skinWeight)
       result.type = "BufferGeometry";
     else if (
       this.type !== "BufferGeometry" &&
