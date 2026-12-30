@@ -23,8 +23,7 @@ import {
 
 const combines = ["multiply", "mix", "add"] as const;
 
-/** Linear Lambert diffuse lighting with independent surface, emission and environment textures. */
-export interface MeshLambertMaterialParameters extends MeshNormalMaterialParameters {
+interface DiffuseParameters extends MeshNormalMaterialParameters {
   color?: ColorRepresentation;
   emissive?: ColorRepresentation;
   emissiveIntensity?: number;
@@ -35,15 +34,24 @@ export interface MeshLambertMaterialParameters extends MeshNormalMaterialParamet
   aoMap?: Texture | null;
   aoMapIntensity?: number;
   emissiveMap?: Texture | null;
+  vertexColors?: boolean;
+  alphaTest?: number;
+  alphaHash?: boolean;
+}
+
+/** Linear Lambert diffuse lighting with independent surface, emission and environment textures. */
+export interface MeshLambertMaterialParameters extends DiffuseParameters {
   specularMap?: Texture | null;
   envMap?: Texture | null;
   envMapRotation?: Euler;
   reflectivity?: number;
   refractionRatio?: number;
   combine?: number;
-  vertexColors?: boolean;
-  alphaTest?: number;
-  alphaHash?: boolean;
+}
+
+/** Banded scene lighting from a red-channel gradient or the default two-step response. */
+export interface MeshToonMaterialParameters extends DiffuseParameters {
+  gradientMap?: Texture | null;
 }
 
 /** The Blinn–Phong lobe adds a specular color and gloss exponent to classic illumination. */
@@ -52,43 +60,30 @@ export interface MeshPhongMaterialParameters extends MeshLambertMaterialParamete
   shininess?: number;
 }
 
-abstract class ClassicMaterial extends NormalMappedMaterial {
+abstract class DiffuseMaterial extends NormalMappedMaterial {
   readonly #color = new MaterialColor(() =>
     this.nativeMaterial?.setUniform("color", this.#color.native),
   );
   readonly #emission: [number, number, number] = [0, 0, 0];
   readonly #emissive = new MaterialColor(() => this.updateEmission());
-  readonly #rotation = new Euler();
-  readonly envMapRotation = new Euler();
   readonly #map = new TextureBinding("map");
   readonly #alpha = new TextureBinding("alphaMap");
   readonly #light = new TextureBinding("lightMap");
   readonly #ao = new TextureBinding("aoMap");
   readonly #emit = new TextureBinding("emissiveMap");
-  readonly #mask = new TextureBinding("specularMap");
-  readonly #env = new TextureBinding("envMap");
   #intensity = 1;
   #irradiance = 1;
   #occlusion = 1;
-  #reflectivity = 1;
-  #ratio = 0.98;
-  #combine = MultiplyOperation;
   #vertex = false;
   #threshold = 0;
   #hash = false;
 
-  protected constructor(private readonly model: "lambert" | "phong") {
+  protected constructor(
+    private readonly model: ClassicLightingOptions["model"],
+  ) {
     super();
     this.#emissive.setHex(0);
-    this.maps.push(
-      this.#map,
-      this.#alpha,
-      this.#light,
-      this.#ao,
-      this.#emit,
-      this.#mask,
-      this.#env,
-    );
+    this.maps.push(this.#map, this.#alpha, this.#light, this.#ao, this.#emit);
   }
 
   get color(): Color {
@@ -121,27 +116,6 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
   }
   set aoMapIntensity(value: number) {
     this.#occlusion = scalar(value);
-  }
-  get reflectivity() {
-    return this.#reflectivity;
-  }
-  set reflectivity(value: number) {
-    this.#reflectivity = scalar(value);
-  }
-  get refractionRatio() {
-    return this.#ratio;
-  }
-  set refractionRatio(value: number) {
-    this.#ratio = scalar(value);
-  }
-  get combine(): number {
-    return this.#combine;
-  }
-  set combine(value: number) {
-    if (!Number.isInteger(value) || !combines[value])
-      throw new RangeError("Invalid environment combine operation.");
-    this.rebuild ||= this.#combine !== value;
-    this.#combine = value;
   }
   get vertexColors() {
     return this.#vertex;
@@ -197,32 +171,14 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
   set emissiveMap(value: Texture | null) {
     this.#emit.value = value;
   }
-  get specularMap() {
-    return this.#mask.value;
-  }
-  set specularMap(value: Texture | null) {
-    this.#mask.value = value;
-  }
-  get envMap() {
-    return this.#env.value;
-  }
-  set envMap(value: Texture | null) {
-    this.#env.value = value;
-  }
-
-  override setValues(options: MeshLambertMaterialParameters) {
+  override setValues(options: DiffuseParameters) {
     super.setValues(options);
     if (options.color !== undefined) this.#color.set(options.color);
     if (options.emissive !== undefined) this.#emissive.set(options.emissive);
-    if (options.envMapRotation !== undefined)
-      this.envMapRotation.copy(options.envMapRotation);
     for (const key of [
       "emissiveIntensity",
       "lightMapIntensity",
       "aoMapIntensity",
-      "reflectivity",
-      "refractionRatio",
-      "combine",
       "alphaTest",
     ] as const)
       if (options[key] !== undefined) this[key] = options[key];
@@ -234,8 +190,6 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
       "lightMap",
       "aoMap",
       "emissiveMap",
-      "specularMap",
-      "envMap",
     ] as const)
       if (options[key] !== undefined) this[key] = options[key];
   }
@@ -244,12 +198,6 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
     for (let i = 0; i < 3; i++)
       this.#emission[i] = scalar(this.#emissive.native[i] * this.#intensity);
     this.nativeMaterial?.setUniform("emissive", this.#emission);
-  }
-  private get refracting() {
-    return (
-      this.envMap?.mapping === CubeRefractionMapping ||
-      this.envMap?.mapping === EquirectangularRefractionMapping
-    );
   }
   protected lighting(): ClassicLightingOptions {
     const normal = this.normalInputs();
@@ -270,30 +218,15 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
       lightMap: this.#light.native,
       lightMapIntensity: this.#irradiance,
       emissiveMap: this.#emit.native,
-      specularMap:
-        this.model === "phong" || this.envMap ? this.#mask.native : undefined,
       textureCoordinates: {
         map: this.#map.transform,
         alphaMap: this.#alpha.transform,
         lightMap: this.#light.transform,
         aoMap: this.#ao.transform,
         emissiveMap: this.#emit.transform,
-        specularMap: this.#mask.transform,
         normalMap: normal.normalMapTransform,
         bumpMap: normal.bumpMapTransform,
       },
-      environmentMap: this.#env.native,
-      environmentMode: this.refracting ? "refraction" : "reflection",
-      environmentCombine: combines[this.#combine],
-      environmentRotation: this.envMap
-        ? new Matrix3()
-            .setFromMatrix4(
-              new Matrix4().makeRotationFromEuler(this.envMapRotation),
-            )
-            .transpose()
-        : undefined,
-      reflectivity: this.#reflectivity,
-      refractionRatio: this.#ratio,
     };
   }
   protected override build() {
@@ -304,19 +237,12 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
       this.alphaTest ? undefined : () => ({}),
     );
     bindHemispheres(graph);
-    this.#rotation.copy(this.envMapRotation);
     return graph;
   }
   override get native() {
-    if (this.envMap && !this.#rotation.equals(this.envMapRotation))
-      this.rebuild = true;
     const graph = super.native;
     if (this.aoMap) graph.setUniform("aoMapIntensity", this.#occlusion);
     if (this.lightMap) graph.setUniform("lightMapIntensity", this.#irradiance);
-    if (this.envMap) {
-      graph.setUniform("reflectivity", this.#reflectivity);
-      if (this.refracting) graph.setUniform("refractionRatio", this.#ratio);
-    }
     return graph;
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
@@ -334,6 +260,125 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
       ...((this.aoMap || this.#occlusion !== 1) && {
         aoMapIntensity: this.#occlusion,
       }),
+      wireframeLinecap: "round",
+      wireframeLinejoin: "round",
+      fog: true,
+    };
+  }
+}
+
+abstract class ClassicMaterial extends DiffuseMaterial {
+  readonly #rotation = new Euler();
+  readonly envMapRotation = new Euler();
+  readonly #mask = new TextureBinding("specularMap");
+  readonly #env = new TextureBinding("envMap");
+  #reflectivity = 1;
+  #ratio = 0.98;
+  #combine = MultiplyOperation;
+
+  protected constructor(model: "lambert" | "phong") {
+    super(model);
+    this.maps.push(this.#mask, this.#env);
+  }
+  get reflectivity() {
+    return this.#reflectivity;
+  }
+  set reflectivity(value: number) {
+    this.#reflectivity = scalar(value);
+  }
+  get refractionRatio() {
+    return this.#ratio;
+  }
+  set refractionRatio(value: number) {
+    this.#ratio = scalar(value);
+  }
+  get combine(): number {
+    return this.#combine;
+  }
+  set combine(value: number) {
+    if (!Number.isInteger(value) || !combines[value])
+      throw new RangeError("Invalid environment combine operation.");
+    this.rebuild ||= this.#combine !== value;
+    this.#combine = value;
+  }
+  get specularMap() {
+    return this.#mask.value;
+  }
+  set specularMap(value: Texture | null) {
+    this.#mask.value = value;
+  }
+  get envMap() {
+    return this.#env.value;
+  }
+  set envMap(value: Texture | null) {
+    this.#env.value = value;
+  }
+
+  override setValues(options: MeshLambertMaterialParameters) {
+    super.setValues(options);
+    if (options.envMapRotation !== undefined)
+      this.envMapRotation.copy(options.envMapRotation);
+
+    for (const key of ["reflectivity", "refractionRatio", "combine"] as const)
+      if (options[key] !== undefined) this[key] = options[key];
+    if (options.specularMap !== undefined)
+      this.specularMap = options.specularMap;
+    if (options.envMap !== undefined) this.envMap = options.envMap;
+  }
+  private get refracting() {
+    return (
+      this.envMap?.mapping === CubeRefractionMapping ||
+      this.envMap?.mapping === EquirectangularRefractionMapping
+    );
+  }
+
+  protected override lighting(): ClassicLightingOptions {
+    const options = super.lighting();
+    return {
+      ...options,
+      specularMap:
+        options.model === "phong" || this.envMap
+          ? this.#mask.native
+          : undefined,
+
+      textureCoordinates: {
+        ...options.textureCoordinates,
+        specularMap: this.#mask.transform,
+      },
+      environmentMap: this.#env.native,
+      environmentMode: this.refracting ? "refraction" : "reflection",
+      environmentCombine: combines[this.#combine],
+      environmentRotation: this.envMap
+        ? new Matrix3()
+            .setFromMatrix4(
+              new Matrix4().makeRotationFromEuler(this.envMapRotation),
+            )
+            .transpose()
+        : undefined,
+      reflectivity: this.#reflectivity,
+      refractionRatio: this.#ratio,
+    };
+  }
+  protected override build() {
+    const graph = super.build();
+    this.#rotation.copy(this.envMapRotation);
+    return graph;
+  }
+  override get native() {
+    if (this.envMap && !this.#rotation.equals(this.envMapRotation))
+      this.rebuild = true;
+
+    const graph = super.native;
+    if (this.envMap) {
+      graph.setUniform("reflectivity", this.#reflectivity);
+      if (this.refracting) graph.setUniform("refractionRatio", this.#ratio);
+    }
+
+    return graph;
+  }
+  override toJSON(meta?: unknown): Record<string, unknown> {
+    return {
+      ...super.toJSON(meta),
       ...((this.envMap || this.#combine !== MultiplyOperation) && {
         combine: this.#combine,
       }),
@@ -341,9 +386,6 @@ abstract class ClassicMaterial extends NormalMappedMaterial {
       envMapIntensity: 1,
       reflectivity: this.#reflectivity,
       refractionRatio: this.#ratio,
-      wireframeLinecap: "round",
-      wireframeLinejoin: "round",
-      fog: true,
     };
   }
 }
@@ -407,5 +449,42 @@ export class MeshPhongMaterial extends ClassicMaterial {
       specular: this.specular.getHex(),
       shininess: this.#gloss,
     };
+  }
+}
+
+/** Samples a light-response ramp for each directional, point and spot light independently. */
+export class MeshToonMaterial extends DiffuseMaterial {
+  override readonly type = "MeshToonMaterial";
+  readonly isMeshToonMaterial = true;
+  readonly #gradient = new TextureBinding("gradientMap");
+  constructor(options: MeshToonMaterialParameters = {}) {
+    super("toon");
+    this.maps.push(this.#gradient);
+    this.setValues(options);
+  }
+  get gradientMap() {
+    return this.#gradient.value;
+  }
+  set gradientMap(value: Texture | null) {
+    this.#gradient.value = value;
+  }
+  override setValues(options: MeshToonMaterialParameters) {
+    super.setValues(options);
+    if (options.gradientMap !== undefined)
+      this.gradientMap = options.gradientMap;
+  }
+  protected override lighting() {
+    // The sampler coordinates are set by the signed light angle. Mesh UV
+    // transforms apply to painted maps only.
+    return { ...super.lighting(), gradientMap: this.#gradient.native };
+  }
+  override clone() {
+    return new MeshToonMaterial(this);
+  }
+  override toJSON(meta?: unknown) {
+    const data = super.toJSON(meta);
+    // r187 omits flat shading from its standard toon documents.
+    if (!this.flatShading) delete data.flatShading;
+    return data;
   }
 }
