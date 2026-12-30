@@ -36,6 +36,40 @@ const changesets = publish.steps.find((step) =>
   step.uses?.startsWith("changesets/action@"),
 );
 
+test("routes auxiliary checks to the selected runner and keeps fork PRs hosted", () => {
+  const repository = "owner/fourJS";
+  const configured = { CI_RUNNER: "evo-x2" };
+  for (const job of [work.jobs.scope, ci.jobs.ci]) {
+    const select = (name, vars = configured) =>
+      evaluateExpression(job["runs-on"], {
+        github: {
+          repository,
+          event_name: "pull_request",
+          event: {
+            pull_request: { head: { repo: { full_name: name, fork: true } } },
+          },
+        },
+        vars,
+      });
+    assert.equal(select(repository), configured.CI_RUNNER);
+    assert.equal(select(repository, {}), "ubuntu-slim");
+    assert.equal(select("elsewhere/fourJS"), "ubuntu-slim");
+    assert.equal(select(undefined), "ubuntu-slim");
+  }
+  for (const [job, fallback] of [
+    [workflow("benchmark-trends").jobs.measure, "ubuntu-24.04"],
+    [verifyRelease.jobs.candidate, "ubuntu-slim"],
+  ]) {
+    assert.equal(
+      evaluateExpression(job["runs-on"], { vars: configured }),
+      configured.CI_RUNNER,
+    );
+    assert.equal(evaluateExpression(job["runs-on"], { vars: {} }), fallback);
+  }
+  assert.equal(release.jobs.build["runs-on"], "ubuntu-latest");
+  assert.equal(publish["runs-on"], "ubuntu-latest");
+});
+
 test("checks main pushes for full PR evidence and preserves the standalone PR and dispatch gate", () => {
   assert.deepEqual(release.on.push.branches, ["main"]);
   assert.deepEqual(Object.keys(ci.on).sort(), [

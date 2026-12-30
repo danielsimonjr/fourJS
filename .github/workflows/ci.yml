@@ -48,7 +48,7 @@ jobs:
       (needs.work.outputs.prose != 'true' &&
       (needs.work.outputs.scope == 'success' || needs.work.outputs.scope == 'skipped') &&
       needs.work.outputs.verified == 'true' && needs.work.outputs.results == 'success,success')))
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-slim' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-slim' || vars.CI_RUNNER || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions:
       contents: read
