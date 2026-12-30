@@ -30,6 +30,7 @@ import {
 } from "./texture.js";
 
 type Backend = WebglRenderer | WebgpuRenderer;
+/** Sampleable depth view attached to a 2D target or a cube. */
 export type DepthAttachment = DepthTexture | CubeDepthTexture;
 
 export const depthOwners = /* @__PURE__ */ new WeakMap<Texture, Target>();
@@ -37,6 +38,7 @@ export const resizeDepth = Symbol("resizeDepth");
 export const resolveDepth = Symbol("resolveDepth");
 export const publishDepth = Symbol("publishDepth");
 
+/** Validate the draw surface and the full depth resolve before allocating it. */
 export function depthSize(width: number, height: number, cube: boolean) {
   // 2D holds one half-float GPU resolve. Cube readback expands that to
   // four float32 channels on the CPU for all six faces at once.
