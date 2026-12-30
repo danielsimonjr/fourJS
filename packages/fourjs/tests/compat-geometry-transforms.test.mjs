@@ -140,8 +140,9 @@ it("tracks absolute pose extents after edits, including native morph targets", (
   expect(box.max.toArray()).toEqual([9, 3, 5]);
   expect(sphere.center.toArray()).toEqual([1.5, -0.5, 2]);
   expect(sphere.radius).toBeCloseTo(8.803408430829505, 12);
-  const pose = g.morphAttributes.position[1];
-  pose.setX(1, 13);
+  const native = g.native;
+  native.extraMorphTargets[0].positions[3] = 13;
+  native.markDirty();
   g.computeBoundingBox();
   g.computeBoundingSphere();
   expect(box.max.x).toBe(13);
@@ -157,6 +158,99 @@ it("tracks absolute pose extents after edits, including native morph targets", (
   expect(copy.native.extraMorphTargets[0].positions[3]).toBe(13);
   g.dispose();
   copy.dispose();
+});
+
+it.each([false, true])(
+  "reads live native morph targets without publishing from either wrapper (base normals %s)",
+  (withNormals) => {
+    const p = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0);
+    const n = Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1);
+    const extras = [
+      { positions: p.slice(), normals: n.slice(), tangents: p.slice() },
+    ];
+    const source = new NativeGeometry({
+      positions: p,
+      positions1: p.slice(),
+      normals: withNormals ? n.slice() : undefined,
+      normals1: n,
+      tangents: Float32Array.of(1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1),
+      tangents1: p.slice(),
+      extraMorphTargets: extras,
+    });
+    const revision = source.version;
+    const a = new F.BufferGeometry(source),
+      b = new F.BufferGeometry(source);
+    expect(a.morphAttributes).toEqual({});
+    for (const view of [a, b, a, b]) {
+      view.computeBoundingBox();
+      view.computeBoundingSphere();
+      expect(view.native).toBe(source);
+      expect(source.version).toBe(revision);
+      expect(source.normals1).toBe(n);
+      expect(source.extraMorphTargets).toBe(extras);
+    }
+    const next = p.map((v) => v + 5);
+    source.positions1 = next;
+    const replacement = [{ positions: p.map((v) => v - 7), normals: n }];
+    source.extraMorphTargets = replacement;
+    const updated = source.version;
+    for (const view of [b, a, b, a]) {
+      expect(view.native.positions1).toBe(next);
+      expect(view.native.extraMorphTargets).toBe(replacement);
+      view.computeBoundingBox();
+      view.computeBoundingSphere();
+      expect(view.boundingBox.max.toArray()).toEqual([6, 6, 5]);
+      expect(view.boundingBox.min.toArray()).toEqual([-7, -7, -7]);
+      expect(view.boundingSphere.center.toArray()).toEqual([-0.5, -0.5, -1]);
+      expect(source.version).toBe(updated);
+    }
+    expect(() => a.toJSON()).toThrow(/Morph/);
+    source.dispose();
+  },
+);
+
+it("preserves native streams when editing an unrelated attribute", () => {
+  const p = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0);
+  const channel = p.slice(),
+    normal = p.slice(),
+    tangent = p.slice();
+  const extra = [{ positions: channel, normals: normal, tangents: tangent }];
+  const g = new F.BufferGeometry(
+    new NativeGeometry({
+      positions: p,
+      positions1: channel,
+      normals1: normal,
+      tangents: Float32Array.of(1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1),
+      tangents1: tangent,
+      extraMorphTargets: extra,
+    }),
+  );
+  g.setAttribute("uv", new F.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+  expect(g.native.positions1).toBe(channel);
+  expect(g.native.normals1).toBe(normal);
+  expect(g.native.tangents1).toBe(tangent);
+  expect(g.native.extraMorphTargets).toBe(extra);
+  g.dispose();
+});
+
+it("does not clear another wrapper's authored palette when reading the same native object", () => {
+  const owner = new F.BufferGeometry().setAttribute("position", xyz(0, 0, 0));
+  owner.morphAttributes.position = [xyz(3, 0, 0)];
+  const source = owner.native;
+  const view = new F.BufferGeometry(source);
+  const first = source.version;
+  expect(view.native.version).toBe(first);
+  expect(view.native.positions1[0]).toBe(3);
+  owner.morphAttributes.position[0].setX(0, 5);
+  const second = owner.native.version;
+  view.computeBoundingBox();
+  expect(view.boundingBox.max.x).toBe(5);
+  expect(view.native.version).toBe(second);
+  owner.morphAttributes = {};
+  expect(owner.native.positions1).toBeUndefined();
+  view.computeBoundingBox();
+  expect(view.boundingBox.max.x).toBe(0);
+  owner.dispose();
 });
 
 it("includes relative morph offsets beyond the GPU palette and invalidates bounds on replacement", () => {

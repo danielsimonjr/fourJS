@@ -4,6 +4,8 @@ import {
   type AttributeSize,
   type GeometryIndexArray,
   type WebglBufferUsage,
+  computeMorphBoundingBox,
+  computeMorphBoundingSphere,
   computeTangents,
   curveTubeGeometry,
   edgesGeometry,
@@ -25,7 +27,6 @@ import { EventDispatcher } from "./events.js";
 import {
   checkMorphExpansion,
   maximumMorphChannels,
-  gltfMorphs,
   prepareMorphs,
   copyMorphs,
   type MorphAttributes,
@@ -148,6 +149,7 @@ export class BufferGeometry extends EventDispatcher {
   boundingBox: Box3 | null = null;
   boundingSphere: Sphere | null = null;
   #baked = false;
+  #publishedMorphs = false;
   #native: NativeGeometry;
   #mode: NativeGeometry["mode"];
   #versions = new Map<
@@ -167,11 +169,28 @@ export class BufferGeometry extends EventDispatcher {
       source ?? new NativeGeometry({ positions: new Float32Array() });
     this.#native = native;
     this.#mode = native.mode;
-    if (source) {
-      this.#read(native);
-      if (source.positions1 || source.extraMorphTargets?.length)
-        this.morphAttributes = gltfMorphs(source, undefined);
-    }
+    if (source) this.#read(native);
+  }
+  #authoredMorphs() {
+    return !!(
+      this.morphAttributes.position?.length ||
+      this.morphAttributes.normal?.length
+    );
+  }
+  // A native mesh can have target normals without base normals and sparse
+  // tangent channels. Keep these absolute targets out of the editable palette.
+  #nativeMorphs() {
+    const g = this.#native;
+    return (
+      !this.#publishedMorphs &&
+      !this.#authoredMorphs() &&
+      !!(
+        g.positions1 ||
+        g.normals1 ||
+        g.tangents1 ||
+        g.extraMorphTargets?.length
+      )
+    );
   }
   #read(g: NativeGeometry) {
     this.attributes = Object.create(null) as Fields;
@@ -257,6 +276,7 @@ export class BufferGeometry extends EventDispatcher {
     this.#wireframe = undefined;
     this.#native.dispose();
     this.#native = next;
+    this.#publishedMorphs = false;
   }
   /** Topology supplied by the author before incomplete edits are staged as point data. */
   get authoredMode() {
@@ -286,6 +306,12 @@ export class BufferGeometry extends EventDispatcher {
         this.#mode === "triangles" ? 3 : this.#mode === "lines" ? 2 : 1;
       const next = new NativeGeometry({
         positions: position?.toFloat32() ?? new Float32Array(),
+        ...(this.#nativeMorphs() && {
+          positions1: this.#native.positions1,
+          normals1: this.#native.normals1,
+          tangents1: this.#native.tangents1,
+          extraMorphTargets: this.#native.extraMorphTargets,
+        }),
         normals: normal?.toFloat32(),
         uvs: uv?.toFloat32(),
         uvs1: uv1?.toFloat32(),
@@ -380,11 +406,17 @@ export class BufferGeometry extends EventDispatcher {
         }
       }
     }
-    prepareMorphs(
-      this.#native,
-      this.morphAttributes,
-      this.morphTargetsRelative,
-    );
+    // Only the wrapper that published an editable palette may clear it.
+    // Reading a native source from a second wrapper must be side-effect free.
+    const authored = this.#authoredMorphs();
+    if (authored || this.#publishedMorphs) {
+      prepareMorphs(
+        this.#native,
+        this.morphAttributes,
+        this.morphTargetsRelative,
+      );
+      this.#publishedMorphs = authored;
+    }
     return this.#native;
   }
   /** Cache a single edge stream for all wireframe instances until the next edit. */
@@ -598,11 +630,22 @@ export class BufferGeometry extends EventDispatcher {
   }
   /** Enclose the base stream and position morph targets, including CPU palettes. */
   computeBoundingBox(): void {
+    if (this.#nativeMorphs()) {
+      computeMorphBoundingBox(this.native, (this.boundingBox ??= new Box3()));
+      return;
+    }
     const box = this.#bounds();
     (this.boundingBox ??= new Box3()).copy(box);
   }
   /** Measure the furthest authored vertex from the morph-aware box midpoint. */
   computeBoundingSphere(): void {
+    if (this.#nativeMorphs()) {
+      computeMorphBoundingSphere(
+        this.native,
+        (this.boundingSphere ??= new Sphere()),
+      );
+      return;
+    }
     const center = this.#bounds().getCenter(new Vector3());
     const sphere = (this.boundingSphere ??= new Sphere());
     const position = this.attributes.position;
@@ -725,7 +768,7 @@ export class BufferGeometry extends EventDispatcher {
   /** Preserve constructor parameters for reloading or emit editable buffer streams. */
   toJSON(): Record<string, unknown> {
     requireReadableFields(this);
-    if (this.morphAttributes.position?.length)
+    if (this.#authoredMorphs() || this.#nativeMorphs())
       throw new TypeError(
         "Morph palettes require a model format that retains morph targets.",
       );
