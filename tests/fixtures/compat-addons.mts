@@ -266,7 +266,20 @@ export function customInstances(base: BufferGeometry) {
   return new Mesh(geometry.clone(), material);
 }
 
-import { BatchedMesh, Matrix4, Color, MeshBasicMaterial } from "three";
+import { BatchedMesh, Matrix3, Matrix4, Color, MeshBasicMaterial } from "three";
+
+export function interpolateVertexColors(colors: BufferAttribute) {
+  const color = new Color()
+    .fromBufferAttribute(colors, 0)
+    .applyMatrix3(new Matrix3());
+  const mid = new Color(Color.NAMES.red)
+    .lerpHSL(color, 0.5)
+    .offsetHSL(0.2, 0, 0);
+  const { h, s, l } = mid.getHSL({ h: 0, s: 0, l: 0 });
+  const rgb: Float32Array = mid.setHSL(h, s, l).toArray(new Float32Array(3));
+  const values: number[] = [...color.add(mid).multiplyScalar(0.5)];
+  return { rgb, values };
+}
 
 export function batchTriangles(geometry: BufferGeometry) {
   const batch = new BatchedMesh(10, 128, 256, new MeshBasicMaterial());
