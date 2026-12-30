@@ -423,6 +423,56 @@ import { Box3, Ray, Sphere, Triangle, Vector3 } from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { Octree } from "three/addons/math/Octree.js";
 
+import { BoxLineGeometry } from "three/addons/geometries/BoxLineGeometry.js";
+import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
+import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+import { LoftGeometry } from "three/addons/geometries/LoftGeometry.js";
+import { ParametricFunctions } from "three/addons/geometries/ParametricFunctions.js";
+import { ParametricGeometry } from "three/addons/geometries/ParametricGeometry.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { TeapotGeometry } from "three/addons/geometries/TeapotGeometry.js";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
+
+export async function geometryAddons(sections: Vector3[][], url: string) {
+  const box = new RoundedBoxGeometry(1, 2, 3, 4, 0.125);
+  const radius: number = box.parameters.radius;
+  const source = new Mesh(box, new MeshStandardMaterial());
+  const projection = new DecalGeometry(
+    source,
+    new Vector3(),
+    new Euler(),
+    new Vector3(1, 1, 1),
+  );
+  const font: Font = await new FontLoader().loadAsync(url);
+  const shape: Shape[] = font.generateShapes("A", 1);
+  const label = new TextGeometry("A", {
+    font,
+    depth: radius,
+    size: 0.75,
+    curveSegments: 12,
+  });
+  const parametric = new ParametricGeometry(
+    (u, v, out) => {
+      out.set(u, v, u * v).applyEuler(new Euler());
+    },
+    8,
+    4,
+  );
+  const geometries: BufferGeometry[] = [
+    projection,
+    box.clone(),
+    label,
+    new BoxLineGeometry(1, 2, 3),
+    parametric,
+    new ParametricGeometry(ParametricFunctions.klein, 8, 10),
+    new ConvexGeometry(sections.flat()),
+    new LoftGeometry(sections, { closed: true, capEnd: true }),
+    new TeapotGeometry(3, 4, true, true, false, false, false),
+  ];
+  return { shape, geometries };
+}
+
 export function queryScene(
   scene: Scene,
   ray: Ray,

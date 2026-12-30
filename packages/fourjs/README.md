@@ -982,6 +982,54 @@ if (combined) {
 - `computeMorphedAttributes(mesh)` returns bind fields and independent local-space position and normal snapshots of the current native pose. Morphing precedes skinning. Vertices outside complete draws stay zero and missing normals stay undefined.
 - CPU operations reject borrowed `GLBufferAttribute` streams. `estimateBytesUsed` uses field metadata to sum logical attribute and index bytes, excluding padding. Attribute concatenation, interleaving and remapping allow up to 64 MiB per output stream. Geometry merging accepts up to 256 MiB of native input streams in total.
 
+### Geometry add-ons
+
+Each constructor has its own module under `fourJS/compat/addons/geometries/`.
+The opt-in aliases also accept the matching `three/addons/geometries/*.js`
+imports. All generators use fourJS geometry and text primitives.
+
+```js
+import { Mesh, MeshStandardMaterial, Scene } from "fourJS/compat/three";
+import { ParametricGeometry } from "fourJS/compat/addons/geometries/ParametricGeometry.js";
+import { ParametricFunctions } from "fourJS/compat/addons/geometries/ParametricFunctions.js";
+import { FontLoader } from "fourJS/compat/addons/loaders/FontLoader.js";
+import { TextGeometry } from "fourJS/compat/addons/geometries/TextGeometry.js";
+
+const scene = new Scene();
+const ribbon = new ParametricGeometry(ParametricFunctions.mobius, 16, 80);
+const font = await new FontLoader().loadAsync("fonts/example.typeface.json");
+const label = new TextGeometry("fourJS", { font, size: 1, depth: 0.12 });
+const material = new MeshStandardMaterial();
+const caption = new Mesh(label, material);
+caption.position.set(-2, -4, 0);
+scene.add(new Mesh(ribbon, material), caption);
+```
+
+- `ParametricGeometry(func, slices, stacks)` calls `func(u, v, target)` to write
+  each sample into a reusable vector. `ParametricFunctions.js` supplies `plane`,
+  `klein`, `mobius` and `mobius3d`.
+- `BoxLineGeometry` emits shared edges once for `LineSegments`. `RoundedBoxGeometry`
+  uses six material slots, arc-length UVs and a radius capped at half the shortest
+  dimension. Zero radius or zero subdivisions produces an ordinary indexed box.
+- `ConvexGeometry` takes up to 16,384 positions defining a solid hull.
+  `LoftGeometry` connects equal-sized profiles and accepts `closed`, `capStart`
+  and `capEnd`. Cap triangulation accepts up to 4,096 points per profile.
+  `TeapotGeometry` lets you select the bottom, lid and body.
+- `DecalGeometry(mesh, position, orientation, size)` clips the mesh's base
+  triangles in world space. Recreate the decal after moving the mesh.
+  Projection uses the base pose and excludes per-instance transforms.
+- `FontLoader` reads typeface JSON. Use `font.generateShapes(text, size)` for
+  editable contours. `TextGeometry` uses the native extruder and returns a
+  buffer geometry with separate cap and wall groups. The default size is 100
+  and depth is 50. Supply a font for nonempty text. Text is limited to 16,384
+  UTF-16 code units, 16,384 sampled points per glyph and 100,000 per string.
+
+The constructors bound generated surfaces to a million vertices. Decals reserve
+space for up to seven output triangles per input triangle. JSON export writes
+editable buffer data, so reopening a scene needs no original sampling function,
+font file or decal source. Constructor parameters remain available on the live
+objects.
+
 ### Compatibility controls and glTF
 
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.

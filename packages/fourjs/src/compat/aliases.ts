@@ -89,6 +89,26 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/TGALoader.js": prefix + "addons/loaders/TGALoader.js",
     "three/addons/loaders/TIFFLoader.js":
       prefix + "addons/loaders/TIFFLoader.js",
+    "three/addons/geometries/BoxLineGeometry.js":
+      prefix + "addons/geometries/BoxLineGeometry.js",
+    "three/addons/geometries/ConvexGeometry.js":
+      prefix + "addons/geometries/ConvexGeometry.js",
+    "three/addons/geometries/DecalGeometry.js":
+      prefix + "addons/geometries/DecalGeometry.js",
+    "three/addons/geometries/LoftGeometry.js":
+      prefix + "addons/geometries/LoftGeometry.js",
+    "three/addons/geometries/ParametricFunctions.js":
+      prefix + "addons/geometries/ParametricFunctions.js",
+    "three/addons/geometries/ParametricGeometry.js":
+      prefix + "addons/geometries/ParametricGeometry.js",
+    "three/addons/geometries/RoundedBoxGeometry.js":
+      prefix + "addons/geometries/RoundedBoxGeometry.js",
+    "three/addons/geometries/TeapotGeometry.js":
+      prefix + "addons/geometries/TeapotGeometry.js",
+    "three/addons/geometries/TextGeometry.js":
+      prefix + "addons/geometries/TextGeometry.js",
+    "three/addons/loaders/FontLoader.js":
+      prefix + "addons/loaders/FontLoader.js",
     "three/addons/loaders/OBJLoader.js": prefix + "addons/loaders/OBJLoader.js",
     "three/addons/loaders/MTLLoader.js": prefix + "addons/loaders/MTLLoader.js",
     "three/addons/loaders/GCodeLoader.js":

@@ -210,6 +210,46 @@
       "types": "./dist/compat/addons/math/Octree.d.ts",
       "import": "./dist/compat/addons/math/Octree.js"
     },
+    "./compat/addons/geometries/BoxLineGeometry.js": {
+      "types": "./dist/compat/addons/geometries/BoxLineGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/BoxLineGeometry.js"
+    },
+    "./compat/addons/geometries/ConvexGeometry.js": {
+      "types": "./dist/compat/addons/geometries/ConvexGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/ConvexGeometry.js"
+    },
+    "./compat/addons/geometries/DecalGeometry.js": {
+      "types": "./dist/compat/addons/geometries/DecalGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/DecalGeometry.js"
+    },
+    "./compat/addons/geometries/LoftGeometry.js": {
+      "types": "./dist/compat/addons/geometries/LoftGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/LoftGeometry.js"
+    },
+    "./compat/addons/geometries/ParametricFunctions.js": {
+      "types": "./dist/compat/addons/geometries/ParametricFunctions.d.ts",
+      "import": "./dist/compat/addons/geometries/ParametricFunctions.js"
+    },
+    "./compat/addons/geometries/ParametricGeometry.js": {
+      "types": "./dist/compat/addons/geometries/ParametricGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/ParametricGeometry.js"
+    },
+    "./compat/addons/geometries/RoundedBoxGeometry.js": {
+      "types": "./dist/compat/addons/geometries/RoundedBoxGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/RoundedBoxGeometry.js"
+    },
+    "./compat/addons/geometries/TeapotGeometry.js": {
+      "types": "./dist/compat/addons/geometries/TeapotGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/TeapotGeometry.js"
+    },
+    "./compat/addons/geometries/TextGeometry.js": {
+      "types": "./dist/compat/addons/geometries/TextGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/TextGeometry.js"
+    },
+    "./compat/addons/loaders/FontLoader.js": {
+      "types": "./dist/compat/addons/loaders/FontLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/FontLoader.js"
+    },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
