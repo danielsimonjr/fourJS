@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3551
+**Total files**: 3586
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1421 | A `src/` file in the module graph, reachable from a root.                                                    |
-| `build-entry` |       88 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
+| `reachable`   |     1447 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `build-entry` |       93 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1873 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1877 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3551** |                                                                                                              |
+| **Total**     | **3586** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,17 +32,17 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1513 |
-| `tests`    |  1873 |
+| `src`      |  1544 |
+| `tests`    |  1877 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   868 |
+| `(root)`                 |   871 |
 | `@fourjs/animation`      |    69 |
-| `@fourjs/assets`         |   360 |
+| `@fourjs/assets`         |   361 |
 | `@fourjs/core`           |    43 |
 | `@fourjs/diagnostics`    |    32 |
 | `@fourjs/geometry`       |   204 |
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text`           |    74 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   493 |
+| `fourJS`                 |   524 |
 
 ## All files
 
@@ -658,6 +658,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/assets/tests/vtk-hostile.test.ts`                            | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/vtk.test.ts`                                    | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/wasm-memory.test.ts`                            | @fourjs/assets         | tests    | test        |
+| `packages/assets/tests/wavefront-memory.test.ts`                       | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/worker-decode-abandon.test.ts`                  | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/worker-reply-limit.test.ts`                     | @fourjs/assets         | tests    | test        |
 | `packages/assets/tests/xyz.test.ts`                                    | @fourjs/assets         | tests    | test        |
@@ -778,10 +779,16 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/controls/OrbitControls.ts`          | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/controls/TransformControls.ts`      | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`          | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/exporters/mesh-export.ts`           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/addons/exporters/OBJExporter.ts`           | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`           | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/exporters/STLExporter.ts`           | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts`         | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/addons/loaders/gltf-scene.ts`              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/addons/loaders/gltf-surface.ts`            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts`              | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/MTLLoader.ts`               | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/OBJLoader.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/PLYLoader.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/STLLoader.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts`               | fourJS                 | src      | build-entry |
@@ -789,10 +796,14 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/aliases.ts`                                | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/animation.ts`                              | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/arrow-helper.ts`                           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/attribute-updates.ts`                      | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/attributes.ts`                             | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/audio.ts`                                  | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/basic.ts`                                  | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/camera-helper.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/cameras.ts`                                | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/color-management.ts`                       | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/constants.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/controls.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/curves.ts`                                 | fourJS                 | src      | reachable   |
@@ -800,27 +811,48 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/file-loader.ts`                            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/fog.ts`                                    | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/geometry.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/helper-parts.ts`                           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/helpers.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/image-loaders.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/image-utils.ts`                            | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/instance-batching.ts`                      | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/instanced-mesh.ts`                         | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/interleaved.ts`                            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/interpolant.ts`                            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/json-resources.ts`                         | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/light-helpers.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/lights.ts`                                 | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/loader-utils.ts`                           | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/loaders.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/loading-manager.ts`                        | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/lod.ts`                                    | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/material-id.ts`                            | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/math.ts`                                   | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/mesh-geometry.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/mesh.ts`                                   | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/object3d.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/primitive-materials.ts`                    | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/primitives.ts`                             | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/raycaster.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/renderer.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/shadow-map.ts`                             | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/shadows.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/shapes.ts`                                 | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/skeleton.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/skinning.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/standard.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/texture-utils.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/texture.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/three.ts`                                  | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/time.ts`                                   | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-attribute-bindings.ts`                 | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-attributes.ts`                         | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-color.ts`                              | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-core.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-integers.ts`                           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-math.ts`                               | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-uniforms.ts`                           | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-uv.ts`                                 | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl.ts`                                    | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/webgpu-lights.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/webgpu.ts`                                 | fourJS                 | src      | build-entry |
@@ -2948,6 +2980,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/character-controller.spec.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/clipping.spec.ts`                                       | (root)                 | tests    | test        |
 | `tests/browser/collada-document.spec.ts`                               | (root)                 | tests    | test        |
+| `tests/browser/compat-environment.spec.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/compat-media.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/context-loss.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/control-flow.spec.ts`                                   | (root)                 | tests    | test        |
@@ -3006,7 +3039,9 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/collada-document-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/collada-optics-page.ts`                        | (root)                 | tests    | test        |
 | `tests/browser/fixtures/collada-skin-page.ts`                          | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-environment-page.ts`                    | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-media-page.ts`                          | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-view-clears-check.ts`                   | (root)                 | tests    | test        |
 | `tests/browser/fixtures/composer-mask-page.ts`                         | (root)                 | tests    | test        |
 | `tests/browser/fixtures/composite-depth-page.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compressed-cube-page.ts`                       | (root)                 | tests    | test        |
