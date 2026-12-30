@@ -447,7 +447,11 @@ export class BufferGeometry extends EventDispatcher {
       name: this.name,
     };
     if (Object.keys(this.userData).length) result.userData = this.userData;
-    if (this.type !== "BufferGeometry")
+    // Primitive constructors cannot reproduce authored joint assignments.
+    // Keep the resource UUID and serialize the actual vertex streams instead.
+    if (this.attributes.skinIndex || this.attributes.skinWeight)
+      result.type = "BufferGeometry";
+    else if (this.type !== "BufferGeometry")
       return { ...result, ...this.parameters };
 
     result.data = {

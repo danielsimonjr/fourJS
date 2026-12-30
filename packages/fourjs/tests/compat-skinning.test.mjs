@@ -418,3 +418,30 @@ it("bakes attached bind frames once for glTF, preserving posed vertices on a nat
   other.dispose();
   cleanup(skin);
 });
+
+it("preserves authored skin streams on a parametric surface in Object JSON", () => {
+  const box = new F.BoxGeometry();
+  const count = box.attributes.position.count;
+  box.setAttribute("skinIndex", new F.Uint16BufferAttribute(4 * count, 4));
+  box.setAttribute("skinWeight", new F.Float32BufferAttribute(4 * count, 4));
+  const mesh = new F.SkinnedMesh(box);
+  mesh.normalizeSkinWeights();
+  const bone = new F.Bone();
+  mesh.add(bone);
+  mesh.bind(new F.Skeleton([bone]));
+  bone.position.z = 2;
+  mesh.updateMatrixWorld();
+  const json = mesh.toJSON();
+  expect(box.type).toBe("BoxGeometry");
+  expect(json.geometries[0]).toMatchObject({
+    type: "BufferGeometry",
+    uuid: box.uuid,
+  });
+  const restored = new F.ObjectLoader().parse(json);
+  expect(restored.native.geometry.positions).toEqual(
+    mesh.native.geometry.positions,
+  );
+  expect(restored.geometry.groups).toEqual(box.groups);
+  cleanup(mesh);
+  cleanup(restored);
+});
