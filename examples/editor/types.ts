@@ -238,6 +238,10 @@ export interface Item extends MaterialFields {
 
 /** Ordered overlay. Source endpoints and blend weights are normalized to [0, 1]. */
 export interface ClipLayer {
+  /** Restrict playback to one stable project object. A missing target stays silent. */
+  targetId?: string;
+  /** Add local transform and morph deltas relative to the source clip's first pose. */
+  additive?: true;
   source: string;
   from: number;
   to: number;

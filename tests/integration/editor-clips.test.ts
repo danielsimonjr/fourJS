@@ -17,7 +17,12 @@ import {
   saveClip,
   videoDuration,
 } from "../../examples/editor/clip-playback.js";
-import { keyed, pose } from "../../examples/editor/motion.js";
+import {
+  keyed,
+  pose,
+  addLocalRotation,
+  rotationQuaternion,
+} from "../../examples/editor/motion.js";
 import { load, object, save } from "../../examples/editor/project.js";
 import {
   initialSettings,
@@ -389,6 +394,76 @@ describe("ordered clip layers", () => {
     expect(samplers[1].layers).toEqual(samplers[0].layers);
   });
 
+  it("restricts a layer to a stable object ID through saving, splitting and deletion", () => {
+    const selected = { ...layer, targetId: item.id };
+    const configured = project([selected]);
+    const other = { ...item, id: "another" };
+    const loaded = load(
+      save({ name: "Selection", items: [item], settings: configured }),
+    );
+    const sample = clipSampler(loaded.settings!);
+    expect(sample(item, 2).position[0]).toBeCloseTo(4);
+    expect(sample(other, 2).position[0]).toBeCloseTo(2);
+    const missing = load(
+      save({ name: "Deleted", items: [other], settings: configured }),
+    );
+    expect(clipSampler(missing.settings!)(other, 2).position[0]).toBeCloseTo(2);
+    const divided = splitClip(configured, 3);
+    expect(
+      divided.clips
+        .slice(0, 2)
+        .every((c) => c.layers?.[0].targetId === item.id),
+    ).toBe(true);
+  });
+
+  it("adds local motion against a fixed source reference across trims and splits", () => {
+    const entry: ClipLayer = {
+      ...layer,
+      additive: true,
+      from: 1,
+      to: 0,
+      targetId: item.id,
+    };
+    const initial = project([entry]);
+    const roundtrip = load(
+      save({ name: "Offset", items: [item], settings: initial }),
+    ).settings!;
+    const sample = clipSampler(roundtrip);
+    expect(sample(item, 2).position[0]).toBeCloseTo(4);
+    expect(sample(item, 3.5).position[0]).toBeCloseTo(4.5);
+    expect(sample(item, 5).position[0]).toBeCloseTo(5);
+    const right = clipSampler({ ...roundtrip, ...splitClip(roundtrip, 3) });
+    expect(right(item, 3.5).position[0]).toBeCloseTo(4.5);
+    const authored = {
+      ...item,
+      keyframes: [2, 6, 10].map((time, i) => ({
+        time,
+        position: item.position,
+        scale: [i === 1 ? 10 : 1, 1, 1] as [number, number, number],
+        rotation: item.rotation,
+        appearance: { visible: i !== 2, opacity: i === 2 ? 0 : 1 },
+      })),
+    };
+    const result = sample(authored, 2);
+    expect(result.scale[0]).toBe(0.001);
+    expect(result.visible).toBe(true);
+    expect(result.opacity).toBe(1);
+  });
+
+  it("composes a local rotation after the base and uses the short arc across 180 degrees", () => {
+    const angles = addLocalRotation([90, 0, 0], [0, 170, 0], [0, -170, 0], 0.5);
+    const expected = rotationQuaternion([90, 0, 0]).multiply(
+      rotationQuaternion([0, 10, 0]),
+    );
+    expect(Math.abs(rotationQuaternion(angles).dot(expected))).toBeCloseTo(
+      1,
+      7,
+    );
+    expect(addLocalRotation([0, 720, 0], [1, 2, 3], [1, 2, 3], 1)).toEqual([
+      0, 720, 0,
+    ]);
+  });
+
   it("keeps layer references intact across edits and drops only removed sources", () => {
     const a = project([layer, { ...layer, source: "Rest" }]);
     const changed = saveClip(
@@ -445,6 +520,11 @@ describe("ordered clip layers", () => {
         { endWeight: "0" },
         { startWeight: null },
         { to: undefined },
+        { targetId: " " },
+        { targetId: "x".repeat(65) },
+        { targetId: false },
+        { additive: 1 },
+        { additive: false },
         { unknown: true },
       ].map((patch) => [{ ...layer, ...patch }]),
     ]) {

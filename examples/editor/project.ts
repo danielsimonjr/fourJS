@@ -646,11 +646,15 @@ export function load(source: string): Project {
           const layer = record(entry);
           if (
             typeof layer.source !== "string" ||
-            Object.keys(layer).length !== 5
+            Object.keys(layer).length !==
+              5 + Number("targetId" in layer) + Number("additive" in layer) ||
+            ("additive" in layer && layer.additive !== true)
           )
             throw Error(invalid);
           return {
             source: layer.source,
+            ...("targetId" in layer && { targetId: name(layer.targetId) }),
+            ...(layer.additive === true && { additive: true as const }),
             from: numberIn(layer.from, 0, 1),
             to: numberIn(layer.to, 0, 1),
             startWeight: numberIn(layer.startWeight, 0, 1),

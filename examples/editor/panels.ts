@@ -153,6 +153,7 @@ function resource(source: Item, selected: Item, geometry: boolean): Item {
 }
 
 function layerControls(
+  items: readonly Item[],
   settings: EditorSettings,
   set: (patch: Partial<EditorSettings>) => void,
 ) {
@@ -199,7 +200,10 @@ function layerControls(
     group.append(legend);
     function change(patch: Partial<ClipLayer>) {
       const next = [...layers];
-      next[index] = { ...layer, ...patch };
+      const updated = { ...layer, ...patch };
+      if (!updated.targetId) delete updated.targetId;
+      if (!updated.additive) delete updated.additive;
+      next[index] = updated;
       apply(next);
     }
     if (available.length) {
@@ -207,6 +211,46 @@ function layerControls(
       source.onchange = () => change({ source: source.value });
       group.append(row("Layer source", source));
     }
+    const target = ui("select");
+    target.ariaLabel = "Layer target";
+    target.append(new Option("All animated objects", ""));
+    const animated = items.filter(
+      (item) => item.keyframes?.length || item.id === layer.targetId,
+    );
+    const counts = new Map<string, number>();
+    for (const { name } of animated)
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const { name, id } of animated) {
+      const option = new Option(
+        counts.get(name)! > 1 ? name + " · " + id : name,
+        id,
+      );
+      option.translate = false;
+      target.append(option);
+    }
+    if (
+      layer.targetId &&
+      !animated.some((item) => item.id === layer.targetId)
+    ) {
+      target.append(new Option("Missing object (muted)", layer.targetId));
+    }
+    target.value = layer.targetId ?? "";
+    target.onchange = () => change({ targetId: target.value });
+    const mode = ui("select");
+    mode.ariaLabel = "Layer mode";
+    mode.append(new Option("Blend", "blend"), new Option("Add motion", "add"));
+    mode.value = layer.additive ? "add" : "blend";
+    mode.onchange = () =>
+      change({ additive: mode.value === "add" ? true : undefined });
+    group.append(row("Layer target", target), row("Layer mode", mode));
+    if (layer.additive)
+      group.append(
+        ui(
+          "p",
+          "layer-notice",
+          "Adds movement from the start of the source clip. Color and visibility stay unchanged.",
+        ),
+      );
     function move(to: number) {
       const next = [...layers];
       [next[index], next[to]] = [next[to], next[index]];
@@ -270,6 +314,7 @@ function layerControls(
 }
 
 function clipControls(
+  items: readonly Item[],
   settings: EditorSettings,
   set: (patch: Partial<EditorSettings>) => void,
   playhead: () => number,
@@ -356,7 +401,7 @@ function clipControls(
     row("Start (s)", marker(start, "Use playhead for start")),
     row("End (s)", marker(end, "Use playhead for end")),
     buttons,
-    ...layerControls(settings, set),
+    ...layerControls(items, settings, set),
   ];
 }
 
@@ -430,7 +475,7 @@ export function panels(storage: Storage, actions: Actions) {
       ),
       numeric("Speed", s.timeScale, -10, 10, (timeScale) => set({ timeScale })),
       flag("Loop", s.loop, (loop) => set({ loop })),
-      ...clipControls(s, set, actions.playhead),
+      ...clipControls(session.items, s, set, actions.playhead),
     );
     const sources = fold("Resources");
     const choices = session.items.filter(surfaces);

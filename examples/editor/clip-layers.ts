@@ -1,4 +1,4 @@
-import { paintHex, pose, spherical } from "./motion.js";
+import { addLocalRotation, paintHex, pose, spherical } from "./motion.js";
 import type {
   ClipLayer,
   ClipRange,
@@ -7,7 +7,7 @@ import type {
   Vec,
 } from "./types.js";
 
-/** At most four source poses per object per frame, including the base clip. */
+/** Limit each object to three overlays and their optional reference poses. */
 export const maxLayers = 3;
 
 /** Validate the direct references after all clip names are known. */
@@ -25,6 +25,16 @@ export function validateLayers(
       !clips.some((clip) => clip.name === layer.source)
     )
       throw Error("Choose a different named clip for each layer.");
+    if (
+      layer.targetId !== undefined &&
+      (typeof layer.targetId !== "string" ||
+        !layer.targetId.trim() ||
+        layer.targetId.length > 64 ||
+        layer.targetId !== layer.targetId.trim())
+    )
+      throw Error("Choose an object to animate.");
+    if (layer.additive !== undefined && layer.additive !== true)
+      throw Error("Invalid additive layer.");
     names.add(layer.source);
     for (const n of [layer.from, layer.to, layer.startWeight, layer.endWeight])
       if (typeof n !== "number" || !(n >= 0 && n <= 1))
@@ -98,7 +108,7 @@ export function sliceLayers(
   if (!clip.layers?.length) return {};
   return {
     layers: clip.layers.map((layer) => ({
-      source: layer.source,
+      ...layer,
       from: mix(layer.from, layer.to, start),
       to: mix(layer.from, layer.to, end),
       startWeight: mix(layer.startWeight, layer.endWeight, start),
@@ -142,6 +152,54 @@ function blend(base: Item, next: Item, weight: number) {
   return result;
 }
 
+// Use the named source's start, independent of trims and splits. Appearance
+// and visibility stay with the lower layers when adding motion.
+function addMotion(
+  base: Item,
+  reference: Item,
+  next: Item,
+  weight: number,
+): Item {
+  const component = (
+    a: number,
+    b: number,
+    c: number,
+    min: number,
+    max: number,
+  ) => Math.max(min, Math.min(max, a + (c - b) * weight));
+  const vector = (a: Vec, b: Vec, c: Vec, min: number, max: number) =>
+    a.map((value, i) => component(value, b[i], c[i], min, max)) as Vec;
+  const result: Item = {
+    ...base,
+    position: vector(
+      base.position,
+      reference.position,
+      next.position,
+      -10000,
+      10000,
+    ),
+    rotation: addLocalRotation(
+      base.rotation,
+      reference.rotation,
+      next.rotation,
+      weight,
+    ),
+    scale: vector(base.scale, reference.scale, next.scale, 0.001, 1000),
+  };
+  if ((next.sampledWeights || reference.sampledWeights) && base.mesh?.morphs) {
+    result.sampledWeights = base.mesh.morphs.map(({ weight: rest }, i) =>
+      component(
+        base.sampledWeights?.[i] ?? rest,
+        reference.sampledWeights?.[i] ?? rest,
+        next.sampledWeights?.[i] ?? rest,
+        -10,
+        10,
+      ),
+    );
+  }
+  return result;
+}
+
 /** Compile the active layer list once per settings change. Sample raw ranges
  * directly so reciprocal references cannot recurse and scripts see one final pose.
  */
@@ -161,11 +219,15 @@ export function clipSampler(settings: EditorSettings) {
     );
     let result = pose(item, time);
     for (const { layer, source } of layers) {
+      if (layer.targetId !== undefined && item.id !== layer.targetId) continue;
       const weight = mix(layer.startWeight, layer.endWeight, phase);
       if (weight <= 0) continue;
       const progress = mix(layer.from, layer.to, phase);
       const sourceTime = mix(source.start, source.end, progress);
-      result = blend(result, pose(item, sourceTime), weight);
+      const next = pose(item, sourceTime);
+      result = layer.additive
+        ? addMotion(result, pose(item, source.start), next, weight)
+        : blend(result, next, weight);
     }
     return result;
   };

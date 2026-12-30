@@ -1091,8 +1091,15 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
   await button(page, "Redo").click();
   await button(page, "Remove layer").first().click();
   await expect(groups).toHaveText(["Rise"]);
+  await page.getByLabel("Layer target").selectOption("box");
+  await page.getByLabel("Layer mode").selectOption("add");
   await tab("Scene");
   const x = page.getByLabel("Position X", { exact: true });
+  await expect(x).toHaveValue("0.000");
+  await expect(page.getByLabel("Hex color")).toHaveValue("#FF0000");
+  await tab("Project");
+  await page.getByLabel("Layer mode").selectOption("blend");
+  await tab("Scene");
   await expect(x).toHaveValue("-0.400");
   await expect(x).toBeDisabled();
   await expect(button(page, "Add keyframe")).toBeDisabled();
@@ -1126,7 +1133,14 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
   const restored = JSON.parse(saved.toString());
   expect(restored.items[0].keyframes).toEqual(keyframes);
   expect(restored.settings.clips[0].layers).toEqual([
-    { source: "Rise", from: 1, to: 0, startWeight: 1, endWeight: 0 },
+    {
+      source: "Rise",
+      targetId: "box",
+      from: 1,
+      to: 0,
+      startWeight: 1,
+      endWeight: 0,
+    },
   ]);
   const pixel = (png: Buffer) =>
     page.evaluate(async (bytes) => {
@@ -1297,13 +1311,11 @@ test("traces mapped materials and reopens packed glTF factors with the normal Y 
     }),
   );
   await menu(page, "File", "New scene");
-  await page
-    .locator("#models")
-    .setInputFiles({
-      name: "Materials.gltf",
-      mimeType: "model/gltf+json",
-      buffer: file,
-    });
+  await page.locator("#models").setInputFiles({
+    name: "Materials.gltf",
+    mimeType: "model/gltf+json",
+    buffer: file,
+  });
   await expect(page.locator("#items")).toContainText("Mapped");
   const restored = JSON.parse(
     (await download(page, "Project (.json)")).toString(),

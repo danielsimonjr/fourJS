@@ -53,6 +53,27 @@ export function rotationQuaternion([x, y, z]: Vec) {
   });
 }
 
+/** Apply a weighted rotation delta in the current local frame. */
+export function addLocalRotation(
+  base: Vec,
+  reference: Vec,
+  sample: Vec,
+  weight: number,
+): Vec {
+  if (reference.every((v, i) => v === sample[i]) || !weight) return base;
+  const delta = rotationQuaternion(reference)
+    .invert()
+    .multiply(rotationQuaternion(sample));
+  const result = rotationQuaternion(base).multiply(
+    new Quaternion().slerp(delta, weight),
+  );
+  const { x, y, z } = new Euler().setFromQuaternion(result, "XYZ");
+  return [x, y, z].map((angle, i) => {
+    const degrees = angle / rad;
+    return degrees + 360 * Math.round((base[i] - degrees) / 360);
+  }) as Vec;
+}
+
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
 export function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
