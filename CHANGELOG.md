@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Shader expressions
+
+- Animate material values and read camera and object transforms with the opt-in shader API. Add typed integer operations, UV mapping, color conversion, blend modes and oscillators.
+
 ### 2026-12-30 — Browser resources and timing
 
 - Load images, bitmaps and packed byte textures through native asset transport. Keep canceled loads from publishing texture updates. Refresh shared video maps once per rendered scene.

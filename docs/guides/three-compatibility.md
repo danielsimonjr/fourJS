@@ -40,7 +40,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -137,6 +137,28 @@ sound.setBuffer(await new AudioLoader().loadAsync("cue.wav"));
 - `PositionalAudio` uses modern Web Audio position and orientation parameters. Update world matrices after moving a source or listener. An application can supply a context with `AudioContext.setContext` and retains responsibility for resuming and closing it. Dispose analysers, sounds and listeners when finished. Clones share decoded audio buffers. Playback, filters and media elements belong to the original instance.
 - Use `Timer.update(timestamp)` with frame timestamps in milliseconds and read deltas in seconds. Connect the timer to a document to exclude hidden time. Backward samples are clamped. The compatibility module also supplies the legacy `Clock` class.
 - `Cache` is disabled by default. Enabling it lets `FileLoader` reuse successful default-policy requests without custom headers or explicit credential inclusion. Decoded representations have separate entries. Use `Cache.remove` or `Cache.clear` to release references. Cache eviction does not dispose application objects.
+
+## Animate a shader value
+
+With the exact aliases above, build a deferred color expression and change its phase between draws. Keep the node and material alive while the scene uses them.
+
+```ts
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { oscSquare, uniform, vec3 } from "three/tsl";
+
+const phase = uniform(0.25);
+const on = oscSquare(phase);
+const surface = new MeshBasicNodeMaterial({
+  colorNode: vec3(on.oneMinus(), on, 0),
+});
+
+// The first draw is red. Set this before the next draw to turn it green.
+phase.value = 0.75;
+```
+
+Bind `surface` to a mesh and dispose it when finished. Uniform slots accept numbers, colors, floating-point vectors and matrices. Preserve the type and the length of uniform arrays. The renderer reads reachable values once per frame and updates object and view data at draw time. `frameId` counts renderer frames, including those where the surface was hidden. The clock starts when the renderer first uses `time` or `deltaTime`. Its delta spans the interval between frames that used the clock.
+
+Integer operations, color transforms, blend modes, UV mapping, oscillators and selected camera and object attributes use the same typed fourJS graph. A helper can require specific input dimensions, geometry attributes or a particular graph stage. Screen passes need the corresponding texture bindings. Tone mapping takes an explicit input color. The [browser test](../../tests/browser/webgpu/mrt.spec.ts) checks the rendered result of changing a uniform on both backends.
 
 ## Check the application contract
 

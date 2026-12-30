@@ -83,3 +83,20 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
     },
   };
 }
+
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { oscSquare, uniform, vec3 } from "three/tsl";
+
+export function animatedSurface() {
+  const phase = uniform(0.25);
+  const on = oscSquare(phase);
+  const material = new MeshBasicNodeMaterial({
+    colorNode: vec3(on.oneMinus(), on, 0),
+  });
+  return {
+    material,
+    update(next: number) {
+      phase.value = next;
+    },
+  };
+}
