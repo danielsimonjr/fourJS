@@ -37,13 +37,15 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/exporters/OBJExporter.js`      | `./compat/addons/exporters/OBJExporter.js`      |
 | `three/addons/exporters/PLYExporter.js`      | `./compat/addons/exporters/PLYExporter.js`      |
 | `three/addons/exporters/STLExporter.js`      | `./compat/addons/exporters/STLExporter.js`      |
+| `three/addons/loaders/OBJLoader.js`          | `./compat/addons/loaders/OBJLoader.js`          |
+| `three/addons/loaders/MTLLoader.js`          | `./compat/addons/loaders/MTLLoader.js`          |
 | `three/addons/loaders/PLYLoader.js`          | `./compat/addons/loaders/PLYLoader.js`          |
 | `three/addons/loaders/STLLoader.js`          | `./compat/addons/loaders/STLLoader.js`          |
 | `three/addons/loaders/XYZLoader.js`          | `./compat/addons/loaders/XYZLoader.js`          |
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 383 of 443 exports on `three`, 386 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 389 of 443 exports on `three`, 392 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The fifteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -121,9 +123,34 @@ const bytes = await new GLTFExporter().parseAsync(model.scene, {
 ```
 
 - Use `MapControls` to pan with the primary mouse button and rotate with the secondary button. `TransformControls` uses fourJS handles and picking. Reset cancels an active drag. Export the model subtree or hide the helper to keep its handles out of the model. Detach before removing the selected object and dispose controls when closing the view.
-- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For skins, morph targets and cubic tracks, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md). The adapter does not import Gaussian splats.
+- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For morph targets and cubic tracks, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md). The adapter does not import Gaussian splats.
 - glTF and GLB preserve the logical point and line topology, index order, vertex colors, tint and alpha. Core glTF has no portable fields for dash patterns, stroke widths or sprite size. Dashes reload as continuous lines and points as one-pixel sprites.
 - The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+
+### Rig a model
+
+Use `Bone`, `Skeleton` and `SkinnedMesh` for triangles with one material, four joint influences per vertex and unsigned 16-bit joint indices. Call `bind()` after updating the world matrices. The adapter computes vertex poses on the CPU, including for bounds and ray hits. The optional bone palette is a native RGBA32F texture. Its layout differs from a byte-backed `DataTexture`.
+
+Object JSON preserves attached and detached binds. glTF accepts attached binds, including explicit bind matrices. The glTF reader imports `JOINTS_0` and `WEIGHTS_0` and uses identity inverse matrices when the file omits them. Keep joints in the scene that uses them. Each copy gets an independent pose. Bind UUID tracks to the original scene. Skinned lines and points and detached glTF export are unsupported.
+
+### Load Wavefront files
+
+```js
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+
+const materials = await new MTLLoader().loadAsync("model/paint.mtl");
+try {
+  const group = await new OBJLoader()
+    .setMaterials(materials)
+    .loadAsync("model/panel.obj");
+  scene.add(group);
+} finally {
+  materials.dispose();
+}
+```
+
+The loaders also accept a string through `parse()`. The OBJ reader separates contiguous face, line and point ranges into draws with independent material state. Read the declared libraries from `group.materialLibraries`. Each import accepts up to 10,000 ranges or named materials. Supply a `resolveMap` function with `setMaterialOptions()` to return caller-owned diffuse textures. The loader makes no implicit companion requests. It converts the diffuse and emissive colors to the working space and approximates shininess with standard material roughness. Dispose the returned draw resources when removing the model.
 
 ## Export mesh geometry
 
@@ -244,9 +271,9 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 - **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, per-light shadow settings, solid and textured backgrounds, fog, primitive picking and orbit controls. Recompute projection matrices after editing lens settings. To render shadows, set `renderer.shadowMap.enabled = true`, set `castShadow` on a light and a mesh, and set `receiveShadow` on a lit surface.
 - **Shadows** support the native nine-tap PCF filter with either `PCFShadowMap` or `PCFSoftShadowMap`. The adapters reject Basic and VSM modes. With `renderer.shadowMap.autoUpdate = false`, set `renderer.shadowMap.needsUpdate = true` to refresh the atlas. A new allocation or changed projection can still trigger an update.
 - **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Secondary UVs use `uv1` with two components. The four-component `tangent` stores handedness in the last component. Both streams survive cloning, vertex expansion and geometry JSON round trips. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
-- **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. This adapter does not add instanced draw calls.
+- **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. Use `InterleavedBufferAttribute` for shared strided data with one to four components. The renderer packs fields and expands repeated instance values. Object JSON preserves sharing for whole-word buffers and falls back to independent packed fields otherwise. GPU-only external buffers remain unsupported.
 - **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
-- **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and supported animation clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.
+- **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and supported animation clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. Rigid mesh instances and skeletal rigs preserve their authored streams. External image URLs, cube and floating-point image records and additional maps require separate handling.
 - **Animation** supports packed position, scale, quaternion and scalar transform tracks. Actions bind to the root, a name or a UUID. Animate light colors with `ColorKeyframeTrack` on `.color` and `.groundColor`, or use `.material.color` and `.material.emissive` on an object with a single compatible material. Each key supplies three working RGB components. `BooleanKeyframeTrack` on `.visible` and `StringKeyframeTrack` on `.name` hold each value until the next key. These paths are explicit. The mixer rejects arbitrary property traversal. Scalar, color and vector tracks accept discrete, linear, smooth and Bézier interpolation. Pass paired `inTangents` and `outTangents` arrays of absolute time and value coordinates after `InterpolateBezier`. Quaternion tracks use discrete or linear interpolation. Use `AnimationUtils.subclip` for a half-open frame range or `makeClipAdditive` to convert a clip relative to a sampled pose.
 - **Shaders** support deferred numeric expressions and selected typed operations. [RFC 0012](../rfcs/0012-shader-source-compatibility.md) excludes arbitrary GLSL and WGSL input. No runtime compilation of supplied shader strings or source patches is provided.
 

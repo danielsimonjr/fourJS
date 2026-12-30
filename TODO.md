@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify interleaved joint and weight edits, posed ray hits, attached glTF reimports, Wavefront resource limits and the behavior of rejected texture and mesh edits.
+- [x] Check the margins around inset views and noninteger pixel ratios in both WebGL and WebGPU.
+
 - [x] Compare scene guides, color conversion and texture layout with recorded data. Verify that mesh instances share draws, retain distinct hit IDs and follow edits. Check that stopping a clip restores material colors, light colors, names and visibility.
 
 - [x] Check indexed and non-indexed points, line segments, strips and loops through glTF and GLB exchange.

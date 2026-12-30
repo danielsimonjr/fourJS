@@ -6987,3 +6987,11 @@ Keep the native paired-segment draw intact. Store the original strip or loop mod
 Keep live color writes on the owning material or light. The mixer uses numeric node IDs after resolving permitted property paths so a name change does not retarget a running clip. Retain name and visibility values during additive conversion. Keep the existing native lighting space independent of authored input conversion.
 
 Pick and serialize rigid instances by authored index. The native renderer can batch compatible poses and tint groups independently of the scene hierarchy. Preserve attachable guides as scene tools and recreate them from their subjects after loading.
+
+### 2026-12-30 — Editable mesh streams and rig exchange
+
+Read the declared joint field from an interleaved buffer before narrowing values to unsigned 16-bit indices. Adjacent words may contain normalized weights. Save edited parametric skin data as explicit geometry and include the mesh bind frame when exporting attached skins. Reject incomplete surface edits consistently before writing files.
+
+Give editable glTF documents separate native resource tables because replacing a geometry can release its original buffer. Preserve caller ownership of replacement resources, including Gaussian splat attachments. Native glTF instances retain a shared table until the last one releases it.
+
+Load Wavefront materials explicitly. Resolve diffuse images from the caller and keep separate material state per draw range. The direct buffer path and network loader use the same byte limits.

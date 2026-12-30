@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Mesh editing and import
+
+- Edit interleaved geometry and skin poses. Exchange attached rigs through glTF and keep skinned parametric geometry in scene JSON. Reject incomplete triangle edits before exporting meshes.
+- Read Wavefront material libraries and import triangle, line and point groups with bounded OBJ and MTL readers.
+- Release imported glTF resources on failure or disposal. Keep caller-supplied Gaussian splat resources alive when the originating mesh is disposed.
+- Clear unused space around inset views when automatic clearing is enabled. Pass fractional device pixel ratios to screen shaders. Keep the previous texture and UV matrix together when a replacement fails validation.
+
 ### 2026-12-30 — Scene authoring
 
 - Add guides for axes, arrows, grids, planes, bounds, cameras and lights. Support rigid mesh instances with editable transforms, tints, picking and Object JSON exchange.
