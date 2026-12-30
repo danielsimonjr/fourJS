@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "./console.js";
 import {
   jsonLoader,
   type AssetManager,
@@ -758,7 +759,7 @@ export class MaterialLoader extends Loader<Material> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       async (path, assets, options) => {
         const input = await assets.load(path, jsonLoader, options);
         const result = this.#read(input, bindings);

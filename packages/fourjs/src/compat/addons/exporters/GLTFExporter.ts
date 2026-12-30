@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "../../console.js";
 import {
   parseThreeAnimationClip,
   parseThreeTrackPath,
@@ -285,7 +286,7 @@ export class GLTFExporter {
     error?: (error: unknown) => void,
     options?: GLTFExporterOptions,
   ) {
-    void this.parseAsync(input, options).then(done, error ?? console.error);
+    void this.parseAsync(input, options).then(done, error ?? reportLoadFailure);
   }
   async parseAsync(
     input: Input,

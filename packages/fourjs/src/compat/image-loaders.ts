@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "./console.js";
 import {
   AssetManager,
   type AssetLoadOptions,
@@ -121,7 +122,7 @@ export class ImageLoader extends RasterLoader<ElementImage> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       (url, assets, options) => loadElement(image, url, assets, options),
       () => {
         image.src = "";
@@ -198,7 +199,7 @@ export class ImageBitmapLoader extends RasterLoader<BitmapImage> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       undefined,
       (bitmap) => bitmap.close(),
     );
@@ -223,7 +224,7 @@ export class TextureLoader extends RasterLoader<Texture> {
         onLoad?.(texture);
       },
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       async (url, assets, options) => {
         image = createElement(this.crossOrigin);
         await loadElement(image, url, assets, options);
@@ -243,7 +244,7 @@ export class CubeTextureLoader extends RasterLoader<CubeTexture> {
     urls: readonly string[] | string,
     onLoad?: (texture: CubeTexture) => void,
     onProgress?: Progress,
-    onError: Errors = console.error,
+    onError: Errors = reportLoadFailure,
   ): CubeTexture {
     if (
       !Array.isArray(urls) ||
@@ -380,7 +381,7 @@ export class DataTextureLoader extends Loader<DataTexture> {
         onLoad?.(result, info);
       },
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       async (url, assets, options) => {
         info = this.parse(await assets.load(url, binaryLoader, options));
         return texture;

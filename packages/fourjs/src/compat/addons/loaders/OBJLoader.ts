@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "../../console.js";
 import {
   createObjLoader,
   DEFAULT_MAXIMUM_BYTES,
@@ -122,7 +123,7 @@ export class OBJLoader extends Loader<WavefrontGroup> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       undefined,
       (model) => {
         for (const child of model.children) {

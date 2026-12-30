@@ -1,5 +1,13 @@
 /** Opt-in compatibility entry point for applications migrating from Three.js. */
 export * from "./constants.js";
+export {
+  getConsoleFunction,
+  setConsoleFunction,
+  log,
+  warn,
+  warnOnce,
+  error,
+} from "./console.js";
 export { Material, type MaterialParameters } from "./material.js";
 export * from "./math.js";
 export { EventDispatcher, Layers, type Event } from "./events.js";

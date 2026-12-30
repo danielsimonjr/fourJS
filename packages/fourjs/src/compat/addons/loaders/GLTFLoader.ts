@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "../../console.js";
 import {
   AssetManager,
   binaryLoader,
@@ -125,7 +126,7 @@ export class GLTFLoader extends Loader<GLTF> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       undefined,
       (scene) => scene.dispose(),
     );
@@ -211,7 +212,7 @@ export class GLTFLoader extends Loader<GLTF> {
     data: Input,
     path: string,
     onLoad: (gltf: GLTF) => void,
-    onError: (error: unknown) => void = console.error,
+    onError: (error: unknown) => void = reportLoadFailure,
   ): void {
     void this.parseAsync(data, path).then(onLoad, onError);
   }
