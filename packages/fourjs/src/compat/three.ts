@@ -36,6 +36,7 @@ export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";
+export { BatchedMesh } from "./batched-mesh.js";
 export { InstancedMesh } from "./instanced-mesh.js";
 export * from "./primitives.js";
 export * from "./sprite.js";
