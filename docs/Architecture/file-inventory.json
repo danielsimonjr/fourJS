@@ -21844,7 +21844,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 153
+      "loc": 158
     },
     {
       "file": "tests/browser/fixtures/compat-depth-check.ts",
