@@ -1,13 +1,9 @@
 import {
-  boxGeometry,
-  coneGeometry,
   cylinderGeometry,
   latheGeometry,
   mergeGeometries,
-  planeGeometry,
   roundedBoxGeometry,
   sphereGeometry,
-  torusGeometry,
   transformGeometry,
   type BufferGeometry,
 } from "fourJS/geometry";
@@ -24,7 +20,8 @@ import {
 } from "fourJS/math";
 import { Mesh } from "fourJS/render";
 import { Group, type Node } from "fourJS/scene";
-import type { Item, Vec } from "./types.ts";
+import { primitiveGeometry } from "./primitives.js";
+import type { Item, Vec } from "./types.js";
 
 /** Decode authored sRGB swatches to the linear factors required by glTF materials. */
 export function linearColor(css: string) {
@@ -70,8 +67,12 @@ class Assembly {
     );
     let parts = this.batches.get(finish);
     if (!parts) this.batches.set(finish, (parts = []));
-    parts.push(transformGeometry(geometry, transform));
-    geometry.dispose();
+    if (position.every((v) => v === 0) && rotation.every((v) => v === 0)) {
+      parts.push(geometry);
+    } else {
+      parts.push(transformGeometry(geometry, transform));
+      geometry.dispose();
+    }
   }
 
   box(
@@ -161,34 +162,10 @@ export function buildObject(item: Item): Node {
     case "Antenna":
       antenna(model);
       break;
-    case "Box":
-      model.add("Paint", boxGeometry());
-      break;
-    case "Sphere":
-      model.add("Paint", sphereGeometry({ radius: 0.6 }));
-      break;
-    case "Cylinder":
-      model.add("Paint", cylinderGeometry({ radius: 0.5, height: 1.2 }));
-      break;
-    case "Cone":
-      model.add("Paint", coneGeometry({ radius: 0.6, height: 1.2 }));
-      break;
-    case "Torus":
-      model.add(
-        "Paint",
-        torusGeometry({ radius: 0.5, tubeRadius: 0.18 }),
-        [0, 0, 0],
-        front,
-      );
-      break;
-    case "Plane":
-      model.add(
-        "Paint",
-        planeGeometry({ width: 3, height: 3 }),
-        [0, 0, 0],
-        [-quarter, 0, 0],
-      );
-      break;
+    default: {
+      const shape = primitiveGeometry(item);
+      if (shape) model.add("Paint", shape);
+    }
   }
   return model.finish(item);
 }

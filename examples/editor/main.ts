@@ -1,5 +1,9 @@
+import { readResource } from "./resources.ts";
+import { rendererOptions } from "./world-controls.ts";
+import { resizer } from "./resize.ts";
+import { fontLicenseUrl } from "./primitives.ts";
+import { installLanguage } from "./languages.ts";
 import { OptionGroup, mountUI } from "fourJS/ui";
-import { SceneEditorSession } from "fourJS/ui/editor";
 import {
   action,
   byId,
@@ -7,59 +11,66 @@ import {
   icon,
   input,
   notify,
-  row,
   ui,
   type Entry,
 } from "./controls.ts";
-import { inspector, toggle, tree } from "./inspector.ts";
+import { inspector, toggle } from "./inspector.ts";
+import { tree } from "./outliner.ts";
+import { properties } from "./properties.ts";
+import { hierarchy, uniqueName } from "./hierarchy.ts";
 import {
   checkCapacity,
   load,
   maxBytes,
-  newId,
   object,
   sample,
   save,
-  storageKey,
   type Project,
 } from "./project.ts";
-import { primitives, type Item, type Tool, type Vec } from "./types.ts";
+import {
+  initialSettings,
+  cameras,
+  lights,
+  primitives,
+  type EditorSettings,
+  type Item,
+  type Kind,
+  type Tool,
+  type Vec,
+} from "./types.ts";
+import { openSession, preference, remember } from "./preferences.ts";
+import { bindings, panels } from "./panels.ts";
+import { timeline } from "./timeline.ts";
+import { templates } from "./templates.ts";
+import {
+  exportExtensions,
+  exportModel,
+  importModels,
+  modelExtensions,
+} from "./formats.ts";
+import { renderDialog } from "./render-dialog.ts";
+import { publish } from "./publish.ts";
 import type { createViewport } from "./viewport.ts";
 
 type Viewport = Awaited<ReturnType<typeof createViewport>>;
 type Direction = Parameters<Viewport["view"]>[0];
 let viewport: Viewport | undefined;
 let tool: Tool = "select";
-let grid = true;
-let autosave = true;
-let initial = sample();
-const preference = storageKey + ".autosave";
-try {
-  autosave = localStorage.getItem(preference) !== "off";
-  const stored = autosave && localStorage.getItem(storageKey);
-  if (stored) initial = load(stored);
-} catch {
-  autosave = false;
-  notify(
-    "Local project unavailable. Open a saved JSON file or start a new scene.",
-  );
+let grid = preference("grid", "on") !== "off";
+const embedded = location.pathname.endsWith("/edit.html");
+if (embedded) {
+  const brand = byId<HTMLAnchorElement>("brand");
+  brand.href = "./";
+  brand.title = "Back to player";
 }
-const session = new SceneEditorSession<Item>(initial);
-
-const status = byId("status");
-function persist() {
-  try {
-    if (autosave) localStorage.setItem(storageKey, save(session));
-    status.replaceChildren(
-      ...(autosave ? [icon("saved", 22), "Saved"] : ["Unsaved"]),
-    );
-    status.title = autosave ? "Saved in this browser" : "Local autosave is off";
-  } catch {
-    status.textContent = "Unsaved";
-    status.title = "Browser storage unavailable. Use Save project.";
-  }
-}
-
+const storage = await openSession();
+const { session } = storage;
+const settings = () => session.settings ?? initialSettings;
+const configure = (patch: Partial<EditorSettings>) =>
+  session.configure({ ...settings(), ...patch }, "Viewport settings");
+const edit = hierarchy(session, refresh);
+const { remove, duplicate } = edit;
+const fail = (e: unknown) => notify(e instanceof Error ? e.message : String(e));
 const dialog = document.querySelector("dialog")!;
 byId("cancel").onclick = () => dialog.close("cancel");
 function promptProject() {
@@ -86,9 +97,23 @@ function help() {
     ["Orbit the scene", "Drag"],
     ["Pan", "Right drag"],
     ["Zoom", "Scroll or pinch"],
-    ["Select · Move · Rotate · Scale", "Q · W · E · R"],
-    ["Focus selection", "F"],
-    ["Toggle grid", "G"],
+    [
+      "Select · Move · Rotate · Scale",
+      [
+        shortcuts.keys.Select,
+        shortcuts.keys.Move,
+        shortcuts.keys.Rotate,
+        shortcuts.keys.Scale,
+      ]
+        .join(" · ")
+        .toUpperCase(),
+    ],
+    ["Play", shortcuts.keys.Play.toUpperCase()],
+    ["Set keyframe", shortcuts.keys.Keyframe.toUpperCase()],
+    ["Extend selection", "Ctrl / ⌘ click"],
+    ["Group · Ungroup", "Ctrl / ⌘ G · ⇧ G"],
+    ["Focus selection", shortcuts.keys.Focus.toUpperCase()],
+    ["Toggle grid", shortcuts.keys.Grid.toUpperCase()],
     ["Duplicate", "Ctrl / ⌘ D"],
     ["Undo · Redo", "Ctrl / ⌘ Z · ⇧ Z"],
     ["Save project", "Ctrl / ⌘ S"],
@@ -101,7 +126,9 @@ function help() {
     ui(
       "p",
       "",
-      "Projects autosave in this browser by default. Save a JSON file to reopen a project on another device. GLB files contain visible meshes for use in other 3D tools.",
+      embedded
+        ? "Use Save project to keep your changes. Reloading this page restores the published scene."
+        : "Projects autosave in this browser by default. Save a JSON file to reopen a project on another device. GLB files contain visible meshes for use in other 3D tools.",
     ),
   );
   dialog.onclose = null;
@@ -118,102 +145,223 @@ function download(blob: Blob, suffix: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 function saveFile() {
-  download(new Blob([save(session)], { type: "application/json" }), "json");
+  try {
+    download(new Blob([save(session)], { type: "application/json" }), "json");
+  } catch (error) {
+    fail(error);
+  }
 }
 
-async function exportScene(format: "glb" | "png") {
-  if (!viewport) {
-    notify("The 3D viewport is unavailable.");
-    return;
-  }
+async function exportScene(format: string) {
+  if (!viewport) return notify("The 3D viewport is unavailable.");
   try {
-    if (format === "glb" && !session.items.some((item) => item.visible))
+    if (format !== "png" && !session.items.some((item) => item.visible))
       throw Error("Show an object before exporting a model.");
+    if (format === "drc") {
+      const item = session.selected;
+      if (!item) throw Error("Select a triangle mesh to export.");
+      const { dracoFile } = await import("./draco-codec.ts");
+      download(await dracoFile(item), "drc");
+      return;
+    }
+    await viewport.ready();
     const data =
       format === "png"
         ? await viewport.png()
-        : new Blob([viewport.glb()], { type: "model/gltf-binary" });
-    download(data, format);
+        : viewport.withScene((scene) =>
+            exportModel(
+              scene,
+              format,
+              session.items,
+              format === "obj" ? session.selected?.id : undefined,
+            ),
+          );
+    download(data, format === "json" ? "object.json" : format.split("-")[0]);
   } catch (e) {
-    notify(e instanceof Error ? e.message : "Could not export this scene.");
+    fail(e);
   }
 }
-
+function publishScene() {
+  notify("Preparing the website…");
+  void publish(session).then((blob) => {
+    download(blob, "zip");
+    notify("Extract the ZIP and serve the folder over HTTP.");
+  }, fail);
+}
+function render(format: "image" | "video") {
+  if (!viewport) return notify("The 3D viewport is unavailable.");
+  player.pause();
+  renderDialog(viewport, session, format, download, sync, player.time());
+}
 function replace(project: Project) {
   tabs.selected = "Scene";
-  session.replace(project);
+  edit.clear();
+  player.stop();
+  session.replace({
+    ...project,
+    settings: project.settings ?? initialSettings,
+  });
   setTool("select");
-  cameraView("Perspective");
+  viewport?.view("Perspective");
 }
 async function openFile(file: File) {
+  if (file.size > maxBytes)
+    throw Error("Project files must be 64 MiB or smaller.");
   try {
-    if (file.size > maxBytes)
-      throw Error("Project files must be 256 KB or smaller.");
     replace(load(await file.text()));
   } catch (e) {
-    notify(
-      e instanceof Error && !(e instanceof SyntaxError)
-        ? e.message
-        : "Choose a valid fourJS editor JSON file.",
-    );
+    if (e instanceof SyntaxError)
+      throw Error("Choose a valid fourJS editor JSON file.");
+    throw e;
   }
 }
 const picker = byId<HTMLInputElement>("file");
 picker.onchange = () => {
   const file = picker.files?.[0];
-  if (file) void openFile(file);
   picker.value = "";
+  if (file) void openFile(file).catch(fail);
+};
+const models = ui("input");
+models.type = "file";
+models.id = "models";
+models.multiple = true;
+models.hidden = true;
+models.accept = [
+  ...modelExtensions,
+  "bin",
+  "mtl",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "dat",
+  "ktx2",
+  "bmp",
+  "gif",
+  "tga",
+]
+  .map((ext) => "." + ext)
+  .join(",");
+document.body.append(models);
+async function importScene(files: File[], allowProject = false) {
+  if (!files.length) return;
+  let geometry: Item | undefined;
+  if (
+    files.length === 1 &&
+    files[0].name.toLowerCase().endsWith(".json") &&
+    files[0].size <= maxBytes
+  ) {
+    const source = await files[0].text();
+    const data: unknown = JSON.parse(source);
+    if (
+      allowProject &&
+      (data as { format?: unknown } | null)?.format === "fourJS.scene-editor"
+    ) {
+      replace(load(source));
+      return;
+    }
+    const result = readResource(data, session);
+    if (result === true) return;
+    geometry = result;
+  }
+  const items = geometry ? [geometry] : await importModels(files);
+  if (!items.length) throw Error("No supported scene objects were found.");
+  const names = new Set(session.items.map((it) => it.name));
+  for (const item of items) item.name = uniqueName(item.name, names);
+  const combined = [...session.items, ...items];
+  // Check the serialized byte limit before mutating the active session.
+  save({ name: session.name, items: combined, settings: settings() });
+  tabs.selected = "Scene";
+  const duration = Math.max(
+    settings().duration,
+    ...items.map((it) => it.keyframes?.at(-1)?.time ?? 0),
+  );
+  edit.apply(combined, items[0].id, "Import " + files[0].name.slice(0, 64), {
+    ...settings(),
+    duration,
+  });
+  cameraView("Focus");
+}
+models.onchange = () => {
+  const files = Array.from(models.files ?? []);
+  models.value = "";
+  void importScene(files).catch(fail);
 };
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault();
-  const file = e.dataTransfer?.files[0];
-  if (file) void openFile(file);
+  void importScene(Array.from(e.dataTransfer?.files ?? []), true).catch(fail);
 });
-
-function add(item: Item) {
+function add(kind: Kind) {
+  const lamp = kind.endsWith(" Light"),
+    lens = kind.endsWith(" Camera");
+  const item = object(
+    kind,
+    lens
+      ? [0, 1, 6]
+      : lamp
+        ? [2, 4, 3]
+        : [0, kind === "Plane" || kind === "Group" ? 0 : 0.65, 0],
+    lamp ? "#ffffff" : "#8054e8",
+  );
+  if (!lamp && !lens && kind !== "Group") {
+    const columns = session.items.some((it) => it.kind === "Body")
+      ? [2.4, -2.4]
+      : [0, 1.4, -1.4, 2.8, -2.8];
+    for (let i = 0; ; i++) {
+      const x = columns[i % columns.length],
+        depth = Math.floor(i / columns.length);
+      const z = (depth % 2 === 0 ? 1 : -1) * Math.ceil(depth / 2) * 1.4;
+      if (
+        session.items.every(
+          ({ position: [px, , pz] }) => Math.hypot(x - px, z - pz) >= 1.25,
+        )
+      ) {
+        item.position = [x, item.position[1], z];
+        break;
+      }
+    }
+  }
   try {
     checkCapacity([...session.items, item]);
   } catch (e) {
-    if (e instanceof Error) notify(e.message);
+    fail(e);
     return;
   }
-  const names = new Set(session.items.map((it) => it.name));
-  const base = item.name;
-  for (let i = 2; names.has(item.name); i++) {
-    item.name = base.slice(0, 60) + " " + i;
-  }
+  item.name = uniqueName(
+    item.name,
+    new Set(session.items.map((it) => it.name)),
+  );
+  edit.clear();
   tabs.selected = "Scene";
-  session.add(item);
+  session.add(item, "Add " + kind);
   setTool("translate");
 }
-function duplicate() {
-  const it = session.selected;
-  if (it) {
-    const [x, y, z] = it.position;
-    add({
-      ...it,
-      id: newId(),
-      name: it.name.slice(0, 59) + " copy",
-      position: [Math.min(10000, x + 0.8), y, z],
-    });
-  }
-}
-function remove() {
-  if (session.selected) session.remove(session.selected.id);
+function jump(index: number) {
+  edit.clear();
+  session.goTo(index);
 }
 function undo() {
-  session.undo();
+  if (session.canUndo) jump(session.historyIndex - 1);
 }
 function redo() {
-  session.redo();
+  if (session.canRedo) jump(session.historyIndex + 1);
+}
+function show(items: Item[], playing = false) {
+  const s = settings();
+  viewport?.sync(
+    items,
+    playing ? null : (session.selected?.id ?? null),
+    playing ? "select" : tool,
+    grid && !playing,
+    playing ? { ...s, helpers: false } : s,
+  );
 }
 function sync(preview?: Item) {
-  viewport?.sync(
-    session.items.map((item) => (item.id === preview?.id ? preview : item)),
-    session.selected?.id ?? null,
-    tool,
-    grid,
+  show(
+    session.items.map((it) =>
+      it.id === preview?.id ? preview : player.current(it),
+    ),
   );
 }
 const tools = new Map<Tool, HTMLButtonElement>();
@@ -227,50 +375,97 @@ function toggleGrid() {
   grid = !grid;
   gridButton.setAttribute("aria-pressed", String(grid));
   gridSetting.checked = grid;
+  remember("grid", grid ? "on" : "off");
   sync();
 }
 function cameraView(direction: Direction) {
+  const s = settings();
+  if (s.cameraId || (direction === "Perspective" && s.orthographic))
+    configure({
+      cameraId: null,
+      orthographic: direction === "Perspective" ? false : s.orthographic,
+    });
   viewport?.view(direction);
 }
+const activate = (cameraId: string) =>
+  configure({ cameraId: cameraId || null });
 const focus = () => cameraView("Focus");
+const shortcuts = bindings(
+  {
+    Select: () => setTool("select"),
+    Move: () => setTool("translate"),
+    Rotate: () => setTool("rotate"),
+    Scale: () => setTool("scale"),
+    Focus: focus,
+    Grid: toggleGrid,
+    Keyframe: () => player.keyframe(),
+    Play: () => player.toggle(),
+    Delete: remove,
+  },
+  refreshTooltips,
+);
+function openPanel(tab: "Settings" | "Project", section: string) {
+  tabs.selected = tab;
+  const panel = byId<HTMLDetailsElement>(section);
+  panel.open = true;
+  panel.scrollIntoView({ block: "start" });
+}
 const fileMenu = (): Entry[] => [
   ["New scene", () => replace({ name: "Untitled", items: [] })],
   ["Open project…", () => picker.click(), "Ctrl O"],
   ["Save project", saveFile, "Ctrl S"],
   ["Rename project…", promptProject],
+  ["Import model…", () => models.click(), "Ctrl I"],
+  ["Publish website (.zip)", publishScene],
   null,
   ["Load Lunar Rover", () => replace(sample())],
+  ...templates.map(([name, make]): Entry => [
+    "Load " + name,
+    () => replace(make()),
+  ]),
 ];
 const editMenu = (): Entry[] => [
   ["Undo", undo, "Ctrl Z", !session.canUndo],
   ["Redo", redo, "Ctrl ⇧ Z", !session.canRedo],
+  ["History…", () => openPanel("Settings", "revisions")],
   null,
+  ["Select all", edit.all, "Ctrl A"],
+  ["Copy", edit.copy, "Ctrl C", !session.selected],
+  [
+    "Cut",
+    () => {
+      edit.copy();
+      remove();
+    },
+    "Ctrl X",
+    !session.selected,
+  ],
+  ["Paste", edit.paste, "Ctrl V", !edit.canPaste()],
   ["Duplicate", duplicate, "Ctrl D", !session.selected],
-  ["Delete", remove, "Del", !session.selected],
+  ["Group", edit.group, "Ctrl G", !session.selected],
+  [
+    "Ungroup",
+    edit.ungroup,
+    "Ctrl ⇧ G",
+    session.selected?.kind !== "Group" || !!session.selected?.bone,
+  ],
+  [
+    "Center",
+    () => {
+      if (!session.selected) return;
+      const info = viewport?.geometryInfo(session.selected.id);
+      if (!info) return notify("Select an object with visible geometry.");
+      edit.center(info.min, info.max, player.time());
+    },
+    undefined,
+    !session.selected,
+  ],
+  ["Delete", remove, shortcuts.keys.Delete.toUpperCase(), !session.selected],
 ];
 const addMenu = (): Entry[] =>
-  primitives.map((kind) => [
+  [...primitives, "Group" as const, ...lights, ...cameras].map((kind) => [
     kind,
-    () => {
-      const rover = session.items.some((it) => it.kind === "Body");
-      const item = object(kind, [0, kind === "Plane" ? 0 : 0.65, 0]);
-      // Keep distinct shapes selectable even after deletions and mixed additions.
-      const columns = rover ? [2.4, -2.4] : [0, 1.4, -1.4, 2.8, -2.8];
-      for (let i = 0; ; i++) {
-        const x = columns[i % columns.length];
-        const depth = Math.floor(i / columns.length);
-        const z = (depth % 2 === 0 ? 1 : -1) * Math.ceil(depth / 2) * 1.4;
-        if (
-          session.items.every(
-            ({ position: [px, , pz] }) => Math.hypot(x - px, z - pz) >= 1.25,
-          )
-        ) {
-          item.position = [x, item.position[1], z];
-          break;
-        }
-      }
-      add(item);
-    },
+    () => add(kind),
   ]);
 const views: Direction[] = [
   "Perspective",
@@ -281,22 +476,130 @@ const views: Direction[] = [
   "Left",
   "Bottom",
 ];
-const cameraMenu = (): Entry[] =>
-  views.map((direction) => [direction, () => cameraView(direction)]);
+const cameraMenu = (): Entry[] => [
+  ["Perspective", () => cameraView("Perspective")],
+  ["Orthographic", () => configure({ cameraId: null, orthographic: true })],
+  ...session.items
+    .filter((it) => it.kind.endsWith(" Camera"))
+    .map((it): Entry => [
+      it.name,
+      () => activate(it.id),
+      undefined,
+      false,
+      true,
+    ]),
+  null,
+  ...views
+    .slice(1)
+    .map((direction): Entry => [direction, () => cameraView(direction)]),
+];
+function xr(mode: "immersive-vr" | "immersive-ar") {
+  if (!viewport) return notify("The 3D viewport is unavailable.");
+  void viewport.enterXR(mode).catch(fail);
+}
 const viewMenu = (): Entry[] => [
-  ["Focus selection", focus, "F"],
-  [grid ? "Hide grid" : "Show grid", toggleGrid, "G"],
+  ["Focus selection", focus, shortcuts.keys.Focus.toUpperCase()],
+  [
+    grid ? "Hide grid" : "Show grid",
+    toggleGrid,
+    shortcuts.keys.Grid.toUpperCase(),
+  ],
+  [
+    settings().helpers ? "Hide helpers" : "Show helpers",
+    () => configure({ helpers: !settings().helpers }),
+  ],
+  ...(
+    [
+      ["cameraHelpers", "camera guides"],
+      ["lightHelpers", "light guides"],
+      ["skeletonHelpers", "skeleton guides"],
+    ] as const
+  ).map(([key, name]): Entry => [
+    (settings()[key] ? "Hide " : "Show ") + name,
+    () => configure({ [key]: !settings()[key], helpers: true }),
+  ]),
+  ["Scene settings", () => openPanel("Project", "scene-settings")],
+  [
+    document.fullscreenElement ? "Exit fullscreen" : "Fullscreen",
+    () => {
+      if (!document.fullscreenEnabled)
+        return notify("Fullscreen is unavailable in this browser.");
+      void (
+        document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen()
+      ).catch(fail);
+    },
+  ],
+  ["Enter VR", () => xr("immersive-vr")],
+  ["Enter AR", () => xr("immersive-ar")],
   null,
   ...cameraMenu(),
 ];
+const renderMenu = (): Entry[] => [
+  ["Image…", () => render("image")],
+  ["Video…", () => render("video")],
+  null,
+  [
+    player.playing() ? "Pause" : "Play",
+    player.toggle,
+    shortcuts.keys.Play.toUpperCase(),
+  ],
+  ["Stop", player.stop],
+  [
+    "Add keyframe",
+    player.keyframe,
+    shortcuts.keys.Keyframe.toUpperCase(),
+    !session.selected,
+  ],
+];
 const helpMenu = (): Entry[] => [
   ["Controls & shortcuts", help, "?"],
-  ["fourJS documentation", () => window.open("../api/", "_blank", "noopener")],
+  ["Font license", () => window.open(fontLicenseUrl, "_blank", "noopener")],
+  [
+    "Codec licenses",
+    () => window.open("./draco-LICENSE.txt", "_blank", "noopener"),
+  ],
+  [
+    "fourJS documentation",
+    () =>
+      window.open(
+        embedded ? "https://danielsimonjr.com/fourJS/api/" : "../api/",
+        "_blank",
+        "noopener",
+      ),
+  ],
+  [
+    "Editor guide",
+    () =>
+      window.open(
+        "https://github.com/danielsimonjr/fourJS/tree/main/examples/editor",
+        "_blank",
+        "noopener",
+      ),
+  ],
 ];
 const exportMenu = (): Entry[] => [
   ["3D model (.glb)", () => void exportScene("glb")],
   ["Viewport image (.png)", () => void exportScene("png")],
   ["Project (.json)", saveFile],
+  null,
+  [
+    "DRC (selected mesh)",
+    () => void exportScene("drc"),
+    undefined,
+    !session.selected,
+  ],
+  ...exportExtensions
+    .filter((ext) => ext !== "glb")
+    .map((ext): Entry => [
+      ext === "json"
+        ? "Object (.json)"
+        : ext.toUpperCase().replace("-BINARY", " (binary)"),
+      () => void exportScene(ext),
+    ]),
+  null,
+  ["Website (.zip)", publishScene],
 ];
 const nav = document.querySelector("nav")!;
 nav.append(
@@ -304,6 +607,7 @@ nav.append(
   dropdown("Edit", editMenu),
   dropdown("Add", addMenu),
   dropdown("View", viewMenu),
+  dropdown("Render", renderMenu),
   dropdown("Help", helpMenu),
   dropdown(
     "Menu",
@@ -313,6 +617,8 @@ nav.append(
       ...editMenu(),
       null,
       ...viewMenu(),
+      null,
+      ...renderMenu(),
       null,
       ...helpMenu(),
     ],
@@ -328,7 +634,6 @@ const title = byId("title");
 title.onclick = promptProject;
 title.append(icon("edit", 15));
 byId("exports").append(dropdown("Export", exportMenu, "download"));
-byId("camera").append(dropdown("Perspective", cameraMenu, "cube"));
 const toolbar = byId("tools");
 for (const [key, label] of [
   ["select", "Select (Q)"],
@@ -341,13 +646,33 @@ for (const [key, label] of [
   toolbar.append(button);
 }
 const gridButton = action("Toggle grid (G)", toggleGrid, "grid");
-gridButton.setAttribute("aria-pressed", "true");
+gridButton.setAttribute("aria-pressed", String(grid));
 toolbar.append(
   ui("hr"),
   gridButton,
   action("Focus selection (F)", focus, "focus"),
 );
 
+function refreshTooltips() {
+  const labels = {
+    select: "Select",
+    translate: "Move",
+    rotate: "Rotate",
+    scale: "Scale",
+  } as const;
+  const hint = (button: HTMLButtonElement, label: string, key: string) => {
+    button.title = button.ariaLabel = label + " (" + key.toUpperCase() + ")";
+  };
+  for (const [tool, button] of tools)
+    hint(button, labels[tool], shortcuts.keys[labels[tool]]);
+  hint(gridButton, "Toggle grid", shortcuts.keys.Grid);
+  hint(
+    toolbar.lastElementChild as HTMLButtonElement,
+    "Focus selection",
+    shortcuts.keys.Focus,
+  );
+}
+refreshTooltips();
 const axes = ["X", "Y", "Z"].map((letter, i) => {
   const direction = (["Right", "Top", "Front"] as const)[i];
   const button = action(direction + " view", () => cameraView(direction));
@@ -393,131 +718,161 @@ const tabs = new OptionGroup({
   },
 });
 mountUI(tabs, byId("tabs"), { styles: false });
-const project = byId("project");
-const projectName = action("Rename", promptProject, "edit", true);
-project.append(
-  ui("h2", "", "Project"),
-  row("Name", projectName),
-  ui(
-    "p",
-    "",
-    "Use JSON to reopen your editable scene. Export a GLB to share a 3D model or a PNG to capture the viewport.",
-  ),
-  action("Save project", saveFile, "download", true),
-  action("Open project…", () => picker.click()),
-  action("Load Lunar Rover", () => replace(sample())),
-);
-const gridSetting = toggle("Show grid", true, toggleGrid);
-const saveSetting = toggle("Autosave", autosave, (enabled) => {
-  autosave = enabled;
-  try {
-    localStorage.setItem(preference, enabled ? "on" : "off");
-  } catch {
-    notify("Could not save this preference.");
-  }
-  persist();
-});
-const showStats = toggle("Statistics", true, (checked) => {
-  byId("stats").hidden = !checked;
-});
-byId("settings").append(
-  ui("h2", "", "Settings"),
-  row("Autosave", saveSetting),
-  ui(
-    "p",
-    "",
-    "Automatically save and restore your last scene in this browser.",
-  ),
-  row("Show grid", gridSetting),
-  row("Statistics", showStats),
-  action("Reset camera", () => cameraView("Perspective"), "reset", true),
-);
-
+resizer();
+const gridSetting = toggle("Show grid", grid, toggleGrid);
+function cameraTools() {
+  const s = settings();
+  const mode =
+    session.items.find((it) => it.id === s.cameraId)?.name ??
+    (s.orthographic ? "Orthographic" : "Perspective");
+  const label = {
+    solid: "Solid",
+    material: "Material",
+    realistic: "Realistic",
+    wireframe: "Wireframe",
+    normals: "Normals",
+  };
+  const shading = dropdown(
+    label[s.shading],
+    () =>
+      Object.entries(label).map(([key, val]) => [
+        val,
+        () => configure({ shading: key as EditorSettings["shading"] }),
+      ]),
+    "layers",
+  );
+  shading.title = "Viewport shading";
+  const lens = dropdown(mode, cameraMenu, "cube");
+  if (s.cameraId) lens.translate = false;
+  byId("camera").replaceChildren(lens, shading);
+}
 const refreshTree = tree(
   session,
+  edit,
   dropdown("Add object", addMenu, "plus", false, false),
   focus,
+  () => openPanel("Project", "scene-settings"),
 );
 const refreshInspector = inspector(session, duplicate, remove, sync);
+const player = timeline(session, show, refreshInspector);
+const refreshProperties = properties(
+  session,
+  edit,
+  () => viewport,
+  activate,
+  download,
+);
+const language = installLanguage();
+const refreshPanels = panels(storage, {
+  language,
+  name: promptProject,
+  download: saveFile,
+  open: () => picker.click(),
+  publish: publishScene,
+  reset: () => cameraView("Perspective"),
+  jump,
+  grid: gridSetting,
+  shortcuts,
+});
 function refresh() {
   back.disabled = !session.canUndo;
   forward.disabled = !session.canRedo;
   title.querySelector("span")!.textContent = session.name;
-  projectName.replaceChildren(icon("edit", 15), session.name);
   document.title = session.name + " · fourJS Editor";
+  player.changed();
+  cameraTools();
   refreshTree();
-  refreshInspector(session.selected);
+  refreshInspector(session.selected ? player.current(session.selected) : null);
   sync();
-  persist();
+  refreshProperties();
+  refreshPanels();
+  void storage.persist();
 }
 session.onDidChange(refresh);
 setTool("select");
 refresh();
-
 document.addEventListener("keydown", (event) => {
   if (
     event.defaultPrevented ||
     event.altKey ||
-    dialog.open ||
-    document.querySelector(".menu") ||
-    event.target instanceof HTMLInputElement
+    document.querySelector("dialog[open],.menu") ||
+    (event.target instanceof HTMLElement &&
+      (event.target.closest("input,select,textarea,[contenteditable=true]") ||
+        (event.target.closest("button") && ["Enter", " "].includes(event.key))))
   )
     return;
   const key = event.key.toLowerCase();
-  const commands: Record<string, () => void> =
+  if (player.playing() && key !== "escape") return;
+  const ctrl: Record<string, () => void> = {
+    z: event.shiftKey ? redo : undo,
+    y: redo,
+    s: saveFile,
+    o: () => picker.click(),
+    i: () => models.click(),
+    d: duplicate,
+    a: edit.all,
+    c: edit.copy,
+    v: edit.paste,
+    x: () => {
+      edit.copy();
+      remove();
+    },
+    g: event.shiftKey ? edit.ungroup : edit.group,
+  };
+  const other: Record<string, () => void> = {
+    backspace: remove,
+    escape: () => {
+      player.stop();
+      setTool("select");
+    },
+    "?": help,
+    " ": player.toggle,
+  };
+  const action =
     event.ctrlKey || event.metaKey
-      ? {
-          z: event.shiftKey ? redo : undo,
-          y: redo,
-          s: saveFile,
-          o: () => picker.click(),
-          d: duplicate,
-        }
-      : {
-          q: () => setTool("select"),
-          w: () => setTool("translate"),
-          e: () => setTool("rotate"),
-          r: () => setTool("scale"),
-          f: focus,
-          g: toggleGrid,
-          delete: remove,
-          backspace: remove,
-          escape: () => setTool("select"),
-          "?": help,
-        };
-  if (Object.hasOwn(commands, key)) {
+      ? Object.hasOwn(ctrl, key)
+        ? ctrl[key]
+        : undefined
+      : (shortcuts.lookup(key) ??
+        (Object.hasOwn(other, key) ? other[key] : undefined));
+  if (typeof action === "function") {
     event.preventDefault();
-    commands[key]();
+    if (!event.repeat) action();
   }
 });
-
 async function initialize() {
   try {
     const { createViewport: mountViewport } = await import("./viewport.ts");
-    viewport = await mountViewport(document.querySelector("canvas")!, {
-      select(id) {
-        session.select(id);
-        if (id) tabs.selected = "Scene";
-      },
-      transform(next, final) {
-        const clamp = (values: Vec, min: number, max: number) =>
-          values.map((n) => Math.min(max, Math.max(min, n))) as Vec;
-        if (final)
-          session.update({
-            ...next,
-            scale: clamp(next.scale, 0.001, 1000),
-            position: clamp(next.position, -10000, 10000),
+    viewport = await mountViewport(
+      document.querySelector("canvas")!,
+      {
+        select(id, extend) {
+          if (player.playing()) return;
+          edit.select(id, extend);
+          if (id) tabs.selected = "Scene";
+        },
+        transform(next, final) {
+          const clamp = (values: Vec, min: number, max: number) =>
+            values.map((n) => Math.min(max, Math.max(min, n))) as Vec;
+          if (final)
+            edit.moveTogether({
+              ...next,
+              scale: clamp(next.scale, 0.001, 1000),
+              position: clamp(next.position, -10000, 10000),
+            });
+          else refreshInspector(next);
+        },
+        axes: compass,
+        stats(...values) {
+          values.forEach((value, i) => {
+            counts[i].textContent = value.toLocaleString("en-US");
           });
-        else refreshInspector(next);
+        },
       },
-      axes: compass,
-      stats(...values) {
-        values.forEach((value, i) => {
-          counts[i].textContent = value.toLocaleString("en-US");
-        });
-      },
-    });
+      rendererOptions,
+    );
     sync();
+    refreshProperties();
     document.body.dataset.ready = "true";
   } catch (error) {
     console.error(error);

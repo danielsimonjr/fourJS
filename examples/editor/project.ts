@@ -1,22 +1,42 @@
-import { kinds, type Item, type Kind, type Vec } from "./types.ts";
+import { readMaterial, materialImageBytes } from "./material-options.js";
+import { validateGeometry } from "./primitives.js";
+import {
+  kinds,
+  initialSettings,
+  type EditorSettings,
+  type MeshData,
+  type Item,
+  type Kind,
+  type Vec,
+} from "./types.js";
 
 /** Editable project data shared by the scene session and JSON file format. */
 export interface Project {
   name: string;
   items: Item[];
+  settings?: EditorSettings;
 }
 
 /** Versioned browser storage key for the most recent autosave. */
 export const storageKey = "fourJS.scene-editor.v1";
 
 /** Maximum project file size accepted by the file picker and drop handler. */
-export const maxBytes = 256 * 1024;
+export const maxBytes = 64 * 1024 * 1024;
 const format = "fourJS.scene-editor";
 const invalid = "Choose a fourJS editor project saved as JSON.";
 
 /** Generate a local ID even on HTTP origins without the secure-context UUID API. */
 export function newId(): string {
-  return crypto.getRandomValues(new Uint32Array(4)).join("-");
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(
+    bytes,
+    (byte, i) =>
+      ([4, 6, 8, 10].includes(i) ? "-" : "") +
+      byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 /** Create a visible item with a fresh ID, zero rotation and unit scale. */
@@ -29,6 +49,9 @@ export function object(
 ): Item {
   return {
     id: newId(),
+    ...(kind === "Group" || kind.endsWith(" Camera") || kind.endsWith(" Light")
+      ? {}
+      : { geometryId: newId(), materialId: newId() }),
     kind,
     name: kind,
     position,
@@ -58,13 +81,29 @@ export function sample(): Project {
 export function save(project: {
   name: string;
   items: readonly Item[];
+  settings?: EditorSettings;
 }): string {
-  return JSON.stringify({
+  const data = JSON.stringify({
     format,
-    version: 1,
+    version: 2,
+    settings: project.settings,
     name: project.name,
     items: project.items,
   });
+  if (exceedsBudget(data))
+    throw new RangeError(
+      "Project exceeds 64 MiB. Undo or remove assets before saving.",
+    );
+  return data;
+}
+
+function exceedsBudget(data: string) {
+  // Each UTF-16 unit takes at most three UTF-8 bytes. Avoid the extra copy for small edits.
+  return (
+    data.length > maxBytes ||
+    (data.length > maxBytes / 3 &&
+      new TextEncoder().encode(data).length > maxBytes)
+  );
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -90,7 +129,231 @@ function vector(value: unknown, min: number, max: number): Vec {
   return value.map((n) => numberIn(n, min, max)) as Vec;
 }
 
-function item(value: unknown): Item {
+type Rule =
+  | readonly [number, number]
+  | readonly string[]
+  | "color"
+  | "toggle"
+  | "panorama"
+  | "image"
+  | "id";
+const settingsRules = {
+  orthographic: "toggle",
+  background: "color",
+  backgroundMode: ["color", "texture", "equirectangular"],
+  backgroundColorSpace: ["none", "linear", "srgb"],
+  backgroundBlur: [0, 1],
+  backgroundRotation: [-180, 180],
+  backgroundIntensity: [0, 10],
+  backgroundImage: "panorama",
+  environment: [
+    "studio",
+    "none",
+    "room",
+    "outdoor",
+    "background",
+    "equirectangular",
+  ],
+  environmentImage: "panorama",
+  environmentIntensity: [0, 10],
+  environmentRotation: [-180, 180],
+  shading: ["solid", "normals", "wireframe", "material", "realistic"],
+  helpers: "toggle",
+  lightHelpers: "toggle",
+  skeletonHelpers: "toggle",
+  cameraHelpers: "toggle",
+  space: ["world", "local"],
+  translationSnap: [0, 100],
+  rotationSnap: [0, 360],
+  scaleSnap: [0, 100],
+  fog: ["none", "linear", "exp2"],
+  fogColor: "color",
+  fogNear: [0, 10000],
+  fogFar: [0.001, 100000],
+  fogDensity: [0, 10],
+  exposure: [0, 10],
+  shadows: "toggle",
+  toneMapping: [
+    "none",
+    "linear",
+    "reinhard",
+    "cineon",
+    "aces",
+    "agx",
+    "neutral",
+  ],
+  shadowResolution: ["256", "512", "1024", "2048"],
+  duration: [0.1, 3600],
+  timeScale: [0.01, 10],
+  loop: "toggle",
+  editable: "toggle",
+} as const satisfies Record<Exclude<keyof EditorSettings, "cameraId">, Rule>;
+const properties = {
+  parentId: "id",
+  geometryId: "id",
+  materialId: "id",
+  geometryName: "id",
+  renderOrder: [-10000, 10000],
+  castShadow: "toggle",
+  receiveShadow: "toggle",
+  frustumCulled: "toggle",
+  showNormals: "toggle",
+} as const satisfies Record<string, Rule>;
+
+function subset(data: Record<string, unknown>, schema: Record<string, Rule>) {
+  const result: Record<string, unknown> = {};
+  for (const [key, rule] of Object.entries(schema)) {
+    const value = data[key];
+    if (value === undefined) continue;
+    if (rule === "toggle") {
+      if (typeof value !== "boolean") throw Error(invalid);
+    } else if (rule === "color") {
+      if (typeof value !== "string" || !/^#[a-f\d]{6}$/i.test(value))
+        throw Error(invalid);
+    } else if (rule === "panorama") {
+      if (
+        typeof value !== "string" ||
+        value.length > 12 * 1024 * 1024 ||
+        !/^data:image\/(?:png|jpeg|webp|vnd\.radiance|x-exr);base64,[a-z0-9+/]+=*$/i.test(
+          value,
+        )
+      )
+        throw Error(invalid);
+    } else if (rule === "image") {
+      if (
+        typeof value !== "string" ||
+        value.length > 4 * 1024 * 1024 ||
+        !/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(value)
+      )
+        throw Error(invalid);
+    } else if (rule === "id") {
+      result[key] = name(value);
+      continue;
+    } else if (typeof rule[0] === "number") {
+      numberIn(value, rule[0], Number(rule[1]));
+    } else if (!rule.some((option) => option === value)) throw Error(invalid);
+    result[key] = value;
+  }
+  return result;
+}
+
+function readMesh(value: unknown): MeshData {
+  const buffer = record(value);
+  const mode = buffer.mode ?? "triangles";
+  if (mode !== "triangles" && mode !== "points" && mode !== "lines")
+    throw Error(invalid);
+  function data(input: unknown, length?: number) {
+    if (
+      !Array.isArray(input) ||
+      !input.length ||
+      input.length > 4_000_000 ||
+      (length !== undefined && input.length !== length) ||
+      !input.every((n) => typeof n === "number" && Math.abs(n) <= 1e9)
+    )
+      throw Error(invalid);
+    return input as number[];
+  }
+  const positions = data(buffer.positions);
+  const count = positions.length / 3;
+  if (!Number.isInteger(count) || count > 1_000_000) throw Error(invalid);
+  const mesh: MeshData = { positions, mode };
+  if (buffer.indices !== undefined) {
+    mesh.indices = data(buffer.indices);
+    if (mesh.indices.some((i) => !Number.isInteger(i) || i < 0 || i >= count))
+      throw Error(invalid);
+  }
+  if (
+    (mesh.indices?.length ?? count) %
+      (mode === "triangles" ? 3 : mode === "lines" ? 2 : 1) !==
+    0
+  )
+    throw Error(invalid);
+  if (buffer.normals !== undefined)
+    mesh.normals = data(buffer.normals, count * 3);
+  if (buffer.tangents !== undefined)
+    mesh.tangents = data(buffer.tangents, count * 4);
+  if (buffer.uvs !== undefined) mesh.uvs = data(buffer.uvs, count * 2);
+  if (buffer.colors !== undefined) {
+    const values = data(buffer.colors);
+    if (values.length !== count * 3 && values.length !== count * 4)
+      throw Error(invalid);
+    mesh.colors = values;
+  }
+  if (buffer.morphs !== undefined) {
+    if (
+      !Array.isArray(buffer.morphs) ||
+      !buffer.morphs.length ||
+      buffer.morphs.length > 4
+    )
+      throw Error(invalid);
+    mesh.morphs = buffer.morphs.map((value: unknown) => {
+      const target = record(value);
+      if (
+        (target.normals !== undefined && !mesh.normals) ||
+        (target.tangents !== undefined && !mesh.tangents)
+      )
+        throw Error(invalid);
+      return {
+        name: name(target.name),
+        weight: numberIn(target.weight, -10, 10),
+        positions: data(target.positions, count * 3),
+        normals:
+          target.normals === undefined
+            ? undefined
+            : data(target.normals, count * 3),
+        tangents:
+          target.tangents === undefined
+            ? undefined
+            : data(target.tangents, count * 3),
+      };
+    });
+  }
+  if (buffer.skin !== undefined) {
+    const skin = record(buffer.skin);
+    if (
+      !Array.isArray(skin.bones) ||
+      !skin.bones.length ||
+      skin.bones.length > 256
+    )
+      throw Error(invalid);
+    const bones = skin.bones.map(name);
+    if (new Set(bones).size !== bones.length)
+      throw Error("A skeleton cannot contain a repeated bone.");
+    const joints = data(skin.joints, count * 4);
+    const weights = data(skin.weights, count * 4);
+    if (
+      joints.some((i) => !Number.isInteger(i) || i < 0 || i >= bones.length) ||
+      weights.some((w) => w < 0 || w > 1)
+    )
+      throw Error("Invalid joint index or skin weight.");
+    for (let i = 0; i < weights.length; i += 4) {
+      if (
+        Math.abs(
+          weights[i] + weights[i + 1] + weights[i + 2] + weights[i + 3] - 1,
+        ) > 0.01
+      )
+        throw Error("Skin weights must sum to one per vertex.");
+    }
+    mesh.skin = {
+      bones,
+      joints,
+      weights,
+      inverseBindMatrices: data(skin.inverseBindMatrices, bones.length * 16),
+    };
+  }
+  return mesh;
+}
+
+function transform(input: Record<string, unknown>) {
+  return {
+    position: vector(input.position, -10000, 10000),
+    rotation: vector(input.rotation, -36000, 36000),
+    scale: vector(input.scale, 0.001, 1000),
+  };
+}
+
+/** Check the typed shape, parameter ranges and local resources of one node. */
+export function readItem(value: unknown): Item {
   const input = record(value);
   const kind = kinds.find((k) => k === input.kind);
   const { visible, color } = input;
@@ -101,48 +364,163 @@ function item(value: unknown): Item {
     !/^#[a-f\d]{6}$/i.test(color)
   )
     throw Error(invalid);
-  return {
+  const item: Item = {
     id: name(input.id),
     kind,
     name: name(input.name),
     visible,
     color,
-    position: vector(input.position, -10000, 10000),
-    rotation: vector(input.rotation, -36000, 36000),
-    scale: vector(input.scale, 0.001, 1000),
+    ...transform(input),
     metalness: numberIn(input.metalness, 0, 1),
     roughness: numberIn(input.roughness, 0, 1),
+    ...subset(input, properties),
+    ...readMaterial(input),
   };
+  if (input.bone !== undefined) {
+    if (kind !== "Group" || typeof input.bone !== "boolean")
+      throw Error(invalid);
+    item.bone = input.bone;
+  }
+  if (input.userData !== undefined) {
+    item.userData = record(input.userData);
+    if (JSON.stringify(item.userData).length > 65536) throw Error(invalid);
+  }
+  if (input.geometryData !== undefined) {
+    item.geometryData = record(input.geometryData);
+    if (JSON.stringify(item.geometryData).length > 65536) throw Error(invalid);
+  }
+  if (input.geometry !== undefined) {
+    item.geometry = record(input.geometry) as NonNullable<Item["geometry"]>;
+    if (JSON.stringify(item.geometry).length > 8192) throw Error(invalid);
+  }
+  if (kind === "Mesh") item.mesh = readMesh(input.mesh);
+  if (input.light !== undefined)
+    item.light = subset(record(input.light), {
+      intensity: [0, 10000],
+      distance: [0, 10000],
+      decay: [0, 10],
+      angle: [0.1, 90],
+      penumbra: [0, 1],
+      groundColor: "color",
+      shadowIntensity: [0, 1],
+      shadowBias: [-1, 1],
+      shadowNormalBias: [0, 100],
+      shadowRadius: [0, 64],
+    });
+  if (input.camera !== undefined) {
+    item.camera = subset(record(input.camera), {
+      near: [0.001, 1000],
+      far: [0.01, 100000],
+      fov: [1, 179],
+      zoom: [0.01, 100],
+      size: [0.01, 10000],
+      customFrustum: "toggle",
+      left: [-10000, 10000],
+      right: [-10000, 10000],
+      top: [-10000, 10000],
+      bottom: [-10000, 10000],
+    });
+    const { left = -3, right = 3, top = 3, bottom = -3 } = item.camera;
+    if (right - left < 0.001 || top - bottom < 0.001)
+      throw Error("The camera frustum must have positive width and height.");
+    if ((item.camera.near ?? 0.1) >= (item.camera.far ?? 1000))
+      throw Error("Camera far must be greater than near.");
+  }
+  if (input.keyframes !== undefined) {
+    if (!Array.isArray(input.keyframes) || input.keyframes.length > 2000)
+      throw Error(invalid);
+    let last = -1;
+    item.keyframes = input.keyframes.map((frame: unknown) => {
+      const raw = record(frame);
+      const time = numberIn(raw.time, 0, 3600);
+      if (time <= last) throw Error(invalid);
+      last = time;
+      return { time, ...transform(raw) };
+    });
+  }
+  if (input.scripts !== undefined) {
+    if (!Array.isArray(input.scripts) || input.scripts.length > 8)
+      throw Error(invalid);
+    item.scripts = input.scripts.map((entry: unknown) => {
+      const { name: label, source } = record(entry);
+      if (typeof source !== "string" || source.length > 65536)
+        throw Error(invalid);
+      return { name: name(label), source };
+    });
+  }
+  return item;
 }
 
-/** Limit the number of shapes before expanding rover assemblies into meshes. */
+/** Enforce budgets and an acyclic, fully resolved parent graph before mesh allocation. */
 export function checkCapacity(items: readonly Item[]): void {
-  const budget = items.reduce(
-    (sum, it) =>
-      sum + (["Wheels", "Body", "Cabin", "Antenna"].includes(it.kind) ? 16 : 1),
-    0,
-  );
-  if (budget > 256)
-    throw Error(
-      "This scene exceeds the editor limit of 256 shapes. Each rover assembly counts as 16 shapes.",
-    );
+  const byId = new Map(items.map((it) => [it.id, it]));
+  if (byId.size !== items.length) throw Error(invalid);
+  let weight = 0,
+    vertices = 0,
+    indices = 0,
+    frames = 0,
+    images = 0;
+  for (const it of items) {
+    weight += ["Wheels", "Body", "Cabin", "Antenna", "Text"].includes(it.kind)
+      ? 16
+      : 1;
+    vertices +=
+      ((it.mesh?.positions.length ?? 0) / 3) *
+      (1 + (it.mesh?.morphs?.length ?? 0));
+    indices += it.mesh?.indices?.length ?? 0;
+    frames += it.keyframes?.length ?? 0;
+    images += materialImageBytes(it);
+    if (it.mesh?.skin?.bones.some((id) => !byId.get(id)?.bone))
+      throw Error("This mesh needs a missing bone. Keep the rig together.");
+    let parent = it.parentId;
+    for (let depth = 0; parent; depth++) {
+      const next = byId.get(parent);
+      if (!next || parent === it.id || depth >= 64)
+        throw Error("Invalid or excessively deep object hierarchy.");
+      parent = next.parentId;
+    }
+  }
+  if (
+    weight > 256 ||
+    vertices > 1_000_000 ||
+    indices > 3_000_000 ||
+    frames > 20000 ||
+    images > 24 * 1024 * 1024
+  )
+    throw Error("Scene exceeds the object, mesh, animation or texture budget.");
 }
 
-/** Validate a JSON project and its geometry budget before replacing the scene. */
+/** Validate a version one or two project before replacing the active scene. */
 export function load(source: string): Project {
-  if (source.length > maxBytes)
-    throw Error("Project files must be 256 KB or smaller.");
+  if (exceedsBudget(source))
+    throw Error("Project files must be 64 MiB or smaller.");
   const doc = record(JSON.parse(source));
   if (
     doc.format !== format ||
-    doc.version !== 1 ||
+    (doc.version !== 1 && doc.version !== 2) ||
     !Array.isArray(doc.items) ||
     doc.items.length > 256
   )
     throw Error(invalid);
-  const items = doc.items.map(item);
-  if (new Set(items.map((it) => it.id)).size !== items.length)
-    throw Error(invalid);
+  const items = doc.items.map(readItem);
   checkCapacity(items);
-  return { name: name(doc.name), items };
+  for (const item of items)
+    if (item.geometry) validateGeometry(item.kind, item.geometry);
+  const raw = record(doc.settings ?? {});
+  const settings: EditorSettings = {
+    ...initialSettings,
+    ...subset(raw, settingsRules),
+  };
+  if (raw.backgroundMode === undefined && raw.backgroundImage)
+    settings.backgroundMode = "texture";
+  if (
+    raw.cameraId != null &&
+    items.some(
+      (item) => item.id === raw.cameraId && item.kind.endsWith(" Camera"),
+    )
+  )
+    settings.cameraId = name(raw.cameraId);
+  if (settings.fogFar <= settings.fogNear)
+    throw Error("Fog far must be greater than near.");
+  return { name: name(doc.name), items, settings };
 }

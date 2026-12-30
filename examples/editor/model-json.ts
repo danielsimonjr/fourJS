@@ -1,0 +1,200 @@
+import {
+  writeThreeObject,
+  writeThreeTexture,
+  type ThreeTextureJSONMeta,
+} from "fourJS";
+import {
+  StandardMaterial,
+  UnlitMaterial,
+  type Material,
+} from "fourJS/materials";
+import type { AnimationClip } from "fourJS/animation";
+import { computeLineDistances } from "fourJS/geometry";
+import { linearToSrgb } from "fourJS/math";
+import { Mesh, Texture } from "fourJS/render";
+import type { Group } from "fourJS/scene";
+import { dashPattern, lineWarning } from "./line-display.js";
+import type { Item } from "./types.js";
+
+function color(channels: readonly number[]) {
+  return channels
+    .slice(0, 3)
+    .reduce(
+      (rgb, n) =>
+        rgb * 256 + Math.round(linearToSrgb(Math.min(1, Math.max(0, n))) * 255),
+      0,
+    );
+}
+
+/** Convert native bottom-up RGBA texels to a portable top-down PNG image. */
+export function textureImage(texture: Texture) {
+  const { width, height, data } = texture;
+  if (
+    !data ||
+    data.length !== width * height * 4 ||
+    typeof document === "undefined"
+  )
+    return;
+  if (width > 4096 || height > 4096)
+    throw new Error("Image dimensions exceed the texture budget.");
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to encode a material image.");
+  const image = context.createImageData(width, height);
+  const stride = width * 4;
+  for (let row = 0; row < height; row++) {
+    const start = (height - row - 1) * stride;
+    image.data.set(data.subarray(start, start + stride), row * stride);
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+/** Give Three's dashed line shader cumulative distances on a temporary copy.
+ * A shared indexed vertex can occur at multiple distances in the draw order. */
+export function sceneJson(
+  scene: Group,
+  animation?: AnimationClip,
+  items: readonly Item[] = [],
+) {
+  const styles = new Map(items.map((item) => [item.id, item.surface]));
+  const dashed = new Map<Material, ReturnType<typeof dashPattern>>();
+  const restore: (() => void)[] = [];
+  let available = 1_000_000;
+  try {
+    scene.traverse((node) => {
+      if (
+        !(node instanceof Mesh) ||
+        node.bindGeometry.mode !== "lines" ||
+        !(
+          node.material instanceof StandardMaterial ||
+          node.material instanceof UnlitMaterial
+        )
+      )
+        return;
+      const id = node.metadata.editorId ?? node.parent?.metadata.editorId;
+      const surface = typeof id === "string" ? styles.get(id) : undefined;
+      const source = node.bindGeometry;
+      if (surface?.lineStyle !== "dashed" || lineWarning(source, surface))
+        return;
+      const pattern = dashPattern(surface);
+      dashed.set(node.material, pattern);
+      if (pattern.gapSize === 0) return;
+      available -= source.indices?.length ?? source.vertexCount;
+      if (available < 0)
+        throw new Error("Too many line vertices for a dashed JSON export.");
+      const copy = source.indices ? source.toNonIndexed() : source.clone();
+      restore.push(() => {
+        node.geometry = source;
+        copy.dispose();
+      });
+      node.geometry = computeLineDistances(copy);
+    });
+    return writeScene(scene, animation, dashed);
+  } finally {
+    for (const reset of restore) reset();
+  }
+}
+
+function writeScene(
+  scene: Group,
+  animation: AnimationClip | undefined,
+  dashed: Map<Material, ReturnType<typeof dashPattern>>,
+) {
+  const nodeAnimations = animation
+    ? new Map([[scene, [animation]]])
+    : undefined;
+  const meta: ThreeTextureJSONMeta = { images: {}, textures: {} };
+  const mapped = new Map<Material, Record<string, unknown>>();
+  const modes = new Map<Material, string>();
+  function register(material: Material, mode: string) {
+    modes.set(material, mode);
+    const maps: Record<string, unknown> = {};
+    function add(slot: string, texture: unknown) {
+      if (!(texture instanceof Texture)) return;
+      let record = meta.textures[texture.id];
+      if (!record) {
+        const uri = textureImage(texture);
+        if (uri) {
+          record = writeThreeTexture(texture);
+          record.flipY = true;
+          meta.textures[texture.id] = record;
+          const image = String(record.image);
+          meta.images[image] = { uuid: image, url: uri };
+        } else record = writeThreeTexture(texture, meta);
+      }
+      maps[slot] = record.uuid;
+      mapped.set(material, maps);
+    }
+    if (
+      material instanceof StandardMaterial ||
+      material instanceof UnlitMaterial
+    )
+      add("map", material.map);
+    if (material instanceof StandardMaterial) {
+      add("normalMap", material.normalMap);
+      add("roughnessMap", material.roughnessMap);
+      add("metalnessMap", material.metalnessMap);
+      add("emissiveMap", material.emissiveMap);
+      add("aoMap", material.occlusionMap);
+    }
+  }
+  scene.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    const mesh = node as Mesh<Material | readonly Material[]>;
+    const slots = mesh.material;
+    if (Array.isArray(slots)) {
+      for (const material of slots as readonly Material[])
+        register(material, mesh.geometry.mode);
+    } else register(slots as Material, mesh.geometry.mode);
+  });
+  if (!mapped.size && [...modes.values()].every((mode) => mode === "triangles"))
+    return writeThreeObject(scene, { nodeAnimations });
+  return writeThreeObject(scene, {
+    nodeAnimations,
+    images: Object.values(meta.images),
+    textures: Object.values(meta.textures),
+    material(material) {
+      if (!(
+        material instanceof StandardMaterial ||
+        material instanceof UnlitMaterial
+      ))
+        throw new Error("Expected standard or unlit scene materials.");
+      const mode = modes.get(material);
+      const pattern = dashed.get(material);
+      const rgba =
+        material instanceof StandardMaterial
+          ? material.baseColor
+          : material.color;
+      return {
+        type:
+          mode === "points"
+            ? "PointsMaterial"
+            : mode === "lines"
+              ? pattern
+                ? "LineDashedMaterial"
+                : "LineBasicMaterial"
+              : material instanceof UnlitMaterial || material.unlit
+                ? "MeshBasicMaterial"
+                : "MeshStandardMaterial",
+        color: color(rgba),
+        ...pattern,
+        opacity: material.opacity * rgba[3],
+        vertexColors: material.vertexColors,
+        side: ["front", "back", "double"].indexOf(material.side),
+        transparent: material.transparent,
+        ...(material instanceof StandardMaterial &&
+          !material.unlit &&
+          mode === "triangles" && {
+            roughness: material.roughness,
+            metalness: material.metalness,
+            emissive: color(material.emissive),
+            flatShading: material.flatShading,
+          }),
+        ...mapped.get(material),
+      };
+    },
+  });
+}
