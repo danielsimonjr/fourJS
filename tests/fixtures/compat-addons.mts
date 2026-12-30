@@ -110,6 +110,22 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
 
 import { MeshBasicNodeMaterial } from "three/webgpu";
 
+import { InstancedBufferGeometry, type BufferGeometry } from "three";
+import { attribute, positionLocal } from "three/tsl";
+
+export function customInstances(base: BufferGeometry) {
+  const geometry = new InstancedBufferGeometry().copy(base);
+  geometry.setAttribute(
+    "shift",
+    new InstancedBufferAttribute(new Float32Array(12), 3),
+  );
+  geometry.instanceCount = 3;
+  const material = new MeshBasicNodeMaterial({
+    positionNode: positionLocal.add(attribute("shift", "vec3")),
+  });
+  return new Mesh(geometry.clone(), material);
+}
+
 export function readWavefront(obj: string, mtl: string) {
   const library = new MTLLoader().parse(mtl, "models/");
   try {

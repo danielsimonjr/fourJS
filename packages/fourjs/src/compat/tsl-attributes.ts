@@ -16,6 +16,7 @@ import { node, snapshot, type TslInput, type TslNode } from "./tsl-core.js";
 import {
   cameraValue,
   streamValue,
+  inferAttributeRate,
   transformValue,
 } from "./tsl-attribute-bindings.js";
 import {
@@ -281,11 +282,7 @@ type StreamType = ShaderCustomAttribute["type"];
 type Rate = ShaderCustomAttribute["rate"];
 const widths = { float: 1, vec2: 2, vec3: 3, vec4: 4 } as const;
 /** Read a standard geometry attribute, or a typed custom vertex or instance input. */
-export function attribute(
-  name: string,
-  type?: StreamType,
-  rate: Rate = "vertex",
-) {
+export function attribute(name: string, type?: StreamType, rate?: Rate) {
   if (type !== undefined && !Object.hasOwn(widths, type))
     throw new TypeError("Invalid attribute type.");
   return node((b) => {
@@ -302,6 +299,7 @@ export function attribute(
       default:
         if (!type || !BufferAttribute.acceptsName(name))
           throw new TypeError("A named attribute needs a valid name and type.");
+        if (rate === undefined) inferAttributeRate(b, name);
         return b.customAttribute(name, type, rate);
     }
   });

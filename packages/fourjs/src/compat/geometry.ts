@@ -280,6 +280,8 @@ export class BufferGeometry extends EventDispatcher {
       for (const g of this.groups)
         next.addGroup(g.start, g.count, g.materialIndex);
       next.setDrawRange(this.drawRange.start, this.drawRange.count);
+      if (this.drawRange.instanceCount !== undefined)
+        next.drawRange.instanceCount = this.drawRange.instanceCount;
       this.#replace(next);
       this.#remember();
     } else {
@@ -339,6 +341,8 @@ export class BufferGeometry extends EventDispatcher {
       this.#wireframe = next;
       this.#wireframeVersion = source.version;
     }
+    if (source.drawRange.instanceCount !== undefined)
+      this.#wireframe.drawRange.instanceCount = source.drawRange.instanceCount;
     return this.#wireframe;
   }
   get groups() {
@@ -455,9 +459,13 @@ export class BufferGeometry extends EventDispatcher {
     if (!order && source.index) this.index = source.index.clone();
     this.#remember();
   }
-  toNonIndexed() {
+  toNonIndexed(): BufferGeometry {
     if (!this.index) return this;
-    const expanded = new BufferGeometry(this.native.toNonIndexed());
+    const data = this.native.toNonIndexed();
+    const expanded =
+      this instanceof InstancedBufferGeometry
+        ? new InstancedBufferGeometry(data)
+        : new BufferGeometry(data);
     expanded.#copyAttributes(this, this.native.indices);
     return expanded;
   }
@@ -494,7 +502,10 @@ export class BufferGeometry extends EventDispatcher {
     // Keep the resource UUID and serialize the actual vertex streams instead.
     if (this.attributes.skinIndex || this.attributes.skinWeight)
       result.type = "BufferGeometry";
-    else if (this.type !== "BufferGeometry")
+    else if (
+      this.type !== "BufferGeometry" &&
+      !(this instanceof InstancedBufferGeometry)
+    )
       return { ...result, ...this.parameters };
 
     const tables: InterleavedJSON = {};
@@ -529,6 +540,57 @@ export class BufferGeometry extends EventDispatcher {
     this.#wireframe?.dispose();
     this.#native.dispose();
     this.dispatchEvent({ type: "dispose" });
+  }
+}
+
+/**
+ * Repeats the same topology with per-instance shader inputs. The native
+ * draw range carries the authored limit, and each shader caps its draw at
+ * the shortest active instance stream after expanding tuple divisors.
+ */
+export class InstancedBufferGeometry extends BufferGeometry {
+  readonly isInstancedBufferGeometry = true;
+  override type = "InstancedBufferGeometry";
+
+  constructor(source?: NativeGeometry) {
+    super(source);
+    this.instanceCount = source?.drawRange.instanceCount ?? Infinity;
+  }
+
+  /** Infinity selects the available capacity. Zero pauses the draw. */
+  get instanceCount(): number {
+    return this.drawRange.instanceCount ?? Infinity;
+  }
+  set instanceCount(value: number) {
+    if (
+      value !== Infinity &&
+      (!Number.isSafeInteger(value) || value < 0 || value > 1_048_576)
+    )
+      throw new RangeError(
+        "Instance count must be Infinity or an integer from 0 through 1048576.",
+      );
+    this.drawRange.instanceCount = value;
+  }
+
+  override toNonIndexed(): InstancedBufferGeometry {
+    return super.toNonIndexed() as InstancedBufferGeometry;
+  }
+
+  override copy(source: BufferGeometry): this {
+    if (source === this) return this;
+    super.copy(source);
+    this.instanceCount = source.drawRange.instanceCount ?? Infinity;
+    this.parameters = {};
+    return this;
+  }
+
+  override toJSON(): Record<string, unknown> {
+    return {
+      ...super.toJSON(),
+      type: this.type,
+      isInstancedBufferGeometry: true,
+      instanceCount: this.instanceCount,
+    };
   }
 }
 

@@ -1,11 +1,14 @@
-import { setShaderAttributeReferences } from "@fourjs/render";
+import {
+  setGeometryAttributeRates,
+  setShaderAttributeReferences,
+} from "@fourjs/render";
 import { Float16BufferAttribute } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import { bindWebglBufferAttribute } from "../src/external-buffer-attribute.js";
 import { GlNamedAttributes } from "../src/gl-named-attributes.js";
 import { GL, type WebglContext } from "../src/gl-program.js";
-import type { GeometryRecord } from "../src/gl-geometry.js";
+import { drawGeometryRange, type GeometryRecord } from "../src/gl-geometry.js";
 import { emitShaderGraphGlsl } from "../src/gl-node-program.js";
 
 const fields: ShaderCustomAttribute[] = [
@@ -287,4 +290,42 @@ it("looks up an explicit stream for the current draw and restores geometry after
     setShaderAttributeReferences(drawItem.material, null);
     binding.dispose();
   }
+});
+
+it("infers only opted-in step rates and restores the vertex stream on the same program", () => {
+  const { create, gl, item, record, tint } = setup();
+  Object.assign(item, { material: {} });
+  const bindings = create();
+  tint.rate = "instance";
+  expect(bindings.draw(record, item)).toBe(0);
+  setGeometryAttributeRates(item.material, new Set(["colorData"]));
+  expect(bindings.draw(record, item)).toBe(2);
+  expect(gl.vertexAttribDivisor).toHaveBeenCalledWith(4, 1);
+  tint.rate = "vertex";
+  expect(bindings.draw(record, item)).toBe(2);
+  expect(gl.vertexAttribDivisor).toHaveBeenCalledWith(4, 0);
+  bindings.dispose();
+});
+
+it("submits count and byte offset on repeated fixed surfaces and pauses zero counts", () => {
+  const { item, record, gl } = setup();
+  const stats = { instances: 0, drawCalls: 0, triangles: 0 };
+  const context = gl as unknown as WebglContext;
+  const drawRange = { instanceCount: 3 };
+  Object.assign(item.geometry, { drawRange });
+  drawGeometryRange(context, record, item, stats);
+  expect(gl.drawElementsInstanced).toHaveBeenCalledWith(
+    4,
+    2,
+    GL.UNSIGNED_SHORT,
+    2,
+    3,
+  );
+  const flat = { ...record, indexType: null };
+  drawGeometryRange(context, flat, item, stats);
+  expect(gl.drawArraysInstanced).toHaveBeenCalledWith(4, 1, 2, 3);
+  drawRange.instanceCount = 0;
+  drawGeometryRange(context, flat, item, stats);
+  expect(gl.drawArraysInstanced).toHaveBeenCalledTimes(1);
+  expect(stats).toEqual({ instances: 6, drawCalls: 2, triangles: 0 });
 });

@@ -259,6 +259,49 @@ Each ray hit includes an `instanceId`. Use `setColorAt` for individual tints and
 
 See the [color and texture example](../../packages/fourjs/README.md) for color conversion, texture fitting and byte sizing. The working space applies to subsequent color edits. Native lighting still expects linear sRGB.
 
+### Draw instances from custom attributes
+
+Use `InstancedBufferGeometry` when a shader determines placement. For example, draw four panels from one plane and two color tuples. Each tuple colors two consecutive panels.
+
+```js
+import {
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  PlaneGeometry,
+} from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { attribute, positionLocal, vec3 } from "three/tsl";
+
+const plane = new PlaneGeometry(0.75, 1);
+const geometry = new InstancedBufferGeometry().copy(plane);
+plane.dispose();
+geometry.setAttribute(
+  "shift",
+  new InstancedBufferAttribute(new Float32Array([-1.5, -0.5, 0.5, 1.5]), 1),
+);
+geometry.setAttribute(
+  "paint",
+  new InstancedBufferAttribute(
+    new Uint8Array([255, 110, 0, 40, 100, 255]),
+    3,
+    true,
+    2,
+  ),
+);
+const surface = new MeshBasicNodeMaterial({
+  positionNode: positionLocal.add(vec3(attribute("shift", "float"), 0, 0)),
+  colorNode: attribute("paint", "vec3"),
+});
+const panels = new Mesh(geometry, surface);
+panels.frustumCulled = false;
+scene.add(panels);
+```
+
+Both renderers infer the step rate from each named attribute. Use `float`, `vec2`, `vec3` or `vec4` and a custom name. Standard position, normal, UV and color fields remain per vertex. `instanceCount` defaults to `Infinity`, so the shortest instance stream used by the shader limits the draw. Set it to an integer from zero through 1,048,576 to pause or limit the draw. With no active instance streams, an explicit count repeats the same surface and the default draws once.
+
+Use a regular `Mesh` with this geometry. `InstancedMesh` controls its own count and rejects nested repetition. Culling, raycasting and model export use the original mesh coordinates. Disable frustum culling if the shader moves instances beyond the original bounds. Object JSON preserves the geometry, divisors and count. Recreate live node expressions in code after loading the geometry with `BufferGeometryLoader`. See the [WebGL2 and WebGPU readback test](../../tests/browser/fixtures/compat-instanced-check.ts).
+
 ## Draw lines and points
 
 Use `BufferGeometry.setFromPoints` with a `Line`, `LineLoop`, `LineSegments` or `Points` draw. These objects can share geometry. A loop closes the strip. Segments consume independent pairs and ignore an unmatched last point. Set `vertexColors` to use the color attribute. Call `computeLineDistances()` on a non-indexed line before using `LineDashedMaterial`. Picking uses the logical line, including gaps in the dashes.
@@ -400,7 +443,7 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 - **Shadows** support the native nine-tap PCF filter with either `PCFShadowMap` or `PCFSoftShadowMap`. The adapters reject Basic and VSM modes. With `renderer.shadowMap.autoUpdate = false`, set `renderer.shadowMap.needsUpdate = true` to refresh the atlas. A new allocation or changed projection can still trigger an update.
 - **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Secondary UVs use `uv1` with two components. The four-component `tangent` stores handedness in the last component. Both streams survive cloning, vertex expansion and geometry JSON round trips. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
 - **Buffer data** accepts typed integer, binary16 and float32 attributes. Use `DataUtils.toHalfFloat` to pack constructor words for `Float16BufferAttribute`. Its component setters accept unpacked values. Use `.native` on clamped attributes to share the same bytes with native geometry. Named per-instance streams have a 64 MiB expansion limit. Use `InterleavedBufferAttribute` for shared strided data with one to four components. The renderer packs fields and expands repeated instance values. Object JSON preserves sharing for whole-word buffers and falls back to independent packed fields otherwise. GPU-only external buffers remain unsupported.
-- **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
+- **Materials** include unlit, standard and physical views. Standard and physical materials apply live base-map UV transforms. Basic materials use the original UV coordinates. A render target's color texture can supply the map and follows resizes. Render target pixels cannot be embedded in scene JSON. The WebGPU entry also accepts typed position, color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
 - **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and supported animation clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. Rigid mesh instances and skeletal rigs preserve their authored streams. External image URLs, cube and floating-point image records and additional maps require separate handling.
 - **Animation** supports packed position, scale, quaternion and scalar transform tracks. Actions bind to the root, a name or a UUID. Animate light colors with `ColorKeyframeTrack` on `.color` and `.groundColor`, or use `.material.color` and `.material.emissive` on an object with a single compatible material. Each key supplies three working RGB components. `BooleanKeyframeTrack` on `.visible` and `StringKeyframeTrack` on `.name` hold each value until the next key. These paths are explicit. The mixer rejects arbitrary property traversal. Scalar, color and vector tracks accept discrete, linear, smooth and Bézier interpolation. Pass paired `inTangents` and `outTangents` arrays of absolute time and value coordinates after `InterpolateBezier`. Quaternion tracks use discrete or linear interpolation. Use `AnimationUtils.subclip` for a half-open frame range or `makeClipAdditive` to convert a clip relative to a sampled pose.
 - **Shaders** support deferred numeric expressions and selected typed operations. [RFC 0012](../rfcs/0012-shader-source-compatibility.md) excludes arbitrary GLSL and WGSL input. No runtime compilation of supplied shader strings or source patches is provided.
