@@ -159,7 +159,11 @@ const fields: Record<(typeof primitives)[number], GeometryField[]> = {
     field("thetaStart", "Theta start (°)", 0, 0, 179.99),
     field("thetaLength", "Theta length (°)", 180, 0.01, 180),
   ],
-  Sprite: dimensions,
+  Sprite: [
+    ...dimensions,
+    field("centerX", "Center X", 0.5, -1000, 1000),
+    field("centerY", "Center Y", 0.5, -1000, 1000),
+  ],
   Text: [
     { key: "text", label: "Text", defaultValue: "fourJS", max: 32 },
     field("size", "Font size", 0.5, 0.05, 20),

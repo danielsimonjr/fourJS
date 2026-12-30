@@ -76,6 +76,8 @@ export function modifyGeometry(
   tool: GeometryTool,
   value = 0,
 ): Item {
+  if (item.kind === "Sprite")
+    throw Error("Use Object JSON to keep the camera-facing sprite.");
   if (item.mesh?.morphs?.length)
     throw Error("Bake morph targets before editing mesh attributes.");
   const source = item.mesh ? meshBuffers(item.mesh) : primitiveGeometry(item);

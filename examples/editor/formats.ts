@@ -9,6 +9,7 @@ import {
 import { writeWorld } from "./model-world-write.js";
 import { load, maxBytes, type Project } from "./project.js";
 import type { Texture } from "fourJS/render";
+import { requireMeshExport } from "./sprite-display.js";
 import { sceneJson } from "./model-json.js";
 import type { Group, Node } from "fourJS/scene";
 import { sceneAnimations } from "./model-animation.js";
@@ -105,6 +106,12 @@ export function exportModel(
   worldTexture?: (uri: string) => Texture | null,
 ): Blob {
   const format = extension.toLowerCase().replace(/^\./, "");
+  if (
+    format !== "json" &&
+    format !== "obj" &&
+    exportExtensions.includes(format)
+  )
+    requireMeshExport(scene);
   const options = {
     animations:
       format === "glb" || format === "gltf"
@@ -133,6 +140,7 @@ export function exportModel(
           if (node.metadata.editorId === selectedId) selected = node;
         });
       if (!selected) throw new Error("Select an object to export.");
+      requireMeshExport(selected);
       const obj = exportMeshSceneObj(selected);
       if (!/^(?:p|l|f) /m.test(obj))
         throw new Error("Choose an object with geometry to export.");

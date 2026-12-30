@@ -87,13 +87,14 @@ export function properties(
         (id) => parents.find((p) => p.id === id)?.name ?? "Scene",
       ),
     );
-    if (mesh || light)
+    const sprite = item.kind === "Sprite";
+    if ((mesh && !sprite) || light)
       basic.append(
         flag("Cast shadow", !!item.castShadow, (v) =>
           patch({ castShadow: v }, "Cast shadow"),
         ),
       );
-    if (mesh)
+    if (mesh && !sprite)
       basic.append(
         flag("Receive shadow", item.receiveShadow ?? true, (v) =>
           patch({ receiveShadow: v }, "Receive shadow"),
@@ -101,6 +102,9 @@ export function properties(
         flag("Frustum culling", item.frustumCulled ?? true, (v) =>
           patch({ frustumCulled: v }, "Frustum culling"),
         ),
+      );
+    if (mesh)
+      basic.append(
         numeric(
           "Render order",
           item.renderOrder ?? 0,
@@ -297,7 +301,7 @@ export function properties(
             );
         }
       }
-      group.append(geometryTools(session, item));
+      if (!sprite) group.append(geometryTools(session, item));
       if (item.mesh?.morphs) {
         morphs = morphControls(session, item, preview);
         group.append(morphs.panel);

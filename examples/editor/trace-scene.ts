@@ -1,6 +1,6 @@
 import { StandardMaterial } from "fourJS/materials";
 import { Matrix3, Matrix4, Vector3, parseColor } from "fourJS/math";
-import { Mesh, Texture, float16Words } from "fourJS/render";
+import { CameraFacingSprite, Mesh, Texture, float16Words } from "fourJS/render";
 import {
   DirectionalLight,
   HemisphereLight,
@@ -154,6 +154,8 @@ export function traceScene(
   const normalMatrix = new Matrix3();
   function visit(node: Node) {
     if (!node.visible || !node.enabled) return;
+    if (node instanceof CameraFacingSprite)
+      throw Error("Use raster rendering for camera-facing sprites.");
     if (
       node instanceof Mesh &&
       node.material instanceof StandardMaterial &&

@@ -52,7 +52,11 @@ The editor loads codecs from its own build on demand. Draco and Basis are pinned
 
 PNG, JPEG and WebP material images can be embedded or supplied as companions. BMP, GIF and TGA companions are converted to PNG. A GIF supplies its first frame. The material picker also accepts these formats and scales images to at most 1,536 pixels on the longest edge. For the model importer, each image may be up to 4,096 pixels per edge and the batch can decode up to 16,777,216 pixels. Material data URLs are limited to 4 MiB each and 24 MiB in aggregate. Each material can use up to eight maps. Texture preview and re-export use a maximum edge of 2,048 pixels.
 
-#Object JSON stores point clouds as editable points with their vertex colors, indices, point size and size attenuation. Orthographic cameras use pixel sizes. With a perspective camera, enable **Size attenuation** for points that shrink with distance.
+Object JSON keeps a camera-facing Sprite and its SpriteMaterial with center, tint, local color map, screen rotation, size attenuation, opacity, alpha test, alpha hash, blending and depth controls. Use an untransformed color map. Sprites resized with **Width** or **Height** export under an extra transform so their children and animated scale stay unchanged. Prefer **Scale** when you want a single node.
+
+Mesh formats cannot preserve a camera-facing sprite. Hide sprites to export the other objects or choose **Object (.json)** to keep them. OBJ checks only the selected subtree. Use raster rendering for stills and video that include sprites.
+
+Object JSON stores point clouds as editable points with their vertex colors, indices, point size and size attenuation. Orthographic cameras use pixel sizes. With a perspective camera, enable **Size attenuation** for points that shrink with distance.
 
 Object JSON keeps the four edges and zoom of an orthographic camera. Imported orthographic cameras use **Custom frustum** so a change of viewport shape preserves their framing. glTF stores the projected half-width and half-height, including zoom. It requires a centered lens. For an off-center lens, export Object JSON or save the project.
 

@@ -51,10 +51,10 @@ export type MapSlot = keyof typeof mapSlots;
 /** Slots that can be assigned from the texture library and the material inspector. */
 export function textureSlots(
   model: MaterialFields["material"],
-  mode?: "triangles" | "lines" | "points",
+  mode?: "triangles" | "lines" | "points" | "sprite",
 ): ("texture" | MapSlot)[] {
   if (mode === "lines") return [];
-  if (mode === "points") return ["texture"];
+  if (mode === "points" || mode === "sprite") return ["texture"];
   if (model === "node") return [];
   const physical = [
     "clearcoat",
@@ -76,6 +76,7 @@ export function textureSlots(
 export const materialNumbers = {
   emissiveIntensity: ["Emission strength", 1, 0, 20],
   alphaTest: ["Alpha test", 0, 0, 1],
+  spriteRotation: ["Screen rotation (°)", 0, -36000, 36000],
   pointSize: ["Point size", 3, 0, 1000],
   dashSize: ["Dash size", 0.3, 0.0001, 10000],
   gapSize: ["Gap size", 0.15, 0, 10000],
@@ -114,6 +115,7 @@ const toggles = [
   "forceSinglePass",
   "vertexColors",
   "sizeAttenuation",
+  "alphaHash",
 ] as const;
 type Numeric = keyof typeof materialNumbers;
 type Tint = keyof typeof materialColors;

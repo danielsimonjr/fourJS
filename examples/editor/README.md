@@ -47,6 +47,8 @@ Drag the divider to resize the desktop inspector. Double-click it to restore the
 
 Drag an object onto another object to parent it, or onto the Scene heading to move it to the root. Use **Object → Parent** for the same operation without dragging. Ctrl or ⌘ click extends a selection. Grouping, duplicating, pasting and deleting include descendants and create one history entry per operation. A parent change that would introduce shear or a cycle is refused. Reparenting animated objects preserves poses at sampled key times. Interpolation between keys can differ under a rotating or scaling parent.
 
+Choose **Add → Sprite** for a camera-facing image. Set **Center X** and **Center Y** in **Geometry** to place its pivot. The default (0.5, 0.5) places it in the middle and (0, 0) places it at the lower left. In **Advanced material**, assign a **Color map** and adjust **Screen rotation**. Set the tint to white to keep the original colors. Turn off **Size attenuation** to keep a constant apparent size as the camera moves closer or farther away. The viewport and published player face each sprite toward the active camera.
+
 | Action                           | Default control                   |
 | -------------------------------- | --------------------------------- |
 | Orbit, pan, zoom                 | Drag, right drag, scroll or pinch |

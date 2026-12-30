@@ -219,8 +219,11 @@ export function inspector(
       show(value);
       if (displayed) preview({ ...displayed, [key]: value });
     };
-    readers.push((item) => show(item[key]));
     const line = row(label, range, number);
+    readers.push((item) => {
+      line.hidden = item.kind === "Sprite";
+      show(item[key]);
+    });
     line.classList.add("finish");
     material.append(line);
   }

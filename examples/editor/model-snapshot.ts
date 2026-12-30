@@ -9,8 +9,8 @@ import {
   UnlitMaterial,
   type Material,
 } from "fourJS/materials";
-import { Euler, linearToSrgb } from "fourJS/math";
-import { Mesh, PointCloud, Texture } from "fourJS/render";
+import { Euler, linearToSrgb, Matrix3 } from "fourJS/math";
+import { CameraFacingSprite, Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
   DirectionalLight,
@@ -23,6 +23,7 @@ import {
   type Skeleton,
 } from "fourJS/scene";
 import type { MapSlot, SurfaceOptions } from "./material-options.js";
+import { spriteBlending } from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
 import { object } from "./project.js";
@@ -169,6 +170,37 @@ export class ModelSnapshot {
     if (image.length > 4 * 1024 * 1024 || this.#textureChars > 64 * 1024 * 1024)
       throw new Error("Embedded textures exceed the editor's image budget.");
     return image;
+  }
+
+  #sprite(item: Item, node: CameraFacingSprite) {
+    const material = node.material;
+    if (node.uvMatrix && !node.uvMatrix.equals(new Matrix3()))
+      throw new Error(
+        "Bake sprite UV transforms into the color map before importing.",
+      );
+    item.kind = "Sprite";
+    item.geometry = { centerX: node.anchor.x, centerY: node.anchor.y };
+    item.color = swatch(material.tint);
+    item.side = material.side;
+    item.opacity = material.opacity * material.tint[3];
+    item.renderOrder = node.renderOrder;
+    item.castShadow = node.castShadow;
+    item.receiveShadow = node.receiveShadow;
+    item.surface = {
+      spriteRotation: node.screenRotation * degrees,
+      sizeAttenuation: node.sizeAttenuation,
+      blending: spriteBlending(material),
+      alphaHash: material.alphaHash,
+      alphaTest: material.alphaCutoff ?? 0,
+      depthWrite: material.depthWrite,
+      depthTest: material.depthTest,
+      transparent: material.transparent,
+      forceSinglePass: material.forceSinglePass,
+    };
+    if ("generatedTexture" in material && material.generatedTexture) return;
+    const image = this.#image(material.texture);
+    if (!image) throw new Error("Expected a local sprite color map.");
+    item.texture = image;
   }
 
   #finish(
@@ -369,7 +401,10 @@ export class ModelSnapshot {
       const keys = frames?.get(node);
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
-      if (node instanceof PointCloud) {
+      if (node instanceof CameraFacingSprite) {
+        this.#sprite(item, node);
+        this.#append(item, name, parentId);
+      } else if (node instanceof PointCloud) {
         // The render proxy expands points into quads for the active camera.
         // Keep the authored streams, indices and draw range instead.
         if (!(node.material instanceof PointMaterial))

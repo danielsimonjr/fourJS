@@ -14,6 +14,7 @@ import { linearToSrgb } from "fourJS/math";
 import { Mesh, Texture } from "fourJS/render";
 import type { Group } from "fourJS/scene";
 import { dashPattern, lineWarning } from "./line-display.js";
+import { EditorSprite } from "./sprite-display.js";
 import { pointStyle } from "./material-options.js";
 import type { Item } from "./types.js";
 
@@ -116,25 +117,44 @@ function writeScene(
   const meta: ThreeTextureJSONMeta = { images: {}, textures: {} };
   const mapped = new Map<Material, Record<string, unknown>>();
   const modes = new Map<Material, string>();
+  const sprites = new Map<Material, EditorSprite>();
   function register(material: Material, mode: string) {
     modes.set(material, mode);
     const maps: Record<string, unknown> = {};
     function add(slot: string, texture: unknown) {
       if (!(texture instanceof Texture)) return;
-      let record = meta.textures[texture.id];
+      // One decoded image can supply a sprite color and a mesh data map.
+      // Give the color binding an sRGB view without retagging the other use.
+      const sprite = mode === "sprite";
+      const key = sprite ? texture.id + "-sprite" : texture.id;
+      let record = meta.textures[key];
       if (!record) {
         const uri = textureImage(texture);
         if (uri) {
           record = writeThreeTexture(texture);
           record.flipY = true;
-          meta.textures[texture.id] = record;
+          if (sprite && uri.length > 4 * 1024 * 1024)
+            throw new Error(
+              "The sprite image exceeds the 4 MiB texture limit.",
+            );
           const image = String(record.image);
           meta.images[image] = { uuid: image, url: uri };
-        } else record = writeThreeTexture(texture, meta);
+        } else
+          record = writeThreeTexture(texture, {
+            images: meta.images,
+            textures: {},
+          });
+        if (sprite) {
+          record.uuid = key;
+          record.colorSpace = "srgb";
+        }
+        meta.textures[key] = record;
       }
       maps[slot] = record.uuid;
       mapped.set(material, maps);
     }
+    const sprite = sprites.get(material);
+    if (sprite) add("map", sprite.colorMap);
     if (
       material instanceof StandardMaterial ||
       material instanceof UnlitMaterial
@@ -162,6 +182,11 @@ function writeScene(
     }
   }
   scene.traverse((node) => {
+    if (node instanceof EditorSprite) {
+      sprites.set(node.material, node);
+      register(node.material, "sprite");
+      return;
+    }
     if (!(node instanceof Mesh)) return;
     const mesh = node as Mesh<Material | readonly Material[]>;
     const slots = mesh.material;
@@ -177,6 +202,8 @@ function writeScene(
     images: Object.values(meta.images),
     textures: Object.values(meta.textures),
     material(material, fields) {
+      const sprite = sprites.get(material);
+      if (sprite) return { ...sprite.record(), ...mapped.get(material) };
       if (!(
         material instanceof StandardMaterial ||
         material instanceof UnlitMaterial

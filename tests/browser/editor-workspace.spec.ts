@@ -661,3 +661,87 @@ test("keys material fades and visibility without overwriting static appearance",
   await expect(field("Hex color")).toHaveValue(original);
   expect(errors).toEqual([]);
 });
+
+test("edits and picks a camera-facing Sprite and reopens its textured Object JSON", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await menu(page, "Add", "Sprite");
+  await number(page, "Center X", "0.4");
+  await expect(page.getByLabel("Roughness", { exact: true })).toBeHidden();
+  await expect(button(page, "Convert to mesh")).toHaveCount(0);
+  await number(page, "Hex color", "ffffff");
+  await page.getByText("Advanced material", { exact: true }).click();
+  await number(page, "Screen rotation (°)", "30");
+  const png = await page.evaluate(() => {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 8;
+    const context = tile.getContext("2d")!;
+    context.fillStyle = "#13ec56";
+    context.fillRect(0, 0, 8, 8);
+    return tile.toDataURL().split(",")[1];
+  });
+  await page.getByLabel("Color map file", { exact: true }).setInputFiles({
+    name: "flag.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(page.getByAltText("Color map")).toHaveCount(1);
+  const buffer = await download(page, "Object (.json)");
+  expect(JSON.parse(buffer.toString())).toMatchObject({
+    object: {
+      type: "Scene",
+      children: [{ type: "Sprite", center: [0.4, 0.5] }],
+    },
+    materials: [
+      {
+        type: "SpriteMaterial",
+        map: expect.any(String),
+        color: 0xffffff,
+        rotation: Math.PI / 6,
+      },
+    ],
+    textures: [{ colorSpace: "srgb" }],
+    images: [{ url: expect.stringMatching(/^data:image\/png/) }],
+  });
+  await menu(page, "File", "New scene");
+  await page
+    .locator("#file")
+    .setInputFiles({ name: "art.json", mimeType: "application/json", buffer });
+  await expect(button(page, "Sprite")).toBeVisible();
+  const image = await download(page, "Viewport image (.png)");
+  const center = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + base64;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    let x = 0,
+      y = 0,
+      count = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] < 40 && data[i + 1] > 220 && data[i + 2] < 110) {
+        x += (i / 4) % image.width;
+        y += Math.floor(i / 4 / image.width);
+        count++;
+      }
+    return { x: x / count / image.width, y: y / count / image.height, count };
+  }, image.toString("base64"));
+  expect(center.count).toBeGreaterThan(500);
+  const viewport = page.locator("#stage > canvas");
+  const box = (await viewport.boundingBox())!;
+  await viewport.click({
+    position: { x: box.width * 0.15, y: box.height * 0.6 },
+  });
+  await expect(page.getByLabel("Center X", { exact: true })).toBeHidden();
+  await viewport.click({
+    position: { x: box.width * center.x, y: box.height * center.y },
+  });
+  await expect(page.getByLabel("Center X", { exact: true })).toHaveValue("0.4");
+  expect(errors).toEqual([]);
+});

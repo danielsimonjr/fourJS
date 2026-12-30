@@ -83,10 +83,9 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   const panel = section("Advanced material");
   const points = item.mesh?.mode === "points";
   const lines = item.mesh?.mode === "lines";
-  const model =
-    lines || points
-      ? "basic"
-      : (item.material ?? (item.kind === "Sprite" ? "basic" : "standard"));
+  const sprite = item.kind === "Sprite";
+  const mesh = !sprite && !lines && !points;
+  const model = mesh ? (item.material ?? "standard") : "basic";
   const surface = item.surface ?? {};
   function change(patch: Partial<Finish>) {
     const current = session.items.find((i) => i.id === item.id);
@@ -140,8 +139,8 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
             (lineStyle) => edit({ lineStyle }),
           ),
         ]
-      : points
-        ? [row("Type", ui("span", "", "Points"))]
+      : points || sprite
+        ? [row("Type", ui("span", "", sprite ? "Sprite" : "Points"))]
         : [
             options("Type", model, materials, (material) =>
               change({ material }),
@@ -153,10 +152,36 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
               (side) => change({ side }),
             ),
           ]),
-    swatch("Emissive", item.emissive ?? "#000000", (emissive) =>
-      change({ emissive }),
-    ),
   );
+  if (sprite) {
+    const label = "Size attenuation";
+    panel.append(
+      numeric(
+        "Screen rotation (°)",
+        surface.spriteRotation ?? 0,
+        -36000,
+        36000,
+        (spriteRotation) => edit({ spriteRotation }),
+      ),
+      row(
+        label,
+        toggle(label, surface.sizeAttenuation ?? true, (sizeAttenuation) =>
+          edit({ sizeAttenuation }),
+        ),
+      ),
+      row(
+        "Alpha hash",
+        toggle("Alpha hash", surface.alphaHash ?? false, (alphaHash) =>
+          edit({ alphaHash }),
+        ),
+      ),
+    );
+  } else
+    panel.append(
+      swatch("Emissive", item.emissive ?? "#000000", (emissive) =>
+        change({ emissive }),
+      ),
+    );
   if (points) {
     const { size, sizeAttenuation: attenuation } = pointStyle(surface);
     panel.append(
@@ -201,7 +226,7 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
     const warning = lineWarning(item.mesh, surface);
     if (warning) panel.append(ui("p", "", warning));
   }
-  if (!points && !lines)
+  if (mesh)
     panel.append(
       number("emissiveIntensity"),
       row(
@@ -269,8 +294,11 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
       replace("texture", value),
     ),
   );
-  const slots = textureSlots(item.material, item.mesh?.mode);
-  if (!points && !lines)
+  const slots = textureSlots(
+    item.material,
+    sprite ? "sprite" : item.mesh?.mode,
+  );
+  if (mesh)
     for (const slot of Object.keys(mapSlots) as MapSlot[]) {
       const image = surface.maps?.[slot];
       // Keep a previously applied map removable after a material change.
@@ -298,19 +326,20 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   );
   for (const [key, label, initial] of [
     ["vertexColors", "Vertex colors", true],
-    ["transparent", "Transparent", (item.opacity ?? 1) < 1],
+    ["transparent", "Transparent", sprite || (item.opacity ?? 1) < 1],
     ["forceSinglePass", "Single pass", false],
     ["depthTest", "Depth test", true],
-    ["depthWrite", "Depth write", (item.opacity ?? 1) >= 1],
+    ["depthWrite", "Depth write", sprite || (item.opacity ?? 1) >= 1],
   ] as const)
-    render.append(
-      row(
-        label,
-        toggle(label, surface[key] ?? initial, (value) =>
-          edit({ [key]: value }),
+    if (!sprite || key !== "vertexColors")
+      render.append(
+        row(
+          label,
+          toggle(label, surface[key] ?? initial, (value) =>
+            edit({ [key]: value }),
+          ),
         ),
-      ),
-    );
+      );
   const data = ui("textarea");
   data.ariaLabel = "Material user data";
   data.value = JSON.stringify(surface.userData ?? {}, null, 2);
