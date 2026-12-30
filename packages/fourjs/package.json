@@ -306,6 +306,22 @@
       "types": "./dist/compat/addons/loaders/KTXLoader.d.ts",
       "import": "./dist/compat/addons/loaders/KTXLoader.js"
     },
+    "./compat/addons/loaders/IESLoader.js": {
+      "types": "./dist/compat/addons/loaders/IESLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/IESLoader.js"
+    },
+    "./compat/addons/loaders/LUT3dlLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUT3dlLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUT3dlLoader.js"
+    },
+    "./compat/addons/loaders/LUTCubeLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUTCubeLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUTCubeLoader.js"
+    },
+    "./compat/addons/loaders/LUTImageLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUTImageLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUTImageLoader.js"
+    },
     "./compat/addons/loaders/EXRLoader.js": {
       "types": "./dist/compat/addons/loaders/EXRLoader.d.ts",
       "import": "./dist/compat/addons/loaders/EXRLoader.js"

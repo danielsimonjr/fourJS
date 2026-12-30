@@ -156,38 +156,7 @@ export class ImageBitmapLoader extends RasterLoader<BitmapImage> {
     assets: AssetManager<AbortSignal>,
     options: AssetLoadOptions,
   ) {
-    const settings = { ...this.options };
-    const { createImageBitmap } = globalThis as {
-      createImageBitmap?: (
-        blob: Blob,
-        options: BitmapDecodeOptions,
-      ) => Promise<BitmapImage>;
-    };
-    if (!createImageBitmap)
-      throw new Error("ImageBitmap loading needs createImageBitmap.");
-    return decode(url, assets, options, async (blob) => {
-      if (
-        settings.resizeWidth !== undefined ||
-        settings.resizeHeight !== undefined
-      ) {
-        const header = probeImage(await blob.arrayBuffer())!;
-        const w =
-          settings.resizeWidth ??
-          Math.ceil((header.width * settings.resizeHeight!) / header.height);
-        const h =
-          settings.resizeHeight ??
-          Math.ceil((header.height * settings.resizeWidth!) / header.width);
-        if (
-          !Number.isSafeInteger(w) ||
-          !Number.isSafeInteger(h) ||
-          w < 1 ||
-          h < 1 ||
-          w * h * 4 > DEFAULT_MAXIMUM_DECODED_BYTES
-        )
-          throw new RangeError("Invalid image resize dimensions.");
-      }
-      return createImageBitmap(blob, settings);
-    });
+    return readBitmap(url, assets, options, { ...this.options });
   }
   override load(
     url: string,
@@ -395,4 +364,44 @@ export class DataTextureLoader extends Loader<DataTexture> {
     );
     return texture;
   }
+}
+
+/** Decode a bounded bitmap with caller-selected color conversion and orientation. Close the result after use. */
+export function readBitmap(
+  url: string,
+  assets: AssetManager<AbortSignal>,
+  options: AssetLoadOptions,
+  settings: BitmapDecodeOptions,
+) {
+  const { createImageBitmap } = globalThis as {
+    createImageBitmap?: (
+      blob: Blob,
+      options: BitmapDecodeOptions,
+    ) => Promise<BitmapImage>;
+  };
+  if (!createImageBitmap)
+    throw new Error("ImageBitmap loading needs createImageBitmap.");
+  return decode(url, assets, options, async (blob) => {
+    if (
+      settings.resizeWidth !== undefined ||
+      settings.resizeHeight !== undefined
+    ) {
+      const header = probeImage(await blob.arrayBuffer())!;
+      const w =
+        settings.resizeWidth ??
+        Math.ceil((header.width * settings.resizeHeight!) / header.height);
+      const h =
+        settings.resizeHeight ??
+        Math.ceil((header.height * settings.resizeWidth!) / header.width);
+      if (
+        !Number.isSafeInteger(w) ||
+        !Number.isSafeInteger(h) ||
+        w < 1 ||
+        h < 1 ||
+        w * h * 4 > DEFAULT_MAXIMUM_DECODED_BYTES
+      )
+        throw new RangeError("Invalid image resize dimensions.");
+    }
+    return createImageBitmap(blob, settings);
+  });
 }

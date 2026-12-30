@@ -3,6 +3,31 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Compare native depth bytes and encoded view normals on each GPU backend. */
 export function registerSurfaceTest(gpu: boolean) {
+  test("samples linear CUBE and browser-decoded image tables on a mesh", async ({
+    page,
+  }) => {
+    await loadProbe(page, "compat-color-tables-page.mjs", "[data-lut-sample=ready]");
+    const pixels = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as { sampleTables(gpu: boolean): Promise<number[]> }
+        ).sampleTables(enabled),
+      gpu,
+    );
+    const green = [0, 255, 0, 255],
+      red = [255, 0, 0, 255];
+    expect(pixels).toEqual([
+      0,
+      0,
+      255,
+      255,
+      ...green,
+      ...red,
+      ...green,
+      ...red,
+    ]);
+  });
+
   test("exports a live half-float target and samples the recovered HDR texture", async ({
     page,
   }) => {

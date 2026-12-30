@@ -73,7 +73,11 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
 | `three/addons/loaders/HDRCubeTextureLoader.js`   | `./compat/addons/loaders/HDRCubeTextureLoader.js`   |
 | `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
+| `three/addons/loaders/IESLoader.js`              | `./compat/addons/loaders/IESLoader.js`              |
 | `three/addons/loaders/KTXLoader.js`              | `./compat/addons/loaders/KTXLoader.js`              |
+| `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
+| `three/addons/loaders/LUTCubeLoader.js`          | `./compat/addons/loaders/LUTCubeLoader.js`          |
+| `three/addons/loaders/LUTImageLoader.js`         | `./compat/addons/loaders/LUTImageLoader.js`         |
 | `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
 | `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
 | `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
@@ -678,3 +682,20 @@ const label = new TextGeometry("Level 1", { font, size: 1, depth: 0.1 });
 ```
 
 Text produces buffer geometry with cap and wall groups. Use the buffer geometry API to edit its vertices. The constructor does not inherit from `ExtrudeGeometry`. Saved geometry contains the generated buffers so reopening works without the typeface or a JavaScript sampling function. Project decals onto the base mesh pose. Instance transforms are not applied.
+
+### Load a color table or measured light profile
+
+```js
+import { FloatType } from "three";
+import { LUTCubeLoader } from "three/addons/loaders/LUTCubeLoader.js";
+import { IESLoader } from "three/addons/loaders/IESLoader.js";
+
+const grade = await new LUTCubeLoader()
+  .setType(FloatType)
+  .loadAsync("grade.cube");
+const intensity = await new IESLoader().loadAsync("lamp.ies");
+```
+
+Read the volume from `grade.texture3D`. Normalize the input color with `domainMin` and `domainMax` before sampling. The default byte format clamps outputs to the unit interval. Float tables retain the original samples on the CPU and upload as RGBA16F. `LUT3dlLoader` reads 3DL data and `LUTImageLoader` accepts an RGBA strip of square slices in either direction. Its `flip` option reverses the rows inside each slice.
+
+An IES texture stores peak-normalized intensity. The horizontal axis measures polar angle and the vertical axis measures azimuth. Axially symmetric lights only require one row. Assigning a color table or light profile to a shader is a separate step.

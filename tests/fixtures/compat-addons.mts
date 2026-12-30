@@ -800,3 +800,16 @@ export function wideStrokes(mesh: import("three").Mesh) {
     new WideEdges(wire, nodes),
   ];
 }
+
+import { IESLoader } from "three/addons/loaders/IESLoader.js";
+import { LUT3dlLoader } from "three/addons/loaders/LUT3dlLoader.js";
+import { LUTCubeLoader } from "three/addons/loaders/LUTCubeLoader.js";
+import { LUTImageLoader } from "three/addons/loaders/LUTImageLoader.js";
+
+export async function lightTables(text: string, url: string) {
+  const cube = new LUTCubeLoader().setType(UnsignedByteType).parse(text);
+  const image = await new LUTImageLoader().loadAsync(url);
+  const dl = await new LUT3dlLoader().loadAsync(url);
+  const ies = new IESLoader().setDataType(UnsignedByteType).parse(text);
+  return [cube.domainMax.x, dl.texture3D.depth, image.size, ies.image?.width];
+}
