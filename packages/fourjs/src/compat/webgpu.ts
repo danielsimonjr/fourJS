@@ -4,6 +4,11 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import { instanceBatching } from "./instance-batching.js";
+import {
+  Texture as NativeTexture,
+  GGX_DFG_LUT_SIZE,
+  ggxDfgLutBytes,
+} from "@fourjs/render";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
 export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
@@ -53,6 +58,7 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
   #colorNode?: TslNode | null;
   #opacityNode?: TslNode | null;
   #constant = new Color();
+  #lookup?: NativeTexture;
   constructor(options: MeshBasicNodeMaterialParameters = {}) {
     super();
     this.setValues(options);
@@ -98,13 +104,33 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
         );
       builder.output.color = color;
       const next = builder.build({ transparent: this.transparent });
+      let lookup: NativeTexture | undefined;
       try {
         bindTslUniforms(builder, next);
+        if (
+          next.reflection.textures.some(
+            (texture) => texture.name === "fourDfgLut",
+          )
+        ) {
+          lookup =
+            this.#lookup ??
+            new NativeTexture({
+              width: GGX_DFG_LUT_SIZE,
+              height: GGX_DFG_LUT_SIZE,
+              format: "rgba16float",
+              filter: "linear",
+              data: ggxDfgLutBytes(),
+            });
+          next.setTexture("fourDfgLut", lookup);
+        }
       } catch (error) {
+        if (lookup !== this.#lookup) lookup?.dispose();
         next.dispose();
         throw error;
       }
       this.nativeMaterial?.dispose();
+      if (lookup !== this.#lookup) this.#lookup?.dispose();
+      this.#lookup = lookup;
       this.nativeMaterial = next;
       this.#constant.copy(this.color);
       this.#colorNode = this.colorNode;
@@ -114,5 +140,10 @@ export class MeshBasicNodeMaterial extends GraphMaterial {
       this.nativeMaterial,
       this.transparent && !this.opacityNode ? this.opacity : 1,
     );
+  }
+  override dispose() {
+    this.#lookup?.dispose();
+    this.#lookup = undefined;
+    super.dispose();
   }
 }

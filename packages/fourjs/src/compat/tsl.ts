@@ -122,6 +122,7 @@ export {
   type UniformInput,
 } from "./tsl-uniforms.js";
 export * from "./tsl-color.js";
+export * from "./tsl-lighting.js";
 export * from "./tsl-integers.js";
 export * from "./tsl-uv.js";
 export * from "./tsl-attributes.js";
