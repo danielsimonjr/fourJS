@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4598,
+    "totalFiles": 4613,
     "totalModules": 6,
-    "totalExports": 15413
+    "totalExports": 15438
   },
   "modules": {
     "benchmarks": {
@@ -16330,6 +16330,48 @@
         ],
         "exports": []
       },
+      "packages/fourjs/tests/compat-math-addons.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/Capsule.ts",
+            "imports": ["Capsule"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/OBB.ts",
+            "imports": ["OBB"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+            "imports": ["MeshSurfaceSampler"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/ColorConverter.ts",
+            "imports": ["ColorConverter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/ColorSpaces.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/math/Lut.ts",
+            "imports": ["Lut", "ColorMapKeywords"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/tests/compat-math.test.mjs": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -16565,6 +16607,61 @@
           {
             "file": "packages/render/src/index.ts",
             "imports": ["beginShaderDrawUpdates", "liveTextureCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["emitShaderGraphGlsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["emitShaderGraphWgsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-node-primitives.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["liveGeometryCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": [
+              "liveMaterialCount",
+              "ShaderPointMaterial",
+              "SHADER_LIGHT_SLOTS"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "liveTextureCount",
+              "buildRenderList",
+              "buildViewRenderList"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["createFullscreenViewport"],
             "typeOnly": false
           },
           {
@@ -38505,7 +38602,11 @@
         "internalDependencies": [
           {
             "file": "packages/materials/src/index.ts",
-            "imports": ["SpriteMaterial"],
+            "imports": [
+              "SpriteMaterial",
+              "NodeMaterialBuilder",
+              "shaderSpriteNodeClipPosition"
+            ],
             "typeOnly": false
           },
           {
@@ -40808,12 +40909,16 @@
         "internalDependencies": [
           {
             "file": "packages/geometry/src/index.ts",
-            "imports": ["BufferGeometry"],
+            "imports": ["BufferGeometry", "BufferAttribute"],
             "typeOnly": false
           },
           {
             "file": "packages/materials/src/index.ts",
-            "imports": ["PointMaterial"],
+            "imports": [
+              "PointMaterial",
+              "ShaderPointMaterial",
+              "NodeMaterialBuilder"
+            ],
             "typeOnly": false
           },
           {
@@ -53249,6 +53354,18 @@
         ],
         "exports": []
       },
+      "tests/browser/compat-lut.spec.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/compat-media.spec.ts": {
         "externalDependencies": ["@playwright/test", "vite"],
         "nodeDependencies": ["node:url"],
@@ -53259,6 +53376,18 @@
         "externalDependencies": ["@playwright/test", "vite"],
         "nodeDependencies": ["node:url"],
         "internalDependencies": [],
+        "exports": []
+      },
+      "tests/browser/compat-node-primitives.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-node-primitives-check.ts",
+            "imports": ["registerNodePrimitives"],
+            "typeOnly": false
+          }
+        ],
         "exports": []
       },
       "tests/browser/compat-node-surface.spec.ts": {
@@ -57477,6 +57606,18 @@
         ],
         "exports": []
       },
+      "tests/browser/fixtures/compat-lut-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/math/Lut.ts",
+            "imports": ["Lut"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/fixtures/compat-media-page.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -57530,6 +57671,35 @@
           {
             "file": "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
             "imports": ["PointerLockControls"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/fixtures/compat-node-primitives-check.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerNodePrimitives"]
+      },
+      "tests/browser/fixtures/compat-node-primitives-page.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -77459,6 +77629,18 @@
           {
             "file": "tests/browser/fixtures/compat-instanced-check.ts",
             "imports": ["registerInstancedGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/webgpu/compat-node-primitives.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-node-primitives-check.ts",
+            "imports": ["registerNodePrimitives"],
             "typeOnly": false
           }
         ],
@@ -99521,6 +99703,61 @@
         ],
         "exports": ["gltfExtras", "gltfSurface"]
       },
+      "packages/fourjs/src/compat/addons/math/Capsule.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Capsule"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["Capsule"]
+      },
+      "packages/fourjs/src/compat/addons/math/ColorConverter.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["hsvToRGB", "rgbToHSV"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["ColorConverter"]
+      },
+      "packages/fourjs/src/compat/addons/math/ColorSpaces.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/color-management.ts",
+            "imports": ["ColorManagement"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "DisplayP3ColorSpace",
+          "LinearDisplayP3ColorSpace",
+          "ExtendedSRGBColorSpace",
+          "LinearRec2020ColorSpace",
+          "DisplayP3ColorSpaceImpl",
+          "LinearDisplayP3ColorSpaceImpl",
+          "ExtendedSRGBColorSpaceImpl",
+          "LinearRec2020ColorSpaceImpl"
+        ]
+      },
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -99532,6 +99769,77 @@
           }
         ],
         "exports": ["ImprovedNoise"]
+      },
+      "packages/fourjs/src/compat/addons/math/Lut.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["ScalarColorMap", "ScalarColorStop"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/canvas-element.ts",
+            "imports": ["createCanvasElement"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ColorMapKeywords", "Lut"]
+      },
+      "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["MeshSurfaceSampler"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["ColorRGBA"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["MathUtils", "Vector3", "Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/gl-buffer-attribute.ts",
+            "imports": ["GLBufferAttribute"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["MeshSurfaceSampler"]
+      },
+      "packages/fourjs/src/compat/addons/math/OBB.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["OBB"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["OBB"]
       },
       "packages/fourjs/src/compat/addons/math/SimplexNoise.ts": {
         "externalDependencies": [],
@@ -102546,6 +102854,7 @@
               "createNormalMaterial",
               "NodeMaterialBuilder",
               "NodeMaterial",
+              "NodeMaterialOptions",
               "ShaderExpression"
             ],
             "typeOnly": false
@@ -102610,6 +102919,72 @@
           "MeshNormalNodeMaterial",
           "MeshMatcapNodeMaterialParameters",
           "MeshMatcapNodeMaterial"
+        ]
+      },
+      "packages/fourjs/src/compat/node-primitives.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": [
+              "NodeMaterialBuilder",
+              "NodeMaterialOptions",
+              "SHADER_LIGHT_SLOTS",
+              "ShaderPointMaterial",
+              "shaderLineDashMask",
+              "shaderPointSpriteNodeClipPosition",
+              "shaderSpriteNodeClipPosition"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/material.ts",
+            "imports": ["DoubleSide"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/node-material.ts",
+            "imports": ["NodeMaterial", "NodeMaterialParameters"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/surface-materials.ts",
+            "imports": ["flag", "surfaceScalar"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl-attributes.ts",
+            "imports": ["cameraProjectionMatrix", "cameraViewport"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl-core.ts",
+            "imports": ["snapshot", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl-uniforms.ts",
+            "imports": ["materialValue"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl-uv.ts",
+            "imports": ["normalWorldGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "LineBasicNodeMaterialParameters",
+          "LineBasicNodeMaterial",
+          "LineDashedNodeMaterialParameters",
+          "LineDashedNodeMaterial",
+          "SpriteNodeMaterialParameters",
+          "SpriteNodeMaterial",
+          "PointsNodeMaterialParameters",
+          "PointsNodeMaterial",
+          "ShadowNodeMaterialParameters",
+          "ShadowNodeMaterial"
         ]
       },
       "packages/fourjs/src/compat/object3d.ts": {
@@ -102780,7 +103155,17 @@
           },
           {
             "file": "packages/materials/src/index.ts",
-            "imports": ["UnlitMaterial"],
+            "imports": [
+              "UnlitMaterial",
+              "NodeMaterial",
+              "PointMaterial",
+              "ShaderPointMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/node-primitives.ts",
+            "imports": ["LineBasicNodeMaterial", "PointsNodeMaterial"],
             "typeOnly": true
           },
           {
@@ -103565,6 +103950,11 @@
             "file": "packages/materials/src/index.ts",
             "imports": ["SpriteMaterial"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/node-primitives.ts",
+            "imports": ["SpriteNodeMaterial"],
+            "typeOnly": true
           },
           {
             "file": "packages/math/src/index.ts",
@@ -107184,6 +107574,22 @@
               "MeshStandardNodeMaterialParameters",
               "MeshToonNodeMaterial",
               "MeshToonNodeMaterialParameters"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/node-primitives.ts",
+            "imports": [
+              "LineBasicNodeMaterial",
+              "LineBasicNodeMaterialParameters",
+              "LineDashedNodeMaterial",
+              "LineDashedNodeMaterialParameters",
+              "PointsNodeMaterial",
+              "PointsNodeMaterialParameters",
+              "ShadowNodeMaterial",
+              "ShadowNodeMaterialParameters",
+              "SpriteNodeMaterial",
+              "SpriteNodeMaterialParameters"
             ],
             "typeOnly": false
           }
@@ -132887,7 +133293,7 @@
         "internalDependencies": [
           {
             "file": "packages/materials/src/index.ts",
-            "imports": ["SpriteMaterial"],
+            "imports": ["SpriteMaterial", "NodeMaterial"],
             "typeOnly": true
           },
           {
@@ -140310,7 +140716,7 @@
           },
           {
             "file": "packages/materials/src/index.ts",
-            "imports": ["SpriteMaterial"],
+            "imports": ["SpriteMaterial", "NodeMaterial"],
             "typeOnly": true
           },
           {
@@ -161109,19 +161515,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4598,
-    "totalSourceFiles": 4598,
+    "totalTypeScriptFiles": 4613,
+    "totalSourceFiles": 4613,
     "totalModules": 6,
-    "totalLinesOfCode": 1184854,
-    "totalExports": 15413,
-    "entryRoots": 100,
-    "reachableFiles": 1593,
+    "totalLinesOfCode": 1186349,
+    "totalExports": 15438,
+    "entryRoots": 106,
+    "reachableFiles": 1600,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 31,
-    "totalTypeOnlyImports": 2284,
+    "totalTypeOnlyImports": 2290,
     "noImporterFileCount": 12,
     "unusedExportsCount": 184,
     "circularDepsTruncated": false,
@@ -161129,13 +161535,13 @@
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 42,
-    "totalClasses": 941,
-    "totalInterfaces": 2026,
-    "totalFunctions": 3979,
+    "totalClasses": 950,
+    "totalInterfaces": 2029,
+    "totalFunctions": 3980,
     "totalTypeGuards": 77,
     "totalEnums": 25,
-    "totalConstants": 2281,
-    "totalReExports": 5542
+    "totalConstants": 2290,
+    "totalReExports": 5544
   },
   "reachability": {
     "roots": [
@@ -161184,6 +161590,12 @@
       "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts",
       "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
       "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts",
+      "packages/fourjs/src/compat/addons/math/Capsule.ts",
+      "packages/fourjs/src/compat/addons/math/ColorConverter.ts",
+      "packages/fourjs/src/compat/addons/math/ColorSpaces.ts",
+      "packages/fourjs/src/compat/addons/math/Lut.ts",
+      "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+      "packages/fourjs/src/compat/addons/math/OBB.ts",
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
       "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
       "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -161240,7 +161652,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1593,
+    "reachableCount": 1600,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

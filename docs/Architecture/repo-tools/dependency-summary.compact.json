@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4598,
-    "e": 15413,
-    "re": 5542
+    "f": 4613,
+    "e": 15438,
+    "re": 5544
   },
   "s": {
-    "loc": 1184854,
-    "cls": 941,
-    "int": 2026,
-    "fn": 3979,
+    "loc": 1186349,
+    "cls": 950,
+    "int": 2029,
+    "fn": 3980,
     "tg": 77,
     "en": 25,
-    "co": 2281,
-    "toi": 2284
+    "co": 2290,
+    "toi": 2290
   },
   "c": { "rtc": 0, "toc": 18, "rtf": 0, "tof": 42, "rtp": [] },
   "mod": {
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 135,
+      "f": 142,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -406,7 +406,11 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
+        "Capsule",
+        "ColorConverter",
         "ImprovedNoise",
+        "Lut",
+        "MeshSurfaceSampler",
         "SimplexNoise",
         "ColorKeyframeTrack",
         "BooleanKeyframeTrack",
@@ -574,6 +578,11 @@
         "MeshBasicNodeMaterial",
         "MeshNormalNodeMaterial",
         "MeshMatcapNodeMaterial",
+        "LineBasicNodeMaterial",
+        "LineDashedNodeMaterial",
+        "SpriteNodeMaterial",
+        "PointsNodeMaterial",
+        "ShadowNodeMaterial",
         "Object3D",
         "Group",
         "Scene",

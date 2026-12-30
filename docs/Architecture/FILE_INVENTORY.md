@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3665
+**Total files**: 3677
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1490 | A `src/` file in the module graph, reachable from a root.                                                    |
-| `build-entry` |      105 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
+| `reachable`   |     1491 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `build-entry` |      111 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1901 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1906 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3665** |                                                                                                              |
+| **Total**     | **3677** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,15 +32,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1599 |
-| `tests`    |  1901 |
+| `src`      |  1606 |
+| `tests`    |  1906 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   894 |
+| `(root)`                 |   899 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   361 |
 | `@fourjs/core`           |    43 |
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text`           |    74 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   579 |
+| `fourJS`                 |   586 |
 
 ## All files
 
@@ -805,7 +805,13 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/loaders/PLYLoader.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/STLLoader.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts`               | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/Capsule.ts`                    | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/ColorConverter.ts`             | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/ColorSpaces.ts`                | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts`              | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/Lut.ts`                        | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts`         | fourJS                 | src      | build-entry |
+| `packages/fourjs/src/compat/addons/math/OBB.ts`                        | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`               | fourJS                 | src      | build-entry |
 | `packages/fourjs/src/compat/addons/utils/attribute-utils.ts`           | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts`       | fourJS                 | src      | build-entry |
@@ -866,6 +872,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/mesh.ts`                                   | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/node-lighting.ts`                          | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/node-material.ts`                          | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/node-primitives.ts`                        | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/object3d.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/pmrem.ts`                                  | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/primitive-materials.ts`                    | fourJS                 | src      | reachable   |
@@ -3041,8 +3048,10 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/compat-environment.spec.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/compat-gl-buffer.spec.ts`                               | (root)                 | tests    | test        |
 | `tests/browser/compat-instanced.spec.ts`                               | (root)                 | tests    | test        |
+| `tests/browser/compat-lut.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/compat-media.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/compat-navigation.spec.ts`                              | (root)                 | tests    | test        |
+| `tests/browser/compat-node-primitives.spec.ts`                         | (root)                 | tests    | test        |
 | `tests/browser/compat-node-surface.spec.ts`                            | (root)                 | tests    | test        |
 | `tests/browser/context-loss.spec.ts`                                   | (root)                 | tests    | test        |
 | `tests/browser/control-flow.spec.ts`                                   | (root)                 | tests    | test        |
@@ -3111,6 +3120,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/compat-instanced-page.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-media-page.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-navigation-page.ts`                     | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-node-primitives-check.ts`               | (root)                 | tests    | test        |
+| `tests/browser/fixtures/compat-node-primitives-page.ts`                | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-node-surface-check.ts`                  | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-node-surface-page.ts`                   | (root)                 | tests    | test        |
 | `tests/browser/fixtures/compat-pmrem-check.ts`                         | (root)                 | tests    | test        |
@@ -3490,6 +3501,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/webgpu/compat-depth.spec.ts`                            | (root)                 | tests    | test        |
 | `tests/browser/webgpu/compat-environment.spec.ts`                      | (root)                 | tests    | test        |
 | `tests/browser/webgpu/compat-instanced.spec.ts`                        | (root)                 | tests    | test        |
+| `tests/browser/webgpu/compat-node-primitives.spec.ts`                  | (root)                 | tests    | test        |
 | `tests/browser/webgpu/compat-node-surface.spec.ts`                     | (root)                 | tests    | test        |
 | `tests/browser/webgpu/graph-resolve.spec.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/webgpu/inspector-grading.spec.ts`                       | (root)                 | tests    | test        |

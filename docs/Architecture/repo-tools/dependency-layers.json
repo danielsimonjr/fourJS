@@ -23331,6 +23331,79 @@
         "exports": ["gltfExtras", "gltfSurface"],
         "functions": ["gltfExtras", "gltfSurface"]
       },
+      "packages/fourjs/src/compat/addons/math/Capsule.ts": {
+        "description": "Capsule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Capsule"]
+          }
+        ],
+        "exports": ["Capsule"],
+        "classes": ["Capsule"]
+      },
+      "packages/fourjs/src/compat/addons/math/ColorConverter.ts": {
+        "description": "ColorConverter module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV"]
+          }
+        ],
+        "exports": ["ColorConverter"],
+        "classes": ["ColorConverter"]
+      },
+      "packages/fourjs/src/compat/addons/math/ColorSpaces.ts": {
+        "description": "Retain independent matrices. Calling define() with these descriptors is optional.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../color-management.js",
+            "imports": ["ColorManagement"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "DisplayP3ColorSpace",
+          "LinearDisplayP3ColorSpace",
+          "ExtendedSRGBColorSpace",
+          "LinearRec2020ColorSpace",
+          "DisplayP3ColorSpaceImpl",
+          "LinearDisplayP3ColorSpaceImpl",
+          "ExtendedSRGBColorSpaceImpl",
+          "LinearRec2020ColorSpaceImpl"
+        ],
+        "constants": [
+          "DisplayP3ColorSpace",
+          "LinearDisplayP3ColorSpace",
+          "ExtendedSRGBColorSpace",
+          "LinearRec2020ColorSpace",
+          "DisplayP3ColorSpaceImpl",
+          "LinearDisplayP3ColorSpaceImpl",
+          "ExtendedSRGBColorSpaceImpl",
+          "LinearRec2020ColorSpaceImpl"
+        ]
+      },
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts": {
         "description": "ImprovedNoise module",
         "externalDependencies": [],
@@ -23345,6 +23418,85 @@
         ],
         "exports": ["ImprovedNoise"],
         "classes": ["ImprovedNoise"]
+      },
+      "packages/fourjs/src/compat/addons/math/Lut.ts": {
+        "description": "Lut module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../../canvas-element.js",
+            "imports": ["createCanvasElement"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["ScalarColorMap", "ScalarColorStop"]
+          }
+        ],
+        "exports": ["ColorMapKeywords", "Lut"],
+        "classes": ["Lut"],
+        "constants": ["ColorMapKeywords"]
+      },
+      "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts": {
+        "description": "MeshSurfaceSampler module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["MathUtils", "Vector3", "Vector2"]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../gl-buffer-attribute.js",
+            "imports": ["GLBufferAttribute"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["MeshSurfaceSampler"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["ColorRGBA"]
+          }
+        ],
+        "exports": ["MeshSurfaceSampler"],
+        "classes": ["MeshSurfaceSampler"]
+      },
+      "packages/fourjs/src/compat/addons/math/OBB.ts": {
+        "description": "Native boxes already implement the complete oriented-box API, including the SAT tests.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["OBB"]
+          }
+        ],
+        "exports": ["OBB"],
+        "reExported": ["OBB"]
       },
       "packages/fourjs/src/compat/addons/math/SimplexNoise.ts": {
         "description": "SimplexNoise module",
@@ -26809,6 +26961,7 @@
               "createNormalMaterial",
               "NodeMaterialBuilder",
               "NodeMaterial",
+              "NodeMaterialOptions",
               "ShaderExpression"
             ]
           },
@@ -26834,6 +26987,75 @@
           "NodeMaterialParameters",
           "MeshNormalNodeMaterialParameters",
           "MeshMatcapNodeMaterialParameters"
+        ]
+      },
+      "packages/fourjs/src/compat/node-primitives.ts": {
+        "description": "node-primitives module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./material.js",
+            "imports": ["DoubleSide"]
+          },
+          {
+            "file": "./node-material.js",
+            "imports": ["NodeMaterial", "NodeMaterialParameters"]
+          },
+          {
+            "file": "./surface-materials.js",
+            "imports": ["flag", "surfaceScalar"]
+          },
+          {
+            "file": "./tsl-attributes.js",
+            "imports": ["cameraProjectionMatrix", "cameraViewport"]
+          },
+          {
+            "file": "./tsl-core.js",
+            "imports": ["snapshot", "TslNode"]
+          },
+          {
+            "file": "./tsl-uniforms.js",
+            "imports": ["materialValue"]
+          },
+          {
+            "file": "./tsl-uv.js",
+            "imports": ["normalWorldGeometry"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "NodeMaterialBuilder",
+              "NodeMaterialOptions",
+              "SHADER_LIGHT_SLOTS",
+              "ShaderPointMaterial",
+              "shaderLineDashMask",
+              "shaderPointSpriteNodeClipPosition",
+              "shaderSpriteNodeClipPosition"
+            ]
+          }
+        ],
+        "exports": [
+          "LineBasicNodeMaterial",
+          "LineDashedNodeMaterial",
+          "SpriteNodeMaterial",
+          "PointsNodeMaterial",
+          "ShadowNodeMaterial"
+        ],
+        "classes": [
+          "LineBasicNodeMaterial",
+          "LineDashedNodeMaterial",
+          "SpriteNodeMaterial",
+          "PointsNodeMaterial",
+          "ShadowNodeMaterial"
+        ],
+        "interfaces": [
+          "LineDashedNodeMaterialParameters",
+          "SpriteNodeMaterialParameters",
+          "PointsNodeMaterialParameters"
         ]
       },
       "packages/fourjs/src/compat/object3d.ts": {
@@ -27000,6 +27222,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./node-primitives.js",
+            "imports": ["LineBasicNodeMaterial", "PointsNodeMaterial"],
+            "typeOnly": true
+          },
+          {
             "file": "../three-line-dashes.js",
             "imports": ["threeLineDashes"]
           },
@@ -27051,7 +27278,12 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["UnlitMaterial"]
+            "imports": [
+              "UnlitMaterial",
+              "NodeMaterial",
+              "PointMaterial",
+              "ShaderPointMaterial"
+            ]
           },
           {
             "package": "@fourjs/render",
@@ -27800,6 +28032,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./node-primitives.js",
+            "imports": ["SpriteNodeMaterial"],
+            "typeOnly": true
+          },
           {
             "file": "./basic.js",
             "imports": ["MeshMaterialView", "MeshBasicMaterialParameters"]
@@ -30942,6 +31179,11 @@
             "file": "./node-lighting.js",
             "imports": ["*"],
             "reExport": true
+          },
+          {
+            "file": "./node-primitives.js",
+            "imports": ["*"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -30996,7 +31238,8 @@
           "MeshBasicNodeMaterialParameters",
           "MeshNormalNodeMaterialParameters",
           "MeshMatcapNodeMaterialParameters",
-          "* from ./node-lighting.js"
+          "* from ./node-lighting.js",
+          "* from ./node-primitives.js"
         ],
         "classes": ["WebGPURenderer"]
       },
@@ -52259,7 +52502,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["SpriteMaterial"]
+            "imports": ["SpriteMaterial", "NodeMaterial"]
           },
           {
             "package": "@fourjs/math",
@@ -61072,7 +61315,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["SpriteMaterial"]
+            "imports": ["SpriteMaterial", "NodeMaterial"]
           }
         ],
         "exports": ["groupSpritesByTexture", "Sprite"],
@@ -84984,7 +85227,13 @@
         "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+        "packages/fourjs/src/compat/addons/math/Capsule.ts",
+        "packages/fourjs/src/compat/addons/math/ColorConverter.ts",
+        "packages/fourjs/src/compat/addons/math/ColorSpaces.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
+        "packages/fourjs/src/compat/addons/math/Lut.ts",
+        "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+        "packages/fourjs/src/compat/addons/math/OBB.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
         "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
         "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
@@ -85045,6 +85294,7 @@
         "packages/fourjs/src/compat/mesh.ts",
         "packages/fourjs/src/compat/node-lighting.ts",
         "packages/fourjs/src/compat/node-material.ts",
+        "packages/fourjs/src/compat/node-primitives.ts",
         "packages/fourjs/src/compat/object3d.ts",
         "packages/fourjs/src/compat/pmrem.ts",
         "packages/fourjs/src/compat/primitive-materials.ts",
