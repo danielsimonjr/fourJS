@@ -541,7 +541,7 @@ test("only shared runtime jobs receive additional browser time", () => {
   const browser = runtime.steps.find((step) => step.id === "browser");
   for (const [label, head, minutes] of [
     ["", "owner/fourJS", 30],
-    ["evo-x2", "owner/fourJS", 60],
+    ["evo-x2", "owner/fourJS", 90],
     ["evo-x2", "fork/fourJS", 30],
     ["evo-x2", null, 30],
   ]) {
@@ -560,7 +560,7 @@ test("only shared runtime jobs receive additional browser time", () => {
   }
   for (const [environment, minutes] of [
     ["github-hosted", 20],
-    ["self-hosted", 45],
+    ["self-hosted", 75],
   ]) {
     assert.equal(
       evaluateExpression(browser["timeout-minutes"], {

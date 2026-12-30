@@ -386,11 +386,11 @@ export default defineConfig({
   // 115 tests) and was cancelled from the UI, which left NO job log to diagnose it with.
   // Hitting `globalTimeout` makes Playwright stop, keep the log, and print the last finished
   // test plus a "did not run" count, which locates the next wedge. 15 min is ~2x the slowest measured healthy step.
-  // On the shared Linux host shard 1 reached 139 of 171 tests in 15 minutes
-  // with both jobs active. Allow concurrent shards extra wall time.
+  // Shared Linux hardware ran 137 of 168 tests on lane 2 in 30 minutes
+  // in run 52644738578. Allow a full lane plus headroom for contention.
   globalTimeout:
     process.env["CI"] !== undefined
-      ? (host === "localhost" ? 15 : 30) * 60_000
+      ? (host === "localhost" ? 15 : 50) * 60_000
       : 0,
   use: {
     baseURL: `http://localhost:${String(PORT)}`,
