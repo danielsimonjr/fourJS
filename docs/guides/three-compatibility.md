@@ -507,3 +507,20 @@ Integer operations, color transforms, blend modes, UV mapping, oscillators and s
 - **Shaders** support deferred numeric expressions and selected typed operations. [RFC 0012](../rfcs/0012-shader-source-compatibility.md) excludes arbitrary GLSL and WGSL input. No runtime compilation of supplied shader strings or source patches is provided.
 
 Use [the method review](../R187-METHOD-REVIEW.md) to find native comparisons. Those comparisons include internal renderer behavior, constructor slots and empty base methods. Some have no public adapter. The aliases do not provide a universal substitute for every r187 package, add-on or private module.
+
+### Sample a render target's depth
+
+Attach a `DepthTexture` to a 2D target or a `CubeDepthTexture` to a cube target before rendering. Draw into a different target when sampling the result. Each depth texture has one owner, tracks its target's size and is disposed with it unless detached first.
+
+```js
+const depth = new DepthTexture();
+const surface = new RenderTarget(256, 256, { depthTexture: depth });
+renderer.setRenderTarget(surface);
+renderer.render(scene, camera);
+renderer.setRenderTarget(null);
+previewMaterial.map = depth;
+```
+
+The sampled RGB channels carry normalized device depth and alpha is one. The backend uses D24 on WebGL or D32F on WebGPU. The declared unsigned int, unsigned short or float type is descriptor metadata. The live resolve requires float render targets and one additional pass into RGBA16F, limited to 64 MiB at eight bytes per pixel. A cube also requires six RGBA16F faces and a bounded float atlas readback, limiting the edge to 836 pixels. Devices can impose lower limits. Await cube capture on WebGPU.
+
+Use DepthFormat and matching nearest or linear filters. Comparison sampling, stencil, multisampling, mip levels and depth attachments on layered targets are unsupported. Saving the descriptor preserves the configuration. Render again to populate the pixels.
