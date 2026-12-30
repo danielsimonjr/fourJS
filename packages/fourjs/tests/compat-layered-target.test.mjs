@@ -186,6 +186,9 @@ it.each([false, true])(
       generateMipmaps: true,
     });
     renderer.setRenderTarget(volume, 1, 1);
+    const frame = new F.FramebufferTexture();
+    expect(() => renderer.copyFramebufferToTexture(frame)).toThrow(/2D target/);
+    frame.dispose();
     expect(() => renderer.setRenderTarget(volume, 2, 1)).toThrow(/layer/);
     expect(() => renderer.setRenderTarget(volume, 1, 5)).toThrow(/mip/);
     expect(() => renderer.setRenderTarget(array, 5)).toThrow(/layer/);

@@ -259,6 +259,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     const target = this.#target;
     if (
       target instanceof WebGLCubeRenderTarget ||
+      target?.layers ||
       (!target && this.presentation?.isPresenting)
     )
       throw new RangeError(
