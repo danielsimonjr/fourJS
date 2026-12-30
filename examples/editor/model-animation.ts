@@ -1,3 +1,4 @@
+import { layerBaker } from "./bake-layers.js";
 import {
   vectorCurves,
   exportCurves,
@@ -68,6 +69,7 @@ export function sceneAnimations(
   items: readonly Item[],
   ranges: readonly ClipRange[] = [],
   byId = false,
+  bakeLayers = false,
 ): MeshSceneClip[] {
   const animated = new Map(
     items
@@ -98,16 +100,23 @@ export function sceneAnimations(
   };
   visit(root);
   if (!bindings.length) return [];
-  const countKeys = exportBudget(bindings, ranges.length);
+  if (bakeLayers && byId)
+    throw Error("Layer baking is available for GLB and glTF.");
+  if (bakeLayers && 2 * bindings.length * ranges.length > 20000)
+    throw Error(
+      "Baking layers would exceed 20,000 project keys at the clip boundaries. Reduce the number of clips.",
+    );
+  const bake = bakeLayers ? layerBaker(ranges) : undefined;
+  const countKeys = exportBudget(bindings, ranges.length, bakeLayers);
   return (ranges.length ? ranges : [undefined]).map((range) =>
-    sceneAnimation(bindings, byId, countKeys, range),
+    sceneAnimation(bindings, byId, countKeys, range, bake),
   );
 }
 
 // Import merges channels by target and timestamp, including each clip's ends
 // even for targets absent from that clip. Preserve existing uniform exports
 // while bounding the extra keys introduced by mixed interpolation.
-function exportBudget(bindings: Binding[], clips: number) {
+function exportBudget(bindings: Binding[], clips: number, baking: boolean) {
   const duration = clips
     ? 0
     : Math.max(...bindings.map(({ item }) => item.keyframes!.at(-1)!.time));
@@ -125,6 +134,10 @@ function exportBudget(bindings: Binding[], clips: number) {
     counts.set(node, keys);
     total += delta;
     if (added.size) expanded.add(node);
+    if (baking && (keys > 2000 || total > 20000))
+      throw Error(
+        "Baking layers would exceed 2,000 keys on one object or 20,000 project keys. Shorten the clips or reduce overlap.",
+      );
     if (expanded.has(node) && keys > 2000)
       throw new Error(
         "Mixed interpolation would exceed 2,000 keys on one object when reimported. Shorten the clips or simplify the track.",
@@ -256,11 +269,12 @@ function sceneAnimation(
   byId: boolean,
   countKeys: ReturnType<typeof exportBudget>,
   range?: ClipRange,
+  bake?: ReturnType<typeof layerBaker>,
 ): MeshSceneClip {
   const tracks: AnimationTrackLike[] = [];
   const nodes: Node[] = [];
   for (const { node, item } of bindings) {
-    const frames = clipped(item, range);
+    const frames = (range && bake?.(item, range)) ?? clipped(item, range);
     const added = new Set<number>();
     const path =
       (byId ? node.id : "nodes." + String(nodes.length)) + ".transform.";
@@ -485,9 +499,11 @@ function sample(
     new Vector3(angles.x, angles.y, angles.z),
   ).map((angle, i) => {
     const value = angle / rad;
-    return previous && !authored
-      ? value + 360 * Math.round((previous[i] - value) / 360)
-      : value;
+    if (!previous || authored) return value;
+    // A long quaternion sequence can unwrap past the project angle limit.
+    // Reset only the Euler display branch, preserving the same orientation.
+    const unwrapped = value + 360 * Math.round((previous[i] - value) / 360);
+    return Math.abs(unwrapped) <= 36000 ? unwrapped : value;
   }) as Vec;
   return {
     position: vector("position", node.position.clone()),
@@ -696,6 +712,11 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
       );
       count += times.length;
       for (const time of times) {
+        // Distinct local float32 timestamps can coincide on a long timeline.
+        if (frames.length && start + time <= frames.at(-1)!.time)
+          throw Error(
+            "Animation keys coincide at the timeline precision. Separate the keys or put this clip first.",
+          );
         const frame: Keyframe = {
           time: start + time,
           ...sample(node, channels, time, frames.at(-1)?.rotation),

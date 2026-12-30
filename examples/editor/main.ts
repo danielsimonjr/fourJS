@@ -156,7 +156,7 @@ function saveFile() {
   }
 }
 
-async function exportScene(format: string) {
+async function exportScene(format: string, bakeLayers = false) {
   if (!viewport) return notify("The 3D viewport is unavailable.");
   try {
     if (
@@ -179,14 +179,14 @@ async function exportScene(format: string) {
     }
     const animation = ["gltf", "glb", "usdz", "json"].includes(format);
     // Do not imprint a layer on the model's rest transform or visibility.
-    const restore = animation && player.mixed();
+    const restore = animation && (bakeLayers || player.mixed());
     try {
       if (restore) show([...session.items]);
       const data = viewport.withScene(
         (scene) =>
           exportModel(
             scene,
-            format,
+            bakeLayers ? format + "-baked" : format,
             session.items,
             format === "obj" ? session.selected?.id : undefined,
             settings().clips,
@@ -196,7 +196,14 @@ async function exportScene(format: string) {
         animation,
       );
       download(data, format === "json" ? "object.json" : format.split("-")[0]);
-      if (animation && settings().clips?.some((clip) => clip.layers?.length))
+      if (bakeLayers)
+        notify(
+          "Baked motion and morph weights. Visibility, color and opacity use the static scene.",
+        );
+      else if (
+        animation &&
+        settings().clips?.some((clip) => clip.layers?.length)
+      )
         notify(layerExportNotice);
     } finally {
       if (restore) sync();
@@ -663,6 +670,12 @@ const helpMenu = (): Entry[] => [
 ];
 const exportMenu = (): Entry[] => [
   ["3D model (.glb)", () => void exportScene("glb")],
+  ...(settings().clips?.some((c) => c.layers?.length && !c.layersMuted)
+    ? ([
+        ["GLB (bake layers)", () => void exportScene("glb", true)],
+        ["GLTF (bake layers)", () => void exportScene("gltf", true)],
+      ] as Entry[])
+    : []),
   ["Viewport image (.png)", () => void exportScene("png")],
   ["Project (.json)", saveFile],
   null,

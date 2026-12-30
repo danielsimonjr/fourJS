@@ -107,7 +107,9 @@ export function exportModel(
   settings?: ViewSettings & { sceneName?: string },
   worldTexture?: (uri: string) => Texture | null,
 ): Blob {
-  const format = extension.toLowerCase().replace(/^\./, "");
+  const requested = extension.toLowerCase().replace(/^\./, "");
+  const bake = requested === "glb-baked" || requested === "gltf-baked";
+  const format = bake ? requested.split("-")[0] : requested;
   if (
     format !== "json" &&
     format !== "obj" &&
@@ -126,7 +128,7 @@ export function exportModel(
   const options = {
     animations:
       format === "glb" || format === "gltf"
-        ? sceneAnimations(scene, items, clips)
+        ? sceneAnimations(scene, items, clips, false, bake)
         : undefined,
     materials: true,
     onlyVisible: true,

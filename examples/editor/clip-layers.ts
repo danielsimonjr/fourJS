@@ -42,9 +42,9 @@ export function validateLayers(
   }
 }
 
-/** Exchange files carry authored animation tracks without the project mixer. */
+/** Keep the distinction between direct track export and a baked mix visible in the layer controls. */
 export const layerExportNotice =
-  "Model export omits layers. Save the project or publish the website to keep them.";
+  "Model export omits layers unless you choose GLB or GLTF (bake layers). Save the project to keep layers editable.";
 
 function changed(
   clip: ClipRange,
@@ -206,7 +206,9 @@ function addMotion(
 /** Compile the active layer list once per settings change. Sample raw ranges
  * directly so reciprocal references cannot recurse and playback uses one final pose.
  */
-export function clipSampler(settings: EditorSettings) {
+export function clipSampler(
+  settings: Pick<EditorSettings, "clips" | "activeClip">,
+) {
   const clips = settings.clips ?? [];
   const base = clips.find((clip) => clip.name === settings.activeClip);
   if (!base?.layers?.length || base.layersMuted) return pose;
@@ -214,19 +216,26 @@ export function clipSampler(settings: EditorSettings) {
     layer,
     source: clips.find((clip) => clip.name === layer.source)!,
   }));
-  return (item: Item, time: number): Item => {
+  // At a baked key, inverse time mapping can lose an ulp and land on the
+  // opposite side of a step. Preserve exact source keys at those boundaries.
+  return (
+    item: Item,
+    time: number,
+    exact?: ReadonlyMap<string, number>,
+  ): Item => {
     if (!item.keyframes?.length) return item;
     const phase = Math.max(
       0,
       Math.min(1, (time - base.start) / (base.end - base.start)),
     );
-    let result = pose(item, time);
+    let result = pose(item, exact?.get(base.name) ?? time);
     for (const { layer, source } of layers) {
       if (layer.targetId !== undefined && item.id !== layer.targetId) continue;
       const weight = mix(layer.startWeight, layer.endWeight, phase);
       if (weight <= 0) continue;
       const progress = mix(layer.from, layer.to, phase);
-      const sourceTime = mix(source.start, source.end, progress);
+      const sourceTime =
+        exact?.get(source.name) ?? mix(source.start, source.end, progress);
       const next = pose(item, sourceTime);
       result = layer.additive
         ? addMotion(

@@ -1129,6 +1129,37 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
     expect.objectContaining({ type: "color", values: [1, 0, 0, 1, 0, 0] }),
   );
   await expect(x).toHaveValue("-0.050");
+  const baked = JSON.parse(
+    (await download(page, "GLTF (bake layers)")).toString(),
+  );
+  await expect(page.locator("#toast")).toContainText(
+    "Visibility, color and opacity",
+  );
+  const base = baked.animations[0];
+  const translation = base.channels.find(
+    (c: { target: { path: string } }) => c.target.path === "translation",
+  );
+  const sampler = base.samplers[translation.sampler];
+  function values(index: number) {
+    const entry = baked.accessors[index];
+    const view = baked.bufferViews[entry.bufferView];
+    const bytes = Buffer.from(
+      baked.buffers[view.buffer].uri.split(",")[1],
+      "base64",
+    );
+    const step = entry.type === "SCALAR" ? 4 : 12;
+    return Array.from({ length: entry.count }, (_, i) =>
+      bytes.readFloatLE(
+        (view.byteOffset ?? 0) + (entry.byteOffset ?? 0) + step * i,
+      ),
+    );
+  }
+  const times = values(sampler.input);
+  const coordinates = values(sampler.output);
+  expect(coordinates[0]).toBeCloseTo(-0.4, 5);
+  expect(coordinates[times.indexOf(0.5)]).toBeCloseTo(-0.05, 5);
+  expect(coordinates.at(-1)).toBeCloseTo(0.2, 5);
+  await expect(x).toHaveValue("-0.050");
   const saved = await download(page, "Project (.json)");
   const restored = JSON.parse(saved.toString());
   expect(restored.items[0].keyframes).toEqual(keyframes);
