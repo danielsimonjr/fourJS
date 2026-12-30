@@ -2,6 +2,8 @@ import { Matrix3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  isToonShaderMaterial,
+  createToonShaderMaterial,
   shaderBasicEnvironment,
   analyzeShaderGraph,
   graphForTangentStream,
@@ -575,4 +577,29 @@ it("displaces the lit position and rejects conflicting authored positions", () =
       position: b.attribute("position"),
     })),
   ).toThrow(/authored position/);
+});
+
+it("marks built-in toon lighting graphs for outlines and excludes arbitrary light responses", () => {
+  const ordinary = createClassicLightingMaterial({ model: "toon" });
+  const ramp = createClassicLightingMaterial(
+    { model: "toon", gradientMap: {} as MaterialTexture },
+    (b) => ({ emissive: b.constant([0, 0, 0]) }),
+  );
+  const preset = createToonShaderMaterial({ style: "bands" });
+  const diffuse = createClassicLightingMaterial({ model: "lambert" });
+  const custom = createClassicLightingMaterial({ model: "toon" }, (b) => ({
+    lightingModel: {
+      direct: () => b.constant([0, 0, 0]),
+      indirect: () => b.constant([1, 0, 0]),
+    },
+  }));
+  try {
+    for (const material of [ordinary, ramp, preset])
+      expect(isToonShaderMaterial(material)).toBe(true);
+    for (const material of [diffuse, custom, {}])
+      expect(isToonShaderMaterial(material)).toBe(false);
+  } finally {
+    for (const material of [ordinary, ramp, preset, diffuse, custom])
+      material.dispose();
+  }
 });

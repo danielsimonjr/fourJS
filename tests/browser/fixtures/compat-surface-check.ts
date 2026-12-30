@@ -128,4 +128,29 @@ export function registerSurfaceTest(gpu: boolean) {
       ),
     );
   });
+
+  test("MeshToonMaterial matches recorded r187 pixels and responds to live local and directional lights", async ({
+    page,
+  }) => {
+    await loadProbe(page, "compat-toon-page.mjs", "[data-compat-toon=ready]");
+    const rows = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatToonPasses(gpu: boolean): Promise<number[][][]>;
+          }
+        ).compatToonPasses(enabled),
+      gpu,
+    );
+    expect(rows).toHaveLength(25);
+    rows.forEach(([sample, expected], index) => {
+      expect(sample).toHaveLength(4);
+      expected.forEach((value, channel) =>
+        expect(
+          Math.abs(value - sample[channel]),
+          JSON.stringify({ index, sample, expected }),
+        ).toBeLessThanOrEqual(2),
+      );
+    });
+  });
 }

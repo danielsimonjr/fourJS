@@ -8,6 +8,7 @@ import {
   type SurfaceNormalMaps,
 } from "./graph-surface-normal.js";
 import type { Matrix3 } from "@fourjs/math";
+import { registerToonShaderMaterial } from "./toon-shader-material.js";
 import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
 import type { NodeMaterial, NodeMaterialOptions } from "./node-material.js";
@@ -718,7 +719,11 @@ function buildLighting(
         !inputs?.emissive && { emissiveMap: classic.emissiveMap }),
     },
   };
-  if (!lightingModel) return g.build(materialOptions);
+  if (!lightingModel) {
+    const material = g.build(materialOptions);
+    if (classic?.model === "toon") registerToonShaderMaterial(material);
+    return material;
+  }
 
   // A custom response can ignore colors, maps or Phong inputs. Keep checking explicitly
   // authored resources, then seed only the classic inputs the resulting graph reaches.

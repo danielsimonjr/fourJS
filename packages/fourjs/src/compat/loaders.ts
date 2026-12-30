@@ -12,7 +12,11 @@ import {
   MeshDepthMaterial,
   MeshDistanceMaterial,
 } from "./surface-materials.js";
-import { MeshLambertMaterial, MeshPhongMaterial } from "./classic-materials.js";
+import {
+  MeshLambertMaterial,
+  MeshPhongMaterial,
+  MeshToonMaterial,
+} from "./classic-materials.js";
 import {
   parseThreeBufferGeometry,
   type WebglBufferUsage,
@@ -472,6 +476,13 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
     throw new RangeError("Invalid texture unpack alignment.");
   return texture;
 }
+function classicLighting(type: unknown) {
+  return (
+    type === "MeshLambertMaterial" ||
+    type === "MeshPhongMaterial" ||
+    type === "MeshToonMaterial"
+  );
+}
 function textureSlots(type: unknown): readonly string[] {
   if (type === "ShadowMaterial") return [];
   if (type === "MeshNormalMaterial")
@@ -487,7 +498,7 @@ function textureSlots(type: unknown): readonly string[] {
     ];
   if (type === "MeshDepthMaterial" || type === "MeshDistanceMaterial")
     return ["map", "alphaMap", "displacementMap"];
-  if (type === "MeshLambertMaterial" || type === "MeshPhongMaterial")
+  if (classicLighting(type))
     return [
       "map",
       "alphaMap",
@@ -496,8 +507,9 @@ function textureSlots(type: unknown): readonly string[] {
       "displacementMap",
       "aoMap",
       "lightMap",
-      "envMap",
-      "specularMap",
+      ...(type === "MeshToonMaterial"
+        ? ["gradientMap"]
+        : ["envMap", "specularMap"]),
       "emissiveMap",
     ];
   return ["map"];
@@ -518,7 +530,7 @@ function materialFrom(
     distance = type === "MeshDistanceMaterial",
     matcap = type === "MeshMatcapMaterial",
     depth = type === "MeshDepthMaterial" || distance,
-    classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    classic = classicLighting(type),
     physical = type === "MeshPhysicalMaterial";
   if (
     !bare &&
@@ -702,24 +714,34 @@ function materialFrom(
           lightMap: resolve("lightMap"),
           lightMapIntensity: number(d, "lightMapIntensity"),
           emissiveMap: resolve("emissiveMap"),
-          envMap: resolve("envMap"),
-          envMapRotation:
-            d.envMapRotation === undefined
-              ? undefined
-              : new Euler().copy(parseThreeEuler(d.envMapRotation)),
-          combine: number(d, "combine"),
-          reflectivity: number(d, "reflectivity"),
-          refractionRatio: number(d, "refractionRatio"),
-          specularMap: resolve("specularMap"),
         };
-        material =
-          type === "MeshLambertMaterial"
-            ? new MeshLambertMaterial(lit)
-            : new MeshPhongMaterial({
-                ...lit,
-                specular: number(d, "specular"),
-                shininess: number(d, "shininess"),
-              });
+        if (type === "MeshToonMaterial")
+          material = new MeshToonMaterial({
+            ...lit,
+            gradientMap: resolve("gradientMap"),
+          });
+        else {
+          const reflected = {
+            ...lit,
+            envMap: resolve("envMap"),
+            envMapRotation:
+              d.envMapRotation === undefined
+                ? undefined
+                : new Euler().copy(parseThreeEuler(d.envMapRotation)),
+            combine: number(d, "combine"),
+            reflectivity: number(d, "reflectivity"),
+            refractionRatio: number(d, "refractionRatio"),
+            specularMap: resolve("specularMap"),
+          };
+          material =
+            type === "MeshLambertMaterial"
+              ? new MeshLambertMaterial(reflected)
+              : new MeshPhongMaterial({
+                  ...reflected,
+                  specular: number(d, "specular"),
+                  shininess: number(d, "shininess"),
+                });
+        }
       }
     }
   } else if (sprite)
@@ -1169,6 +1191,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               material instanceof MeshMatcapMaterial ||
               material instanceof MeshLambertMaterial ||
               material instanceof MeshPhongMaterial ||
+              material instanceof MeshToonMaterial ||
               material instanceof MeshNormalMaterial)
           ) {
             // A JSON Mesh always names a surface. Only explicit native

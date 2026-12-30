@@ -3,6 +3,7 @@ import { liveMaterialCount, NodeMaterial } from "@fourjs/materials";
 import {
   liveTextureCount,
   beginShaderDrawUpdates,
+  toonOutlineMeshes,
   NullRenderer,
 } from "@fourjs/render";
 import { recorded } from "../../../tools/reference/recorded.mjs";
@@ -316,4 +317,129 @@ it("sums visible hemispheres once per view across materials and resets the coeff
   diffuse.dispose();
   glossy.dispose();
   renderer.dispose();
+});
+
+it("restores recorded r187 toon material documents including shared paint and light-response maps", () => {
+  const before = counts();
+  const copy = recorded(
+    new URL("./three-material-copy-methods.test.mjs", import.meta.url),
+  );
+  const loader = new F.MaterialLoader();
+  for (const source of [
+    controls("MeshToonMaterial state").json,
+    materials("toon").source,
+    copy("toon").document,
+  ]) {
+    const material = loader.parse(source);
+    expect(material).toBeInstanceOf(F.MeshToonMaterial);
+    expect(material).toBeInstanceOf(F.Material);
+    expect(material.isMeshToonMaterial).toBe(true);
+    expect(material.toJSON()).toEqual(source);
+    expect(material.native).toBeInstanceOf(NodeMaterial);
+    expect(material.native.getUniform("emissive")).toEqual(
+      Float32Array.from(
+        material.emissive.native,
+        (c) => c * source.emissiveIntensity,
+      ),
+    );
+    if (source.gradientMap)
+      expect(material.native.getTexture("gradientMap")).toBe(
+        material.gradientMap.native,
+      );
+    else expect(material.gradientMap).toBe(null);
+    if (source.map) expect(material.map).toBe(material.gradientMap);
+    const clone = material.clone();
+    expect(clone.toJSON()).toEqual({ ...source, uuid: clone.uuid });
+    expect(clone.gradientMap).toBe(material.gradientMap);
+    expect(clone.native).not.toBe(material.native);
+    clone.dispose();
+    material.dispose();
+    material.gradientMap?.dispose();
+  }
+  expect(counts()).toEqual(before);
+});
+
+it("retains caller ownership across gradient replacement, hemisphere lighting and object serialization", () => {
+  const before = counts();
+  const gradient = new F.DataTexture(
+    Uint8Array.of(0, 128, 255),
+    3,
+    1,
+    F.RedFormat,
+  );
+  const material = F.MaterialLoader.createMaterialFromType("MeshToonMaterial");
+  const untextured = material.native;
+  expect(untextured.reflection.textures).toHaveLength(0);
+  material.gradientMap = gradient;
+  const ramp = material.native;
+  expect(untextured.disposed).toBe(true);
+  expect(ramp.getTexture("gradientMap")).toBe(gradient.native);
+  expect(ramp.reflection.attributes).not.toContain("uv");
+  expect(ramp.getUniform("hemisphereConstant")).toHaveLength(3);
+  const mesh = new F.Mesh(new F.PlaneGeometry(), material);
+  const scene = new F.Scene().add(mesh, mesh.clone());
+  const restored = new F.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(scene)),
+  );
+  const [a, b] = restored.children;
+  expect(toonOutlineMeshes(restored.native)).toEqual([a.native, b.native]);
+  expect(a.material).toBeInstanceOf(F.MeshToonMaterial);
+  expect(a.material).toBe(b.material);
+  expect(a.material.gradientMap.format).toBe(F.RedFormat);
+  expect([...a.material.gradientMap.image.data]).toEqual([0, 128, 255]);
+  const next = texture();
+  material.setValues({
+    color: 0xff00ff,
+    emissive: 0x0000ff,
+    emissiveIntensity: 0.25,
+  });
+  expect(material.native).toBe(ramp);
+  expect([...ramp.getUniform("color")]).toEqual([1, 0, 1]);
+  expect([...ramp.getUniform("emissive")]).toEqual([0, 0, 0.25]);
+  material.setValues({ gradientMap: next, flatShading: true });
+  expect(material.native.getTexture("gradientMap")).toBe(next.native);
+  expect(material.toJSON().flatShading).toBe(true);
+  expect(ramp.disposed).toBe(true);
+  material.gradientMap = null;
+  expect(material.native.reflection.textures).toHaveLength(0);
+  mesh.syncResources();
+  expect(toonOutlineMeshes(mesh.native)).toEqual([mesh.native]);
+  for (const child of [...scene.children, a, b]) child.native.dispose();
+  material.dispose();
+  mesh.geometry.dispose();
+  a.geometry.dispose();
+  a.material.gradientMap.dispose();
+  a.material.dispose();
+  expect(gradient.native.disposed).toBe(false);
+  expect(next.native.disposed).toBe(false);
+  gradient.dispose();
+  next.dispose();
+  expect(counts()).toEqual(before);
+});
+
+it("refuses malformed light-response bindings and unsupported toon map types", () => {
+  const before = counts();
+  const source = materials("toon").source;
+  const loader = new F.MaterialLoader();
+  for (const fields of [
+    { envMap: source.gradientMap },
+    { specularMap: source.gradientMap },
+    { gradientMap: "missing" },
+    { gradientMap: 1 },
+  ])
+    expect(() => loader.parse({ ...source, ...fields })).toThrow();
+  const owned = texture();
+  const material = loader
+    .setTextures({ [source.gradientMap]: owned })
+    .parse(source);
+  expect(material.gradientMap).toBe(owned);
+  const graph = material.native;
+  owned.dispose();
+  expect(() => material.native).toThrow(/live/);
+  expect(graph.disposed).toBe(false);
+  material.gradientMap = null;
+  expect(material.native).not.toBe(graph);
+  expect(graph.disposed).toBe(true);
+  material.dispose();
+  expect(counts()).toEqual(before);
 });
