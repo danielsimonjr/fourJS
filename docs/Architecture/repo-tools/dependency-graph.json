@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4404,
+    "totalFiles": 4410,
     "totalModules": 6,
-    "totalExports": 14530
+    "totalExports": 14583
   },
   "modules": {
     "benchmarks": {
@@ -1419,13 +1419,18 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/curve-interchange.ts",
+            "imports": ["exportCurves"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/motion.ts",
-            "imports": ["held", "outgoing", "pose"],
+            "imports": ["held", "keyTangents", "outgoing", "pose"],
             "typeOnly": false
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["initialSettings", "Session", "Vec", "KeyModes"],
+            "imports": ["initialSettings", "Session", "Item", "KeyModes"],
             "typeOnly": false
           }
         ],
@@ -1435,6 +1440,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["meshUV", "transformed", "uvMatrix"],
+            "typeOnly": false
+          },
           {
             "file": "packages/fourjs/src/index.ts",
             "imports": ["createVertexDirectionGuide", "SkeletonGuide"],
@@ -1592,10 +1602,46 @@
         ],
         "exports": ["clipEditor"]
       },
+      "examples/editor/clip-layers.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["paintHex", "pose", "spherical"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": [
+              "ClipLayer",
+              "ClipRange",
+              "EditorSettings",
+              "Item",
+              "Vec"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "maxLayers",
+          "validateLayers",
+          "layerExportNotice",
+          "updateLayers",
+          "relinkLayers",
+          "sliceLayers",
+          "clipSampler"
+        ]
+      },
       "examples/editor/clip-playback.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["relinkLayers", "sliceLayers"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/types.ts",
             "imports": ["ClipRange", "EditorSettings"],
@@ -1630,6 +1676,37 @@
           "dropdown",
           "notify"
         ]
+      },
+      "examples/editor/curve-interchange.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/animation.ts",
+            "imports": [
+              "AnimationTrack",
+              "BezierKeyframeTrack",
+              "AnimationTrackLike"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["cubicSlope", "curveChannels"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Keyframe", "TransformChannel", "Vec"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["vectorCurves", "attachCurves", "exportCurves"]
       },
       "examples/editor/desktop/main.cjs": {
         "externalDependencies": [],
@@ -1727,9 +1804,19 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/render.ts",
-            "imports": ["Texture"],
-            "typeOnly": true
+            "imports": ["Mesh", "Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/material-options.ts",
+            "imports": ["requirePackedFactors"],
+            "typeOnly": false
           },
           {
             "file": "examples/editor/sprite-display.ts",
@@ -1881,6 +1968,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["checkCurves"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/math.ts",
             "imports": ["Euler", "Matrix4", "Quaternion", "Vector3"],
             "typeOnly": false
@@ -1962,6 +2054,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["CurveEdit"],
+            "typeOnly": true
+          },
           {
             "file": "examples/editor/types.ts",
             "imports": ["Session"],
@@ -2060,6 +2157,16 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["layerExportNotice"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-folders.ts",
+            "imports": ["droppedFiles", "folderFiles", "inCollection"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/resources.ts",
             "imports": ["readResource"],
@@ -2221,13 +2328,23 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["meshUV", "readSampling", "Bindings"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/node-graphs.ts",
             "imports": ["readNodeGraph"],
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          },
+          {
             "file": "packages/fourjs/src/materials.ts",
-            "imports": ["ShaderGraph"],
+            "imports": ["ShaderGraph", "StandardMaterial"],
             "typeOnly": true
           }
         ],
@@ -2241,6 +2358,9 @@
           "materialNumbers",
           "materialColors",
           "SurfaceOptions",
+          "bindFactors",
+          "requirePackedFactors",
+          "factorMaps",
           "pointStyle",
           "MaterialFields",
           "readMaterial",
@@ -2303,6 +2423,19 @@
             "file": "examples/editor/widgets.ts",
             "imports": ["fold", "imagePicker", "numeric", "options", "swatch"],
             "typeOnly": false
+          },
+          {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": [
+              "meshUV",
+              "filters",
+              "minFilters",
+              "wraps",
+              "uvNumbers",
+              "MapSampling",
+              "UvSlot"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": ["materialInspector"]
@@ -2363,6 +2496,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/curve-interchange.ts",
+            "imports": ["vectorCurves", "exportCurves", "attachCurves"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/index.ts",
             "imports": ["GltfInstance", "MeshSceneClip", "ThreeObjectAsset"],
             "typeOnly": true
@@ -2407,6 +2545,7 @@
             "imports": [
               "appearanceKey",
               "held",
+              "keyTangents",
               "outgoing",
               "pose",
               "previousKeyTime",
@@ -2452,12 +2591,30 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/model-folders.ts",
+            "imports": ["inCollection", "modelPath"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/model-snapshot.ts",
             "imports": ["ModelSnapshot"],
             "typeOnly": true
           }
         ],
         "exports": ["ModelFiles"]
+      },
+      "examples/editor/model-folders.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "located",
+          "modelPath",
+          "inCollection",
+          "visiblePath",
+          "folderFiles",
+          "droppedFiles"
+        ]
       },
       "examples/editor/model-images.ts": {
         "externalDependencies": [],
@@ -2525,13 +2682,18 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["objectUV", "UvSlot"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/sprite-display.ts",
             "imports": ["EditorSprite"],
             "typeOnly": false
           },
           {
             "file": "examples/editor/material-options.ts",
-            "imports": ["pointStyle"],
+            "imports": ["factorMaps", "pointStyle"],
             "typeOnly": false
           },
           {
@@ -2643,6 +2805,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/model-folders.ts",
+            "imports": ["located", "visiblePath"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/model-files.ts",
             "imports": ["ModelFiles"],
             "typeOnly": false
@@ -2714,6 +2881,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["nativeSampling", "UvSlot"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/render.ts",
             "imports": ["CameraFacingSprite", "Mesh", "PointCloud", "Texture"],
             "typeOnly": false
@@ -2735,8 +2907,8 @@
           },
           {
             "file": "examples/editor/material-options.ts",
-            "imports": ["MapSlot", "SurfaceOptions"],
-            "typeOnly": true
+            "imports": ["factorMaps", "SurfaceOptions"],
+            "typeOnly": false
           },
           {
             "file": "examples/editor/sprite-display.ts",
@@ -2916,6 +3088,11 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["checkCurves", "cubicVector", "cutTangents"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/math.ts",
             "imports": ["Euler", "Quaternion", "linearToSrgb", "srgbToLinear"],
             "typeOnly": false
@@ -2928,8 +3105,10 @@
         ],
         "exports": [
           "outgoing",
+          "keyTangents",
           "previousKeyTime",
           "rotationQuaternion",
+          "spherical",
           "held",
           "hasPaint",
           "paintRGB",
@@ -3050,6 +3229,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": [
+              "layerExportNotice",
+              "maxLayers",
+              "relinkLayers",
+              "updateLayers"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/texture-library.ts",
             "imports": ["textureLibrary"],
             "typeOnly": false
@@ -3076,7 +3265,12 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["initialSettings", "EditorSettings", "Item"],
+            "imports": [
+              "initialSettings",
+              "EditorSettings",
+              "Item",
+              "ClipLayer"
+            ],
             "typeOnly": false
           },
           {
@@ -3149,6 +3343,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/trace-material.ts",
+            "imports": ["channel", "colorMap", "detailNormal", "hitUV"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/ray-index.ts",
             "imports": ["rayIndex", "SurfaceHit"],
@@ -3246,8 +3445,8 @@
             "typeOnly": false
           },
           {
-            "file": "examples/editor/motion.ts",
-            "imports": ["pose"],
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["clipSampler"],
             "typeOnly": false
           },
           {
@@ -3407,6 +3606,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["maxLayers", "validateLayers"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["checkCurves"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/motion.ts",
             "imports": ["hasPaint", "restoreAppearance"],
             "typeOnly": false
@@ -3426,6 +3635,7 @@
             "imports": [
               "kinds",
               "initialSettings",
+              "ClipRange",
               "EditorSettings",
               "MeshData",
               "Item",
@@ -3597,8 +3807,8 @@
             "typeOnly": false
           },
           {
-            "file": "examples/editor/motion.ts",
-            "imports": ["pose"],
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["clipSampler"],
             "typeOnly": false
           },
           {
@@ -3919,11 +4129,17 @@
           {
             "file": "examples/editor/material-options.ts",
             "imports": [
+              "bindFactors",
               "materialColors",
               "materialNumbers",
               "MapSlot",
               "SurfaceOptions"
             ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["applySampling", "meshUV", "MapSampling"],
             "typeOnly": false
           },
           {
@@ -3994,6 +4210,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["MapSampling"],
+            "typeOnly": true
+          },
+          {
             "file": "examples/editor/panorama.ts",
             "imports": ["decodeHDR", "isHDR"],
             "typeOnly": false
@@ -4033,10 +4254,71 @@
         ],
         "exports": ["textureLibrary"]
       },
+      "examples/editor/texture-uv.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Matrix3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": [
+              "STANDARD_TEXTURE_SLOTS",
+              "StandardMaterial",
+              "StandardTextureSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": [
+              "Texture",
+              "TextureFilter",
+              "TextureMinFilter",
+              "TextureWrap"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/material-options.ts",
+            "imports": ["MapSlot"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "MapSampling",
+          "UvSlot",
+          "Bindings",
+          "meshUV",
+          "wraps",
+          "filters",
+          "minFilters",
+          "uvNumbers",
+          "readSampling",
+          "uvMatrix",
+          "transformed",
+          "applySampling",
+          "nativeSampling",
+          "objectUV"
+        ]
+      },
       "examples/editor/timeline.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["clipSampler", "updateLayers"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["editCurve", "removeKey", "CurveEdit"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/controls.ts",
             "imports": ["action", "byId", "icon", "notify", "ui"],
@@ -4098,10 +4380,53 @@
         ],
         "exports": ["sampleTraceMap", "incidentLight", "fogOpacity"]
       },
+      "examples/editor/trace-material.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/ray-index.ts",
+            "imports": ["SurfaceHit"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceTexture"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Vec"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "channel",
+          "colorMap",
+          "transformUV",
+          "hitUV",
+          "detailNormal"
+        ]
+      },
       "examples/editor/trace-scene.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/material-options.ts",
+            "imports": ["factorMaps"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["nativeSampling", "transformed", "uvMatrix", "UvSlot"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-material.ts",
+            "imports": ["channel", "transformUV"],
+            "typeOnly": false
+          },
           {
             "file": "packages/fourjs/src/materials.ts",
             "imports": ["StandardMaterial"],
@@ -4147,7 +4472,8 @@
               "TraceMaps",
               "TraceWorld",
               "TraceMesh",
-              "TraceScene"
+              "TraceScene",
+              "TraceTexture"
             ],
             "typeOnly": true
           },
@@ -4169,8 +4495,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["Bindings"],
+            "typeOnly": true
+          },
+          {
             "file": "packages/fourjs/src/render.ts",
-            "imports": ["Texture"],
+            "imports": ["Texture", "TextureWrap", "TextureFilter"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Node"],
             "typeOnly": true
           },
           {
@@ -4180,6 +4516,8 @@
           }
         ],
         "exports": [
+          "TraceTexture",
+          "TraceDetail",
           "TraceMesh",
           "TraceLight",
           "TraceCamera",
@@ -4233,6 +4571,33 @@
         ],
         "exports": ["tracedImage"]
       },
+      "examples/editor/transform-curves.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/types.ts",
+            "imports": [
+              "Item",
+              "Keyframe",
+              "KeyTangents",
+              "TransformChannel",
+              "Vec"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "curveChannels",
+          "cubicVector",
+          "cubicSlope",
+          "cutTangents",
+          "checkCurves",
+          "CurveEdit",
+          "editCurve",
+          "removeKey"
+        ]
+      },
       "examples/editor/types.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -4255,8 +4620,11 @@
           "defaults",
           "MeshData",
           "KeyModes",
+          "TransformChannel",
+          "KeyTangents",
           "Keyframe",
           "Item",
+          "ClipLayer",
           "ClipRange",
           "EditorSettings",
           "initialSettings",
@@ -4379,7 +4747,7 @@
           },
           {
             "file": "examples/editor/trace-types.ts",
-            "imports": ["TraceMaps"],
+            "imports": ["TraceMaps", "TraceDetail"],
             "typeOnly": true
           },
           {
@@ -51296,7 +51664,7 @@
       },
       "tests/browser/editor-workspace.spec.ts": {
         "externalDependencies": ["@playwright/test"],
-        "nodeDependencies": ["node:fs/promises"],
+        "nodeDependencies": ["node:fs/promises", "node:path"],
         "internalDependencies": [
           {
             "file": "packages/fourjs/src/assets.ts",
@@ -78626,6 +78994,21 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/clip-layers.ts",
+            "imports": ["clipSampler", "updateLayers", "relinkLayers"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-animation.ts",
+            "imports": ["sceneAnimations"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/clip-playback.ts",
             "imports": [
               "drawClip",
@@ -78652,7 +79035,7 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["initialSettings"],
+            "imports": ["initialSettings", "ClipLayer", "EditorSettings"],
             "typeOnly": false
           }
         ],
@@ -78695,6 +79078,11 @@
           {
             "file": "examples/editor/imported-mesh.ts",
             "imports": ["buildImportedMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["editCurve", "removeKey"],
             "typeOnly": false
           },
           {
@@ -78837,6 +79225,11 @@
           {
             "file": "examples/editor/project.ts",
             "imports": ["load", "object", "save"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-folders.ts",
+            "imports": ["droppedFiles", "located"],
             "typeOnly": false
           },
           {
@@ -79002,6 +79395,11 @@
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/transform-curves.ts",
+            "imports": ["editCurve"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/controls.ts",
             "imports": ["*"],
@@ -79178,6 +79576,66 @@
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Matrix3"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["exportModel"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/texture-uv.ts",
+            "imports": ["nativeSampling", "objectUV", "uvMatrix"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh", "Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-snapshot.ts",
+            "imports": ["ModelSnapshot"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-material.ts",
+            "imports": ["channel", "detailNormal"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/material-options.ts",
+            "imports": ["factorMaps", "readMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/surface-state.ts",
+            "imports": ["authoredFinish", "surfaceUniforms"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceTexture"],
+            "typeOnly": true
+          },
           {
             "file": "packages/fourjs/src/scene.ts",
             "imports": ["Group", "OrthographicCamera"],
@@ -152122,32 +152580,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4404,
-    "totalSourceFiles": 4404,
+    "totalTypeScriptFiles": 4410,
+    "totalSourceFiles": 4410,
     "totalModules": 6,
-    "totalLinesOfCode": 1145205,
-    "totalExports": 14530,
+    "totalLinesOfCode": 1149436,
+    "totalExports": 14583,
     "entryRoots": 78,
     "reachableFiles": 1490,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
-    "typeOnlyCircularDeps": 22,
-    "totalTypeOnlyImports": 2196,
+    "typeOnlyCircularDeps": 23,
+    "totalTypeOnlyImports": 2208,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
-    "typeOnlyCyclicComponents": 11,
+    "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
-    "typeOnlyFilesInCycles": 25,
+    "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
-    "totalInterfaces": 1979,
-    "totalFunctions": 3751,
+    "totalInterfaces": 1983,
+    "totalFunctions": 3788,
     "totalTypeGuards": 75,
     "totalEnums": 25,
-    "totalConstants": 2081,
+    "totalConstants": 2088,
     "totalReExports": 5304
   },
   "reachability": {
