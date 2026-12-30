@@ -6961,3 +6961,7 @@ Keep spatial and planar curve inputs distinct when restoring Object JSON. The ed
 ### 2026-12-30 — Compatibility resources
 
 Keep decoding behind native byte and dimension checks, and publish results only after the final cancellation check. Browser textures, audio contexts and cache entries have separate lifetimes. Test frame changes by comparing WebGL target pixels and audio by rendering an offline context in Chromium.
+
+### 2026-12-30 — Editable glTF resources
+
+The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
