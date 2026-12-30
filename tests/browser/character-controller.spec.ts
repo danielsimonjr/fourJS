@@ -59,7 +59,7 @@ import { inflateSync } from "node:zlib";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { framesFor, waitForFrames } from "./helpers/wait.js";
+import { framesFor } from "./helpers/wait.js";
 
 /** A decoded, unfiltered 8-bit image: `pixels` is `width * height` samples. */
 interface DecodedImage {
@@ -303,8 +303,7 @@ const LIT_PIXEL_SUM = 100;
 /**
  * Distance the patroller must cover in one second, in world units. It walks
  * at 1.2 m/s on a 1.33 m circle, so one second of arc is a chord of ≈ 1.1
- * (reference: **1.141**). 0.4 survives a machine that simulated only a third
- * of the second.
+ * (reference: **1.141**). The minimum requires over a third of that chord.
  */
 const NPC_DRIFT_MINIMUM = 0.4;
 
@@ -348,6 +347,30 @@ async function waitForRunning(page: Page): Promise<void> {
     "data-state",
     "running",
     { timeout: READY_TIMEOUT_MS },
+  );
+}
+
+/** Seed the first rAF timestamp and let the player fall the initial 0.1 m. */
+async function openClockedExample(page: Page): Promise<ErrorLog> {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+  const errors = await openExample(page);
+  await waitForRunning(page);
+  await page.clock.runFor(250);
+  return errors;
+}
+
+/**
+ * Sixty real animation callbacks can take over 30 s on a busy software
+ * renderer. The patroller can even come full circle between samples.
+ * Run one second of callbacks at the clock's 16 ms cadence and check the
+ * example itself kept publishing updates throughout that interval.
+ */
+async function advanceSecond(page: Page): Promise<void> {
+  const start = await readNumber(page, "frames");
+  await page.clock.runFor(1000);
+  expect((await readNumber(page, "frames")) - start).toBeGreaterThanOrEqual(
+    framesFor(1),
   );
 }
 
@@ -542,10 +565,9 @@ function litPixels(image: DecodedImage): number {
 
 test.describe("§12: the character-controller family in the browser", () => {
   test("loads, decodes the solver, and draws the arena", async ({ page }) => {
-    const errors = await openExample(page);
+    const errors = await openClockedExample(page);
     const canvas = page.locator("#scene");
     await expect(canvas).toBeVisible();
-    await waitForRunning(page);
 
     // Sweeps also work without a registered player, but dynamic bodies
     // need its kinematic capsule in the solver to collide with it.
@@ -573,7 +595,7 @@ test.describe("§12: the character-controller family in the browser", () => {
     ).toBeGreaterThan(LIT_PIXEL_MINIMUM);
 
     // A loop that throws on its first frames does so after `running`.
-    await waitForFrames(page, framesFor(1));
+    await advanceSecond(page);
     expect(errors).toEqual([]);
   });
 
@@ -750,8 +772,7 @@ test.describe("§12: the character-controller family in the browser", () => {
   test("the plane-tier patroller walks its circle while the idle player writes nothing (§12)", async ({
     page,
   }) => {
-    const errors = await openExample(page);
-    await waitForRunning(page);
+    const errors = await openClockedExample(page);
     await expect(page.locator("#status")).toHaveAttribute(
       "data-grounded",
       "true",
@@ -763,7 +784,7 @@ test.describe("§12: the character-controller family in the browser", () => {
     const px0 = await readNumber(page, "px");
     const pz0 = await readNumber(page, "pz");
 
-    await waitForFrames(page, framesFor(1));
+    await advanceSecond(page);
 
     const npcX1 = await readNumber(page, "npcx");
     const npcZ1 = await readNumber(page, "npcz");
