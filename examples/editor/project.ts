@@ -1,4 +1,4 @@
-import { maxLayers, validateLayers } from "./clip-layers.js";
+import { layerMask, maxLayers, validateLayers } from "./clip-layers.js";
 import { checkCurves } from "./transform-curves.js";
 import { hasPaint, restoreAppearance } from "./motion.js";
 import { readMaterial, materialImageBytes } from "./material-options.js";
@@ -664,14 +664,17 @@ export function load(source: string): Project {
           if (
             typeof layer.source !== "string" ||
             Object.keys(layer).length !==
-              5 + Number("targetId" in layer) + Number("additive" in layer) ||
-            ("targetId" in layer && layer.targetId !== name(layer.targetId)) ||
+              5 +
+                Number("targetId" in layer) +
+                Number("targetIds" in layer) +
+                Number("includeDescendants" in layer) +
+                Number("additive" in layer) ||
             ("additive" in layer && layer.additive !== true)
           )
             throw Error(invalid);
           return {
             source: layer.source,
-            ...("targetId" in layer && { targetId: name(layer.targetId) }),
+            ...layerMask(layer),
             ...(layer.additive === true && { additive: true as const }),
             from: numberIn(layer.from, 0, 1),
             to: numberIn(layer.to, 0, 1),

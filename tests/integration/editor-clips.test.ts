@@ -1,3 +1,5 @@
+import { SceneEditorSession } from "fourJS/ui/editor";
+import { hierarchy } from "../../examples/editor/hierarchy.js";
 import { layerBaker } from "../../examples/editor/bake-layers.js";
 import { Group } from "fourJS/scene";
 import {
@@ -29,6 +31,7 @@ import {
   initialSettings,
   type ClipLayer,
   type EditorSettings,
+  type Item,
 } from "../../examples/editor/types.js";
 
 const take = { name: "Walk", start: 2, end: 5 };
@@ -417,6 +420,141 @@ describe("ordered clip layers", () => {
     ).toBe(true);
   });
 
+  it("combines explicit roots and their current descendants once, including unkeyed nested groups", () => {
+    const rig = object("Group", [0, 0, 0]);
+    const arm = { ...object("Group", [0, 0, 0]), parentId: rig.id };
+    const hand = { ...item, id: "hand", parentId: arm.id };
+    const leg = { ...item, id: "leg", parentId: rig.id };
+    const other = { ...item, id: "other" };
+    const roots = [rig.id, arm.id, leg.id, item.id, "deleted"];
+    const scene = project([
+      { ...layer, targetIds: roots, includeDescendants: true, additive: true },
+    ]);
+    const restored = load(
+      save({
+        name: "Rig",
+        items: [hand, leg, arm, other, rig, item],
+        settings: scene,
+      }),
+    );
+    const mixed = clipSampler(restored.settings!, restored.items);
+    expect(mixed(hand, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(leg, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(item, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(other, 5).position[0]).toBe(5);
+    const direct = clipSampler(
+      project([{ ...layer, targetIds: roots }]),
+      restored.items,
+    );
+    expect(direct(hand, 2).position[0]).toBe(2);
+    expect(direct(leg, 2).position[0]).toBe(4);
+    const trimmed = saveClip(scene, { ...take, start: 2.5, end: 4.8 }, true);
+    const split = splitClip({ ...scene, ...trimmed }, 3.5);
+    for (const part of split.clips.slice(0, 2)) {
+      expect(part.layers![0].targetIds).toEqual(roots);
+      expect(part.layers![0].includeDescendants).toBe(true);
+      const time = (part.start + part.end) / 2;
+      const expected = clipSampler({ ...scene, ...trimmed }, restored.items)(
+        hand,
+        time,
+      );
+      expect(
+        clipSampler(
+          { ...scene, ...split, activeClip: part.name },
+          restored.items,
+        )(hand, time).position[0],
+      ).toBeCloseTo(expected.position[0]);
+    }
+    const removed = load(
+      save({ name: "Stale", items: [other], settings: scene }),
+    );
+    expect(
+      clipSampler(removed.settings!, removed.items)(other, 5).position[0],
+    ).toBe(5);
+    expect(removed.settings!.clips![0].layers![0].targetIds).toEqual(roots);
+  });
+
+  it("resolves subtree edits and restores explicit masks through replacement, cloning and undo", () => {
+    const root = object("Group", [0, 0, 0]);
+    const child = { ...item, id: "child", parentId: root.id };
+    const session = new SceneEditorSession<Item, EditorSettings>({
+      name: "Parents",
+      items: [root, child, item],
+      settings: project([
+        { ...layer, targetIds: [root.id, item.id], includeDescendants: true },
+      ]),
+    });
+    const edit = hierarchy(session, () => {});
+    const sample = (id: string) => {
+      const target = session.items.find((it) => it.id === id)!;
+      return clipSampler(session.settings!, session.items)(target, 2)
+        .position[0];
+    };
+    const ids = () => session.settings!.clips![0].layers![0].targetIds;
+    try {
+      expect(sample(child.id)).toBe(4);
+      edit.reparent(child);
+      expect(sample(child.id)).toBe(2);
+      expect(sample(item.id)).toBe(4);
+      session.undo();
+      expect(sample(child.id)).toBe(4);
+      session.redo();
+      expect(sample(child.id)).toBe(2);
+      session.undo();
+      edit.select(item.id);
+      edit.duplicate();
+      const copy = session.selected!;
+      // A duplicate of an explicit root starts outside that mask.
+      expect(sample(copy.id)).toBeCloseTo(pose(copy, 2).position[0]);
+      edit.select(child.id);
+      edit.copy();
+      edit.paste();
+      const nested = session.selected!;
+      // A copy still inside a targeted subtree inherits its membership.
+      expect(sample(nested.id)).toBeCloseTo(pose(nested, 2).position[0] + 2);
+      edit.select(root.id);
+      edit.regenerate();
+      const id = session.selected!.id;
+      expect(ids()).toEqual([id, item.id]);
+      expect(sample(child.id)).toBe(4);
+      session.undo();
+      expect(ids()).toEqual([root.id, item.id]);
+      expect(sample(child.id)).toBe(4);
+      edit.select(root.id);
+      edit.remove();
+      expect(ids()).toEqual([root.id, item.id]);
+      expect(sample(item.id)).toBe(4);
+      expect(sample(copy.id)).toBeCloseTo(pose(copy, 2).position[0]);
+      session.undo();
+      expect(sample(child.id)).toBe(4);
+      session.configure(
+        project([{ ...layer, targetId: root.id, includeDescendants: true }]),
+      );
+      edit.select(root.id);
+      edit.regenerate();
+      expect(session.settings!.clips![0].layers![0].targetId).toBe(
+        session.selected!.id,
+      );
+      expect(sample(child.id)).toBe(4);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it("bounds explicit masks at 256 IDs and snapshots the decoded targets", () => {
+    const targetIds = Array.from({ length: 256 }, (_, i) => "id" + i);
+    const scene = project([{ ...layer, targetIds }]);
+    const restored = load(
+      save({ name: "Maximum", items: [item], settings: scene }),
+    );
+    targetIds[0] = "moved";
+    expect(restored.settings!.clips![0].layers![0].targetIds?.[0]).toBe("id0");
+    expect(() =>
+      project([{ ...layer, targetIds: [...targetIds, "extra"] }]),
+    ).toThrow(/256/);
+    expect(() => project([{ ...layer, targetIds: ["one", "one"] }])).toThrow();
+  });
+
   it("adds local motion against a fixed source reference across trims and splits", () => {
     const entry: ClipLayer = {
       ...layer,
@@ -587,6 +725,39 @@ describe("ordered clip layers", () => {
     expect(keys[2].position[0]).toBeLessThan(10);
     expect(keys[2].position[1]).toBe(0);
     expect(keys[3].position).toEqual([10, 1, 0]);
+  });
+
+  it("bakes the explicit set, expanding its subtree only when requested", () => {
+    const parent = object("Group", [0, 0, 0]);
+    const child = { ...item, id: "child", parentId: parent.id };
+    const sibling = { ...item, id: "sibling" };
+    const objects = [parent, child, item, sibling];
+    const root = new Group();
+    const group = new Group();
+    group.metadata.editorId = parent.id;
+    root.add(group);
+    for (const obj of [child, item, sibling]) {
+      const node = new Group();
+      node.metadata.editorId = obj.id;
+      (obj === child ? group : root).add(node);
+    }
+    const positions = (mask: Partial<ClipLayer>) => {
+      const scene = project([{ ...layer, ...mask }]);
+      return sceneAnimations(root, objects, scene.clips, false, true)[0]
+        .clip.tracks.filter((t) => t.path.endsWith(".position"))
+        .map((t) => (t.values[0] as { x: number }).x);
+    };
+    const targetIds = [parent.id, item.id];
+    expect(positions({ targetIds })).toEqual([2, 4, 2]);
+    expect(positions({ targetIds, includeDescendants: true })).toEqual([
+      4, 4, 2,
+    ]);
+    expect(
+      positions({ targetId: parent.id, includeDescendants: true }),
+    ).toEqual([4, 2, 2]);
+    expect(
+      positions({ targetIds: ["missing", "gone"], includeDescendants: true }),
+    ).toEqual([2, 2, 2]);
   });
 
   it("samples curved source motion even when it meets its chord at the midpoint", () => {
@@ -776,6 +947,18 @@ describe("ordered clip layers", () => {
         { targetId: " box " },
         { targetId: "x".repeat(65) },
         { targetId: false },
+        { targetIds: null },
+        { targetIds: [] },
+        { targetIds: ["one"] },
+        { targetIds: ["one", "one"] },
+        { targetIds: ["one", " two "] },
+        { targetIds: ["one", null] },
+        { targetIds: ["one", "x".repeat(65)] },
+        { targetIds: Array.from({ length: 257 }, (_, i) => String(i)) },
+        { targetIds: ["one", "two"], targetId: "one" },
+        { includeDescendants: true },
+        { targetId: "one", includeDescendants: false },
+        { targetIds: ["one", "two"], includeDescendants: 1 },
         { additive: 1 },
         { additive: false },
         { unknown: true },

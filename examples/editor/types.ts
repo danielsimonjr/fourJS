@@ -241,6 +241,10 @@ export interface Item extends MaterialFields {
 export interface ClipLayer {
   /** Restrict playback to one stable project object. A missing target stays silent. */
   targetId?: string;
+  /** A set of two or more stable object IDs, mutually exclusive with targetId. */
+  targetIds?: readonly string[];
+  /** Extend each selected root to its current descendants, including nested groups. */
+  includeDescendants?: true;
   /** Add local transform and morph deltas relative to the source clip's first pose. */
   additive?: true;
   source: string;

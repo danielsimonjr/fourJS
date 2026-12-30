@@ -249,6 +249,9 @@ describe("scene editor model interchange", () => {
           ? { interpolation: { position: [1], weights: "step" as const } }
           : {}),
       }));
+      const rig = object("Group", [0, 0, 0]);
+      item.parentId = rig.id;
+      const items = [rig, item];
       const layers: ClipLayer[] = [
         {
           source: "Reverse",
@@ -256,7 +259,8 @@ describe("scene editor model interchange", () => {
           to: 0,
           startWeight: 0.25,
           endWeight: 1,
-          targetId: item.id,
+          targetIds: [rig.id, "missing"],
+          includeDescendants: true,
         },
         {
           source: "Spin",
@@ -265,7 +269,8 @@ describe("scene editor model interchange", () => {
           startWeight: 0.5,
           endWeight: 0.5,
           additive: true,
-          targetId: item.id,
+          targetId: rig.id,
+          includeDescendants: true,
         },
       ];
       const clips = [
@@ -279,22 +284,19 @@ describe("scene editor model interchange", () => {
         duration: 6,
         clips,
       };
-      const sample = clipSampler(settings);
-      const original = save({ name: "Layered", items: [item], settings });
+      const sample = clipSampler(settings, items);
+      const original = save({ name: "Layered", items, settings });
       const root = new Group(),
         branch = buildImportedMesh(item);
       branch.metadata.editorId = item.id;
-      root.add(branch);
+      const parent = new Group();
+      parent.metadata.editorId = rig.id;
+      parent.add(branch);
+      root.add(parent);
       const [mesh] = branch.children;
       if (!(mesh instanceof Mesh)) throw Error("Missing mesh");
       try {
-        const file = exportModel(
-          root,
-          ext + "-baked",
-          [item],
-          undefined,
-          clips,
-        );
+        const file = exportModel(root, ext + "-baked", items, undefined, clips);
         const ranges: ClipRange[] = [];
         const loaded = await importModels(
           [new File([file], "baked." + ext)],
@@ -324,9 +326,7 @@ describe("scene editor model interchange", () => {
         expect(pose(transform, ranges[1].start).position[0]).toBeCloseTo(2);
         expect(draw.mesh!.morphs![0].weight).toBe(0.125);
         expect(Array.from(mesh.morphTargetWeights!)).toEqual([0.125]);
-        expect(save({ name: "Layered", items: [item], settings })).toBe(
-          original,
-        );
+        expect(save({ name: "Layered", items, settings })).toBe(original);
       } finally {
         if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
         mesh.bindGeometry.dispose();

@@ -106,7 +106,7 @@ export function sceneAnimations(
     throw Error(
       "Baking layers would exceed 20,000 project keys at the clip boundaries. Reduce the number of clips.",
     );
-  const bake = bakeLayers ? layerBaker(ranges) : undefined;
+  const bake = bakeLayers ? layerBaker(ranges, items) : undefined;
   const countKeys = exportBudget(bindings, ranges.length, bakeLayers);
   return (ranges.length ? ranges : [undefined]).map((range) =>
     sceneAnimation(bindings, byId, countKeys, range, bake),

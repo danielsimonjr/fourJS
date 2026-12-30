@@ -1200,6 +1200,57 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
   await menu(page, "File", "New scene");
   await open(saved);
   await expect(x).toHaveValue("-0.400");
+  // Publish the same blend through a group mask. Only the child has motion.
+  restored.items[0].parentId = "rig";
+  restored.items.push(
+    { ...object, id: "rig", kind: "Group", name: "Rig", position: [0, 0, 0] },
+    {
+      ...object,
+      id: "partner",
+      kind: "Group",
+      name: "Partner",
+      position: [0, 0, 0],
+    },
+  );
+  await open(Buffer.from(JSON.stringify(restored)));
+  await tab("Project");
+  const targets = page.getByRole("dialog", { name: "Edit targets" });
+  await button(page, "Edit targets").click();
+  await targets.getByLabel("Box", { exact: true }).uncheck();
+  const applyMask = targets.getByRole("button", { name: "Apply targets" });
+  await expect(applyMask).toBeDisabled();
+  await targets.getByLabel("Search objects").fill("rig");
+  await targets.getByLabel("Rig", { exact: true }).check();
+  await targets.getByLabel("Search objects").fill("partner");
+  await targets.getByLabel("Partner", { exact: true }).check();
+  await targets.getByLabel("Include descendants").check();
+  await applyMask.click();
+  const target = page.getByLabel("Layer target", { exact: true });
+  await expect(target.locator("option:checked")).toHaveText("Multiple objects");
+  await button(page, "Undo").click();
+  await expect(target).toHaveValue("box");
+  await button(page, "Redo").click();
+  await expect(target.locator("option:checked")).toHaveText("Multiple objects");
+  await target.selectOption({ label: "All animated objects" });
+  await expect(page.getByLabel("Include descendants")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await page.getByLabel("Include descendants").uncheck();
+  await tab("Scene");
+  await expect(x).toHaveValue("0.200");
+  await button(page, "Undo").click();
+  await expect(x).toHaveValue("-0.400");
+  const masked = await download(page, "Project (.json)");
+  expect(JSON.parse(masked.toString()).settings.clips[0].layers[0]).toEqual({
+    source: "Rise",
+    from: 1,
+    to: 0,
+    startWeight: 1,
+    endWeight: 0,
+    targetIds: ["rig", "partner"],
+    includeDescendants: true,
+  });
+  await open(masked);
+  await expect(x).toHaveValue("-0.400");
   const zip = readModelArchive(
     new Uint8Array(await download(page, "Website (.zip)")),
   );
