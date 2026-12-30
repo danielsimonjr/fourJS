@@ -1,5 +1,5 @@
 {
-  "totalFiles": 4404,
+  "totalFiles": 4407,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 79,
@@ -9,18 +9,18 @@
     "tool": 73,
     "config": 22,
     "bench": 33,
-    "example": 159
+    "example": 162
   },
   "byArea": {
     "benchmarks": 33,
-    "examples": 159,
+    "examples": 162,
     "config": 22,
     "tests": 2611,
     "src": 1506,
     "tools": 73
   },
   "byPackage": {
-    "(root)": 1287,
+    "(root)": 1290,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -349,7 +349,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 296
+      "loc": 313
     },
     {
       "file": "examples/editor/assemblies.ts",
@@ -392,6 +392,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 246
+    },
+    {
+      "file": "examples/editor/curve-interchange.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 173
     },
     {
       "file": "examples/editor/desktop/main.cjs",
@@ -496,7 +503,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 703
+      "loc": 730
     },
     {
       "file": "examples/editor/imported-mesh.ts",
@@ -510,14 +517,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 291
+      "loc": 386
     },
     {
       "file": "examples/editor/languages.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 153
+      "loc": 155
     },
     {
       "file": "examples/editor/lights-controls.ts",
@@ -538,7 +545,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 949
+      "loc": 986
     },
     {
       "file": "examples/editor/material-options.ts",
@@ -587,14 +594,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 407
+      "loc": 422
     },
     {
       "file": "examples/editor/model-animation.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 864
+      "loc": 886
     },
     {
       "file": "examples/editor/model-basis.ts",
@@ -608,7 +615,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 140
+      "loc": 210
+    },
+    {
+      "file": "examples/editor/model-folders.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 90
     },
     {
       "file": "examples/editor/model-images.ts",
@@ -629,14 +643,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 598
+      "loc": 623
     },
     {
       "file": "examples/editor/model-snapshot.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 516
+      "loc": 518
     },
     {
       "file": "examples/editor/model-world-write.ts",
@@ -671,7 +685,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 295
+      "loc": 313
     },
     {
       "file": "examples/editor/node-graphs.ts",
@@ -769,7 +783,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 641
+      "loc": 662
     },
     {
       "file": "examples/editor/properties.ts",
@@ -895,7 +909,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 293
+      "loc": 297
     },
     {
       "file": "examples/editor/trace-environment.ts",
@@ -933,11 +947,18 @@
       "loc": 80
     },
     {
+      "file": "examples/editor/transform-curves.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 196
+    },
+    {
       "file": "examples/editor/types.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 261
+      "loc": 268
     },
     {
       "file": "examples/editor/viewport.ts",
@@ -23512,7 +23533,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 858
+      "loc": 992
     },
     {
       "file": "tests/browser/example.spec.ts",
@@ -29273,7 +29294,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 574
+      "loc": 827
     },
     {
       "file": "tests/integration/editor-lines.test.ts",
@@ -29294,7 +29315,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 888
+      "loc": 1009
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",
@@ -29329,7 +29350,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 511
+      "loc": 563
     },
     {
       "file": "tests/integration/editor-sprites.test.ts",
