@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Layered textures
+
+- Bind packed byte volumes and image arrays to native shader graphs. Track changed array layers and preserve depth when copying or serializing the texture.
+
 ### 2026-12-30 — Shader lighting
 
 Build lighting expressions with typed diffuse and specular responses, roughness, Schlick Fresnel terms and spherical harmonics. Node materials now supply and release the native half-float GGX lookup table as needed.

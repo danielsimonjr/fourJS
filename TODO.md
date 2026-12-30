@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify array layers and volume slices on both GPU backends against the recorded texel values at three mip levels.
+
 - [x] Verify typed diffuse, specular and harmonic lighting inputs. Compare GGX texels on both GPU backends and release lookup textures after graph replacement.
 
 - [x] Check radial depth, captured lighting, shadow receivers and lit materials against WebGL and WebGPU pixels, then verify their material and scene records.

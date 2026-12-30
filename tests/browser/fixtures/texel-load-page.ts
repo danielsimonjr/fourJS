@@ -1,4 +1,10 @@
 import { planeGeometry } from "@fourjs/geometry";
+import {
+  Data3DTexture,
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+} from "fourJS/compat/three";
 import { NodeMaterialBuilder, shaderBlurredTexture } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
@@ -52,16 +58,27 @@ async function probe(
   );
   const width = query === "tall" ? 2 : query === "wide" ? 5 : 4;
   const height = query === "tall" ? 5 : query ? 2 : 4;
-  const map = new Texture({
-    dimension,
-    ...(dimension !== "2d" && { depth: 4 }),
-    width,
-    height,
-    data: query ? data.subarray(0, width * height * 4) : data,
-    filter: "linear",
-    ...(gather !== undefined && { wrapS: "repeat" as const }),
-    mipmaps: true,
-  });
+  const layered =
+    dimension === "2d"
+      ? undefined
+      : dimension === "3d"
+        ? new Data3DTexture(data, width, height, 4)
+        : new DataArrayTexture(data, width, height, 4);
+  if (layered) {
+    layered.magFilter = LinearFilter;
+    layered.minFilter = LinearMipmapLinearFilter;
+    layered.generateMipmaps = true;
+  }
+  const map =
+    layered?.native ??
+    new Texture({
+      width,
+      height,
+      data: query ? data.subarray(0, width * height * 4) : data,
+      filter: "linear",
+      ...(gather !== undefined && { wrapS: "repeat" as const }),
+      mipmaps: true,
+    });
   const graph = new NodeMaterialBuilder();
   const level = graph.uniform("mip", "float");
   const x = graph
@@ -151,7 +168,8 @@ async function probe(
     return frames;
   } finally {
     a.dispose();
-    map.dispose();
+    if (layered) layered.dispose();
+    else map.dispose();
     geometry.dispose();
     target.dispose();
     native.dispose();

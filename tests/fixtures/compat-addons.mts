@@ -5,6 +5,8 @@ import {
   type AudioListener,
   AudioLoader,
   DataUtils,
+  Data3DTexture,
+  DataArrayTexture,
   InstancedBufferAttribute,
   Float16BufferAttribute,
   Uint8ClampedBufferAttribute,
@@ -262,3 +264,11 @@ export async function environmentLighting(
   generator.dispose();
   return target;
 }
+
+const volume = new Data3DTexture(new Uint8Array(8), 1, 1, 2);
+const slices = new DataArrayTexture(volume.image.data, 1, 1, volume.depth);
+slices.addLayerUpdate(1);
+slices.needsUpdate = true;
+slices.clearLayerUpdates();
+slices.dispose();
+volume.dispose();

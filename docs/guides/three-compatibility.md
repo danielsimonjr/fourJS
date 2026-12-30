@@ -290,6 +290,23 @@ group.dispose();
 
 The snapshot accepts finite scalars, vectors, colors and matrices. Each bound material shares later edits to the snapshot. Changes to the original cells remain independent.
 
+## Use layered pixel data
+
+Use `Data3DTexture` for a volume or `DataArrayTexture` for discrete layers. The constructor takes a packed byte array followed by width, height and depth. Choose `RedFormat`, `RGFormat`, `RGBFormat` or the default `RGBAFormat`. The decoded image must fit in 64 MiB. RGB expands to four bytes per pixel.
+
+```js
+const pixels = new Uint8Array(4 * 4 * 3);
+const mask = new DataArrayTexture(pixels, 4, 4, 3);
+mask.format = RedFormat;
+const material = graph.build({ textures: { mask: mask.native } });
+pixels.fill(255, 16, 32);
+mask.addLayerUpdate(1);
+mask.needsUpdate = true;
+mask.clearLayerUpdates();
+```
+
+In this example the native shader graph uses an array sampler named `mask`. Announce each changed layer before setting `needsUpdate`. Conversions, storage replacement and changes to sampling settings can require a full upload. Dispose the texture when finished.
+
 ## Light a scene with an image
 
 Use `scene.background` for a flat image, a panorama or a cube. Use `scene.environment` for lighting. The two assignments can share a texture and have independent rotation and intensity. An ordinary UV texture works as a screen background. Set `EquirectangularReflectionMapping` for a panorama before using it for lighting.

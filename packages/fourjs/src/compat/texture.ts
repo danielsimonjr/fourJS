@@ -2,6 +2,7 @@ import { Matrix3, Vector2, type Vector3 } from "@fourjs/math";
 import { mapTextureUv } from "@fourjs/materials";
 import {
   Texture as NativeTexture,
+  ArrayTexture as NativeArrayTexture,
   VideoTexture as NativeVideo,
   VideoFrameTexture as NativeFrame,
   type VideoTextureSource,
@@ -101,15 +102,22 @@ let nextSource = 0;
 function serializeImage(source: TextureImage | null) {
   if (!source) return "";
   if ("data" in source && source.data instanceof Uint8Array) {
-    checkRaster(source.width, source.height, 1);
+    const depth = "depth" in source ? source.depth : 1;
+    if (typeof depth !== "number" || !Number.isSafeInteger(depth) || depth < 1)
+      throw new RangeError("Invalid image depth.");
+    checkRaster(source.width, source.height, depth);
     if (
       source.data.length >
-      Math.min(DEFAULT_RASTER_MAXIMUM_BYTES, source.width * source.height * 4)
+      Math.min(
+        DEFAULT_RASTER_MAXIMUM_BYTES,
+        source.width * source.height * depth * 4,
+      )
     )
       throw new RangeError("Invalid image byte count.");
     return {
       width: source.width,
       height: source.height,
+      ...("depth" in source ? { depth } : {}),
       type: "Uint8Array",
       data: Array.from(source.data),
     };
@@ -135,7 +143,8 @@ export class TextureSource {
   constructor(public data: Storage = null) {}
   getSize<V extends Vector2 | Vector3>(out: V): V {
     const { width, height } = sizeOf(this.data);
-    out.set(width, height, 0);
+    const depth = this.data && "depth" in this.data ? this.data.depth : 0;
+    out.set(width, height, typeof depth === "number" ? depth : 0);
     return out;
   }
   set needsUpdate(value: boolean) {
@@ -244,7 +253,7 @@ export class Texture {
   get depth() {
     return 0;
   }
-  #properties() {
+  protected textureSettings() {
     return {
       name: this.name,
       mapping: this.mapping,
@@ -270,7 +279,7 @@ export class Texture {
       throw new TypeError("Face arrays require a CubeTexture.");
     return imagePixels(this.image);
   }
-  #read(): NativeTexture["source"] {
+  protected readSource(): NativeTexture["source"] {
     if (this.type !== UnsignedByteType)
       throw new RangeError("Expected unsigned-byte texture data.");
     if (this instanceof CubeTexture) {
@@ -330,7 +339,7 @@ export class Texture {
         data: data ?? new Uint8Array(channels),
       },
       {
-        ...this.#properties(),
+        ...this.textureSettings(),
         flipY: image?.bottomFirst ? !this.flipY : this.flipY,
       },
     );
@@ -345,12 +354,19 @@ export class Texture {
   }
   /** Validate byte storage and sampling without allocating a native texture. */
   validate(): void {
-    this.#read();
+    this.readSource();
   }
   get native(): NativeTexture {
     if (this.#disposed && !this.#native)
       throw new Error("Cannot bind a disposed texture.");
-    return (this.#native ??= new NativeTexture(this.#read()));
+    if (!this.#native) {
+      const source = this.readSource();
+      this.#native =
+        source.dimension === "array"
+          ? new NativeArrayTexture({ ...source, depth: source.depth ?? 1 })
+          : new NativeTexture(source);
+    }
+    return this.#native;
   }
   /** Borrow a native environment image. Generated panorama cubes belong to this texture. */
   get nativeCube(): NativeTexture | null {
@@ -379,9 +395,11 @@ export class Texture {
   }
   set needsUpdate(value: boolean) {
     if (!value) return;
+    if (this instanceof DataArrayTexture)
+      for (const layer of this.layerUpdates) this.checkLayer(layer);
     const texture = this.#native;
     if (texture && !this.#disposed) {
-      const next = this.#read();
+      const next = this.readSource();
       const old = texture.source;
       // Only unconverted views of the same byte layout permit partial uploads.
       const changed =
@@ -396,9 +414,17 @@ export class Texture {
         old.data &&
         next.data.buffer === old.data.buffer &&
         next.data.byteOffset === old.data.byteOffset
-      )
-        markTextureUpdateRanges(texture, this.updateRanges);
-      else texture.source = next;
+      ) {
+        if (
+          texture instanceof NativeArrayTexture &&
+          this instanceof DataArrayTexture &&
+          this.layerUpdates.size
+        ) {
+          for (const layer of this.layerUpdates) texture.addLayerUpdate(layer);
+        } else if (texture.dimension === "array" || texture.dimension === "3d")
+          texture.markDirty();
+        else markTextureUpdateRanges(texture, this.updateRanges);
+      } else texture.source = next;
     }
     this.#panorama?.cube.dispose();
     this.#panorama = undefined;
@@ -476,7 +502,7 @@ export class Texture {
       metadata: { version: 4.7, type: "Texture", generator: "Texture.toJSON" },
       uuid: this.uuid,
       image: this.source.toJSON(meta).uuid,
-      ...this.#properties(),
+      ...this.textureSettings(),
       repeat: this.repeat.toArray(),
       offset: this.offset.toArray(),
       center: this.center.toArray(),
@@ -537,6 +563,141 @@ export class DataTexture extends Texture {
   }
   override clone(): DataTexture {
     return new DataTexture().copy(this);
+  }
+}
+
+/** Layers are contiguous, with the first image starting at byte zero. */
+export interface LayerImage extends ByteImage {
+  depth: number;
+}
+
+abstract class LayeredTexture extends Texture {
+  wrapR = ClampToEdgeWrapping;
+  protected abstract readonly dimension: "array" | "3d";
+  constructor(
+    data: Uint8Array | null = null,
+    width = 1,
+    height = 1,
+    depth = 1,
+  ) {
+    const image: LayerImage = { data, width, height, depth };
+    super(image);
+    this.magFilter = this.minFilter = NearestFilter;
+    this.generateMipmaps = false;
+    this.flipY = false;
+    this.unpackAlignment = 1;
+  }
+  override get image() {
+    return super.image as LayerImage;
+  }
+  override set image(image: LayerImage) {
+    super.image = image;
+  }
+  override get depth() {
+    return this.image.depth;
+  }
+  override get nativeCube() {
+    return null;
+  }
+  override copy(source: Texture) {
+    if (
+      !(source instanceof LayeredTexture) ||
+      source.dimension !== this.dimension
+    )
+      throw new TypeError("Expected matching layer dimensions.");
+    this.wrapR = source.wrapR;
+    return super.copy(source);
+  }
+  /** Convert each layer independently and validate the entire decoded allocation before upload. */
+  protected override readSource(): NativeTexture["source"] {
+    if (this.type !== UnsignedByteType)
+      throw new RangeError("Expected unsigned-byte texture data.");
+    const settings = this.textureSettings();
+    const { width, height, depth, data } = this.image;
+    if (!Number.isSafeInteger(depth) || depth < 1)
+      throw new RangeError("Invalid texture depth.");
+    if (this.mapping !== UVMapping)
+      throw new TypeError("Layered textures require UV mapping.");
+    if (!Number.isInteger(this.wrapR) || this.wrapR < 1000 || this.wrapR > 1002)
+      throw new RangeError("Invalid layer wrap.");
+    const channels =
+      this.format === RedFormat
+        ? 1
+        : this.format === RGFormat
+          ? 2
+          : this.format === RGBFormat
+            ? 3
+            : this.format === RGBAFormat
+              ? 4
+              : 0;
+    if (!channels) throw new RangeError("Expected a normalized byte format.");
+    checkRaster(width, height, depth * (channels === 3 ? 4 : channels));
+    if (data !== null && !(data instanceof Uint8Array))
+      throw new TypeError("Expected Uint8Array texture data.");
+    const ready = this.source.dataReady && data !== null;
+    const source = textureSource(
+      {
+        width: ready ? width : 1,
+        height: ready ? height : 1,
+        depth: ready ? depth : 1,
+        dimension: this.dimension,
+        host: false,
+        type: UnsignedByteType,
+        data: ready ? data : new Uint8Array(channels),
+      },
+      settings,
+    );
+    return {
+      ...source,
+      width,
+      height,
+      depth,
+      wrapR: wraps[this.wrapR - 1000],
+      data: ready ? source.data : undefined,
+    };
+  }
+  override toJSON(meta?: TextureMeta | string) {
+    this.validate();
+    const record = super.toJSON(meta);
+    record.wrapR = this.wrapR;
+    return record;
+  }
+}
+
+/** Byte volume using a true depth coordinate and a three-dimensional sampler. */
+export class Data3DTexture extends LayeredTexture {
+  readonly isData3DTexture = true;
+  protected override readonly dimension = "3d";
+  override clone() {
+    return new Data3DTexture().copy(this);
+  }
+}
+
+/** Image array with discrete layer selection and independent dirty-layer notifications. */
+export class DataArrayTexture extends LayeredTexture {
+  readonly isDataArrayTexture = true;
+  protected override readonly dimension = "array";
+  readonly layerUpdates = new Set<number>();
+  /** Validate the public update set before advancing any native upload revisions. */
+  checkLayer(layer: number) {
+    if (!Number.isSafeInteger(layer) || layer < 0 || layer >= this.depth)
+      throw new RangeError("Invalid array texture layer.");
+  }
+  addLayerUpdate(layer: number) {
+    this.checkLayer(layer);
+    this.layerUpdates.add(layer);
+  }
+  clearLayerUpdates() {
+    this.layerUpdates.clear();
+  }
+  override copy(source: Texture) {
+    if (!(source instanceof DataArrayTexture))
+      throw new TypeError("Expected a data array texture.");
+    this.clearLayerUpdates();
+    return super.copy(source);
+  }
+  override clone() {
+    return new DataArrayTexture().copy(this);
   }
 }
 
