@@ -6985,3 +6985,7 @@ Opening a complete Object scene replaces world settings. Import and drop keep th
 ### 2026-12-30 — Clip range editing
 
 A clip is a named window onto the project timeline. Editing or splitting a range preserves authored keys. The list controls export order. Splits follow playback direction and respect the existing 64-clip limit.
+
+### 2026-12-30 — Opt-in preview paint
+
+Script approval pins the exact source strings sent to the isolated playback worker. Each result row contains 14 finite values. The last four are bounded linear RGB and opacity, all zero on ineligible items. A still samples a fresh simulation once at the selected time and does not replay input history.

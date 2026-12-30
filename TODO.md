@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Check script approval, bounded material values, keyed appearance, playback restoration and PNG and WebM output.
+
 - [x] Check clip editing with pointer and keyboard input, a narrow viewport, reversed playback and exported animation order.
 
 - [x] Check explicit scene replacement, additive model imports, billboard selection after image round trips and keyed appearance across preview, playback and rendered frames.

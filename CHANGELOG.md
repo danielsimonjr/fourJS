@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Material controls in playback scripts
+
+- Preview scripted color and opacity on single-material meshes in playback and approved renders. Restore the saved scene after playback and require fresh approval if the script changes before startup.
+
 ### 2026-12-30 — Editor clip controls
 
 - Draw, trim, split and reorder named ranges on the timeline. Set exact boundaries from the playhead, snap markers to nearby keys and undo a range edit without changing the keyframes.
