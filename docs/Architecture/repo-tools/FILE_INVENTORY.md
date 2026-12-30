@@ -4271,7 +4271,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/curve-tube.test.ts`                                  | (root)                 | tests      | test        |    38 |
 | `tests/integration/custom-blend-pipelines.test.ts`                      | (root)                 | tests      | test        |    49 |
 | `tests/integration/debug-overlay-render.test.ts`                        | (root)                 | tests      | test        |   288 |
-| `tests/integration/dev-build-mode.test.ts`                              | (root)                 | tests      | test        |   424 |
+| `tests/integration/dev-build-mode.test.ts`                              | (root)                 | tests      | test        |   440 |
 | `tests/integration/editor-lines.test.ts`                                | (root)                 | tests      | test        |   200 |
 | `tests/integration/editor-meshopt.test.ts`                              | (root)                 | tests      | test        |    59 |
 | `tests/integration/editor-model-formats.test.ts`                        | (root)                 | tests      | test        |   462 |

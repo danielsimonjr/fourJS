@@ -24161,7 +24161,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 425
+      "loc": 441
     },
     {
       "file": "tests/integration/editor-lines.test.ts",
