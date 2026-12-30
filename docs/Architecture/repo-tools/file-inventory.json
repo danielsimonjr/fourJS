@@ -26158,7 +26158,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 152
+      "loc": 157
     },
     {
       "file": "tests/browser/fixtures/compat-cube-target-page.mjs",
