@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4598,
-    "e": 15413,
-    "re": 5542
+    "f": 4620,
+    "e": 15445,
+    "re": 5544
   },
   "s": {
-    "loc": 1184854,
-    "cls": 941,
-    "int": 2026,
-    "fn": 3979,
+    "loc": 1188043,
+    "cls": 953,
+    "int": 2030,
+    "fn": 3981,
     "tg": 77,
     "en": 25,
-    "co": 2281,
-    "toi": 2284
+    "co": 2290,
+    "toi": 2297
   },
   "c": { "rtc": 0, "toc": 18, "rtf": 0, "tof": 42, "rtp": [] },
   "mod": {
@@ -357,16 +357,20 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 135,
+      "f": 146,
       "exp": [
+        "ArcballControls",
+        "DragControls",
         "FirstPersonControls",
         "FlyControls",
         "MapControls",
         "OrbitControls",
         "PointerLockControls",
+        "TrackballControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "cursor",
         "forward",
         "NURBSCurve",
         "NURBSSurface",
@@ -374,18 +378,17 @@
         "calcBasisFunctions",
         "calcBasisFunctionDerivatives",
         "calcKoverI",
-        "calcBSplinePoint",
-        "calcBSplineDerivatives",
-        "calcRationalCurveDerivatives",
-        "calcNURBSDerivatives",
-        "calcSurfacePoint"
+        "calcBSplinePoint"
       ],
       "cls": [
+        "ArcballControls",
+        "DragControls",
         "FirstPersonControls",
         "FlyControls",
         "MapControls",
         "OrbitControls",
         "PointerLockControls",
+        "TrackballControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
@@ -406,7 +409,11 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
+        "Capsule",
+        "ColorConverter",
         "ImprovedNoise",
+        "Lut",
+        "MeshSurfaceSampler",
         "SimplexNoise",
         "ColorKeyframeTrack",
         "BooleanKeyframeTrack",
@@ -574,6 +581,11 @@
         "MeshBasicNodeMaterial",
         "MeshNormalNodeMaterial",
         "MeshMatcapNodeMaterial",
+        "LineBasicNodeMaterial",
+        "LineDashedNodeMaterial",
+        "SpriteNodeMaterial",
+        "PointsNodeMaterial",
+        "ShadowNodeMaterial",
         "Object3D",
         "Group",
         "Scene",
@@ -640,6 +652,7 @@
         "XRViews"
       ],
       "int": [
+        "GestureElement",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
@@ -648,8 +661,7 @@
         "PLYExporterOptionsString",
         "STLExporterOptions",
         "STLExporterOptionsBinary",
-        "STLExporterOptionsString",
-        "WavefrontMaterialOptions"
+        "STLExporterOptionsString"
       ]
     },
     "packages/fourjs/exports": {
