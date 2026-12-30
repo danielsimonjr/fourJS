@@ -5655,7 +5655,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 201
+      "loc": 218
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -8049,7 +8049,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 577
+      "loc": 589
     },
     {
       "file": "packages/fourjs/tests/compat-image-loaders.test.mjs",
@@ -23589,7 +23589,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1192
+      "loc": 1198
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -23617,7 +23617,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 785
+      "loc": 806
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -28174,7 +28174,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 936
+      "loc": 964
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -30876,7 +30876,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2460
+      "loc": 2506
     },
     {
       "file": "tools/render-guides.mjs",

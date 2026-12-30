@@ -873,7 +873,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/controls/OrbitControls.ts`           | fourJS                 | src        | build-entry |   539 |
 | `packages/fourjs/src/compat/addons/controls/TransformControls.ts`       | fourJS                 | src        | build-entry |   471 |
 | `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`           | fourJS                 | src        | build-entry |   319 |
-| `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts`               | fourJS                 | src        | build-entry |   201 |
+| `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts`               | fourJS                 | src        | build-entry |   218 |
 | `packages/fourjs/src/compat/addons/loaders/PLYLoader.ts`                | fourJS                 | src        | build-entry |    47 |
 | `packages/fourjs/src/compat/addons/loaders/STLLoader.ts`                | fourJS                 | src        | build-entry |    24 |
 | `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts`                | fourJS                 | src        | build-entry |    13 |
@@ -1215,7 +1215,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-geometry-streams.test.mjs`                | fourJS                 | tests      | test        |   198 |
 | `packages/fourjs/tests/compat-geometry.test.mjs`                        | fourJS                 | tests      | test        |   170 |
 | `packages/fourjs/tests/compat-gltf-exporter.test.mjs`                   | fourJS                 | tests      | test        |   330 |
-| `packages/fourjs/tests/compat-gltf-loader.test.mjs`                     | fourJS                 | tests      | test        |   577 |
+| `packages/fourjs/tests/compat-gltf-loader.test.mjs`                     | fourJS                 | tests      | test        |   589 |
 | `packages/fourjs/tests/compat-image-loaders.test.mjs`                   | fourJS                 | tests      | test        |   316 |
 | `packages/fourjs/tests/compat-interpolants.test.mjs`                    | fourJS                 | tests      | test        |   430 |
 | `packages/fourjs/tests/compat-json-loaders.test.mjs`                    | fourJS                 | tests      | test        |   251 |
@@ -3435,11 +3435,11 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/backends-canvas.spec.ts`                                 | (root)                 | tests      | test        |   109 |
 | `tests/browser/backends-svg.spec.ts`                                    | (root)                 | tests      | test        |   123 |
 | `tests/browser/batching.spec.ts`                                        | (root)                 | tests      | test        |   326 |
-| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1192 |
+| `tests/browser/blending.spec.ts`                                        | (root)                 | tests      | test        |  1198 |
 | `tests/browser/bounded-png.spec.ts`                                     | (root)                 | tests      | test        |    66 |
 | `tests/browser/bsdf-ggx.spec.ts`                                        | (root)                 | tests      | test        |     3 |
 | `tests/browser/bump-normal.spec.ts`                                     | (root)                 | tests      | test        |     3 |
-| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   785 |
+| `tests/browser/character-controller.spec.ts`                            | (root)                 | tests      | test        |   806 |
 | `tests/browser/clipping.spec.ts`                                        | (root)                 | tests      | test        |   219 |
 | `tests/browser/collada-document.spec.ts`                                | (root)                 | tests      | test        |    74 |
 | `tests/browser/compat-media.spec.ts`                                    | (root)                 | tests      | test        |    43 |
@@ -4089,8 +4089,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/shadow-pcf.spec.ts`                                      | (root)                 | tests      | test        |     3 |
 | `tests/browser/shape-paint.spec.ts`                                     | (root)                 | tests      | test        |   193 |
 | `tests/browser/skinning.spec.ts`                                        | (root)                 | tests      | test        |   192 |
-| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    71 |
-| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   936 |
+| `tests/browser/skyreef.spec.ts`                                         | (root)                 | tests      | test        |    75 |
+| `tests/browser/smoothness.spec.ts`                                      | (root)                 | tests      | test        |   964 |
 | `tests/browser/soft-body.spec.ts`                                       | (root)                 | tests      | test        |   110 |
 | `tests/browser/spatial-audio.spec.ts`                                   | (root)                 | tests      | test        |   105 |
 | `tests/browser/standard-material-maps.spec.ts`                          | (root)                 | tests      | test        |    79 |
@@ -4476,7 +4476,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2460 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2506 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |
