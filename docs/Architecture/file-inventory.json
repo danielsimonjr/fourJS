@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3546,
+  "totalFiles": 3547,
   "byDisposition": {
     "reachable": 1408,
     "build-entry": 84,
@@ -9,17 +9,17 @@
     "test": 1878,
     "tool": 6,
     "config": 19,
-    "example": 147
+    "example": 148
   },
   "byArea": {
     "tools": 6,
-    "examples": 147,
+    "examples": 148,
     "config": 19,
     "src": 1496,
     "tests": 1878
   },
   "byPackage": {
-    "(root)": 881,
+    "(root)": 882,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -144,7 +144,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 279
+      "loc": 297
     },
     {
       "file": "examples/editor/assemblies.ts",
@@ -161,18 +161,25 @@
       "loc": 19
     },
     {
+      "file": "examples/editor/clip-editor.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 348
+    },
+    {
       "file": "examples/editor/clip-playback.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 88
+      "loc": 178
     },
     {
       "file": "examples/editor/controls.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 244
+      "loc": 247
     },
     {
       "file": "examples/editor/draco-codec.ts",
@@ -263,7 +270,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 937
+      "loc": 950
     },
     {
       "file": "examples/editor/material-options.ts",
@@ -312,7 +319,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 397
+      "loc": 408
     },
     {
       "file": "examples/editor/model-animation.ts",
@@ -424,7 +431,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 431
+      "loc": 450
     },
     {
       "file": "examples/editor/panorama.ts",
@@ -592,7 +599,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 290
+      "loc": 294
     },
     {
       "file": "examples/editor/trace-environment.ts",
@@ -20157,7 +20164,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 748
+      "loc": 859
     },
     {
       "file": "tests/browser/example.spec.ts",
@@ -24084,7 +24091,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 147
+      "loc": 238
     },
     {
       "file": "tests/integration/editor-interpolation.test.ts",

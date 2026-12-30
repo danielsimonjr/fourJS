@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4403,
+    "totalFiles": 4404,
     "totalModules": 6,
-    "totalExports": 14523
+    "totalExports": 14528
   },
   "modules": {
     "benchmarks": {
@@ -1409,6 +1409,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/clip-editor.ts",
+            "imports": ["clipEditor"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/clip-playback.ts",
             "imports": ["playbackRange"],
             "typeOnly": false
@@ -1554,6 +1559,39 @@
         ],
         "exports": ["cameraLens"]
       },
+      "examples/editor/clip-editor.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/controls.ts",
+            "imports": ["action", "notify", "ui"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": [
+              "drawClip",
+              "markerTime",
+              "reorderClip",
+              "saveClip",
+              "splitClip"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": [
+              "initialSettings",
+              "ClipRange",
+              "EditorSettings",
+              "Session"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["clipEditor"]
+      },
       "examples/editor/clip-playback.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -1569,7 +1607,11 @@
           "firstTime",
           "playbackFrame",
           "videoDuration",
-          "saveClip"
+          "saveClip",
+          "drawClip",
+          "splitClip",
+          "reorderClip",
+          "markerTime"
         ]
       },
       "examples/editor/controls.ts": {
@@ -78579,6 +78621,10 @@
           {
             "file": "examples/editor/clip-playback.ts",
             "imports": [
+              "drawClip",
+              "markerTime",
+              "reorderClip",
+              "splitClip",
               "firstTime",
               "playbackFrame",
               "playbackRange",
@@ -152064,11 +152110,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4403,
-    "totalSourceFiles": 4403,
+    "totalTypeScriptFiles": 4404,
+    "totalSourceFiles": 4404,
     "totalModules": 6,
-    "totalLinesOfCode": 1144079,
-    "totalExports": 14523,
+    "totalLinesOfCode": 1144786,
+    "totalExports": 14528,
     "entryRoots": 78,
     "reachableFiles": 1490,
     "dormantFiles": 16,
@@ -152086,7 +152132,7 @@
     "typeOnlyFilesInCycles": 25,
     "totalClasses": 771,
     "totalInterfaces": 1979,
-    "totalFunctions": 3744,
+    "totalFunctions": 3749,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2081,
