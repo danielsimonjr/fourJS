@@ -1,9 +1,12 @@
 # Test coverage snapshot, 2026-08-05
 
+See the [current test import report](repo-tools/TEST_COVERAGE.md) for the files that tests load.
+The [regeneration commands](OVERVIEW.md#repository-reports) describe the report scope.
+
 The tables below record the original implementation run. For current checks,
 see the [test inventory](../../tests/README.md), [example catalog](../../examples/README.md)
 and [per-package thresholds](../../vitest.coverage.config.ts). The workspace
-now contains 25 packages. Run `bun run coverage` to measure this checkout.
+now contains 26 packages. Run `bun run coverage` to measure this checkout.
 
 **Generated**: 2026-08-05, from commands run against this working tree:
 `bun run coverage` (and its sequential variant

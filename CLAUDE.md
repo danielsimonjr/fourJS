@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 fourJS is a unified JS/TS framework combining 2D/2.5D/3D graphics, animation, motion, and
 rigid-body and soft-body physics, and particles in a shared scene model. The original
 implementation plan (§103–§113a) completed on 2026-08-02. See the
-[package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) for entry
+[package map](docs/Architecture/OVERVIEW.md#package-map) for entry
 points and tests, and [contributor commands](CONTRIBUTING.md#2-commands) for
 verification.
 

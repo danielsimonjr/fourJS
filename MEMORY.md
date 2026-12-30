@@ -6932,6 +6932,10 @@ Keep node and point counts opt-in for fourJS 1.x. The viewer example uses 10,000
 
 The project site links to `./editor/` under the Pages base path. Keep this build separate from the `examples/` deployment loop. The editor uses fourJS for drawing, transform controls, picking, camera navigation, UI tabs and project history. It has no Three.js dependency. The JSON download is an editable editor project. The GLB contains visible meshes and their standard materials. Keep both formats distinct and validate imported projects before constructing geometry.
 
+### 2026-12-29 — Architecture report formats
+
+Run `bun run tools:deps:full` for the repository reports in `docs/Architecture/repo-tools/`. The local browser and duplicate checks still read the package graph from `bun run graph`. Keep the two formats separate.
+
 ### 2026-12-29 — Scene history
 
 Keep scene settings and items immutable. SceneEditorSession accepts named project replacements with a selected ID so subtree changes undo in a single step. The storage adapter validates payloads before restoring a history. The session checks IDs, cursor and revision limits.

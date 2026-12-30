@@ -1,6 +1,6 @@
 # fourJS - System Architecture
 
-Start with the [package map](OVERVIEW.md#package-map-25-packages) to locate a feature
+Start with the [package map](OVERVIEW.md#package-map) to locate a feature
 or [follow a frame](DATAFLOW.md) to see the execution order. Section numbers refer
 to the [specification](../SPECIFICATION.md). The [MVP audit](../AUDIT-120.md)
 records tested capabilities and limits.
@@ -33,12 +33,12 @@ transform-authority model.
 ### Key Statistics
 
 Run `bun run check-docs` for package, example and test suite counts. The
-[dependency graph](dependency-graph.json) records modules and exports as of
-its generation date. Run `bun run graph` to regenerate it for your checkout.
+[repository graph](repo-tools/dependency-graph.json) records imports and exports.
+Run `bun run tools:deps:full` to regenerate the [reports](OVERVIEW.md#repository-reports).
 
 ### Package Distribution
 
-The [package map](OVERVIEW.md#package-map-25-packages) links each package to
+The [package map](OVERVIEW.md#package-map) links each package to
 its documentation, source and tests. The [component reference](COMPONENTS.md)
 explains the interfaces between packages. For a named export, run
 `bun run find-api Mesh` from the repository root, replacing `Mesh` with the symbol.
@@ -148,7 +148,7 @@ imports declared by the workspace manifests, grouped by build order.
 The [original plan](../plans/IMPLEMENTATION_PLAN.md) §3.1 records the initial
 matrix. Later decisions include the [PhysJS adapter](../rfcs/0010-physjs-solver-adapter.md).
 
-Start with [the package map](OVERVIEW.md#package-map-25-packages) to find the
+Start with [the package map](OVERVIEW.md#package-map) to find the
 owner of a feature. Check [shared rules](OVERVIEW.md#where-shared-rules-live)
 before adding a second implementation.
 
@@ -167,10 +167,9 @@ reverse an edge without an owner decision (RFC/ADR per §95).
   `tsconfig` project references, publish-time peer surface). Freezing forces
   each would-be edge through a deliberate decision instead of an expedient
   import.
-- The matrix is machine-checked: the dependency-graph tooling regenerates the
-  real graph (`bun run graph`) and CI gates (`bun run graph:check`,
-  `bun run graph:duplicates`) fail on violations — including any `node:` builtin
-  reaching a browser-facing entry point.
+- CI builds the package graph with `bun run graph`.
+  `bun run graph:check` detects browser entry points that reach a `node:` builtin.
+  `bun run graph:duplicates` compares duplicate names with the accepted baseline.
 
 **Trade-offs**:
 
@@ -186,7 +185,7 @@ reverse an edge without an owner decision (RFC/ADR per §95).
 
 The [generated graph](DEPENDENCY_GRAPH.md) and
 [`dependency-summary.compact.json`](dependency-summary.compact.json)
-describe their generation date. The [current workspace inventory](COMPONENTS.md#package-dependencies)
+describe package dependencies. The [current workspace inventory](COMPONENTS.md#package-dependencies)
 includes PhysJS and the soft-body system. The [overview](OVERVIEW.md#current-implementation-status)
 lists the commands to regenerate and check these reports.
 
@@ -532,6 +531,12 @@ TypeScript 7 compiler. Each package builds with `tsc -b` and its own
 `tsconfig.build.json`. Project references follow the dependency matrix.
 Relative imports use `.js` suffixes for NodeNext resolution.
 
+The root build starts with [wasm-kernels](../../packages/wasm-kernels/package.json).
+The [build script](../../packages/wasm-kernels/scripts/build-wasm.mjs) compiles AssemblyScript sources before TypeScript builds the package.
+Geometry, particles, soft bodies and rendering depend on the kernels.
+The [geometry example](DATAFLOW.md#vertex-normals) shows when the caller uses JavaScript instead.
+The [inventory](repo-tools/FILE_INVENTORY.md) can mark AssemblyScript sources as orphans because the build reads them by filename.
+
 The [docs workspace](../../tools/docs/package.json) pins TypeScript 6 because
 TypeDoc uses its compiler API. Keep this dependency local to that workspace.
 Run `bun run typecheck:ts6` to check that both compilers can read the sources.
@@ -613,16 +618,9 @@ Related: [OVERVIEW.md](./OVERVIEW.md) · [COMPONENTS.md](./COMPONENTS.md) ·
 
 ## Verification
 
-Regenerate: `bun run graph` · Check: `repo-tools check . --docs=docs/Architecture`
+The [documentation workflow](../../.github/workflows/doc-gates.yml) checks the cycle counts against a fresh graph. Type-only imports do not execute at runtime.
 
-| Claim                | Value | Source                |
-| -------------------- | ----- | --------------------- |
-| runtimeCircularDeps  | 0     | dependency-graph.json |
-| typeOnlyCircularDeps | 22    | dependency-graph.json |
-
-The gate checks only the two cycle counts. The file, export and line counts in Key Statistics
-preserve an older graph snapshot. The gate does not check them. The gate reads more files than
-the generator reads, so the totals of the two tools differ.
-
-The workflow `.github/workflows/doc-gates.yml` runs the check on every push and pull request to
-`main`.
+| Claim                | Value | Source                                                    |
+| -------------------- | ----- | --------------------------------------------------------- |
+| runtimeCircularDeps  | 0     | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| typeOnlyCircularDeps | 22    | [dependency-graph.json](repo-tools/dependency-graph.json) |

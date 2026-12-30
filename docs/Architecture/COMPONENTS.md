@@ -1,6 +1,6 @@
 # fourJS - Component Reference
 
-Use the [package map](OVERVIEW.md#package-map-25-packages) to open a package’s
+Use the [package map](OVERVIEW.md#package-map) to open a package’s
 README, source or tests. This page explains how the components work together.
 See [public APIs](API.md), [frame order](DATAFLOW.md) and the
 [dependency rules](ARCHITECTURE.md#layering-and-the-frozen-dependency-matrix).
@@ -23,7 +23,7 @@ Section numbers refer to the [specification](../SPECIFICATION.md).
 
 ## Overview
 
-fourJS is a Bun workspace of 25 packages (24 scoped packages and the `fourJS` umbrella), layered strictly by the §3.1 dependency matrix — never add or reverse an edge:
+fourJS is a Bun workspace of 26 packages (25 scoped packages and the `fourJS` umbrella), layered strictly by the §3.1 dependency matrix — never add or reverse an edge:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -44,12 +44,13 @@ fourJS is a Bun workspace of 25 packages (24 scoped packages and the `fourJS` um
 │                │  lights, §43 pose buffer)                              │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  Foundation    │  core (components, events, errors, RNG) · math         │
+│                │  wasm-kernels                                           │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-The [file inventory](FILE_INVENTORY.md) records the source and test census.
-Use `bun run graph` to regenerate it. All 25 workspace packages contain
-implementations. The [package map](OVERVIEW.md#package-map-25-packages)
+The [file inventory](repo-tools/FILE_INVENTORY.md) records the source and test census.
+Use `bun run tools:deps:full` to regenerate the reports. All 26 workspace packages contain
+implementations. The [package map](OVERVIEW.md#package-map)
 summarizes their roles.
 
 Conventions in force everywhere (§7a/§7b): right-handed **Y-up world in both 2D and 3D** (2D gravity is negative Y), radians, **all times in seconds**, mutable math types with `out`-parameter hot paths, deterministic iteration (insertion order, never hash-map order), no wall clocks or unseeded RNG in engine code (§33).
@@ -145,6 +146,13 @@ Key exports:
 - **Allocation accounting** — `constructionCount`, `noteConstruction`, `resetConstructionCount`: test instrumentation backing the "steady state allocates nothing" claims elsewhere.
 
 ---
+
+### @fourjs/wasm-kernels
+
+The [entry point](../../packages/wasm-kernels/src/index.ts) exposes runtimes and typed wrappers for WebAssembly kernels.
+Callers can select a specific [subpath](../../packages/wasm-kernels/package.json) to load one kernel.
+For example, [BufferGeometry](../../packages/geometry/src/buffer-geometry.ts) imports the vertex normal wrapper from `@fourjs/wasm-kernels/geometry-normals`.
+See the [geometry parity tests](../../packages/geometry/tests/wasm-kernels-parity.test.ts).
 
 ## Scene & Time Layer
 
@@ -290,7 +298,7 @@ Key exports: `Rapier2dAdapter`, `Rapier3dAdapter`, `RapierBodyAccess`, `initiali
 
 **Purpose**: Deterministic CPU particle simulation with force fields (§27, §36) — SoA `Float32Array` pools, seeded emission with a fixed RNG-draws-per-spawn contract, and a one-batched-render-item contract toward `@fourjs/render`.
 
-**Spec**: §27, §36, §112 (100k target). **Direct deps**: `core`, `math`, `scene`. **Status**: implemented.
+**Spec**: §27, §36, §112 (100k target). **Direct deps**: `core`, `math`, `scene`, `wasm-kernels`. **Status**: implemented.
 
 Key exports: `ParticleSystem` (structurally satisfies motion's `SimulationSystem` — the dependency matrix forbids the edge, so the contract is duck-typed with drift caught by tests), `PRIORITY_PARTICLES` (500), `ParticleEmitter` (bursts, ranges, lifetime ramps; `PARTICLE_DRAWS_PER_SPAWN` fixed at 4 — dropped spawns burn none), `ParticlePool` (swap-remove SoA layout — a deterministic function of history, not insertion-ordered), `ParticleRenderable` (the scene node; implements render's `ParticleDrawable` contract structurally), and the §27 field factories: `uniformGravityField`, `dragField`, `windField`, `radialField` (inverse-square), `vortexField`, `turbulenceField` (bounded hash-noise curl — honestly not divergence-free), `volumeField` with `BoxFieldVolume`/`SphereFieldVolume`.
 
@@ -302,7 +310,7 @@ Key exports: `ParticleSystem` (structurally satisfies motion's `SimulationSystem
 
 **Purpose**: Vertex data — `BufferGeometry` (positions, optional index, optional per-face `normals` since the lighting packet; finite-validated) and the MVP primitive factories.
 
-**Spec**: §50–53 MVP tier, §7a. **Direct deps**: `core`, `math`. **Status**: implemented.
+**Spec**: §50–53 MVP tier, §7a. **Direct deps**: `core`, `math`, `wasm-kernels`. **Status**: implemented.
 
 Key exports: `BufferGeometry`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `boxGeometry` (24 vertices, per-face normals), `planeGeometry` (+Z normals), `circleGeometry2D` (position-only, unlit tier).
 
@@ -321,7 +329,7 @@ dependencies are `core` and `math`.
 
 **Purpose**: The backend-independent renderer half — the §61 `Renderer` interface, §64 render-list construction (flat, sorted, pooled compact items), sprites and textures, §68 light collection, and the §43 interpolated list builder. The logical scene never depends on a concrete backend.
 
-**Spec**: §61–66 MVP tier, §49, §55, §68, §43. **Direct deps**: `core`, `math`, `scene`, `geometry`, `materials`. **Status**: implemented.
+**Spec**: §61–66 MVP tier, §49, §55, §68, §43. **Direct deps**: `core`, `math`, `scene`, `geometry`, `materials`, `wasm-kernels`. **Status**: implemented.
 
 Key exports:
 
@@ -434,6 +442,10 @@ Key exports: `BitmapFont`, `createBitmapFont`, `BUILTIN_FONT`, `glyphFor`, `glyp
 
 ### @fourjs/ui
 
+The [editor entry point](../../packages/ui/src/editor/index.ts) exposes `SceneEditorSession`, `CodeEditor` and `DiffEditor`.
+The [umbrella entry point](../../packages/fourjs/src/ui/editor.ts) forwards those names under `fourJS/ui/editor`.
+The host owns scene item resources. The session owns the selection and revision history.
+
 **Purpose**: Retained-mode UI at §113a's MVP tier — widgets are scene nodes with a box model, flex/stack/absolute layout, and §72-driven hover/press/focus state machines. **Widgets do not draw themselves**: the dependency matrix gives `ui` no `render`/`materials`/`geometry`, so visuals arrive through the app-supplied `WidgetSkin` seam.
 
 **Spec**: §73–75 MVP tier. **Direct deps**: `core`, `math`, `scene`, `input`, `text`. **Status**: implemented (keyboard traversal, activation and `installAccessibilityMirror`).
@@ -472,17 +484,18 @@ Direct workspace dependencies from the package manifests, grouped by build wave.
 
 ```
 Wave 1   core ──────────── (none)          math ─────────── (none)
+         wasm-kernels ──── (none)
 Wave 2   scene ─────────── core, math
-         geometry ──────── core, math
+         geometry ──────── core, math, wasm-kernels
          materials ─────── core, math
-         assets ────────── core
+         assets ────────── core, math
 Wave 3   motion ────────── core, math, scene
          input ─────────── core, geometry, math, scene
          serialization ─── core, math, scene
          diagnostics ───── core, math, scene
-         particles ─────── core, math, scene
+         particles ─────── core, math, scene, wasm-kernels
          text ──────────── core, math, geometry
-         render ────────── core, math, scene, geometry, materials
+         render ────────── core, math, scene, geometry, materials, wasm-kernels
 Wave 4   animation ─────── core, math, scene, motion
          physics ────────── core, math, scene, motion
          render-webgl ──── core, math, render     (same for -webgpu/-canvas/-svg)
@@ -490,8 +503,8 @@ Wave 4   animation ─────── core, math, scene, motion
 Wave 5   physics-rapier ── physics (+ core, math direct, WP-5.4-fix1)
          physics-box2d ─── core, math, physics
          physics-physjs ── core, math, physics
-         physics-soft ──── core, geometry, math, motion, scene
-Wave 6   fourJS ─────────── all 24 above
+         physics-soft ──── core, geometry, math, motion, scene, wasm-kernels
+Wave 6   fourJS ─────────── all above except wasm-kernels (transitive)
 ```
 
 Where the matrix forbids an edge the codebase needs, the standing pattern is a **duck-typed structural contract with drift pinned by tests**, never a new edge:
@@ -502,18 +515,15 @@ Where the matrix forbids an edge the codebase needs, the standing pattern is a *
 - `particles`/`ui` → `motion`: `ParticleSystem` and the widgets satisfy `SimulationSystem`/`Pickable` structurally.
 - `render` → `scene` lights: `collectSceneLights` duck-types `DirectionalLight` (`isDirectionalLightSource` brand) even though the edge exists, so fake-GL tests can double it — here drift **is** type-pinned.
 
-Per-file dependency data lives in [`dependency-graph.json`](./dependency-graph.json) / [`dependency-reverse.json`](./dependency-reverse.json); the CI gates (`bun run graph:check`, `bun run graph:duplicates`) hold every report at zero findings.
+Per-file dependency data lives in [`dependency-graph.json`](./dependency-graph.json) / [`dependency-reverse.json`](./dependency-reverse.json); the CI gates check browser entry points and compare duplicate names with a baseline.
 
 ---
 
-**Document Version**: Unreleased (post-Phase 11)
-**Last Updated**: 2026-12-14
-**Maintained By**: Daniel Simon Jr.
-
-<!-- repo-map:no-verification -->
-
 ## Verification
 
-`repo-tools check` does not check this document, because it states no number that the gate measures.
-The export counts in the package headings come from `package-export-surfaces.json`, which `bun run graph` writes.
-The gate does not check them. [`TEST_COVERAGE.md`](./TEST_COVERAGE.md) holds the test counts.
+The graph counts declarations across the repository. Use [export surfaces](repo-tools/package-export-surfaces.json) to find names by package.
+
+| Claim           | Value | Source                                                    |
+| --------------- | ----- | --------------------------------------------------------- |
+| totalClasses    | 770   | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalInterfaces | 1974  | [dependency-graph.json](repo-tools/dependency-graph.json) |
