@@ -26,6 +26,8 @@ export type FlightSurface = Source<PointerAction, FlightPointer> &
   Source<"contextmenu", { preventDefault(): void }> & {
     readonly style?: { touchAction: string };
     setPointerCapture?(id: number): void;
+    hasPointerCapture?(id: number): boolean;
+    releasePointerCapture?(id: number): void;
     getBoundingClientRect(): {
       left: number;
       top: number;
@@ -82,15 +84,25 @@ export class FlyControls extends EventEmitter<{ change: void }> {
       if (!e.altKey) this.key(e.code, true);
     };
     const keyUp = (e: FlightKey) => this.key(e.code, false);
-    const reset = () => this.#reset();
+    const captures = new Set<number>();
+    const release = (id: number) => {
+      if (captures.delete(id) && surface.hasPointerCapture?.(id))
+        surface.releasePointerCapture?.(id);
+    };
+    const reset = () => {
+      for (const id of captures) release(id);
+      this.#reset();
+    };
     const down = (e: FlightPointer) => {
       if (!this.enabled) return;
       surface.setPointerCapture?.(e.pointerId);
+      captures.add(e.pointerId);
       if (this.dragToLook) this.#drags.add(e.pointerId);
       else if (e.button === 0 || e.button === 2)
         this.key(e.button === 0 ? "KeyW" : "KeyS", true);
     };
     const up = (e: FlightPointer) => {
+      release(e.pointerId);
       this.#drags.delete(e.pointerId);
       if (this.dragToLook) {
         this.#values.ArrowLeft = this.#values.ArrowDown = 0;
@@ -98,6 +110,7 @@ export class FlyControls extends EventEmitter<{ change: void }> {
         this.#values[e.button === 0 ? "KeyW" : "KeyS"] = 0;
     };
     const cancel = () => {
+      for (const id of captures) release(id);
       this.#drags.clear();
       if (this.dragToLook) this.#values.ArrowDown = this.#values.ArrowLeft = 0;
       else this.#values.KeyS = this.#values.KeyW = 0;
@@ -124,6 +137,7 @@ export class FlyControls extends EventEmitter<{ change: void }> {
     surface.addEventListener("pointercancel", cancel);
     surface.addEventListener("pointermove", move);
     this.#disconnect = () => {
+      for (const id of captures) release(id);
       keyboard.removeEventListener("keydown", keyDown);
       keyboard.removeEventListener("keyup", keyUp);
       keyboard.removeEventListener("blur", reset);

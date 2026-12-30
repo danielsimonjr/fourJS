@@ -71,9 +71,16 @@ export class PointerLockControls extends EventEmitter<{
   }
   /** Requests a browser lock from a user gesture. Set raw to request unadjusted mouse deltas. */
   async lock(raw = false): Promise<void> {
-    if (!this.#surface)
-      throw new Error("Connect a pointer-lock surface first.");
-    await this.#surface.requestPointerLock({ unadjustedMovement: raw });
+    const surface = this.#surface;
+    if (!surface) throw new Error("Connect a pointer-lock surface first.");
+    await surface.requestPointerLock({ unadjustedMovement: raw });
+    // The host may have closed the view while the browser was asking for
+    // permission. Never leave that detached surface holding the mouse.
+    if (
+      this.#surface !== surface &&
+      surface.ownerDocument.pointerLockElement === surface
+    )
+      surface.ownerDocument.exitPointerLock();
   }
   /** Releases this surface's pointer lock. */
   unlock(): void {

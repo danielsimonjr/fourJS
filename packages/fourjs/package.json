@@ -194,6 +194,18 @@
       "types": "./dist/compat/addons/controls/TransformControls.d.ts",
       "import": "./dist/compat/addons/controls/TransformControls.js"
     },
+    "./compat/addons/controls/PointerLockControls.js": {
+      "types": "./dist/compat/addons/controls/PointerLockControls.d.ts",
+      "import": "./dist/compat/addons/controls/PointerLockControls.js"
+    },
+    "./compat/addons/controls/FlyControls.js": {
+      "types": "./dist/compat/addons/controls/FlyControls.d.ts",
+      "import": "./dist/compat/addons/controls/FlyControls.js"
+    },
+    "./compat/addons/controls/FirstPersonControls.js": {
+      "types": "./dist/compat/addons/controls/FirstPersonControls.d.ts",
+      "import": "./dist/compat/addons/controls/FirstPersonControls.js"
+    },
     "./compat/addons/loaders/GLTFLoader.js": {
       "types": "./dist/compat/addons/loaders/GLTFLoader.d.ts",
       "import": "./dist/compat/addons/loaders/GLTFLoader.js"

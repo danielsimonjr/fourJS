@@ -16,6 +16,9 @@ import {
   CurvePath,
 } from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
+import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+import { FlyControls } from "three/addons/controls/FlyControls.js";
+import { FirstPersonControls } from "three/addons/controls/FirstPersonControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
@@ -157,4 +160,26 @@ export function animatedSurface() {
       phase.value = next;
     },
   };
+}
+
+export function navigate(
+  camera: PerspectiveCamera,
+  viewport: HTMLCanvasElement,
+  elapsed: number,
+) {
+  const free = new FlyControls(camera, viewport);
+  free.dragToLook = true;
+  free.update(elapsed);
+  free.dispose();
+  const walk = new FirstPersonControls(camera);
+  walk.connect(viewport);
+  walk.handleResize();
+  walk.lookAt(0, 0, -1).lookAt(camera.position.clone().set(0, 1, -2));
+  walk.update(elapsed);
+  walk.dispose();
+  const lock = new PointerLockControls(camera, viewport);
+  lock.addEventListener("change", () =>
+    lock.getDirection(camera.position.clone()),
+  );
+  return lock;
 }
