@@ -71,6 +71,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
 | `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
 | `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
+| `three/addons/loaders/GCodeLoader.js`            | `./compat/addons/loaders/GCodeLoader.js`            |
 | `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
 | `three/addons/loaders/HDRCubeTextureLoader.js`   | `./compat/addons/loaders/HDRCubeTextureLoader.js`   |
 | `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
@@ -82,6 +83,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/MDDLoader.js`              | `./compat/addons/loaders/MDDLoader.js`              |
 | `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
 | `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
+| `three/addons/loaders/PCDLoader.js`              | `./compat/addons/loaders/PCDLoader.js`              |
 | `three/addons/loaders/PDBLoader.js`              | `./compat/addons/loaders/PDBLoader.js`              |
 | `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
 | `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
@@ -100,6 +102,15 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/OBB.js`                       | `./compat/addons/math/OBB.js`                       |
 | `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
 | `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
+| `three/addons/postprocessing/BloomPass.js`       | `./compat/addons/postprocessing/BloomPass.js`       |
+| `three/addons/postprocessing/DotScreenPass.js`   | `./compat/addons/postprocessing/DotScreenPass.js`   |
+| `three/addons/postprocessing/EffectComposer.js`  | `./compat/addons/postprocessing/EffectComposer.js`  |
+| `three/addons/postprocessing/FXAAPass.js`        | `./compat/addons/postprocessing/FXAAPass.js`        |
+| `three/addons/postprocessing/FilmPass.js`        | `./compat/addons/postprocessing/FilmPass.js`        |
+| `three/addons/postprocessing/OutputPass.js`      | `./compat/addons/postprocessing/OutputPass.js`      |
+| `three/addons/postprocessing/Pass.js`            | `./compat/addons/postprocessing/Pass.js`            |
+| `three/addons/postprocessing/RenderPass.js`      | `./compat/addons/postprocessing/RenderPass.js`      |
+| `three/addons/postprocessing/UnrealBloomPass.js` | `./compat/addons/postprocessing/UnrealBloomPass.js` |
 | `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
 
 On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
