@@ -2,6 +2,37 @@
 
 [Open the editor](https://danielsimonjr.com/fourJS/editor/) from the [fourJS homepage](https://danielsimonjr.com/fourJS/). Pick a rover part to start editing or choose **File → New scene**. Use the right-hand tabs for the object list, project options and local settings. On a phone these appear below the viewport.
 
+## Install the web app
+
+Open [fourJS Editor](https://danielsimonjr.com/fourJS/editor/) online once. Open **File** and look for **Available offline** before you disconnect. If the files are still downloading, close and reopen the menu to check again. The editor caches its own build, including codecs, fonts and the files needed for website export.
+
+- In Chrome or Edge, choose **File → Install fourJS Editor…** when offered, or use the browser's install command.
+- On iPhone or iPad, open the editor in Safari, choose **Share → Add to Home Screen** and enable **Open as Web App** if prompted. Open the installed app online once and check its offline status.
+- When **Update available** appears, save your work, close all editor tabs and app windows, then reopen the editor. Updates never reload an active scene automatically.
+
+Installation and offline storage depend on browser support, available space and site permissions. The production build needs HTTPS or localhost. The Vite development server and websites exported from a project do not register the editor's service worker.
+
+## Run the Electron app
+
+The desktop app includes the same editor and opens without a server or network connection. To build it from a checkout, use Node.js 22.12 or newer with npm and the Bun version in the root package manifest. Run these commands from the repository root.
+
+```sh
+bun install --frozen-lockfile
+bun run build
+npm ci --prefix examples/editor/desktop --ignore-scripts
+bun run editor:desktop
+```
+
+The first run downloads the Electron runtime. Electron and its packaging tools have a separate lockfile in [desktop](desktop/). The fourJS packages and web builds do not install them.
+
+- Run `bun run editor:package` to build a desktop bundle for the current system under `dist/desktop/`. Keep the whole output folder together. On macOS, build on a Mac and open the resulting application bundle.
+- To target Windows x64 from another system, run `bun run editor:build` followed by `npm --prefix examples/editor/desktop run package -- win32 x64`. Supported targets are `linux`, `win32` and `darwin` with `x64` or `arm64`. Local bundles have no publisher signature or automatic update service.
+- Run `bun run editor:test-desktop` on a machine with a graphical display to check the desktop file policy, WebGL 2 startup, project export and restoration after relaunch.
+
+The desktop window runs a sandboxed renderer on a local origin. It serves bundled files, keeps Node.js APIs in the main process and asks where to save each export. Documentation links open in the system browser.
+
+**Keep a project file.** Each desktop profile or browser storage area has its own autosave. Use **File → Save project** and **File → Open project…** to move a scene between apps or keep a backup before clearing site data. No project sync service is involved.
+
 ## Make a scene
 
 1. Choose **Add → Box**. Drag the colored transform handles or change the X, Y and Z values in the inspector. Drag an axis letter to adjust its value. Hold Shift for smaller steps.

@@ -37,12 +37,12 @@ async function bundleFixture(): Promise<string> {
   return code;
 }
 test.use({
-  launchOptions: {
-    args: [
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-webgpu",
-    ],
+  // Keep the project's software renderer and runner-specific preview address.
+  launchOptions: async ({ launchOptions }, use) => {
+    await use({
+      ...launchOptions,
+      args: [...(launchOptions.args ?? []), "--enable-unsafe-webgpu"],
+    });
   },
 });
 let code: string;

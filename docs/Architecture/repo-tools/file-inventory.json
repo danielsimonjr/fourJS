@@ -1,26 +1,26 @@
 {
-  "totalFiles": 4375,
+  "totalFiles": 4387,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
-    "test": 2598,
-    "tool": 72,
+    "test": 2603,
+    "tool": 73,
     "config": 22,
     "bench": 33,
-    "example": 144
+    "example": 150
   },
   "byArea": {
     "benchmarks": 33,
-    "examples": 144,
+    "examples": 150,
     "config": 22,
+    "tests": 2603,
     "src": 1506,
-    "tests": 2598,
-    "tools": 72
+    "tools": 73
   },
   "byPackage": {
-    "(root)": 1258,
+    "(root)": 1270,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -366,6 +366,55 @@
       "loc": 242
     },
     {
+      "file": "examples/editor/desktop/main.cjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 213
+    },
+    {
+      "file": "examples/editor/desktop/package.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 74
+    },
+    {
+      "file": "examples/editor/desktop/policy.cjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 129
+    },
+    {
+      "file": "examples/editor/desktop/policy.test.cjs",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 152
+    },
+    {
+      "file": "examples/editor/desktop/smoke.test.mjs",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 93
+    },
+    {
+      "file": "examples/editor/desktop/stage.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 49
+    },
+    {
+      "file": "examples/editor/desktop/stage.test.mjs",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 27
+    },
+    {
       "file": "examples/editor/draco-codec.ts",
       "package": "(root)",
       "area": "examples",
@@ -461,7 +510,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 885
+      "loc": 895
     },
     {
       "file": "examples/editor/material-options.ts",
@@ -510,7 +559,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 369
+      "loc": 374
     },
     {
       "file": "examples/editor/model-animation.ts",
@@ -597,6 +646,13 @@
       "loc": 417
     },
     {
+      "file": "examples/editor/offline-worker.js",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 75
+    },
+    {
       "file": "examples/editor/outliner.ts",
       "package": "(root)",
       "area": "examples",
@@ -674,11 +730,18 @@
       "loc": 361
     },
     {
+      "file": "examples/editor/public/install.js",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 84
+    },
+    {
       "file": "examples/editor/publish.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 87
+      "loc": 96
     },
     {
       "file": "examples/editor/ray-index.ts",
@@ -825,7 +888,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 26
+      "loc": 75
     },
     {
       "file": "examples/editor/webm.ts",
@@ -23106,7 +23169,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 457
+      "loc": 478
     },
     {
       "file": "tests/browser/addon-blur.spec.ts",
@@ -23288,7 +23351,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1191
+      "loc": 1192
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -23316,7 +23379,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 775
+      "loc": 785
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -23368,6 +23431,13 @@
       "loc": 98
     },
     {
+      "file": "tests/browser/editor-install.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 82
+    },
+    {
       "file": "tests/browser/editor-playback.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -23379,7 +23449,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 236
+      "loc": 251
     },
     {
       "file": "tests/browser/example.spec.ts",
@@ -27432,7 +27502,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 940
+      "loc": 954
     },
     {
       "file": "tests/browser/mipmaps.spec.ts",
@@ -27523,7 +27593,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 682
+      "loc": 664
     },
     {
       "file": "tests/browser/pass-node.spec.ts",
@@ -27579,7 +27649,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 995
+      "loc": 1001
     },
     {
       "file": "tests/browser/pmrem-texture.spec.ts",
@@ -27635,7 +27705,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 58
+      "loc": 64
     },
     {
       "file": "tests/browser/scene-depth.spec.ts",
@@ -27852,7 +27922,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 934
+      "loc": 936
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -27880,7 +27950,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 49
+      "loc": 58
     },
     {
       "file": "tests/browser/stencil.spec.ts",
@@ -28202,7 +28272,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 100
+      "loc": 104
     },
     {
       "file": "tests/browser/webgpu/node-points-sprite.spec.ts",
@@ -28972,7 +29042,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 89
+      "loc": 99
     },
     {
       "file": "tests/determinism/stroke.test.ts",
@@ -29148,6 +29218,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 152
+    },
+    {
+      "file": "tests/integration/editor-offline.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 116
     },
     {
       "file": "tests/integration/editor-primitives.test.ts",
@@ -29994,7 +30071,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 127
+      "loc": 157
     },
     {
       "file": "tools/ci/browser-shards.mjs",
@@ -30029,7 +30106,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 17
+      "loc": 23
+    },
+    {
+      "file": "tools/ci/preview-host.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 18
     },
     {
       "file": "tools/ci/preview-merges.mjs",
@@ -30540,7 +30624,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2300
+      "loc": 2494
     },
     {
       "file": "tools/render-guides.mjs",
@@ -30673,7 +30757,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 9
+      "loc": 14
     }
   ],
   "skippedLinks": [],

@@ -26,7 +26,7 @@ permissions:
 jobs:
   record:
     name: Re-record the §92 visual goldens
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     # ONE sample only: run 34180385893 (2026-09-08) took 1m16s for all eleven steps, the
     # re-record itself being 13s for two specs at `workers: 1`. n=1 is not an envelope, so
     # this bound is ~8x rather than ci.yml's 2.7x - the multiple tracks confidence in the
@@ -62,7 +62,12 @@ jobs:
         run: bun run examples:build
 
       - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bunx playwright install chromium
+          else
+            bunx playwright install --with-deps chromium
+          fi
 
       # `--update-snapshots` rewrites the committed PNGs in place. On this
       # runner that means the `-visual-linux.png` files CI actually compares.

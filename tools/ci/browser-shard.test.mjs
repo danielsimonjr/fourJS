@@ -1,3 +1,4 @@
+import { previewHost } from "./preview-host.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -124,4 +125,33 @@ test("grouped browser shards share discovery and probe builds and retain failure
   const duplicate = run("3,3");
   assert.notEqual(duplicate.result.status, 0);
   assert.deepEqual(duplicate.trace, []);
+});
+
+test("self-hosted Linux runners isolate preview ports without changing local runs", () => {
+  const env = {
+    RUNNER_NAME: "evo-a",
+    RUNNER_ENVIRONMENT: "self-hosted",
+    GITHUB_RUN_ID: "100",
+  };
+  const target = previewHost(env, "linux");
+  assert.match(target, /^127\.\d+\.\d+\.\d+$/);
+  assert.equal(previewHost({ ...env }, "linux"), target);
+  assert.notEqual(
+    previewHost({ ...env, RUNNER_NAME: "evo-b" }, "linux"),
+    target,
+  );
+  assert.notEqual(
+    previewHost({ ...env, GITHUB_RUN_ID: "101" }, "linux"),
+    target,
+  );
+  assert.equal(previewHost({}, "linux"), "localhost");
+  assert.equal(
+    previewHost({ ...env, RUNNER_ENVIRONMENT: "github-hosted" }, "linux"),
+    "localhost",
+  );
+  assert.equal(previewHost(env, "win32"), "localhost");
+  assert.throws(
+    () => previewHost({ RUNNER_ENVIRONMENT: "self-hosted" }, "linux"),
+    /runner name/,
+  );
 });

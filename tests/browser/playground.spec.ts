@@ -371,9 +371,8 @@ const IMPULSE_RISE_WORLD = 0.5;
  * Seconds to keep sampling for that rise after the click.
  *
  * The apex is reached in ≈ 0.66 s (6.5 / 9.81) and the reference run's best
- * frame landed at 762 ms. 2.5 s covers the whole flight three times over, and
- * the loop samples as fast as it can screenshot (≈ 130 ms), so several frames
- * fall inside the ±0.28 s window in which the body is within 0.37 units of its
+ * frame landed at 762 ms. Over 2.5 s, sampling every 100 ms puts several frames
+ * inside the ±0.28 s window in which the body is within 0.37 units of its
  * apex.
  */
 const IMPULSE_WATCH_SECONDS = 2.5;
@@ -768,9 +767,14 @@ test.describe("§108: gravity, collisions, impulses and sensors in the browser",
   test("gravity pulls both halves' bodies down, and they settle (§22, §23)", async ({
     page,
   }) => {
-    const { errors, loadedAt } = await openPlayground(page);
+    // Freeze time through startup so slow screenshot capture cannot miss
+    // the falling phase. Two callbacks seed the loop and draw the first frame.
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+    const { errors } = await openPlayground(page);
     const canvas = page.locator("#scene");
     await waitForRunning(page);
+    await page.clock.runFor(32);
 
     // Before gravity has had time to work, the bodies are still in the air —
     // measured centroid +0.81 on the reference run. Without this the settled
@@ -785,9 +789,9 @@ test.describe("§108: gravity, collisions, impulses and sensors in the browser",
       expect((fix as BodyFix).centroidY).toBeGreaterThan(FLOOR_TOP_Y + 1);
     }
 
-    await waitUntilSinceLoad(page, loadedAt, SETTLE_SAMPLE_SECONDS);
+    await page.clock.runFor(SETTLE_SAMPLE_SECONDS * 1000);
     const settled = await grab(canvas);
-    await waitForFrames(page, framesFor(SETTLE_GAP_SECONDS));
+    await page.clock.runFor(SETTLE_GAP_SECONDS * 1000);
     const later = await grab(canvas);
 
     for (const [label, centerX] of [
@@ -904,10 +908,12 @@ test.describe("§108: gravity, collisions, impulses and sensors in the browser",
   test("clicking a settled body launches it, and the half re-settles (§26, §71)", async ({
     page,
   }) => {
-    const { errors, loadedAt } = await openPlayground(page);
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+    const { errors } = await openPlayground(page);
     const canvas = page.locator("#scene");
     await waitForRunning(page);
-    await waitUntilSinceLoad(page, loadedAt, SETTLE_SAMPLE_SECONDS);
+    await page.clock.runFor(SETTLE_SAMPLE_SECONDS * 1000);
 
     const before = await grab(canvas);
     const rect = await cssRectOf(canvas);
@@ -950,11 +956,11 @@ test.describe("§108: gravity, collisions, impulses and sensors in the browser",
       rect.y + (target.row + 0.5) * scaleY,
     );
 
-    // Watch the flight. Sampling is as fast as a screenshot allows (~130 ms),
-    // so several frames land near the apex.
-    const deadline = Date.now() + IMPULSE_WATCH_SECONDS * 1000;
+    // Advance the browser clock between screenshots so the compositor
+    // cannot skip the entire flight while capturing a single frame.
     let highestRow = topRowBefore;
-    while (Date.now() < deadline) {
+    for (let ms = 0; ms < IMPULSE_WATCH_SECONDS * 1000; ms += 100) {
+      await page.clock.runFor(100);
       const frame = await grab(canvas);
       const fix = measureBodies(frame, half);
       if (fix !== null && fix.topRow < highestRow) {
@@ -972,9 +978,9 @@ test.describe("§108: gravity, collisions, impulses and sensors in the browser",
     ).toBeGreaterThanOrEqual(IMPULSE_RISE_WORLD);
 
     // What goes up comes down: the half is at rest again a few seconds later.
-    await waitForFrames(page, framesFor(RESETTLE_SECONDS));
+    await page.clock.runFor(RESETTLE_SECONDS * 1000);
     const restA = await grab(canvas);
-    await waitForFrames(page, framesFor(SETTLE_GAP_SECONDS));
+    await page.clock.runFor(SETTLE_GAP_SECONDS * 1000);
     const restB = await grab(canvas);
     expect(
       changedPixels(restA, restB),

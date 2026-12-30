@@ -525,10 +525,89 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(lookup(invalid, 0), "verified=true");
 });
 
+test("runtime, Pages and visual jobs use the configured runner only for trusted events", () => {
+  const repository = "owner/fourJS";
+  const hosted = "ubuntu-latest";
+  const configured = { CI_RUNNER: "evo-x2" };
+  const docs = workflow("docs").jobs;
+  const same = { head: { repo: { full_name: repository, fork: false } } };
+  for (const job of [
+    work.jobs.runtime,
+    docs.build,
+    docs.deploy,
+    workflow("visual-goldens").jobs.record,
+  ]) {
+    const select = (event_name, pull_request, vars = configured) =>
+      evaluateExpression(job["runs-on"], {
+        github: { repository, event_name, event: { pull_request } },
+        inputs: {
+          release_verification:
+            job === work.jobs.runtime && event_name === "push",
+        },
+        vars,
+      });
+    assert.equal(select("pull_request", same, {}), hosted, job.name);
+    assert.equal(
+      select("workflow_dispatch", undefined, { CI_RUNNER: "" }),
+      hosted,
+      job.name,
+    );
+    assert.equal(select("workflow_dispatch"), configured.CI_RUNNER, job.name);
+    assert.equal(select("push"), configured.CI_RUNNER, job.name);
+    assert.equal(select("pull_request", same), configured.CI_RUNNER, job.name);
+    // The base repository can itself be a fork. Compare repository identities.
+    assert.equal(
+      select("pull_request", {
+        head: { repo: { full_name: repository, fork: true } },
+      }),
+      configured.CI_RUNNER,
+      job.name,
+    );
+    const fork = { head: { repo: { full_name: "other/fourJS", fork: true } } };
+    assert.equal(select("pull_request", fork), hosted, job.name);
+    for (const request of [{ head: { repo: null } }, {}])
+      assert.equal(select("pull_request", request), hosted, job.name);
+  }
+});
+
+test("only shared runtime jobs receive additional browser time", () => {
+  const { runtime } = work.jobs;
+  const browser = runtime.steps.find((step) => step.id === "browser");
+  for (const [label, head, minutes] of [
+    ["", "owner/fourJS", 30],
+    ["evo-x2", "owner/fourJS", 90],
+    ["evo-x2", "fork/fourJS", 30],
+    ["evo-x2", null, 30],
+  ]) {
+    const github = {
+      repository: "owner/fourJS",
+      event_name: "pull_request",
+      event: { pull_request: { head: { repo: { full_name: head } } } },
+    };
+    assert.equal(
+      evaluateExpression(runtime["timeout-minutes"], {
+        github,
+        vars: { CI_RUNNER: label },
+      }),
+      minutes,
+    );
+  }
+  for (const [environment, minutes] of [
+    ["github-hosted", 20],
+    ["self-hosted", 75],
+  ]) {
+    assert.equal(
+      evaluateExpression(browser["timeout-minutes"], {
+        runner: { environment },
+      }),
+      minutes,
+    );
+  }
+});
+
 test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
   const { checks, runtime } = work.jobs;
   assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
-  assert.equal(runtime["runs-on"], "ubuntu-latest");
   assert.equal(runtime.strategy["fail-fast"], false);
   assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
   const confirm = checks.steps.find(
@@ -1763,10 +1842,23 @@ test("uses the default-branch font fallback only after publishing the site and k
     pages.indexOf(identify) >
       pages.findIndex((step) => step.id === "deployment"),
   );
-  assert.equal(
-    identify.if,
-    "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment.outcome == 'success'",
-  );
+  const main = "refs/heads/main";
+  for (const [environment, event_name, ref, outcome, expected] of [
+    ["github-hosted", "push", main, "success", true],
+    ["self-hosted", "push", main, "success", false],
+    ["github-hosted", "workflow_dispatch", main, "success", false],
+    ["github-hosted", "push", "refs/heads/test", "success", false],
+    ["github-hosted", "push", main, "failure", false],
+  ]) {
+    assert.equal(
+      evaluateExpression(identify.if, {
+        runner: { environment },
+        github: { event_name, ref },
+        steps: { deployment: { outcome } },
+      }),
+      expected,
+    );
+  }
   assert.equal(lookup.if, "steps.font_seed.outputs.image != ''");
   assert.equal(lookup.with["lookup-only"], true);
   for (const [outcome, primary, hit, expected] of [
@@ -1811,11 +1903,6 @@ test("uses the default-branch font fallback only after publishing the site and k
   assert.equal(lookup.with.path, restore.with.path);
   assert.equal(save.with.path, restore.with.path);
   const install = runtime.find((step) => step.id === "build");
-  assert.equal(install.if, restore.if);
-  assert.match(
-    install.run,
-    /bunx playwright install --with-deps --only-shell chromium/,
-  );
   const fullSave = runtime.find(
     (step) => step.name === "Save Playwright package archives",
   );
@@ -1824,6 +1911,79 @@ test("uses the default-branch font fallback only after publishing the site and k
     "${{ steps.apt_cache.outputs.cache-primary-key }}",
   );
   assert.ok(runtime.indexOf(fullSave) > runtime.indexOf(install));
+});
+
+test("only hosted runtime jobs populate the Apt cache", () => {
+  const runtime = work.jobs.runtime.steps;
+  const install = runtime.find((step) => step.id === "build");
+  const cache = [
+    runtime.find((step) => step.id === "apt"),
+    runtime.find((step) => step.id === "apt_cache"),
+    runtime.find(
+      (step) => step.name === "Supply Playwright package archives to Apt",
+    ),
+  ];
+  const save = runtime.find(
+    (step) => step.name === "Save Playwright package archives",
+  );
+  for (const [environment, shard, hit, superseded, useCache, saveCache] of [
+    ["github-hosted", 1, "", "", true, true],
+    ["github-hosted", 1, "true", "", true, false],
+    ["github-hosted", 2, "false", "", true, false],
+    ["github-hosted", 1, "", "true", false, false],
+    ["self-hosted", 1, "", "", false, false],
+    ["self-hosted", 2, "", "", false, false],
+    ["self-hosted", 1, "", "true", false, false],
+  ]) {
+    const enabled = (step) =>
+      evaluateExpression(step.if, {
+        runner: { environment },
+        matrix: { shard },
+        steps: {
+          queued: { outputs: { superseded } },
+          apt_cache: { outputs: { "cache-hit": hit } },
+        },
+      });
+    for (const step of cache) assert.equal(enabled(step), useCache, step.name);
+    assert.equal(enabled(save), saveCache, save.name);
+    assert.equal(enabled(install), superseded !== "true", install.name);
+  }
+});
+
+test("runtime and visual jobs install Chromium without changing self-hosted system dependencies", () => {
+  const runtime = work.jobs.runtime.steps.find((step) => step.id === "build");
+  const visual = workflow("visual-goldens").jobs.record.steps.find(
+    (step) => step.name === "Install Playwright Chromium",
+  );
+  for (const [step, environment, command] of [
+    [
+      runtime,
+      "github-hosted",
+      "playwright install --with-deps --only-shell chromium",
+    ],
+    [runtime, "self-hosted", "playwright install --only-shell chromium"],
+    [visual, "github-hosted", "playwright install --with-deps chromium"],
+    [visual, "self-hosted", "playwright install chromium"],
+  ]) {
+    const result = spawnSync(
+      "bash",
+      [
+        "-ec",
+        [
+          'bun() { [[ "$*" == "run build" || "$*" == "run examples:build" ]]; }',
+          'bunx() { echo "$*"; }',
+          "sudo() { exit 2; }",
+          step.run,
+        ].join("\n"),
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, RUNNER_ENVIRONMENT: environment },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), command);
+  }
 });
 
 test("saves all four downloaded fonts together and recollects exact archives after partial restores", () => {

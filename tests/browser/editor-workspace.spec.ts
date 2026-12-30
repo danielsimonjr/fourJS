@@ -138,6 +138,21 @@ test("round trips a local Draco mesh and runs the editable web export below a ne
       "draco-LICENSE.txt",
     ]),
   );
+  expect(zip.names).toContain("editor-manifest.json");
+  for (const file of [
+    "manifest.webmanifest",
+    "install.js",
+    "sw.js",
+    "apple-touch-icon.png",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable.png",
+  ])
+    expect(zip.names).not.toContain(file);
+  const editable = new TextDecoder().decode(await zip.read("edit.html"));
+  expect(editable).not.toMatch(
+    /manifest\.webmanifest|install\.js|apple-touch-icon/,
+  );
   const prefix = site + "nested/site/";
   const missing: string[] = [];
   await page.route("**/*", async (route) => {

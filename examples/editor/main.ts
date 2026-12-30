@@ -410,6 +410,15 @@ function openPanel(tab: "Settings" | "Project", section: string) {
   panel.open = true;
   panel.scrollIntoView({ block: "start" });
 }
+// Only the web app shell contributes platform-specific actions. The same
+// editor module also runs in downloaded projects and the desktop application.
+function appActions(): Entry[] {
+  const entries: Entry[] = [];
+  document.dispatchEvent(
+    new CustomEvent("fourjs-app-menu", { detail: { entries, notify } }),
+  );
+  return entries;
+}
 const fileMenu = (): Entry[] => [
   ["New scene", () => replace({ name: "Untitled", items: [] })],
   ["Open project…", () => picker.click(), "Ctrl O"],
@@ -417,6 +426,7 @@ const fileMenu = (): Entry[] => [
   ["Rename project…", promptProject],
   ["Import model…", () => models.click(), "Ctrl I"],
   ["Publish website (.zip)", publishScene],
+  ...appActions(),
   null,
   ["Load Lunar Rover", () => replace(sample())],
   ...templates.map(([name, make]): Entry => [
