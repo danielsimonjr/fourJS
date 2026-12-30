@@ -54,6 +54,8 @@ The editor approximates glTF `CUBICSPLINE` and supported Object JSON smooth and 
 
 Added keys count toward the limits of 2,000 per object and 20,000 per project, including all selected files. Import also stops when a segment needs more than 16 levels of subdivision or new times would coincide at float32 precision. Simplify sharp curves or trim the source clips before retrying.
 
+Ungrouping or moving a child out of an animated parent can add keys to preserve its inherited path. The editor checks the rebased transform at quarter, half and three-quarter times against the same 0.001 position, scale and rotation tolerances. Larger turns may require extra samples even when those probes agree. A move to another animated parent also accounts for its keys within the inherited time range. A limit or unsupported transform cancels the whole edit, including moves of sibling objects.
+
 GLB, glTF and Object JSON preserve a channel's step mode when it applies throughout the exported range. Object JSON can write mixed axes and morph slots as separate number tracks. Euler components use radians in Object JSON. If the same range also uses spherical motion, rotation stays on a single quaternion track.
 
 A single file track has one interpolation mode. glTF packs all axes of a transform or all weights of a mesh together. When a track combines steps with continuous motion, the writer inserts a sample at the preceding float32 time if one fits. Moving components continue to that time, while held components keep their old values. The jump then takes one float32 interval. Reimporting this baked track gives linear or spherical keys. Use **Save project** to keep the exact step instructions.
