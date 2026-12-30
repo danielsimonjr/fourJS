@@ -575,3 +575,15 @@ it("keeps editable buffers independent across documents and native instances of 
   asset.dispose();
   expect(liveResources()).toEqual(before);
 });
+
+it("releases the decoded glTF scene when canceled just before delivery", async () => {
+  const before = liveResources();
+  const reader = new GLTFLoader().setTextureDecoder(decodeTexture);
+  const result = await reader.parseAsync(textured());
+  vi.spyOn(reader, "fetchAndParse").mockImplementationOnce(async () => {
+    reader.abort();
+    return result;
+  });
+  await expect(reader.loadAsync("late.gltf")).rejects.toThrow(/abort/i);
+  expect(liveResources()).toEqual(before);
+});
