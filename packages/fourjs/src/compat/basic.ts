@@ -1,3 +1,4 @@
+import type { AttributeArray } from "@fourjs/geometry";
 import { resourceTables, libraries } from "./json-resources.js";
 import {
   isRenderTargetTexture,
@@ -279,11 +280,18 @@ export class Color {
   }
   /** Write RGB into a caller-supplied array or create a new array. */
   toArray(target?: number[], offset?: number): number[];
-  toArray<T extends { [index: number]: number }>(target: T, offset?: number): T;
+  toArray<T extends AttributeArray | Float64Array | Uint8ClampedArray>(
+    target: T,
+    offset?: number,
+  ): T;
   toArray(
     target: { [index: number]: number } = [],
     offset = 0,
   ): { [index: number]: number } {
+    if (target === this.#rgb)
+      throw new TypeError(
+        "Color storage is read-only. Use a separate output array.",
+      );
     target[offset] = this.r;
     target[offset + 1] = this.g;
     target[offset + 2] = this.b;

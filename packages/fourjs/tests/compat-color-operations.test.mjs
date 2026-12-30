@@ -157,6 +157,8 @@ it("reads normalized attributes and writes working RGB into typed arrays at call
   expect([...dst]).toEqual([0, 0.25, 2, -0.75, 0]);
   expect(color.setScalar(-0.5).toArray()).toEqual([-0.5, -0.5, -0.5]);
   expect(color.fromArray(dst, 1).toArray()).toEqual([0.25, 2, -0.75]);
+  expect(() => color.toArray(color.native, 1)).toThrow(/read-only/);
+  expect([...color]).toEqual([0.25, 2, -0.75]);
   expect(() => color.fromArray([1, 2])).toThrow(/finite/);
   expect(() => color.multiplyScalar(Infinity)).toThrow(/finite/);
   expect(() => color.fromBufferAttribute(packed, 2)).toThrow();

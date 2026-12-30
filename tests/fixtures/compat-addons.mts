@@ -277,6 +277,8 @@ export function interpolateVertexColors(colors: BufferAttribute) {
     .offsetHSL(0.2, 0, 0);
   const { h, s, l } = mid.getHSL({ h: 0, s: 0, l: 0 });
   const rgb: Float32Array = mid.setHSL(h, s, l).toArray(new Float32Array(3));
+  // @ts-expect-error Native colors expose read-only channel storage.
+  mid.toArray(color.native);
   const values: number[] = [...color.add(mid).multiplyScalar(0.5)];
   return { rgb, values };
 }
