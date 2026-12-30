@@ -31,8 +31,28 @@ const streams = {
   uv: 2,
   uv1: 2,
   tangent: 4,
+  skinIndex: 4,
+  skinWeight: 4,
   color: 4,
 } as const;
+// The compatibility API accepts integer-valued float indices as well as
+// packed integers. Validate before narrowing into the native joint stream.
+function joints(attribute: GeometryAttribute) {
+  if (attribute.normalized)
+    throw new TypeError("Skin indices cannot be normalized.");
+  if (
+    attribute.array instanceof Uint16Array &&
+    !(attribute instanceof Float16BufferAttribute)
+  )
+    return attribute.array;
+  const values = attribute.toFloat32();
+  return Uint16Array.from(values, (value) => {
+    if (!Number.isInteger(value) || value < 0 || value > 65535)
+      throw new RangeError("Expected a uint16 joint index.");
+    return value;
+  });
+}
+
 function rgba(stream?: GeometryAttribute) {
   if (!stream || stream.itemSize === 4) return stream?.toFloat32();
   const result = new Float32Array(stream.count * 4);
@@ -90,6 +110,16 @@ export class BufferGeometry extends EventDispatcher {
     if (g.uvs1) this.attributes.uv1 = stream(g.uvs1, 2, usage?.uvs);
     if (g.tangents)
       this.attributes.tangent = stream(g.tangents, 4, usage?.tangents);
+    if (g.joints)
+      this.attributes.skinIndex = new BufferAttribute(
+        g.joints,
+        4,
+        false,
+        "vertex",
+        usage?.joints,
+      );
+    if (g.weights)
+      this.attributes.skinWeight = stream(g.weights, 4, usage?.weights);
     if (g.colors) this.attributes.color = stream(g.colors, 4, usage?.colors);
     for (const [key, attr] of g.attributes?.entries() ?? []) {
       // A custom native input cannot shadow an existing standard stream.
@@ -142,7 +172,16 @@ export class BufferGeometry extends EventDispatcher {
   }
   get native() {
     if (this.#changed) {
-      const { position, normal, uv, uv1, tangent, color } = this.attributes;
+      const {
+        position,
+        normal,
+        uv,
+        uv1,
+        tangent,
+        color,
+        skinIndex,
+        skinWeight,
+      } = this.attributes;
       const count = this.index?.count ?? position?.count ?? 0;
       const size =
         this.#mode === "triangles" ? 3 : this.#mode === "lines" ? 2 : 1;
@@ -153,6 +192,8 @@ export class BufferGeometry extends EventDispatcher {
         uvs1: uv1?.toFloat32(),
         tangents: tangent?.toFloat32(),
         colors: rgba(color),
+        joints: skinIndex && joints(skinIndex),
+        weights: skinWeight?.toFloat32(),
         indices:
           this.index?.array instanceof Uint8Array
             ? Uint16Array.from(this.index.array)
@@ -168,6 +209,8 @@ export class BufferGeometry extends EventDispatcher {
         uvs: uv?.webglUsage ?? uv1?.webglUsage,
         tangents: tangent?.webglUsage,
         colors: color?.webglUsage,
+        joints: skinIndex?.webglUsage,
+        weights: skinWeight?.webglUsage,
         indices: this.index?.webglUsage,
       };
       if (Object.values(usage).some((hint) => hint !== undefined))
@@ -204,6 +247,10 @@ export class BufferGeometry extends EventDispatcher {
             g.tangents?.set(a.toFloat32());
           if (a === this.attributes.color && a.array !== g.colors)
             g.colors!.set(rgba(a)!);
+          if (a === this.attributes.skinIndex && a.array !== g.joints)
+            g.joints!.set(joints(a));
+          if (a === this.attributes.skinWeight && a.array !== g.weights)
+            g.weights!.set(a.toFloat32());
           if (a === this.index && a.array !== g.indices)
             g.indices!.set(a.array);
           if (a instanceof Float16BufferAttribute) {
@@ -308,7 +355,7 @@ export class BufferGeometry extends EventDispatcher {
         : !NativeAttribute.acceptsName(name)
     )
       throw new TypeError(
-        "Expected xyz, uv, xyzw tangent, RGB or RGBA vertex data, or a valid named shader input.",
+        "Expected xyz, uv, xyzw tangent, four skin influences, RGB or RGBA vertex data, or a valid named shader input.",
       );
     this.attributes[name] = attribute;
     this.#changed = true;

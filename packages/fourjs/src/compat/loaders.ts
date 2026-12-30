@@ -44,7 +44,8 @@ import {
   Fog,
   FogExp2,
 } from "./lights.js";
-import { Vector3, Sphere } from "./math.js";
+import { Bone, Skeleton, SkinnedMesh } from "./skinning.js";
+import { Vector3, Sphere, Matrix4 } from "./math.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
 import {
@@ -96,6 +97,7 @@ function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
   const usage = data.usage as typeof source.webglUsage;
   if (
     type === "Float32Array" &&
+    key !== "skinIndex" &&
     !data.normalized &&
     !data.isInstancedBufferAttribute
   ) {
@@ -152,8 +154,7 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
       source.type === "InstancedBufferGeometry" ||
       (data.morphAttributes !== undefined &&
         Object.keys(doc(data.morphAttributes)).length > 0) ||
-      attrs.skinIndex ||
-      attrs.skinWeight
+      (attrs.skinIndex === undefined) !== (attrs.skinWeight === undefined)
     )
       throw new TypeError("Unsupported instanced, morph or skin geometry.");
     for (const [key, attribute] of Object.entries(attrs)) {
@@ -169,9 +170,16 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
             input.type !== "Uint16Array" ||
             input.isInstancedBufferAttribute ||
             input.isInterleavedBufferAttribute)) ||
-        (!["position", "color", "normal", "uv", "uv1", "tangent"].includes(
-          key,
-        ) &&
+        (![
+          "position",
+          "color",
+          "normal",
+          "uv",
+          "uv1",
+          "tangent",
+          "skinIndex",
+          "skinWeight",
+        ].includes(key) &&
           !G.BufferAttribute.acceptsName(key))
       )
         throw new TypeError("Unsupported geometry attribute: " + key);
@@ -677,8 +685,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   }
   parse(input: unknown, onLoad?: (result: Object3D) => void) {
     const source = doc(input);
-    if (records(source.skeletons).length)
-      throw new TypeError("Unsupported Object JSON table: skeletons");
+    const skins = new Map<SkinnedMesh<G.BufferGeometry, Surface>, Doc>();
     const shapes = this.parseShapes(source.shapes);
     const geometries = new Map(
         Object.entries(this.parseGeometries(source.geometries, shapes)),
@@ -697,6 +704,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           return sceneFrom(d, textures);
         case "Group":
           return new Group();
+        case "Bone":
+          return new Bone();
         case "LOD":
           return new LOD();
         case "Object3D":
@@ -705,6 +714,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         case "Line":
         case "LineLoop":
         case "LineSegments":
+        case "SkinnedMesh":
         case "Mesh": {
           if (Array.isArray(d.material))
             throw new TypeError(
@@ -721,7 +731,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               return new LineSegments(geometry, material);
           }
           if (
-            d.type === "Mesh" &&
+            (d.type === "Mesh" || d.type === "SkinnedMesh") &&
             (material instanceof MeshBasicMaterial ||
               material instanceof MeshStandardMaterial)
           ) {
@@ -729,6 +739,11 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             // geometry supplied by a caller can opt into a point mesh.
             if (geometry.native.mode !== "triangles")
               throw new RangeError("Mesh needs complete triangles.");
+            if (d.type === "SkinnedMesh") {
+              const mesh = new SkinnedMesh(geometry, material);
+              skins.set(mesh, d);
+              return mesh;
+            }
             return new Mesh(geometry, material);
           }
           throw new TypeError("Material does not match object type: " + d.type);
@@ -871,6 +886,23 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         materials.set(key, m);
       }
       root = read(doc(source.object));
+      const rigs = new Map<string, Skeleton>();
+      for (const record of records(source.skeletons)) {
+        const d = doc(record);
+        const key = id(d.uuid);
+        unique(rigs, key);
+        rigs.set(key, new Skeleton().fromJSON(d, nodes));
+      }
+      for (const [mesh, d] of skins) {
+        const mode = d.bindMode ?? "attached";
+        if (mode !== "attached" && mode !== "detached")
+          throw new RangeError("Unknown skin bind mode.");
+        mesh.bindMode = mode;
+        const frame = new Matrix4();
+        if (d.bindMatrix !== undefined)
+          frame.fromArray(vector(d.bindMatrix, 16));
+        mesh.bind(byId(rigs, d.skeleton), frame);
+      }
       for (const [light, key] of targets) {
         const target = nodes.get(key);
         if (target) light.target = target;
