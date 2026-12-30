@@ -8,6 +8,7 @@ import { Loader } from "../../file-loader.js";
 import { ShapePath, type Shape } from "../../shapes.js";
 
 type Glyph = { ha: number; o?: string };
+/** Typeface outlines and font-wide layout metrics, in units of the declared resolution. */
 export interface FontData {
   glyphs: Record<string, Glyph>;
   resolution: number;

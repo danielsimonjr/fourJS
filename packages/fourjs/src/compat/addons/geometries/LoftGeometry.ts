@@ -3,6 +3,7 @@ import { reserve } from "../../../three-primitive-surface.js";
 import { GeneratedGeometry } from "./generated.js";
 
 type Sections = readonly (readonly Point3D[])[];
+/** Control profile closure and caps at the ends of a loft. */
 export type LoftGeometryOptions = LoftOptions;
 
 /** Join corresponding points on 3D profiles, optionally capping either end. */
