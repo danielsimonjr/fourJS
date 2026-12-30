@@ -25,7 +25,7 @@ or try [lighting and perspective](examples/first-3d-scene/main.ts),
 
 ### Use the published package
 
-In an existing project, run `npm install @danielsimonjr/fourjs`. This example
+In an existing project, run `npm install @danielsimonjr/fourjs` or `bun add @danielsimonjr/fourjs`. This example
 advances a simulation by one frame in an ES module.
 
 ```js
