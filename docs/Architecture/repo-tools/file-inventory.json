@@ -1,12 +1,12 @@
 {
-  "totalFiles": 4386,
+  "totalFiles": 4387,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
     "test": 2603,
-    "tool": 72,
+    "tool": 73,
     "config": 22,
     "bench": 33,
     "example": 150
@@ -17,10 +17,10 @@
     "config": 22,
     "tests": 2603,
     "src": 1506,
-    "tools": 72
+    "tools": 73
   },
   "byPackage": {
-    "(root)": 1269,
+    "(root)": 1270,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -23169,7 +23169,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 457
+      "loc": 478
     },
     {
       "file": "tests/browser/addon-blur.spec.ts",
@@ -23351,7 +23351,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1191
+      "loc": 1198
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -23379,7 +23379,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 775
+      "loc": 806
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -26893,7 +26893,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2365
+      "loc": 2370
     },
     {
       "file": "tests/browser/fixtures/texture-upload-page.ts",
@@ -27502,7 +27502,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 940
+      "loc": 954
     },
     {
       "file": "tests/browser/mipmaps.spec.ts",
@@ -27593,7 +27593,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 682
+      "loc": 664
     },
     {
       "file": "tests/browser/pass-node.spec.ts",
@@ -27649,7 +27649,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 995
+      "loc": 1001
     },
     {
       "file": "tests/browser/pmrem-texture.spec.ts",
@@ -27705,7 +27705,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 58
+      "loc": 64
     },
     {
       "file": "tests/browser/scene-depth.spec.ts",
@@ -27915,14 +27915,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 71
+      "loc": 75
     },
     {
       "file": "tests/browser/smoothness.spec.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 934
+      "loc": 964
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -27950,7 +27950,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 49
+      "loc": 58
     },
     {
       "file": "tests/browser/stencil.spec.ts",
@@ -28272,7 +28272,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 100
+      "loc": 104
     },
     {
       "file": "tests/browser/webgpu/node-points-sprite.spec.ts",
@@ -29042,7 +29042,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 89
+      "loc": 99
     },
     {
       "file": "tests/determinism/stroke.test.ts",
@@ -30071,7 +30071,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 127
+      "loc": 157
     },
     {
       "file": "tools/ci/browser-shards.mjs",
@@ -30106,7 +30106,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 17
+      "loc": 23
+    },
+    {
+      "file": "tools/ci/preview-host.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 18
     },
     {
       "file": "tools/ci/preview-merges.mjs",
@@ -30617,7 +30624,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2300
+      "loc": 2506
     },
     {
       "file": "tools/render-guides.mjs",
@@ -30750,7 +30757,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 9
+      "loc": 14
     }
   ],
   "skippedLinks": [],

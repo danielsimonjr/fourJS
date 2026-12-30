@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4386
+  totalFiles: 4387
   totalModules: 6
-  totalExports: 14464
+  totalExports: 14465
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -6194,7 +6194,11 @@ modules:
       nodeDependencies:
         - node:fs
         - node:path
-      internalDependencies: []
+      internalDependencies:
+        - file: tools/ci/preview-host.mjs
+          imports:
+            - previewHost
+          typeOnly: false
       exports: []
     vitest.coverage.config.ts:
       externalDependencies:
@@ -42916,7 +42920,6 @@ modules:
         - file: tests/browser/helpers/wait.ts
           imports:
             - framesFor
-            - waitForFrames
           typeOnly: false
       exports: []
     tests/browser/clipping.spec.ts:
@@ -70038,7 +70041,11 @@ modules:
         - node:os
         - node:path
         - node:test
-      internalDependencies: []
+      internalDependencies:
+        - file: tools/ci/preview-host.mjs
+          imports:
+            - previewHost
+          typeOnly: false
       exports: []
     tools/ci/preview-merges.test.mjs:
       externalDependencies: []
@@ -127748,8 +127755,19 @@ modules:
       nodeDependencies:
         - node:fs/promises
         - node:path
-      internalDependencies: []
+      internalDependencies:
+        - file: tools/ci/preview-host.mjs
+          imports:
+            - previewHost
+          typeOnly: false
       exports: []
+    tools/ci/preview-host.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:crypto
+      internalDependencies: []
+      exports:
+        - previewHost
     tools/ci/preview-merges.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -128506,11 +128524,11 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4386
-  totalSourceFiles: 4386
+  totalTypeScriptFiles: 4387
+  totalSourceFiles: 4387
   totalModules: 6
-  totalLinesOfCode: 1136446
-  totalExports: 14464
+  totalLinesOfCode: 1136840
+  totalExports: 14465
   entryRoots: 78
   reachableFiles: 1490
   dormantFiles: 16
@@ -128528,7 +128546,7 @@ statistics:
   typeOnlyFilesInCycles: 25
   totalClasses: 770
   totalInterfaces: 1974
-  totalFunctions: 3714
+  totalFunctions: 3715
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2081

@@ -19828,7 +19828,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 458
+      "loc": 479
     },
     {
       "file": "tests/browser/addon-blur.spec.ts",
@@ -20010,7 +20010,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1192
+      "loc": 1199
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -20038,7 +20038,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 776
+      "loc": 807
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -21837,7 +21837,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2366
+      "loc": 2371
     },
     {
       "file": "tests/browser/fixtures/texture-upload-page.ts",
@@ -22334,7 +22334,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 941
+      "loc": 955
     },
     {
       "file": "tests/browser/mipmaps.spec.ts",
@@ -22425,7 +22425,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 683
+      "loc": 665
     },
     {
       "file": "tests/browser/pass-node.spec.ts",
@@ -22481,7 +22481,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 996
+      "loc": 1002
     },
     {
       "file": "tests/browser/pmrem-texture.spec.ts",
@@ -22537,7 +22537,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 59
+      "loc": 65
     },
     {
       "file": "tests/browser/scene-depth.spec.ts",
@@ -22747,14 +22747,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 72
+      "loc": 76
     },
     {
       "file": "tests/browser/smoothness.spec.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 935
+      "loc": 965
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -22782,7 +22782,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 50
+      "loc": 59
     },
     {
       "file": "tests/browser/stencil.spec.ts",
@@ -23104,7 +23104,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 101
+      "loc": 105
     },
     {
       "file": "tests/browser/webgpu/node-points-sprite.spec.ts",
@@ -23874,7 +23874,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 90
+      "loc": 100
     },
     {
       "file": "tests/determinism/stroke.test.ts",
@@ -24763,7 +24763,7 @@
       "package": "(root)",
       "area": "config",
       "disposition": "config",
-      "loc": 10
+      "loc": 15
     }
   ]
 }
