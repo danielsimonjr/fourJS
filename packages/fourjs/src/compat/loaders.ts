@@ -274,10 +274,17 @@ function number(d: Doc, key: string) {
 }
 
 // Clip authoring accepts arbitrary packed components. File imports are limited
-// to the transform layouts supported by the compatibility mixer.
+// to the property layouts supported by the compatibility mixer.
 function transformClip(input: unknown) {
   const clip = AnimationClip.parse(input);
-  const widths = { number: 1, vector: 3, quaternion: 4 };
+  const widths = {
+    number: 1,
+    vector: 3,
+    quaternion: 4,
+    color: 3,
+    bool: 1,
+    string: 1,
+  };
   for (const track of clip.tracks)
     if (track.getValueSize() !== widths[track.ValueTypeName])
       throw new RangeError("Invalid transform key width.");
