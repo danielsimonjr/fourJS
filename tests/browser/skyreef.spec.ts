@@ -19,6 +19,8 @@ test("Skyreef flies through the city, calls an aurora and exports the migration 
   });
   await page.setViewportSize({ width: 900, height: 600 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
   await page.goto("http://localhost:4209/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true", {
     timeout: 30000,
@@ -41,7 +43,9 @@ test("Skyreef flies through the city, calls an aurora and exports the migration 
   expect(city.equals(await frame())).toBe(false);
   await button("Flyby").click();
   await sky.press("Space");
-  await expect(page.locator("#elapsed")).not.toHaveText("0.0 s");
+  // Drive six flyby frames even when software rendering stalls between paints.
+  await page.clock.runFor(96);
+  await expect(page.locator("#elapsed")).toHaveText("0.1 s");
   await button("Pause").click();
   const flyby = page.getByRole("slider", { name: "Flyby" });
   await flyby.fill("36");
