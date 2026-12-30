@@ -3,6 +3,12 @@ import { test, expect } from "@playwright/test";
 test("Rockefeller Center lights up above the rink and supports a quiet mobile view", async ({
   page,
 }) => {
+  // On a shared software renderer the five full-scene captures and resize
+  // passes can exceed two minutes even when each interaction succeeds.
+  test.slow(
+    process.env["RUNNER_ENVIRONMENT"] === "self-hosted",
+    "Concurrent SwiftShader jobs share CPU time for the rink and garden renders.",
+  );
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
