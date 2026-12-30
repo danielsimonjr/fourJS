@@ -3,6 +3,40 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Compare native depth bytes and encoded view normals on each GPU backend. */
 export function registerSurfaceTest(gpu: boolean) {
+  test("samples GGX reflectance and switches to diffuse on the same mesh", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-surface-page.mjs",
+      "[data-compat-surface=ready]",
+    );
+    const frames = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatLightResponse(gpu: boolean): Promise<number[][]>;
+          }
+        ).compatLightResponse(enabled),
+      gpu,
+    );
+    // For texels (1,4) and (13,4), use tint * R + G from the recorded half-float table.
+    // The final frame uses tint divided by pi.
+    const expected = [
+      [203, 100, 75, 255],
+      [130, 46, 25, 255],
+      [61, 20, 10, 255],
+    ];
+    expect(frames).toHaveLength(expected.length);
+    expected.forEach((row, i) =>
+      row.forEach((v, c) =>
+        expect(
+          Math.abs(v - frames[i][c]),
+          JSON.stringify(frames),
+        ).toBeLessThanOrEqual(1),
+      ),
+    );
+  });
   test("renders packed mesh depths and camera-space normals through live material changes", async ({
     page,
   }) => {
