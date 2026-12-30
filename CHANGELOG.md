@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Curved animation imports
+
+The editor now converts glTF cubic splines and supported Object JSON smooth and Bézier tracks into editable keys. The timeline samples the curve more often where its motion departs from linear or spherical playback. Original handles and tangents are discarded.
+
 ### 2026-12-30 — Editor animation
 
 - Skip clips belonging to other glTF scenes. Release temporary geometry, textures and materials after successful and rejected imports. Applications can call `dispose()` on each glTF instance after detaching it.

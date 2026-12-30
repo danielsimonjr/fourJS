@@ -6965,3 +6965,7 @@ Store optional outgoing modes per key. Missing modes preserve the original linea
 ### 2026-12-30 — glTF import ownership
 
 The animation target table includes nodes outside the active glTF scene. Restrict editor clip ranges to reachable nodes. Detach scenes before calling `dispose()` on the instance returned by `instantiateGltf()`. Its meshes and generated materials are local. Shared geometry and textures belong to all live instances of one parsed asset. Release the parsed asset separately and retain responsibility for any caller-supplied replacements.
+
+### 2026-12-30 — Curved editor tracks
+
+Probe positions at one quarter, one half and three quarters of each source interval before splitting it. Use the source adapter to measure deviations from linear or spherical playback. The 0.001 threshold applies at those probes and leaves narrow variations between them possible. Limit refinement depth to 16 and require distinct float32 times. Count extra material draws and every imported file toward the 20,000-key project limit.
