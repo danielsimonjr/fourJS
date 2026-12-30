@@ -51285,7 +51285,7 @@
         "internalDependencies": [
           {
             "file": "tests/browser/helpers/wait.ts",
-            "imports": ["framesFor", "waitForFrames"],
+            "imports": ["framesFor"],
             "typeOnly": false
           }
         ],

@@ -27145,7 +27145,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2365
+      "loc": 2370
     },
     {
       "file": "tests/browser/fixtures/texture-upload-page.ts",
@@ -28167,7 +28167,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 71
+      "loc": 75
     },
     {
       "file": "tests/browser/smoothness.spec.ts",

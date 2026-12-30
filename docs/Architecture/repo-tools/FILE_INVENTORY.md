@@ -3943,7 +3943,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/texture-computation-page.mjs`                   | (root)                 | tests      | test        |   105 |
 | `tests/browser/fixtures/texture-helper-page.ts`                         | (root)                 | tests      | test        |   104 |
 | `tests/browser/fixtures/texture-region-copy-page.mjs`                   | (root)                 | tests      | test        |   159 |
-| `tests/browser/fixtures/texture-upload-check.ts`                        | (root)                 | tests      | test        |  2365 |
+| `tests/browser/fixtures/texture-upload-check.ts`                        | (root)                 | tests      | test        |  2370 |
 | `tests/browser/fixtures/texture-upload-page.ts`                         | (root)                 | tests      | test        |   140 |
 | `tests/browser/fixtures/three-classic-materials-page.ts`                | (root)                 | tests      | test        |   239 |
 | `tests/browser/fixtures/three-ids.mjs`                                  | (root)                 | tests      | test        |    18 |
