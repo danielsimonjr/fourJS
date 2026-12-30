@@ -15,6 +15,7 @@ import {
 import { Bone, Skeleton } from "../../skeleton.js";
 import { ModelLoader } from "./geometry-loader.js";
 
+/** Joint hierarchy and clip decoded from a motion capture file. */
 export interface BVH {
   skeleton: Skeleton;
   clip: AnimationClip;
