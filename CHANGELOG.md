@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Browser resources and timing
+
+- Load images, bitmaps and packed byte textures through native asset transport. Keep canceled loads from publishing texture updates. Refresh shared video maps once per rendered scene.
+- Connect listener and emitter transforms to Web Audio. Add timing helpers, loader URL utilities and an opt-in file cache. Verify texture pixels and audio samples in [Chromium](tests/browser/compat-media.spec.ts).
+
 ### 2026-12-30 — Curves, geometry attributes and animation editing
 
 - Add typed paths, curve controls, hole extraction and triangulation to the compatibility APIs. Expose native contour grouping with fill-rule validation.

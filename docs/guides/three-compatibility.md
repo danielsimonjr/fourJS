@@ -40,7 +40,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 333 of 443 exports on `three`, 336 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -118,6 +118,25 @@ const geometry = new ExtrudeGeometry(panel, { extrudePath: rail, steps: 3 });
 ```
 
 Call `updateArcLengths()` on the enclosing path after changing control points in place. `ShapePath.toShapes()` uses native fourJS fill rules. It preserves the controls of nested contours. Contours that intersect are split into polygonal boundaries. Call `ShapeUtils.triangulateShape` with simple rings. It removes repeated closing points before indexing, and the triangulator may choose a different diagonal than another implementation.
+
+## Use browser images and audio
+
+```ts
+import { Audio, AudioListener, AudioLoader, TextureLoader } from "three";
+
+const map = new TextureLoader().load("surface.png");
+const listener = new AudioListener();
+camera.add(listener);
+const sound = new Audio(listener);
+sound.setBuffer(await new AudioLoader().loadAsync("cue.wav"));
+// In a user-initiated event handler, resume your audio context and call sound.play().
+```
+
+- `TextureLoader.load` returns the texture immediately. Wait for `loadAsync` to inspect its pixels. The native image probe recognizes PNG, JPEG, WebP and AVIF. Browser decoding and readable canvas pixels are required. Host images have a 64 MiB decoded byte limit. Call `close()` on a loaded bitmap after the final upload.
+- Mark a `CanvasTexture` with `needsUpdate` after drawing. The renderer refreshes a visible `VideoTexture` before each draw. `VideoFrameTexture.setFrame` snapshots the frame, so the caller can close it immediately. Store the video separately. Dynamic sources serialize with an empty URL.
+- `PositionalAudio` uses modern Web Audio position and orientation parameters. Update world matrices after moving a source or listener. An application can supply a context with `AudioContext.setContext` and retains responsibility for resuming and closing it. Dispose analysers, sounds and listeners when finished. Clones share decoded audio buffers. Playback, filters and media elements belong to the original instance.
+- Use `Timer.update(timestamp)` with frame timestamps in milliseconds and read deltas in seconds. Connect the timer to a document to exclude hidden time. Backward samples are clamped. The compatibility module also supplies the legacy `Clock` class.
+- `Cache` is disabled by default. Enabling it lets `FileLoader` reuse successful default-policy requests without custom headers or explicit credential inclusion. Decoded representations have separate entries. Use `Cache.remove` or `Cache.clear` to release references. Cache eviction does not dispose application objects.
 
 ## Check the application contract
 

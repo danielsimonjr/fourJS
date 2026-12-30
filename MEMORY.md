@@ -6957,3 +6957,7 @@ Keep compatibility routes exact and backed by fourJS implementations. The [addit
 ### 2026-12-30 — Authoring through the optional compatibility entry points
 
 Keep spatial and planar curve inputs distinct when restoring Object JSON. The editable path uses typed control points while its serialized form uses arrays. Native contour grouping consumes the sampled arrays, so only pass owned copies. Clamped attributes share a native unsigned-byte view. Bézier handles use absolute control times and values, including during trim, scale and additive conversion.
+
+### 2026-12-30 — Compatibility resources
+
+Keep decoding behind native byte and dimension checks, and publish results only after the final cancellation check. Browser textures, audio contexts and cache entries have separate lifetimes. Test frame changes by comparing WebGL target pixels and audio by rendering an offline context in Chromium.
