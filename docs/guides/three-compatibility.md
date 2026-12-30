@@ -596,4 +596,4 @@ Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample t
 
 Build a static world-space snapshot with `new ConvexHull().setFromObject(object)` or `new Octree().fromGraphNode(object)`. Rebuild after editing transforms or geometry. A hull requires a noncoplanar volume and up to 16,384 finite points. Walk its faces using their connected half-edges. Face order depends on the native hull solver.
 
-The octree accepts up to 131,072 triangles and a subdivision depth from 0 to 16. When further subdivision would exceed its budget, the remaining triangles stay in a leaf for exact testing. Rays hit front-facing triangles. A sphere or capsule query computes one correction pass. Recheck after applying a correction when multiple surfaces overlap.
+The octree accepts up to 131,072 triangles and a subdivision depth from 0 to 16. When further subdivision would exceed its budget, the remaining triangles stay in a leaf for exact testing. Rays hit front-facing triangles. A box, sphere or capsule query computes one correction pass. Recheck after applying a correction when multiple surfaces overlap.
