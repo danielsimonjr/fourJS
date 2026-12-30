@@ -529,6 +529,7 @@ export {
   liveRenderTargetCount,
   renderTargetMemoryBytes,
   liveTextureCount,
+  textureDisposalCount,
   textureMemoryBytes,
 } from "./resource-memory.js";
 export type { DisposedResourceKind } from "./resource-warnings.js";
@@ -681,6 +682,8 @@ export {
 export {
   getEnvironmentIntensity,
   getEnvironmentLight,
+  getMaterialEnvironment,
+  setMaterialEnvironment,
   setEnvironmentLight,
   type EnvironmentLight,
 } from "./environment-light.js";

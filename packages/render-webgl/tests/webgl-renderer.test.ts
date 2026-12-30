@@ -52,6 +52,7 @@ import {
   setSceneFog,
   setSceneTextureBackground,
   setEnvironmentLight,
+  setMaterialEnvironment,
   RenderTarget,
   Renderable,
   Sprite,
@@ -16697,6 +16698,74 @@ it("keeps batched foreground sprites textured when two views share the backgroun
   expect(uploadsAt(gl, unlitUniforms(gl).get("useMap"))[0]).toBe(1);
   renderer.dispose();
   background.dispose();
+});
+
+it("retires each replaced environment while retaining a live borrowed scene cube", async () => {
+  const { renderer, camera, gl } = await initialized();
+  const root = createRoot(),
+    material = new TestStandardMaterial();
+  root.add(standardRenderable(), standardRenderable(undefined, material));
+  const makeCube = () =>
+    new Texture({ width: 1, height: 1, dimension: "cube" });
+  const shared = makeCube();
+  let override = makeCube();
+  const view = createView(camera);
+  try {
+    setEnvironmentLight(root, shared);
+    const count = () => renderer.getResourceAllocations().textures;
+    for (let i = 0; i < 6; i++) {
+      if (i > 0) {
+        override.dispose();
+        override = makeCube();
+      }
+      setMaterialEnvironment(material.asMaterial, override);
+      renderer.render(root, [view]);
+      expect(count()).toBe(2);
+    }
+    override.dispose();
+    renderer.render(root, [view]);
+    expect(count()).toBe(1);
+    setEnvironmentLight(root, null);
+    renderer.render(root, [view]);
+    expect(count()).toBe(1);
+    expect(shared.disposed).toBe(false);
+    shared.dispose();
+    renderer.render(root, [view]);
+    expect(count()).toBe(0);
+    expect(gl.countOf("deleteTexture")).toBe(7);
+  } finally {
+    shared.dispose();
+    override.dispose();
+    renderer.dispose();
+  }
+});
+
+it("restores the GL scene cube on both sides of an overridden surface", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  const middle = new TestStandardMaterial();
+  root.add(
+    standardRenderable(),
+    standardRenderable(undefined, middle),
+    standardRenderable(),
+  );
+  const scene = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const override = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const view = createView(camera);
+  try {
+    setEnvironmentLight(root, scene, 2);
+    setMaterialEnvironment(middle.asMaterial, override, 3);
+    renderer.render(root, [view]);
+    setEnvironmentLight(root, null);
+    renderer.render(root, [view]);
+    expect(
+      uploadsAt(gl, standardUniforms(gl).get("environmentIntensity")),
+    ).toEqual([2, 3, 2, 0, 3, 0]);
+  } finally {
+    scene.dispose();
+    override.dispose();
+    renderer.dispose();
+  }
 });
 
 it("binds cube radiance on its own sampler and restores a dark environment", async () => {

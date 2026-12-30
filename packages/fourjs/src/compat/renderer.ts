@@ -307,9 +307,10 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         node instanceof Points ||
         node instanceof Sprite
       ) {
-        const material: MeshSurface & { map?: unknown } =
+        const material: MeshSurface & { map?: unknown; envMap?: unknown } =
           node.material as MeshSurface;
         refresh(material.map);
+        refresh(material.envMap);
         node.syncResources();
         if (node instanceof InstancedMesh && node.count > 1)
           this.enableInstances();

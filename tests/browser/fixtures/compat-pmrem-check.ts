@@ -3,6 +3,40 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Inspect a polished and rough reflection, then replace the generated cube in place. */
 export function registerPmremProbe(gpu: boolean) {
+  test("isolates per-surface PMREM rotations and restores scene lighting on release", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-environment-page.ts",
+      "[data-compat-environment=ready]",
+    );
+    const frames = await page.evaluate(
+      (useGpu) => window.probeMaterialEnvironments(useGpu),
+      gpu,
+    );
+    const full = [0, 0, 255],
+      dim = [0, 0, 64],
+      black = [0, 0, 0],
+      green = [0, 255, 0];
+    const expected = {
+      overrides: [full, [255, 0, 0], [0, 128, 0], full],
+      isolated: [black, green, black, black],
+      inherited: [dim, dim, green, dim],
+      released: [dim, dim, dim, dim],
+      cleared: [black, black, black, black],
+    };
+    for (const [name, panels] of Object.entries(expected))
+      panels.forEach((rgb, panel) =>
+        rgb.forEach((value, channel) => {
+          const actual = frames[name as keyof typeof expected][panel][channel];
+          expect(
+            Math.abs(actual - value),
+            JSON.stringify(frames),
+          ).toBeLessThanOrEqual(2);
+        }),
+      );
+  });
   test("uses PMREM radiance levels and refreshes a retained scene environment", async ({
     page,
   }) => {

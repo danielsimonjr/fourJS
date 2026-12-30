@@ -102,6 +102,8 @@ import {
   type RendererCapabilities,
   type RendererResourceAllocations,
   type ScissorRect,
+  getMaterialEnvironment,
+  type EnvironmentLight,
   type SceneLights,
   type RendererEventMap,
   type RendererOptions,
@@ -1991,6 +1993,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     )
       return;
 
+    textures.releaseDisposedCubes();
+
     // The off-screen surface, if this is an off-screen pass (R-4). Resolved
     // *before* the frame's `try`, because `acquire` is a pure allocation with
     // nothing to unwind and never throws (`gl-render-target.ts`): a target that
@@ -2510,6 +2514,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         let appearanceViewUploaded = false;
         let trailViewUploaded = false;
         let litViewUploaded = false;
+        let materialEnvironment: EnvironmentLight | undefined;
         let standardViewUploaded = false;
         let instLitViewUploaded = false;
         let instStandardViewUploaded = false;
@@ -3184,14 +3189,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = standardKind;
             }
             applyMaterialState(gl, state, item, false, capture?.opticalPass);
+            const override = getMaterialEnvironment(item.material);
+            if (override !== materialEnvironment) {
+              // Both programs use the same cube sampler unit. Invalidate both
+              // on a change so a later instanced draw restores its own cube.
+              materialEnvironment = override;
+              standardViewUploaded = false;
+              instStandardViewUploaded = false;
+            }
             if (
               instStandard === null
                 ? !standardViewUploaded
                 : !instStandardViewUploaded
             ) {
-              // Per-view state: uniforms live in the program object, so one
-              // upload holds for every standard draw into this view even when
-              // other pipelines run in between.
+              // View uniforms remain valid across draws sharing this environment.
               standardProgram.setViewProjection(viewProjection);
               if (
                 baseStandard.applyViewLighting(
@@ -3200,6 +3211,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   camera,
                   root,
                   textures,
+                  materialEnvironment,
                 )
               )
                 mapUnitActive = false;
