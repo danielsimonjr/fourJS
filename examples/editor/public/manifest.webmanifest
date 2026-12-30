@@ -2,7 +2,6 @@
   "name": "fourJS Editor",
   "short_name": "fourJS Editor",
   "description": "Create, animate and export 3D scenes on your device.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

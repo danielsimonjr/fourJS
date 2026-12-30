@@ -12,9 +12,10 @@ test("installs the editor shell, opens a project offline and still exports", asy
       'link[rel="manifest"]',
     );
     if (!link) throw Error("Missing editor manifest");
-    const response = await fetch(link.href);
-    return response.json() as Promise<unknown>;
+    return (await fetch(link.href)).json() as Promise<unknown>;
   });
+  // Derive the app ID from start_url. Explicit IDs resolve from the origin.
+  expect(manifest).not.toHaveProperty("id");
   expect(manifest).toMatchObject({
     name: "fourJS Editor",
     scope: "./",
@@ -34,8 +35,7 @@ test("installs the editor shell, opens a project offline and still exports", asy
     async () =>
       (await navigator.serviceWorker.ready).active?.state === "activated",
   );
-  // The browser owns the actual installation prompt. Exercise the invocation
-  // and one-shot lifetime with a synthetic event in a temporary profile.
+  // Simulate the browser's one-shot install prompt in this temporary profile.
   await page.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
     Object.assign(event, {
