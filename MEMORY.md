@@ -7051,3 +7051,11 @@ A compatibility HTML texture borrows the DOM child and owns its native paint cap
 ### 2026-12-30 — Cube render targets
 
 Cube targets publish into a stable sampleable texture. The six-face atlas uses bounded CPU readback of at most 64 MiB per capture. WebGL has synchronous readback. WebGPU callers await initialization and capture before sampling.
+
+## 2026-12-30 — Working color operations
+
+The native CSS_COLOR_NAMES lookup is frozen. Color.NAMES reads that same object. Color arithmetic uses working RGB values and publishes one update per operation. Keep the finite component limits and test color space conversion separately from the accepted CSS syntax.
+
+## 2026-12-30 — Editable geometry transforms
+
+Base transforms update the existing attributes and leave authored morph streams in their original coordinates. Recompute bounds after direct edits. Bounding spheres enclose each individual pose. Export a transformed primitive as buffered geometry to retain its edited vertices.

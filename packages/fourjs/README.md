@@ -121,6 +121,13 @@ shaders. Convert other working primaries to linear sRGB before supplying them
 to native lights and materials. `ColorManagement.define()` accepts linear and
 sRGB transfer functions.
 
+Use `color.lerp(other, t)` to blend working RGB components or
+`color.lerpHSL(other, t)` to interpolate hue, saturation and lightness.
+Hue is measured in turns and interpolates along the numeric interval.
+`Color.NAMES` shares the native parser’s read-only CSS name table.
+`fromBufferAttribute(attribute, index)` reads decoded vertex colors, and
+`color.toArray(destination, offset)` writes working RGB into an array or typed array.
+
 `getByteLength()` measures one tightly packed mip level of one face. It includes
 whole compression blocks and excludes row padding, other levels and GPU overhead.
 A byte count does not establish device or decoder support. In a browser,
@@ -1082,6 +1089,19 @@ The compatibility renderer draws directly to the WebGL base layer with each eye'
 
 ### Buffer geometry utilities
 
+`BufferGeometry` supports in-place `applyMatrix4`, `applyQuaternion`, `translate`,
+`scale`, `rotateX`, `rotateY`, `rotateZ`, `lookAt` and `center`. These methods
+edit base positions, normals and tangent directions and refresh any computed
+bounds. They preserve interleaved storage, tangent handedness and authored
+morph streams. A transformed primitive exports its actual vertex streams
+in Object JSON. Use a model format with morph targets to save a morph palette.
+
+`computeBoundingBox()` includes absolute poses or accumulates the negative and
+positive extents of each relative offset. `computeBoundingSphere()` measures
+the furthest base or individual pose vertex from that box's center. Recompute
+these bounds after editing attributes directly. `computeTangents()` uses triangle
+groups, positions, normals and UVs. It also accepts unindexed triangles.
+
 Use `fourJS/compat/addons/utils/BufferGeometryUtils.js` directly or map
 `three/addons/utils/BufferGeometryUtils.js` with the exact aliases. The add-on
 accepts compatibility geometries and attributes.
@@ -1189,6 +1209,8 @@ scene.add(new Mesh(ribbon, material), caption);
 - `DecalGeometry(mesh, position, orientation, size)` clips the mesh's base
   triangles in world space. Recreate the decal after moving the mesh.
   Projection uses the base pose and excludes per-instance transforms.
+  The same module exports `DecalVertex(position, normal)`. Its `clone()` copies
+  the position and the optional normal independently.
 - `FontLoader` reads typeface JSON. Use `font.generateShapes(text, size)` for
   editable contours. `TextGeometry` uses the native extruder and returns a
   buffer geometry with separate cap and wall groups. The default size is 100
