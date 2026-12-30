@@ -524,3 +524,26 @@ previewMaterial.map = depth;
 The sampled RGB channels carry normalized device depth and alpha is one. The backend uses D24 on WebGL or D32F on WebGPU. The declared unsigned int, unsigned short or float type is descriptor metadata. The live resolve requires float render targets and one additional pass into RGBA16F, limited to 64 MiB at eight bytes per pixel. A cube also requires six RGBA16F faces and a bounded float atlas readback, limiting the edge to 836 pixels. Devices can impose lower limits. Await cube capture on WebGPU.
 
 Use DepthFormat and matching nearest or linear filters. Comparison sampling, stencil, multisampling, mip levels and depth attachments on layered targets are unsupported. Saving the descriptor preserves the configuration. Render again to populate the pixels.
+
+### Use a WebGL buffer as a custom vertex input
+
+Upload a tightly packed buffer on the renderer's WebGL2 context. For a color stored as three normalized unsigned bytes per vertex, use the following setup.
+
+```js
+const field = new GLBufferAttribute(
+  buffer,
+  gl.UNSIGNED_BYTE,
+  3,
+  1,
+  count,
+  true,
+);
+geometry.setAttribute("paint", field);
+const material = new MeshBasicNodeMaterial({
+  colorNode: attribute("paint", "vec3"),
+});
+```
+
+Use a named vertex-rate field with one to four components and the original mesh vertex count. The renderer validates context and allocation at draw time, binds the custom input for that draw and then restores the previous bindings. Clones share the underlying WebGL buffer. Replace lost handles and delete buffers when all users have finished.
+
+Keep positions, indices and built-in attributes on the CPU. Derived layouts such as wireframes, instanced and skinned adapters, lines, points, CPU conversion, export and WebGPU require ordinary attributes.
