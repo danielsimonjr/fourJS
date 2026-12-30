@@ -3,7 +3,7 @@ import { LineSegments2 as Strokes } from "../LineSegments2.js";
 import { LineSegmentsGeometry } from "../LineSegmentsGeometry.js";
 
 /** Independent strokes with a typed node material by default. */
-export class LineSegments2<
+class NodeLineSegments2<
   G extends LineSegmentsGeometry = LineSegmentsGeometry,
 > extends Strokes<G, Line2NodeMaterial> {
   constructor(
@@ -13,3 +13,5 @@ export class LineSegments2<
     super(geometry, material);
   }
 }
+
+export { NodeLineSegments2 as LineSegments2 };

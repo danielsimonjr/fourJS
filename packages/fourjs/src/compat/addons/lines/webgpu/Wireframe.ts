@@ -4,7 +4,7 @@ import type { LineSegmentsGeometry } from "../LineSegmentsGeometry.js";
 import { LineSegments2 } from "./LineSegments2.js";
 
 /** A mesh edge overlay with the same line and dash controls as independent strokes. */
-export class Wireframe extends LineSegments2 {
+class NodeWireframe extends LineSegments2 {
   readonly isWireframe = true;
   override type = "Wireframe";
   constructor(
@@ -14,3 +14,5 @@ export class Wireframe extends LineSegments2 {
     super(geometry, material);
   }
 }
+
+export { NodeWireframe as Wireframe };
