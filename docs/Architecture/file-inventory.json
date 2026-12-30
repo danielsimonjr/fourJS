@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3654,
+  "totalFiles": 3663,
   "byDisposition": {
-    "reachable": 1484,
+    "reachable": 1489,
     "build-entry": 104,
     "test-only": 4,
     "orphan": 0,
-    "test": 1897,
+    "test": 1901,
     "tool": 6,
     "config": 19,
     "example": 140
@@ -15,16 +15,16 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1592,
-    "tests": 1897
+    "src": 1597,
+    "tests": 1901
   },
   "byPackage": {
-    "(root)": 890,
+    "(root)": 894,
     "@fourjs/animation": 69,
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 572,
+    "fourJS": 577,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5282,7 +5282,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 42
+      "loc": 45
     },
     {
       "file": "packages/fourjs/src/compat/classic-materials.ts",
@@ -5579,6 +5579,20 @@
       "loc": 76
     },
     {
+      "file": "packages/fourjs/src/compat/node-lighting.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 526
+    },
+    {
+      "file": "packages/fourjs/src/compat/node-material.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 384
+    },
+    {
       "file": "packages/fourjs/src/compat/object3d.ts",
       "package": "fourJS",
       "area": "src",
@@ -5737,7 +5751,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 113
+      "loc": 137
     },
     {
       "file": "packages/fourjs/src/compat/tsl-attributes.ts",
@@ -5761,6 +5775,13 @@
       "loc": 942
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-filtering.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 119
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-integers.ts",
       "package": "fourJS",
       "area": "src",
@@ -5775,6 +5796,13 @@
       "loc": 215
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-materialx.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 124
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-math.ts",
       "package": "fourJS",
       "area": "src",
@@ -5782,18 +5810,25 @@
       "loc": 179
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-scene.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 171
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-textures.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 245
+      "loc": 259
     },
     {
       "file": "packages/fourjs/src/compat/tsl-uniforms.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 173
+      "loc": 197
     },
     {
       "file": "packages/fourjs/src/compat/tsl-uv.ts",
@@ -5807,7 +5842,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 144
+      "loc": 147
     },
     {
       "file": "packages/fourjs/src/compat/uniform-value.ts",
@@ -5842,7 +5877,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 187
+      "loc": 63
     },
     {
       "file": "packages/fourjs/src/compat/xr-controller.ts",
@@ -10644,7 +10679,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 136
+      "loc": 145
     },
     {
       "file": "packages/materials/src/point-material.ts",
@@ -11064,7 +11099,7 @@
       "package": "@fourjs/materials",
       "area": "src",
       "disposition": "reachable",
-      "loc": 745
+      "loc": 761
     },
     {
       "file": "packages/materials/src/texture-uv-transform.ts",
@@ -11260,7 +11295,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 77
+      "loc": 95
     },
     {
       "file": "packages/materials/tests/packed-shader.test.ts",
@@ -11694,7 +11729,7 @@
       "package": "@fourjs/materials",
       "area": "tests",
       "disposition": "test",
-      "loc": 606
+      "loc": 628
     },
     {
       "file": "packages/materials/tests/texture-uv-matrix.test.ts",
@@ -20797,6 +20832,13 @@
       "loc": 72
     },
     {
+      "file": "tests/browser/compat-node-surface.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 3
+    },
+    {
       "file": "tests/browser/context-loss.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -21266,6 +21308,20 @@
       "loc": 67
     },
     {
+      "file": "tests/browser/fixtures/compat-node-surface-check.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 47
+    },
+    {
+      "file": "tests/browser/fixtures/compat-node-surface-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 135
+    },
+    {
       "file": "tests/browser/fixtures/compat-pmrem-check.ts",
       "package": "(root)",
       "area": "tests",
@@ -21277,7 +21333,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 292
+      "loc": 322
     },
     {
       "file": "tests/browser/fixtures/compat-view-clears-check.ts",
@@ -23899,6 +23955,13 @@
     },
     {
       "file": "tests/browser/webgpu/compat-instanced.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 3
+    },
+    {
+      "file": "tests/browser/webgpu/compat-node-surface.spec.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",

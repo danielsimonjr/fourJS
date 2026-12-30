@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4583,
-    "e": 15323,
-    "re": 5523
+    "f": 4595,
+    "e": 15390,
+    "re": 5535
   },
   "s": {
-    "loc": 1181633,
-    "cls": 932,
-    "int": 2018,
-    "fn": 3927,
+    "loc": 1183854,
+    "cls": 941,
+    "int": 2026,
+    "fn": 3963,
     "tg": 77,
     "en": 25,
-    "co": 2276,
-    "toi": 2278
+    "co": 2281,
+    "toi": 2283
   },
   "c": { "rtc": 0, "toc": 18, "rtf": 0, "tof": 42, "rtp": [] },
   "mod": {
@@ -357,7 +357,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 128,
+      "f": 133,
       "exp": [
         "FirstPersonControls",
         "FlyControls",
@@ -564,6 +564,16 @@
         "Frustum",
         "FrustumArray",
         "Mesh",
+        "MeshLambertNodeMaterial",
+        "MeshPhongNodeMaterial",
+        "MeshToonNodeMaterial",
+        "MeshStandardNodeMaterial",
+        "MeshPhysicalNodeMaterial",
+        "MeshSSSNodeMaterial",
+        "NodeMaterial",
+        "MeshBasicNodeMaterial",
+        "MeshNormalNodeMaterial",
+        "MeshMatcapNodeMaterial",
         "Object3D",
         "Group",
         "Scene",
@@ -623,7 +633,6 @@
         "IESSpotLight",
         "ProjectorLight",
         "WebGPURenderer",
-        "MeshBasicNodeMaterial",
         "ControllerSpace",
         "HandSpace",
         "WebXRController",

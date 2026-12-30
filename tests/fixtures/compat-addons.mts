@@ -296,6 +296,51 @@ export function animatedSurface() {
   };
 }
 
+import {
+  NodeMaterial,
+  MeshNormalNodeMaterial,
+  MeshMatcapNodeMaterial,
+  MeshLambertNodeMaterial,
+  MeshToonNodeMaterial,
+  MeshPhongNodeMaterial,
+  MeshStandardNodeMaterial,
+  MeshPhysicalNodeMaterial,
+  MeshSSSNodeMaterial,
+} from "three/webgpu";
+
+export function nodeSurfaces() {
+  const factor = uniform(0.5);
+  const normalNode = vec3(0, 0, 1);
+  const standard = new MeshStandardNodeMaterial({
+    positionNode: positionLocal,
+    metalnessNode: factor,
+    roughness: 0.4,
+  });
+  const coat = new MeshPhysicalNodeMaterial({
+    clearcoatNode: factor,
+    iorNode: uniform(1.5),
+    specularColor: 0xffffff,
+  });
+  const copy: MeshPhysicalNodeMaterial = coat.clone();
+  copy.clearcoatRoughnessNode = factor;
+  const surfaces: NodeMaterial[] = [
+    new NodeMaterial({ fragmentNode: vec3(1, 0, 0) }),
+    new MeshNormalNodeMaterial({ normalNode }),
+    new MeshMatcapNodeMaterial({ normalNode }),
+    new MeshLambertNodeMaterial({ emissiveNode: vec3(0.05) }),
+    new MeshPhongNodeMaterial({ shininessNode: factor }),
+    new MeshToonNodeMaterial({ colorNode: vec3(1, 0, 1) }),
+    new MeshSSSNodeMaterial({
+      thicknessColorNode: vec3(0.2),
+      thicknessScaleNode: factor,
+    }),
+    standard,
+    coat,
+    copy,
+  ];
+  return surfaces;
+}
+
 export function navigate(
   camera: PerspectiveCamera,
   viewport: HTMLCanvasElement,
@@ -442,6 +487,24 @@ import {
   WebGL3DRenderTarget,
 } from "three";
 import { texture, texture3D, texture3DLoad, textureSize, uv } from "three/tsl";
+
+import {
+  lightTargetDirection,
+  rangeFogFactor,
+  textureBicubicLevel,
+  triplanarTexture,
+  mx_smoothstep,
+  mix,
+} from "three/tsl";
+
+export function surfaceHelpers(sun: DirectionalLight, image: Texture) {
+  const light = lightTargetDirection(sun);
+  const direct = triplanarTexture(image, 1).rgb.mul(mx_smoothstep(light.y));
+  const haze = textureBicubicLevel(texture(image, uv()), 0).rgb;
+  return new MeshBasicNodeMaterial({
+    colorNode: mix(direct, haze, rangeFogFactor(2, 20)),
+  });
+}
 
 export function layeredColorTargets(
   renderer: WebGLRenderer,

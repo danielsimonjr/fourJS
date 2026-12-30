@@ -141,3 +141,6 @@ export {
   maxMipLevel,
   cubeTexture,
 } from "./tsl-textures.js";
+export * from "./tsl-materialx.js";
+export * from "./tsl-scene.js";
+export * from "./tsl-filtering.js";

@@ -1170,6 +1170,14 @@
         "packages/render/src/external-texture.ts"
       ],
       "reason": "The r187 adapter accepts handles and provides a stable material sampler. The native ExternalTexture holds the context-checked borrowing record and leaves the GPU allocation with the caller."
+    },
+    {
+      "names": ["NodeMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/node-material.ts",
+        "packages/materials/src/node-material.ts"
+      ],
+      "reason": "The compatibility NodeMaterial binds editable r187 inputs and per-draw values. Native NodeMaterial owns the resulting immutable typed graph and pipeline, shared by both backends."
     }
   ]
 }

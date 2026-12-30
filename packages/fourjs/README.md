@@ -706,6 +706,56 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Typed surface helpers
+
+Use the functions from `fourJS/compat/tsl` with a `MeshBasicNodeMaterial` from `fourJS/compat/webgpu`. This example projects a texture onto a mesh and blends it toward a haze color with increasing view depth.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { mix, rangeFogFactor, triplanarTexture, vec3 } from "fourJS/compat/tsl";
+
+const surface = new MeshBasicNodeMaterial({
+  colorNode: mix(
+    triplanarTexture(stone, 2).rgb,
+    vec3(0.8, 0.85, 0.9),
+    rangeFogFactor(4, 30),
+  ),
+});
+```
+
+- `densityFogFactor(density)` and `exponentialHeightFogFactor(density, height)` provide exponential falloffs. Height fog uses the world Y axis. `linearDepth()` reads normalized fragment depth. Pass a projected depth value to linearize a sample from the active camera. `projectionDepth(value, true)` converts logarithmic storage back to perspective depth.
+- `lightPosition(light)` and `lightViewPosition(light)` track emitters. For a directional or spot light, `lightTargetPosition(light)` reads the current target in world space and `lightTargetDirection(light)` points from the target toward the light in view space. `directPointLight({ color, lightVector, cutoffDistance, decayExponent })` returns `lightDirection` and attenuated `lightColor`. Use `getDistanceAttenuation({ lightDistance, cutoffDistance, decayExponent })` to obtain only the multiplier.
+- `textureBicubic(texture(image, uv()), strength)` uses normalized blur strength. `textureBicubicLevel` takes a fractional mip instead. Both expect a linearly filtered 2D image. `triplanarTextures(x, y, z, scale, position, normal)` uses one image per axis and defaults to local coordinates. Omit Y or Z to reuse X.
+- `normalMap(sample, scale)` decodes a tangent-space RGB normal. `bumpMap(texture(image), scale)` perturbs the view normal using neighboring red-channel heights. `getNormalFromDepth(uv, depthImage, inverseProjection, range)` takes top-left UVs. Use `"zero-to-one"` for WebGPU projections and `"negative-one-to-one"` for WebGL projections.
+- MaterialX math includes `mx_add`, `mx_subtract`, `mx_multiply`, `mx_divide`, `mx_power`, `mx_modulo`, `mx_invert`, `mx_atan2`, `mx_safepower` and `mx_smoothstep`. The signed power uses the first component. `mx_ifgreater`, `mx_ifgreatereq` and `mx_ifequal` compare scalars or individual lanes. `mx_separate` accepts numeric indices and named channels such as `"outA"`. `mx_frame()` reads the render frame index. The `mixElement`, `stepElement` and `smoothstepElement` functions take the method receiver first.
+
+### Typed mesh node materials
+
+Import mesh node materials from `fourJS/compat/webgpu` for either the WebGL 2 or WebGPU renderer. This example builds a typed fourJS shader graph. Changing a uniform value affects the next draw without recompiling the surface.
+
+```js
+import { MeshStandardNodeMaterial } from "fourJS/compat/webgpu";
+import { uniform, vec3 } from "fourJS/compat/tsl";
+
+const finish = uniform(0.65);
+const paint = new MeshStandardNodeMaterial({
+  colorNode: vec3(0.7, 0.18, 0.05),
+  roughnessNode: finish,
+  metalness: 0.3,
+});
+mesh.material = paint;
+finish.value = 0.25;
+```
+
+- `NodeMaterial` and `MeshBasicNodeMaterial` are unlit. Use `colorNode` for a float, RGB or RGBA color. It replaces the ordinary color and map. `opacityNode` accepts a float and `positionNode` accepts the final object-space position. A `fragmentNode` replaces the complete fragment result, including lighting and opacity.
+- `MeshNormalNodeMaterial` visualizes the packed view normal. `MeshMatcapNodeMaterial` uses a borrowed `matcap` texture or a procedural gradient. These and the lit classes accept a view-space `normalNode` and support flat shading.
+- `MeshLambertNodeMaterial`, `MeshPhongNodeMaterial` and `MeshToonNodeMaterial` support emission, ambient and hemisphere lighting, four directional lights and up to eight point or spot lights. Phong adds `specularNode` and `shininessNode`. Toon accepts a `gradientMap` ramp.
+- `MeshStandardNodeMaterial` uses the native GGX distribution, correlated Smith visibility and Schlick Fresnel terms with `metalnessNode` and `roughnessNode`. `MeshPhysicalNodeMaterial` adds IOR, specular tint and intensity, clearcoat and clearcoat roughness. `MeshSSSNodeMaterial` adds a thin-surface backlighting approximation when `thicknessColorNode` is set.
+
+The GGX graphs keep all four directional lights, ambient and hemisphere lighting. They evaluate the first four positional slots, or two with clearcoat. Active thickness scattering uses one fewer positional slot. The 1,024-node graph limit applies to the combined lighting model and custom expressions. Environment lighting, area lights, transmission and other advanced physical lobes are outside these node models.
+
+Assign new expression objects to change the graph. Clones share expressions and their uniforms but compile independent native materials. Call `dispose()` on each material after use and release caller-owned textures separately. Live graphs cannot be written as material JSON. The JSON importer has its own fixed-input limits.
+
 ### Layered render targets and texture reads
 
 Use `RenderTarget3D` or `WebGL3DRenderTarget` for a volume. Use `WebGLArrayRenderTarget` for independent images of the same size. The compatibility WebGL and WebGPU renderers support all three. After initialization, a regular `render()` draws into a reusable surface and commits its color to the selected slice on the GPU. Reading pixels back is optional.
@@ -737,7 +787,7 @@ volume.dispose();
 
 Linear unsigned-byte R, RG and RGBA attachments and linear half-float RGBA attachments are supported, subject to device limits. The complete texture, draw surface, padded readback buffer and expanded pixel result each have a 64 MiB limit. `await renderer.readRenderTargetPixelsAsync(target, x, y, width, height, buffer, slice, mip)` reads a bottom-left region as RGBA bytes or binary16 words. WebGL also supports synchronous `readRenderTargetPixels` with a supplied buffer. Storage belongs to the rendering device and has no serializable CPU image.
 
-For `MeshBasicNodeMaterial`, import these graph helpers from `fourJS/compat/tsl`.
+For mesh node materials, import these graph helpers from `fourJS/compat/tsl`.
 
 - `texture(image, uv)`, `textureLevel(image, uv, mip)` and `textureLoad(image, xy, mip)` sample 2D images and color targets. On an array append `.depth(layer)` or supply the layer as the third coordinate.
 - `texture3D(image, uvw)`, `texture3DLevel(image, uvw, mip)` and `texture3DLoad(image, xyz, mip)` read a volume. The load helpers take texel coordinates. Filtered samples take normalized coordinates. `texture3D(image).normal(uvw)` estimates the volume normal from the red channel.

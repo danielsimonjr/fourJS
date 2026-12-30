@@ -288,4 +288,34 @@ export function registerSurfaceTest(gpu: boolean) {
       Array(4).fill(255),
     ]);
   });
+
+  test("typed MaterialX math, live lighting and texture filters produce matching pixels", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-tsl-methods-page.mjs",
+      "[data-compat-tsl-methods=ready]",
+    );
+    const rows = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatTslMethodPasses(
+              gpu: boolean,
+            ): Promise<[string, number[], number[]][]>;
+          }
+        ).compatTslMethodPasses(enabled),
+      gpu,
+    );
+    expect(rows).toHaveLength(69);
+    for (const [name, actual, expected] of rows) {
+      expected.forEach((value, i) =>
+        expect(
+          Math.abs(actual[i] - value),
+          JSON.stringify({ name, actual, expected }),
+        ).toBeLessThanOrEqual(1),
+      );
+    }
+  });
 }

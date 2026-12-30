@@ -110,3 +110,27 @@ export function tslAttributeHooks(
       : undefined,
   };
 }
+
+/** Read an aimed light's current target, including replacements between draws. */
+export function targetValue(
+  source: Object3D & { target: Object3D },
+  view: boolean,
+) {
+  if (!(source instanceof Object3D) || !(source.target instanceof Object3D))
+    throw new TypeError("Expected an aimed light with an Object3D target.");
+  return node((b) => {
+    const { transforms } = bindings(b);
+    const member = view ? "viewPosition" : "position";
+    const name = "fourTransform" + transforms.size + "_" + member;
+    let target = source.target;
+    let read = createShaderTransformReader(member, target.native);
+    transforms.set(name, (draw) => {
+      if (target !== source.target) {
+        target = source.target;
+        read = createShaderTransformReader(member, target.native);
+      }
+      return read(draw);
+    });
+    return b.uniform(name, "vec3");
+  });
+}

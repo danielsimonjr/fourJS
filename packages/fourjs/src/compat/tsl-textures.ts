@@ -47,7 +47,7 @@ const bindings = /* @__PURE__ */ new WeakMap<
   ShaderGraphBuilder,
   Map<Image, string>
 >();
-const images = /* @__PURE__ */ new WeakMap<TslTextureNode, Image>();
+const images = /* @__PURE__ */ new WeakMap<TslTextureNode, Sample>();
 
 function dimension(image: Image): Dimension {
   if (image instanceof Data3DTexture) return "3d";
@@ -157,7 +157,7 @@ function sample(s: Sample): TslTextureNode {
       return node((b) => shaderVolumeNormal(b, slot(b, s.image), value(b)));
     },
   }) as TslTextureNode;
-  images.set(result, s.image);
+  images.set(result, s);
   return result;
 }
 
@@ -231,14 +231,28 @@ export function textureSize(
   input: Image | TslTextureNode,
   level: TslInput = 0,
 ) {
-  const image = images.get(input as TslTextureNode) ?? (input as Image);
+  const image = images.get(input as TslTextureNode)?.image ?? (input as Image);
   const type = dimension(image),
     mip = snapshot(level);
   return node((b) => b.textureSize(slot(b, image), scalar(b, mip), type));
 }
 /** Base-two logarithm of a texture's largest face dimension. */
 export function maxMipLevel(input: Image | TslTextureNode) {
-  const image = images.get(input as TslTextureNode) ?? (input as Image);
+  const image = images.get(input as TslTextureNode)?.image ?? (input as Image);
   const type = dimension(image);
   return node((b) => b.maxMipLevel(slot(b, image), type));
+}
+
+/** Resolve a sampled 2D color texture, preserving its captured UV and mip expressions. */
+export function filteredSource(input: Image | TslTextureNode) {
+  const sample = images.get(input as TslTextureNode);
+  const image = sample?.image ?? (input as Image);
+  if (dimension(image) !== "2d" || sample?.load)
+    throw new TypeError("Expected a filtered 2D texture input.");
+  return {
+    name: (builder: ShaderGraphBuilder) => slot(builder, image),
+    uv: (builder: ShaderGraphBuilder) =>
+      sample?.coordinate?.(builder) ?? builder.uv(),
+    level: sample?.level,
+  };
 }
