@@ -6973,3 +6973,7 @@ Probe positions at one quarter, one half and three quarters of each source inter
 ### 2026-12-30 — Independent animation timing
 
 A partial hold uses a sorted, unique list of zero-based component indices. Reserve the existing step mode for a whole channel. Object JSON can separate components. Packed glTF tracks sample held components just before the jump and evaluate the others at that earlier time. Keep project saves for continued editing because glTF reimports those baked jumps as ordinary keys.
+
+### 2026-12-30 — Scene interchange and animated parents
+
+A custom Object JSON writer can call the fields callback to retain native material settings before adding local texture references. The default writer still rejects unsupported mapped materials. Read explicit orthographic bounds separately from automatic aspect fitting. Use Object JSON for asymmetric bounds. When changing parents, reserve key capacity across all moved siblings before submitting one history entry.

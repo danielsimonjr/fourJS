@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene interchange and parenting
+
+The editor retains material alpha and lighting properties, explicit orthographic framing and indexed point draws in Object JSON scenes. A custom scene writer can now request the native scalar fields before supplying its own texture identifiers. Moving animated objects between parents samples their inherited motion, including curved paths.
+
 ### 2026-12-30 — Independent animation channels
 
 Transform axes and morph weights can now hold their values while neighboring channels move. Saved projects and Object JSON preserve those separate timings. Packed glTF channels approximate each jump over a single float32 time interval.

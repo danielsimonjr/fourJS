@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Keep native material values, orthographic bounds and point-cloud sizing on editor round trips.
+- [x] Sample inherited motion when moving animated objects between parents. Reject over-budget moves before mutating the project or history.
+
 - [x] Preserve independent axis and morph timing on import, playback, insertion and export. Verify stepped and continuous curves in the same timeline.
 
 - [x] Check glTF cubic and Object JSON smooth motion against the source curves and enforce key limits across grouped and multi-file imports.
