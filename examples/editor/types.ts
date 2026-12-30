@@ -130,6 +130,7 @@ export interface MeshData {
     weights: number[];
   };
   uvs?: number[];
+  uvs1?: number[];
   colors?: number[];
   /** Absolute target buffers and editable blend weights. */
   morphs?: {

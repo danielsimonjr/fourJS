@@ -14,6 +14,7 @@ import { linearToSrgb } from "fourJS/math";
 import { Mesh, Texture } from "fourJS/render";
 import type { Group } from "fourJS/scene";
 import { dashPattern, lineWarning } from "./line-display.js";
+import { objectUV, type UvSlot } from "./texture-uv.js";
 import { EditorSprite } from "./sprite-display.js";
 import { factorMaps, pointStyle } from "./material-options.js";
 import type { Item } from "./types.js";
@@ -121,17 +122,25 @@ function writeScene(
   function register(material: Material, mode: string) {
     modes.set(material, mode);
     const maps: Record<string, unknown> = {};
-    function add(slot: string, texture: unknown) {
+    function add(slot: string, texture: unknown, role: UvSlot) {
       if (!(texture instanceof Texture)) return;
       // One decoded image can supply a sprite color and a mesh data map.
       // Give the color binding an sRGB view without retagging the other use.
       const sprite = mode === "sprite";
-      const key = sprite ? texture.id + "-sprite" : texture.id;
+      const options =
+        material instanceof StandardMaterial
+          ? objectUV(material, role)
+          : undefined;
+      const key = sprite
+        ? texture.id + "-sprite"
+        : options
+          ? texture.id + JSON.stringify(options)
+          : texture.id;
       let record = meta.textures[key];
       if (!record) {
         const uri = textureImage(texture);
         if (uri) {
-          record = writeThreeTexture(texture);
+          record = writeThreeTexture(texture, undefined, options);
           record.flipY = true;
           if (sprite && uri.length > 4 * 1024 * 1024)
             throw new Error(
@@ -140,10 +149,17 @@ function writeScene(
           const image = String(record.image);
           meta.images[image] = { uuid: image, url: uri };
         } else
-          record = writeThreeTexture(texture, {
-            images: meta.images,
-            textures: {},
-          });
+          record = writeThreeTexture(
+            texture,
+            {
+              images: meta.images,
+              textures: {},
+            },
+            options,
+          );
+        if (options)
+          record.uuid =
+            texture.id + "-binding-" + Object.keys(meta.textures).length;
         if (sprite) {
           record.uuid = key;
           record.colorSpace = "srgb";
@@ -154,39 +170,55 @@ function writeScene(
       mapped.set(material, maps);
     }
     const sprite = sprites.get(material);
-    if (sprite) add("map", sprite.colorMap);
+    if (sprite) add("map", sprite.colorMap, "texture");
     if (
       material instanceof StandardMaterial ||
       material instanceof UnlitMaterial
     )
-      add("map", material.map);
+      add("map", material.map, "texture");
     if (material instanceof StandardMaterial) {
       const factors = factorMaps(material);
-      add(material.heightMapped ? "bumpMap" : "normalMap", material.normalMap);
+      add(
+        material.heightMapped ? "bumpMap" : "normalMap",
+        material.normalMap,
+        material.heightMapped ? "bump" : "normal",
+      );
       if (maps.normalMap)
         maps.normalScale = [
           material.normalScale,
           material.normalScaleY * (material.normalMapFlipY ? -1 : 1),
         ];
       if (maps.bumpMap) maps.bumpScale = material.normalScale;
-      add("roughnessMap", factors.roughness);
-      add("metalnessMap", factors.metalness);
-      add("emissiveMap", material.emissiveMap);
-      add("aoMap", material.occlusionMap);
-      add("lightMap", material.lightMap);
+      add("roughnessMap", factors.roughness, "roughness");
+      add("metalnessMap", factors.metalness, "metalness");
+      add("emissiveMap", material.emissiveMap, "emissive");
+      add("aoMap", material.occlusionMap, "ao");
+      add("lightMap", material.lightMap, "light");
       if (maps.aoMap) maps.aoMapIntensity = material.occlusionStrength;
       if (maps.lightMap) maps.lightMapIntensity = material.lightMapIntensity;
       if (!material.unlit) {
-        add("specularColorMap", material.specularColorMap);
-        add("clearcoatMap", material.clearcoatMap);
-        add("clearcoatNormalMap", material.clearcoatNormalMap);
-        add("clearcoatRoughnessMap", material.clearcoatRoughnessMap);
-        add("sheenColorMap", material.sheenColorMap);
-        add("sheenRoughnessMap", material.sheenRoughnessMap);
-        add("iridescenceMap", material.iridescenceMap);
-        add("iridescenceThicknessMap", material.iridescenceThicknessMap);
-        add("transmissionMap", material.transmissionMap);
-        add("thicknessMap", material.thicknessMap);
+        add("specularColorMap", material.specularColorMap, "specular");
+        add("clearcoatMap", material.clearcoatMap, "clearcoat");
+        add(
+          "clearcoatNormalMap",
+          material.clearcoatNormalMap,
+          "clearcoatNormal",
+        );
+        add(
+          "clearcoatRoughnessMap",
+          material.clearcoatRoughnessMap,
+          "clearcoatRoughness",
+        );
+        add("sheenColorMap", material.sheenColorMap, "sheenColor");
+        add("sheenRoughnessMap", material.sheenRoughnessMap, "sheenRoughness");
+        add("iridescenceMap", material.iridescenceMap, "iridescence");
+        add(
+          "iridescenceThicknessMap",
+          material.iridescenceThicknessMap,
+          "iridescenceThickness",
+        );
+        add("transmissionMap", material.transmissionMap, "transmission");
+        add("thicknessMap", material.thicknessMap, "thickness");
       }
     }
   }

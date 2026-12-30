@@ -340,6 +340,7 @@ async function readModel(
       );
       const asset = await read(
         createGltfLoader({
+          preserveUvSets: true,
           dracoDecoder,
           meshoptDecoder,
           basisTranscoder,

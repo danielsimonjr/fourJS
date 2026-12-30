@@ -1336,3 +1336,168 @@ test("traces mapped materials and reopens packed glTF factors with the normal Y 
   expect(material.normalScale).toEqual([0.5, -0.5]);
   expect(errors).toEqual([]);
 });
+
+test("edits secondary UV bindings and preserves them in raster, trace, projects, glTF and Object JSON", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const texture = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "red";
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = "blue";
+    ctx.fillRect(1, 0, 1, 1);
+    return canvas.toDataURL();
+  });
+  const uvs1 = [0.75, 0.5, 0.75, 0.5, 0.75, 0.5];
+  const base = {
+    visible: true,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#ffffff",
+    roughness: 1,
+    metalness: 0,
+  };
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Atlas",
+    settings: {
+      cameraId: "lens",
+      background: "#00ff00",
+      environment: "none",
+      toneMapping: "none",
+    },
+    items: [
+      {
+        ...base,
+        id: "lens",
+        kind: "Perspective Camera",
+        name: "Lens",
+        position: [0, 0, 5],
+        camera: { fov: 60, near: 0.1, far: 100 },
+      },
+      {
+        ...base,
+        id: "plate",
+        kind: "Mesh",
+        name: "Panel",
+        position: [0, 0, 0],
+        material: "basic",
+        texture,
+        mesh: {
+          positions: [-2, -2, 0, 2, -2, 0, 0, 2, 0],
+          uvs: [0.25, 0.5, 0.25, 0.5, 0.25, 0.5],
+          uvs1,
+        },
+      },
+    ],
+  };
+  async function open(buffer: Buffer) {
+    await page.locator("#file").setInputFiles({
+      name: "Atlas.json",
+      mimeType: "application/json",
+      buffer,
+    });
+    await button(page, "Panel").click();
+    for (const name of [
+      "Advanced material",
+      "Texture maps",
+      "Texture coordinates",
+    ]) {
+      const header = page.getByText(name, { exact: true });
+      if (
+        !(await header.evaluate((el) => el.parentElement!.hasAttribute("open")))
+      )
+        await header.click();
+    }
+  }
+  const field = (label: string) => page.getByLabel(label, { exact: true });
+  async function center(shading: string) {
+    await menu(page, "Render", "Image…");
+    const dialog = page.getByRole("dialog", { name: "Render image" });
+    await dialog.getByLabel("Shading").selectOption(shading);
+    await dialog.getByLabel("Width").fill("32");
+    await dialog.getByLabel("Height").fill("32");
+    if (shading === "trace") await dialog.getByLabel("Samples").fill("1");
+    const pending = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Render", exact: true }).click();
+    const png = await readFile(await (await pending).path());
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(data)], { type: "image/png" }),
+      );
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      image.close();
+      return Array.from(ctx.getImageData(16, 16, 1, 1).data);
+    }, Array.from(png));
+  }
+  await open(Buffer.from(JSON.stringify(project)));
+  const red = await center("material");
+  expect(red[0]).toBeGreaterThan(245);
+  expect(red[2]).toBeLessThan(10);
+  await field("UV set").selectOption("UV1");
+  await field("Wrap U").selectOption("repeat");
+  await field("Magnification").selectOption("nearest");
+  await field("Minification").selectOption("linear-mipmap-linear");
+  await number(page, "Offset U", "1");
+  const blue = await center("material");
+  expect(blue[2]).toBeGreaterThan(245);
+  expect(blue[0]).toBeLessThan(10);
+  await number(page, "Offset U", "0.5");
+  expect(await center("trace")).toEqual([255, 0, 0, 255]);
+  await button(page, "Undo").click();
+  await expect(field("Offset U")).toHaveValue("1");
+  const saved = await download(page, "Project (.json)");
+  await menu(page, "File", "New scene");
+  await open(saved);
+  await expect(field("UV set")).toHaveValue("UV1");
+  await expect(field("Offset U")).toHaveValue("1");
+  await expect(field("Wrap U")).toHaveValue("repeat");
+  expect(await center("trace")).toEqual([0, 0, 255, 255]);
+  const gltf = await download(page, "GLTF");
+  const doc = JSON.parse(gltf.toString());
+  expect(doc.meshes[0].primitives[0].attributes.TEXCOORD_1).toBeDefined();
+  expect(doc.materials[0].pbrMetallicRoughness.baseColorTexture).toMatchObject({
+    texCoord: 1,
+    extensions: { KHR_texture_transform: { offset: [1, 0] } },
+  });
+  expect(doc.samplers[0]).toMatchObject({
+    wrapS: 10497,
+    magFilter: 9728,
+    minFilter: 9987,
+  });
+  const json = await download(page, "Object (.json)");
+  const record = JSON.parse(json.toString());
+  expect(record.textures[0]).toMatchObject({ channel: 1, offset: [1, 0] });
+  for (const [name, buffer] of [
+    ["Panel.gltf", gltf],
+    ["Panel.json", json],
+  ] as const) {
+    await menu(page, "File", "New scene");
+    await page
+      .locator("#models")
+      .setInputFiles({ name, mimeType: "application/json", buffer });
+    await expect(page.locator("#items")).toContainText("Panel");
+    const restored = JSON.parse(
+      (await download(page, "Project (.json)")).toString(),
+    );
+    const plate = restored.items.find((i: { texture?: string }) => i.texture);
+    expect(plate.mesh.uvs).toEqual([0.25, 0.5, 0.25, 0.5, 0.25, 0.5]);
+    expect(plate.mesh.uvs1).toEqual(uvs1);
+    expect(plate.surface.sampling.texture).toMatchObject({
+      channel: 1,
+      offsetU: 1,
+      wrapS: "repeat",
+      filter: "nearest",
+      minFilter: "linear-mipmap-linear",
+    });
+  }
+  expect(errors).toEqual([]);
+});

@@ -1,5 +1,11 @@
 import { factorMaps } from "./material-options.js";
-import { channel } from "./trace-material.js";
+import {
+  nativeSampling,
+  transformed,
+  uvMatrix,
+  type UvSlot,
+} from "./texture-uv.js";
+import { channel, transformUV } from "./trace-material.js";
 import { StandardMaterial } from "fourJS/materials";
 import { Matrix3, Matrix4, Vector3, parseColor } from "fourJS/math";
 import { CameraFacingSprite, Mesh, Texture, float16Words } from "fourJS/render";
@@ -156,6 +162,10 @@ export function traceScene(
   // and textures shared by many meshes count only once.
   const textures = new Map<Texture, TraceTexture>();
   const materialBuffers: ArrayBuffer[] = [];
+  const images = new Map<
+    NonNullable<Texture["data"]>,
+    Uint8Array<ArrayBuffer>
+  >();
   let pixels = 0;
   function snapshot(map: unknown): TraceTexture | undefined {
     if (
@@ -169,7 +179,8 @@ export function traceScene(
     const cached = textures.get(map);
     if (cached) return cached;
     const { width, height, wrapS, wrapT, filter } = map;
-    pixels += width * height;
+    let rgba = images.get(map.data);
+    if (!rgba) pixels += width * height;
     if (
       width > 4096 ||
       height > 4096 ||
@@ -179,10 +190,13 @@ export function traceScene(
       throw Error(
         "Path tracing supports 64 MiB of decoded material images and up to 4096 pixels per edge. Reduce texture sizes before rendering.",
       );
-    const rgba = new Uint8Array(map.data);
+    if (!rgba) {
+      rgba = new Uint8Array(map.data);
+      images.set(map.data, rgba);
+      materialBuffers.push(rgba.buffer);
+    }
     const result = { width, height, wrapS, wrapT, filter, rgba };
     textures.set(map, result);
-    materialBuffers.push(rgba.buffer);
     return result;
   }
   let triangles = 0;
@@ -219,15 +233,35 @@ export function traceScene(
           : geometry.normals?.slice();
         if (normals) normalMatrix.getNormalMatrix(matrix);
         const extras = details?.get(node);
-        const { uvs } = geometry;
-        const displacement =
-          uvs && geometry.normals ? snapshot(extras?.displacement) : undefined;
+        function bind(slot: UvSlot, texture: unknown) {
+          if (!texture) return;
+          const binding =
+            extras?.sampling?.[slot] ?? nativeSampling(material, slot);
+          if (!(binding?.channel ? geometry.uvs1 : geometry.uvs)) return;
+          const image = snapshot(texture);
+          if (!image || !binding) return image;
+          return {
+            ...image,
+            uv1: binding.channel === 1,
+            matrix: transformed(binding)
+              ? Array.from(uvMatrix(binding).elements)
+              : undefined,
+          };
+        }
+        const displacement = geometry.normals
+          ? bind("displacement", extras?.displacement)
+          : undefined;
+        const uvs = displacement?.uv1 ? geometry.uvs1 : geometry.uvs;
         for (let i = 0; i < positions.length; i += 3) {
           vector.fromArray(positions, i);
           if (displacement && uvs && geometry.normals) {
             const j = 2 * (i / 3);
             const h =
-              channel(displacement, uvs[j], uvs[j + 1], 0) *
+              channel(
+                displacement,
+                ...transformUV(displacement, uvs[j], uvs[j + 1]),
+                0,
+              ) *
                 (extras?.displacementScale ?? 1) +
               (extras?.displacementBias ?? 0);
             vector.addScaledVector(
@@ -246,6 +280,7 @@ export function traceScene(
           positions,
           normals,
           uvs: geometry.uvs?.slice(),
+          uvs1: geometry.uvs1?.slice(),
           colors: material.vertexColors ? geometry.colors?.slice() : undefined,
           color: rgb(material.baseColor),
           emission: rgb(material.emissive),
@@ -268,24 +303,25 @@ export function traceScene(
             { length: 3 * count },
             (_, i) => start + i,
           );
-        if (uvs) {
+        if (geometry.uvs || geometry.uvs1) {
           const factors = factorMaps(material);
-          output.texture = snapshot(material.map);
+          output.texture = bind("texture", material.map);
           const maps = {
-            alpha: snapshot(extras?.alpha),
+            alpha: bind("alpha", extras?.alpha),
             normal: material.heightMapped
               ? undefined
-              : snapshot(material.normalMap),
-            bump: snapshot(
+              : bind("normal", material.normalMap),
+            bump: bind(
+              "bump",
               extras?.bump ??
                 (material.heightMapped ? material.normalMap : null),
             ),
-            ao: snapshot(material.occlusionMap),
-            light: snapshot(material.lightMap),
-            emissive: snapshot(material.emissiveMap),
-            metalness: snapshot(factors.metalness),
-            roughness: snapshot(factors.roughness),
-            specular: snapshot(material.specularColorMap),
+            ao: bind("ao", material.occlusionMap),
+            light: bind("light", material.lightMap),
+            emissive: bind("emissive", material.emissiveMap),
+            metalness: bind("metalness", factors.metalness),
+            roughness: bind("roughness", factors.roughness),
+            specular: bind("specular", material.specularColorMap),
           };
           if (Object.values(maps).some(Boolean)) {
             output.maps = maps;
