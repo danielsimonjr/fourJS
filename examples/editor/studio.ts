@@ -198,18 +198,21 @@ export function studioLighting(features: Features) {
   let diffuse = b.light("ambient").add(sky);
   let glare = b.vec3(0, 0, 0);
   const mode = features.mode;
+  // Build common expressions once per surface. At the maximum light count
+  // this leaves room in the graph for eight independently mapped textures.
+  const shininess =
+    mode === "phong"
+      ? scalar("shininess").max(0.01)
+      : gloss.multiply(82).add(14);
+  const glossStrength = gloss.multiply(0.54).add(0.075);
   function direct(l: typeof n, radiance: typeof n) {
     const key = n.dot(l).max(0);
     diffuse = diffuse.add(radiance.multiply(key));
     const shine = n
       .dot(l.add(view).normalize())
       .max(0)
-      .pow(
-        mode === "phong"
-          ? scalar("shininess").max(0.01)
-          : gloss.multiply(82).add(14),
-      )
-      .multiply(gloss.multiply(0.54).add(0.075));
+      .pow(shininess)
+      .multiply(glossStrength);
     glare = glare.add(radiance.multiply(shine));
   }
   const sun = b.light("directionalColor");
