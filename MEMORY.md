@@ -6961,3 +6961,7 @@ Bundle the preview worker's fourJS constructor list as a self-contained classic 
 ### 2026-12-30 — Animation interpolation
 
 Store optional outgoing modes per key. Missing modes preserve the original linear editor behavior, including multi-turn XYZ rotations. Imported linear quaternion tracks use shortest-arc interpolation. The graph marks changes in held channels at the next key. File tracks with mixed holds and ramps need an extra sample immediately before each jump when the timestamp precision allows it.
+
+### 2026-12-30 — glTF import ownership
+
+The animation target table includes nodes outside the active glTF scene. Restrict editor clip ranges to reachable nodes. Detach scenes before calling `dispose()` on the instance returned by `instantiateGltf()`. Its meshes and generated materials are local. Shared geometry and textures belong to all live instances of one parsed asset. Release the parsed asset separately and retain responsibility for any caller-supplied replacements.

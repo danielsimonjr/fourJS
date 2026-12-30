@@ -10,6 +10,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-30 — Editor animation
 
+- Skip clips belonging to other glTF scenes. Release temporary geometry, textures and materials after successful and rejected imports. Applications can call `dispose()` on each glTF instance after detaching it.
+
 - Preserve step interpolation and shortest-arc rotation on imported animation channels. Show jumps on the track graph and preserve holds when trimming a clip.
 
 - Create and edit named clips, preview motion paths and scrub individual track graphs. Play a clip in either direction or render it to video.

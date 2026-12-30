@@ -292,21 +292,11 @@ async function readModel(
       );
       let instance: ReturnType<typeof instantiateGltf> | undefined;
       const dispose = () => {
-        if (instance) {
-          // The file-indexed table omits generated default and variant
-          // materials. Release those on every scene and any detached roots.
-          for (const material of instance.materials) material.dispose();
-          const release = (node: Node) => {
-            if (!(node instanceof Mesh)) return;
-            const { material } = node as Mesh;
-            if (!material.disposed) material.dispose();
-            node.dispose();
-          };
-          for (const root of instance.scenes) root.traverse(release);
-          for (const node of instance.nodes)
-            if (!node.parent) node.traverse(release);
+        try {
+          instance?.dispose();
+        } finally {
+          asset.dispose();
         }
-        asset.dispose();
       };
       try {
         instance = instantiateGltf(asset, { maximumSceneCopies: 256 });

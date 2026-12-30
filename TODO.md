@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Filter animation targets to the selected glTF scene and check geometry, material and texture counts after imports and rejected clips.
+
 - [x] Preserve per-channel holds and imported quaternion motion when sampling, editing and cutting animation clips. Verify GLB, glTF and Object JSON round trips.
 
 - [x] Share the scene camera and fourJS transforms with isolated playback scripts. Use decoded scene maps and fog in CPU still renders.

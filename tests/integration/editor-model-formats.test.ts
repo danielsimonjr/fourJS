@@ -1,9 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeModelArchive } from "fourJS/assets";
-import { BufferGeometry, boxGeometry } from "fourJS/geometry";
+import {
+  BufferGeometry,
+  boxGeometry,
+  liveGeometryCount,
+} from "fourJS/geometry";
 import { StandardMaterial, liveMaterialCount } from "fourJS/materials";
-import { Mesh } from "fourJS/render";
+import { Mesh, liveTextureCount } from "fourJS/render";
 import { Bone, Group, Skeleton, MorphWeights } from "fourJS/scene";
 import {
   exportExtensions,
@@ -292,7 +296,7 @@ describe("scene editor model interchange", () => {
     expect(child?.keyframes?.some((k) => k.weights)).toBe(false);
   });
 
-  it("skips animations from other glTF scenes and releases materials on both success and rejection", async () => {
+  it("skips animations from other glTF scenes and releases temporary resources on success and rejection", async () => {
     const { model, bytes, name } = packedAnimation();
     // The referenced node indices still exist in the animation target table
     // even when the default scene contains only the shared Child node.
@@ -315,7 +319,12 @@ describe("scene editor model interchange", () => {
       new File([JSON.stringify(selected)], "scenes.gltf"),
       new File([bytes], "packed.bin"),
     ];
-    const before = liveMaterialCount();
+    const live = () => [
+      liveMaterialCount(),
+      liveGeometryCount(),
+      liveTextureCount(),
+    ];
+    const before = live();
     const ranges: ClipRange[] = [];
     const visible = await importModels(input, ranges);
     expect(ranges).toEqual([{ name: name.slice(0, 128), start: 0, end: 1 }]);
@@ -324,7 +333,7 @@ describe("scene editor model interchange", () => {
         .find((item) => item.name === "Child")
         ?.keyframes?.map((k) => k.time),
     ).toEqual([0, 1]);
-    expect(liveMaterialCount()).toBe(before);
+    expect(live()).toEqual(before);
 
     const full = Array.from({ length: 64 }, (_, i) => ({
       name: String(i),
@@ -334,7 +343,7 @@ describe("scene editor model interchange", () => {
     await expect(importModels(input, full)).rejects.toThrow(
       /64 animation clips/,
     );
-    expect(liveMaterialCount()).toBe(before);
+    expect(live()).toEqual(before);
   });
   it.each(["glb", "gltf", "json"])(
     "round trips physical material and transparency through %s",
