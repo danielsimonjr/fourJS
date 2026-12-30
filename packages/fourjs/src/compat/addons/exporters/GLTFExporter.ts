@@ -17,6 +17,7 @@ import { type AnimationClip, KeyframeTrack } from "../../animation.js";
 import { DirectionalLight, SpotLight } from "../../lights.js";
 import { Quaternion, Vector3 } from "../../math.js";
 import type { BufferGeometry } from "../../geometry.js";
+import { InstancedMesh } from "../../instanced-mesh.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
 import { type Object3D, Scene } from "../../object3d.js";
@@ -307,6 +308,10 @@ export class GLTFExporter {
     for (const root of roots) {
       root.updateMatrixWorld();
       root.traverse((object) => {
+        if (object instanceof InstancedMesh)
+          throw new TypeError(
+            "Expand InstancedMesh before exporting this format.",
+          );
         objects.set(object.native, object);
         if (
           object instanceof DirectionalLight ||

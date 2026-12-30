@@ -102,6 +102,33 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
 }
 
 import { MeshBasicNodeMaterial } from "three/webgpu";
+import {
+  AnimationClip,
+  BooleanKeyframeTrack,
+  ColorKeyframeTrack,
+  StringKeyframeTrack,
+  type KeyframeTrack,
+} from "three";
+
+export function propertyClip() {
+  const name = new StringKeyframeTrack(".name", [0, 1], ["start", "end"]);
+  const visible = new BooleanKeyframeTrack(".visible", [0, 1], [true, false]);
+  const tint = new ColorKeyframeTrack(
+    ".material.color",
+    [0, 1],
+    [1, 0, 0, 0, 1, 0],
+  );
+  const flags: boolean[] = visible.createInterpolant().evaluate(0);
+  const labels: string[] = name.createInterpolant().evaluate(1);
+  const buffer: Float32Array = tint.values;
+  const tracks: KeyframeTrack[] = [name, visible, tint];
+  return {
+    clip: new AnimationClip("message", 2, tracks),
+    flags,
+    labels,
+    buffer,
+  };
+}
 import { oscSquare, uniform, vec3 } from "three/tsl";
 
 export function animatedSurface() {

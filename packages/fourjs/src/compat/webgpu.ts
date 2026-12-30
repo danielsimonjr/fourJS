@@ -1,7 +1,9 @@
 import {
   WebgpuRenderer,
+  WgpuBatching,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { instanceBatching } from "./instance-batching.js";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
 export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
@@ -9,6 +11,9 @@ export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 /** Await init before the first synchronous draw or call renderAsync. */
 export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   readonly isWebGPURenderer = true;
+  protected override enableInstances(): void {
+    this.native.batching ??= instanceBatching(new WgpuBatching());
+  }
   #loopRequest = 0;
   /** Initialize before starting a loop. Later requests supersede pending ones. */
   async setAnimationLoop(callback: ((time: number) => void) | null) {

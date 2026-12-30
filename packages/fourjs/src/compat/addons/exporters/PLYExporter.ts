@@ -3,15 +3,18 @@ import { exportDrawGroups } from "../../../export-draw-groups.js";
 import type { Object3D } from "../../object3d.js";
 import { withDraws } from "./mesh-export.js";
 
+/** Choose the PLY encoding, byte order and optional vertex attributes. */
 export interface PLYExporterOptions {
   binary?: boolean;
   littleEndian?: boolean;
   /** Omit normal, uv or color fields. Excluding index produces a point cloud. */
   excludeAttributes?: readonly string[];
 }
+/** Return an ArrayBuffer containing the header and packed PLY records. */
 export interface PLYExporterOptionsBinary extends PLYExporterOptions {
   binary: true;
 }
+/** Return the header and PLY records as ASCII text. */
 export interface PLYExporterOptionsString extends PLYExporterOptions {
   binary?: false;
 }

@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
+import type { Node } from "@fourjs/scene";
 import type { Mesh } from "@fourjs/render";
 import type { Vector3 as NativeVector } from "@fourjs/math";
 import { SceneRaycaster, type SceneRayHit } from "../scene-raycaster.js";
@@ -100,6 +101,7 @@ export function raycastMesh(
   mesh: MeshView,
   raycaster: Raycaster,
   intersections: Intersection[],
+  instances?: Node,
 ): void {
   const picker = raycaster.native;
   picker.ray.copy(raycaster.ray);
@@ -110,13 +112,13 @@ export function raycastMesh(
   picker.pointThreshold = raycaster.params.Points.threshold;
   picker.lineThreshold = raycaster.params.Line.threshold;
   const node = mesh.native;
-  const previous = node.geometry;
+  const previous = node.bindGeometry;
   const source = mesh.geometry.native;
-  if (previous !== source) node.geometry = source;
+  if (!instances && previous !== source) node.geometry = source;
   node.material = mesh.material.native;
   let hits: SceneRayHit[];
   try {
-    hits = picker.intersectObject(node, false);
+    hits = picker.intersectObject(instances ?? node, false);
   } finally {
     if (mesh.material.wireframe && previous !== source)
       node.geometry = previous;

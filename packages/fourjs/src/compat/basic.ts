@@ -294,13 +294,13 @@ export abstract class MeshMaterialView<
       throw new RangeError("Invalid material side.");
     this.#material.side = sides[value];
   }
-  setValues(options: MeshBasicMaterialParameters): void {
+  setValues(options: MeshBasicMaterialParameters, copyUserData = true): void {
     if (options.map !== undefined) this.map = options.map;
     if (options.color !== undefined) this.#color.set(options.color);
     if (options.opacity !== undefined) this.opacity = options.opacity;
     if (options.side !== undefined) this.side = options.side;
     if (options.name !== undefined) this.name = options.name;
-    if (options.userData !== undefined)
+    if (copyUserData && options.userData !== undefined)
       this.userData = structuredClone(options.userData);
     for (const field of [
       "transparent",

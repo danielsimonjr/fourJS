@@ -55,3 +55,29 @@ test("updates vertex-tinted line dashes and sized point sprites", async ({
     [red, red, black, black, blue],
   ]);
 });
+
+test("issues instanced GL draws and refreshes edited matrices, tints and active count", async ({
+  page,
+}) => {
+  await loadProbe(page, "compat-scene-page.mjs", "[data-compat-scene=ready]");
+  const result = await page.evaluate(() =>
+    (
+      window as unknown as {
+        compatInstances(): { calls: number[]; frames: number[][][] };
+      }
+    ).compatInstances(),
+  );
+  const black = [0, 0, 0],
+    red = [255, 0, 0],
+    green = [0, 255, 0],
+    blue = [0, 0, 255];
+  expect(result).toEqual({
+    calls: [2, 2],
+    frames: [
+      [red, black, red],
+      [black, red, red],
+      [black, green, blue],
+      [black, green, black],
+    ],
+  });
+});

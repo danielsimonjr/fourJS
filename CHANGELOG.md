@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scene authoring
+
+- Add guides for axes, arrows, grids, planes, bounds, cameras and lights. Support rigid mesh instances with editable transforms, tints, picking and Object JSON exchange.
+- Play RGB colors and stepped visibility and name tracks. Preserve the original color object and restore its value when the last action stops.
+- Expose color management, texture cropping, byte estimates and canvas creation through the compatibility imports.
+
 ### 2026-12-30 — Scene primitives and lighting
 
 - Keep points and the original line topology editable across glTF and GLB import and export. Retain authored strip and loop indices alongside the native segment draw.

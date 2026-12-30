@@ -4,7 +4,10 @@ import {
   type AssetLoadOptions,
 } from "@fourjs/assets";
 import { Loader } from "./file-loader.js";
-import { parseThreeBufferGeometry } from "@fourjs/geometry";
+import {
+  parseThreeBufferGeometry,
+  type WebglBufferUsage,
+} from "@fourjs/geometry";
 import { requireHierarchyDepth } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
 import { PrimitiveBudget } from "../three-primitive-surface.js";
@@ -46,6 +49,7 @@ import {
 } from "./lights.js";
 import { Bone, Skeleton, SkinnedMesh } from "./skinning.js";
 import { Vector3, Sphere, Matrix4 } from "./math.js";
+import { InstancedMesh, maxInstances } from "./instanced-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
 import {
@@ -278,10 +282,17 @@ function number(d: Doc, key: string) {
 }
 
 // Clip authoring accepts arbitrary packed components. File imports are limited
-// to the transform layouts supported by the compatibility mixer.
+// to the property layouts supported by the compatibility mixer.
 function transformClip(input: unknown) {
   const clip = AnimationClip.parse(input);
-  const widths = { number: 1, vector: 3, quaternion: 4 };
+  const widths = {
+    number: 1,
+    vector: 3,
+    quaternion: 4,
+    color: 3,
+    bool: 1,
+    string: 1,
+  };
   for (const track of clip.tracks)
     if (track.getValueSize() !== widths[track.ValueTypeName])
       throw new RangeError("Invalid transform key width.");
@@ -646,6 +657,36 @@ function sceneFrom(d: Doc, textures: ReadonlyMap<string, Texture>) {
   return scene;
 }
 
+function instanceArray(input: unknown, size: number) {
+  const d = doc(input);
+  const values = records(d.array);
+  if (
+    d.type !== "Float32Array" ||
+    d.itemSize !== size ||
+    d.normalized ||
+    (d.meshPerAttribute !== undefined && d.meshPerAttribute !== 1) ||
+    !Array.isArray(d.array) ||
+    values.length % size ||
+    values.length > maxInstances * size
+  )
+    throw new RangeError("Invalid instance attribute layout.");
+  for (const v of values)
+    if (!Number.isFinite(Math.fround(finite(v))))
+      throw new RangeError("Invalid instance component.");
+  const usage = new G.InstancedBufferAttribute(
+    new Float32Array(),
+    4,
+    false,
+    1,
+    d.usage as WebglBufferUsage | undefined,
+  ).usage;
+  return {
+    values: values as number[],
+    name: typeof d.name === "string" ? d.name : "",
+    usage,
+  };
+}
+
 /** Object JSON trees with one live material per mesh and shared resources by UUID. */
 export class ObjectLoader extends JsonLoader<Object3D> {
   parseShapes(input?: unknown) {
@@ -696,6 +737,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       materials = new Map<string, Surface>(),
       nodes = new Map<string, Object3D>();
     const targets = new Map<DirectionalLight | SpotLight, string>();
+    let instanceBudget = maxInstances;
     function create(d: Doc): Object3D {
       const color = number(d, "color"),
         intensity = number(d, "intensity");
@@ -715,6 +757,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         case "LineLoop":
         case "LineSegments":
         case "SkinnedMesh":
+        case "InstancedMesh":
         case "Mesh": {
           if (Array.isArray(d.material))
             throw new TypeError(
@@ -731,7 +774,9 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               return new LineSegments(geometry, material);
           }
           if (
-            (d.type === "Mesh" || d.type === "SkinnedMesh") &&
+            (d.type === "Mesh" ||
+              d.type === "SkinnedMesh" ||
+              d.type === "InstancedMesh") &&
             (material instanceof MeshBasicMaterial ||
               material instanceof MeshStandardMaterial)
           ) {
@@ -742,6 +787,51 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             if (d.type === "SkinnedMesh") {
               const mesh = new SkinnedMesh(geometry, material);
               skins.set(mesh, d);
+              return mesh;
+            }
+            if (d.type === "InstancedMesh") {
+              const matrix = instanceArray(d.instanceMatrix, 16);
+              const array = matrix.values;
+              const capacity = array.length / 16;
+              const count = finite(d.count);
+              const colors =
+                d.instanceColor === undefined
+                  ? undefined
+                  : instanceArray(d.instanceColor, 3);
+              if (
+                !Number.isSafeInteger(count) ||
+                count < 0 ||
+                count > capacity ||
+                capacity > instanceBudget ||
+                (colors && colors.values.length !== capacity * 3)
+              )
+                throw new RangeError(
+                  "Invalid instance count or color dimensions.",
+                );
+              instanceBudget -= capacity;
+              for (let i = 0; i < count * 16; i += 16)
+                if (
+                  array[i + 3] !== 0 ||
+                  array[i + 7] !== 0 ||
+                  array[i + 11] !== 0 ||
+                  array[i + 15] !== 1
+                )
+                  throw new RangeError("Expected affine instance matrices.");
+              const mesh = new InstancedMesh(geometry, material, capacity);
+              mesh.instanceMatrix.set(array);
+              mesh.instanceMatrix.usage = matrix.usage;
+              mesh.instanceMatrix.name = matrix.name;
+              mesh.count = count;
+              if (colors) {
+                mesh.instanceColor = new G.InstancedBufferAttribute(
+                  Float32Array.from(colors.values),
+                  3,
+                  false,
+                  1,
+                  colors.usage,
+                );
+                mesh.instanceColor.name = colors.name;
+              }
               return mesh;
             }
             return new Mesh(geometry, material);
@@ -909,7 +999,9 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       }
     } catch (error) {
       for (const node of nodes.values())
-        if (node instanceof Mesh) node.native.dispose();
+        if (node instanceof InstancedMesh || node instanceof SkinnedMesh)
+          node.dispose();
+        else if (node instanceof Mesh) node.native.dispose();
         else if (node instanceof Line || node instanceof Points) node.dispose();
       for (const g of geometries.values()) g.dispose();
       for (const m of materials.values()) m.dispose();

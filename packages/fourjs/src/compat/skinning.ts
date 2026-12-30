@@ -118,11 +118,10 @@ export class SkinnedMesh<
     super.updateWorldMatrix(parents, children, force);
     this.#inverse();
   }
-  override syncResources(): void {
+  protected override drawingGeometry(edges: boolean): NativeGeometry {
     if (!this.skeleton) {
       this.native.skeleton = null;
-      super.syncResources();
-      return;
+      return super.drawingGeometry(edges);
     }
     const source = this.geometry.native;
     const rig = this.skeleton.native;
@@ -138,23 +137,14 @@ export class SkinnedMesh<
       binding.detached !== detached
     )
       rig.bindings.set(mesh, { matrix: this.bindMatrix, detached });
-    const geometry = this.material.wireframe
-      ? (this.#wire ??= wireframe(source))
-      : source;
+    const geometry = edges ? (this.#wire ??= wireframe(source)) : source;
     if (geometry === this.#wire)
       geometry.setDrawRange(
         2 * source.drawRange.start,
         2 * source.drawRange.count,
       );
-    // Reading mesh.geometry would compute the CPU pose before assigning the
-    // new material. Compare the authored buffer to retain the native cache.
-    if (mesh.bindGeometry !== geometry) mesh.geometry = geometry;
-    mesh.material = this.material.native;
     mesh.skeleton = rig;
-    mesh.frustumCulled = this.frustumCulled;
-    mesh.castShadow = this.castShadow;
-    mesh.receiveShadow = this.receiveShadow;
-    mesh.renderOrder = this.renderOrder;
+    return geometry;
   }
   /** Normalize all four channels and write back to the original editable stream. */
   normalizeSkinWeights(): void {
@@ -237,12 +227,7 @@ export class SkinnedMesh<
   }
   override raycast(raycaster: Raycaster, hits: Intersection[]): void {
     this.syncResources();
-    const draw = this.native.bindGeometry;
-    try {
-      super.raycast(raycaster, hits);
-    } finally {
-      if (this.native.bindGeometry !== draw) this.native.geometry = draw;
-    }
+    super.raycast(raycaster, hits);
   }
   override copy(source: SkinnedMesh<G, M>, recursive = true): this {
     this.skeleton = source.skeleton;

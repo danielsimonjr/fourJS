@@ -39,11 +39,14 @@ export class Mesh<
   ) {
     super(new NativeMesh<Material>(drawGeometry(geometry), material.native));
   }
+  protected drawingGeometry(wireframe: boolean) {
+    const source = drawGeometry(this.geometry);
+    return wireframe ? this.geometry.wireframe() : source;
+  }
   /** Refresh replaceable resources and draw flags before handing off to the native renderer. */
   syncResources() {
-    const source = drawGeometry(this.geometry);
-    const g = this.material.wireframe ? this.geometry.wireframe() : source;
-    if (this.native.geometry !== g) this.native.geometry = g;
+    const g = this.drawingGeometry(this.material.wireframe);
+    if (this.native.bindGeometry !== g) this.native.geometry = g;
     this.native.material = this.material.native;
     this.native.frustumCulled = this.frustumCulled;
     this.native.castShadow = this.castShadow;

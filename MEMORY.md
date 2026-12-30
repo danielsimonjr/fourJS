@@ -6981,3 +6981,9 @@ Use draw-specific topology over authored positions shared by meshes, lines and p
 ### 2026-12-30 — glTF primitive exchange
 
 Keep the native paired-segment draw intact. Store the original strip or loop mode and a reference to its validated index stream so an editor can reconstruct the authored primitive. Preserve logical edges when writing glTF. Core glTF has no portable stroke pattern, width or point size.
+
+### 2026-12-30 — Scene authoring adapters
+
+Keep live color writes on the owning material or light. The mixer uses numeric node IDs after resolving permitted property paths so a name change does not retarget a running clip. Retain name and visibility values during additive conversion. Keep the existing native lighting space independent of authored input conversion.
+
+Pick and serialize rigid instances by authored index. The native renderer can batch compatible poses and tint groups independently of the scene hierarchy. Preserve attachable guides as scene tools and recreate them from their subjects after loading.

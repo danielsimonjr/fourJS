@@ -334,3 +334,34 @@ it("keeps high joint-influenced corner numbers in indexed wireframe geometry", (
   );
   cleanup(mesh);
 });
+
+it("resolves skinned, instanced and ordinary meshes and shared material IDs in one scene", () => {
+  const skin = new F.SkinnedMesh(geometry());
+  const tip = new F.Bone(),
+    root = new F.Bone();
+  skin.add(root);
+  root.add(tip);
+  skin.bind(new F.Skeleton([root, tip]));
+  tip.position.z = 2;
+  const plain = new F.Mesh(new F.BoxGeometry(), skin.material);
+  const batch = new F.InstancedMesh(plain.geometry, skin.material, 2);
+  batch.setMatrixAt(1, new F.Matrix4().makeTranslation(2, 0, 0));
+  const scene = new F.Scene().add(batch, skin, plain);
+  scene.updateMatrixWorld();
+  const [instances, posed, rigid] = new F.ObjectLoader().parse(
+    scene.toJSON(),
+  ).children;
+  expect(instances.isInstancedMesh).toBe(true);
+  expect(instances.count).toBe(2);
+  expect(instances.material).toBe(posed.material);
+  expect(instances.geometry).toBe(rigid.geometry);
+  expect(posed.native.geometry.positions[2]).toBe(1.5);
+  expect(rigid.type).toBe("Mesh");
+  for (const mesh of [batch, instances]) mesh.dispose();
+  for (const mesh of [rigid, plain]) {
+    mesh.geometry.dispose();
+    mesh.dispose();
+  }
+  cleanup(posed);
+  cleanup(skin);
+});
