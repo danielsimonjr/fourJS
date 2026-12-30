@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 182
+- **Potentially unused exports**: 184
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 170
+  - **Referenced in their own module**: 172
   - **Not classified**: 0
 
 ## Caveats
@@ -132,6 +132,7 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/compat/surface-materials.ts`: `SurfaceParameters`
+- `packages/fourjs/src/compat/xr-controller.ts`: `ControllerSpace`, `HandSpace`
 - `packages/fourjs/src/inspector-texture-display.ts`: `PreviewImage`
 - `packages/fourjs/src/scene-serializers.ts`: `CANVAS_VIEW_NODE_TYPE`
 - `packages/fourjs/src/skyscraper-interior.ts`: `RoomRandom`
