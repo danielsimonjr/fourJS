@@ -10,7 +10,7 @@ import {
   SpotLight as NativeSpot,
   type Node,
 } from "@fourjs/scene";
-import { gltfGeometryRecords, instantiateGltf } from "../../../gltf.js";
+import { instantiateEditableGltf } from "../../../gltf.js";
 import {
   AnimationClip,
   InterpolateDiscrete,
@@ -111,11 +111,10 @@ function checkFeatures(asset: GltfAsset) {
 /** Convert the validated native graph once, retaining resource identity across scenes. */
 export function convertGltf(asset: GltfAsset): GLTF {
   checkFeatures(asset);
-  const instance = instantiateGltf(asset);
+  const { instance, records } = instantiateEditableGltf(asset);
   const cameras: Camera[] = [];
   const objects = new Map<Node, Object3D>();
   const geometry = new Map<NativeGeometry, BufferGeometry>();
-  const records = gltfGeometryRecords(asset);
   const materials = new Map<
     StandardMaterial,
     Map<string, ReturnType<typeof gltfSurface>>
@@ -202,6 +201,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
     geometry.clear();
     materials.clear();
     textures.clear();
+    instance.dispose();
   };
   try {
     const scenes = instance.scenes.map((group) => convert(group) as Group);
@@ -245,9 +245,5 @@ export function convertGltf(asset: GltfAsset): GLTF {
   } catch (error) {
     dispose();
     throw error;
-  } finally {
-    // The compatibility materials own independent output textures and state.
-    for (const surface of new Set([...instance.materials, ...materials.keys()]))
-      surface.dispose();
   }
 }

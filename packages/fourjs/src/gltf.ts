@@ -101,11 +101,17 @@ import {
   type AnimationTrackLike,
   type ValueAdapter,
 } from "@fourjs/animation";
-import { FourError, type JsonValue } from "@fourjs/core";
+import {
+  disposeAll,
+  FourError,
+  type Disposable,
+  type JsonValue,
+} from "@fourjs/core";
 import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
 import {
   StandardMaterial,
+  type StandardMaterialOptions,
   type StandardTextureSlot,
   type TextureUvTransform,
 } from "@fourjs/materials";
@@ -193,7 +199,14 @@ function materialTextureTransforms(
  * One instantiation of a parsed glTF asset: fresh nodes over shared geometry,
  * textures, and clips. See the module header for exactly what is shared.
  */
-export interface GltfInstance {
+export interface GltfInstance extends Disposable {
+  /**
+   * Release this instance's original meshes and materials, including generated
+   * variants. Shared geometry and textures live until the last instance is
+   * released. Safe to repeat. Detach the scenes before disposal. The caller
+   * retains ownership of the parsed asset and any replacement resources.
+   */
+  dispose(): void;
   /** Material variants available across this document. */
   readonly materialVariants: readonly string[];
   /** Switch mapped primitives together. Pass null to restore the authored defaults. */
@@ -240,6 +253,7 @@ export interface GltfInstance {
 
 /** What one asset shares across every instantiation. */
 interface SharedResources {
+  references: number;
   /** One geometry per primitive, indexed `[mesh][primitive]`. */
   readonly geometries: readonly (readonly BufferGeometry[])[];
   /** One renderer texture per decoded texture, sparse like the asset's. */
@@ -305,26 +319,45 @@ function channelTrack<T>(
 /** Scratch for matrix-form node decomposition (§7b: no per-call allocation). */
 const matrixScratch = /* @__PURE__ */ new Matrix4();
 
-/** Join a decoded primitive to its native draw, including repeated instances of the same mesh. */
-export function gltfGeometryRecords(asset: GltfAsset) {
-  const { geometries } = resourcesFor(asset);
-  const records = new Map<BufferGeometry, GltfPrimitiveRecord>();
-  for (const [meshIndex, mesh] of asset.meshes.entries())
-    for (const [index, primitive] of mesh.primitives.entries())
-      records.set(geometries[meshIndex][index], primitive);
-  return records;
+function releaseBuffers(resources: SharedResources) {
+  for (const list of resources.geometries)
+    for (const geometry of list) geometry.dispose();
+  for (const texture of resources.textures) texture?.dispose();
 }
 
-/** Builds (once) the geometry, texture, and clip share for one asset. */
-function resourcesFor(asset: GltfAsset): SharedResources {
-  const existing = sharedResources.get(asset);
-  if (existing !== undefined) {
+/** Retain one reference. Record allocations before processing fallible attributes or clips. */
+function resourcesFor(
+  asset: GltfAsset,
+  cache: typeof sharedResources,
+): SharedResources {
+  const existing = cache.get(asset);
+  if (existing) {
+    existing.references++;
     return existing;
   }
-
   const geometries: BufferGeometry[][] = [];
+  const textures: (Texture | null)[] = [];
+  const clips: AnimationClip[] = [];
+  const resources = { geometries, textures, clips, references: 1 };
+  try {
+    buildResources(asset, geometries, textures, clips);
+    cache.set(asset, resources);
+    return resources;
+  } catch (error) {
+    releaseBuffers(resources);
+    throw error;
+  }
+}
+
+function buildResources(
+  asset: GltfAsset,
+  geometries: BufferGeometry[][],
+  textures: (Texture | null)[],
+  clips: AnimationClip[],
+) {
   for (const mesh of asset.meshes) {
     const list: BufferGeometry[] = [];
+    geometries.push(list);
     for (const primitive of mesh.primitives) {
       // The parse tier validated everything this constructor validates
       // (alignment, finiteness, index ranges), so construction cannot refuse
@@ -345,6 +378,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
         indices: primitive.indices,
         mode: primitive.mode,
       });
+      list.push(geometry);
       if (primitive.customAttributes) {
         const reserved = new Set(
           primitive.customAttributes.map((a) => a.semantic.slice(1)),
@@ -366,16 +400,12 @@ function resourcesFor(asset: GltfAsset): SharedResources {
           geometry.setAttribute(name, attribute);
         }
       }
-      list.push(geometry);
     }
-    geometries.push(list);
   }
 
-  const textures = asset.textures.map((decoded) =>
-    decoded === null ? null : new Texture(decoded),
-  );
+  for (const decoded of asset.textures)
+    textures.push(decoded === null ? null : new Texture(decoded));
 
-  const clips: AnimationClip[] = [];
   for (let i = 0; i < asset.animations.length; i += 1) {
     const animation = asset.animations[i];
     const tracks: AnimationTrackLike[] = [];
@@ -443,10 +473,6 @@ function resourcesFor(asset: GltfAsset): SharedResources {
       }),
     );
   }
-
-  const built: SharedResources = { geometries, textures, clips };
-  sharedResources.set(asset, built);
-  return built;
 }
 
 /** Refuses a node chain the scene graph cannot traverse, before any node is built. */
@@ -518,7 +544,36 @@ export function instantiateGltf(
   asset: GltfAsset,
   options: { maximumSceneCopies?: number } = {},
 ): GltfInstance {
-  let remainingCopies = options.maximumSceneCopies ?? 100_000;
+  return createInstance(
+    asset,
+    options.maximumSceneCopies ?? 100_000,
+    sharedResources,
+  );
+}
+
+/**
+ * @internal Editable wrappers can replace and dispose their original native
+ * streams. Give each editable document a private table, including when a
+ * caller also has a native instance of the same parsed asset.
+ */
+export function instantiateEditableGltf(asset: GltfAsset) {
+  const cache: typeof sharedResources = new WeakMap();
+  const instance = createInstance(asset, 100_000, cache);
+  // Join the original primitive to its draw without retaining a second
+  // reference to the native resources for the document.
+  const { geometries } = cache.get(asset)!;
+  const records = new Map<BufferGeometry, GltfPrimitiveRecord>();
+  for (const [meshIndex, mesh] of asset.meshes.entries())
+    for (const [index, primitive] of mesh.primitives.entries())
+      records.set(geometries[meshIndex][index], primitive);
+  return { instance, records };
+}
+
+function createInstance(
+  asset: GltfAsset,
+  remainingCopies: number,
+  cache: typeof sharedResources,
+): GltfInstance {
   if (!Number.isSafeInteger(remainingCopies) || remainingCopies < 0)
     throw new RangeError(
       "maximumSceneCopies must be a nonnegative safe integer.",
@@ -531,7 +586,44 @@ export function instantiateGltf(
     );
   }
   requireBoundedDepth(asset);
-  const resources = resourcesFor(asset);
+  const resources = resourcesFor(asset, cache);
+  const owned: Disposable[] = [];
+  const lifetime = {
+    owned,
+    disposed: false,
+    dispose() {
+      if (lifetime.disposed) return;
+      lifetime.disposed = true;
+      try {
+        disposeAll(owned);
+      } finally {
+        owned.length = 0;
+        if (--resources.references === 0) {
+          cache.delete(asset);
+          releaseBuffers(resources);
+        }
+      }
+    },
+  };
+  try {
+    return assemble(asset, resources, remainingCopies, lifetime);
+  } catch (error) {
+    lifetime.dispose();
+    throw error;
+  }
+}
+
+function assemble(
+  asset: GltfAsset,
+  resources: SharedResources,
+  remainingCopies: number,
+  lifetime: Disposable & { owned: Disposable[]; disposed: boolean },
+): GltfInstance {
+  function createMaterial(options: StandardMaterialOptions) {
+    const material = new StandardMaterial(options);
+    lifetime.owned.push(material);
+    return material;
+  }
 
   // Fresh materials per call (mutable state; module header). The default
   // material — glTF's own: white, metallic 1, roughness 1 — is created only
@@ -671,7 +763,7 @@ export function instantiateGltf(
         : resources.textures[record.emissiveTexture],
   }));
   for (const options of materialOptions)
-    materials.push(new StandardMaterial(options));
+    materials.push(createMaterial(options));
   const defaultOptions = {
     vertexColors: true,
     metalness: 1,
@@ -686,12 +778,12 @@ export function instantiateGltf(
   ): StandardMaterial => {
     const base =
       index === null
-        ? (defaultMaterial ??= new StandardMaterial(defaultOptions))
+        ? (defaultMaterial ??= createMaterial(defaultOptions))
         : materials[index];
     if (!flatShading || base.flatShading) return base;
     let variant = facetedMaterials.get(index);
     if (!variant) {
-      variant = new StandardMaterial({
+      variant = createMaterial({
         ...(index === null ? defaultOptions : materialOptions[index]),
         flatShading: true,
       });
@@ -729,7 +821,7 @@ export function instantiateGltf(
   function basicMaterial(index: number | null): StandardMaterial {
     let material = basicMaterials.get(index);
     if (!material) {
-      material = new StandardMaterial(basicOptions(index));
+      material = createMaterial(basicOptions(index));
       basicMaterials.set(index, material);
     }
     return material;
@@ -765,6 +857,7 @@ export function instantiateGltf(
                 base!,
                 skinned ? { frustumCulled: false } : {},
               );
+          lifetime.owned.push(mesh);
           if (mesh instanceof GaussianSplatMesh) {
             if (colors) {
               const stride = colors.length / count;
@@ -801,7 +894,7 @@ export function instantiateGltf(
               let material = tintedMaterials.get(key);
               if (!material) {
                 const [r, g, b, a] = source.baseColor;
-                material = new StandardMaterial({
+                material = createMaterial({
                   ...(basic
                     ? basicOptions(index)
                     : index === null
@@ -1098,8 +1191,14 @@ export function instantiateGltf(
   }
 
   return {
+    dispose: () => lifetime.dispose(),
     materialVariants: asset.materialVariants,
     selectMaterialVariant(name) {
+      if (lifetime.disposed)
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          "Cannot switch materials on a disposed glTF instance.",
+        );
       if (name !== null && !asset.materialVariants.includes(name))
         throw new RangeError("Unknown glTF material variant.");
       for (const apply of switches) apply(name);
