@@ -494,6 +494,25 @@ import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
 
 import { AnimationMixer, type BufferAttribute, type Skeleton } from "three";
 import { BVHLoader, type BVH } from "three/addons/loaders/BVHLoader.js";
+import { MD2Loader } from "three/addons/loaders/MD2Loader.js";
+import {
+  VOXLoader,
+  VOXMesh,
+  VOXData3DTexture,
+  buildMesh,
+  buildData3DTexture,
+  type Chunk,
+} from "three/addons/loaders/VOXLoader.js";
+
+/** Compile both binary model formats and the standalone voxel helpers against exact aliases. */
+export function readModelClips(md2: ArrayBuffer, vox: ArrayBuffer) {
+  const actor = new MD2Loader().parse(md2);
+  const result = new VOXLoader().parse(vox);
+  const chunk: Chunk = result.chunks[0];
+  const part: VOXMesh = buildMesh(chunk);
+  const volume: VOXData3DTexture = buildData3DTexture(chunk);
+  return { clips: actor.animations, result, part, volume };
+}
 import { MDDLoader, type MDD } from "three/addons/loaders/MDDLoader.js";
 import { PDBLoader, type PDB } from "three/addons/loaders/PDBLoader.js";
 import { VTKLoader } from "three/addons/loaders/VTKLoader.js";

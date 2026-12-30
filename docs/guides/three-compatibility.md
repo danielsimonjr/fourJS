@@ -80,6 +80,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
 | `three/addons/loaders/LUTCubeLoader.js`          | `./compat/addons/loaders/LUTCubeLoader.js`          |
 | `three/addons/loaders/LUTImageLoader.js`         | `./compat/addons/loaders/LUTImageLoader.js`         |
+| `three/addons/loaders/MD2Loader.js`              | `./compat/addons/loaders/MD2Loader.js`              |
+| `three/addons/loaders/VOXLoader.js`              | `./compat/addons/loaders/VOXLoader.js`              |
 | `three/addons/loaders/MDDLoader.js`              | `./compat/addons/loaders/MDDLoader.js`              |
 | `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
 | `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
@@ -724,6 +726,10 @@ Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample t
 `ColorConverter` works in the current RGB space. The Display P3, linear Rec. 2020 and extended sRGB descriptors in `ColorSpaces.js` are already registered by fourJS. `Lut` maps a scalar to a range of up to 65,536 intervals. The table includes both endpoints. Creating a legend canvas requires a browser document.
 
 ### Test a model for collisions
+
+Use `MD2Loader` to read MD2 version 8 meshes. Named suffixes such as `walk01` and `walk02` produce looping 10 fps morph clips in `geometry.animations`. Play them with an `AnimationMixer` on a mesh built from that geometry. The indexed mesh preserves UV seams. Skin filenames are available in `geometry.userData.skins`. No skin images are fetched. The absolute morph palette has a 2,048-frame and 64 MiB limit. For larger animations use the packed native `createMd2Loader` sampler.
+
+`VOXLoader` reads MagicaVoxel 150 and 200 data. Add `result.scene` to the scene or use `buildMesh(result.chunks[0])` and `buildData3DTexture(result.chunks[0])` to make independent assets. The native mesher merges adjacent solid faces and converts coordinates to Y-up. Occupancy textures preserve the file axes and enclosed cells. Each chunk has packed XYZI bytes and a shared 256-entry RGBA palette. Rebuild after changing a chunk. The loader limits scene expansion to 65,536 objects. Call `result.dispose()` when done with its shared surfaces. Dispose of independent assets separately.
 
 Use `VertexNormalsHelper` or `VertexTangentsHelper` to inspect CPU-readable geometry. Add each helper at the scene root and call `update()` after editing attributes or moving the mesh. The helpers draw one segment per vertex from the base geometry. Skinned poses and morph deformation are outside this view. Non-uniform scaling affects the normal and tangent directions independently. The length stays in world units.
 

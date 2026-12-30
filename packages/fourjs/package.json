@@ -430,6 +430,14 @@
       "types": "./dist/compat/addons/loaders/BVHLoader.d.ts",
       "import": "./dist/compat/addons/loaders/BVHLoader.js"
     },
+    "./compat/addons/loaders/MD2Loader.js": {
+      "types": "./dist/compat/addons/loaders/MD2Loader.d.ts",
+      "import": "./dist/compat/addons/loaders/MD2Loader.js"
+    },
+    "./compat/addons/loaders/VOXLoader.js": {
+      "types": "./dist/compat/addons/loaders/VOXLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VOXLoader.js"
+    },
     "./compat/addons/loaders/MDDLoader.js": {
       "types": "./dist/compat/addons/loaders/MDDLoader.d.ts",
       "import": "./dist/compat/addons/loaders/MDDLoader.js"
