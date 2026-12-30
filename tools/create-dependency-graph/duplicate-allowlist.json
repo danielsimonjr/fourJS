@@ -1131,6 +1131,14 @@
         "packages/fourjs/src/webxr-input.ts"
       ],
       "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+    },
+    {
+      "names": ["BatchedMesh"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/batched-mesh.ts",
+        "packages/render/src/batched-mesh.ts"
+      ],
+      "reason": "The r187 mesh facade owns editable geometry reservations, reusable instance IDs and Object JSON. It delegates draw packing, visibility and picking to the native BatchedMesh whose constructor accepts one native material and options."
     }
   ]
 }
