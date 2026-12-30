@@ -817,6 +817,35 @@ scene.add(line);
 
 After removal, dispose each line, point cloud or sprite to release its generated buffers. Dispose the materials, source geometry and textures separately when their last user is done.
 
+### Wide paths, segments and wireframes
+
+Use the `lines` add-ons for strokes wider than one pixel. WebGL 2 and WebGPU use the same typed graph to expand each endpoint pair into a camera-facing ribbon. The renderer updates `resolution` before drawing, including render targets and `ArrayCamera` subviews.
+
+```js
+import { Line2 } from "fourJS/compat/addons/lines/Line2.js";
+import { LineGeometry } from "fourJS/compat/addons/lines/LineGeometry.js";
+import { LineMaterial } from "fourJS/compat/addons/lines/LineMaterial.js";
+
+const path = new LineGeometry()
+  .setPositions([-1, 0, 0, 0, 1, 0, 1, 0, 0])
+  .setColors([1, 0.1, 0, 1, 1, 0, 0, 0.5, 1]);
+const stroke = new LineMaterial({
+  linewidth: 6,
+  vertexColors: true,
+  dashed: true,
+  dashSize: 0.2,
+  gapSize: 0.1,
+});
+const route = new Line2(path, stroke);
+scene.add(route);
+```
+
+- `LineGeometry` joins consecutive points. `LineSegmentsGeometry` takes independent XYZ pairs for `LineSegments2`. `new WireframeGeometry2(mesh.geometry)` collects unique triangle edges for `Wireframe`. Each geometry supports up to 1,048,576 segments and requires readable CPU attributes.
+- Width is measured in logical canvas pixels or render-target texels. Set `worldUnits` for a projected world-space diameter. Solid segments have round caps. Dashed segments have flat ends and share cumulative local-space lengths. Set `dashScale` and `dashOffset` to adjust the pattern. After editing an interleaved endpoint, set its `needsUpdate` flag and call `route.computeLineDistances()`, `path.computeBoundingBox()` and `path.computeBoundingSphere()`.
+- The `lines/webgpu` variants of `Line2`, `LineSegments2` and `Wireframe` default to `Line2NodeMaterial` from `fourJS/compat/webgpu`. Both material classes support `colorNode`, `lineWidthNode`, `dashSizeNode`, `gapSizeNode`, `dashScaleNode` and `dashOffsetNode`. The line template reserves the vertex position. World widths use billboards and do not provide volumetric tube depth.
+- For picking in pixels, call `raycaster.setFromCamera()` and render first or supply a positive `resolution`. Picking tests the numeric width and `raycaster.params.Line2.threshold`, including dash gaps. Hits include `pointOnLine` and the segment index in `faceIndex`. Shader overrides do not run on the CPU.
+- Dispose the geometry and material once their last user is removed. Live graphs cannot be serialized to material JSON. For interchange, export the centerline as ordinary `LineSegments` in a format supporting lines. The mesh exporters reject the shared ribbon template.
+
 ### Layered render targets and texture reads
 
 Use `RenderTarget3D` or `WebGL3DRenderTarget` for a volume. Use `WebGLArrayRenderTarget` for independent images of the same size. The compatibility WebGL and WebGPU renderers support all three. After initialization, a regular `render()` draws into a reusable surface and commits its color to the selected slice on the GPU. Reading pixels back is optional.

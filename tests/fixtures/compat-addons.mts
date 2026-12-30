@@ -715,3 +715,38 @@ export async function inspectImages(
     ktx: await new KTX2Exporter().parse(opened),
   };
 }
+
+import { Line2 } from "three/addons/lines/Line2.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { Wireframe } from "three/addons/lines/Wireframe.js";
+import { WireframeGeometry2 } from "three/addons/lines/WireframeGeometry2.js";
+import { Line2NodeMaterial } from "three/webgpu";
+import { Line2 as WidePath } from "three/addons/lines/webgpu/Line2.js";
+import { LineSegments2 as WideSegments } from "three/addons/lines/webgpu/LineSegments2.js";
+import { Wireframe as WideEdges } from "three/addons/lines/webgpu/Wireframe.js";
+
+export function wideStrokes(mesh: import("three").Mesh) {
+  const path = new LineGeometry().setFromPoints([
+    new Vector2(0, 0),
+    new Vector2(1, 1),
+  ]);
+  const surface = new LineMaterial({
+    color: 0x4488ff,
+    linewidth: 4,
+    dashed: true,
+  });
+  const segments = new LineSegmentsGeometry().fromMesh(mesh);
+  const wire = new WireframeGeometry2(mesh.geometry);
+  const nodes = new Line2NodeMaterial({ worldUnits: true, linewidth: 0.1 });
+  return [
+    new Line2(path, surface).computeLineDistances(),
+    new LineSegments2(segments, surface),
+    new Wireframe(wire, surface),
+    new WidePath(path, nodes),
+    new WideSegments(segments, nodes),
+    new WideEdges(wire, nodes),
+  ];
+}

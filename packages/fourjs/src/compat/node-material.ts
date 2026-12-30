@@ -134,6 +134,10 @@ export class NodeMaterial extends GraphMaterial {
   protected tint(b: NodeMaterialBuilder) {
     return this.colorNode ? rgba(b, this.colorNode, "colorNode") : undefined;
   }
+  /** Stroke templates interpolate their own endpoint colors instead of the base vertex attribute. */
+  protected vertexColor(builder: NodeMaterialBuilder) {
+    return builder.attribute("color");
+  }
   protected vertex(builder: NodeMaterialBuilder) {
     const position = this.position(builder);
     if (position)
@@ -162,7 +166,7 @@ export class NodeMaterial extends GraphMaterial {
           .swizzle("xy");
         color = color.multiply(builder.sampler("map", uv));
       }
-      if (this.vertexColors) color = color.multiply(builder.attribute("color"));
+      if (this.vertexColors) color = color.multiply(this.vertexColor(builder));
       const opacity =
         this.transparent || this.alphaTest ? this.coverage(builder) : undefined;
       if (opacity)

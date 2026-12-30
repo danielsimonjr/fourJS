@@ -24,6 +24,24 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/controls/FlyControls.js",
     "three/addons/controls/FirstPersonControls.js":
       prefix + "addons/controls/FirstPersonControls.js",
+    "three/addons/lines/Line2.js": prefix + "addons/lines/Line2.js",
+    "three/addons/lines/LineSegments2.js":
+      prefix + "addons/lines/LineSegments2.js",
+    "three/addons/lines/Wireframe.js": prefix + "addons/lines/Wireframe.js",
+    "three/addons/lines/WireframeGeometry2.js":
+      prefix + "addons/lines/WireframeGeometry2.js",
+    "three/addons/lines/LineGeometry.js":
+      prefix + "addons/lines/LineGeometry.js",
+    "three/addons/lines/LineSegmentsGeometry.js":
+      prefix + "addons/lines/LineSegmentsGeometry.js",
+    "three/addons/lines/LineMaterial.js":
+      prefix + "addons/lines/LineMaterial.js",
+    "three/addons/lines/webgpu/Line2.js":
+      prefix + "addons/lines/webgpu/Line2.js",
+    "three/addons/lines/webgpu/LineSegments2.js":
+      prefix + "addons/lines/webgpu/LineSegments2.js",
+    "three/addons/lines/webgpu/Wireframe.js":
+      prefix + "addons/lines/webgpu/Wireframe.js",
     "three/addons/utils/BufferGeometryUtils.js":
       prefix + "addons/utils/BufferGeometryUtils.js",
     "three/addons/loaders/DDSLoader.js": prefix + "addons/loaders/DDSLoader.js",

@@ -214,6 +214,46 @@
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
     },
+    "./compat/addons/lines/Line2.js": {
+      "types": "./dist/compat/addons/lines/Line2.d.ts",
+      "import": "./dist/compat/addons/lines/Line2.js"
+    },
+    "./compat/addons/lines/LineSegments2.js": {
+      "types": "./dist/compat/addons/lines/LineSegments2.d.ts",
+      "import": "./dist/compat/addons/lines/LineSegments2.js"
+    },
+    "./compat/addons/lines/Wireframe.js": {
+      "types": "./dist/compat/addons/lines/Wireframe.d.ts",
+      "import": "./dist/compat/addons/lines/Wireframe.js"
+    },
+    "./compat/addons/lines/WireframeGeometry2.js": {
+      "types": "./dist/compat/addons/lines/WireframeGeometry2.d.ts",
+      "import": "./dist/compat/addons/lines/WireframeGeometry2.js"
+    },
+    "./compat/addons/lines/LineGeometry.js": {
+      "types": "./dist/compat/addons/lines/LineGeometry.d.ts",
+      "import": "./dist/compat/addons/lines/LineGeometry.js"
+    },
+    "./compat/addons/lines/LineSegmentsGeometry.js": {
+      "types": "./dist/compat/addons/lines/LineSegmentsGeometry.d.ts",
+      "import": "./dist/compat/addons/lines/LineSegmentsGeometry.js"
+    },
+    "./compat/addons/lines/LineMaterial.js": {
+      "types": "./dist/compat/addons/lines/LineMaterial.d.ts",
+      "import": "./dist/compat/addons/lines/LineMaterial.js"
+    },
+    "./compat/addons/lines/webgpu/Line2.js": {
+      "types": "./dist/compat/addons/lines/webgpu/Line2.d.ts",
+      "import": "./dist/compat/addons/lines/webgpu/Line2.js"
+    },
+    "./compat/addons/lines/webgpu/LineSegments2.js": {
+      "types": "./dist/compat/addons/lines/webgpu/LineSegments2.d.ts",
+      "import": "./dist/compat/addons/lines/webgpu/LineSegments2.js"
+    },
+    "./compat/addons/lines/webgpu/Wireframe.js": {
+      "types": "./dist/compat/addons/lines/webgpu/Wireframe.d.ts",
+      "import": "./dist/compat/addons/lines/webgpu/Wireframe.js"
+    },
     "./compat/addons/utils/BufferGeometryUtils.js": {
       "types": "./dist/compat/addons/utils/BufferGeometryUtils.d.ts",
       "import": "./dist/compat/addons/utils/BufferGeometryUtils.js"

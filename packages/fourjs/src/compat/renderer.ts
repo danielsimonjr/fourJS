@@ -440,6 +440,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
           node.material as MeshSurface;
         refresh(material.map);
         refresh(material.envMap);
+        if ("isLineSegments2" in node) node.onBeforeRender(this, scene, camera);
         node.syncResources();
         const geometry =
           node instanceof Sprite

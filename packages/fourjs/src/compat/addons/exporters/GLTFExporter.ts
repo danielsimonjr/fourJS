@@ -313,6 +313,10 @@ export class GLTFExporter {
     for (const root of roots) {
       root.updateMatrixWorld();
       root.traverse((object) => {
+        if ("isLineSegments2" in object)
+          throw new TypeError(
+            "Export centerlines as LineSegments before exporting a wide line.",
+          );
         if (object instanceof BatchedMesh)
           throw new TypeError(
             "Expand BatchedMesh before exporting this format.",

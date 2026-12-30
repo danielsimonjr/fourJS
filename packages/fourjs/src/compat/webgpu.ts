@@ -61,3 +61,8 @@ export {
 } from "./node-material.js";
 export * from "./node-lighting.js";
 export * from "./node-primitives.js";
+
+export {
+  Line2NodeMaterial,
+  type Line2NodeMaterialParameters,
+} from "./wide-line-material.js";
