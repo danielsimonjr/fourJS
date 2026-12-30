@@ -142,6 +142,63 @@ async function sample(T, gpu) {
     r.dispose();
   }
 }
+/** Read both eye images before presentation discards the WebGL drawing buffer. */
+window.compatStereo = () => {
+  const renderer = new Legacy.WebGLRenderer();
+  renderer.setPixelRatio(2);
+  renderer.setSize(64, 32);
+  const gl = renderer.getContext();
+  const scene = new Legacy.Scene();
+  const rig = new Legacy.StereoCamera();
+  rig.eyeSep = 2;
+  rig.cameraL.viewport = new Legacy.Vector4(0, 0, 64, 64);
+  rig.cameraR.viewport = new Legacy.Vector4(64, 0, 64, 64);
+  const camera = new Legacy.ArrayCamera([rig.cameraL, rig.cameraR]);
+  camera.fov = 90;
+  camera.focus = 4;
+
+  const geometry = new Legacy.PlaneGeometry(0.75, 0.75);
+  const materials = [];
+  const level = (left, right) => {
+    const group = new Legacy.Group();
+    for (const [i, color] of [left, right].entries()) {
+      const material = new Legacy.MeshBasicMaterial({ color });
+      materials.push(material);
+      const plane = new Legacy.Mesh(geometry, material);
+      plane.layers.set(i + 1);
+      group.add(plane);
+    }
+    return group;
+  };
+  const lod = new Legacy.LOD()
+    .addLevel(level(0xff0000, 0x00ff00))
+    .addLevel(level(0x0000ff, 0xffff00), 6);
+  scene.add(lod);
+  const frame = (z, x, control) => {
+    camera.position.z = z;
+    rig.update(camera);
+    renderer.render(scene, camera);
+    const row = new Uint8Array(128 * 4);
+    gl.readPixels(0, 32, 128, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+    const rgb = (index) => Array.from(row.subarray(4 * index, 4 * index + 3));
+    return [rgb(x), rgb(128 - x), rgb(control), rgb(128 - control)];
+  };
+  try {
+    // At 90 degrees the left eye projects x=0 to 32 + 32 * (1/z - 1/4).
+    // Its right-eye image mirrors that position across the drawing buffer.
+    return [
+      frame(2, 40, 32),
+      frame(4, 32, 24),
+      frame(8, 28, 32),
+      frame(2, 40, 32),
+    ];
+  } finally {
+    for (const material of materials) material.dispose();
+    geometry.dispose();
+    renderer.dispose();
+  }
+};
+
 window.compatScene = async () => [
   recorded("colors"),
   await sample(Legacy, false),

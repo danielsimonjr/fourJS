@@ -23,3 +23,16 @@ test("copies active, canvas and resolved framebuffers into a nonzero mip like r1
     Array.from({ length: 4 }, () => [255, 0, 255, 255]).flat(),
   );
 });
+
+test("renders stereo eyes in separate array viewports and switches detail at distance", async ({
+  page,
+}) => {
+  await loadProbe(page, "compat-scene-page.mjs", "[data-compat-scene=ready]");
+  const frames = await page.evaluate(() =>
+    (window as unknown as { compatStereo(): number[][][] }).compatStereo(),
+  );
+  const black = [0, 0, 0];
+  const near = [[255, 0, 0], [0, 255, 0], black, black];
+  const far = [[0, 0, 255], [255, 255, 0], black, black];
+  expect(frames).toEqual([near, near, far, near]);
+});
