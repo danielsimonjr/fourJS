@@ -652,10 +652,10 @@ async function pumpHostAnimationFrame(page: Page): Promise<void> {
 
 /** Screenshots until a drawn frame appears or the budget runs out. */
 async function waitForDrawnFrame(canvas: Locator): Promise<DecodedImage> {
-  const deadline = Date.now() + DRAW_BUDGET_SECONDS * 1000;
+  const deadline = performance.now() + DRAW_BUDGET_SECONDS * 1000;
   let frame = await grab(canvas);
   while (distinctColors(frame) < MINIMUM_DISTINCT_COLORS) {
-    if (Date.now() >= deadline) break;
+    if (performance.now() >= deadline) break;
     frame = await grab(canvas);
   }
   return frame;
@@ -667,7 +667,9 @@ async function waitForDrawnFrame(canvas: Locator): Promise<DecodedImage> {
  *
  * The wait is measured from the end of the previous capture, so a slow
  * screenshot lengthens the interval rather than eating it — the bracket in
- * {@link angleBracketFor} then accounts for the real spacing.
+ * {@link angleBracketFor} then accounts for the real spacing. Use monotonic
+ * elapsed time because system clock corrections during capture can make the
+ * outer interval shorter than the gap between the same two screenshots.
  */
 async function collectSamples(
   page: Page,
@@ -676,9 +678,9 @@ async function collectSamples(
   const samples: Sample[] = [];
   for (let i = 0; i < SAMPLE_COUNT; i++) {
     if (i > 0) await waitForFrames(page, framesFor(SAMPLE_INTERVAL_SECONDS));
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const image = await grab(canvas);
-    samples.push({ image, startedAt, finishedAt: Date.now() });
+    samples.push({ image, startedAt, finishedAt: performance.now() });
   }
   return samples;
 }

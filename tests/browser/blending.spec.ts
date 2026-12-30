@@ -742,7 +742,7 @@ async function watchPublishedChain(
   deadlineMs: number = CHAIN_WATCH_DEADLINE_MS,
 ): Promise<readonly ChainYSample[]> {
   const samples: ChainYSample[] = [];
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   do {
     const sample = await page.locator("#status").evaluate((status) => ({
       y: Number(status.getAttribute("data-chain-y") ?? NaN),
@@ -755,7 +755,7 @@ async function watchPublishedChain(
       break;
     }
     await nextAnimationFrame(page);
-  } while (Date.now() - startedAt < deadlineMs);
+  } while (performance.now() - startedAt < deadlineMs);
   return samples;
 }
 
@@ -1113,7 +1113,8 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
     // RECOVERY_MINIMUM_MS lower bound below is deterministic. (It used to
     // start after `expectPlate`, whose SwiftShader screenshot could swallow
     // 500+ ms of the sweep — the recorded 1-in-3 hard fail of this spec.)
-    const sweepStartedAt = Date.now();
+    // Measure elapsed time independently of system clock corrections.
+    const sweepStartedAt = performance.now();
     await clickWorldPoint(page, rect, PLATE_POINT);
     await expect(status).toHaveAttribute("data-mode", "recovering");
     await expectPlate(canvas, PLATE_RECOVERING_RGB, "recovering");
@@ -1121,7 +1122,7 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
     await expect(status).toHaveAttribute("data-mode", "animated", {
       timeout: RECOVERY_TIMEOUT_MS,
     });
-    const sweepMs = Date.now() - sweepStartedAt;
+    const sweepMs = performance.now() - sweepStartedAt;
 
     // The sweep is a timed 1.5 s blend, not a scripted snap: 90 fixed steps
     // cannot pass in less wall clock than that (§10 drops time, never invents
