@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Route OBJ, PLY and STL exporter imports to the fourJS mesh writers. Test world transforms, draw ranges, material groups, byte order and typed return values.
+
 - [x] Check stereo projection, per-eye layers, drawing-buffer coordinates and level selection from rendered pixels. Preserve secondary UVs and tangents across geometry edits.
 
 - [x] Compare typed shader helpers and animated uniforms in numeric tests and read back the resulting pixels from WebGL and WebGPU.

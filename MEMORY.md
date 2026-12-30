@@ -6969,3 +6969,7 @@ Compile compatibility expressions through the existing typed graph. Reflect only
 ### 2026-12-30 — Multiple views
 
 Use the drawing-buffer size for compatibility viewports. Preserve stereo shifts in native lens settings so the projections survive backend changes. A compatibility LOD chooses one level from the array camera pose for every eye and the shadow pass. The native scene package retains independent per-view level selection. Keep secondary UVs and tangents in the native geometry streams across edits.
+
+### 2026-12-30 — Exporter routes
+
+Read authored geometry when exporting, including when the renderer temporarily binds wireframe edges. Use the existing native writers for transformed OBJ, PLY and STL data. OBJ carries material names only. The PLY callback receives the same result as the immediate return value.

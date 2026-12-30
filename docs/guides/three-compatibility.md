@@ -34,13 +34,16 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/controls/TransformControls.js` | `./compat/addons/controls/TransformControls.js` |
 | `three/addons/loaders/GLTFLoader.js`         | `./compat/addons/loaders/GLTFLoader.js`         |
 | `three/addons/exporters/GLTFExporter.js`     | `./compat/addons/exporters/GLTFExporter.js`     |
+| `three/addons/exporters/OBJExporter.js`      | `./compat/addons/exporters/OBJExporter.js`      |
+| `three/addons/exporters/PLYExporter.js`      | `./compat/addons/exporters/PLYExporter.js`      |
+| `three/addons/exporters/STLExporter.js`      | `./compat/addons/exporters/STLExporter.js`      |
 | `three/addons/loaders/PLYLoader.js`          | `./compat/addons/loaders/PLYLoader.js`          |
 | `three/addons/loaders/STLLoader.js`          | `./compat/addons/loaders/STLLoader.js`          |
 | `three/addons/loaders/XYZLoader.js`          | `./compat/addons/loaders/XYZLoader.js`          |
 | `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
 | `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
 
-On 2026-12-30 the runtime name inventory found 355 of 443 exports on `three`, 358 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 355 of 443 exports on `three`, 358 of 637 on `three/webgpu` and 357 of 819 on `three/tsl`. The thirteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
@@ -120,6 +123,18 @@ const bytes = await new GLTFExporter().parseAsync(model.scene, {
 - Use `MapControls` to pan with the primary mouse button and rotate with the secondary button. `TransformControls` uses fourJS handles and picking. Reset cancels an active drag. Export the model subtree or hide the helper to keep its handles out of the model. Detach before removing the selected object and dispose controls when closing the view.
 - The glTF adapter imports triangle meshes, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For skins, morph targets, cubic tracks and non-triangle primitives, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md).
 - The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+
+## Export mesh geometry
+
+Pass a mesh or a scene root to the exporter's `parse` method. The native writers include hidden meshes, transform vertices to world space, honor draw ranges and correct triangle winding after mirrored transforms. Set the desired draw ranges before exporting.
+
+| Format | Result                       | Details                                                                                                                                                        |
+| ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OBJ    | Text                         | Includes UVs, normals and material names when present. Write any required MTL file separately.                                                                 |
+| STL    | Text or binary `DataView`    | Set `binary: true` for binary output. Uses posed vertex positions for supported animated meshes.                                                               |
+| PLY    | Text or binary `ArrayBuffer` | Use `parse(root, null, options)` for synchronous return or pass a completion callback. Binary data defaults to big endian. Use `littleEndian: true` to switch. |
+
+PLY accepts `excludeAttributes` entries for `normal`, `uv`, `color` and `index`. Excluding the index produces a point cloud. Mixed point and triangle data also produces a cloud. STL and PLY omit line geometry.
 
 ## Build a profile and sweep it along a path
 

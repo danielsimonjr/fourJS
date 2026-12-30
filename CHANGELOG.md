@@ -10,6 +10,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-30 — Scene views and geometry
 
+- Export transformed mesh geometry using OBJ, PLY and STL add-on imports. The native writers support text output and binary PLY and STL.
+
 - Render stereo eyes and camera arrays into pixel viewports. Select a level of detail by distance, zoom and hysteresis and restore its child levels from JSON.
 - Preserve secondary UVs and tangents when editing, cloning and serializing compatible geometries. Return interpolated secondary UVs when picking a mesh.
 
