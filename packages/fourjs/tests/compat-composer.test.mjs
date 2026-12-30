@@ -1,6 +1,8 @@
 import { afterEach, it, expect, vi } from "vitest";
+import { liveRenderTargetCount } from "@fourjs/render";
 import * as F from "../src/compat/webgpu.js";
 import { EffectComposer } from "../src/compat/addons/postprocessing/EffectComposer.js";
+import { BloomPass } from "../src/compat/addons/postprocessing/BloomPass.js";
 import { OutputPass } from "../src/compat/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "../src/compat/addons/postprocessing/RenderPass.js";
 import { FXAAPass } from "../src/compat/addons/postprocessing/FXAAPass.js";
@@ -154,6 +156,95 @@ it("resizes, preserves a supplied target and reclaims only owned surfaces", asyn
   target.dispose();
 });
 
+it("keeps borrowed targets and logical sizing intact when a pass rejects the new size", async () => {
+  const { composer } = await pipeline();
+  const borrowed = new F.WebGLRenderTarget(8, 8);
+  composer.reset(borrowed);
+  const bloom = new BloomPass();
+  composer.addPass(bloom);
+  const surfaces = [
+    borrowed,
+    composer.readBuffer,
+    bloom.renderTargetX,
+    bloom.renderTargetY,
+  ];
+  const sizes = () => surfaces.map((t) => [t.width, t.height]);
+  const versions = () => surfaces.map((t) => t.native.version);
+  const initial = versions();
+  // A full-sized RGBA8 target fits, but the floating bloom intermediates would not.
+  expect(() => composer.setSize(4096, 4096)).toThrow(/64 MiB/);
+  expect(sizes()).toEqual(Array(4).fill([8, 8]));
+  expect(versions()).toEqual(initial);
+  composer.setPixelRatio(2);
+  expect(sizes()).toEqual(Array(4).fill([16, 16]));
+  expect(() => composer.setPixelRatio(512)).toThrow(/64 MiB/);
+  composer.setSize(3, 5);
+  expect(sizes()).toEqual(Array(4).fill([6, 10]));
+  const resized = versions();
+  composer.setSize(3, 5);
+  expect(versions()).toEqual(resized);
+  const resize = composer.readBuffer.setSize.bind(composer.readBuffer);
+  vi.spyOn(composer.readBuffer, "setSize").mockImplementationOnce((w, h) => {
+    resize(w, h);
+    throw new Error("attachment rejected");
+  });
+  expect(() => composer.setSize(7, 8)).toThrow(/attachment rejected/);
+  expect(sizes()).toEqual(Array(4).fill([6, 10]));
+  borrowed.dispose();
+  expect(() => composer.setSize(3, 5)).toThrow(/disposed/);
+  composer.dispose();
+  bloom.dispose();
+});
+
+it("restores earlier passes and preserves the original error even if a rollback hook fails", async () => {
+  const { composer } = await pipeline();
+  const first = new BloomPass();
+  const last = new Pass();
+  composer.addPass(first);
+  composer.addPass(last);
+  const current = composer.readBuffer;
+  const replacement = new F.WebGLRenderTarget(32, 24);
+  const count = liveRenderTargetCount();
+  last.setSize = (width) => {
+    throw new Error(width === 32 ? "size refused" : "rollback refused");
+  };
+  expect(() => composer.reset(replacement)).toThrow(/size refused/);
+  expect(composer.readBuffer).toBe(current);
+  expect(first.renderTargetX.width).toBe(current.width);
+  expect(first.renderTargetY.height).toBe(current.height);
+  expect(liveRenderTargetCount()).toBe(count);
+  expect(replacement.native.disposed).toBe(false);
+  composer.removePass(last);
+  composer.reset(replacement);
+  expect(first.renderTargetX.width).toBe(32);
+  replacement.dispose();
+  first.dispose();
+  composer.dispose();
+});
+
+it("rejects reentrant mutation from sizing hooks and releases abandoned buffer pairs", async () => {
+  const { composer } = await pipeline();
+  const count = liveRenderTargetCount();
+  const custom = new Pass();
+  custom.setSize = () => composer.dispose();
+  expect(() => composer.addPass(custom)).toThrow(/re-enter/);
+  expect(composer.passes).toHaveLength(0);
+  custom.setSize = () => {};
+  composer.addPass(custom);
+  const current = composer.readBuffer;
+  custom.setSize = () => composer.dispose();
+  expect(() => composer.reset()).toThrow(/re-enter/);
+  expect(liveRenderTargetCount()).toBe(count);
+  custom.setSize = () => composer.reset();
+  expect(() => composer.setSize(4, 8)).toThrow(/re-enter/);
+  custom.setSize = () => composer.swapBuffers();
+  expect(() => composer.setPixelRatio(2)).toThrow(/re-enter/);
+  expect(composer.readBuffer).toBe(current);
+  composer.removePass(custom);
+  composer.dispose();
+  expect(liveRenderTargetCount()).toBe(count - 2);
+});
+
 it("validates sizes, targets, pass state and unsupported full-screen operations", async () => {
   const { composer, renderer } = await pipeline();
   const { writeBuffer: a, readBuffer: b } = composer;
@@ -261,6 +352,41 @@ it("borrows override materials, restoring original bindings on draw errors", asy
   expect(render.mock.calls.at(-1)[1][0].clearColor).toBeUndefined();
   composer.dispose();
   expect(run).toThrow(/disposed/);
+});
+
+it("overrides newly selected LOD levels on the switching frame and restores both after a failed draw", async () => {
+  const { composer, render, scene, camera } = await pipeline();
+  const near = new F.Mesh(new F.BoxGeometry());
+  const far = new F.Mesh(new F.BoxGeometry());
+  const originals = [near.material, far.material];
+  scene.add(new F.LOD().addLevel(near, 0).addLevel(far, 5));
+  const override = new F.MeshBasicMaterial();
+  const pass = new RenderPass(scene, camera, override);
+  composer.addPass(pass);
+  composer.renderToScreen = false;
+  render.mockImplementation(() => {
+    const visible = camera.position.z < 5 ? near : far;
+    expect(visible.visible).toBe(true);
+    expect(visible.native.material).toBe(override.native);
+    if (camera.position.z === 10) throw new Error("draw failed");
+  });
+  for (const z of [1, 10, 1]) {
+    camera.position.z = z;
+    if (z === 10) expect(() => composer.render()).toThrow(/draw failed/);
+    else composer.render();
+    for (const [i, mesh] of [near, far].entries()) {
+      expect(mesh.material).toBe(originals[i]);
+      expect(mesh.native.material).toBe(originals[i].native);
+    }
+  }
+  expect(render).toHaveBeenCalledTimes(3);
+  for (const mesh of [near, far]) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    mesh.dispose();
+  }
+  override.dispose();
+  composer.dispose();
 });
 
 it("validates every builtin output operator and reuses the linear graph across exposure edits", async () => {

@@ -50,7 +50,9 @@ export class RenderPass extends Pass {
         throw new TypeError("Expected a compatibility override material.");
       const restore: (() => void)[] = [];
       try {
-        this.scene.traverseVisible((node) => {
+        // SceneRenderer selects LOD levels during the draw. A hidden level
+        // may become visible after the temporary materials have been bound.
+        this.scene.traverse((node) => {
           if (!(node instanceof Mesh) || "isLineSegments2" in node) return;
           const mesh = node as Mesh<
             import("../../geometry.js").BufferGeometry,

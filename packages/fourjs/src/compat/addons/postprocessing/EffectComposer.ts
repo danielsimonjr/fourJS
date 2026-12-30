@@ -132,6 +132,10 @@ export class EffectComposer {
       throw new Error("Cannot modify or re-enter a running EffectComposer.");
   }
   swapBuffers() {
+    this.#idle();
+    this.#swapBuffers();
+  }
+  #swapBuffers() {
     const current = this.readBuffer;
     this.readBuffer = this.writeBuffer;
     this.writeBuffer = current;
@@ -145,7 +149,12 @@ export class EffectComposer {
       throw new RangeError("Invalid pass index.");
     if (!(pass instanceof Pass) || pass.disposed)
       throw new TypeError("Expected a live Pass.");
-    pass.setSize(this.renderTarget1.width, this.renderTarget1.height);
+    this.#running = true;
+    try {
+      pass.setSize(this.renderTarget1.width, this.renderTarget1.height);
+    } finally {
+      this.#running = false;
+    }
     this.passes.splice(index, 0, pass);
   }
   removePass(pass: Pass) {
@@ -182,7 +191,7 @@ export class EffectComposer {
             delta,
             false,
           );
-          if (pass.needsSwap) this.swapBuffers();
+          if (pass.needsSwap) this.#swapBuffers();
         }
       });
     } catch (error) {
@@ -197,8 +206,7 @@ export class EffectComposer {
     this.#idle();
     const next = buffers(this.renderer, renderTarget);
     try {
-      for (const pass of this.passes)
-        pass.setSize(next.first.width, next.first.height);
+      this.#sizePasses(next.first.width, next.first.height);
     } catch (error) {
       release(next);
       throw error;
@@ -222,6 +230,11 @@ export class EffectComposer {
   }
   #resize(width: number, height: number, ratio: number) {
     this.#idle();
+    if (
+      this.renderTarget1.native.disposed ||
+      this.renderTarget2.native.disposed
+    )
+      throw new Error("Cannot resize disposed composer buffers.");
     const { w, h } = dimensions(
       this.renderer,
       width,
@@ -230,10 +243,38 @@ export class EffectComposer {
       this.renderTarget1.native.format === "rgba16float",
       this.renderTarget1.native.samples,
     );
-    this.renderTarget1.setSize(w, h);
-    this.renderTarget2.setSize(w, h);
+    this.#sizePasses(w, h, [this.renderTarget1, this.renderTarget2]);
     Object.assign(this.#pair, { width, height, ratio });
-    for (const pass of this.passes) pass.setSize(w, h);
+  }
+  // Let passes reject dimensions before changing live attachments. A custom
+  // setSize may update its own state before throwing, so include it in undo.
+  #sizePasses(width: number, height: number, targets: PassTarget[] = []) {
+    const { width: oldWidth, height: oldHeight } = this.renderTarget2;
+    const undo: (() => void)[] = [];
+    this.#running = true;
+    try {
+      for (const pass of this.passes) {
+        undo.push(() => pass.setSize(oldWidth, oldHeight));
+        pass.setSize(width, height);
+      }
+      for (const target of targets) {
+        const { width: w, height: h } = target;
+        if (w === width && h === height) continue;
+        undo.push(() => target.setSize(w, h));
+        target.setSize(width, height);
+      }
+    } catch (error) {
+      for (const restore of undo.reverse()) {
+        try {
+          restore();
+        } catch {
+          // Restore remaining passes even if a callback refuses both sizes.
+        }
+      }
+      throw error;
+    } finally {
+      this.#running = false;
+    }
   }
   dispose() {
     if (this.#disposed) return;
