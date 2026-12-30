@@ -24,63 +24,75 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                             | Umbrella package subpath                          |
-| ---------------------------------------------- | ------------------------------------------------- |
-| `three`                                        | `./compat/three`                                  |
-| `three/webgpu`                                 | `./compat/webgpu`                                 |
-| `three/tsl`                                    | `./compat/tsl`                                    |
-| `three/addons/controls/ArcballControls.js`     | `./compat/addons/controls/ArcballControls.js`     |
-| `three/addons/controls/DragControls.js`        | `./compat/addons/controls/DragControls.js`        |
-| `three/addons/controls/FirstPersonControls.js` | `./compat/addons/controls/FirstPersonControls.js` |
-| `three/addons/controls/FlyControls.js`         | `./compat/addons/controls/FlyControls.js`         |
-| `three/addons/controls/MapControls.js`         | `./compat/addons/controls/MapControls.js`         |
-| `three/addons/controls/OrbitControls.js`       | `./compat/addons/controls/OrbitControls.js`       |
-| `three/addons/controls/PointerLockControls.js` | `./compat/addons/controls/PointerLockControls.js` |
-| `three/addons/controls/TrackballControls.js`   | `./compat/addons/controls/TrackballControls.js`   |
-| `three/addons/controls/TransformControls.js`   | `./compat/addons/controls/TransformControls.js`   |
-| `three/addons/curves/NURBSCurve.js`            | `./compat/addons/curves/NURBSCurve.js`            |
-| `three/addons/curves/NURBSSurface.js`          | `./compat/addons/curves/NURBSSurface.js`          |
-| `three/addons/curves/NURBSUtils.js`            | `./compat/addons/curves/NURBSUtils.js`            |
-| `three/addons/curves/NURBSVolume.js`           | `./compat/addons/curves/NURBSVolume.js`           |
-| `three/addons/exporters/EXRExporter.js`        | `./compat/addons/exporters/EXRExporter.js`        |
-| `three/addons/exporters/GLTFExporter.js`       | `./compat/addons/exporters/GLTFExporter.js`       |
-| `three/addons/exporters/KTX2Exporter.js`       | `./compat/addons/exporters/KTX2Exporter.js`       |
-| `three/addons/exporters/OBJExporter.js`        | `./compat/addons/exporters/OBJExporter.js`        |
-| `three/addons/exporters/PLYExporter.js`        | `./compat/addons/exporters/PLYExporter.js`        |
-| `three/addons/exporters/STLExporter.js`        | `./compat/addons/exporters/STLExporter.js`        |
-| `three/addons/lines/Line2.js`                  | `./compat/addons/lines/Line2.js`                  |
-| `three/addons/lines/LineGeometry.js`           | `./compat/addons/lines/LineGeometry.js`           |
-| `three/addons/lines/LineMaterial.js`           | `./compat/addons/lines/LineMaterial.js`           |
-| `three/addons/lines/LineSegments2.js`          | `./compat/addons/lines/LineSegments2.js`          |
-| `three/addons/lines/LineSegmentsGeometry.js`   | `./compat/addons/lines/LineSegmentsGeometry.js`   |
-| `three/addons/lines/Wireframe.js`              | `./compat/addons/lines/Wireframe.js`              |
-| `three/addons/lines/WireframeGeometry2.js`     | `./compat/addons/lines/WireframeGeometry2.js`     |
-| `three/addons/lines/webgpu/Line2.js`           | `./compat/addons/lines/webgpu/Line2.js`           |
-| `three/addons/lines/webgpu/LineSegments2.js`   | `./compat/addons/lines/webgpu/LineSegments2.js`   |
-| `three/addons/lines/webgpu/Wireframe.js`       | `./compat/addons/lines/webgpu/Wireframe.js`       |
-| `three/addons/loaders/EXRLoader.js`            | `./compat/addons/loaders/EXRLoader.js`            |
-| `three/addons/loaders/GLTFLoader.js`           | `./compat/addons/loaders/GLTFLoader.js`           |
-| `three/addons/loaders/HDRCubeTextureLoader.js` | `./compat/addons/loaders/HDRCubeTextureLoader.js` |
-| `three/addons/loaders/HDRLoader.js`            | `./compat/addons/loaders/HDRLoader.js`            |
-| `three/addons/loaders/MTLLoader.js`            | `./compat/addons/loaders/MTLLoader.js`            |
-| `three/addons/loaders/OBJLoader.js`            | `./compat/addons/loaders/OBJLoader.js`            |
-| `three/addons/loaders/PLYLoader.js`            | `./compat/addons/loaders/PLYLoader.js`            |
-| `three/addons/loaders/RGBELoader.js`           | `./compat/addons/loaders/RGBELoader.js`           |
-| `three/addons/loaders/STLLoader.js`            | `./compat/addons/loaders/STLLoader.js`            |
-| `three/addons/loaders/TGALoader.js`            | `./compat/addons/loaders/TGALoader.js`            |
-| `three/addons/loaders/TIFFLoader.js`           | `./compat/addons/loaders/TIFFLoader.js`           |
-| `three/addons/loaders/XYZLoader.js`            | `./compat/addons/loaders/XYZLoader.js`            |
-| `three/addons/math/Capsule.js`                 | `./compat/addons/math/Capsule.js`                 |
-| `three/addons/math/ColorConverter.js`          | `./compat/addons/math/ColorConverter.js`          |
-| `three/addons/math/ColorSpaces.js`             | `./compat/addons/math/ColorSpaces.js`             |
-| `three/addons/math/ConvexHull.js`              | `./compat/addons/math/ConvexHull.js`              |
-| `three/addons/math/ImprovedNoise.js`           | `./compat/addons/math/ImprovedNoise.js`           |
-| `three/addons/math/Lut.js`                     | `./compat/addons/math/Lut.js`                     |
-| `three/addons/math/MeshSurfaceSampler.js`      | `./compat/addons/math/MeshSurfaceSampler.js`      |
-| `three/addons/math/OBB.js`                     | `./compat/addons/math/OBB.js`                     |
-| `three/addons/math/Octree.js`                  | `./compat/addons/math/Octree.js`                  |
-| `three/addons/math/SimplexNoise.js`            | `./compat/addons/math/SimplexNoise.js`            |
-| `three/addons/utils/BufferGeometryUtils.js`    | `./compat/addons/utils/BufferGeometryUtils.js`    |
+| Application import                               | Umbrella package subpath                            |
+| ------------------------------------------------ | --------------------------------------------------- |
+| `three`                                          | `./compat/three`                                    |
+| `three/webgpu`                                   | `./compat/webgpu`                                   |
+| `three/tsl`                                      | `./compat/tsl`                                      |
+| `three/addons/controls/ArcballControls.js`       | `./compat/addons/controls/ArcballControls.js`       |
+| `three/addons/controls/DragControls.js`          | `./compat/addons/controls/DragControls.js`          |
+| `three/addons/controls/FirstPersonControls.js`   | `./compat/addons/controls/FirstPersonControls.js`   |
+| `three/addons/controls/FlyControls.js`           | `./compat/addons/controls/FlyControls.js`           |
+| `three/addons/controls/MapControls.js`           | `./compat/addons/controls/MapControls.js`           |
+| `three/addons/controls/OrbitControls.js`         | `./compat/addons/controls/OrbitControls.js`         |
+| `three/addons/controls/PointerLockControls.js`   | `./compat/addons/controls/PointerLockControls.js`   |
+| `three/addons/controls/TrackballControls.js`     | `./compat/addons/controls/TrackballControls.js`     |
+| `three/addons/controls/TransformControls.js`     | `./compat/addons/controls/TransformControls.js`     |
+| `three/addons/curves/NURBSCurve.js`              | `./compat/addons/curves/NURBSCurve.js`              |
+| `three/addons/curves/NURBSSurface.js`            | `./compat/addons/curves/NURBSSurface.js`            |
+| `three/addons/curves/NURBSUtils.js`              | `./compat/addons/curves/NURBSUtils.js`              |
+| `three/addons/curves/NURBSVolume.js`             | `./compat/addons/curves/NURBSVolume.js`             |
+| `three/addons/exporters/EXRExporter.js`          | `./compat/addons/exporters/EXRExporter.js`          |
+| `three/addons/exporters/GLTFExporter.js`         | `./compat/addons/exporters/GLTFExporter.js`         |
+| `three/addons/exporters/KTX2Exporter.js`         | `./compat/addons/exporters/KTX2Exporter.js`         |
+| `three/addons/exporters/OBJExporter.js`          | `./compat/addons/exporters/OBJExporter.js`          |
+| `three/addons/exporters/PLYExporter.js`          | `./compat/addons/exporters/PLYExporter.js`          |
+| `three/addons/exporters/STLExporter.js`          | `./compat/addons/exporters/STLExporter.js`          |
+| `three/addons/geometries/BoxLineGeometry.js`     | `./compat/addons/geometries/BoxLineGeometry.js`     |
+| `three/addons/geometries/ConvexGeometry.js`      | `./compat/addons/geometries/ConvexGeometry.js`      |
+| `three/addons/geometries/DecalGeometry.js`       | `./compat/addons/geometries/DecalGeometry.js`       |
+| `three/addons/geometries/LoftGeometry.js`        | `./compat/addons/geometries/LoftGeometry.js`        |
+| `three/addons/geometries/ParametricFunctions.js` | `./compat/addons/geometries/ParametricFunctions.js` |
+| `three/addons/geometries/ParametricGeometry.js`  | `./compat/addons/geometries/ParametricGeometry.js`  |
+| `three/addons/geometries/RoundedBoxGeometry.js`  | `./compat/addons/geometries/RoundedBoxGeometry.js`  |
+| `three/addons/geometries/TeapotGeometry.js`      | `./compat/addons/geometries/TeapotGeometry.js`      |
+| `three/addons/geometries/TextGeometry.js`        | `./compat/addons/geometries/TextGeometry.js`        |
+| `three/addons/lines/Line2.js`                    | `./compat/addons/lines/Line2.js`                    |
+| `three/addons/lines/LineGeometry.js`             | `./compat/addons/lines/LineGeometry.js`             |
+| `three/addons/lines/LineMaterial.js`             | `./compat/addons/lines/LineMaterial.js`             |
+| `three/addons/lines/LineSegments2.js`            | `./compat/addons/lines/LineSegments2.js`            |
+| `three/addons/lines/LineSegmentsGeometry.js`     | `./compat/addons/lines/LineSegmentsGeometry.js`     |
+| `three/addons/lines/Wireframe.js`                | `./compat/addons/lines/Wireframe.js`                |
+| `three/addons/lines/WireframeGeometry2.js`       | `./compat/addons/lines/WireframeGeometry2.js`       |
+| `three/addons/lines/webgpu/Line2.js`             | `./compat/addons/lines/webgpu/Line2.js`             |
+| `three/addons/lines/webgpu/LineSegments2.js`     | `./compat/addons/lines/webgpu/LineSegments2.js`     |
+| `three/addons/lines/webgpu/Wireframe.js`         | `./compat/addons/lines/webgpu/Wireframe.js`         |
+| `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
+| `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
+| `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
+| `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
+| `three/addons/loaders/HDRCubeTextureLoader.js`   | `./compat/addons/loaders/HDRCubeTextureLoader.js`   |
+| `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
+| `three/addons/loaders/KTXLoader.js`              | `./compat/addons/loaders/KTXLoader.js`              |
+| `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
+| `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
+| `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
+| `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
+| `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
+| `three/addons/loaders/TGALoader.js`              | `./compat/addons/loaders/TGALoader.js`              |
+| `three/addons/loaders/TIFFLoader.js`             | `./compat/addons/loaders/TIFFLoader.js`             |
+| `three/addons/loaders/XYZLoader.js`              | `./compat/addons/loaders/XYZLoader.js`              |
+| `three/addons/math/Capsule.js`                   | `./compat/addons/math/Capsule.js`                   |
+| `three/addons/math/ColorConverter.js`            | `./compat/addons/math/ColorConverter.js`            |
+| `three/addons/math/ColorSpaces.js`               | `./compat/addons/math/ColorSpaces.js`               |
+| `three/addons/math/ConvexHull.js`                | `./compat/addons/math/ConvexHull.js`                |
+| `three/addons/math/ImprovedNoise.js`             | `./compat/addons/math/ImprovedNoise.js`             |
+| `three/addons/math/Lut.js`                       | `./compat/addons/math/Lut.js`                       |
+| `three/addons/math/MeshSurfaceSampler.js`        | `./compat/addons/math/MeshSurfaceSampler.js`        |
+| `three/addons/math/OBB.js`                       | `./compat/addons/math/OBB.js`                       |
+| `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
+| `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
+| `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
 
 On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
@@ -654,3 +666,15 @@ scene.add(line);
 ```
 
 Widths default to pixels. For camera-facing ribbons measured in scene units, set `worldUnits`. Picking tests the centerline and includes gaps in dashed strokes. Create at most 1,048,576 segments per geometry. Mesh export rejects the drawing template. Keep the source path when exporting a project.
+
+### Make a label from a local typeface
+
+```js
+import { FontLoader } from "three/addons/loaders/FontLoader.js";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+
+const font = await new FontLoader().loadAsync("fonts/label.typeface.json");
+const label = new TextGeometry("Level 1", { font, size: 1, depth: 0.1 });
+```
+
+Text produces buffer geometry with cap and wall groups. Use the buffer geometry API to edit its vertices. The constructor does not inherit from `ExtrudeGeometry`. Saved geometry contains the generated buffers so reopening works without the typeface or a JavaScript sampling function. Project decals onto the base mesh pose. Instance transforms are not applied.
