@@ -87,6 +87,13 @@ shaders. Convert other working primaries to linear sRGB before supplying them
 to native lights and materials. `ColorManagement.define()` accepts linear and
 sRGB transfer functions.
 
+Use `color.lerp(other, t)` to blend working RGB components or
+`color.lerpHSL(other, t)` to interpolate hue, saturation and lightness.
+Hue is measured in turns and interpolates along the numeric interval.
+`Color.NAMES` shares the native parser’s read-only CSS name table.
+`fromBufferAttribute(attribute, index)` reads decoded vertex colors, and
+`color.toArray(destination, offset)` writes working RGB into an array or typed array.
+
 `getByteLength()` measures one tightly packed mip level of one face. It includes
 whole compression blocks and excludes row padding, other levels and GPU overhead.
 A byte count does not establish device or decoder support. In a browser,

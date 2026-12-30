@@ -401,6 +401,9 @@ const NAMED_COLORS: Readonly<Record<string, number>> = {
   yellowgreen: 0x9acd32,
 };
 
+/** The parser’s immutable lookup of CSS color names to packed sRGB values. */
+export const CSS_COLOR_NAMES = /* @__PURE__ */ Object.freeze(NAMED_COLORS);
+
 /** Rejects a string this tier does not resolve, naming what it does (§85). */
 function refuse(css: string): never {
   throw new TypeError(
@@ -630,10 +633,10 @@ export function parseColor(css: string, out?: ColorRGBA): ColorRGBA {
     result[3] = 0;
     return result;
   }
-  if (!Object.hasOwn(NAMED_COLORS, keyword)) {
+  if (!Object.hasOwn(CSS_COLOR_NAMES, keyword)) {
     refuse(css);
   }
-  const named = NAMED_COLORS[keyword];
+  const named = CSS_COLOR_NAMES[keyword];
   result[0] = (named >> 16) / 255;
   result[1] = ((named >> 8) & 0xff) / 255;
   result[2] = (named & 0xff) / 255;

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Working color operations
+
+- Edit HSL components, mix RGB colors, apply matrices and read vertex attributes through Color. Share 148 CSS color names with the native parser.
+
 ### 2026-12-30 — Cube camera capture
 
 - Capture all six directions or update a single face using linear RGBA8 or half-float textures. The WebGL path supports synchronous readback. Await capture on WebGPU.
