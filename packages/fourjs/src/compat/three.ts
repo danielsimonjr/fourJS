@@ -59,6 +59,7 @@ export { Raycaster, type Intersection } from "./raycaster.js";
 export * from "./animation.js";
 export * from "./standard.js";
 export * from "./texture.js";
+export { DepthTexture, CubeDepthTexture } from "./depth-texture.js";
 export * from "./compressed-texture.js";
 export {
   CompressedTextureLoader,

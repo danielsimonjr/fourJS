@@ -46,6 +46,7 @@ import {
   TextureSource,
   UVMapping,
 } from "./texture.js";
+import { CubeDepthTexture, DepthTexture } from "./depth-texture.js";
 import { checkRaster } from "./image-utils.js";
 import { Color, MeshBasicMaterial } from "./basic.js";
 import { ShadowMaterial } from "./shadow-material.js";
@@ -453,14 +454,24 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
   )
     throw new TypeError("Unsupported texture format or UV channel.");
   const source = byId(images, d.image);
-  const texture = Array.isArray(source.data)
-    ? new CubeTexture()
-    : source.data
-      ? new DataTexture()
-      : new Texture();
+  const depth = d.isDepthTexture === true;
+  if (depth && source.data)
+    throw new TypeError("A depth texture cannot contain pixel data.");
+  if (d.isCubeDepthTexture === true && (!depth || d.width !== d.height))
+    throw new RangeError("Expected a square depth cube.");
+  const texture = depth
+    ? d.isCubeDepthTexture === true
+      ? new CubeDepthTexture(finite(d.width))
+      : new DepthTexture(finite(d.width), finite(d.height))
+    : Array.isArray(source.data)
+      ? new CubeTexture()
+      : source.data
+        ? new DataTexture()
+        : new Texture();
   // Match r187's initial upload flag without marking a shared source dirty.
   if (source.data) texture.needsUpdate = true;
-  texture.source = source;
+  if (depth) texture.source.uuid = source.uuid;
+  else texture.source = source;
   if (typeof d.name === "string") texture.name = d.name;
   if (d.userData !== undefined) texture.userData = { ...doc(d.userData) };
   if (d.colorSpace !== undefined) {

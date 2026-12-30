@@ -192,6 +192,31 @@ export function readWavefront(obj: string, mtl: string) {
     library.dispose();
   }
 }
+
+import {
+  DepthTexture,
+  CubeDepthTexture,
+  WebGLRenderTarget,
+  WebGLCubeRenderTarget,
+} from "three";
+export function depthSamplers(size: number) {
+  const depth = new DepthTexture(size, size);
+  const cubeDepth = new CubeDepthTexture(size);
+  const cube = new WebGLCubeRenderTarget(size, { depthTexture: cubeDepth });
+  const target = new WebGLRenderTarget(size, size);
+  target.depthTexture = depth;
+  const single: number = depth.image.width;
+  const face: number = cubeDepth.image[0].height;
+  return {
+    target,
+    cube,
+    single,
+    face,
+    depth: depth.clone(),
+    cubeDepth: cubeDepth.clone(),
+  };
+}
+
 import {
   AnimationClip,
   BooleanKeyframeTrack,

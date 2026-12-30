@@ -33,6 +33,7 @@ import { InstancedMesh } from "./instanced-mesh.js";
 import { instanceBatching } from "./instance-batching.js";
 import { Line, Points } from "./primitives.js";
 import { Sprite } from "./sprite.js";
+import { CubeDepthTexture, resolveDepth } from "./depth-texture.js";
 import { UVMapping, VideoTexture } from "./texture.js";
 import {
   ShadowMap,
@@ -413,11 +414,19 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         this.#output.resize(width, height);
       target = this.#output;
     }
+    const depth = this.#target?.depthTexture;
+    if (depth) {
+      depth.validate();
+      if (!this.native.capabilities.floatRenderTargets)
+        throw new Error("Sampling depth requires half-float render targets.");
+    }
     drawWithShadows(this.shadowMap, lights, () => {
       if (xr && this.native instanceof WebglRenderer)
         this.native.render(scene.native, views, undefined, xr.surface());
       else this.native.render(scene.native, views, undefined, target);
     });
+    if (depth && !(depth instanceof CubeDepthTexture) && target)
+      depth[resolveDepth](this.native, target);
     if (convert && target) {
       this.native.renderEffect({
         kind: "effect",
