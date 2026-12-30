@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 86,
-    "totalSymbols": 7410,
-    "runtimeDuplicates": 73,
+    "duplicateCount": 91,
+    "totalSymbols": 7425,
+    "runtimeDuplicates": 78,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 73,
+      "TRUE_DUPLICATE": 78,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -78,9 +78,17 @@
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/euler.ts"
     ],
+    "FirstPersonControls": [
+      "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+      "packages/input/src/first-person-controls.ts"
+    ],
     "Float16BufferAttribute": [
       "packages/fourjs/src/compat/attributes.ts",
       "packages/geometry/src/float16-buffer-attribute.ts"
+    ],
+    "FlyControls": [
+      "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
+      "packages/input/src/fly-controls.ts"
     ],
     "Fog": [
       "packages/fourjs/src/compat/fog.ts",
@@ -209,6 +217,10 @@
       "packages/fourjs/src/compat/light-helpers.ts",
       "packages/fourjs/src/point-light-helper.ts"
     ],
+    "PointerLockControls": [
+      "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
+      "packages/fourjs/src/pointer-lock-controls.ts"
+    ],
     "Quaternion": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/quaternion.ts"
@@ -260,6 +272,14 @@
     "SpotLightHelper": [
       "packages/fourjs/src/compat/light-helpers.ts",
       "packages/fourjs/src/spot-light-helper.ts"
+    ],
+    "Sprite": [
+      "packages/fourjs/src/compat/sprite.ts",
+      "packages/render/src/sprite.ts"
+    ],
+    "SpriteMaterial": [
+      "packages/fourjs/src/compat/sprite.ts",
+      "packages/materials/src/sprite-material.ts"
     ],
     "StereoCamera": [
       "packages/fourjs/src/compat/cameras.ts",
@@ -936,6 +956,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "FirstPersonControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/input/src/first-person-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Float16BufferAttribute",
       "category": "class",
       "definers": [
@@ -948,6 +988,26 @@
         {
           "file": "packages/geometry/src/float16-buffer-attribute.ts",
           "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "FlyControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/input/src/fly-controls.ts",
+          "package": "@fourjs/input",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1416,6 +1476,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "PointerLockControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/pointer-lock-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -1588,6 +1668,46 @@
         {
           "file": "packages/fourjs/src/spot-light-helper.ts",
           "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Sprite",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/sprite.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/sprite.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "SpriteMaterial",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/sprite.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/materials/src/sprite-material.ts",
+          "package": "@fourjs/materials",
           "public": true,
           "tag": "PLAIN"
         }

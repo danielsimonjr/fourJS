@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-30",
-  "totalFiles": 3586,
+  "totalFiles": 3596,
   "byDisposition": {
-    "reachable": 1447,
-    "build-entry": 93,
+    "reachable": 1452,
+    "build-entry": 96,
     "test-only": 4,
     "orphan": 0,
-    "test": 1877,
+    "test": 1879,
     "tool": 6,
     "config": 19,
     "example": 140
@@ -15,16 +15,16 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1544,
-    "tests": 1877
+    "src": 1552,
+    "tests": 1879
   },
   "byPackage": {
-    "(root)": 871,
+    "(root)": 873,
     "@fourjs/animation": 69,
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 524,
+    "fourJS": 532,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -4970,6 +4970,20 @@
       "loc": 12
     },
     {
+      "file": "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 73
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 30
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/controls/MapControls.ts",
       "package": "fourJS",
       "area": "src",
@@ -4977,11 +4991,25 @@
       "loc": 49
     },
     {
+      "file": "packages/fourjs/src/compat/addons/controls/navigation.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 78
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 540
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 67
     },
     {
       "file": "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
@@ -5107,7 +5135,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 46
+      "loc": 52
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -5149,7 +5177,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 425
+      "loc": 306
     },
     {
       "file": "packages/fourjs/src/compat/camera-helper.ts",
@@ -5233,7 +5261,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 444
     },
     {
       "file": "packages/fourjs/src/compat/image-loaders.ts",
@@ -5310,7 +5338,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1069
+      "loc": 1239
     },
     {
       "file": "packages/fourjs/src/compat/loading-manager.ts",
@@ -5332,6 +5360,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 9
+    },
+    {
+      "file": "packages/fourjs/src/compat/material.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 338
     },
     {
       "file": "packages/fourjs/src/compat/math.ts",
@@ -5387,7 +5422,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 428
+      "loc": 430
     },
     {
       "file": "packages/fourjs/src/compat/shadow-map.ts",
@@ -5425,11 +5460,18 @@
       "loc": 258
     },
     {
+      "file": "packages/fourjs/src/compat/sprite.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 229
+    },
+    {
       "file": "packages/fourjs/src/compat/standard.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 365
+      "loc": 368
     },
     {
       "file": "packages/fourjs/src/compat/texture-utils.ts",
@@ -5450,7 +5492,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 64
+      "loc": 68
     },
     {
       "file": "packages/fourjs/src/compat/time.ts",
@@ -5506,7 +5548,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 196
+      "loc": 173
     },
     {
       "file": "packages/fourjs/src/compat/tsl-uv.ts",
@@ -5523,6 +5565,20 @@
       "loc": 128
     },
     {
+      "file": "packages/fourjs/src/compat/uniform-value.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 35
+    },
+    {
+      "file": "packages/fourjs/src/compat/uniforms.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 189
+    },
+    {
       "file": "packages/fourjs/src/compat/webgpu-lights.ts",
       "package": "fourJS",
       "area": "src",
@@ -5534,7 +5590,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 119
+      "loc": 163
     },
     {
       "file": "packages/fourjs/src/compute-pass.ts",
@@ -6304,7 +6360,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 144
+      "loc": 151
     },
     {
       "file": "packages/fourjs/src/posed-positions.ts",
@@ -7781,7 +7837,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 122
+      "loc": 139
     },
     {
       "file": "packages/fourjs/tests/reduce-scene-vertices.test.ts",
@@ -9811,14 +9867,14 @@
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 247
+      "loc": 251
     },
     {
       "file": "packages/input/src/fly-controls.ts",
       "package": "@fourjs/input",
       "area": "src",
       "disposition": "reachable",
-      "loc": 191
+      "loc": 205
     },
     {
       "file": "packages/input/src/gesture-input.ts",
@@ -20419,6 +20475,13 @@
       "loc": 44
     },
     {
+      "file": "tests/browser/compat-navigation.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 72
+    },
+    {
       "file": "tests/browser/context-loss.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -20830,6 +20893,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 126
+    },
+    {
+      "file": "tests/browser/fixtures/compat-navigation-page.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 67
     },
     {
       "file": "tests/browser/fixtures/compat-view-clears-check.ts",
@@ -22740,7 +22810,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 87
+      "loc": 108
     },
     {
       "file": "tests/browser/msdf-text.spec.ts",

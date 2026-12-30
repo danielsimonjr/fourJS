@@ -22081,6 +22081,60 @@
       }
     },
     "packages/fourjs/compat": {
+      "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts": {
+        "description": "FirstPersonControls module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "./navigation.js",
+            "imports": ["forward", "NavigationControls", "NavigationElement"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["FirstPersonControls"]
+          }
+        ],
+        "exports": ["FirstPersonControls"],
+        "classes": ["FirstPersonControls"]
+      },
+      "packages/fourjs/src/compat/addons/controls/FlyControls.ts": {
+        "description": "FlyControls module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "./navigation.js",
+            "imports": ["forward", "NavigationControls", "NavigationElement"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["FlyControls"]
+          }
+        ],
+        "exports": ["FlyControls"],
+        "classes": ["FlyControls"]
+      },
       "packages/fourjs/src/compat/addons/controls/MapControls.ts": {
         "description": "MapControls module",
         "externalDependencies": [],
@@ -22130,6 +22184,38 @@
         "workspaceDependencies": [],
         "exports": ["OrbitControls"],
         "classes": ["OrbitControls"]
+      },
+      "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts": {
+        "description": "PointerLockControls module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../pointer-lock-controls.js",
+            "imports": ["PointerLockControls", "PointerLockSurface"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../controls.js",
+            "imports": ["Controls"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "./navigation.js",
+            "imports": ["forward"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["PointerLockControls"],
+        "classes": ["PointerLockControls"]
       },
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts": {
         "description": "Keep the native input and its handle bindings alive when the host canvas changes.",
@@ -22206,6 +22292,37 @@
           "TransformControlsPlane",
           "TransformControls"
         ]
+      },
+      "packages/fourjs/src/compat/addons/controls/navigation.ts": {
+        "description": "navigation module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../controls.js",
+            "imports": ["Controls"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": [
+              "FirstPersonControls",
+              "FirstPersonSurface",
+              "FlightKeyboard",
+              "FlightSurface",
+              "FlyControls"
+            ]
+          }
+        ],
+        "exports": ["forward"],
+        "functions": ["forward"]
       },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "description": "glTF has connected line modes, whereas native GPU draws expand them",
@@ -23241,8 +23358,13 @@
             "imports": ["authoredColors"]
           },
           {
-            "file": "./material-id.js",
-            "imports": ["materialResourceUuid"]
+            "file": "./material.js",
+            "imports": ["Material", "MaterialParameters"]
+          },
+          {
+            "file": "./material.js",
+            "imports": ["FrontSide", "BackSide", "DoubleSide"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -23254,7 +23376,7 @@
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
-            "imports": ["UnlitMaterial", "StandardMaterial"]
+            "imports": ["UnlitMaterial", "StandardMaterial", "SpriteMaterial"]
           },
           {
             "package": "@fourjs/math",
@@ -23277,9 +23399,9 @@
           "MaterialColor",
           "MeshBasicMaterial"
         ],
+        "reExported": ["FrontSide", "BackSide", "DoubleSide"],
         "classes": ["Color", "MaterialColor", "MeshBasicMaterial"],
-        "interfaces": ["MeshBasicMaterialParameters"],
-        "constants": ["FrontSide", "BackSide", "DoubleSide"]
+        "interfaces": ["MeshBasicMaterialParameters"]
       },
       "packages/fourjs/src/compat/camera-helper.ts": {
         "description": "camera-helper module",
@@ -24115,7 +24237,11 @@
           },
           {
             "file": "./math.js",
-            "imports": ["Box3", "Matrix4", "Plane"]
+            "imports": ["Box3", "Matrix4", "Plane", "Vector3"]
+          },
+          {
+            "file": "./skeleton.js",
+            "imports": ["Bone"]
           },
           {
             "file": "./mesh.js",
@@ -24135,7 +24261,7 @@
           },
           {
             "file": "./helper-parts.js",
-            "imports": ["copyPart"]
+            "imports": ["copyPart", "follow"]
           }
         ],
         "workspaceDependencies": [
@@ -24149,9 +24275,15 @@
               "polarGridGeometry",
               "setAxesColors"
             ]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["resolveWorldTransform"]
           }
         ],
         "exports": [
+          "SkeletonHelper",
           "AxesHelper",
           "GridHelper",
           "PolarGridHelper",
@@ -24160,6 +24292,7 @@
           "PlaneHelper"
         ],
         "classes": [
+          "SkeletonHelper",
           "AxesHelper",
           "GridHelper",
           "PolarGridHelper",
@@ -24658,6 +24791,10 @@
             "imports": ["Loader"]
           },
           {
+            "file": "./material.js",
+            "imports": ["Material"]
+          },
+          {
             "file": "../hierarchy-limit.js",
             "imports": ["requireHierarchyDepth"]
           },
@@ -24750,6 +24887,10 @@
             "imports": ["Line", "LineLoop", "LineSegments", "Points"]
           },
           {
+            "file": "./sprite.js",
+            "imports": ["Sprite", "SpriteMaterial"]
+          },
+          {
             "file": "./primitive-materials.js",
             "imports": [
               "LineBasicMaterial",
@@ -24791,8 +24932,18 @@
             "imports": ["parseThreeBufferGeometry", "WebglBufferUsage"]
           }
         ],
-        "exports": ["BufferGeometryLoader", "AnimationLoader", "ObjectLoader"],
-        "classes": ["BufferGeometryLoader", "AnimationLoader", "ObjectLoader"]
+        "exports": [
+          "BufferGeometryLoader",
+          "AnimationLoader",
+          "MaterialLoader",
+          "ObjectLoader"
+        ],
+        "classes": [
+          "BufferGeometryLoader",
+          "AnimationLoader",
+          "MaterialLoader",
+          "ObjectLoader"
+        ]
       },
       "packages/fourjs/src/compat/loading-manager.ts": {
         "description": "loading-manager module",
@@ -24867,6 +25018,32 @@
         ],
         "exports": ["materialResourceUuid"],
         "functions": ["materialResourceUuid"]
+      },
+      "packages/fourjs/src/compat/material.ts": {
+        "description": "material module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./events.js",
+            "imports": ["EventDispatcher"]
+          },
+          {
+            "file": "./material-id.js",
+            "imports": ["materialResourceUuid"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["UnlitMaterial", "Material"]
+          }
+        ],
+        "exports": ["FrontSide", "BackSide", "DoubleSide", "Material"],
+        "classes": ["Material"],
+        "interfaces": ["MaterialParameters"],
+        "constants": ["FrontSide", "BackSide", "DoubleSide"]
       },
       "packages/fourjs/src/compat/math.ts": {
         "description": "Isolate convenience draws from explicit seededRandom sequences and simulation state.",
@@ -25329,6 +25506,10 @@
             "imports": ["Line", "Points"]
           },
           {
+            "file": "./sprite.js",
+            "imports": ["Sprite"]
+          },
+          {
             "file": "./texture.js",
             "imports": ["UVMapping", "VideoTexture"]
           },
@@ -25651,6 +25832,62 @@
         "reExported": ["Bone", "Skeleton"],
         "classes": ["SkinnedMesh"]
       },
+      "packages/fourjs/src/compat/sprite.ts": {
+        "description": "sprite module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["MeshMaterialView", "MeshBasicMaterialParameters"]
+          },
+          {
+            "file": "./geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "./json-resources.js",
+            "imports": ["reference", "ResourceTables"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Vector2", "Vector3", "Frustum"]
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Object3D"]
+          },
+          {
+            "file": "./raycaster.js",
+            "imports": ["Intersection", "Raycaster"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["SpriteMaterial"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Matrix3"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "CameraFacingSprite",
+              "Texture",
+              "isRenderTargetTexture"
+            ]
+          }
+        ],
+        "exports": ["SpriteMaterial", "Sprite"],
+        "classes": ["SpriteMaterial", "Sprite"],
+        "interfaces": ["SpriteMaterialParameters"]
+      },
       "packages/fourjs/src/compat/standard.ts": {
         "description": "standard module",
         "externalDependencies": [],
@@ -25904,6 +26141,11 @@
             "reExport": true
           },
           {
+            "file": "./material.js",
+            "imports": ["Material", "MaterialParameters"],
+            "reExport": true
+          },
+          {
             "file": "./math.js",
             "imports": ["*"],
             "reExport": true
@@ -25911,6 +26153,11 @@
           {
             "file": "./events.js",
             "imports": ["EventDispatcher", "Layers", "Event"],
+            "reExport": true
+          },
+          {
+            "file": "./uniforms.js",
+            "imports": ["*"],
             "reExport": true
           },
           {
@@ -25983,6 +26230,11 @@
             "reExport": true
           },
           {
+            "file": "./sprite.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
             "file": "./skinning.js",
             "imports": ["Bone", "Skeleton", "SkinnedMesh"],
             "reExport": true
@@ -26046,6 +26298,7 @@
             "file": "./loaders.js",
             "imports": [
               "ObjectLoader",
+              "MaterialLoader",
               "BufferGeometryLoader",
               "AnimationLoader"
             ],
@@ -26104,6 +26357,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "Material",
+          "MaterialParameters",
           "EventDispatcher",
           "Layers",
           "Event",
@@ -26137,6 +26392,7 @@
           "Raycaster",
           "Intersection",
           "ObjectLoader",
+          "MaterialLoader",
           "BufferGeometryLoader",
           "AnimationLoader",
           "Controls",
@@ -26151,10 +26407,13 @@
         ],
         "reExported": [
           "* from ./constants.js",
+          "Material",
+          "MaterialParameters",
           "* from ./math.js",
           "EventDispatcher",
           "Layers",
           "Event",
+          "* from ./uniforms.js",
           "Object3D",
           "Group",
           "Scene",
@@ -26179,6 +26438,7 @@
           "* from ./mesh.js",
           "InstancedMesh",
           "* from ./primitives.js",
+          "* from ./sprite.js",
           "Bone",
           "Skeleton",
           "SkinnedMesh",
@@ -26197,6 +26457,7 @@
           "* from ./standard.js",
           "* from ./texture.js",
           "ObjectLoader",
+          "MaterialLoader",
           "BufferGeometryLoader",
           "AnimationLoader",
           "Controls",
@@ -27075,8 +27336,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
-            "file": "./basic.js",
-            "imports": ["Color"]
+            "file": "./uniform-value.js",
+            "imports": ["UniformInput", "uniformType", "uniformComponents"]
+          },
+          {
+            "file": "./uniform-value.js",
+            "imports": ["UniformInput"],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./tsl-attribute-bindings.js",
@@ -27095,18 +27362,6 @@
           }
         ],
         "workspaceDependencies": [
-          {
-            "package": "@fourjs/math",
-            "directory": "packages/math",
-            "imports": [
-              "Matrix2",
-              "Matrix3",
-              "Matrix4",
-              "Vector2",
-              "Vector3",
-              "Vector4"
-            ]
-          },
           {
             "package": "@fourjs/materials",
             "directory": "packages/materials",
@@ -27135,6 +27390,7 @@
           }
         ],
         "exports": [
+          "UniformInput",
           "uniform",
           "uniformArray",
           "time",
@@ -27147,6 +27403,7 @@
           "mx_timer",
           "bindTslUniforms"
         ],
+        "reExported": ["UniformInput"],
         "functions": ["uniform", "uniformArray", "mx_timer", "bindTslUniforms"],
         "constants": [
           "time",
@@ -27808,6 +28065,90 @@
           "* from ./tsl-attributes.js"
         ]
       },
+      "packages/fourjs/src/compat/uniform-value.ts": {
+        "description": "uniform-value module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["Color"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": [
+              "Matrix2",
+              "Matrix3",
+              "Matrix4",
+              "Vector2",
+              "Vector3",
+              "Vector4"
+            ]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["ShaderFloatType"]
+          }
+        ],
+        "exports": ["uniformType", "uniformComponents"],
+        "functions": ["uniformType", "uniformComponents"]
+      },
+      "packages/fourjs/src/compat/uniforms.ts": {
+        "description": "uniforms module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "./constants.js",
+            "imports": ["StaticDrawUsage"]
+          },
+          {
+            "file": "./events.js",
+            "imports": ["EventDispatcher"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Vector2"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["Texture"],
+            "typeOnly": true
+          },
+          {
+            "file": "./uniform-value.js",
+            "imports": ["UniformInput", "uniformComponents", "uniformType"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["MaterialUniformGroup"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Matrix2", "Matrix3"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["isRenderTargetTexture"]
+          }
+        ],
+        "exports": ["Uniform", "UniformsGroup", "UniformsUtils", "UniformsLib"],
+        "classes": ["Uniform", "UniformsGroup"],
+        "constants": ["UniformsUtils", "UniformsLib"]
+      },
       "packages/fourjs/src/compat/webgpu-lights.ts": {
         "description": "webgpu-lights module",
         "externalDependencies": [],
@@ -27855,8 +28196,12 @@
             "imports": ["Color", "ColorRepresentation"]
           },
           {
-            "file": "./tsl.js",
-            "imports": ["vec4", "TslNode"]
+            "file": "./material.js",
+            "imports": ["Material", "MaterialParameters", "MaterialState"]
+          },
+          {
+            "file": "./tsl-core.js",
+            "imports": ["snapshot", "vec4", "TslNode"]
           },
           {
             "file": "./tsl-uniforms.js",
@@ -27886,7 +28231,8 @@
           "MeshBasicNodeMaterial"
         ],
         "reExported": ["* from ./three.js", "IESSpotLight", "ProjectorLight"],
-        "classes": ["WebGPURenderer", "MeshBasicNodeMaterial"]
+        "classes": ["WebGPURenderer", "MeshBasicNodeMaterial"],
+        "interfaces": ["MeshBasicNodeMaterialParameters"]
       }
     },
     "packages/fourjs/exports": {
@@ -81570,9 +81916,13 @@
     {
       "name": "Packages/fourjs/compat",
       "files": [
+        "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+        "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
         "packages/fourjs/src/compat/addons/controls/MapControls.ts",
         "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+        "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
         "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+        "packages/fourjs/src/compat/addons/controls/navigation.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",
@@ -81622,6 +81972,7 @@
         "packages/fourjs/src/compat/loading-manager.ts",
         "packages/fourjs/src/compat/lod.ts",
         "packages/fourjs/src/compat/material-id.ts",
+        "packages/fourjs/src/compat/material.ts",
         "packages/fourjs/src/compat/math.ts",
         "packages/fourjs/src/compat/mesh-geometry.ts",
         "packages/fourjs/src/compat/mesh.ts",
@@ -81635,6 +81986,7 @@
         "packages/fourjs/src/compat/shapes.ts",
         "packages/fourjs/src/compat/skeleton.ts",
         "packages/fourjs/src/compat/skinning.ts",
+        "packages/fourjs/src/compat/sprite.ts",
         "packages/fourjs/src/compat/standard.ts",
         "packages/fourjs/src/compat/texture-utils.ts",
         "packages/fourjs/src/compat/texture.ts",
@@ -81649,6 +82001,8 @@
         "packages/fourjs/src/compat/tsl-uniforms.ts",
         "packages/fourjs/src/compat/tsl-uv.ts",
         "packages/fourjs/src/compat/tsl.ts",
+        "packages/fourjs/src/compat/uniform-value.ts",
+        "packages/fourjs/src/compat/uniforms.ts",
         "packages/fourjs/src/compat/webgpu-lights.ts",
         "packages/fourjs/src/compat/webgpu.ts"
       ]
