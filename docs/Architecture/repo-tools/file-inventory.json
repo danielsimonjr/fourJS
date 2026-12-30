@@ -1,5 +1,5 @@
 {
-  "totalFiles": 4404,
+  "totalFiles": 4405,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 79,
@@ -9,18 +9,18 @@
     "tool": 73,
     "config": 22,
     "bench": 33,
-    "example": 159
+    "example": 160
   },
   "byArea": {
     "benchmarks": 33,
-    "examples": 159,
+    "examples": 160,
     "config": 22,
     "tests": 2611,
     "src": 1506,
     "tools": 73
   },
   "byPackage": {
-    "(root)": 1287,
+    "(root)": 1288,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -538,7 +538,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 949
+      "loc": 986
     },
     {
       "file": "examples/editor/material-options.ts",
@@ -587,7 +587,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 407
+      "loc": 408
     },
     {
       "file": "examples/editor/model-animation.ts",
@@ -608,7 +608,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 140
+      "loc": 210
+    },
+    {
+      "file": "examples/editor/model-folders.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 90
     },
     {
       "file": "examples/editor/model-images.ts",
@@ -629,7 +636,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 598
+      "loc": 623
     },
     {
       "file": "examples/editor/model-snapshot.ts",
@@ -23512,7 +23519,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 858
+      "loc": 927
     },
     {
       "file": "tests/browser/example.spec.ts",
@@ -29294,7 +29301,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 888
+      "loc": 1009
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",

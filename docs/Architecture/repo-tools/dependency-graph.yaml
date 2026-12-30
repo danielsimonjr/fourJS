@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4404
+  totalFiles: 4405
   totalModules: 6
-  totalExports: 14530
+  totalExports: 14536
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -1782,6 +1782,12 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: examples/editor/model-folders.ts
+          imports:
+            - droppedFiles
+            - folderFiles
+            - inCollection
+          typeOnly: false
         - file: examples/editor/resources.ts
           imports:
             - readResource
@@ -2131,12 +2137,28 @@ modules:
             - probeMaterialImage
             - tgaBitmap
           typeOnly: false
+        - file: examples/editor/model-folders.ts
+          imports:
+            - inCollection
+            - modelPath
+          typeOnly: false
         - file: examples/editor/model-snapshot.ts
           imports:
             - ModelSnapshot
           typeOnly: true
       exports:
         - ModelFiles
+    examples/editor/model-folders.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - located
+        - modelPath
+        - inCollection
+        - visiblePath
+        - folderFiles
+        - droppedFiles
     examples/editor/model-images.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2294,6 +2316,11 @@ modules:
         - file: examples/editor/model-world.ts
           imports:
             - readWorld
+          typeOnly: false
+        - file: examples/editor/model-folders.ts
+          imports:
+            - located
+            - visiblePath
           typeOnly: false
         - file: examples/editor/model-files.ts
           imports:
@@ -43529,6 +43556,7 @@ modules:
         - "@playwright/test"
       nodeDependencies:
         - node:fs/promises
+        - node:path
       internalDependencies:
         - file: packages/fourjs/src/assets.ts
           imports:
@@ -66465,6 +66493,11 @@ modules:
             - load
             - object
             - save
+          typeOnly: false
+        - file: examples/editor/model-folders.ts
+          imports:
+            - droppedFiles
+            - located
           typeOnly: false
         - file: examples/editor/camera-lens.ts
           imports:
@@ -129448,11 +129481,11 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4404
-  totalSourceFiles: 4404
+  totalTypeScriptFiles: 4405
+  totalSourceFiles: 4405
   totalModules: 6
-  totalLinesOfCode: 1145205
-  totalExports: 14530
+  totalLinesOfCode: 1145618
+  totalExports: 14536
   entryRoots: 78
   reachableFiles: 1490
   dormantFiles: 16
@@ -129470,7 +129503,7 @@ statistics:
   typeOnlyFilesInCycles: 25
   totalClasses: 771
   totalInterfaces: 1979
-  totalFunctions: 3751
+  totalFunctions: 3757
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2081

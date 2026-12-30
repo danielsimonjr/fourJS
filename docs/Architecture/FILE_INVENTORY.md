@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3547
+**Total files**: 3548
 
 ## Disposition counts
 
@@ -23,15 +23,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `test`        |     1878 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |      148 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3547** |                                                                                                              |
+| `example`     |      149 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3548** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    19 |
-| `examples` |   148 |
+| `examples` |   149 |
 | `src`      |  1496 |
 | `tests`    |  1878 |
 | `tools`    |     6 |
@@ -40,7 +40,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   882 |
+| `(root)`                 |   883 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   360 |
 | `@fourjs/core`           |    43 |
@@ -114,6 +114,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `examples/editor/model-animation.ts`                                   | (root)                 | examples | example     |
 | `examples/editor/model-basis.ts`                                       | (root)                 | examples | example     |
 | `examples/editor/model-files.ts`                                       | (root)                 | examples | example     |
+| `examples/editor/model-folders.ts`                                     | (root)                 | examples | example     |
 | `examples/editor/model-images.ts`                                      | (root)                 | examples | example     |
 | `examples/editor/model-json.ts`                                        | (root)                 | examples | example     |
 | `examples/editor/model-readers.ts`                                     | (root)                 | examples | example     |
