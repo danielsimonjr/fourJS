@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-// Vite emits the complete, content-addressed file list as the first line of
-// sw.js. Read only that data, without evaluating the worker in Node.
+/**
+ * Verify each file against the Vite build inventory before replacing the
+ * desktop assets. Read the data on the first line of sw.js without running it.
+ */
 export async function stageEditor(
   dest,
   source = resolve(import.meta.dirname, "../dist"),

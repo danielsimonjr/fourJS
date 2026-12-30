@@ -56,6 +56,7 @@ export default {
     {
       name: "offline-editor",
       apply: "build",
+      /** Generate the worker once the production assets have been written. */
       writeBundle(options, bundle) {
         writeOfflineWorker(options.dir, bundle);
       },
