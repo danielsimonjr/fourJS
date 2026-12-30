@@ -480,4 +480,4 @@ The graph counts entry roots. See [dependency layers](repo-tools/dependency-laye
 
 | Claim      | Value | Source                                                    |
 | ---------- | ----- | --------------------------------------------------------- |
-| entryRoots | 100   | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| entryRoots | 119   | [dependency-graph.json](repo-tools/dependency-graph.json) |
