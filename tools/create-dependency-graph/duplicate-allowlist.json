@@ -1298,6 +1298,14 @@
         "packages/render/src/dot-film.ts"
       ],
       "reason": "The DotScreenPass add-on adapts composer targets and mutable uniforms to the native render DotScreenPass. Only the native class computes the halftone effect."
+    },
+    {
+      "names": ["AfterimagePass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
+        "packages/render/src/afterimage.ts"
+      ],
+      "reason": "The AfterimagePass add-on adapts the composer buffers, reset and damp uniform to the native AfterimagePass. The native class owns the history surfaces and render kernel."
     }
   ]
 }
