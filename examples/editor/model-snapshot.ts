@@ -395,7 +395,14 @@ export class ModelSnapshot {
                 "The animation exceeds the editor keyframe limit.",
               );
             item.keyframes = keys.map(
-              ({ time, position, rotation, scale, interpolation }) => {
+              ({
+                time,
+                position,
+                rotation,
+                scale,
+                appearance,
+                interpolation,
+              }) => {
                 const modes = { ...interpolation };
                 delete modes.weights;
                 return {
@@ -403,6 +410,7 @@ export class ModelSnapshot {
                   position,
                   rotation,
                   scale,
+                  ...(appearance && { appearance }),
                   ...(Object.keys(modes).length && { interpolation: modes }),
                 };
               },

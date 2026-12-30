@@ -1,3 +1,4 @@
+import { restoreAppearance } from "./motion.js";
 import { presentXR, xrSupported, type XRMode } from "./xr-preview.js";
 import {
   OrbitControls,
@@ -798,11 +799,26 @@ async function startViewport(
     restoreBindWeights = false,
   ): T {
     const surfaces = Array.from(items.values()).flatMap((i) => i.surfaces);
+    const preview = restoreBindWeights
+      ? Array.from(items.values())
+          .filter((a) => a.item.sampledAppearance)
+          .map((a) => ({ assembly: a, item: a.item, visible: a.root.visible }))
+      : [];
     try {
+      for (const { assembly, item } of preview) {
+        assembly.item = restoreAppearance(item);
+        assembly.root.visible = assembly.item.visible;
+      }
+      if (preview.length) refreshMaterials();
       for (const part of surfaces) part.display(true, restoreBindWeights);
       return callback(content);
     } finally {
+      for (const { assembly, item, visible } of preview) {
+        assembly.item = item;
+        assembly.root.visible = visible;
+      }
       for (const part of surfaces) part.display(false);
+      if (preview.length) refreshMaterials();
     }
   }
   function glb() {

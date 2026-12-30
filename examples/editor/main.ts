@@ -786,7 +786,14 @@ const refreshTree = tree(
   focus,
   () => openPanel("Project", "scene-settings"),
 );
-const refreshInspector = inspector(session, duplicate, remove, sync);
+const refreshInspector = inspector(
+  session,
+  duplicate,
+  remove,
+  sync,
+  (edit) => player.appearance(edit),
+  () => player.playhead(),
+);
 const player = timeline(session, show, (item) => {
   refreshInspector(item);
   refreshProperties.sample(item);

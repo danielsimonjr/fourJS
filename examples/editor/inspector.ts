@@ -1,6 +1,11 @@
 import type { Session } from "./types.ts";
 import { action, byId, input, row, ui } from "./controls.ts";
-import { authoredPose } from "./motion.ts";
+import {
+  authoredPose,
+  hasPaint,
+  outgoing,
+  type AppearanceEdit,
+} from "./motion.ts";
 import type { Item, Vec } from "./types.ts";
 
 type Transform = "position" | "rotation" | "scale";
@@ -26,6 +31,8 @@ export function inspector(
   duplicate: () => void,
   remove: () => void,
   preview: (next: Item) => void,
+  appearance: (edit: AppearanceEdit) => void,
+  playhead: () => number,
 ) {
   const panel = byId("properties");
   let displayed: Item | null = null;
@@ -53,6 +60,15 @@ export function inspector(
   form.append(fields);
 
   function edit(patch: Partial<Item>) {
+    const first = session.selected?.keyframes?.[0]?.appearance;
+    if (first && Object.keys(patch).length === 1) {
+      if (patch.visible !== undefined && first.visible !== undefined)
+        return appearance({ channel: "visible", value: patch.visible });
+      if (patch.color !== undefined && first.color)
+        return appearance({ channel: "color", value: patch.color });
+      if (patch.opacity !== undefined && first.opacity !== undefined)
+        return appearance({ channel: "opacity", value: patch.opacity });
+    }
     if (session.selected)
       session.update(
         { ...session.selected, ...patch },
@@ -60,7 +76,7 @@ export function inspector(
       );
   }
 
-  function section(label: string, reset?: () => void) {
+  function section(label: string, reset?: () => void, collapsed = false) {
     const section = ui("section", "fields");
     const head = ui("div", "heading");
     const contents = ui("div");
@@ -73,7 +89,8 @@ export function inspector(
       "down",
       true,
     );
-    collapse.setAttribute("aria-expanded", "true");
+    contents.hidden = collapsed;
+    collapse.setAttribute("aria-expanded", String(!collapsed));
     head.append(collapse);
     if (reset) head.append(action("Reset transform", reset, "reset"));
     section.append(head, contents);
@@ -164,11 +181,16 @@ export function inspector(
   const hex = input("Hex color", "text", "", (value) => {
     const next = "#" + value.trim().replace(/^#/, "");
     if (/^#[a-f\d]{6}$/i.test(next)) edit({ color: next.toLowerCase() });
-    else hex.value = session.selected?.color.toUpperCase() ?? "";
+    else hex.value = displayed?.color.toUpperCase() ?? "";
   });
   hex.maxLength = 7;
   color.oninput = () => {
-    if (session.selected) preview({ ...session.selected, color: color.value });
+    if (displayed)
+      preview({
+        ...displayed,
+        color: color.value,
+        sampledAppearance: undefined,
+      });
     hex.value = color.value.toUpperCase();
   };
   swatch.append(color, hex);
@@ -195,7 +217,7 @@ export function inspector(
     range.oninput = () => {
       const value = Number(range.value);
       show(value);
-      if (session.selected) preview({ ...session.selected, [key]: value });
+      if (displayed) preview({ ...displayed, [key]: value });
     };
     readers.push((item) => show(item[key]));
     const line = row(label, range, number);
@@ -204,6 +226,45 @@ export function inspector(
   }
   slider("roughness", "Roughness");
   slider("metalness", "Metalness");
+  const opacity = input("Opacity", "number", "", () => {
+    if (opacity.validity.valid && opacity.value)
+      edit({ opacity: opacity.valueAsNumber });
+    else opacity.value = String(displayed?.opacity ?? 1);
+  });
+  opacity.min = "0";
+  opacity.max = "1";
+  opacity.step = "any";
+  material.append(row("Opacity", opacity));
+  readers.push((it) => {
+    opacity.value = String(Number((it.opacity ?? 1).toFixed(6)));
+  });
+  const keys = section("Keyed appearance", undefined, true);
+  for (const [channel, label, hold] of [
+    ["visible", "Animate visibility"],
+    ["color", "Animate color", "Hold color"],
+    ["opacity", "Animate opacity", "Hold opacity"],
+  ] as const) {
+    const active = toggle(label, false, (enable) =>
+      appearance({ channel, enable }),
+    );
+    const field = row(label, active);
+    keys.append(field);
+    readers.push((it) => {
+      field.hidden = channel !== "visible" && !hasPaint(it);
+      active.checked = it.keyframes?.[0]?.appearance?.[channel] !== undefined;
+    });
+    if (channel === "visible") continue;
+    const step = toggle(hold, false, (value) =>
+      appearance({ channel, hold: value }),
+    );
+    const interpolation = row(hold, step);
+    keys.append(interpolation);
+    readers.push((it) => {
+      interpolation.hidden = !active.checked;
+      step.checked =
+        outgoing(it, playhead()).interpolation?.[channel] === "step";
+    });
+  }
   function refresh(item: Item | null) {
     displayed = item;
     form.hidden = !item;

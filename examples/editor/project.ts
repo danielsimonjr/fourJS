@@ -1,3 +1,4 @@
+import { hasPaint, restoreAppearance } from "./motion.js";
 import { readMaterial, materialImageBytes } from "./material-options.js";
 import { validateGeometry } from "./primitives.js";
 import {
@@ -90,6 +91,7 @@ export function save(project: {
     settings: project.settings,
     name: project.name,
     items: project.items.map((item) => {
+      item = restoreAppearance(item);
       if (item.sampledWeights === undefined) return item;
       const { sampledWeights: _preview, ...authored } = item;
       return authored;
@@ -454,17 +456,49 @@ export function readItem(value: unknown): Item {
     if (!Array.isArray(input.keyframes) || input.keyframes.length > 2000)
       throw Error(invalid);
     let last = -1;
+    let layout: string | undefined;
     item.keyframes = input.keyframes.map((frame: unknown) => {
       const raw = record(frame);
       const time = numberIn(raw.time, 0, 3600);
       if (time <= last) throw Error(invalid);
       last = time;
       const frameData: Keyframe = { time, ...transform(raw) };
+      const keys = raw.appearance === undefined ? {} : record(raw.appearance);
+      const values: NonNullable<Keyframe["appearance"]> = {};
+      if (keys.visible !== undefined) {
+        if (typeof keys.visible !== "boolean") throw Error(invalid);
+        values.visible = keys.visible;
+      }
+      if (
+        (keys.color !== undefined || keys.opacity !== undefined) &&
+        !hasPaint(item)
+      )
+        throw Error(invalid);
+      if (keys.opacity !== undefined)
+        values.opacity = numberIn(keys.opacity, 0, 1);
+      if (keys.color !== undefined) values.color = vector(keys.color, 0, 1);
+      const channels = Object.keys(values).join(",");
+      if (raw.appearance !== undefined) {
+        if (
+          !channels ||
+          Object.keys(values).length !== Object.keys(keys).length
+        )
+          throw Error(invalid);
+        frameData.appearance = values;
+      }
+      layout ??= channels;
+      if (layout !== channels) throw Error(invalid);
       if (raw.interpolation !== undefined) {
         const modes = record(raw.interpolation);
         frameData.interpolation = {};
         for (const [key, value] of Object.entries(modes)) {
-          if (key === "rotation" && value === "spherical") {
+          if (
+            (key === "opacity" || key === "color") &&
+            value === "step" &&
+            values[key] !== undefined
+          ) {
+            frameData.interpolation[key] = value;
+          } else if (key === "rotation" && value === "spherical") {
             frameData.interpolation.rotation = value;
           } else if (
             key === "position" ||

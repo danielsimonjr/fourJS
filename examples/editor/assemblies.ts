@@ -29,19 +29,19 @@ import {
   createGuide,
   updateNode,
   type lighting,
-} from "./scene-nodes.ts";
+} from "./scene-nodes.js";
 import { readNodeGraph, initialGraph } from "./node-graphs.js";
 import { morphPlayback } from "./morph-targets.js";
-import { pointDisplay } from "./point-display.ts";
+import { pointDisplay } from "./point-display.js";
 import { lineDisplay } from "./line-display.js";
-import { studioLighting } from "./studio.ts";
+import { studioLighting } from "./studio.js";
 import {
   authoredFinish,
   renderState,
   surfaceUniforms,
   type Maps,
-} from "./surface-state.ts";
-import type { Item, ViewSettings } from "./types.ts";
+} from "./surface-state.js";
+import type { Item, ViewSettings } from "./types.js";
 
 type StudioMesh = Mesh<StandardMaterial | NodeMaterial | UnlitMaterial>;
 type LightState = ReturnType<typeof lighting>;
@@ -170,7 +170,8 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
     material.alphaCutoff = options.alphaTest || null;
     material.transparent =
       options.transparent ??
-      (material.opacity < 1 ||
+      (item.keyframes?.[0]?.appearance?.opacity !== undefined ||
+        material.opacity < 1 ||
         !!material.map ||
         !!maps.alpha ||
         (options.blending ?? "normal") !== "normal" ||

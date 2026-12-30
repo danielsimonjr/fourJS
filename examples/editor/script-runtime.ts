@@ -187,7 +187,10 @@ function compose(
         ),
       ),
     ),
-    visible: !!data[offset + 9],
+    visible:
+      !!data[offset + 9] === original.visible
+        ? item.visible
+        : !!data[offset + 9],
   };
 }
 

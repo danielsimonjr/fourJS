@@ -148,6 +148,8 @@ export interface KeyModes {
   rotation?: Hold | "spherical";
   scale?: Hold;
   weights?: Hold;
+  opacity?: "step";
+  color?: "step";
 }
 /** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {
@@ -156,6 +158,13 @@ export interface Keyframe {
   rotation: Vec;
   scale: Vec;
   weights?: number[];
+  /** Appearance channels are opt-in for the entire track. Visibility always holds. */
+  appearance?: {
+    visible?: boolean;
+    opacity?: number;
+    /** Linear RGB, independent of the inspector's 8-bit sRGB color picker. */
+    color?: Vec;
+  };
   interpolation?: KeyModes;
 }
 /** Editable scene object. Angles are in degrees. */
@@ -187,6 +196,11 @@ export interface Item extends MaterialFields {
   mesh?: MeshData;
   /** Evaluated by playback only. Mesh weights remain the editable rest pose. */
   sampledWeights?: number[];
+  /** Transient preview data. Keep the static values out of keyframe edits. */
+  sampledAppearance?: {
+    base: Pick<Item, "visible" | "opacity" | "color">;
+    rgb?: Vec;
+  };
   light?: {
     intensity?: number;
     distance?: number;

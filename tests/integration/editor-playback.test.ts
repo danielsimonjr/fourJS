@@ -209,3 +209,20 @@ it("honors edits committed synchronously when the canvas takes focus", async () 
   expect(create).not.toHaveBeenCalled();
   expect(report).not.toHaveBeenCalled();
 });
+
+it("leaves keyed visibility intact during video sampling unless the script changes it", async () => {
+  const { report } = host();
+  const untouched = sceneCamera("function update() { this.position.x=1; }");
+  const hidden = sceneCamera("function update() { this.visible=false; }");
+  const player = await startScripts([untouched, hidden], report);
+  try {
+    const sampled = await player.sample(1, [
+      { ...untouched, visible: false },
+      hidden,
+    ]);
+    expect(sampled.map((item) => item.visible)).toEqual([false, false]);
+    expect(sampled[0].position[0]).toBe(1);
+  } finally {
+    player.stop();
+  }
+});

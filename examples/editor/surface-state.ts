@@ -7,8 +7,8 @@ import {
   type MapSlot,
   type SurfaceOptions,
 } from "./material-options.js";
-import { linearColor } from "./objects.ts";
-import type { Item } from "./types.ts";
+import { linearColor } from "./objects.js";
+import type { Item } from "./types.js";
 
 /** Loaded maps for one surface. Keys are also the sampler names in the shader graph. */
 export type Maps = Partial<Record<MapSlot | "albedo" | "world", Texture>>;
@@ -45,7 +45,9 @@ export function renderState(
 /** Retain editable standard PBR values for GLB and other native mesh exporters. */
 export function authoredFinish(mat: StandardMaterial, item: Item, maps: Maps) {
   const s = item.surface ?? {};
-  mat.setBaseColor(...linearColor(item.color));
+  const rgb = item.sampledAppearance?.rgb;
+  if (rgb) mat.setBaseColor(...rgb, 1);
+  else mat.setBaseColor(...linearColor(item.color));
   mat.metalness = item.metalness;
   mat.roughness = item.roughness;
   mat.unlit = item.material === "basic";

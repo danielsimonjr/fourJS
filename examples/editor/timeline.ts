@@ -1,6 +1,12 @@
 import { action, byId, icon, notify, ui } from "./controls.ts";
 import { firstTime, playbackFrame, playbackRange } from "./clip-playback.js";
-import { keyed, keyTime, pose } from "./motion.ts";
+import {
+  editAppearance,
+  keyed,
+  keyTime,
+  pose,
+  type AppearanceEdit,
+} from "./motion.ts";
 import { startScripts, type ScriptPlayback } from "./script-runtime.ts";
 import { checkCapacity } from "./project.ts";
 import { initialSettings, type Item, type Session } from "./types.ts";
@@ -155,12 +161,13 @@ export function timeline(
     show([...session.items], false);
     inspect(session.selected);
   }
+  let editingAppearance = false;
   let previousItems = session.items;
   function changed() {
     halt();
     // Selection and settings edits retain the immutable item list. Keep the
     // playhead pose when inspecting another track at the same time.
-    if (session.items !== previousItems) preview = false;
+    if (session.items !== previousItems) preview = editingAppearance;
     previousItems = session.items;
     const next = playbackRange(settings());
     const entry = firstTime(settings());
@@ -232,21 +239,32 @@ export function timeline(
     }
   }
   function keyframe() {
+    record();
+  }
+  function record(edit?: AppearanceEdit) {
     const current = session.selected;
-    if (!current || running || starting) return;
+    if (!current) return;
+    if (edit && (running || starting)) halt();
+    if (running || starting) return;
     const at =
       time === range.start || time === range.end
         ? time
         : clamp(keyTime(current, time));
-    const item = keyed(preview ? pose(current, time) : current, at, true);
     try {
+      const item = edit
+        ? editAppearance(current, at, edit)
+        : keyed(preview ? pose(current, time) : current, at, true);
       if (item.keyframes!.length > 2000) throw Error("Track limit reached.");
       checkCapacity(session.items.map((it) => (it === current ? item : it)));
       // Keep Remove and Previous/Next aligned when recording a paused frame.
       time = at;
+      editingAppearance = !!edit;
       session.update(item, "Set keyframe");
     } catch (e) {
       notify(String(e));
+      inspect(preview ? pose(current, time) : current);
+    } finally {
+      editingAppearance = false;
     }
   }
   refresh();
@@ -263,6 +281,7 @@ export function timeline(
       else void start();
     },
     keyframe,
+    appearance: record,
     seek,
     playing: () => running || starting,
     current: (item: Item) => (preview ? pose(item, time) : item),

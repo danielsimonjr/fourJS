@@ -4,6 +4,7 @@ import {
   authoredPose,
   held,
   pose,
+  appearanceKey,
   outgoing,
   previousKeyTime,
   rotationQuaternion,
@@ -226,6 +227,7 @@ function moved(
         time,
         ...rebase(from, to, sample, time),
         ...outgoing(item, time),
+        ...appearanceKey(sample),
         ...(sample.sampledWeights && { weights: sample.sampledWeights }),
       };
     }

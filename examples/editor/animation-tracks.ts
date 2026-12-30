@@ -156,7 +156,7 @@ export function animationTracks(
     const x = (time: number) => 1000 * ((time - start) / (end - start));
     const xs = display.map(x);
     function channel(
-      key: keyof KeyModes,
+      key: keyof KeyModes | "visible",
       label: string,
       values: number[][],
       times: number[],
@@ -171,8 +171,12 @@ export function animationTracks(
       graph.ariaLabel = label;
       graph.translate = weightIndex === undefined;
       graph.append(
-        plot(xs, values, times.map(x), (frame, axis) =>
-          held(modes[frame]?.[key], weightIndex ?? axis),
+        plot(
+          xs,
+          values,
+          times.map(x),
+          (frame, axis) =>
+            key === "visible" || held(modes[frame]?.[key], weightIndex ?? axis),
         ),
       );
       const stops = [...new Set([start, ...times, end])];
@@ -235,6 +239,28 @@ export function animationTracks(
       samples.map((p) => p.scale),
       times,
     );
+    const first = item.keyframes[0].appearance;
+    if (first?.visible !== undefined)
+      channel(
+        "visible",
+        "Visible",
+        samples.map((p) => [Number(p.visible)]),
+        times,
+      );
+    if (first?.color)
+      channel(
+        "color",
+        "Color",
+        samples.map((p) => p.sampledAppearance!.rgb!),
+        times,
+      );
+    if (first?.opacity !== undefined)
+      channel(
+        "opacity",
+        "Opacity",
+        samples.map((p) => [p.opacity!]),
+        times,
+      );
     if (item.keyframes.some((k) => k.weights)) {
       const weights = keys.filter((key) => key.weights).map((key) => key.time);
       item.mesh?.morphs?.forEach((m, i) =>

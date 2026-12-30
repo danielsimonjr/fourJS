@@ -60,6 +60,21 @@ Object JSON and glTF distinguish a cutout from a blended material. An alpha cuto
 
 ## Animation and skinning
 
+### Visibility, color and opacity
+
+Select an object and open **Keyed appearance** in its inspector. Enable **Animate visibility** to show or hide the object and its children. For a primitive or imported mesh with a single paint material, enable **Animate color** or **Animate opacity**. Sprites and the rover's multi-material assemblies support visibility only.
+
+1. Enabling a channel copies the static value to all existing keys. With an empty timeline it creates one key at the playhead.
+2. Move the playhead and edit **Visible**, **Color** or **Opacity**. The editor records a key at that time, sampling the other enabled channels and transforms. Each item shares one set of key times.
+3. Visibility changes at the next key. Color and opacity fade linearly by default. **Hold color** and **Hold opacity** keep the current value until the next key. Open **Animation tracks** to scrub each plot or use its arrow keys to jump between keys.
+4. **Stop** returns to the static appearance. Turning off a channel removes its values from every key and restores the static value. **Undo** restores the channel. **Remove keyframe** deletes the entire pose at the playhead.
+
+The inspector uses sRGB swatches. Keys store linear RGB and opacity in the range 0 to 1. Animated opacity enables transparency by default. Check **Transparent** if a material explicitly disables blending. Custom shader graphs can ignore the material tint. In scripted playback, a script that changes visibility from its starting value overrides the keyed visibility.
+
+Project saves, the website player and rendered frames use these channels. Object JSON stores boolean `visible` tracks on the object and `material.color` and `material.opacity` tracks on its drawable mesh. Reimport can put these on separate parent and child objects. The editor accepts these three typed paths, without evaluating arbitrary property access. Materials in arrays and individual RGB component tracks are unsupported. Missing channels in other clips use the original scene values. Values outside the supported range stop the import. GLB, glTF and USDZ export static appearance with their supported transform and morph animations. Save the project for editable appearance keys.
+
+### Timing, clips and interpolation
+
 The editor keeps authored key times on supported glTF and Three JSON tracks. Clips in a model follow one another in file order with a millisecond between them. The project timeline expands to fit. Models imported together can have overlapping ranges. Duplicate clip names receive distinct labels. **Project → Animation** selects one of up to 64 named ranges. The editor holds each stepped channel until its next key. In Object JSON, separate transform axes and morph weights can have different timing. For example, X can jump at the next key while Y moves continuously. A component track takes precedence over the corresponding part of a vector track. Project files preserve these independent holds, including after a key is inserted. Older whole-channel step and spherical modes still load. Linear quaternion tracks follow the shortest arc between orientations. New rotations authored in the editor still interpolate XYZ angles so a full turn plays through. The graph shows jumps as vertical steps. A position track with a jump has no continuous motion path.
 
 The editor approximates glTF `CUBICSPLINE` and supported Object JSON smooth and Bézier curves with extra editable keys. It checks each interval at one quarter, one half and three quarters. The editor compares the native curve with linear interpolation for numeric values and vectors, or shortest-arc interpolation for quaternions. A difference above 0.001 source units or 0.001 radians for rotations triggers another split and another round of checks. This sampling can miss narrow variations between probes. Export keeps the sampled motion and discards the original curve handles and tangents.

@@ -592,3 +592,72 @@ test("opens Object JSON world settings only on explicit replacement and keeps th
   await expect(page.locator("#toast")).toContainText("Import model");
   expect(await save()).toEqual(merged);
 });
+
+test("keys material fades and visibility without overwriting static appearance", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await menu(page, "Add", "Box");
+  const field = (label: string) =>
+    page.locator("#properties").getByLabel(label, { exact: true });
+  const original = await field("Hex color").inputValue();
+  await button(page, "Keyed appearance").click();
+  for (const label of [
+    "Animate visibility",
+    "Animate opacity",
+    "Animate color",
+  ])
+    await field(label).check();
+  await number(page, "Hex color", "#ff0000");
+  await number(page, "Time in seconds", "2");
+  await number(page, "Hex color", "#0000ff");
+  await number(page, "Opacity", "0");
+  await field("Visible").uncheck();
+  await button(page, "Animation tracks").click();
+  const tracks = page.locator("#tracks");
+  await expect(tracks.locator(".track-row")).toHaveCount(6);
+  await expect(
+    tracks.getByRole("button", { name: "Visible" }).locator("path").first(),
+  ).toHaveAttribute("d", /H[0-9.]+V/);
+  await number(page, "Time in seconds", "1");
+  await expect(field("Visible")).toBeChecked();
+  await expect(field("Opacity")).toHaveValue("0.5");
+  await expect(field("Hex color")).toHaveValue("#BC00BC");
+  await field("Hold color").check();
+  await expect(field("Hold color")).toBeChecked();
+  await button(page, "Undo").click();
+  await button(page, "Redo").click();
+  await number(page, "Time in seconds", "1.5");
+  await expect(field("Hex color")).toHaveValue("#BC00BC");
+  await expect(field("Opacity")).toHaveValue("0.25");
+  await number(page, "Time in seconds", "2");
+  await expect(field("Visible")).not.toBeChecked();
+  const model = JSON.parse((await download(page, "Object (.json)")).toString());
+  expect(model.animations[0].tracks).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: "bool", values: [true, true, false] }),
+      expect.objectContaining({ type: "number", values: [1, 0.5, 0] }),
+      expect.objectContaining({ type: "color" }),
+    ]),
+  );
+  expect(model.materials[0].color).toBe(parseInt(original.slice(1), 16));
+  expect(model.materials[0].opacity).toBe(1);
+  expect(model.materials[0].transparent).toBe(true);
+  await expect(field("Visible")).not.toBeChecked();
+  const saved = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  expect(saved.items[0].visible).toBe(true);
+  expect(saved.items[0].color.toUpperCase()).toBe(original);
+  expect(saved.items[0].keyframes[1]).toMatchObject({
+    time: 1,
+    appearance: { color: [0.5, 0, 0.5] },
+    interpolation: { color: "step" },
+  });
+  await button(page, "Stop").click();
+  await expect(field("Visible")).toBeChecked();
+  await expect(field("Opacity")).toHaveValue("1");
+  await expect(field("Hex color")).toHaveValue(original);
+  expect(errors).toEqual([]);
+});

@@ -153,9 +153,6 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
               (side) => change({ side }),
             ),
           ]),
-    numeric("Opacity", item.opacity ?? 1, 0, 1, (opacity) =>
-      change({ opacity }),
-    ),
     swatch("Emissive", item.emissive ?? "#000000", (emissive) =>
       change({ emissive }),
     ),

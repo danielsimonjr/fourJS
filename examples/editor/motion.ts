@@ -1,4 +1,4 @@
-import { Euler, Quaternion } from "fourJS/math";
+import { Euler, Quaternion, linearToSrgb, srgbToLinear } from "fourJS/math";
 import type { Item, Keyframe, KeyModes, Vec } from "./types.js";
 
 /** Locate the left key of a half-open interval, switching at the exact timestamp. */
@@ -60,6 +60,45 @@ export function held(mode: KeyModes[keyof KeyModes], component: number) {
   return mode === "step" || (Array.isArray(mode) && mode.includes(component));
 }
 
+/** Material animation targets a single editable draw, not a multi-finish assembly. */
+export function hasPaint(item: Item) {
+  return (
+    item.kind !== "Group" &&
+    !item.kind.endsWith(" Camera") &&
+    !item.kind.endsWith(" Light") &&
+    !["Body", "Wheels", "Cabin", "Antenna", "Sprite"].includes(item.kind)
+  );
+}
+
+function rgb(item: Item): Vec {
+  return (
+    item.sampledAppearance?.rgb ??
+    ([1, 3, 5].map((i) =>
+      srgbToLinear(parseInt(item.color.slice(i, i + 2), 16) / 255),
+    ) as Vec)
+  );
+}
+
+/** Capture only the appearance channels that were explicitly enabled. */
+export function appearanceKey(item: Item) {
+  const first = item.keyframes?.[0]?.appearance;
+  if (!first) return {};
+  return {
+    appearance: {
+      ...(first.visible !== undefined && { visible: item.visible }),
+      ...(first.opacity !== undefined && { opacity: item.opacity ?? 1 }),
+      ...(first.color && { color: rgb(item) }),
+    },
+  };
+}
+
+/** Restore static appearance without modifying the preview or its shared geometry. */
+export function restoreAppearance(item: Item): Item {
+  if (!item.sampledAppearance) return item;
+  const { sampledAppearance, ...authored } = item;
+  return { ...authored, ...sampledAppearance.base };
+}
+
 /** Evaluate transforms and blend weights without copying mesh buffers or changing history. */
 export function pose(item: Item, time: number): Item {
   const frames = item.keyframes;
@@ -85,6 +124,35 @@ export function pose(item: Item, time: number): Item {
     rotation: mix("rotation"),
     scale: mix("scale"),
   };
+  if (a.appearance) {
+    const start = a.appearance,
+      end = b.appearance!;
+    const { visible, opacity, color } = item;
+    result.sampledAppearance = {
+      base: item.sampledAppearance?.base ?? { visible, opacity, color },
+    };
+    if (start.visible !== undefined) result.visible = start.visible;
+    if (start.opacity !== undefined)
+      result.opacity =
+        a.interpolation?.opacity === "step"
+          ? start.opacity
+          : start.opacity + (end.opacity! - start.opacity) * u;
+    if (start.color) {
+      const channels = start.color.map((v, i) =>
+        a.interpolation?.color === "step" ? v : v + (end.color![i] - v) * u,
+      ) as Vec;
+      result.sampledAppearance.rgb = channels;
+      result.color =
+        "#" +
+        channels
+          .map((v) =>
+            Math.round(255 * linearToSrgb(v))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("");
+    }
+  }
   // A transform-only key in an older project retains the authored blend.
   if ((a.weights || b.weights) && item.mesh?.morphs) {
     result.sampledWeights = item.mesh.morphs.map(({ weight }, i) => {
@@ -99,6 +167,7 @@ export function pose(item: Item, time: number): Item {
 
 /** Commit a preview edit as the current pose while keeping target streams shared. */
 export function authoredPose(item: Item): Item {
+  item = restoreAppearance(item);
   const weights = item.sampledWeights;
   if (!weights) return item;
   const next = { ...item };
@@ -129,15 +198,91 @@ export function keyed(item: Item, time: number, exact = false): Item {
     rotation,
     scale,
     ...outgoing(item, at),
+    ...(item.keyframes?.[0]?.appearance &&
+      appearanceKey(item.sampledAppearance ? item : pose(item, at))),
   };
   if (item.mesh?.morphs)
     frame.weights =
       item.sampledWeights?.slice() ?? item.mesh.morphs.map((m) => m.weight);
   const rest = item.keyframes?.filter((k) => k.time !== at) ?? [];
   const next = {
-    ...item,
+    ...restoreAppearance(item),
     keyframes: [...rest, frame].sort((a, b) => a.time - b.time),
   };
   delete next.sampledWeights;
   return next;
+}
+
+/** Appearance edits are opt-in per item. Only the edited channel gets a new value. */
+export type AppearanceEdit =
+  | { channel: "color" | "opacity" | "visible"; enable: boolean }
+  | { channel: "color" | "opacity"; hold: boolean }
+  | { channel: "color"; value: string }
+  | { channel: "opacity"; value: number }
+  | { channel: "visible"; value: boolean };
+
+/** Apply one inspector command without baking the paused transform as the rest pose. */
+export function editAppearance(
+  item: Item,
+  at: number,
+  edit: AppearanceEdit,
+): Item {
+  const key = edit.channel;
+  if (key !== "visible" && !hasPaint(item))
+    throw Error("Select an object with one material.");
+  if ("enable" in edit) {
+    const keys = item.keyframes?.length
+      ? item.keyframes
+      : keyed(item, at, true).keyframes!;
+    return {
+      ...item,
+      keyframes: keys.map((frame) => {
+        const next: Keyframe = {
+          ...frame,
+          appearance: { ...frame.appearance },
+        };
+        const values = next.appearance!;
+        if (edit.enable) {
+          if (key === "color") values.color ??= rgb(item);
+          else if (key === "opacity") values.opacity ??= item.opacity ?? 1;
+          else values.visible ??= item.visible;
+        } else {
+          delete values[key];
+          if (!Object.keys(values).length) delete next.appearance;
+          if (key !== "visible" && frame.interpolation?.[key]) {
+            next.interpolation = { ...frame.interpolation };
+            delete next.interpolation[key];
+            if (!Object.keys(next.interpolation).length)
+              delete next.interpolation;
+          }
+        }
+        return next;
+      }),
+    };
+  }
+  if (item.keyframes?.[0]?.appearance?.[key] === undefined)
+    throw Error("Enable the channel before editing its keys.");
+  const keys = item.keyframes.some((k) => k.time === at)
+    ? item.keyframes.map((k) => (k.time === at ? { ...k } : k))
+    : keyed(pose(item, at), at, true).keyframes!;
+  const frame = keys.find((k) => k.time === at)!;
+  frame.appearance = { ...frame.appearance };
+  if ("hold" in edit) {
+    const modes = { ...frame.interpolation };
+    if (edit.hold) modes[edit.channel] = "step";
+    else delete modes[edit.channel];
+    if (Object.keys(modes).length) frame.interpolation = modes;
+    else delete frame.interpolation;
+  } else if (edit.channel === "color") {
+    if (!/^#[\da-f]{6}$/i.test(edit.value)) throw Error("Invalid color.");
+    frame.appearance.color = rgb({
+      ...item,
+      color: edit.value,
+      sampledAppearance: undefined,
+    });
+  } else if (edit.channel === "opacity") {
+    if (!(edit.value >= 0 && edit.value <= 1)) throw Error("Invalid opacity.");
+    frame.appearance.opacity = edit.value;
+  } else frame.appearance.visible = edit.value;
+  return { ...item, keyframes: keys };
 }
