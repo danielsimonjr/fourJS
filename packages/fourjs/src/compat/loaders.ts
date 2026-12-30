@@ -76,12 +76,27 @@ function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
   if (data.isInterleavedBufferAttribute === true) return;
   const source = geometry.attributes[key];
   const type = data.type as keyof typeof packedAttributes;
+  // The native parser validates each hint but combines uv and uv1 for GPU
+  // upload. Keep their individual hints in the editable JSON attributes.
+  const usage = data.usage as typeof source.webglUsage;
   if (
     type === "Float32Array" &&
     !data.normalized &&
     !data.isInstancedBufferAttribute
-  )
+  ) {
+    if (usage !== source.webglUsage)
+      geometry.setAttribute(
+        key,
+        new G.BufferAttribute(
+          source.native.array,
+          source.itemSize,
+          false,
+          "vertex",
+          usage,
+        ),
+      );
     return;
+  }
   const Type =
     data.isFloat16BufferAttribute === true
       ? G.Float16BufferAttribute
@@ -91,7 +106,7 @@ function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
     source.itemSize,
     data.normalized === true,
     "vertex",
-    source.webglUsage,
+    usage,
   );
   if (packed instanceof G.Float16BufferAttribute) {
     for (const word of packed.array)
@@ -106,7 +121,7 @@ function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
           source.itemSize,
           packed.normalized,
           data.meshPerAttribute as number,
-          source.webglUsage,
+          usage,
         )
       : packed,
   );
@@ -123,13 +138,9 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
       (data.morphAttributes !== undefined &&
         Object.keys(doc(data.morphAttributes)).length > 0) ||
       attrs.skinIndex ||
-      attrs.skinWeight ||
-      attrs.uv1 ||
-      attrs.tangent
+      attrs.skinWeight
     )
-      throw new TypeError(
-        "Unsupported instanced, morph, skin, secondary UV or tangent geometry.",
-      );
+      throw new TypeError("Unsupported instanced, morph or skin geometry.");
     for (const [key, attribute] of Object.entries(attrs)) {
       const input = doc(attribute);
       if (
@@ -143,7 +154,9 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
             input.type !== "Uint16Array" ||
             input.isInstancedBufferAttribute ||
             input.isInterleavedBufferAttribute)) ||
-        (!["position", "color", "normal", "uv"].includes(key) &&
+        (!["position", "color", "normal", "uv", "uv1", "tangent"].includes(
+          key,
+        ) &&
           !G.BufferAttribute.acceptsName(key))
       )
         throw new TypeError("Unsupported geometry attribute: " + key);

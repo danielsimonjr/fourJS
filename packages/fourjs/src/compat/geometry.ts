@@ -25,7 +25,14 @@ import {
 } from "./attributes.js";
 export * from "./attributes.js";
 
-const streams = { position: 3, normal: 3, uv: 2, color: 4 } as const;
+const streams = {
+  position: 3,
+  normal: 3,
+  uv: 2,
+  uv1: 2,
+  tangent: 4,
+  color: 4,
+} as const;
 function rgba(stream?: GeometryAttribute) {
   if (!stream || stream.itemSize === 4) return stream?.toFloat32();
   const result = new Float32Array(stream.count * 4);
@@ -78,8 +85,13 @@ export class BufferGeometry extends EventDispatcher {
     if (g.normals)
       this.attributes.normal = stream(g.normals, 3, usage?.normals);
     if (g.uvs) this.attributes.uv = stream(g.uvs, 2, usage?.uvs);
+    if (g.uvs1) this.attributes.uv1 = stream(g.uvs1, 2, usage?.uvs);
+    if (g.tangents)
+      this.attributes.tangent = stream(g.tangents, 4, usage?.tangents);
     if (g.colors) this.attributes.color = stream(g.colors, 4, usage?.colors);
-    for (const [key, attr] of g.attributes?.entries() ?? [])
+    for (const [key, attr] of g.attributes?.entries() ?? []) {
+      // A custom native input cannot shadow an existing standard stream.
+      if (Object.hasOwn(this.attributes, key)) continue;
       this.attributes[key] = attr.isFloat16BufferAttribute
         ? new Float16BufferAttribute(
             attr.array,
@@ -103,6 +115,7 @@ export class BufferGeometry extends EventDispatcher {
               attr.rate,
               attr.webglUsage,
             );
+    }
     this.index = g.indices
       ? new BufferAttribute(g.indices, 1, false, "vertex", usage?.indices)
       : null;
@@ -123,11 +136,13 @@ export class BufferGeometry extends EventDispatcher {
   }
   get native() {
     if (this.#changed) {
-      const { position, normal, uv, color } = this.attributes;
+      const { position, normal, uv, uv1, tangent, color } = this.attributes;
       const next = new NativeGeometry({
         positions: position?.toFloat32() ?? new Float32Array(),
         normals: normal?.toFloat32(),
         uvs: uv?.toFloat32(),
+        uvs1: uv1?.toFloat32(),
+        tangents: tangent?.toFloat32(),
         colors: rgba(color),
         indices:
           this.index?.array instanceof Uint8Array
@@ -138,7 +153,9 @@ export class BufferGeometry extends EventDispatcher {
       const usage = {
         positions: position?.webglUsage,
         normals: normal?.webglUsage,
-        uvs: uv?.webglUsage,
+        // Both UV sets use the same native allocation.
+        uvs: uv?.webglUsage ?? uv1?.webglUsage,
+        tangents: tangent?.webglUsage,
         colors: color?.webglUsage,
         indices: this.index?.webglUsage,
       };
@@ -169,6 +186,11 @@ export class BufferGeometry extends EventDispatcher {
             g.normals!.set(a.toFloat32());
           if (a === this.attributes.uv && a.array !== g.uvs)
             g.uvs!.set(a.toFloat32());
+          // An older wrapped geometry can have only a named input here.
+          if (a === this.attributes.uv1 && a.array !== g.uvs1)
+            g.uvs1?.set(a.toFloat32());
+          if (a === this.attributes.tangent && a.array !== g.tangents)
+            g.tangents?.set(a.toFloat32());
           if (a === this.attributes.color && a.array !== g.colors)
             g.colors!.set(rgba(a)!);
           if (a === this.index && a.array !== g.indices)
@@ -262,7 +284,7 @@ export class BufferGeometry extends EventDispatcher {
         : !NativeAttribute.acceptsName(name)
     )
       throw new TypeError(
-        "Expected xyz, uv, RGB or RGBA vertex data, or a valid named shader input.",
+        "Expected xyz, uv, xyzw tangent, RGB or RGBA vertex data, or a valid named shader input.",
       );
     this.attributes[name] = attribute;
     this.#changed = true;

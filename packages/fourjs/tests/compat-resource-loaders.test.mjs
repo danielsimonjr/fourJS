@@ -254,7 +254,7 @@ it("reads a minimal position buffer and rejects morph and instance semantics", (
         foo: { ...position, isInstancedBufferAttribute: true },
       },
     },
-    { attributes: { ...attributes, tangent: position } },
+    { attributes: { ...attributes, skinIndex: position } },
   ])
     expect(() => loader.parse({ data })).toThrow(/Unsupported/);
 });
