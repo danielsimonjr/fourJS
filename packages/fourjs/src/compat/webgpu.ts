@@ -27,13 +27,10 @@ export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   }
 }
 
-import { NodeMaterialBuilder, type NodeMaterial } from "@fourjs/materials";
+import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Color, type ColorRepresentation } from "./basic.js";
-import {
-  Material,
-  type MaterialParameters,
-  type MaterialState,
-} from "./material.js";
+import { type MaterialParameters } from "./material.js";
+import { GraphMaterial } from "./graph-material.js";
 import { snapshot, vec4, type TslNode } from "./tsl-core.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
@@ -45,7 +42,7 @@ export interface MeshBasicNodeMaterialParameters extends MaterialParameters {
 }
 
 /** Basic unlit surface accepting deferred numeric color and opacity expressions. */
-export class MeshBasicNodeMaterial extends Material {
+export class MeshBasicNodeMaterial extends GraphMaterial {
   readonly isNodeMaterial = true;
   readonly isMeshBasicNodeMaterial = true;
   override readonly type = "MeshBasicNodeMaterial";
@@ -55,27 +52,6 @@ export class MeshBasicNodeMaterial extends Material {
   #colorNode?: TslNode | null;
   #opacityNode?: TslNode | null;
   #constant = new Color();
-  // Compiling a graph can fail. Editing render state must neither build a
-  // pending graph nor replace the native material before validation succeeds.
-  readonly #state: MaterialState = {
-    visible: true,
-    opacity: 1,
-    transparent: false,
-    depthWrite: true,
-    depthTest: true,
-    colorWrite: true,
-    depthFunc: "lequal",
-    side: "front",
-    shadowSide: null,
-    allowOverride: true,
-    forceSinglePass: false,
-    alphaToCoverage: false,
-    polygonOffset: undefined,
-  };
-  declare protected nativeMaterial?: NodeMaterial;
-  protected override get renderState() {
-    return this.#state;
-  }
   constructor(options: MeshBasicNodeMaterialParameters = {}) {
     super();
     this.setValues(options);
@@ -133,30 +109,9 @@ export class MeshBasicNodeMaterial extends Material {
       this.#colorNode = this.colorNode;
       this.#opacityNode = this.opacityNode;
     }
-    this.nativeMaterial.visible = this.visible;
-    this.nativeMaterial.side = this.#state.side;
-    this.nativeMaterial.shadowSide = this.#state.shadowSide;
-    this.nativeMaterial.forceSinglePass = this.forceSinglePass;
-    this.nativeMaterial.allowOverride = this.allowOverride;
-    this.nativeMaterial.alphaToCoverage = this.alphaToCoverage;
-    this.nativeMaterial.colorWrite = this.colorWrite;
-    this.nativeMaterial.depthFunc = this.#state.depthFunc;
-    if (
-      this.nativeMaterial.polygonOffset?.factor !==
-        this.#state.polygonOffset?.factor ||
-      this.nativeMaterial.polygonOffset?.units !==
-        this.#state.polygonOffset?.units
-    )
-      this.nativeMaterial.polygonOffset = this.#state.polygonOffset;
-    this.nativeMaterial.depthTest = this.depthTest;
-    this.nativeMaterial.depthWrite = this.depthWrite;
-    this.nativeMaterial.opacity =
-      this.transparent && !this.opacityNode ? this.opacity : 1;
-    return this.nativeMaterial;
-  }
-  override dispose() {
-    this.nativeMaterial?.dispose();
-    this.nativeMaterial = undefined;
-    this.dispatchEvent({ type: "dispose" });
+    return this.syncGraph(
+      this.nativeMaterial,
+      this.transparent && !this.opacityNode ? this.opacity : 1,
+    );
   }
 }

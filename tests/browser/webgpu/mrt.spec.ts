@@ -108,3 +108,6 @@ canvasTest(
 
 import { registerViewClearsTest } from "../fixtures/compat-view-clears-check.js";
 registerViewClearsTest(true);
+
+import { registerSurfaceTest } from "../fixtures/compat-surface-check.js";
+registerSurfaceTest(true);

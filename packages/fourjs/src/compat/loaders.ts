@@ -5,6 +5,7 @@ import {
 } from "@fourjs/assets";
 import { Loader } from "./file-loader.js";
 import { Material } from "./material.js";
+import { MeshNormalMaterial, MeshDepthMaterial } from "./surface-materials.js";
 import {
   parseThreeBufferGeometry,
   type WebglBufferUsage,
@@ -49,7 +50,7 @@ import {
   FogExp2,
 } from "./lights.js";
 import { Bone, Skeleton, SkinnedMesh } from "./skinning.js";
-import { Vector3, Sphere, Matrix4 } from "./math.js";
+import { Vector2, Vector3, Sphere, Matrix4 } from "./math.js";
 import { InstancedMesh, maxInstances } from "./instanced-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
@@ -463,6 +464,14 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
     throw new RangeError("Invalid texture unpack alignment.");
   return texture;
 }
+function textureSlots(type: unknown): readonly string[] {
+  if (type === "MeshNormalMaterial")
+    return ["normalMap", "bumpMap", "displacementMap"];
+  if (type === "MeshDepthMaterial")
+    return ["map", "alphaMap", "displacementMap"];
+  return ["map"];
+}
+
 function materialFrom(
   d: Doc,
   textures: ReadonlyMap<string, Texture>,
@@ -473,6 +482,8 @@ function materialFrom(
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
     points = type === "PointsMaterial",
     sprite = type === "SpriteMaterial",
+    normal = type === "MeshNormalMaterial",
+    depth = type === "MeshDepthMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
     !bare &&
@@ -480,12 +491,19 @@ function materialFrom(
     !line &&
     !points &&
     !sprite &&
+    !normal &&
+    !depth &&
     !physical &&
     type !== "MeshStandardMaterial"
   )
     throw new TypeError("Unsupported material: " + type);
+  const supported = textureSlots(type);
   for (const key of Object.keys(d))
-    if (key.endsWith("Map") && d[key] != null)
+    if (
+      (key === "map" || key.endsWith("Map")) &&
+      d[key] != null &&
+      !supported.includes(key)
+    )
       throw new TypeError("Unsupported texture binding: " + key);
   if (
     (d.blending !== undefined && d.blending !== 1) ||
@@ -495,10 +513,12 @@ function materialFrom(
     d.uniforms != null ||
     (bare && (d.map != null || d.color !== undefined || d.vertexColors)) ||
     d.stencilWrite ||
-    (!sprite && d.alphaHash) ||
+    (!sprite && !depth && d.alphaHash) ||
+    ((normal || depth) && (d.vertexColors || d.color !== undefined)) ||
+    (depth && d.flatShading) ||
     d.premultipliedAlpha ||
     d.fog === false ||
-    ((bare || basic || line) && d.alphaTest)
+    ((bare || basic || line || normal) && d.alphaTest)
   )
     throw new TypeError("Unsupported material render state.");
   const options: MeshPhysicalMaterialParameters = {};
@@ -579,7 +599,36 @@ function materialFrom(
   if (d.userData !== undefined) options.userData = doc(d.userData);
   let material: Material;
   if (bare) material = new Material(options);
-  else if (sprite)
+  else if (normal || depth) {
+    const resolve = (key: string) =>
+      d[key] == null ? undefined : byId(textures, d[key]);
+    const surface = {
+      ...options,
+      displacementMap: resolve("displacementMap"),
+      displacementScale: number(d, "displacementScale"),
+      displacementBias: number(d, "displacementBias"),
+      wireframeLinewidth: number(d, "wireframeLinewidth"),
+    };
+    material = normal
+      ? new MeshNormalMaterial({
+          ...surface,
+          normalMap: resolve("normalMap"),
+          normalMapType: number(d, "normalMapType"),
+          normalScale:
+            d.normalScale === undefined
+              ? undefined
+              : new Vector2().fromArray(vector(d.normalScale, 2)),
+          bumpMap: resolve("bumpMap"),
+          bumpScale: number(d, "bumpScale"),
+        })
+      : new MeshDepthMaterial({
+          ...surface,
+          map: resolve("map"),
+          alphaMap: resolve("alphaMap"),
+          alphaHash: d.alphaHash === undefined ? undefined : bool(d.alphaHash),
+          depthPacking: number(d, "depthPacking"),
+        });
+  } else if (sprite)
     material = new SpriteMaterial({
       ...options,
       rotation: number(d, "rotation"),
@@ -662,8 +711,8 @@ function textureBindings(textures: Record<string, Texture>) {
   return result;
 }
 
-// Decode only the image and texture referenced by the material's color map.
-function embeddedRecord(input: unknown, key: string) {
+// Index definitions once. Only images referenced by the material are decoded.
+function embeddedRecords(input: unknown) {
   const table = new Map<string, Doc>();
   for (const entry of records(input)) {
     const record = doc(entry),
@@ -671,7 +720,7 @@ function embeddedRecord(input: unknown, key: string) {
     unique(table, uuid);
     table.set(uuid, record);
   }
-  return byId(table, key);
+  return table;
 }
 
 /** Load declarative materials from the same closed set of native surfaces as ObjectLoader. */
@@ -704,7 +753,7 @@ export class MaterialLoader extends Loader<Material> {
     onError?: (error: unknown) => void,
   ): void {
     const bindings = this.textures;
-    let embedded: Texture | undefined;
+    let embedded: Texture[] = [];
     void this.request(
       url,
       onLoad,
@@ -718,7 +767,7 @@ export class MaterialLoader extends Loader<Material> {
       },
       (material) => {
         material.dispose();
-        embedded?.dispose();
+        for (const texture of embedded) texture.dispose();
       },
     );
   }
@@ -726,24 +775,36 @@ export class MaterialLoader extends Loader<Material> {
   #read(
     input: unknown,
     bindings: Record<string, Texture>,
-  ): { material: Material; embedded?: Texture } {
+  ): { material: Material; embedded: Texture[] } {
     const d = doc(input),
       textures = textureBindings(bindings);
-    if (d.map == null || textures.has(id(d.map)))
-      return { material: materialFrom(d, textures) };
-    const key = id(d.map);
-    const definition = embeddedRecord(d.textures, key);
-    const imageKey = id(definition.image);
-    const image = imageFrom(embeddedRecord(d.images, imageKey));
-    image.uuid = imageKey;
-    const texture = textureFrom(definition, new Map([[imageKey, image]]));
-    texture.uuid = key;
+    const embedded: Texture[] = [];
+    const images = new Map<string, TextureSource>();
+    let definitions: Map<string, Doc> | undefined;
+    let sources: Map<string, Doc> | undefined;
     try {
-      texture.validate();
-      textures.set(key, texture);
-      return { material: materialFrom(d, textures), embedded: texture };
+      for (const slot of textureSlots(d.type)) {
+        if (d[slot] == null) continue;
+        const key = id(d[slot]);
+        if (textures.has(key)) continue;
+        definitions ??= embeddedRecords(d.textures);
+        const definition = byId(definitions, key);
+        const imageKey = id(definition.image);
+        if (!images.has(imageKey)) {
+          sources ??= embeddedRecords(d.images);
+          const image = imageFrom(byId(sources, imageKey));
+          image.uuid = imageKey;
+          images.set(imageKey, image);
+        }
+        const texture = textureFrom(definition, images);
+        embedded.push(texture);
+        texture.uuid = key;
+        texture.validate();
+        textures.set(key, texture);
+      }
+      return { material: materialFrom(d, textures), embedded };
     } catch (error) {
-      texture.dispose();
+      for (const texture of embedded) texture.dispose();
       throw error;
     }
   }
@@ -985,11 +1046,6 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             );
           const geometry = byId(geometries, d.geometry);
           const material = byId(materials, d.material);
-          if (d.type === "Mesh" && material.type === "Material") {
-            if (geometry.native.mode !== "triangles")
-              throw new RangeError("Mesh needs complete triangles.");
-            return new Mesh(geometry, material);
-          }
           if (d.type === "Points" && material instanceof PointsMaterial)
             return new Points(geometry, material);
           if (material instanceof LineBasicMaterial) {
@@ -998,12 +1054,17 @@ export class ObjectLoader extends JsonLoader<Object3D> {
             if (d.type === "LineSegments")
               return new LineSegments(geometry, material);
           }
+          const instanceSurface =
+            material instanceof MeshBasicMaterial ||
+            material instanceof MeshStandardMaterial;
           if (
             (d.type === "Mesh" ||
               d.type === "SkinnedMesh" ||
               d.type === "InstancedMesh") &&
-            (material instanceof MeshBasicMaterial ||
-              material instanceof MeshStandardMaterial)
+            (instanceSurface ||
+              material.type === "Material" ||
+              material instanceof MeshDepthMaterial ||
+              material instanceof MeshNormalMaterial)
           ) {
             // A JSON Mesh always names a surface. Only explicit native
             // geometry supplied by a caller can opt into a point mesh.
@@ -1015,6 +1076,10 @@ export class ObjectLoader extends JsonLoader<Object3D> {
               return mesh;
             }
             if (d.type === "InstancedMesh") {
+              if (!instanceSurface)
+                throw new TypeError(
+                  "InstancedMesh requires a basic or standard mesh material.",
+                );
               const matrix = instanceArray(d.instanceMatrix, 16);
               const array = matrix.values;
               const capacity = array.length / 16;
