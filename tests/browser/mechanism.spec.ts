@@ -321,10 +321,8 @@ const MINIMUM_HITS_PER_LAMP = 3;
  *
  * A lamp is latched for only ~13 % of a revolution (the switch trips 0.07 m
  * short of a 0.85 m throw, which the carriage crosses at nearly zero speed), so
- * a screenshot has about a one-in-eight chance of catching one. The loop
- * samples as fast as it can screenshot (~150 ms) and stops as soon as **both**
- * lamps have been caught; the probe caught both within the first six seconds on
- * both runs, and 15 s is ~100 samples, i.e. ~13 expected sightings per lamp.
+ * a screenshot has about a one-in-eight chance of catching one. Sample every
+ * 100 ms of the browser clock until both lamps have shown both states.
  */
 const LAMP_WATCH_SECONDS = 15;
 
@@ -706,6 +704,10 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
   test("runs steadily: both limit switches latch and the mechanism moves (§28, §109)", async ({
     page,
   }) => {
+    // Observe the initial counters before the first physics update. A busy
+    // runner can otherwise finish a revolution before the first read.
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
     const errors = await openMechanism(page);
     const canvas = page.locator("#scene");
     await waitForRunning(page);
@@ -716,9 +718,10 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
     expect(before.left).toBe(0);
     expect(before.right).toBe(0);
 
-    // Two frames 200 ms apart, taken while the mechanism is driven.
+    // The first animation callback seeds the clock, the next draws the scene.
+    await page.clock.runFor(32);
     const firstFrame = await grab(canvas);
-    await waitForFrames(page, framesFor(0.2));
+    await page.clock.runFor(200);
     const secondFrame = await grab(canvas);
 
     const moving = regionDelta(firstFrame, secondFrame, MECHANISM_REGION);
@@ -742,22 +745,15 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
       ).toBeLessThanOrEqual(STATIC_REGION_CHANGED_MAXIMUM);
     }
 
-    // Watch the lamps until both have been caught latched, and for at least the
-    // counter window. A lamp is latched for ~13 % of a revolution, so this
-    // samples as fast as it can screenshot rather than on a fixed cadence.
-    const startedAt = Date.now();
-    const deadline = startedAt + LAMP_WATCH_SECONDS * 1000;
+    // Keep the same observation window regardless of screenshot latency.
+    const startedAt = await page.evaluate(() => performance.now());
     let leftLatchedSeen = false;
     let rightLatchedSeen = false;
     let leftOpenSeen = false;
     let rightOpenSeen = false;
     let samples = 0;
-    while (
-      Date.now() < deadline &&
-      (!leftLatchedSeen ||
-        !rightLatchedSeen ||
-        Date.now() - startedAt < WATCH_SECONDS * 1000)
-    ) {
+    while (samples * 100 < LAMP_WATCH_SECONDS * 1000) {
+      await page.clock.runFor(100);
       const frame = await grab(canvas);
       samples += 1;
       const left = meanColor(frame, LEFT_LAMP_REGION);
@@ -770,8 +766,13 @@ test.describe("§109: a jointed mechanism, running and reconfigurable in the bro
         colorDistance(left, LAMP_OPEN_RGB) <= COLOR_MATCH_TOLERANCE;
       rightOpenSeen ||=
         colorDistance(right, LAMP_OPEN_RGB) <= COLOR_MATCH_TOLERANCE;
+      if (leftLatchedSeen && rightLatchedSeen && leftOpenSeen && rightOpenSeen)
+        break;
     }
-    const watched = (Date.now() - startedAt) / 1000;
+    const remaining = WATCH_SECONDS * 1000 - samples * 100;
+    if (remaining > 0) await page.clock.runFor(remaining);
+    const watched =
+      ((await page.evaluate(() => performance.now())) - startedAt) / 1000;
 
     // Both lamps were seen in **both** states, so each one is a switch and not
     // a quad that happens to be painted magenta.

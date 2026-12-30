@@ -49,14 +49,24 @@ for (const kit of SOLVER_KITS) {
       }
     };
 
-    it("repeats digests and events exactly across two in-process runs", async () => {
-      const a = await run();
-      const b = await run();
-      expect(b.digests).toEqual(a.digests);
-      expect(b.events).toEqual(a.events);
-      expect(new Set(a.digests).size).toBeGreaterThan(100);
-      expect(a.events.length).toBeGreaterThan(4);
-    });
+    // The full 480-step comparison took 6.3 s on the shared CI host and
+    // 5.4 s in 3D alongside concurrent software-rendering jobs.
+    const repeatOptions =
+      process.env["RUNNER_ENVIRONMENT"] === "self-hosted"
+        ? { timeout: 15_000 }
+        : {};
+    it(
+      "repeats digests and events exactly across two in-process runs",
+      repeatOptions,
+      async () => {
+        const a = await run();
+        const b = await run();
+        expect(b.digests).toEqual(a.digests);
+        expect(b.events).toEqual(a.events);
+        expect(new Set(a.digests).size).toBeGreaterThan(100);
+        expect(a.events.length).toBeGreaterThan(4);
+      },
+    );
 
     it("re-derives a continuation exactly after a snapshot restore", async () => {
       const rig = await createRig();
