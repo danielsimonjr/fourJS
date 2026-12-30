@@ -11547,7 +11547,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/geometry.ts` - The compatibility API accepts integer-valued float indices as well as
+### `packages/fourjs/src/compat/geometry.ts` - Repeats the same topology with per-instance shader inputs. The native
 
 **Workspace Dependencies:**
 
@@ -11576,10 +11576,10 @@ The codebase is organized into the following modules:
 - Classes:
 
   ```text
-  BufferGeometry, BoxGeometry, PlaneGeometry, CircleGeometry, SphereGeometry, RingGeometry,
-  CylinderGeometry, ConeGeometry, CapsuleGeometry, LatheGeometry, TorusGeometry, TorusKnotGeometry,
-  TetrahedronGeometry, OctahedronGeometry, DodecahedronGeometry, IcosahedronGeometry,
-  WireframeGeometry, EdgesGeometry, PolyhedronGeometry, TubeGeometry
+  BufferGeometry, InstancedBufferGeometry, BoxGeometry, PlaneGeometry, CircleGeometry, SphereGeometry,
+  RingGeometry, CylinderGeometry, ConeGeometry, CapsuleGeometry, LatheGeometry, TorusGeometry,
+  TorusKnotGeometry, TetrahedronGeometry, OctahedronGeometry, DodecahedronGeometry,
+  IcosahedronGeometry, WireframeGeometry, EdgesGeometry, PolyhedronGeometry, TubeGeometry
   ```
 
 - Interfaces: `PrimitiveConstructor`
@@ -12732,10 +12732,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                            |
-| `@fourjs/render`    | `ShaderCameraBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, ShaderAttributeReference, ShaderCameraMember, ShaderDrawHooks, ShaderTransformMember` |
+| Package             | Import                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                                                       |
+| `@fourjs/render`    | `ShaderCameraBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, setGeometryAttributeRates, ShaderAttributeReference, ShaderCameraMember, ShaderDrawHooks, ShaderTransformMember` |
 
 **Internal Dependencies:**
 
@@ -12746,7 +12746,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `cameraValue`, `transformValue`, `streamValue`, `tslAttributeHooks`
+- Functions: `cameraValue`, `transformValue`, `inferAttributeRate`, `streamValue`, `tslAttributeHooks`
 
 ---
 
@@ -12767,7 +12767,7 @@ The codebase is organized into the following modules:
 | `./attributes.js`             | `InstancedBufferAttribute, Uint8ClampedBufferAttribute`                               | Import             |
 | `./object3d.js`               | `Object3D`                                                                            | Import (type-only) |
 | `./tsl-core.js`               | `node, snapshot, TslInput, TslNode`                                                   | Import             |
-| `./tsl-attribute-bindings.js` | `cameraValue, streamValue, transformValue`                                            | Import             |
+| `./tsl-attribute-bindings.js` | `cameraValue, streamValue, inferAttributeRate, transformValue`                        | Import             |
 | `./tsl-uv.js`                 | `faceDirection, modelWorldMatrix, normalGeometry, normalWorldGeometry, positionLocal` | Import             |
 
 **Exports:**
@@ -22872,7 +22872,7 @@ The codebase is organized into the following modules:
 | `./convolution.js`                    | `createConvolutionEffect, createDirectionalBlurEffect, createGaussianKernel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./shader-background.js`              | `ShaderBackgroundBindings, getSceneBackgroundDefaults, setSceneBackgroundDefaults, SceneBackgroundDefaults`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./shader-light.js`                   | `ShaderLightBindings, ShaderBoundLight, ShaderLightProperty`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
-| `./shader-attribute-references.js`    | `setShaderAttributeReferences, resolveShaderAttributeReference, ShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
+| `./shader-attribute-references.js`    | `setShaderAttributeReferences, setGeometryAttributeRates, usesGeometryAttributeRate, resolveShaderAttributeReference, ShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./shader-buffer-attribute.js`        | `bindShaderBufferAttribute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./shader-vertex-color.js`            | `resolveShaderVertexColor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export             |
 | `./shader-velocity.js`                | `ShaderVelocityBindings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
@@ -23063,15 +23063,16 @@ The codebase is organized into the following modules:
   createLuminosityHighPassEffect, createConvolutionEffect, createDirectionalBlurEffect,
   createGaussianKernel, ShaderBackgroundBindings, getSceneBackgroundDefaults,
   setSceneBackgroundDefaults, SceneBackgroundDefaults, ShaderLightBindings, ShaderBoundLight,
-  ShaderLightProperty, setShaderAttributeReferences, resolveShaderAttributeReference,
-  ShaderAttributeReference, bindShaderBufferAttribute, resolveShaderVertexColor,
-  ShaderVelocityBindings, shaderToneMapRgb, shaderToneMapping, shaderToneMappingExposure,
-  updateShaderToneMappingExposure, ShaderToneMappingOperator, shaderRenderOutput,
-  ShaderRenderOutputOptions, filmicToneShader, ExternalTexture, createPoissonDenoisePass,
-  PoissonDenoiseOptions, getSceneBackgroundColor, setSceneBackgroundColor, getSceneTextureBackground,
-  setSceneTextureBackground, packStandardLightClusters, StandardLightClusterOptions, LightMapper,
-  IrradianceSampler, LightMapperOptions, assignClusteredLights, ClusteredLambertMaterial,
-  ClusteredLambertOptions, scalarVolumeParameters, ScalarVolume, createCopyEffect, createBlendEffect,
+  ShaderLightProperty, setShaderAttributeReferences, setGeometryAttributeRates,
+  usesGeometryAttributeRate, resolveShaderAttributeReference, ShaderAttributeReference,
+  bindShaderBufferAttribute, resolveShaderVertexColor, ShaderVelocityBindings, shaderToneMapRgb,
+  shaderToneMapping, shaderToneMappingExposure, updateShaderToneMappingExposure,
+  ShaderToneMappingOperator, shaderRenderOutput, ShaderRenderOutputOptions, filmicToneShader,
+  ExternalTexture, createPoissonDenoisePass, PoissonDenoiseOptions, getSceneBackgroundColor,
+  setSceneBackgroundColor, getSceneTextureBackground, setSceneTextureBackground,
+  packStandardLightClusters, StandardLightClusterOptions, LightMapper, IrradianceSampler,
+  LightMapperOptions, assignClusteredLights, ClusteredLambertMaterial, ClusteredLambertOptions,
+  scalarVolumeParameters, ScalarVolume, createCopyEffect, createBlendEffect,
   createTextureOverlayEffect, createDepthVisualizationEffect, DepthVisualizationOptions,
   MaskedEffectSequence, MaskedEffectStep, ShaderRenderTexture, convertToShaderTexture,
   ShaderRenderTextureOptions, MultiscaleBloomPass, markTextureUpdateRanges, copyTextureSource,
@@ -24414,7 +24415,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Types: `ShaderAttributeReference`
-- Functions: `setDerivedShaderAttribute`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`
+- Functions: `setDerivedShaderAttribute`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `setGeometryAttributeRates`, `usesGeometryAttributeRate`
 
 ---
 
@@ -26619,6 +26620,7 @@ The codebase is organized into the following modules:
 | File              | Imports                                                                                                                                                                                                                                                                                                              | Type               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `./gl-program.js` | `COLOR_ATTRIBUTE_LOCATION, GL, JOINTS_ATTRIBUTE_LOCATION, NORMAL_ATTRIBUTE_LOCATION, TANGENT_ATTRIBUTE_LOCATION, NORMAL1_ATTRIBUTE_LOCATION, POSITION_ATTRIBUTE_LOCATION, POSITION1_ATTRIBUTE_LOCATION, UV_ATTRIBUTE_LOCATION, WEIGHTS_ATTRIBUTE_LOCATION, morphNormalLocation, morphPositionLocation, WebglContext` | Import             |
+| `./gl-batch.js`   | `InstanceGlContext`                                                                                                                                                                                                                                                                                                  | Import (type-only) |
 | `./gl-program.js` | `GlBuffer, GlVertexArray`                                                                                                                                                                                                                                                                                            | Import (type-only) |
 
 **Exports:**
@@ -26775,10 +26777,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                      |
-| ---------------- | ----------------------------------------------------------- |
-| `@fourjs/render` | `resolveShaderVertexColor, resolveShaderAttributeReference` |
-| `@fourjs/render` | `NodeRenderItem, ShaderCustomAttribute`                     |
+| Package          | Import                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `resolveShaderVertexColor, resolveShaderAttributeReference, usesGeometryAttributeRate` |
+| `@fourjs/render` | `NodeRenderItem, ShaderCustomAttribute`                                                |
 
 **Internal Dependencies:**
 
@@ -28864,7 +28866,7 @@ The codebase is organized into the following modules:
 | `@fourjs/render` | `isShaderComparison, isShaderIntegerType, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, resolveNodeEnvironment, writeEffectViewport`                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@fourjs/render` | `effectColorAttachments, effectAttachmentFeedback, EffectRenderPass`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@fourjs/scene`  | `Node`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference, usesGeometryAttributeRate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@fourjs/render` | `EffectDestinationRect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@fourjs/render` | `renderItemFace`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@fourjs/core`   | `DEV, FourError, devWarnOnce, Disposable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -34170,10 +34172,10 @@ The codebase is organized into the following modules:
 
 ## Circular Dependency Analysis
 
-**15 cyclic components detected** (strongly connected components of the import graph):
+**16 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 0 (0 files; require attention)
-- **Type-only components**: 15 (36 files; a type-only import closes each cycle)
+- **Type-only components**: 16 (38 files; a type-only import closes each cycle)
 
 ### Type-Only Cyclic Components
 
@@ -34195,11 +34197,11 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (5): `packages/math/src/matrix3.ts`, `packages/math/src/matrix4.ts`, `packages/math/src/quaternion.ts`, `packages/math/src/vector2.ts`, `packages/math/src/vector3.ts`
 - packages/physics/src/solver-registry.ts -> packages/physics/src/world.ts -> packages/physics/src/solver-registry.ts
   - Members (2): `packages/physics/src/solver-registry.ts`, `packages/physics/src/world.ts`
+- packages/render-webgl/src/gl-batch.ts -> packages/render-webgl/src/gl-geometry.ts -> packages/render-webgl/src/gl-batch.ts
+  - Members (2): `packages/render-webgl/src/gl-batch.ts`, `packages/render-webgl/src/gl-geometry.ts`
 - packages/render-webgl/src/gl-particles-registry.ts -> packages/render-webgl/src/gl-particles.ts -> packages/render-webgl/src/gl-particles-registry.ts
   - Members (2): `packages/render-webgl/src/gl-particles-registry.ts`, `packages/render-webgl/src/gl-particles.ts`
-- packages/render-webgl/src/gl-probe-grid-registry.ts -> packages/render-webgl/src/gl-program.ts -> packages/render-webgl/src/gl-probe-grid-registry.ts
-  - Members (2): `packages/render-webgl/src/gl-probe-grid-registry.ts`, `packages/render-webgl/src/gl-program.ts`
-- ... and 5 more
+- ... and 6 more
 
 ---
 
@@ -34701,21 +34703,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4525    |
+| Total Source Files          | 4530    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1171379 |
-| Total Exports               | 15175   |
-| Total Re-exports            | 5487    |
-| Total Classes               | 899     |
+| Total Lines of Code         | 1172021 |
+| Total Exports               | 15182   |
+| Total Re-exports            | 5489    |
+| Total Classes               | 900     |
 | Total Interfaces            | 2011    |
-| Total Functions             | 3875    |
+| Total Functions             | 3879    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2248    |
 | Runtime Cyclic Components   | 0       |
-| Type-only Cyclic Components | 15      |
+| Type-only Cyclic Components | 16      |
 | Files in Runtime Cycles     | 0       |
-| Files in Type-only Cycles   | 36      |
+| Files in Type-only Cycles   | 38      |
 
 ---
 

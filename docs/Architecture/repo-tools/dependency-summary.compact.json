@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4525,
-    "e": 15175,
-    "re": 5487
+    "f": 4530,
+    "e": 15182,
+    "re": 5489
   },
   "s": {
-    "loc": 1171379,
-    "cls": 899,
+    "loc": 1172021,
+    "cls": 900,
     "int": 2011,
-    "fn": 3875,
+    "fn": 3879,
     "tg": 77,
     "en": 25,
     "co": 2266,
     "toi": 2248
   },
-  "c": { "rtc": 0, "toc": 15, "rtf": 0, "tof": 36, "rtp": [] },
+  "c": { "rtc": 0, "toc": 16, "rtf": 0, "tof": 38, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -462,6 +462,7 @@
         "Fog",
         "FogExp2",
         "BufferGeometry",
+        "InstancedBufferGeometry",
         "BoxGeometry",
         "PlaneGeometry",
         "CircleGeometry",

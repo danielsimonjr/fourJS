@@ -24228,7 +24228,7 @@
         "functions": ["linked"]
       },
       "packages/fourjs/src/compat/geometry.ts": {
-        "description": "The compatibility API accepts integer-valued float indices as well as",
+        "description": "Repeats the same topology with per-instance shader inputs. The native",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -24308,6 +24308,7 @@
         ],
         "exports": [
           "BufferGeometry",
+          "InstancedBufferGeometry",
           "BoxGeometry",
           "PlaneGeometry",
           "CircleGeometry",
@@ -24331,6 +24332,7 @@
         "reExported": ["* from ./attributes.js", "* from ./interleaved.js"],
         "classes": [
           "BufferGeometry",
+          "InstancedBufferGeometry",
           "BoxGeometry",
           "PlaneGeometry",
           "CircleGeometry",
@@ -27176,6 +27178,7 @@
               "createShaderPropertyUpdates",
               "createShaderTransformReader",
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
               "ShaderAttributeReference",
               "ShaderCameraMember",
               "ShaderDrawHooks",
@@ -27186,12 +27189,14 @@
         "exports": [
           "cameraValue",
           "transformValue",
+          "inferAttributeRate",
           "streamValue",
           "tslAttributeHooks"
         ],
         "functions": [
           "cameraValue",
           "transformValue",
+          "inferAttributeRate",
           "streamValue",
           "tslAttributeHooks"
         ]
@@ -27223,7 +27228,12 @@
           },
           {
             "file": "./tsl-attribute-bindings.js",
-            "imports": ["cameraValue", "streamValue", "transformValue"]
+            "imports": [
+              "cameraValue",
+              "streamValue",
+              "inferAttributeRate",
+              "transformValue"
+            ]
           },
           {
             "file": "./tsl-uv.js",
@@ -53098,6 +53108,8 @@
             "file": "./shader-attribute-references.js",
             "imports": [
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
+              "usesGeometryAttributeRate",
               "resolveShaderAttributeReference",
               "ShaderAttributeReference"
             ],
@@ -54154,6 +54166,8 @@
           "ShaderBoundLight",
           "ShaderLightProperty",
           "setShaderAttributeReferences",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate",
           "resolveShaderAttributeReference",
           "ShaderAttributeReference",
           "bindShaderBufferAttribute",
@@ -54920,6 +54934,8 @@
           "ShaderBoundLight",
           "ShaderLightProperty",
           "setShaderAttributeReferences",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate",
           "resolveShaderAttributeReference",
           "ShaderAttributeReference",
           "bindShaderBufferAttribute",
@@ -57424,12 +57440,16 @@
         "exports": [
           "setDerivedShaderAttribute",
           "setShaderAttributeReferences",
-          "resolveShaderAttributeReference"
+          "resolveShaderAttributeReference",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate"
         ],
         "functions": [
           "setDerivedShaderAttribute",
           "setShaderAttributeReferences",
-          "resolveShaderAttributeReference"
+          "resolveShaderAttributeReference",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate"
         ]
       },
       "packages/render/src/shader-background.ts": {
@@ -61291,6 +61311,11 @@
             ]
           },
           {
+            "file": "./gl-batch.js",
+            "imports": ["InstanceGlContext"],
+            "typeOnly": true
+          },
+          {
             "file": "./gl-program.js",
             "imports": ["GlBuffer", "GlVertexArray"],
             "typeOnly": true
@@ -61541,7 +61566,8 @@
             "directory": "packages/render",
             "imports": [
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ]
           },
           {
@@ -68004,7 +68030,8 @@
             "imports": [
               "countDraw",
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ]
           },
           {
@@ -82137,6 +82164,17 @@
           "packages/physics/src/solver-registry.ts",
           "packages/physics/src/world.ts",
           "packages/physics/src/solver-registry.ts"
+        ]
+      },
+      {
+        "members": [
+          "packages/render-webgl/src/gl-batch.ts",
+          "packages/render-webgl/src/gl-geometry.ts"
+        ],
+        "cycle": [
+          "packages/render-webgl/src/gl-batch.ts",
+          "packages/render-webgl/src/gl-geometry.ts",
+          "packages/render-webgl/src/gl-batch.ts"
         ]
       },
       {

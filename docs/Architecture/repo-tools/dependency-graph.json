@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4525,
+    "totalFiles": 4530,
     "totalModules": 6,
-    "totalExports": 15175
+    "totalExports": 15182
   },
   "modules": {
     "benchmarks": {
@@ -15567,6 +15567,38 @@
               "NearestFilter",
               "ClampToEdgeWrapping"
             ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-instanced-geometry.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["usesGeometryAttributeRate"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -41817,6 +41849,8 @@
             "imports": [
               "beginShaderDrawUpdates",
               "setShaderAttributeReferences",
+              "usesGeometryAttributeRate",
+              "setGeometryAttributeRates",
               "resolveShaderAttributeReference",
               "setShaderDrawHooks",
               "createShaderPropertyUpdates",
@@ -44505,7 +44539,10 @@
         "internalDependencies": [
           {
             "file": "packages/render/src/index.ts",
-            "imports": ["setShaderAttributeReferences"],
+            "imports": [
+              "setGeometryAttributeRates",
+              "setShaderAttributeReferences"
+            ],
             "typeOnly": false
           },
           {
@@ -44535,8 +44572,8 @@
           },
           {
             "file": "packages/render-webgl/src/gl-geometry.ts",
-            "imports": ["GeometryRecord"],
-            "typeOnly": true
+            "imports": ["drawGeometryRange", "GeometryRecord"],
+            "typeOnly": false
           },
           {
             "file": "packages/render-webgl/src/gl-node-program.ts",
@@ -47042,6 +47079,7 @@
               "Renderable",
               "RenderTarget",
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
               "Texture",
               "createRenderStatistics",
               "MAX_LIGHT_SLOTS",
@@ -52601,6 +52639,18 @@
         ],
         "exports": []
       },
+      "tests/browser/compat-instanced.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-instanced-check.ts",
+            "imports": ["registerInstancedGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/browser/compat-media.spec.ts": {
         "externalDependencies": ["@playwright/test", "vite"],
         "nodeDependencies": ["node:url"],
@@ -56662,6 +56712,40 @@
           {
             "file": "packages/fourjs/src/compat/webgpu.ts",
             "imports": ["PMREMGenerator", "WebGPURenderer"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/fixtures/compat-instanced-check.ts": {
+        "externalDependencies": ["@playwright/test"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/cube-background-check.ts",
+            "imports": ["loadProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerInstancedGeometry"]
+      },
+      "tests/browser/fixtures/compat-instanced-page.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createRenderStatistics"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/webgpu.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["*"],
             "typeOnly": false
           }
         ],
@@ -76527,6 +76611,18 @@
           {
             "file": "tests/browser/fixtures/compat-pmrem-check.ts",
             "imports": ["registerPmremProbe"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/browser/webgpu/compat-instanced.spec.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tests/browser/fixtures/compat-instanced-check.ts",
+            "imports": ["registerInstancedGeometry"],
             "typeOnly": false
           }
         ],
@@ -99322,6 +99418,7 @@
         "exports": [
           "GeometryAttribute",
           "BufferGeometry",
+          "InstancedBufferGeometry",
           "PrimitiveConstructor",
           "BoxGeometry",
           "PlaneGeometry",
@@ -101879,6 +101976,7 @@
               "GeometryAttribute",
               "IcosahedronGeometry",
               "InstancedBufferAttribute",
+              "InstancedBufferGeometry",
               "InstancedInterleavedBuffer",
               "Int16BufferAttribute",
               "Int32BufferAttribute",
@@ -102353,6 +102451,7 @@
               "createShaderPropertyUpdates",
               "createShaderTransformReader",
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
               "ShaderAttributeReference",
               "ShaderCameraMember",
               "ShaderDrawHooks",
@@ -102374,6 +102473,7 @@
         "exports": [
           "cameraValue",
           "transformValue",
+          "inferAttributeRate",
           "streamValue",
           "tslAttributeHooks"
         ]
@@ -102423,7 +102523,12 @@
           },
           {
             "file": "packages/fourjs/src/compat/tsl-attribute-bindings.ts",
-            "imports": ["cameraValue", "streamValue", "transformValue"],
+            "imports": [
+              "cameraValue",
+              "streamValue",
+              "inferAttributeRate",
+              "transformValue"
+            ],
             "typeOnly": false
           },
           {
@@ -104014,6 +104119,7 @@
               "IncrementStencilOp",
               "IncrementWrapStencilOp",
               "InstancedBufferAttribute",
+              "InstancedBufferGeometry",
               "InstancedInterleavedBuffer",
               "InstancedMesh",
               "Int16BufferAttribute",
@@ -132790,6 +132896,8 @@
             "file": "packages/render/src/shader-attribute-references.ts",
             "imports": [
               "setShaderAttributeReferences",
+              "setGeometryAttributeRates",
+              "usesGeometryAttributeRate",
               "resolveShaderAttributeReference",
               "ShaderAttributeReference"
             ],
@@ -133764,6 +133872,8 @@
           "ShaderBoundLight",
           "ShaderLightProperty",
           "setShaderAttributeReferences",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate",
           "resolveShaderAttributeReference",
           "ShaderAttributeReference",
           "bindShaderBufferAttribute",
@@ -136017,7 +136127,9 @@
           "ShaderAttributeReference",
           "setDerivedShaderAttribute",
           "setShaderAttributeReferences",
-          "resolveShaderAttributeReference"
+          "resolveShaderAttributeReference",
+          "setGeometryAttributeRates",
+          "usesGeometryAttributeRate"
         ]
       },
       "packages/render/src/shader-background.ts": {
@@ -139374,6 +139486,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/render-webgl/src/gl-batch.ts",
+            "imports": ["InstanceGlContext"],
+            "typeOnly": true
+          },
+          {
             "file": "packages/render-webgl/src/gl-program.ts",
             "imports": ["GlBuffer", "GlVertexArray"],
             "typeOnly": true
@@ -139567,7 +139684,8 @@
             "file": "packages/render/src/index.ts",
             "imports": [
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ],
             "typeOnly": false
           },
@@ -144940,7 +145058,8 @@
             "imports": [
               "countDraw",
               "resolveShaderVertexColor",
-              "resolveShaderAttributeReference"
+              "resolveShaderAttributeReference",
+              "usesGeometryAttributeRate"
             ],
             "typeOnly": false
           },
@@ -158144,33 +158263,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4525,
-    "totalSourceFiles": 4525,
+    "totalTypeScriptFiles": 4530,
+    "totalSourceFiles": 4530,
     "totalModules": 6,
-    "totalLinesOfCode": 1171379,
-    "totalExports": 15175,
+    "totalLinesOfCode": 1172021,
+    "totalExports": 15182,
     "entryRoots": 91,
     "reachableFiles": 1558,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
-    "typeOnlyCircularDeps": 28,
+    "typeOnlyCircularDeps": 29,
     "totalTypeOnlyImports": 2248,
     "noImporterFileCount": 12,
     "unusedExportsCount": 182,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
-    "typeOnlyCyclicComponents": 15,
+    "typeOnlyCyclicComponents": 16,
     "runtimeFilesInCycles": 0,
-    "typeOnlyFilesInCycles": 36,
-    "totalClasses": 899,
+    "typeOnlyFilesInCycles": 38,
+    "totalClasses": 900,
     "totalInterfaces": 2011,
-    "totalFunctions": 3875,
+    "totalFunctions": 3879,
     "totalTypeGuards": 77,
     "totalEnums": 25,
     "totalConstants": 2266,
-    "totalReExports": 5487
+    "totalReExports": 5489
   },
   "reachability": {
     "roots": [
