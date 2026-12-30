@@ -2,18 +2,18 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 71,
-    "totalSymbols": 7073,
-    "runtimeDuplicates": 60,
-    "typeDuplicates": 7,
+    "duplicateCount": 86,
+    "totalSymbols": 7410,
+    "runtimeDuplicates": 73,
+    "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 60,
+      "TRUE_DUPLICATE": 73,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
     },
     "typeByTag": {
-      "TRUE_DUPLICATE": 7,
+      "TRUE_DUPLICATE": 8,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -32,6 +32,10 @@
       "packages/animation/src/mixer.ts",
       "packages/fourjs/src/compat/animation.ts"
     ],
+    "Bone": [
+      "packages/fourjs/src/compat/skeleton.ts",
+      "packages/scene/src/skeleton.ts"
+    ],
     "Box3": ["packages/fourjs/src/compat/math.ts", "packages/math/src/box3.ts"],
     "BufferAttribute": [
       "packages/fourjs/src/compat/attributes.ts",
@@ -45,6 +49,10 @@
       "packages/render-webgl/src/gl-geometry.ts",
       "packages/render-webgpu/src/wgpu-geometry.ts"
     ],
+    "CameraHelper": [
+      "packages/fourjs/src/camera-helper.ts",
+      "packages/fourjs/src/compat/camera-helper.ts"
+    ],
     "CanvasTexture": [
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/raster.ts"
@@ -54,9 +62,17 @@
       "packages/fourjs/src/compat/time.ts",
       "packages/motion/src/clock.ts"
     ],
+    "ColorManagement": [
+      "packages/fourjs/src/compat/color-management.ts",
+      "packages/math/src/color-management.ts"
+    ],
     "DirectionalLight": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "DirectionalLightHelper": [
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/directional-light-helper.ts"
     ],
     "Euler": [
       "packages/fourjs/src/compat/math.ts",
@@ -86,9 +102,22 @@
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
     ],
+    "HemisphereLightHelper": [
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/hemisphere-light-helper.ts"
+    ],
+    "LOD": ["packages/fourjs/src/compat/lod.ts", "packages/scene/src/lod.ts"],
+    "LODLevel": [
+      "packages/fourjs/src/compat/lod.ts",
+      "packages/scene/src/lod.ts"
+    ],
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "Line": [
+      "packages/fourjs/src/compat/primitives.ts",
+      "packages/render/src/shape.ts"
     ],
     "MapControls": [
       "packages/fourjs/src/compat/addons/controls/MapControls.ts",
@@ -176,6 +205,10 @@
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
     ],
+    "PointLightHelper": [
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/point-light-helper.ts"
+    ],
     "Quaternion": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/quaternion.ts"
@@ -200,6 +233,10 @@
       "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
       "packages/math/src/gradient-noise.ts"
     ],
+    "Skeleton": [
+      "packages/fourjs/src/compat/skeleton.ts",
+      "packages/scene/src/skeleton.ts"
+    ],
     "SkinnedLitPipeline": [
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
@@ -219,6 +256,14 @@
     "SpotLight": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "SpotLightHelper": [
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/spot-light-helper.ts"
+    ],
+    "StereoCamera": [
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/scene/src/stereo-camera.ts"
     ],
     "TRAIL_VERTEX_FLOATS": [
       "packages/particles/src/trail.ts",
@@ -286,7 +331,7 @@
     ],
     "clamp": [
       "packages/fourjs/src/city-surface-color.ts",
-      "packages/fourjs/src/compat/tsl.ts"
+      "packages/fourjs/src/compat/tsl-core.ts"
     ],
     "clearRegisteredPickingPipeline": [
       "packages/render-webgl/src/gl-picking-registry.ts",
@@ -296,8 +341,16 @@
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
     ],
+    "hash": [
+      "packages/fourjs/src/compat/tsl-integers.ts",
+      "packages/fourjs/src/skyscraper-palette.ts"
+    ],
+    "interleavedGradientNoise": [
+      "packages/fourjs/src/compat/tsl-uv.ts",
+      "packages/materials/src/shader-uv.ts"
+    ],
     "mix": [
-      "packages/fourjs/src/compat/tsl.ts",
+      "packages/fourjs/src/compat/tsl-core.ts",
       "packages/fourjs/src/skyscraper-palette.ts"
     ],
     "queryBoundsVisibility": [
@@ -331,6 +384,10 @@
     "setSkinningPipelineFactory": [
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
+    ],
+    "vogelDiskSample": [
+      "packages/fourjs/src/compat/tsl-uv.ts",
+      "packages/materials/src/shader-uv.ts"
     ]
   },
   "runtime": [
@@ -679,6 +736,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "Bone",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/skeleton.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/skeleton.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "packages/scene/src/skeleton.ts",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Box3",
       "category": "class",
       "definers": [
@@ -739,6 +816,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "CameraHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/camera-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/camera-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "CanvasTexture",
       "category": "class",
       "definers": [
@@ -759,6 +856,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "ColorManagement",
+      "category": "class+constant",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/color-management.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/math/src/color-management.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "DirectionalLight",
       "category": "class",
       "definers": [
@@ -771,6 +888,26 @@
         {
           "file": "packages/scene/src/light.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "DirectionalLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/directional-light-helper.ts",
+          "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }
@@ -919,6 +1056,46 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "HemisphereLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/hemisphere-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LOD",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lod.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/lod.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -931,6 +1108,26 @@
         {
           "file": "packages/scene/src/light.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Line",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/primitives.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/shape.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1199,6 +1396,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "PointLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/point-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -1299,6 +1516,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "Skeleton",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/skeleton.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/skeleton.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "packages/scene/src/skeleton.ts",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Sphere",
       "category": "class",
       "definers": [
@@ -1330,6 +1567,46 @@
         },
         {
           "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "SpotLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/spot-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "StereoCamera",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/cameras.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/stereo-camera.ts",
           "package": "@fourjs/scene",
           "public": true,
           "tag": "PLAIN"
@@ -1529,13 +1806,13 @@
           "tag": "PLAIN"
         },
         {
-          "file": "packages/fourjs/src/compat/tsl.ts",
+          "file": "packages/fourjs/src/compat/tsl-core.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }
       ],
-      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "canonicalHint": "packages/fourjs/src/compat/tsl-core.ts",
       "tag": "TRUE_DUPLICATE"
     },
     {
@@ -1579,11 +1856,31 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "interleavedGradientNoise",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-uv.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/materials/src/shader-uv.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "mix",
       "category": "function",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/tsl.ts",
+          "file": "packages/fourjs/src/compat/tsl-core.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
@@ -1595,7 +1892,7 @@
           "tag": "PLAIN"
         }
       ],
-      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "canonicalHint": "packages/fourjs/src/compat/tsl-core.ts",
       "tag": "TRUE_DUPLICATE"
     },
     {
@@ -1737,6 +2034,26 @@
       ],
       "canonicalHint": "internal-only",
       "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "vogelDiskSample",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-uv.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/materials/src/shader-uv.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
     }
   ],
   "types": [
@@ -1753,6 +2070,26 @@
         {
           "file": "packages/render-webgpu/src/wgpu-geometry.ts",
           "package": "@fourjs/render-webgpu",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LODLevel",
+      "category": "interface",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lod.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/lod.ts",
+          "package": "@fourjs/scene",
           "public": true,
           "tag": "PLAIN"
         }
