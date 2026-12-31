@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3597,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 114,
+    "build-entry": 122,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
+    "src": 1549,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 519,
+    "fourJS": 527,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -5145,6 +5145,62 @@
       "loc": 207
     },
     {
+      "file": "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 11
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 19
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 15
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 12
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 32
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
       "package": "fourJS",
       "area": "src",
@@ -5268,7 +5324,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 79
+      "loc": 94
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

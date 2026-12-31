@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compatibility post-processing and velocity shader descriptors:** Added the final 8 RFC 0012-compliant `three/addons/shaders/*` modules (`AfterimageShader`, `BokehShader`, `DigitalGlitch`, `DotScreenShader`, `FilmShader`, `HalftoneShader`, `SAOShader`, `VelocityShader`) directly on `main`, bringing total covered `three/addons/*` routes across `main` + open parity PRs to 482/483 (leaving only the aggregate barrel `Addons.js`).
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

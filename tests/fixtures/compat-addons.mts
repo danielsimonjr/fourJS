@@ -57,6 +57,14 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
+import { AfterimageShader } from "three/addons/shaders/AfterimageShader.js";
+import { BokehShader } from "three/addons/shaders/BokehShader.js";
+import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
+import { DotScreenShader } from "three/addons/shaders/DotScreenShader.js";
+import { FilmShader } from "three/addons/shaders/FilmShader.js";
+import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
+import { SAOShader } from "three/addons/shaders/SAOShader.js";
+import { VelocityShader } from "three/addons/shaders/VelocityShader.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -182,5 +190,18 @@ export function verifyWebxrSvgSplats() {
     ARButton,
     XRButton,
     label,
+  };
+}
+
+export function verifyPostprocessAndVelocityShaders() {
+  return {
+    AfterimageShader,
+    BokehShader,
+    DigitalGlitch,
+    DotScreenShader,
+    FilmShader,
+    HalftoneShader,
+    SAOShader,
+    VelocityShader,
   };
 }

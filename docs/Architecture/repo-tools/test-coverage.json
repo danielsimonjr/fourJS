@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1549,
-    "totalTestFiles": 2014,
-    "testedCount": 1340,
+    "totalSourceFiles": 1557,
+    "totalTestFiles": 2015,
+    "testedCount": 1348,
     "untestedCount": 209,
-    "coveragePercent": "86.5",
+    "coveragePercent": "86.6",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1549,
-      "testedActive": 1340,
+      "activeFiles": 1557,
+      "testedActive": 1348,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.5",
+      "percent": "86.6",
       "breakdown": {
         "active_untested": 209
       }
@@ -514,6 +514,14 @@
     "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
     "packages/fourjs/src/compat/addons/renderers/Projector.ts",
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+    "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+    "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts",
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
     "packages/fourjs/src/compat/addons/transpiler/AST.ts",
     "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
@@ -32986,6 +32994,30 @@
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
       "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/BokehShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/FilmShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/SAOShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts": [
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
@@ -33040,6 +33072,7 @@
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
       "packages/fourjs/tests/compat-aliases.test.mjs",
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs",
       "packages/fourjs/tests/compat-types.test.mjs"
     ],
     "packages/fourjs/src/compat/animation.ts": [
@@ -275583,6 +275616,17 @@
       "packages/fourjs/src/compat/attributes.ts",
       "packages/fourjs/src/compat/fog.ts",
       "packages/fourjs/src/compat/interpolant.ts"
+    ],
+    "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs": [
+      "packages/fourjs/src/compat/aliases.ts",
+      "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+      "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts"
     ],
     "packages/fourjs/tests/compat-raycaster.test.mjs": [
       "packages/fourjs/src/compat/raycaster.ts",

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1537
+  totalFiles: 1545
   totalModules: 33
-  totalExports: 9923
+  totalExports: 9931
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20687,6 +20687,96 @@ modules:
         - SVGRenderer
       interfaces:
         - SvgElementLike
+    packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts:
+      description: AfterimageShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - AfterimageShader
+      constants:
+        - AfterimageShader
+    packages/fourjs/src/compat/addons/shaders/BokehShader.ts:
+      description: BokehShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - BokehShader
+      constants:
+        - BokehShader
+    packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts:
+      description: DigitalGlitch module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - DigitalGlitch
+      constants:
+        - DigitalGlitch
+    packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts:
+      description: DotScreenShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../math.js
+          imports:
+            - Vector2
+      workspaceDependencies: []
+      exports:
+        - DotScreenShader
+      constants:
+        - DotScreenShader
+    packages/fourjs/src/compat/addons/shaders/FilmShader.ts:
+      description: FilmShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - FilmShader
+      constants:
+        - FilmShader
+    packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts:
+      description: HalftoneShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - HalftoneShader
+      constants:
+        - HalftoneShader
+    packages/fourjs/src/compat/addons/shaders/SAOShader.ts:
+      description: SAOShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../math.js
+          imports:
+            - Matrix4
+            - Vector2
+      workspaceDependencies: []
+      exports:
+        - SAOShader
+      constants:
+        - SAOShader
+    packages/fourjs/src/compat/addons/shaders/VelocityShader.ts:
+      description: VelocityShader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../math.js
+          imports:
+            - Matrix4
+      workspaceDependencies: []
+      exports:
+        - VelocityShader
+      constants:
+        - VelocityShader
     packages/fourjs/src/compat/addons/textures/FlakesTexture.ts:
       description: FlakesTexture module
       externalDependencies: []
@@ -71365,6 +71455,14 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/objects/GaussianSplat.ts
         - packages/fourjs/src/compat/addons/renderers/Projector.ts
         - packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts
+        - packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts
+        - packages/fourjs/src/compat/addons/shaders/BokehShader.ts
+        - packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts
+        - packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts
+        - packages/fourjs/src/compat/addons/shaders/FilmShader.ts
+        - packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts
+        - packages/fourjs/src/compat/addons/shaders/SAOShader.ts
+        - packages/fourjs/src/compat/addons/shaders/VelocityShader.ts
         - packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
         - packages/fourjs/src/compat/addons/transpiler/AST.ts
         - packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts
@@ -72405,16 +72503,16 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1537
+  totalTypeScriptFiles: 1545
   totalModules: 33
-  totalLinesOfCode: 483013
-  totalExports: 9923
+  totalLinesOfCode: 483178
+  totalExports: 9931
   totalClasses: 853
   totalInterfaces: 1842
   totalFunctions: 2656
   totalTypeGuards: 73
   totalEnums: 25
-  totalConstants: 1180
+  totalConstants: 1188
   totalReExports: 5256
   totalTypeOnlyImports: 1466
   runtimeCircularDeps: 0

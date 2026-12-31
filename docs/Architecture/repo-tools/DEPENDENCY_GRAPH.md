@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 76 files
+- **packages/fourjs/compat**: 84 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -11039,6 +11039,88 @@ The codebase is organized into the following modules:
 
 - Classes: `SVGObject`, `SVGRenderer`
 - Interfaces: `SvgElementLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts` - AfterimageShader module
+
+**Exports:**
+
+- Constants: `AfterimageShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BokehShader.ts` - BokehShader module
+
+**Exports:**
+
+- Constants: `BokehShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts` - DigitalGlitch module
+
+**Exports:**
+
+- Constants: `DigitalGlitch`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts` - DotScreenShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `DotScreenShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/FilmShader.ts` - FilmShader module
+
+**Exports:**
+
+- Constants: `FilmShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts` - HalftoneShader module
+
+**Exports:**
+
+- Constants: `HalftoneShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SAOShader.ts` - SAOShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SAOShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VelocityShader.ts` - VelocityShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Matrix4` | Import |
+
+**Exports:**
+
+- Constants: `VelocityShader`
 
 ---
 
@@ -33258,12 +33340,12 @@ The codebase is organized into the following modules:
 | `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
 | `packages/math/src/vector3`                     | 5 files      | 24 files   |
 | `packages/motion/src/index`                     | 29 files     | 0 files    |
+| `packages/fourjs/src/compat/math`               | 0 files      | 27 files   |
 | `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
 | `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
 | `packages/physics/src/index`                    | 25 files     | 0 files    |
 | `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
 | `packages/physics/src/world`                    | 18 files     | 6 files    |
 
 ---
@@ -33392,7 +33474,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[GLTFLoader]
         N64[PLYLoader]
-        N65[...66 more]
+        N65[...74 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33803,10 +33885,10 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4465    |
+| Total Source Files          | 4474    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1160326 |
-| Total Exports               | 14726   |
+| Total Lines of Code         | 1160628 |
+| Total Exports               | 14734   |
 | Total Re-exports            | 5335    |
 | Total Classes               | 876     |
 | Total Interfaces            | 2015    |

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility post-processing and velocity shader descriptors
+
+- Add the remaining 8 RFC 0012-compliant `three/addons/shaders/*` compatibility descriptors directly on `main`: `AfterimageShader.js`, `BokehShader.js`, `DigitalGlitch.js`, `DotScreenShader.js`, `FilmShader.js`, `HalftoneShader.js`, `SAOShader.js`, and `VelocityShader.js`.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

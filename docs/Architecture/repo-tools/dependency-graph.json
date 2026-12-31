@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4474,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14734
   },
   "modules": {
     "benchmarks": {
@@ -16077,6 +16077,58 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-postprocess-and-velocity-shaders.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/aliases.ts",
+            "imports": ["threeAliases"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+            "imports": ["AfterimageShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+            "imports": ["BokehShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+            "imports": ["DigitalGlitch"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+            "imports": ["DotScreenShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+            "imports": ["FilmShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+            "imports": ["HalftoneShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+            "imports": ["SAOShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts",
+            "imports": ["VelocityShader"],
             "typeOnly": false
           }
         ],
@@ -97445,6 +97497,72 @@
         ],
         "exports": ["SvgElementLike", "SVGObject", "SVGRenderer"]
       },
+      "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["AfterimageShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BokehShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["BokehShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["DigitalGlitch"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["DotScreenShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/FilmShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["FilmShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["HalftoneShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SAOShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SAOShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["VelocityShader"]
+      },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -154576,13 +154694,13 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4474,
+    "totalSourceFiles": 4474,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
-    "entryRoots": 108,
-    "reachableFiles": 1535,
+    "totalLinesOfCode": 1160628,
+    "totalExports": 14734,
+    "entryRoots": 116,
+    "reachableFiles": 1543,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
@@ -154601,7 +154719,7 @@
     "totalFunctions": 3766,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2089,
+    "totalConstants": 2097,
     "totalReExports": 5335
   },
   "reachability": {
@@ -154683,6 +154801,14 @@
       "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
       "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
       "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+      "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -154715,7 +154841,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1543,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

@@ -297,6 +297,38 @@
     "./compat/addons/webxr/Text2D.js": {
       "types": "./dist/compat/addons/webxr/Text2D.d.ts",
       "import": "./dist/compat/addons/webxr/Text2D.js"
+    },
+    "./compat/addons/shaders/AfterimageShader.js": {
+      "types": "./dist/compat/addons/shaders/AfterimageShader.d.ts",
+      "import": "./dist/compat/addons/shaders/AfterimageShader.js"
+    },
+    "./compat/addons/shaders/BokehShader.js": {
+      "types": "./dist/compat/addons/shaders/BokehShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BokehShader.js"
+    },
+    "./compat/addons/shaders/DigitalGlitch.js": {
+      "types": "./dist/compat/addons/shaders/DigitalGlitch.d.ts",
+      "import": "./dist/compat/addons/shaders/DigitalGlitch.js"
+    },
+    "./compat/addons/shaders/DotScreenShader.js": {
+      "types": "./dist/compat/addons/shaders/DotScreenShader.d.ts",
+      "import": "./dist/compat/addons/shaders/DotScreenShader.js"
+    },
+    "./compat/addons/shaders/FilmShader.js": {
+      "types": "./dist/compat/addons/shaders/FilmShader.d.ts",
+      "import": "./dist/compat/addons/shaders/FilmShader.js"
+    },
+    "./compat/addons/shaders/HalftoneShader.js": {
+      "types": "./dist/compat/addons/shaders/HalftoneShader.d.ts",
+      "import": "./dist/compat/addons/shaders/HalftoneShader.js"
+    },
+    "./compat/addons/shaders/SAOShader.js": {
+      "types": "./dist/compat/addons/shaders/SAOShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SAOShader.js"
+    },
+    "./compat/addons/shaders/VelocityShader.js": {
+      "types": "./dist/compat/addons/shaders/VelocityShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VelocityShader.js"
     }
   },
   "files": [

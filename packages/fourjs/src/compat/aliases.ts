@@ -64,6 +64,21 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/webxr/ARButton.js": prefix + "addons/webxr/ARButton.js",
     "three/addons/webxr/XRButton.js": prefix + "addons/webxr/XRButton.js",
     "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
+    "three/addons/shaders/AfterimageShader.js":
+      prefix + "addons/shaders/AfterimageShader.js",
+    "three/addons/shaders/BokehShader.js":
+      prefix + "addons/shaders/BokehShader.js",
+    "three/addons/shaders/DigitalGlitch.js":
+      prefix + "addons/shaders/DigitalGlitch.js",
+    "three/addons/shaders/DotScreenShader.js":
+      prefix + "addons/shaders/DotScreenShader.js",
+    "three/addons/shaders/FilmShader.js":
+      prefix + "addons/shaders/FilmShader.js",
+    "three/addons/shaders/HalftoneShader.js":
+      prefix + "addons/shaders/HalftoneShader.js",
+    "three/addons/shaders/SAOShader.js": prefix + "addons/shaders/SAOShader.js",
+    "three/addons/shaders/VelocityShader.js":
+      prefix + "addons/shaders/VelocityShader.js",
   });
 }
 

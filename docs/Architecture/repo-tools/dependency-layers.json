@@ -22893,6 +22893,93 @@
         "classes": ["SVGObject", "SVGRenderer"],
         "interfaces": ["SvgElementLike"]
       },
+      "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts": {
+        "description": "AfterimageShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["AfterimageShader"],
+        "constants": ["AfterimageShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BokehShader.ts": {
+        "description": "BokehShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["BokehShader"],
+        "constants": ["BokehShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts": {
+        "description": "DigitalGlitch module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["DigitalGlitch"],
+        "constants": ["DigitalGlitch"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts": {
+        "description": "DotScreenShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["DotScreenShader"],
+        "constants": ["DotScreenShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/FilmShader.ts": {
+        "description": "FilmShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["FilmShader"],
+        "constants": ["FilmShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts": {
+        "description": "HalftoneShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["HalftoneShader"],
+        "constants": ["HalftoneShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SAOShader.ts": {
+        "description": "SAOShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SAOShader"],
+        "constants": ["SAOShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts": {
+        "description": "VelocityShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["VelocityShader"],
+        "constants": ["VelocityShader"]
+      },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "description": "FlakesTexture module",
         "externalDependencies": [],
@@ -79895,6 +79982,14 @@
         "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
         "packages/fourjs/src/compat/addons/renderers/Projector.ts",
         "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+        "packages/fourjs/src/compat/addons/shaders/AfterimageShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/BokehShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/DigitalGlitch.ts",
+        "packages/fourjs/src/compat/addons/shaders/DotScreenShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/FilmShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/HalftoneShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/SAOShader.ts",
+        "packages/fourjs/src/compat/addons/shaders/VelocityShader.ts",
         "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
         "packages/fourjs/src/compat/addons/transpiler/AST.ts",
         "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
