@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 241
+- **Potentially unused exports**: 254
   - **Unreferenced anywhere**: 14
-  - **Referenced in their own module**: 227
+  - **Referenced in their own module**: 240
   - **Not classified**: 0
 
 ## Caveats
@@ -130,6 +130,8 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts`: `IK`, `IKLink`
+- `packages/fourjs/src/compat/addons/csm/CSM.ts`: `CSMParameters`, `CSMSplitMode`
+- `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts`: `CSMFrustumParameters`
 - `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`: `Control`
 - `packages/fourjs/src/compat/addons/effects/AsciiEffect.ts`: `AsciiDomElement`, `CompatAsciiEffectOptions`
 - `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts`: `DRACOExporterOptions`
@@ -143,6 +145,7 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts`: `AnimationPathHelperOptions`
 - `packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts`: `PositionalAudioLike`
 - `packages/fourjs/src/compat/addons/helpers/ViewHelper.ts`: `ViewHelperSurface`
+- `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
 - `packages/fourjs/src/compat/addons/loaders/BVHLoader.ts`: `BVH`
 - `packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts`: `ColladaResult`
 - `packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts`: `DracoDecoderConfig`, `DracoTaskConfig`
@@ -159,6 +162,7 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/loaders/SVGLoader.ts`: `SVGResult`, `SVGStrokeStyle`
 - `packages/fourjs/src/compat/addons/loaders/VOXLoader.ts`: `Chunk`, `VOXLoaderResult`
 - `packages/fourjs/src/compat/addons/loaders/splat-geometry.ts`: `SplatAssetWithHarmonics`
+- `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/objects/Reflector.ts`: `ReflectorOptions`
 - `packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts`: `ReflectorForSSRPassOptions`
 - `packages/fourjs/src/compat/addons/objects/Refractor.ts`: `RefractorOptions`
@@ -171,9 +175,12 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts`: `LUTPassOptions`, `LUTPassTexture`
 - `packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts`: `RenderPixelatedPassOptions`
 - `packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts`: `SSRPassOptions`
+- `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
+- `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
 - `packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts`: `SceneOptimizerOptions`
 - `packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts`: `ShadowMapViewerRectPair`, `ShadowMapViewerSizePair`
 - `packages/fourjs/src/compat/addons/utils/SortUtils.ts`: `ThreeRadixSortOptions`
+- `packages/fourjs/src/compat/addons/utils/UVsDebug.ts`: `UVsDebugCanvas`
 - `packages/fourjs/src/compat/addons/utils/WorkerPool.ts`: `CompatPoolWorker`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`

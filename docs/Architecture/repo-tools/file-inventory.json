@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4863,
+  "totalFiles": 4873,
   "byDisposition": {
     "reachable": 1522,
-    "build-entry": 248,
+    "build-entry": 257,
     "test-only": 4,
     "orphan": 12,
-    "test": 2794,
+    "test": 2795,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2794,
-    "src": 1786,
+    "tests": 2795,
+    "src": 1795,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 1041,
+    "fourJS": 1051,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5770,6 +5770,27 @@
       "loc": 77
     },
     {
+      "file": "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 284
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 113
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 164
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/curves/CurveExtras.ts",
       "package": "fourJS",
       "area": "src",
@@ -5844,7 +5865,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 118
+      "loc": 124
     },
     {
       "file": "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts",
@@ -6048,6 +6069,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 78
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 296
     },
     {
       "file": "packages/fourjs/src/compat/addons/lines/Line2.ts",
@@ -6278,7 +6306,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 230
+      "loc": 302
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts",
@@ -6306,7 +6334,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 81
+      "loc": 104
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/MD2Loader.ts",
@@ -6608,6 +6636,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 48
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 277
     },
     {
       "file": "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
@@ -6939,6 +6974,13 @@
       "loc": 83
     },
     {
+      "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 160
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
       "package": "fourJS",
       "area": "src",
@@ -6960,11 +7002,25 @@
       "loc": 8
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 152
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 77
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 51
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
@@ -7002,6 +7058,13 @@
       "loc": 21
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 80
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
       "package": "fourJS",
       "area": "src",
@@ -7020,14 +7083,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 32
+      "loc": 36
     },
     {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 318
+      "loc": 332
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -7734,7 +7797,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 77
+      "loc": 81
     },
     {
       "file": "packages/fourjs/src/compat/tsl-storage.ts",
@@ -9134,7 +9197,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 648
+      "loc": 673
     },
     {
       "file": "packages/fourjs/src/three-shader-node.ts",
@@ -9967,7 +10030,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 198
+      "loc": 211
     },
     {
       "file": "packages/fourjs/tests/compat-composer.test.mjs",
@@ -9989,6 +10052,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 62
+    },
+    {
+      "file": "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 376
     },
     {
       "file": "packages/fourjs/tests/compat-cube-target.test.mjs",
@@ -10401,7 +10471,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 273
+      "loc": 286
     },
     {
       "file": "packages/fourjs/tests/compat-pmrem.test.mjs",
@@ -12200,7 +12270,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 636
+      "loc": 661
     },
     {
       "file": "packages/fourjs/tests/three-object-light-json.test.mjs",

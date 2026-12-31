@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4863,
+    "totalFiles": 4873,
     "totalModules": 6,
-    "totalExports": 16056
+    "totalExports": 16083
   },
   "modules": {
     "benchmarks": {
@@ -15798,6 +15798,75 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "BoxGeometry",
+              "BufferGeometry",
+              "Mesh",
+              "MeshStandardMaterial",
+              "PerspectiveCamera",
+              "Plane",
+              "Scene",
+              "SphereGeometry",
+              "SRGBColorSpace",
+              "Vector3",
+              "Matrix4"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+            "imports": ["FlakesTexture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+            "imports": ["LightProbeGenerator"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+            "imports": ["CSMFrustum"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSM.ts",
+            "imports": ["CSM"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+            "imports": ["CSMHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+            "imports": ["ConvexObjectBreaker"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+            "imports": ["compressNormals", "compressPositions", "compressUvs"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+            "imports": ["MAX_LODS", "MESHLET_SIZE", "createMeshlets", "ready"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+            "imports": ["UVsDebug"],
             "typeOnly": false
           }
         ],
@@ -102165,6 +102234,92 @@
         ],
         "exports": ["NavigationElement", "forward"]
       },
+      "packages/fourjs/src/compat/addons/csm/CSM.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Box3", "Matrix4", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera", "OrthographicCamera", "PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+            "imports": ["CSMFrustum"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSMSplitMode", "CSMParameters", "CSM"]
+      },
+      "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSMFrustumParameters", "CSMFrustum"]
+      },
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["UnlitMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group", "Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["OrthographicCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSM.ts",
+            "imports": ["CSM"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["CSMHelper"]
+      },
       "packages/fourjs/src/compat/addons/curves/CurveExtras.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -103497,6 +103652,39 @@
         ],
         "exports": ["VertexSource"]
       },
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["SphericalHarmonics3", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["LightProbe"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["SRGBColorSpace"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "CubeFaceImage",
+          "CubeTextureLike",
+          "CubePixelReader",
+          "CubeRenderTargetLike",
+          "LightProbeGenerator"
+        ]
+      },
       "packages/fourjs/src/compat/addons/lines/Line2.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -104733,6 +104921,11 @@
             "file": "packages/fourjs/src/compat/mesh.ts",
             "imports": ["Mesh"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
           },
           {
             "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -106294,6 +106487,46 @@
           }
         ],
         "exports": ["worldPoints"]
+      },
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "ConvexHull",
+              "convexGeometry",
+              "fractureConvexHull",
+              "measureConvexHull",
+              "splitConvexHull",
+              "ConvexSolid",
+              "Point3D"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["createMulberry32"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Plane", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BreakableMesh", "CutByPlaneOutput", "ConvexObjectBreaker"]
       },
       "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts": {
         "externalDependencies": [],
@@ -108075,6 +108308,18 @@
         ],
         "exports": ["CSS3DObject", "CSS3DSprite", "CSS3DRenderer"]
       },
+      "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createFlakeNormalMap", "FlakeSurface"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["FlakesTexture"]
+      },
       "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -108202,6 +108447,43 @@
         ],
         "exports": ["setKelvin"]
       },
+      "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "dequantizeAttribute",
+              "packOctNormals",
+              "packUnsignedNormals",
+              "quantizeAttribute",
+              "quantizeUvs",
+              "unpackOctNormals",
+              "unpackUnsignedNormals",
+              "QuantizedAttribute"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": [
+              "Int8BufferAttribute",
+              "Int16BufferAttribute",
+              "Uint8BufferAttribute",
+              "Uint16BufferAttribute",
+              "BufferGeometry"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "NormalCompressionEncoding",
+          "compressNormals",
+          "compressPositions",
+          "compressUvs"
+        ]
+      },
       "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -108218,6 +108500,35 @@
           }
         ],
         "exports": ["hilbert2D", "hilbert3D", "gosper"]
+      },
+      "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "buildMeshletLODs",
+              "buildMeshlets",
+              "MeshletLevel",
+              "MeshletSet"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "MAX_LODS",
+          "MESHLET_SIZE",
+          "ready",
+          "CreateMeshletsOptions",
+          "MeshletResult",
+          "createMeshlets"
+        ]
       },
       "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts": {
         "externalDependencies": [],
@@ -108360,6 +108671,23 @@
           }
         ],
         "exports": ["ThreeRadixSortOptions", "radixSort"]
+      },
+      "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["uvLayoutSvg"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["UVsDebugCanvas", "UVsDebug"]
       },
       "packages/fourjs/src/compat/addons/utils/WorkerPool.ts": {
         "externalDependencies": [],
@@ -172055,32 +172383,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4863,
-    "totalSourceFiles": 4863,
+    "totalTypeScriptFiles": 4873,
+    "totalSourceFiles": 4873,
     "totalModules": 6,
-    "totalLinesOfCode": 1223478,
-    "totalExports": 16056,
-    "entryRoots": 248,
-    "reachableFiles": 1770,
+    "totalLinesOfCode": 1225630,
+    "totalExports": 16083,
+    "entryRoots": 257,
+    "reachableFiles": 1779,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 1,
     "typeOnlyCircularDeps": 32,
-    "totalTypeOnlyImports": 2486,
+    "totalTypeOnlyImports": 2493,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 241,
+    "unusedExportsCount": 254,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 1,
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 2,
     "typeOnlyFilesInCycles": 44,
-    "totalClasses": 1126,
-    "totalInterfaces": 2097,
-    "totalFunctions": 4151,
+    "totalClasses": 1132,
+    "totalInterfaces": 2107,
+    "totalFunctions": 4156,
     "totalTypeGuards": 79,
     "totalEnums": 25,
-    "totalConstants": 2365,
+    "totalConstants": 2368,
     "totalReExports": 5641
   },
   "reachability": {
@@ -172301,6 +172629,15 @@
       "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
       "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
       "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
+      "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -172334,7 +172671,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1770,
+    "reachableCount": 1779,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

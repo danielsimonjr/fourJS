@@ -304,6 +304,20 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/utils/SceneOptimizer.js",
     "three/addons/modifiers/CurveModifier.js":
       prefix + "addons/modifiers/CurveModifier.js",
+    "three/addons/textures/FlakesTexture.js":
+      prefix + "addons/textures/FlakesTexture.js",
+    "three/addons/lights/LightProbeGenerator.js":
+      prefix + "addons/lights/LightProbeGenerator.js",
+    "three/addons/csm/CSMFrustum.js": prefix + "addons/csm/CSMFrustum.js",
+    "three/addons/csm/CSM.js": prefix + "addons/csm/CSM.js",
+    "three/addons/csm/CSMHelper.js": prefix + "addons/csm/CSMHelper.js",
+    "three/addons/misc/ConvexObjectBreaker.js":
+      prefix + "addons/misc/ConvexObjectBreaker.js",
+    "three/addons/utils/GeometryCompressionUtils.js":
+      prefix + "addons/utils/GeometryCompressionUtils.js",
+    "three/addons/utils/MeshletGeometryUtils.js":
+      prefix + "addons/utils/MeshletGeometryUtils.js",
+    "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
   });
 }
 

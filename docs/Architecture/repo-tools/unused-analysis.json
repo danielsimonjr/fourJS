@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 241,
+    "unusedExportCount": 254,
     "unreferencedAnywhereCount": 14,
-    "referencedInModuleCount": 227,
+    "referencedInModuleCount": 240,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -173,6 +173,13 @@
       "IK",
       "IKLink"
     ],
+    "packages/fourjs/src/compat/addons/csm/CSM.ts": [
+      "CSMParameters",
+      "CSMSplitMode"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": [
+      "CSMFrustumParameters"
+    ],
     "packages/fourjs/src/compat/addons/curves/nurbs-support.ts": ["Control"],
     "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts": [
       "AsciiDomElement",
@@ -220,6 +227,12 @@
     "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts": [
       "ViewHelperSurface"
     ],
+    "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": [
+      "CubeFaceImage",
+      "CubePixelReader",
+      "CubeRenderTargetLike",
+      "CubeTextureLike"
+    ],
     "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts": ["BVH"],
     "packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts": [
       "ColladaResult"
@@ -264,6 +277,10 @@
     "packages/fourjs/src/compat/addons/loaders/splat-geometry.ts": [
       "SplatAssetWithHarmonics"
     ],
+    "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": [
+      "BreakableMesh",
+      "CutByPlaneOutput"
+    ],
     "packages/fourjs/src/compat/addons/objects/Reflector.ts": [
       "ReflectorOptions"
     ],
@@ -296,6 +313,13 @@
     "packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts": [
       "SSRPassOptions"
     ],
+    "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
+      "NormalCompressionEncoding"
+    ],
+    "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts": [
+      "CreateMeshletsOptions",
+      "MeshletResult"
+    ],
     "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts": [
       "SceneOptimizerOptions"
     ],
@@ -306,6 +330,7 @@
     "packages/fourjs/src/compat/addons/utils/SortUtils.ts": [
       "ThreeRadixSortOptions"
     ],
+    "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": ["UVsDebugCanvas"],
     "packages/fourjs/src/compat/addons/utils/WorkerPool.ts": [
       "CompatPoolWorker"
     ],

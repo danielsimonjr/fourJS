@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4863,
-    "e": 16056,
+    "f": 4873,
+    "e": 16083,
     "re": 5641
   },
   "s": {
-    "loc": 1223478,
-    "cls": 1126,
-    "int": 2097,
-    "fn": 4151,
+    "loc": 1225630,
+    "cls": 1132,
+    "int": 2107,
+    "fn": 4156,
     "tg": 79,
     "en": 25,
-    "co": 2365,
-    "toi": 2486
+    "co": 2368,
+    "toi": 2493
   },
   "c": {
     "rtc": 1,
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 312,
+      "f": 321,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -381,10 +381,10 @@
         "TransformControls",
         "cursor",
         "forward",
-        "GrannyKnot",
-        "HeartCurve",
-        "VivianiCurve",
-        "KnotCurve"
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
+        "GrannyKnot"
       ],
       "cls": [
         "AnimationClipCreator",
@@ -401,6 +401,9 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GrannyKnot",
         "HeartCurve",
         "VivianiCurve",
@@ -448,6 +451,7 @@
         "VertexNormalsHelper",
         "VertexTangentsHelper",
         "ViewHelper",
+        "LightProbeGenerator",
         "Line2",
         "LineGeometry",
         "LineMaterial",
@@ -521,6 +525,7 @@
         "MeshSurfaceSampler",
         "Octree",
         "SimplexNoise",
+        "ConvexObjectBreaker",
         "Flow",
         "InstancedFlow",
         "EdgeSplitModifier",
@@ -572,6 +577,7 @@
         "CSS3DObject",
         "CSS3DSprite",
         "CSS3DRenderer",
+        "FlakesTexture",
         "SceneOptimizer",
         "ShadowMapViewer",
         "WorkerPool",
@@ -833,13 +839,13 @@
         "IKLink",
         "IK",
         "GestureElement",
+        "CSMParameters",
+        "CSMFrustumParameters",
         "AsciiDomElement",
         "CompatAsciiEffectOptions",
         "DRACOExporterOptions",
         "GLTFExporterOptions",
-        "GLTFWriter",
-        "GLTFExporterPlugin",
-        "PLYExporterOptions"
+        "GLTFWriter"
       ]
     },
     "packages/fourjs/exports": {
@@ -2200,13 +2206,13 @@
     { "p": "src/index.ts", "i": 124, "o": 0 },
     { "p": "src/index.ts", "i": 108, "o": 0 },
     { "p": "src/index.ts", "i": 104, "o": 0 },
-    { "p": "compat/object3d.ts", "i": 6, "o": 90 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 77 },
-    { "p": "compat/math.ts", "i": 2, "o": 85 },
-    { "p": "compat/basic.ts", "i": 6, "o": 73 },
+    { "p": "compat/object3d.ts", "i": 6, "o": 93 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 81 },
+    { "p": "compat/math.ts", "i": 2, "o": 90 },
+    { "p": "compat/basic.ts", "i": 6, "o": 74 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
-    { "p": "compat/texture.ts", "i": 8, "o": 59 },
+    { "p": "compat/texture.ts", "i": 8, "o": 60 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "editor/index.ts", "i": 63, "o": 0 },
