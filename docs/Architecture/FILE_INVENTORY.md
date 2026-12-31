@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3569
+**Total files**: 3570
 
 ## Disposition counts
 
@@ -20,11 +20,11 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1886 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1887 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      159 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3569** |                                                                                                              |
+| **Total**     | **3570** |                                                                                                              |
 
 ## Per-area counts
 
@@ -33,14 +33,14 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `config`   |    19 |
 | `examples` |   159 |
 | `src`      |  1499 |
-| `tests`    |  1886 |
+| `tests`    |  1887 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   897 |
+| `(root)`                 |   898 |
 | `@fourjs/animation`      |    69 |
 | `@fourjs/assets`         |   360 |
 | `@fourjs/core`           |    43 |
@@ -3542,6 +3542,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/integration/editor-trace-primitives-and-cube-world.test.ts`     | (root)                 | tests    | test        |
 | `tests/integration/editor-tracing.test.ts`                             | (root)                 | tests    | test        |
 | `tests/integration/editor-track-limits.test.ts`                        | (root)                 | tests    | test        |
+| `tests/integration/editor-world-rotation-and-mips.test.ts`             | (root)                 | tests    | test        |
 | `tests/integration/editor-world.test.ts`                               | (root)                 | tests    | test        |
 | `tests/integration/examples-build-coverage.test.ts`                    | (root)                 | tests    | test        |
 | `tests/integration/first-person-camera.test.ts`                        | (root)                 | tests    | test        |

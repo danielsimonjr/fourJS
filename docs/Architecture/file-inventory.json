@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3569,
+  "totalFiles": 3570,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1886,
+    "test": 1887,
     "tool": 6,
     "config": 19,
     "example": 159
@@ -16,10 +16,10 @@
     "examples": 159,
     "config": 19,
     "src": 1499,
-    "tests": 1886
+    "tests": 1887
   },
   "byPackage": {
-    "(root)": 897,
+    "(root)": 898,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -417,14 +417,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 146
+      "loc": 154
     },
     {
       "file": "examples/editor/model-world.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 367
+      "loc": 384
     },
     {
       "file": "examples/editor/morph-controls.ts",
@@ -494,7 +494,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 631
+      "loc": 706
     },
     {
       "file": "examples/editor/player.ts",
@@ -529,7 +529,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 717
+      "loc": 721
     },
     {
       "file": "examples/editor/properties.ts",
@@ -669,28 +669,28 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 152
+      "loc": 160
     },
     {
       "file": "examples/editor/trace-material.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 172
+      "loc": 343
     },
     {
       "file": "examples/editor/trace-scene.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 869
+      "loc": 891
     },
     {
       "file": "examples/editor/trace-types.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 160
+      "loc": 163
     },
     {
       "file": "examples/editor/trace-worker.ts",
@@ -718,14 +718,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 290
+      "loc": 294
     },
     {
       "file": "examples/editor/viewport.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 913
+      "loc": 917
     },
     {
       "file": "examples/editor/webm.ts",
@@ -746,7 +746,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 315
+      "loc": 343
     },
     {
       "file": "examples/editor/xr-preview.ts",
@@ -19079,7 +19079,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1162
+      "loc": 1181
     },
     {
       "file": "packages/ui/src/editor/language/language-config.ts",
@@ -19646,7 +19646,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 405
+      "loc": 491
     },
     {
       "file": "packages/ui/tests/editor-keybindings.test.ts",
@@ -24337,6 +24337,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 132
+    },
+    {
+      "file": "tests/integration/editor-world-rotation-and-mips.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 218
     },
     {
       "file": "tests/integration/editor-world.test.ts",

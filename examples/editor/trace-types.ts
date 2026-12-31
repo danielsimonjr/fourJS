@@ -11,6 +11,7 @@ export interface TraceTexture {
   wrapS?: TextureWrap;
   wrapT?: TextureWrap;
   filter?: TextureFilter;
+  mipmaps?: boolean;
   uv1?: boolean;
   matrix?: readonly number[];
 }
@@ -139,6 +140,8 @@ export interface TraceMap {
   blend: number;
   cos: number;
   sin: number;
+  /** Optional row-major 3x3 inverse XYZ Euler rotation matrix for 3-axis cube rotations. */
+  rotationMatrix?: readonly number[];
   intensity: number;
 }
 

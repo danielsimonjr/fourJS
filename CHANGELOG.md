@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
+
+- Support full 3-axis (`X`, `Y`, `Z`) background and environment Euler rotations across Object JSON import/export (`examples/editor/model-world.ts`, `model-world-write.ts`), project settings (`types.ts`, `project.ts`), world controls (`world-controls.ts`), viewport cube background (`viewport.ts`), and the CPU path tracer (`trace-scene.ts`, `trace-environment.ts`).
+- Add ray-footprint trilinear mipmap filtering (with linear-space sRGB downsampling) for linear textures in the `examples/editor` CPU path tracer (`trace-material.ts`, `path-tracer.ts`).
+
 ### 2026-12-30 — Built-in HTML5 language service in `@fourjs/ui/editor`
 
 - Add `analyzeHtmlText`, `formatHtmlText`, and `registerHtmlLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live HTML5 syntax/duplicate-attribute diagnostics (with nesting-depth guard), hierarchical outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic formatting, hover docs, and tag/closing-tag/attribute/value completions without external workers.

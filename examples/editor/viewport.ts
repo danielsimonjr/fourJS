@@ -536,7 +536,11 @@ async function startViewport(
       app.scene,
       show && mode === "equirectangular" ? backdrop : null,
       {
-        rotation: { x: 0, y: settings.backgroundRotation * rad, z: 0 },
+        rotation: {
+          x: (settings.backgroundRotationX ?? 0) * rad,
+          y: settings.backgroundRotation * rad,
+          z: (settings.backgroundRotationZ ?? 0) * rad,
+        },
         intensity: settings.backgroundIntensity,
         blurriness: settings.backgroundBlur,
       },

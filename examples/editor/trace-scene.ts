@@ -190,7 +190,7 @@ export function traceScene(
       return;
     const cached = textures.get(map);
     if (cached) return cached;
-    const { width, height, wrapS, wrapT, filter } = map;
+    const { width, height, wrapS, wrapT, filter, mipmaps } = map;
     let rgba = images.get(map.data);
     if (!rgba) pixels += width * height;
     if (
@@ -207,7 +207,7 @@ export function traceScene(
       images.set(map.data, rgba);
       materialBuffers.push(rgba.buffer);
     }
-    const result = { width, height, wrapS, wrapT, filter, rgba };
+    const result = { width, height, wrapS, wrapT, filter, mipmaps, rgba };
     textures.set(map, result);
     return result;
   }
@@ -771,6 +771,8 @@ function captureMap(
   intensity: number,
   rotation: number,
   blur = 0,
+  rotationX = 0,
+  rotationZ = 0,
 ): TraceMap | undefined {
   if (
     !texture ||
@@ -803,6 +805,18 @@ function captureMap(
     return float16Words(bytes).slice();
   }
   const angle = (rotation * Math.PI) / 180;
+  let rotationMatrix: readonly number[] | undefined;
+  if (cube && (rotationX !== 0 || rotationZ !== 0)) {
+    const e = new Matrix4()
+      .makeRotationFromEuler({
+        x: (rotationX * Math.PI) / 180,
+        y: angle,
+        z: (rotationZ * Math.PI) / 180,
+        order: "XYZ",
+      })
+      .transpose().elements;
+    rotationMatrix = [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]];
+  }
   return {
     cube,
     width: width >> level,
@@ -812,6 +826,7 @@ function captureMap(
     blend: lod - level,
     cos: Math.cos(angle),
     sin: Math.sin(angle),
+    ...(rotationMatrix && { rotationMatrix }),
     intensity,
   };
 }
@@ -843,6 +858,8 @@ export function traceWorld(view: ViewSettings, maps: TraceMaps): TraceWorld {
             view.backgroundIntensity,
             view.backgroundRotation,
             view.backgroundBlur,
+            view.backgroundRotationX ?? 0,
+            view.backgroundRotationZ ?? 0,
           ),
     light:
       fromBackground || view.environment === "equirectangular"
@@ -852,6 +869,11 @@ export function traceWorld(view: ViewSettings, maps: TraceMaps): TraceWorld {
             view.environmentIntensity,
             view.environmentRotation +
               (fromBackground ? view.backgroundRotation : 0),
+            0,
+            (view.environmentRotationX ?? 0) +
+              (fromBackground ? (view.backgroundRotationX ?? 0) : 0),
+            (view.environmentRotationZ ?? 0) +
+              (fromBackground ? (view.backgroundRotationZ ?? 0) : 0),
           )
         : undefined,
     fog:

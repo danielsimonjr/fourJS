@@ -1,4 +1,10 @@
-import { channel, colorMap, detailNormal, hitUV } from "./trace-material.js";
+import {
+  channel,
+  colorMap,
+  detailNormal,
+  hitUV,
+  hitUVLod,
+} from "./trace-material.js";
 import { rayIndex, type SurfaceHit } from "./ray-index.js";
 import {
   fogOpacity,
@@ -125,7 +131,7 @@ function coverage(hit: SurfaceHit) {
   if (alphaCutoff && alpha < alphaCutoff) return 0;
   return transparent === false ? 1 : clamp(alpha);
 }
-function albedo(hit: SurfaceHit) {
+function albedo(hit: SurfaceHit, dpdx: Vec, dpdy: Vec, lodBias: number) {
   const { colors, positions, texture } = hit.mesh;
   let color = hit.mesh.color;
   if (colors)
@@ -133,7 +139,10 @@ function albedo(hit: SurfaceHit) {
       color,
       vertex(colors, hit, (3 * colors.length) / positions.length),
     );
-  if (texture) color = mul(color, colorMap(texture, ...hitUV(hit, texture)));
+  if (texture) {
+    const lod = hitUVLod(hit, texture, dpdx, dpdy, lodBias);
+    color = mul(color, colorMap(texture, ...hitUV(hit, texture), lod));
+  }
   return color;
 }
 function display(value: number, mode: ViewSettings["toneMapping"]) {
@@ -224,7 +233,42 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       y,
     );
     let gain: Vec = white,
-      radiance: Vec = [0, 0, 0];
+      radiance: Vec = [0, 0, 0],
+      lodBias = 0;
+    const zeroVec: Vec = [0, 0, 0];
+    const pixelStep = (
+      dOrig: Vec,
+      dDir: Vec,
+      invRes: number,
+      dist: number,
+      nrm: Vec,
+    ): Vec => {
+      const ox = dOrig[0] * invRes;
+      const oy = dOrig[1] * invRes;
+      const oz = dOrig[2] * invRes;
+      const px = dDir[0] * invRes;
+      const py = dDir[1] * invRes;
+      const pz = dDir[2] * invRes;
+      if (ox === 0 && oy === 0 && oz === 0 && px === 0 && py === 0 && pz === 0)
+        return zeroVec;
+      const proj = direction[0] * px + direction[1] * py + direction[2] * pz;
+      const invScale = 1 / Math.max(1e-18, clipScale);
+      const ddx = (px - direction[0] * proj) * invScale;
+      const ddy = (py - direction[1] * proj) * invScale;
+      const ddz = (pz - direction[2] * proj) * invScale;
+      const rx = ox + dist * ddx;
+      const ry = oy + dist * ddy;
+      const rz = oz + dist * ddz;
+      const dn =
+        direction[0] * nrm[0] + direction[1] * nrm[1] + direction[2] * nrm[2];
+      const denom = Math.abs(dn) < 0.05 ? (dn < 0 ? -0.05 : 0.05) : dn;
+      const dt = -(rx * nrm[0] + ry * nrm[1] + rz * nrm[2]) / denom;
+      return [
+        rx + dt * direction[0],
+        ry + dt * direction[1],
+        rz + dt * direction[2],
+      ];
+    };
     for (let depth = 0; depth < 4; depth++) {
       const target = hit(
         origin,
@@ -272,24 +316,35 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       const frontFace = dot(n, direction) <= 0;
       if (!frontFace) n = scale(n, -1);
       const { maps } = mesh;
-      const paint = albedo(target);
+      const dpdx = !depth
+        ? pixelStep(camera.originX, camera.directionX, 1 / width, distance, n)
+        : zeroVec;
+      const dpdy = !depth
+        ? pixelStep(camera.originY, camera.directionY, 1 / height, distance, n)
+        : zeroVec;
+      const paint = albedo(target, dpdx, dpdy, lodBias);
       const emission = maps?.emissive
         ? mul(
             mesh.emission,
-            colorMap(maps.emissive, ...hitUV(target, maps.emissive)),
+            colorMap(
+              maps.emissive,
+              ...hitUV(target, maps.emissive),
+              hitUVLod(target, maps.emissive, dpdx, dpdy, lodBias),
+            ),
           )
         : mesh.emission;
       radiance = plus(radiance, mul(gain, emission));
       if (maps?.light) {
         const coords = hitUV(target, maps.light);
+        const lightLod = hitUVLod(target, maps.light, dpdx, dpdy, lodBias);
         radiance = plus(
           radiance,
           mul(
             gain,
             mul(paint, [
-              channel(maps.light, ...coords, 0),
-              channel(maps.light, ...coords, 1),
-              channel(maps.light, ...coords, 2),
+              channel(maps.light, ...coords, 0, false, lightLod),
+              channel(maps.light, ...coords, 1, false, lightLod),
+              channel(maps.light, ...coords, 2, false, lightLod),
             ]),
           ),
           mesh.lightIntensity ?? 1,
@@ -299,7 +354,14 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         ? clamp(
             1 -
               (mesh.aoIntensity ?? 1) *
-                (1 - channel(maps.ao, ...hitUV(target, maps.ao), 0)),
+                (1 -
+                  channel(
+                    maps.ao,
+                    ...hitUV(target, maps.ao),
+                    0,
+                    false,
+                    hitUVLod(target, maps.ao, dpdx, dpdy, lodBias),
+                  )),
           )
         : 1;
       if (mesh.unlit) return plus(radiance, mul(gain, paint), occlusion);
@@ -317,13 +379,26 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       const metalness =
         mesh.metalness *
         (maps?.metalness
-          ? channel(maps.metalness, ...hitUV(target, maps.metalness), 2)
+          ? channel(
+              maps.metalness,
+              ...hitUV(target, maps.metalness),
+              2,
+              false,
+              hitUVLod(target, maps.metalness, dpdx, dpdy, lodBias),
+            )
           : 1);
       const roughness =
         mesh.roughness *
         (maps?.roughness
-          ? channel(maps.roughness, ...hitUV(target, maps.roughness), 1)
+          ? channel(
+              maps.roughness,
+              ...hitUV(target, maps.roughness),
+              1,
+              false,
+              hitUVLod(target, maps.roughness, dpdx, dpdy, lodBias),
+            )
           : 1);
+      lodBias = Math.min(4, lodBias + roughness * 2);
       const ior = mesh.ior ?? 1.5;
       const ndotv = clamp(-dot(n, direction));
       const dielectric =
