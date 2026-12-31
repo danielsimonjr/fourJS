@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4446,
-    "e": 14651,
+    "f": 4456,
+    "e": 14678,
     "re": 5322
   },
   "s": {
-    "loc": 1153071,
-    "cls": 836,
-    "int": 2008,
-    "fn": 3756,
+    "loc": 1155040,
+    "cls": 842,
+    "int": 2018,
+    "fn": 3761,
     "tg": 75,
     "en": 25,
-    "co": 2084,
-    "toi": 2225
+    "co": 2087,
+    "toi": 2231
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,13 +355,16 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 62,
+      "f": 71,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "getBitonicFlipIndices",
         "getBitonicDisperseIndices",
@@ -373,10 +376,7 @@
         "createConeTracer",
         "intersectVolume",
         "sampleDirectional",
-        "gather",
-        "vxgiIrradiance",
-        "vxgi",
-        "TRIANGLE_STRIDE"
+        "gather"
       ],
       "cls": [
         "MapControls",
@@ -384,6 +384,9 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "BitonicSort",
         "CountingSort",
@@ -391,15 +394,18 @@
         "DynamicLighting",
         "LightMapper",
         "VXGIVolume",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
         "MeshletBatch",
         "MeshletDrawingPipeline",
         "VisibilityBufferDrawingPipeline",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -536,6 +542,8 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
@@ -543,9 +551,7 @@
         "BitonicSortOptions",
         "CountingSortOptions",
         "ClusteredLightNode",
-        "ClusteredLightingOptions",
-        "DynamicLightsState",
-        "CompatLightMapperOptions"
+        "ClusteredLightingOptions"
       ]
     },
     "packages/fourjs/exports": {
