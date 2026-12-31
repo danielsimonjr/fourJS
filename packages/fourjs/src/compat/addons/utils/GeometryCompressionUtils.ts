@@ -47,7 +47,7 @@ function readFloat32Stream(
 class QuantizedUint16Attribute extends Uint16BufferAttribute {
   readonly #quantized: QuantizedAttribute;
   constructor(quantized: QuantizedAttribute, itemSize: 2 | 3) {
-    super(quantized.values as Uint16Array, itemSize, false);
+    super(quantized.values, itemSize, false);
     this.#quantized = quantized;
   }
   override toFloat32(): Float32Array {

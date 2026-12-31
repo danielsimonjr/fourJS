@@ -205,7 +205,7 @@ export class CSM {
       lightOrientationMatrix.lookAt(
         new Vector3(0, 0, 0),
         this.lightDirection,
-        Object.assign(new Vector3(0, 1, 0)),
+        new Vector3(0, 1, 0),
       );
       lightOrientationMatrixInverse.copy(lightOrientationMatrix).invert();
       cameraToLightMatrix.multiplyMatrices(

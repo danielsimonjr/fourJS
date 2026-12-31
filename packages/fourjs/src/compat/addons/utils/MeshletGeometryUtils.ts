@@ -2,7 +2,6 @@ import {
   buildMeshletLODs,
   buildMeshlets,
   type MeshletLevel,
-  type MeshletRange,
   type MeshletSet,
 } from "@fourjs/geometry";
 import type { BufferGeometry } from "../../geometry.js";
@@ -44,7 +43,7 @@ export function createMeshlets(
     return {
       indices: base.indices,
       sourceTriangles: base.sourceTriangles,
-      clusters: base.clusters as readonly MeshletRange[],
+      clusters: base.clusters,
       levels: lods.levels,
     };
   }

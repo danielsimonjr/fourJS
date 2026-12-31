@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BoxGeometry,
+  BufferGeometry,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -228,6 +229,17 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
     const oct1 = mesh.geometry.getAttribute("normal");
     expect(oct1.array).toBeInstanceOf(Int8Array);
     expect(oct1.itemSize).toBe(2);
+    expect(oct1.toFloat32().length).toBe(oct1.count * 3);
+
+    const meshDefault = new Mesh(
+      new BoxGeometry(1, 1, 1),
+      new MeshStandardMaterial(),
+    );
+    compressNormals(meshDefault, "DEFAULT");
+    const defNorm = meshDefault.geometry.getAttribute("normal");
+    expect(defNorm.array).toBeInstanceOf(Uint8Array);
+    expect(defNorm.toFloat32().length).toBe(defNorm.count * 3);
+    expect(() => compressNormals(meshDefault, "BOGUS")).toThrow(RangeError);
 
     const mesh2 = new Mesh(
       new BoxGeometry(2, 2, 2),
@@ -238,6 +250,9 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
       Int16Array,
     );
     expect(mesh2.geometry.getAttribute("normal").itemSize).toBe(2);
+    expect(mesh2.geometry.getAttribute("normal").toFloat32().length).toBe(
+      mesh2.geometry.getAttribute("normal").count * 3,
+    );
 
     const mesh3 = new Mesh(
       new BoxGeometry(2, 2, 2),
@@ -248,6 +263,9 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
       Uint16Array,
     );
     expect(mesh3.geometry.getAttribute("normal").itemSize).toBe(2);
+    expect(mesh3.geometry.getAttribute("normal").toFloat32().length).toBe(
+      mesh3.geometry.getAttribute("normal").count * 3,
+    );
 
     compressPositions(mesh3);
     expect(mesh3.geometry.getAttribute("position").array).toBeInstanceOf(
@@ -265,9 +283,10 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
     expect(mesh3.geometry.native.positions.length).toBe(
       mesh3.geometry.getAttribute("position").count * 3,
     );
+    expect(() => compressUvs({ geometry: new BufferGeometry() })).toThrow();
   });
 
-  it("MeshletGeometryUtils and UVsDebug delegate to native @fourjs/geometry", async () => {
+  it("MeshletGeometryUtils, FlakesTexture, and UVsDebug cover LOD, DOM canvas, and error branches", async () => {
     expect(MAX_LODS).toBeGreaterThanOrEqual(4);
     expect(MESHLET_SIZE).toBe(64);
     await expect(ready).resolves.toBeUndefined();
@@ -277,11 +296,81 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
     expect(meshlets.clusters.length).toBeGreaterThan(1);
     expect(meshlets.indices.length).toBeGreaterThan(0);
 
+    const withLods = createMeshlets(sphere, {
+      maxTriangles: 32,
+      lods: true,
+    });
+    expect(withLods.levels.length).toBeGreaterThanOrEqual(1);
+    expect(withLods.clusters.length).toBeGreaterThan(0);
+
+    const flakeCanvas = new FlakesTexture(16, 16);
+    const fctx = flakeCanvas.getContext("2d");
+    fctx.clearRect(0, 0, 4, 4);
+    fctx.drawImage({}, 0, 0);
+    fctx.beginPath();
+    fctx.fill();
+    fctx.fillStyle = "invalid";
+    fctx.fillRect(0, 0, 2, 2);
+    fctx.fillStyle = 123;
+    fctx.fillRect(0, 0, 2, 2);
+    expect(flakeCanvas.getContext("webgl")).toBeNull();
+    expect(() => new FlakesTexture(0, 16)).toThrow(RangeError);
+
     const canvas = UVsDebug(new BoxGeometry(1, 1, 1), 256);
     expect(canvas.width).toBe(256);
     expect(canvas.height).toBe(256);
     expect(typeof canvas.svg).toBe("string");
     expect(canvas.svg).toContain("<svg");
     expect(canvas.svg).toContain("<polygon");
+
+    const prevDoc = globalThis.document;
+    const strokes = [];
+    globalThis.document = {
+      createElement() {
+        const ctx = {
+          fillStyle: "",
+          strokeStyle: "",
+          font: "",
+          fillRect() {},
+          clearRect() {},
+          drawImage() {},
+          beginPath() {},
+          arc() {},
+          fill() {},
+          moveTo() {},
+          lineTo() {},
+          closePath() {},
+          stroke() {
+            strokes.push(1);
+          },
+          fillText() {},
+          getImageData(_x, _y, w, h) {
+            return {
+              data: new Uint8ClampedArray(w * h * 4),
+              width: w,
+              height: h,
+            };
+          },
+        };
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => ctx,
+        };
+      },
+    };
+    try {
+      const domFlakes = new FlakesTexture(8, 8);
+      expect(domFlakes.width).toBe(8);
+      const domUv = UVsDebug(new BoxGeometry(1, 1, 1), 128);
+      expect(domUv.width).toBe(128);
+      expect(strokes.length).toBeGreaterThan(0);
+      const nonIndexed = new BoxGeometry(1, 1, 1).toNonIndexed();
+      const domUvNonIndexed = UVsDebug(nonIndexed, 64);
+      expect(domUvNonIndexed.width).toBe(64);
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document;
+      else globalThis.document = prevDoc;
+    }
   });
 });

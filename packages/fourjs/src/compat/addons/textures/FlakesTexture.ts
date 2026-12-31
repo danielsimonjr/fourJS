@@ -155,6 +155,6 @@ export class FlakesTexture {
     }
     surface ??= createSoftwareSurface(width, height);
     createFlakeNormalMap(surface);
-    return surface as unknown as FlakesTexture;
+    return surface;
   }
 }
