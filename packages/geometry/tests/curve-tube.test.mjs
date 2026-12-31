@@ -53,3 +53,44 @@ it("uses default tube subdivisions and rejects invalid samples", () => {
     }),
   ).toThrow(/positions/);
 });
+
+it("captures the actual transported frames without sampling the path again", () => {
+  let tangents = 0;
+  const captured = [];
+  const tube = curveTubeGeometry(
+    {
+      getPointAt: (u) => ({ x: 0, y: 0, z: u }),
+      getTangentAt() {
+        tangents++;
+        return { x: 0, y: 0, z: 1 };
+      },
+    },
+    {
+      tubularSegments: 3,
+      radialSegments: 4,
+      onFrames: (frames) => captured.push(frames),
+    },
+  );
+  try {
+    expect(captured).toHaveLength(1);
+    expect(tangents).toBe(4);
+    const [frames] = captured;
+    expect(frames.tangents).toHaveLength(4);
+    for (const [i, t] of frames.tangents.entries()) {
+      const start = 3 * i * 5;
+      expect(t.z).toBe(1);
+      expect(t.dot(frames.binormals[i])).toBe(0);
+      expect(frames.normals[i].dot(frames.binormals[i])).toBe(0);
+      expect(frames.normals[i].z).toBe(0);
+      // The first sample around a ring is the opposite of its normal.
+      const first = Array.from(tube.normals.slice(start, start + 3));
+      expect(first.map((x) => x || 0)).toEqual(
+        frames.normals[i].toArray().map((x) => -x || 0),
+      );
+    }
+    frames.normals[0].set(0, 0, 0);
+    expect(Math.hypot(...tube.normals.slice(0, 3))).toBeCloseTo(1);
+  } finally {
+    tube.dispose();
+  }
+});

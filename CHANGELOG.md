@@ -8,6 +8,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Imported scene ownership
+
+- Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.
+
+### 2026-12-30 — Browser resources and timing
+
+- Load images, bitmaps and packed byte textures through native asset transport. Keep canceled loads from publishing texture updates. Refresh shared video maps once per rendered scene.
+- Connect listener and emitter transforms to Web Audio. Add timing helpers, loader URL utilities and an opt-in file cache. Verify texture pixels and audio samples in [Chromium](tests/browser/compat-media.spec.ts).
+
+### 2026-12-30 — Curves, geometry attributes and animation editing
+
+- Add typed paths, curve controls, hole extraction and triangulation to the compatibility APIs. Expose native contour grouping with fill-rule validation.
+- Preserve typed attributes through geometry edits and import. Add binary16 conversion, clamped views and per-instance named streams.
+- Add animation utilities, packed interpolants and editable smooth and Bézier tracks. Preserve their handles through clip edits and serialization.
+
+### 2026-12-30 — Scene controls and model exchange for existing applications
+
+- Add compatibility imports for map and transform controls, glTF loading and export, shared loading managers and file requests. Enable PCF shadows through renderer settings. The [migration guide](docs/guides/three-compatibility.md) covers the supported operations.
+- Preserve target directions, material metadata, pivoted resources and translucent surfaces in compatible glTF exports. Native exporters accept optional metadata and mesh resource callbacks.
+
 ### 2026-12-30 — Editor animation
 
 - Skip clips belonging to other glTF scenes. Release temporary geometry, textures and materials after successful and rejected imports. Applications can call `dispose()` on each glTF instance after detaching it.

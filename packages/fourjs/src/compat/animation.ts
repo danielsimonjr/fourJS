@@ -4,11 +4,25 @@ import {
   parseThreeAnimationClip,
   flattenThreeKeyframes,
   parseThreeTrackPath,
+  keyframeOrder,
+  reorderKeyframeValues,
+  type PackedSample,
 } from "@fourjs/animation";
+import {
+  BezierInterpolant,
+  type BezierSettings,
+  CubicInterpolant,
+  DiscreteInterpolant,
+  LinearInterpolant,
+  QuaternionLinearInterpolant,
+  type Interpolant,
+} from "./interpolant.js";
+import { InterpolateBezier, InterpolateSmooth } from "./constants.js";
 import { doc, finite, id, records } from "../three-object-data.js";
 import { EventDispatcher } from "./events.js";
-import { MathUtils } from "./math.js";
+import { MathUtils, Quaternion } from "./math.js";
 import type { Object3D } from "./object3d.js";
+export * from "./interpolant.js";
 
 export const LoopOnce = 2200,
   LoopRepeat = 2201,
@@ -19,17 +33,56 @@ export const NormalAnimationBlendMode = 2500,
   AdditiveAnimationBlendMode = 2501;
 
 type Keys = ArrayLike<number>;
-/** Packed transform keys. Actions snapshot the current arrays when first cached. */
+type Output = PackedSample | null;
+function validWidth(size: number, quaternion: boolean) {
+  return (
+    Number.isSafeInteger(size) && size > 0 && (!quaternion || size % 4 === 0)
+  );
+}
+function legacyKeys(input: unknown) {
+  const keys = records(input);
+  // Once flattened, ragged legacy keys can look like a rectangular buffer.
+  let width: number | undefined;
+  for (const key of keys) {
+    const value = doc(key).value;
+    if (value === undefined) continue;
+    const size = Array.isArray(value) ? value.length : 1;
+    width ??= size;
+    if (size !== width) throw new RangeError("Inconsistent legacy key width.");
+  }
+  return flattenThreeKeyframes(keys, "value");
+}
+function validHandles(settings: BezierSettings, count: number) {
+  return [settings.inTangents, settings.outTangents].every(
+    (data) =>
+      data?.length === count * 2 &&
+      data.every((n) => Number.isFinite(n) && Number.isFinite(Math.fround(n))),
+  );
+}
+function copyHandles(settings: BezierSettings, count: number) {
+  if (!validHandles(settings, count))
+    throw new RangeError(
+      "Expected finite Bézier time/value pairs for every key component.",
+    );
+  return {
+    inTangents: Array.from(settings.inTangents),
+    outTangents: Array.from(settings.outTangents),
+  };
+}
+
+/** Packed numeric keys. Actions snapshot the current arrays when first cached. */
 export abstract class KeyframeTrack {
   abstract readonly ValueTypeName: "number" | "vector" | "quaternion";
   times: Float32Array;
   values: Float32Array;
   #interpolation: number = InterpolateLinear;
+  settings: BezierSettings | null = null;
   constructor(
     public name: string,
     times: Keys,
     values: Keys,
     interpolation = InterpolateLinear,
+    settings?: BezierSettings | null,
   ) {
     if (
       !name ||
@@ -42,7 +95,7 @@ export abstract class KeyframeTrack {
       );
     this.times = new Float32Array(times);
     this.values = new Float32Array(values);
-    this.setInterpolation(interpolation);
+    this.setInterpolation(interpolation, settings);
   }
   static toJSON(track: KeyframeTrack) {
     const interpolation = track.getInterpolation();
@@ -51,6 +104,9 @@ export abstract class KeyframeTrack {
       times: Array.from(track.times),
       values: Array.from(track.values),
       ...(interpolation === InterpolateLinear ? {} : { interpolation }),
+      ...(track.settings
+        ? { settings: copyHandles(track.settings, track.values.length) }
+        : {}),
       type: track.ValueTypeName,
     };
   }
@@ -60,20 +116,154 @@ export abstract class KeyframeTrack {
   getInterpolation() {
     return this.#interpolation;
   }
-  setInterpolation(mode: number) {
-    if (mode !== InterpolateLinear && mode !== InterpolateDiscrete)
+  /** Bind the current buffers to an independent sampler of the selected type. */
+  createInterpolant(result?: Output): Interpolant {
+    if (this.#interpolation === InterpolateDiscrete)
+      return this.InterpolantFactoryMethodDiscrete(result);
+    if (this.#interpolation === InterpolateSmooth)
+      return this.InterpolantFactoryMethodSmooth(result);
+    if (this.#interpolation === InterpolateBezier)
+      return this.InterpolantFactoryMethodBezier(result);
+    return this.InterpolantFactoryMethodLinear(result);
+  }
+  InterpolantFactoryMethodDiscrete(result?: Output) {
+    return new DiscreteInterpolant(
+      this.times,
+      this.values,
+      this.getValueSize(),
+      result,
+    );
+  }
+  InterpolantFactoryMethodLinear(result?: Output) {
+    const Sampler =
+      this instanceof QuaternionKeyframeTrack
+        ? QuaternionLinearInterpolant
+        : LinearInterpolant;
+    return new Sampler(this.times, this.values, this.getValueSize(), result);
+  }
+  InterpolantFactoryMethodSmooth(result?: Output) {
+    if (this instanceof QuaternionKeyframeTrack)
       throw new RangeError(
-        "Transform tracks support discrete or linear interpolation.",
+        "Quaternion tracks support discrete or linear interpolation.",
       );
+    return new CubicInterpolant(
+      this.times,
+      this.values,
+      this.getValueSize(),
+      result,
+    );
+  }
+  InterpolantFactoryMethodBezier(result?: Output) {
+    if (this instanceof QuaternionKeyframeTrack)
+      throw new RangeError(
+        "Quaternion tracks support discrete or linear interpolation.",
+      );
+    const interpolant = new BezierInterpolant(
+      this.times,
+      this.values,
+      this.getValueSize(),
+      result,
+    );
+    if (this.settings && !validHandles(this.settings, this.values.length))
+      throw new RangeError("Invalid Bézier handles.");
+    interpolant.settings = this.settings;
+    return interpolant;
+  }
+  setInterpolation(mode: number, settings?: BezierSettings | null) {
+    if (
+      mode !== InterpolateDiscrete &&
+      mode !== InterpolateLinear &&
+      ((mode !== InterpolateSmooth && mode !== InterpolateBezier) ||
+        this instanceof QuaternionKeyframeTrack)
+    )
+      throw new RangeError(
+        "Unsupported interpolation for this transform track.",
+      );
+    if (settings && mode !== InterpolateBezier)
+      throw new RangeError("Time/value handles require Bézier interpolation.");
+    this.settings = settings ? copyHandles(settings, this.values.length) : null;
     this.#interpolation = mode;
     return this;
   }
-  shift(offset: number) {
-    for (let i = 0; i < this.times.length; i++) this.times[i] += offset;
+  #retime(factor: number, offset: number) {
+    for (let i = 0; i < this.times.length; i++)
+      this.times[i] = factor * this.times[i] + offset;
+    if (this.settings)
+      for (const handles of [
+        this.settings.inTangents,
+        this.settings.outTangents,
+      ])
+        for (let i = 0; i < handles.length; i += 2)
+          handles[i] = factor * handles[i] + offset;
     return this;
   }
+  shift(offset: number) {
+    return this.#retime(1, offset);
+  }
   scale(factor: number) {
-    for (let i = 0; i < this.times.length; i++) this.times[i] *= factor;
+    return this.#retime(factor, 0);
+  }
+  /** Retain authored keys inside an inclusive time interval, keeping at least one sample. */
+  trim(start: number, end: number) {
+    let first = 0,
+      last = this.times.length;
+    while (first < last && this.times[first] < start) first++;
+    while (last > 0 && this.times[last - 1] > end) last--;
+    if (first >= last) {
+      last = Math.max(1, last);
+      first = last - 1;
+    }
+    const size = this.getValueSize();
+    this.times = this.times.slice(first, last);
+    this.values = this.values.slice(first * size, last * size);
+    if (this.settings)
+      for (const key of ["inTangents", "outTangents"] as const)
+        this.settings[key] = this.settings[key].slice(
+          2 * first * size,
+          2 * last * size,
+        );
+    return this;
+  }
+  /** Report whether the current buffers meet the packed sampler's input contract. */
+  validate() {
+    const size = this.getValueSize();
+    return (
+      validWidth(size, this instanceof QuaternionKeyframeTrack) &&
+      this.times.every(
+        (t, i) => Number.isFinite(t) && (!i || t > this.times[i - 1]),
+      ) &&
+      this.values.every(Number.isFinite) &&
+      (!this.settings || validHandles(this.settings, this.values.length))
+    );
+  }
+  /** Drop constant interior samples unless neighbors determine a cubic tangent. */
+  optimize() {
+    if (
+      this.#interpolation === InterpolateSmooth ||
+      this.settings ||
+      this.times.length < 3
+    )
+      return this;
+    const size = this.getValueSize();
+    const keep = [0];
+    for (let key = 1; key < this.times.length - 1; key++) {
+      for (let i = key * size; i < (key + 1) * size; i++) {
+        if (
+          this.values[i] !== this.values[i - size] ||
+          this.values[i] !== this.values[i + size]
+        ) {
+          keep.push(key);
+          break;
+        }
+      }
+    }
+    keep.push(this.times.length - 1);
+    const values = new Float32Array(keep.length * size);
+    keep.forEach((i, j) =>
+      values.set(this.values.subarray(i * size, (i + 1) * size), j * size),
+    );
+    this.times = Float32Array.from(keep, (i) => this.times[i]);
+    this.values = values;
     return this;
   }
   clone(): this {
@@ -82,19 +272,26 @@ export abstract class KeyframeTrack {
       times: Keys,
       values: Keys,
       interpolation: number,
+      settings: BezierSettings | null,
     ) => this;
-    return new Track(this.name, this.times, this.values, this.#interpolation);
+    return new Track(
+      this.name,
+      this.times,
+      this.values,
+      this.#interpolation,
+      this.settings,
+    );
   }
 }
-/** Three-component vector samples for position or scale. */
+/** Packed vector samples. Transform bindings use three components per key. */
 export class VectorKeyframeTrack extends KeyframeTrack {
   readonly ValueTypeName = "vector";
 }
-/** Scalar time series for individual transform components. */
+/** Packed number samples. Transform component bindings use one per key. */
 export class NumberKeyframeTrack extends KeyframeTrack {
   readonly ValueTypeName = "number";
 }
-/** Rotation samples in x, y, z, w order. */
+/** One or more rotation samples per key, each in x, y, z, w order. */
 export class QuaternionKeyframeTrack extends KeyframeTrack {
   readonly ValueTypeName = "quaternion";
 }
@@ -111,7 +308,7 @@ export class AnimationClip {
   ) {
     if (duration < 0) this.resetDuration();
   }
-  /** Restore packed r187 transform keys or legacy timed values. Bind targets at clipAction(). */
+  /** Restore packed r187 samples or legacy timed values. Bind targets at clipAction(). */
   static parse(input: unknown) {
     const data = doc(input);
     const fps = data.fps === undefined ? 1 : finite(data.fps);
@@ -136,27 +333,45 @@ export class AnimationClip {
               : null;
       if (!Track) throw new TypeError("Unsupported animation track: " + type);
       const keys =
-        record.times === undefined
-          ? flattenThreeKeyframes(records(record.keys), "value")
-          : record;
+        record.times === undefined ? legacyKeys(record.keys) : record;
       const times = records(keys.times).map(finite),
         values = records(keys.values).map(finite);
-      const width =
-        Track === NumberKeyframeTrack
-          ? 1
-          : Track === QuaternionKeyframeTrack
-            ? 4
-            : 3;
-      if (values.length !== times.length * width)
-        throw new RangeError("Invalid transform key width.");
-      return new Track(
+      const width = values.length / times.length;
+      if (
+        !validWidth(width, Track === QuaternionKeyframeTrack) ||
+        (type === "vector3" && width !== 3) ||
+        (type === "float" && width !== 1)
+      )
+        throw new RangeError("Invalid packed animation key width.");
+      let settings: BezierSettings | undefined;
+      if (record.settings !== undefined) {
+        const data = doc(record.settings);
+        const incoming = records(data.inTangents);
+        const outgoing = records(data.outTangents);
+        if (
+          incoming.length !== values.length * 2 ||
+          outgoing.length !== incoming.length
+        )
+          throw new RangeError("Invalid Bézier handle count.");
+        settings = {
+          inTangents: incoming.map(finite),
+          outTangents: outgoing.map(finite),
+        };
+      }
+      const track = new Track(
         id(record.name),
         times,
         values,
         record.interpolation === undefined
           ? InterpolateLinear
           : finite(record.interpolation),
+        settings,
       ).scale(1 / fps);
+      if (!track.validate())
+        throw new RangeError(
+          "Expected finite values and strictly increasing key times.",
+        );
+      return track;
     });
     const clip = new AnimationClip(
       typeof data.name === "string" ? data.name : "",
@@ -191,6 +406,17 @@ export class AnimationClip {
       );
     return this;
   }
+  trim() {
+    for (const track of this.tracks) track.trim(0, this.duration);
+    return this;
+  }
+  validate() {
+    return this.tracks.every((track) => track.validate());
+  }
+  optimize() {
+    for (const track of this.tracks) track.optimize();
+    return this;
+  }
   clone() {
     const result = new AnimationClip(
       this.name,
@@ -212,6 +438,153 @@ export class AnimationClip {
           clip instanceof AnimationClip && clip.name === name,
       ) ?? null
     );
+  }
+}
+
+function convertArray<T>(
+  array: ArrayLike<T>,
+  type: ArrayConstructor,
+  forceClone?: boolean,
+): T[];
+function convertArray<T>(
+  array: Keys,
+  type: new (source: Keys) => T,
+  forceClone?: boolean,
+): T;
+function convertArray(
+  array: ArrayLike<unknown>,
+  type: ArrayConstructor | (new (source: Keys) => unknown),
+  forceClone = false,
+): unknown {
+  if (!forceClone && array.constructor === type) return array;
+  return type === Array ? Array.from(array) : new type(array as Keys);
+}
+
+/** Packed key edits and conversions for compatibility animation clips. */
+export class AnimationUtils {
+  static convertArray = convertArray;
+  static isTypedArray(value: unknown) {
+    return ArrayBuffer.isView(value) && !(value instanceof DataView);
+  }
+  static hasTangents(input: unknown) {
+    if (!input || typeof input !== "object") return false;
+    const settings = "settings" in input ? input.settings : input;
+    return (
+      !!settings &&
+      typeof settings === "object" &&
+      "inTangents" in settings &&
+      settings.inTangents != null &&
+      "outTangents" in settings &&
+      settings.outTangents != null
+    );
+  }
+  static getKeyframeOrder = keyframeOrder;
+  static sortedArray = reorderKeyframeValues;
+  static flattenJSON(
+    keys: readonly unknown[],
+    times: number[],
+    values: unknown[],
+    property: string,
+  ) {
+    const packed = flattenThreeKeyframes(keys, property);
+    for (const t of packed.times) times.push(t);
+    for (const v of packed.values) values.push(v);
+  }
+  /** Copy keys in a half-open frame range and align the earliest retained sample to zero. */
+  static subclip(
+    source: AnimationClip,
+    name: string,
+    startFrame: number,
+    endFrame: number,
+    fps = 30,
+  ) {
+    if (
+      !Number.isFinite(startFrame) ||
+      !Number.isFinite(endFrame) ||
+      startFrame < 0 ||
+      endFrame < startFrame ||
+      !Number.isFinite(fps) ||
+      fps <= 0
+    )
+      throw new RangeError(
+        "Expected an ordered frame range and positive frame rate.",
+      );
+    const result = source.clone();
+    result.name = name;
+    let origin = Infinity;
+    result.tracks = result.tracks.filter((track) => {
+      const first = track.times.findIndex((time) => time * fps >= startFrame);
+      if (first < 0 || track.times[first] * fps >= endFrame) return false;
+      let end = first;
+      while (
+        end + 1 < track.times.length &&
+        track.times[end + 1] * fps < endFrame
+      )
+        end++;
+      origin = Math.min(origin, track.times[first]);
+      track.trim(track.times[first], track.times[end]);
+      return true;
+    });
+    for (const track of result.tracks) track.shift(-origin);
+    return result.resetDuration();
+  }
+  /** Mutate matching target tracks into offsets from a sampled reference pose. */
+  static makeClipAdditive(
+    target: AnimationClip,
+    referenceFrame = 0,
+    reference = target,
+    fps = 30,
+  ) {
+    if (!Number.isFinite(referenceFrame) || !Number.isFinite(fps) || fps <= 0)
+      throw new RangeError("Expected a finite frame and positive frame rate.");
+    const byName = new Map(
+      reference.tracks.map((track) => [track.name, track]),
+    );
+    const samples = new Map<KeyframeTrack, PackedSample>();
+    for (const track of target.tracks) {
+      const match = byName.get(track.name);
+      if (!match || match.ValueTypeName !== track.ValueTypeName) continue;
+      const size = track.getValueSize();
+      if (size !== match.getValueSize())
+        throw new RangeError("Mismatched reference track width.");
+      samples.set(
+        track,
+        match.createInterpolant().evaluate(referenceFrame / fps),
+      );
+    }
+    for (const [track, sample] of samples) {
+      const size = track.getValueSize();
+      const { values } = track;
+      if (track instanceof QuaternionKeyframeTrack) {
+        const inverse = new Float64Array(size);
+        for (let i = 0; i < size; i += 4)
+          new Quaternion()
+            .fromArray(sample, i)
+            .normalize()
+            .conjugate()
+            .toArray(inverse, i);
+        for (let i = 0; i < values.length; i += 4)
+          Quaternion.multiplyQuaternionsFlat(
+            values,
+            i,
+            inverse,
+            i % size,
+            values,
+            i,
+          );
+      } else {
+        for (let i = 0; i < values.length; i++) values[i] -= sample[i % size];
+        if (track.settings)
+          for (const handles of [
+            track.settings.inTangents,
+            track.settings.outTangents,
+          ])
+            for (let i = 0; i < values.length; i++)
+              handles[2 * i + 1] -= sample[i % size];
+      }
+    }
+    target.blendMode = AdditiveAnimationBlendMode;
+    return target;
   }
 }
 

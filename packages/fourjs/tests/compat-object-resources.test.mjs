@@ -149,7 +149,7 @@ it("rejects missing or duplicate references, unsupported sampling, malformed byt
     (d) => (d.materials[0].normalMap = d.textures[0].uuid),
     (d) => (d.object.animations = ["missing"]),
     (d) => (d.animations[0].tracks[0].type = "string"),
-    (d) => (d.animations[0].tracks[0].interpolation = 2302),
+    (d) => (d.animations[0].tracks[0].interpolation = 2308),
     (d) => d.animations[0].tracks[0].values.pop(),
     (d) => d.animations.push(d.animations[0]),
   ]) {

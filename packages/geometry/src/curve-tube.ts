@@ -1,4 +1,4 @@
-import { computePathFrames, Vector3 } from "@fourjs/math";
+import { computePathFrames, type PathFrames, Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import {
   createIndices,
@@ -15,6 +15,9 @@ export function curveTubeGeometry(
     readonly radialSegments?: number;
     readonly radius?: number;
     readonly closed?: boolean;
+    /** Receive the transported bases once after sampling the tube. Includes
+     * both endpoints. The geometry does not retain these vectors. */
+    readonly onFrames?: (frames: PathFrames) => void;
   } = {},
 ): BufferGeometry {
   const rows = requireSegments(
@@ -70,5 +73,6 @@ export function curveTubeGeometry(
       }
     }
   }
+  options.onFrames?.(frames);
   return new BufferGeometry({ positions, normals, uvs, indices });
 }

@@ -325,8 +325,11 @@ function releaseBuffers(resources: SharedResources) {
 }
 
 /** Retain one reference. Record allocations before processing fallible attributes or clips. */
-function resourcesFor(asset: GltfAsset): SharedResources {
-  const existing = sharedResources.get(asset);
+function resourcesFor(
+  asset: GltfAsset,
+  cache: typeof sharedResources,
+): SharedResources {
+  const existing = cache.get(asset);
   if (existing) {
     existing.references++;
     return existing;
@@ -337,7 +340,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
   const resources = { geometries, textures, clips, references: 1 };
   try {
     buildResources(asset, geometries, textures, clips);
-    sharedResources.set(asset, resources);
+    cache.set(asset, resources);
     return resources;
   } catch (error) {
     releaseBuffers(resources);
@@ -540,7 +543,27 @@ export function instantiateGltf(
   asset: GltfAsset,
   options: { maximumSceneCopies?: number } = {},
 ): GltfInstance {
-  const remainingCopies = options.maximumSceneCopies ?? 100_000;
+  return createInstance(
+    asset,
+    options.maximumSceneCopies ?? 100_000,
+    sharedResources,
+  );
+}
+
+/**
+ * @internal Editable wrappers can replace and dispose their original native
+ * streams. Give each editable document a private table, including when a
+ * caller also has a native instance of the same parsed asset.
+ */
+export function instantiateEditableGltf(asset: GltfAsset): GltfInstance {
+  return createInstance(asset, 100_000, new WeakMap());
+}
+
+function createInstance(
+  asset: GltfAsset,
+  remainingCopies: number,
+  cache: typeof sharedResources,
+): GltfInstance {
   if (!Number.isSafeInteger(remainingCopies) || remainingCopies < 0)
     throw new RangeError(
       "maximumSceneCopies must be a nonnegative safe integer.",
@@ -553,7 +576,7 @@ export function instantiateGltf(
     );
   }
   requireBoundedDepth(asset);
-  const resources = resourcesFor(asset);
+  const resources = resourcesFor(asset, cache);
   const owned: Disposable[] = [];
   const lifetime = {
     owned,
@@ -566,7 +589,7 @@ export function instantiateGltf(
       } finally {
         owned.length = 0;
         if (--resources.references === 0) {
-          sharedResources.delete(asset);
+          cache.delete(asset);
           releaseBuffers(resources);
         }
       }

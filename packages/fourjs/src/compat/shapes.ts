@@ -1,43 +1,74 @@
+import {
+  groupPathRings,
+  isContourClockwise,
+  signedContourArea,
+  triangulatePolygon,
+} from "@fourjs/geometry";
 import { reference, type ResourceTables } from "./json-resources.js";
 import { parseObjectGeometry } from "../three-primitive.js";
+import { doc, id, records, vector } from "../three-object-data.js";
 import { BufferGeometry } from "./geometry.js";
 import { MathUtils, Vector2 } from "./math.js";
+import { Color } from "./basic.js";
+import {
+  Curve,
+  CurvePath,
+  LineCurve,
+  QuadraticBezierCurve,
+  CubicBezierCurve,
+  SplineCurve,
+  EllipseCurve,
+} from "./curves.js";
 
 type XY = { x: number; y: number };
 type RecordData = Record<string, unknown>;
-/** Two-dimensional authoring path for the native Shape and Extrude readers. */
-export class Path {
-  type = "Path";
+const planar = new Set([
+  "LineCurve",
+  "QuadraticBezierCurve",
+  "CubicBezierCurve",
+  "SplineCurve",
+  "EllipseCurve",
+  "ArcCurve",
+]);
+
+/** Draw a planar sequence of editable curves for a shape or extrusion. */
+export class Path extends CurvePath<Vector2> {
+  override type = "Path";
   readonly currentPoint = new Vector2();
-  readonly curves: RecordData[] = [];
-  autoClose = false;
   constructor(points: readonly XY[] = []) {
+    super();
+    this.setFromPoints(points);
+  }
+  /** Start at the first vertex and append lines through the rest. */
+  setFromPoints(points: readonly XY[]): this {
     if (points.length) {
       this.moveTo(points[0].x, points[0].y);
       for (const p of points.slice(1)) this.lineTo(p.x, p.y);
     }
+    return this;
   }
-  moveTo(x: number, y: number) {
+  /** Move the pen without creating a segment. */
+  moveTo(x: number, y: number): this {
     this.currentPoint.set(x, y);
     return this;
   }
-  lineTo(x: number, y: number) {
-    this.curves.push({
-      type: "LineCurve",
-      v1: this.currentPoint.toArray(),
-      v2: [x, y],
-    });
+  /** Draw a line from the current point. */
+  lineTo(x: number, y: number): this {
+    this.add(new LineCurve(this.currentPoint.clone(), new Vector2(x, y)));
     return this.moveTo(x, y);
   }
-  quadraticCurveTo(cx: number, cy: number, x: number, y: number) {
-    this.curves.push({
-      type: "QuadraticBezierCurve",
-      v0: this.currentPoint.toArray(),
-      v1: [cx, cy],
-      v2: [x, y],
-    });
+  /** Draw a quadratic Bézier segment. */
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number): this {
+    this.add(
+      new QuadraticBezierCurve(
+        this.currentPoint.clone(),
+        new Vector2(cx, cy),
+        new Vector2(x, y),
+      ),
+    );
     return this.moveTo(x, y);
   }
+  /** Draw a cubic Bézier segment. */
   bezierCurveTo(
     ax: number,
     ay: number,
@@ -45,58 +76,261 @@ export class Path {
     by: number,
     x: number,
     y: number,
-  ) {
-    this.curves.push({
-      type: "CubicBezierCurve",
-      v0: this.currentPoint.toArray(),
-      v1: [ax, ay],
-      v2: [bx, by],
-      v3: [x, y],
-    });
+  ): this {
+    this.add(
+      new CubicBezierCurve(
+        this.currentPoint.clone(),
+        new Vector2(ax, ay),
+        new Vector2(bx, by),
+        new Vector2(x, y),
+      ),
+    );
     return this.moveTo(x, y);
   }
-  closePath() {
-    const first = this.curves[0];
-    if (!first) return this;
-    const last = this.curves[this.curves.length - 1];
-    const start = (first.v0 ?? first.v1) as number[];
-    const end = (last.v3 ?? last.v2) as number[];
-    // Closing adds a segment without changing the drawing cursor.
-    if (start[0] !== end[0] || start[1] !== end[1])
-      this.curves.push({
-        type: "LineCurve",
-        v1: end.slice(),
-        v2: start.slice(),
-      });
+  /** Interpolate the pen position and the supplied knots. */
+  splineThru(points: readonly Vector2[]): this {
+    const last = points.at(-1);
+    if (!last) throw new RangeError("A spline needs at least one knot.");
+    this.add(new SplineCurve([this.currentPoint.clone(), ...points]));
+    return this.moveTo(last.x, last.y);
+  }
+  /** Draw a circular arc with its centre relative to the pen. */
+  arc(
+    x: number,
+    y: number,
+    radius: number,
+    start: number,
+    end: number,
+    clockwise = false,
+  ): this {
+    return this.ellipse(x, y, radius, radius, start, end, clockwise);
+  }
+  /** Draw a circular arc with an absolute centre. */
+  absarc(
+    x: number,
+    y: number,
+    radius: number,
+    start: number,
+    end: number,
+    clockwise = false,
+  ): this {
+    return this.absellipse(x, y, radius, radius, start, end, clockwise);
+  }
+  /** Draw an ellipse with its centre relative to the pen. */
+  ellipse(
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    start: number,
+    end: number,
+    clockwise = false,
+    rotation = 0,
+  ): this {
+    return this.absellipse(
+      this.currentPoint.x + x,
+      this.currentPoint.y + y,
+      rx,
+      ry,
+      start,
+      end,
+      clockwise,
+      rotation,
+    );
+  }
+  /** Draw an ellipse and join any preceding segment to its starting point. */
+  absellipse(
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    start: number,
+    end: number,
+    clockwise = false,
+    rotation = 0,
+  ): this {
+    const curve = new EllipseCurve(
+      x,
+      y,
+      rx,
+      ry,
+      start,
+      end,
+      clockwise,
+      rotation,
+    );
+    const a = curve.getPoint(0);
+    if (this.curves.length && !this.currentPoint.equals(a))
+      this.lineTo(a.x, a.y);
+    this.add(curve);
+    curve.getPoint(1, this.currentPoint);
     return this;
   }
-  toJSON(): RecordData {
-    const metadata = { version: 4.7, type: "Curve", generator: "Curve.toJSON" };
-    return {
-      metadata,
-      type: this.type,
-      autoClose: this.autoClose,
-      arcLengthDivisions: 200,
-      currentPoint: this.currentPoint.toArray(),
-      curves: this.curves.map((curve) => ({
-        metadata: { ...metadata },
-        arcLengthDivisions: 200,
-        ...curve,
-      })),
-    };
+  override copy(source: this): this {
+    super.copy(source);
+    this.currentPoint.copy(source.currentPoint);
+    return this;
+  }
+  override toJSON(): RecordData {
+    return { ...super.toJSON(), currentPoint: this.currentPoint.toArray() };
+  }
+  override fromJSON(data: RecordData): this {
+    if (data.autoClose !== undefined && typeof data.autoClose !== "boolean")
+      throw new TypeError("Expected a boolean JSON value.");
+    const point = vector(data.currentPoint, 2),
+      curves = records(data.curves);
+    for (const entry of curves) {
+      if (!planar.has(id(doc(entry).type)))
+        throw new TypeError("Unsupported shape curve.");
+    }
+    super.fromJSON({ ...data, curves });
+    this.currentPoint.fromArray(point);
+    return this;
   }
 }
+
 /** A filled contour with optional hole paths. */
 export class Shape extends Path {
   override type = "Shape";
   uuid = MathUtils.generateUUID();
   holes: Path[] = [];
+  /** Return the sampled boundary of each hole. */
+  getPointsHoles(divisions = 12): Vector2[][] {
+    return this.holes.map((hole) => hole.getPoints(divisions));
+  }
+  /** Sample the outline and holes at the same resolution. */
+  extractPoints(divisions = 12) {
+    return {
+      shape: this.getPoints(divisions),
+      holes: this.getPointsHoles(divisions),
+    };
+  }
+  override copy(source: this): this {
+    super.copy(source);
+    this.holes = source.holes.map((hole) => hole.clone());
+    return this;
+  }
   override toJSON() {
     return {
       ...super.toJSON(),
       uuid: this.uuid,
       holes: this.holes.map((h) => h.toJSON()),
     };
+  }
+  override fromJSON(data: RecordData): this {
+    const uuid = id(data.uuid);
+    const holes = records(data.holes).map((hole) =>
+      new Path().fromJSON(doc(hole)),
+    );
+    super.fromJSON(data);
+    this.uuid = uuid;
+    this.holes = holes;
+    return this;
+  }
+}
+
+/** Signed area, winding and native indexed triangulation of planar contours. */
+export class ShapeUtils {
+  /** Signed area, positive for counterclockwise winding. */
+  static area(points: readonly XY[]): number {
+    return signedContourArea(points);
+  }
+  /** Whether the ordered points wind clockwise. */
+  static isClockWise(points: readonly XY[]): boolean {
+    return isContourClockwise(points);
+  }
+  /** Remove repeated closing vertices, then index the concatenated outline and holes. */
+  static triangulateShape(contour: XY[], holes: XY[][] = []): number[][] {
+    for (const ring of [contour, ...holes]) {
+      const last = ring.at(-1);
+      if (
+        ring.length > 2 &&
+        last &&
+        ring[0].x === last.x &&
+        ring[0].y === last.y
+      )
+        ring.pop();
+    }
+    if (contour.length < 3) return [];
+    const indices = triangulatePolygon(contour, holes);
+    const faces: number[][] = [];
+    for (let i = 0; i < indices.length; i += 3)
+      faces.push([indices[i], indices[i + 1], indices[i + 2]]);
+    return faces;
+  }
+}
+
+/** Group a multi-contour drawing into filled shapes with holes. */
+export class ShapePath {
+  type = "ShapePath";
+  color = new Color();
+  subPaths: Path[] = [];
+  currentPath: Path | null = null;
+  userData: { style?: { fillRule?: string }; [key: string]: unknown } = {};
+  private pen(): Path {
+    if (!this.currentPath) throw new Error("Call moveTo before drawing.");
+    return this.currentPath;
+  }
+  /** Begin another contour. */
+  moveTo(x: number, y: number): this {
+    this.currentPath = new Path().moveTo(x, y);
+    this.subPaths.push(this.currentPath);
+    return this;
+  }
+  /** Append a line to the current contour. */
+  lineTo(x: number, y: number): this {
+    this.pen().lineTo(x, y);
+    return this;
+  }
+  /** Append a quadratic Bézier to the current contour. */
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number): this {
+    this.pen().quadraticCurveTo(cx, cy, x, y);
+    return this;
+  }
+  /** Append a cubic Bézier to the current contour. */
+  bezierCurveTo(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    x: number,
+    y: number,
+  ): this {
+    this.pen().bezierCurveTo(ax, ay, bx, by, x, y);
+    return this;
+  }
+  /** Continue through the given spline knots. */
+  splineThru(points: readonly Vector2[]): this {
+    this.pen().splineThru(points);
+    return this;
+  }
+  /** Keep original curves for nested rings, using sampled lines only for cuts at crossings. */
+  toShapes(
+    rule: string | boolean = this.userData.style?.fillRule ?? "nonzero",
+  ): Shape[] {
+    const paths = new Map<readonly XY[], Path>();
+    const entries = this.subPaths
+      .map((path) => {
+        const points = path.getPoints();
+        paths.set(points, path);
+        return { points, area: Math.abs(ShapeUtils.area(points)) };
+      })
+      .sort((a, b) => b.area - a.area);
+    const regions = groupPathRings(
+      entries,
+      rule === "evenodd" || rule === "even-odd" ? "even-odd" : "nonzero",
+    );
+    const resolve = (points: readonly XY[]) =>
+      paths.get(points) ?? new Path(points).closePath();
+    return regions.map(({ outline, holes }) => {
+      const path = resolve(outline);
+      const shape = new Shape();
+      shape.curves = path.curves;
+      shape.autoClose = path.autoClose;
+      shape.currentPoint.copy(path.currentPoint);
+      shape.holes = holes.map(resolve);
+      return shape;
+    });
   }
 }
 type Source = { uuid: string; toJSON(): RecordData };
@@ -171,7 +405,13 @@ export class ExtrudeGeometry extends ShapeSurface {
     ]),
     options: RecordData = {},
   ) {
-    super("ExtrudeGeometry", shapes, { options });
+    const path = options.extrudePath;
+    super("ExtrudeGeometry", shapes, {
+      options:
+        path instanceof Curve
+          ? { ...options, extrudePath: path.toJSON() }
+          : options,
+    });
   }
   static fromJSON(data: RecordData, shapes: Record<string, Source>) {
     return new ExtrudeGeometry(

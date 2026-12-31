@@ -126,6 +126,19 @@ export class Vector3 extends NativeVector3 {
 
 /** Two-component vector with component sampling. */
 export class Vector2 extends NativeVector2 {
+  // Keep indexed edits of imported Path controls working alongside x/y.
+  get 0() {
+    return this.x;
+  }
+  set 0(value: number) {
+    this.x = value;
+  }
+  get 1() {
+    return this.y;
+  }
+  set 1(value: number) {
+    this.y = value;
+  }
   random(): this {
     return sampleVectorComponents(random, this);
   }
