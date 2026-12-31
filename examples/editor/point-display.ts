@@ -6,8 +6,8 @@ import {
 } from "fourJS/materials";
 import { PointCloud } from "fourJS/render";
 import type { Node } from "fourJS/scene";
-import type { SurfaceOptions } from "./material-options.js";
-import { renderState } from "./surface-state.ts";
+import { pointStyle, type SurfaceOptions } from "./material-options.js";
+import { renderState } from "./surface-state.js";
 
 function pointMaterial(colors: boolean, texture: boolean, cutoff: number) {
   const b = new NodeMaterialBuilder();
@@ -47,8 +47,9 @@ export function pointDisplay(source: BufferGeometry) {
     const target = cloud.material;
     renderState(target, material, options);
     target.side = "double";
-    target.sizeAttenuation = options.sizeAttenuation ?? false;
-    target.size = options.pointSize ?? (target.sizeAttenuation ? 0.05 : 3);
+    const { size, sizeAttenuation } = pointStyle(options);
+    target.sizeAttenuation = sizeAttenuation;
+    target.size = size;
     target.setUniform("tint", [
       tint[0],
       tint[1],
