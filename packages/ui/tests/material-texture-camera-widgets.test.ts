@@ -50,6 +50,13 @@ describe("@fourjs/ui TexturePreviewWidget", () => {
     widget.panBy(5, 8);
     expect(widget.pan).toEqual({ x: 15, y: -12 });
 
+    // Still on mip 3 (64x32): fitting into 256x256 scales to 4x
+    widget.fitToViewport(256, 256);
+    expect(widget.zoom).toBeCloseTo(4, 5);
+    expect(widget.pan).toEqual({ x: 0, y: 0 });
+
+    // Back to base mip 0 (512x256): fitting into 256x256 scales to 0.5x
+    widget.setMipLevel(0);
     widget.fitToViewport(256, 256);
     expect(widget.zoom).toBeCloseTo(0.5, 5);
     expect(widget.pan).toEqual({ x: 0, y: 0 });
