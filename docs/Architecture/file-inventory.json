@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3566,
+  "totalFiles": 3567,
   "byDisposition": {
     "reachable": 1410,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1884,
+    "test": 1885,
     "tool": 6,
     "config": 19,
     "example": 159
@@ -16,10 +16,10 @@
     "examples": 159,
     "config": 19,
     "src": 1498,
-    "tests": 1884
+    "tests": 1885
   },
   "byPackage": {
-    "(root)": 896,
+    "(root)": 897,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -424,7 +424,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 167
+      "loc": 367
     },
     {
       "file": "examples/editor/morph-controls.ts",
@@ -683,7 +683,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 496
+      "loc": 869
     },
     {
       "file": "examples/editor/trace-types.ts",
@@ -19051,7 +19051,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1192
+      "loc": 1250
     },
     {
       "file": "packages/ui/src/editor/language/folding-indent.ts",
@@ -19569,7 +19569,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 336
+      "loc": 358
     },
     {
       "file": "packages/ui/tests/editor-cursor.test.ts",
@@ -24287,7 +24287,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 306
+      "loc": 305
     },
     {
       "file": "tests/integration/editor-trace-environment.test.ts",
@@ -24302,6 +24302,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 226
+    },
+    {
+      "file": "tests/integration/editor-trace-primitives-and-cube-world.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 271
     },
     {
       "file": "tests/integration/editor-tracing.test.ts",

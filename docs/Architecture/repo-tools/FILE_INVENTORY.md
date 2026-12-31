@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4423
+**Total files**: 4424
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` |       79 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2617 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2618 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      170 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4423** |                                                                                              |
+| **Total**     | **4424** |                                                                                              |
 
 ## Per-area counts
 
@@ -33,14 +33,14 @@ This report lists each source file that the map census finds, with a disposition
 | `config`     |    22 |
 | `examples`   |   170 |
 | `src`        |  1508 |
-| `tests`      |  2617 |
+| `tests`      |  2618 |
 | `tools`      |    73 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |  1301 |
+| `(root)`                 |  1302 |
 | `@fourjs-tools/docs`     |    20 |
 | `@fourjs/animation`      |    81 |
 | `@fourjs/assets`         |   391 |
@@ -164,7 +164,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/model-readers.ts`                                      | (root)                 | examples   | example     |   640 |
 | `examples/editor/model-snapshot.ts`                                     | (root)                 | examples   | example     |   541 |
 | `examples/editor/model-world-write.ts`                                  | (root)                 | examples   | example     |   145 |
-| `examples/editor/model-world.ts`                                        | (root)                 | examples   | example     |   166 |
+| `examples/editor/model-world.ts`                                        | (root)                 | examples   | example     |   366 |
 | `examples/editor/morph-controls.ts`                                     | (root)                 | examples   | example     |   119 |
 | `examples/editor/morph-targets.ts`                                      | (root)                 | examples   | example     |   148 |
 | `examples/editor/motion.ts`                                             | (root)                 | examples   | example     |   349 |
@@ -205,7 +205,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/editor/timeline.ts`                                           | (root)                 | examples   | example     |   335 |
 | `examples/editor/trace-environment.ts`                                  | (root)                 | examples   | example     |   151 |
 | `examples/editor/trace-material.ts`                                     | (root)                 | examples   | example     |   171 |
-| `examples/editor/trace-scene.ts`                                        | (root)                 | examples   | example     |   495 |
+| `examples/editor/trace-scene.ts`                                        | (root)                 | examples   | example     |   868 |
 | `examples/editor/trace-types.ts`                                        | (root)                 | examples   | example     |   159 |
 | `examples/editor/trace-worker.ts`                                       | (root)                 | examples   | example     |     9 |
 | `examples/editor/traced-image.ts`                                       | (root)                 | examples   | example     |    81 |
@@ -4274,9 +4274,10 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/integration/editor-playback.test.ts`                             | (root)                 | tests      | test        |   608 |
 | `tests/integration/editor-primitives.test.ts`                           | (root)                 | tests      | test        |   224 |
 | `tests/integration/editor-project.test.ts`                              | (root)                 | tests      | test        |   563 |
-| `tests/integration/editor-sprites.test.ts`                              | (root)                 | tests      | test        |   305 |
+| `tests/integration/editor-sprites.test.ts`                              | (root)                 | tests      | test        |   304 |
 | `tests/integration/editor-trace-environment.test.ts`                    | (root)                 | tests      | test        |   348 |
 | `tests/integration/editor-trace-physical.test.ts`                       | (root)                 | tests      | test        |   225 |
+| `tests/integration/editor-trace-primitives-and-cube-world.test.ts`      | (root)                 | tests      | test        |   270 |
 | `tests/integration/editor-tracing.test.ts`                              | (root)                 | tests      | test        |   712 |
 | `tests/integration/editor-track-limits.test.ts`                         | (root)                 | tests      | test        |   131 |
 | `tests/integration/editor-world.test.ts`                                | (root)                 | tests      | test        |   266 |

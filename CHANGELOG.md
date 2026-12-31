@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Editor CPU path tracer sprites, lines, point clouds and Object JSON CubeTexture conversion
+
+- Support rendering camera-facing sprites (`CameraFacingSprite`), line primitives (`lines`, `line-strip`, `line-loop`), and point clouds (`PointCloud` and point meshes with vertex colors and textures) in the `examples/editor` CPU path tracer (`examples/editor/trace-scene.ts`).
+- Automatically project 6-face SDR and HDR `CubeTexture` scene backgrounds and environments in imported Object JSON projects into equirectangular panoramas (`examples/editor/model-world.ts`).
+
 ### 2026-12-30 — Built-in CSS language service in `@fourjs/ui/editor`
 
 - Add `analyzeCssText`, `formatCssText`, and `registerCssLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live CSS syntax/duplicate/unknown-property diagnostics, outline symbols, document color detection and hex/`rgb()`/`rgba()` presentations, deterministic formatting, hover docs, and property/value/at-rule completions without external workers.

@@ -3,7 +3,7 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4423,
+    "totalFiles": 4424,
     "totalModules": 6,
     "totalExports": 14625
   },
@@ -3123,6 +3123,7 @@
             "file": "packages/fourjs/src/render.ts",
             "imports": [
               "decodeFloat16",
+              "encodeFloat16",
               "float16Words",
               "getCubeBackgroundSettings",
               "getEnvironmentIntensity",
@@ -4639,12 +4640,18 @@
           },
           {
             "file": "packages/fourjs/src/materials.ts",
-            "imports": ["StandardMaterial"],
+            "imports": ["ShaderPointMaterial", "StandardMaterial"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/math.ts",
-            "imports": ["Matrix3", "Matrix4", "Vector3", "parseColor"],
+            "imports": [
+              "Matrix3",
+              "Matrix4",
+              "Vector3",
+              "parseColor",
+              "srgbToLinear"
+            ],
             "typeOnly": false
           },
           {
@@ -4652,6 +4659,7 @@
             "imports": [
               "CameraFacingSprite",
               "Mesh",
+              "PointCloud",
               "Texture",
               "float16Words"
             ],
@@ -80059,6 +80067,83 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-trace-primitives-and-cube-world.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/core.ts",
+            "imports": ["encodeFloat16"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh", "Texture", "liveTextureCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group", "PerspectiveCamera"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/assemblies.ts",
+            "imports": ["createAssembly"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["openProject"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/panorama.ts",
+            "imports": ["decodeHDR"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/point-display.ts",
+            "imports": ["pointDisplay"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceScene", "traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["initialSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-tracing.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -153241,10 +153326,10 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4423,
-    "totalSourceFiles": 4423,
+    "totalTypeScriptFiles": 4424,
+    "totalSourceFiles": 4424,
     "totalModules": 6,
-    "totalLinesOfCode": 1157537,
+    "totalLinesOfCode": 1158379,
     "totalExports": 14625,
     "entryRoots": 78,
     "reachableFiles": 1492,
