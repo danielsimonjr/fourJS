@@ -3818,7 +3818,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/compat-canvas-check.ts`                         | (root)                 | tests      | test        |    35 |
 | `tests/browser/fixtures/compat-color-tables-page.mjs`                   | (root)                 | tests      | test        |    66 |
 | `tests/browser/fixtures/compat-composer-check.ts`                       | (root)                 | tests      | test        |    29 |
-| `tests/browser/fixtures/compat-composer-page.ts`                        | (root)                 | tests      | test        |   152 |
+| `tests/browser/fixtures/compat-composer-page.ts`                        | (root)                 | tests      | test        |   157 |
 | `tests/browser/fixtures/compat-control-check.ts`                        | (root)                 | tests      | test        |    41 |
 | `tests/browser/fixtures/compat-control-page.ts`                         | (root)                 | tests      | test        |   107 |
 | `tests/browser/fixtures/compat-cube-target-page.mjs`                    | (root)                 | tests      | test        |    86 |
