@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Document outline, diff review session, and XML language service in `@fourjs/ui/editor`:** Added pure-TS `editor-outline.ts`, `diff-review.ts`, and `xml-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), keeping zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

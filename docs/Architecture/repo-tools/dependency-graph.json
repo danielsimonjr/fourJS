@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4469,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14794
   },
   "modules": {
     "benchmarks": {
@@ -50690,6 +50690,37 @@
               "mergeEditorOptions",
               "resolveEditorOptions",
               "IEditorOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-outline-diff-xml.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "DiffReviewSession",
+              "EditorOutlineModel",
+              "LanguageRegistry",
+              "MarkerService",
+              "Position",
+              "SymbolKind",
+              "TextModel",
+              "Uri",
+              "XML_LANGUAGE_CONFIGURATION",
+              "XML_MONARCH_LANGUAGE",
+              "analyzeXmlText",
+              "createUnifiedDiffFromText",
+              "formatUnifiedDiff",
+              "formatXmlText",
+              "parseUnifiedDiff",
+              "registerXmlLanguage",
+              "registerXmlLanguageFeatures"
             ],
             "typeOnly": false
           }
@@ -148471,6 +148502,58 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/xml-language-service.ts",
+            "imports": [
+              "XML_LANGUAGE_CONFIGURATION",
+              "XML_MONARCH_LANGUAGE",
+              "analyzeXmlText",
+              "formatXmlText",
+              "registerXmlLanguage",
+              "registerXmlLanguageFeatures",
+              "XmlAnalysisResult",
+              "XmlElementRecord",
+              "XmlFormatOptions",
+              "XmlLanguageFeaturesHandle",
+              "XmlLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/workspace/editor-outline.ts",
+            "imports": [
+              "EditorOutlineModel",
+              "OutlineChangeEvent",
+              "OutlineChangeReason",
+              "OutlineSortMode",
+              "OutlineTreeItem"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/workspace/diff-review.ts",
+            "imports": [
+              "DiffReviewSession",
+              "createUnifiedDiffFromText",
+              "formatUnifiedDiff",
+              "parseUnifiedDiff",
+              "CreateUnifiedDiffOptions",
+              "DiffCommentSide",
+              "DiffFileStatus",
+              "DiffLineKind",
+              "DiffReviewChangeEvent",
+              "DiffReviewChangeReason",
+              "DiffReviewComment",
+              "DiffReviewSummary",
+              "DiffReviewThread",
+              "DiffThreadFilter",
+              "HunkReviewStatus",
+              "ParsedDiffFile",
+              "ParsedDiffHunk",
+              "ParsedDiffLine"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -149013,6 +149096,40 @@
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
           "PythonLanguageFeaturesOptions",
+          "XML_LANGUAGE_CONFIGURATION",
+          "XML_MONARCH_LANGUAGE",
+          "analyzeXmlText",
+          "formatXmlText",
+          "registerXmlLanguage",
+          "registerXmlLanguageFeatures",
+          "XmlAnalysisResult",
+          "XmlElementRecord",
+          "XmlFormatOptions",
+          "XmlLanguageFeaturesHandle",
+          "XmlLanguageFeaturesOptions",
+          "EditorOutlineModel",
+          "OutlineChangeEvent",
+          "OutlineChangeReason",
+          "OutlineSortMode",
+          "OutlineTreeItem",
+          "DiffReviewSession",
+          "createUnifiedDiffFromText",
+          "formatUnifiedDiff",
+          "parseUnifiedDiff",
+          "CreateUnifiedDiffOptions",
+          "DiffCommentSide",
+          "DiffFileStatus",
+          "DiffLineKind",
+          "DiffReviewChangeEvent",
+          "DiffReviewChangeReason",
+          "DiffReviewComment",
+          "DiffReviewSummary",
+          "DiffReviewThread",
+          "DiffThreadFilter",
+          "HunkReviewStatus",
+          "ParsedDiffFile",
+          "ParsedDiffHunk",
+          "ParsedDiffLine",
           "editor"
         ]
       },
@@ -150512,6 +150629,86 @@
           "ITokensChangedEvent",
           "RevalidationResult",
           "TokenizationController"
+        ]
+      },
+      "packages/ui/src/editor/language/xml-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-config.ts",
+            "imports": ["LanguageConfiguration", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/monarch-tokenizer.ts",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "XML_MONARCH_LANGUAGE",
+          "XML_LANGUAGE_CONFIGURATION",
+          "XmlElementRecord",
+          "XmlAnalysisResult",
+          "XmlFormatOptions",
+          "XmlLanguageFeaturesOptions",
+          "XmlLanguageFeaturesHandle",
+          "registerXmlLanguage",
+          "analyzeXmlText",
+          "formatXmlText",
+          "registerXmlLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/model/decorations.ts": {
@@ -152114,6 +152311,90 @@
           "ManagedViewZone",
           "ViewZoneManager",
           "applyWorkspaceEdit"
+        ]
+      },
+      "packages/ui/src/editor/workspace/diff-review.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/diff-algorithm.ts",
+            "imports": ["computeLineDiff"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["EventSignal", "EditorDisposable", "IEvent"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "DiffFileStatus",
+          "DiffLineKind",
+          "ParsedDiffLine",
+          "ParsedDiffHunk",
+          "ParsedDiffFile",
+          "HunkReviewStatus",
+          "DiffCommentSide",
+          "DiffReviewComment",
+          "DiffReviewThread",
+          "DiffReviewSummary",
+          "DiffReviewChangeReason",
+          "DiffReviewChangeEvent",
+          "CreateUnifiedDiffOptions",
+          "DiffThreadFilter",
+          "parseUnifiedDiff",
+          "formatUnifiedDiff",
+          "createUnifiedDiffFromText",
+          "DiffReviewSession"
+        ]
+      },
+      "packages/ui/src/editor/workspace/editor-outline.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "EventSignal",
+              "EditorDisposable",
+              "IEvent"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["IPosition", "IRange"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": ["DocumentSymbol", "SymbolKind"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "OutlineSortMode",
+          "OutlineChangeReason",
+          "OutlineChangeEvent",
+          "OutlineTreeItem",
+          "EditorOutlineModel"
         ]
       },
       "packages/ui/src/feedback.ts": {
@@ -154576,19 +154857,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4469,
+    "totalSourceFiles": 4469,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
+    "totalLinesOfCode": 1163682,
+    "totalExports": 14794,
     "entryRoots": 108,
-    "reachableFiles": 1535,
+    "reachableFiles": 1538,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2229,
+    "totalTypeOnlyImports": 2237,
     "noImporterFileCount": 12,
     "unusedExportsCount": 193,
     "circularDepsTruncated": false,
@@ -154596,13 +154877,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 876,
-    "totalInterfaces": 2015,
-    "totalFunctions": 3766,
+    "totalClasses": 878,
+    "totalInterfaces": 2031,
+    "totalFunctions": 3773,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2089,
-    "totalReExports": 5335
+    "totalConstants": 2091,
+    "totalReExports": 5369
   },
   "reachability": {
     "roots": [
@@ -154715,7 +154996,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1538,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

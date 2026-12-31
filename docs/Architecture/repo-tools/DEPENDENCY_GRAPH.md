@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 67 files
+- **packages/ui/editor**: 70 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -31479,6 +31479,9 @@ The codebase is organized into the following modules:
 | `./diff-editor.js`                        | `DiffEditor, createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./language/markdown-language-service.js` | `analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult, MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
 | `./language/python-language-service.js`   | `analyzePythonText, registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration, PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
+| `./language/xml-language-service.js`      | `XML_LANGUAGE_CONFIGURATION, XML_MONARCH_LANGUAGE, analyzeXmlText, formatXmlText, registerXmlLanguage, registerXmlLanguageFeatures, XmlAnalysisResult, XmlElementRecord, XmlFormatOptions, XmlLanguageFeaturesHandle, XmlLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
+| `./workspace/editor-outline.js`           | `EditorOutlineModel, OutlineChangeEvent, OutlineChangeReason, OutlineSortMode, OutlineTreeItem`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
+| `./workspace/diff-review.js`              | `DiffReviewSession, createUnifiedDiffFromText, formatUnifiedDiff, parseUnifiedDiff, CreateUnifiedDiffOptions, DiffCommentSide, DiffFileStatus, DiffLineKind, DiffReviewChangeEvent, DiffReviewChangeReason, DiffReviewComment, DiffReviewSummary, DiffReviewThread, DiffThreadFilter, HunkReviewStatus, ParsedDiffFile, ParsedDiffHunk, ParsedDiffLine`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./code-editor.js`                        | `createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
 | `./diff-editor.js`                        | `createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
 | `./interaction/cursor-helpers.js`         | `CursorChangeReason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Import                |
@@ -31599,7 +31602,14 @@ The codebase is organized into the following modules:
   analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult,
   MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions, analyzePythonText,
   registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration,
-  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions
+  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions, XML_LANGUAGE_CONFIGURATION,
+  XML_MONARCH_LANGUAGE, analyzeXmlText, formatXmlText, registerXmlLanguage,
+  registerXmlLanguageFeatures, XmlAnalysisResult, XmlElementRecord, XmlFormatOptions,
+  XmlLanguageFeaturesHandle, XmlLanguageFeaturesOptions, EditorOutlineModel, OutlineChangeEvent,
+  OutlineChangeReason, OutlineSortMode, OutlineTreeItem, DiffReviewSession, createUnifiedDiffFromText,
+  formatUnifiedDiff, parseUnifiedDiff, CreateUnifiedDiffOptions, DiffCommentSide, DiffFileStatus,
+  DiffLineKind, DiffReviewChangeEvent, DiffReviewChangeReason, DiffReviewComment, DiffReviewSummary,
+  DiffReviewThread, DiffThreadFilter, HunkReviewStatus, ParsedDiffFile, ParsedDiffHunk, ParsedDiffLine
   ```
 
 ---
@@ -32213,6 +32223,31 @@ The codebase is organized into the following modules:
 
 - Classes: `TokenizationController`
 - Interfaces: `ITokensChangedRange`, `ITokensChangedEvent`, `RevalidationResult`
+
+---
+
+### `packages/ui/src/editor/language/xml-language-service.ts` - Pure TypeScript built-in XML / SVG / MaterialX / Collada language service for
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                    | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                                      | Import             |
+| `../model/primitives.js`       | `Range, IPosition, IRange`                                                                                 | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                               | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                                         | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                                                           | Import             |
+| `./language-config.js`         | `LanguageConfiguration, TextEdit`                                                                          | Import (type-only) |
+| `./language-registry.js`       | `LanguageRegistry`                                                                                         | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                               | Import             |
+| `./monarch-tokenizer.js`       | `IMonarchLanguage`                                                                                         | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, DocumentHighlightKind, SymbolKind, CompletionItem, DocumentHighlight, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `XmlElementRecord`, `XmlAnalysisResult`, `XmlFormatOptions`, `XmlLanguageFeaturesOptions`, `XmlLanguageFeaturesHandle`
+- Functions: `registerXmlLanguage`, `analyzeXmlText`, `formatXmlText`, `registerXmlLanguageFeatures`
+- Constants: `XML_MONARCH_LANGUAGE`, `XML_LANGUAGE_CONFIGURATION`
 
 ---
 
@@ -32881,6 +32916,51 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/ui/src/editor/workspace/diff-review.ts` - Unified diff parser, generator, formatter, and interactive hunk/comment
+
+**Internal Dependencies:**
+
+| File                         | Imports                                 | Type   |
+| ---------------------------- | --------------------------------------- | ------ |
+| `../model/diff-algorithm.js` | `computeLineDiff`                       | Import |
+| `../model/uri-events.js`     | `EventSignal, EditorDisposable, IEvent` | Import |
+
+**Exports:**
+
+- Classes: `DiffReviewSession`
+- Interfaces:
+
+  ```text
+  ParsedDiffLine, ParsedDiffHunk, ParsedDiffFile, DiffReviewComment, DiffReviewThread,
+  DiffReviewSummary, DiffReviewChangeEvent, CreateUnifiedDiffOptions, DiffThreadFilter
+  ```
+
+- Types: `DiffFileStatus`, `DiffLineKind`, `HunkReviewStatus`, `DiffCommentSide`, `DiffReviewChangeReason`
+- Functions: `parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`
+
+---
+
+### `packages/ui/src/editor/workspace/editor-outline.ts` - Hierarchical document outline & active-cursor breadcrumb model for
+
+**Internal Dependencies:**
+
+| File                               | Imports                                                          | Type               |
+| ---------------------------------- | ---------------------------------------------------------------- | ------------------ |
+| `../model/uri-events.js`           | `CancellationTokenSource, EventSignal, EditorDisposable, IEvent` | Import             |
+| `../model/primitives.js`           | `IPosition, IRange`                                              | Import (type-only) |
+| `../model/text-model-types.js`     | `ITextModel`                                                     | Import (type-only) |
+| `../language/language-registry.js` | `LanguageRegistry`                                               | Import (type-only) |
+| `../language/languages-facade.js`  | `getDefaultLanguageRegistry`                                     | Import             |
+| `../language/provider-types.js`    | `DocumentSymbol, SymbolKind`                                     | Import (type-only) |
+
+**Exports:**
+
+- Classes: `EditorOutlineModel`
+- Interfaces: `OutlineChangeEvent`, `OutlineTreeItem`
+- Types: `OutlineSortMode`, `OutlineChangeReason`
+
+---
+
 <a id="packages-wasm-kernels-dependencies"></a>
 
 ## Packages/wasm kernels Dependencies
@@ -33234,9 +33314,9 @@ The codebase is organized into the following modules:
 | `packages/render/src/render-target`             | 3 files      | 60 files   |
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
+| `packages/ui/src/editor/index`                  | 58 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`       | 1 file       | 56 files   |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 55 files     | 0 files    |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 53 files   |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
@@ -33244,11 +33324,11 @@ The codebase is organized into the following modules:
 | `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
+| `packages/ui/src/editor/model/text-model-types` | 4 files      | 40 files   |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 38 files   |
+| `packages/ui/src/editor/model/primitives`       | 0 files      | 42 files   |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
@@ -33697,7 +33777,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...57 more]
+        N292[...60 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -33803,17 +33883,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4465    |
+| Total Source Files          | 4469    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1160326 |
-| Total Exports               | 14726   |
-| Total Re-exports            | 5335    |
-| Total Classes               | 876     |
-| Total Interfaces            | 2015    |
-| Total Functions             | 3766    |
+| Total Lines of Code         | 1163682 |
+| Total Exports               | 14794   |
+| Total Re-exports            | 5369    |
+| Total Classes               | 878     |
+| Total Interfaces            | 2031    |
+| Total Functions             | 3773    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2229    |
+| Type-only Imports           | 2237    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

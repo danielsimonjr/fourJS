@@ -611,6 +611,49 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  XML_LANGUAGE_CONFIGURATION,
+  XML_MONARCH_LANGUAGE,
+  analyzeXmlText,
+  formatXmlText,
+  registerXmlLanguage,
+  registerXmlLanguageFeatures,
+  type XmlAnalysisResult,
+  type XmlElementRecord,
+  type XmlFormatOptions,
+  type XmlLanguageFeaturesHandle,
+  type XmlLanguageFeaturesOptions,
+} from "./language/xml-language-service.js";
+
+export {
+  EditorOutlineModel,
+  type OutlineChangeEvent,
+  type OutlineChangeReason,
+  type OutlineSortMode,
+  type OutlineTreeItem,
+} from "./workspace/editor-outline.js";
+
+export {
+  DiffReviewSession,
+  createUnifiedDiffFromText,
+  formatUnifiedDiff,
+  parseUnifiedDiff,
+  type CreateUnifiedDiffOptions,
+  type DiffCommentSide,
+  type DiffFileStatus,
+  type DiffLineKind,
+  type DiffReviewChangeEvent,
+  type DiffReviewChangeReason,
+  type DiffReviewComment,
+  type DiffReviewSummary,
+  type DiffReviewThread,
+  type DiffThreadFilter,
+  type HunkReviewStatus,
+  type ParsedDiffFile,
+  type ParsedDiffHunk,
+  type ParsedDiffLine,
+} from "./workspace/diff-review.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

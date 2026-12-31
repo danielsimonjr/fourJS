@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3593,
   "byDisposition": {
-    "reachable": 1423,
+    "reachable": 1426,
     "build-entry": 114,
     "test-only": 4,
     "orphan": 0,
-    "test": 1879,
+    "test": 1880,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
-    "tests": 1879
+    "src": 1544,
+    "tests": 1880
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -19149,7 +19149,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 687
+      "loc": 730
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -19353,6 +19353,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 367
+    },
+    {
+      "file": "packages/ui/src/editor/language/xml-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1284
     },
     {
       "file": "packages/ui/src/editor/model/decorations.ts",
@@ -19563,6 +19570,20 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 748
+    },
+    {
+      "file": "packages/ui/src/editor/workspace/diff-review.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 843
+    },
+    {
+      "file": "packages/ui/src/editor/workspace/editor-outline.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 432
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19864,6 +19885,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 691
+    },
+    {
+      "file": "packages/ui/tests/editor-outline-diff-xml.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 738
     },
     {
       "file": "packages/ui/tests/editor-piece-tree.test.ts",
