@@ -43,11 +43,9 @@ jobs:
   build:
     name: Build the site
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
-    # Measured 2026-09-16: five runs of this workflow end to end took 1m08s-2m31s, the build
-    # job being the bulk of it. The multiple here (~6x) is deliberately looser than ci.yml's
-    # 2.7x because the sample is a whole-workflow duration rather than a per-job one, and a
-    # bound should track how much the measurement is trusted, not a house number.
-    timeout-minutes: 15
+    # Run 52707504696 needed 14m53s on a shared runner, including 9m12s
+    # for TypeDoc. Allow twice that for builds sharing CPU with browser tests.
+    timeout-minutes: ${{ vars.CI_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 30 || 15 }}
     permissions:
       contents: read
       pages: read # configure-pages reads the site's base path

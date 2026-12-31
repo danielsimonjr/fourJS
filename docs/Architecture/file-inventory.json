@@ -21004,7 +21004,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1193
+      "loc": 1199
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -21032,7 +21032,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 786
+      "loc": 807
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -23055,7 +23055,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2366
+      "loc": 2371
     },
     {
       "file": "tests/browser/fixtures/texture-upload-page.ts",
@@ -23965,14 +23965,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 72
+      "loc": 76
     },
     {
       "file": "tests/browser/smoothness.spec.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 937
+      "loc": 965
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -25288,7 +25288,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 425
+      "loc": 441
     },
     {
       "file": "tests/integration/editor-lines.test.ts",
