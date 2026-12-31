@@ -555,7 +555,8 @@ export class PositionalAudio extends Audio {
     const p = this.panner;
     function apply(param: SpatialEmitter["positionX"], value: number) {
       if (!Number.isFinite(value)) return;
-      if (param.linearRampToValueAtTime)
+      // A ramp that ends at time 0 stalls offline rendering.
+      if (at > 0 && param.linearRampToValueAtTime)
         param.linearRampToValueAtTime(value, at);
       else param.value = value;
     }
