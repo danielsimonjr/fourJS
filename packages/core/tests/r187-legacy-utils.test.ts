@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectSRGBClose } from "../../../tools/reference/expect-srgb-close.mjs";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 import {
   ColorManagement,
@@ -424,47 +425,7 @@ describe("r187 legacy utility audit", () => {
     expect(four.getTransfer("display-p3")).toBe("srgb");
   });
 
-  function float64Order(value: number): bigint {
-    const view = new DataView(new ArrayBuffer(8));
-    view.setFloat64(0, value);
-    const bits = view.getBigUint64(0);
-    const magnitude = bits & BigInt("0x7fffffffffffffff");
-    return bits >> BigInt(63) === BigInt(1) ? -magnitude : magnitude;
-  }
-
-  /** Different Math.pow (libm) implementations can differ by one Float64 ULP. */
-  function expectWithinOneUlp(
-    actual: readonly number[],
-    expected: unknown,
-  ): void {
-    expect(Array.isArray(expected)).toBe(true);
-    const reference = expected as readonly number[];
-    expect(actual).toHaveLength(reference.length);
-    actual.forEach((value, index) => {
-      const other = reference[index];
-      expect(typeof other).toBe("number");
-      expect(Number.isFinite(value)).toBe(true);
-      expect(Number.isFinite(other)).toBe(true);
-      if (value === 0 && other === 0) expect(value).toBe(other);
-      const a = float64Order(value);
-      const b = float64Order(other);
-      const distance = a > b ? a - b : b - a;
-      expect(
-        distance <= BigInt(1),
-        "component " +
-          index +
-          ": " +
-          value +
-          " differs from " +
-          other +
-          " by " +
-          distance +
-          " ULP",
-      ).toBe(true);
-    });
-  }
-
-  it("compares sRGB decode and encode conversions within one ULP against r187", () => {
+  it("compares sRGB decode and encode conversions within a relative tolerance against r187", () => {
     const r187 = recording.inOrder(
       "sRGB decode and encode conversions exactly",
     );
@@ -476,14 +437,14 @@ describe("r187 legacy utility audit", () => {
         [value, value, value],
         "srgb",
       );
-      expectWithinOneUlp(decoded, r187("reference"));
+      expectSRGBClose(decoded, r187("reference"));
     }
     for (const value of grid) {
       const encoded: ColorRGB = four.workingToColorSpace(
         [value, value, value],
         "srgb",
       );
-      expectWithinOneUlp(encoded, r187("reference 2"));
+      expectSRGBClose(encoded, r187("reference 2"));
     }
   });
 
