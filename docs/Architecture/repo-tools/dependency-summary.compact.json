@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4457,
-    "e": 14707,
+    "f": 4467,
+    "e": 14740,
     "re": 5342
   },
   "s": {
-    "loc": 1159648,
-    "cls": 863,
-    "int": 2012,
-    "fn": 3758,
+    "loc": 1161504,
+    "cls": 876,
+    "int": 2018,
+    "fn": 3769,
     "tg": 78,
     "en": 25,
-    "co": 2086,
-    "toi": 2223
+    "co": 2089,
+    "toi": 2232
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 67,
+      "f": 76,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -371,12 +371,12 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
         "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise"
+        "gltfSurface"
       ],
       "cls": [
         "MapControls",
@@ -392,10 +392,20 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
         "ConvexObjectBreaker",
+        "GaussianSplat",
+        "RenderableObject",
+        "RenderableFace",
+        "RenderableVertex",
+        "RenderableLine",
+        "RenderableSprite",
+        "Projector",
+        "SVGObject",
+        "SVGRenderer",
         "FlakesTexture",
         "ASTNode",
         "Program",
@@ -427,6 +437,9 @@
         "Break",
         "Continue",
         "Discard",
+        "ARButton",
+        "VRButton",
+        "XRButton",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
