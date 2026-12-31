@@ -6,7 +6,11 @@ export function registerSurfaceTest(gpu: boolean) {
   test("samples linear CUBE and browser-decoded image tables on a mesh", async ({
     page,
   }) => {
-    await loadProbe(page, "compat-color-tables-page.mjs", "[data-lut-sample=ready]");
+    await loadProbe(
+      page,
+      "compat-color-tables-page.mjs",
+      "[data-lut-sample=ready]",
+    );
     const pixels = await page.evaluate(
       (enabled) =>
         (

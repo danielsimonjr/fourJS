@@ -26039,7 +26039,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1192
+      "loc": 1198
     },
     {
       "file": "tests/browser/bounded-png.spec.ts",
@@ -26067,7 +26067,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 785
+      "loc": 806
     },
     {
       "file": "tests/browser/clipping.spec.ts",
@@ -27208,7 +27208,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 364
+      "loc": 368
     },
     {
       "file": "tests/browser/fixtures/compat-surface-page.mjs",
@@ -30050,7 +30050,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2365
+      "loc": 2370
     },
     {
       "file": "tests/browser/fixtures/texture-upload-page.ts",
@@ -31072,14 +31072,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 71
+      "loc": 75
     },
     {
       "file": "tests/browser/smoothness.spec.ts",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 936
+      "loc": 964
     },
     {
       "file": "tests/browser/soft-body.spec.ts",
@@ -32451,7 +32451,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 424
+      "loc": 440
     },
     {
       "file": "tests/integration/editor-lines.test.ts",
@@ -33886,7 +33886,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2460
+      "loc": 2506
     },
     {
       "file": "tools/render-guides.mjs",
