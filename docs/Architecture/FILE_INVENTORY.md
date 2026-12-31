@@ -10,13 +10,13 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3880
+**Total files**: 3885
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1513 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1518 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |      253 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
@@ -24,7 +24,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      140 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3880** |                                                                                                              |
+| **Total**     | **3885** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   140 |
-| `src`      |  1770 |
+| `src`      |  1775 |
 | `tests`    |  1945 |
 | `tools`    |     6 |
 
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text`           |    74 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    24 |
-| `fourJS`                 |   750 |
+| `fourJS`                 |   755 |
 
 ## All files
 
@@ -1056,6 +1056,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/tsl-color.ts`                                  | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-control.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-core.ts`                                   | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-exports.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-extensions.ts`                             | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-filtering.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-functions.ts`                              | fourJS                 | src      | reachable   |
@@ -1064,8 +1065,12 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/tsl-material-context.ts`                       | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-materialx.ts`                              | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-math.ts`                                   | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-node-meta.ts`                              | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-pipeline.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-scene.ts`                                  | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-scope.ts`                                  | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-storage-registry.ts`                       | fourJS                 | src      | reachable   |
+| `packages/fourjs/src/compat/tsl-storage.ts`                                | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-textures.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-uniforms.ts`                               | fourJS                 | src      | reachable   |
 | `packages/fourjs/src/compat/tsl-utils.ts`                                  | fourJS                 | src      | reachable   |

@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat WebGPU & TSL pipeline, storage, and physical accessor expansion**:
+  Expanded `three/webgpu` to 485/637 (+18) and `three/tsl` to 574/819 (+82), with 0 `typeDifferences` across all 178 live routes (`three` 439/443, `three/addons` 175/483). `storage()`/`attributeArray()`/`instancedArray()` bind native `@fourjs/materials` `ShaderStorageBuffer` (WebGPU-only per §82; WebGL2 refuses storage graphs). `uv(0)` and `uv(1)` return memoized singletons so `replaceDefaultUV` and `overrideNode(uv(), ...)` replace default UV reads reliably.
+
 - 2026-12-30 — **Compat scene objects, helpers & core utilities**:
   Exported `marchingCubesCases` from `@fourjs/geometry` and added 14 `three/addons/*` routes (`Sky`, `GroundedSkybox`, `ShadowMesh`, `Lensflare`, `MarchingCubes`, `PositionalAudioHelper`, `AnimationPathHelper`, `ViewHelper`, `ColorUtils`, `GeometryUtils`, `CameraUtils`, `SortUtils`, `WorkerPool`, `unwrapUVs`), lifting live compat routes to 149 (`three/addons` 146/483, 0 `missingNames`, 0 `typeDifferences`).
 

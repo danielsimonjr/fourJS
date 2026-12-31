@@ -25,8 +25,10 @@ import {
   type ShaderGraphBuilder,
   type ShaderReferenceTarget,
 } from "@fourjs/materials";
-import type { Matrix3 } from "@fourjs/math";
+import { Matrix4, Vector2, type Matrix3 } from "@fourjs/math";
 import { Color } from "./basic.js";
+import { Euler } from "./math.js";
+import { Texture } from "./texture.js";
 import { cameraFar, cameraNear, normalView } from "./tsl-attributes.js";
 import {
   fromExpression,
@@ -38,7 +40,11 @@ import {
   type TslNode,
 } from "./tsl-core.js";
 import { currentCompilingMaterial } from "./tsl-material-context.js";
-import { textureBindingSlot, type TslTextureNode } from "./tsl-textures.js";
+import {
+  texture,
+  textureBindingSlot,
+  type TslTextureNode,
+} from "./tsl-textures.js";
 import { materialValue } from "./tsl-uniforms.js";
 import { viewportDepthTexture } from "./tsl-uv.js";
 import type { UniformInput } from "./uniform-value.js";
@@ -578,6 +584,152 @@ export const materialRotation = /* @__PURE__ */ scalarMaterialAccessor(
   "rotation",
   0,
 );
+/** Live sheen RGB color multiplied by sheen weight of the compiling NodeMaterial. */
+export const materialSheen: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  if (!mat) return b.constant([0, 0, 0]);
+  const white = new Color(0xffffff);
+  const rgb = materialValue(b, () =>
+    mat.sheenColor instanceof Color ? mat.sheenColor : white,
+  );
+  const weight = materialValue(b, () =>
+    typeof mat.sheen === "number" ? mat.sheen : 0,
+  );
+  return rgb.multiply(weight);
+});
+/** Live sheen roughness of the compiling NodeMaterial. */
+export const materialSheenRoughness = /* @__PURE__ */ scalarMaterialAccessor(
+  "sheenRoughness",
+  1,
+);
+/** Live iridescence weight of the compiling NodeMaterial. */
+export const materialIridescence = /* @__PURE__ */ scalarMaterialAccessor(
+  "iridescence",
+  0,
+);
+/** Live iridescence IOR of the compiling NodeMaterial. */
+export const materialIridescenceIOR = /* @__PURE__ */ scalarMaterialAccessor(
+  "iridescenceIOR",
+  1.3,
+);
+/** Live iridescence film thickness (nm) of the compiling NodeMaterial. */
+export const materialIridescenceThickness: TslNode = /* @__PURE__ */ node(
+  (b) => {
+    const mat = currentCompilingMaterial();
+    if (!mat) return b.constant(400);
+    return materialValue(b, () => {
+      const range = mat.iridescenceThicknessRange;
+      if (Array.isArray(range) && typeof range[1] === "number") return range[1];
+      return 400;
+    });
+  },
+);
+/** Live anisotropy strength of the compiling NodeMaterial. */
+export const materialAnisotropy = /* @__PURE__ */ scalarMaterialAccessor(
+  "anisotropy",
+  0,
+);
+/** Live 2D anisotropy direction vector `[cos(rot) * a, sin(rot) * a]`. */
+export const materialAnisotropyVector: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  if (!mat) return b.constant([0, 0]);
+  const out = new Vector2();
+  return materialValue(b, () => {
+    const a = typeof mat.anisotropy === "number" ? mat.anisotropy : 0;
+    const rot =
+      typeof mat.anisotropyRotation === "number" ? mat.anisotropyRotation : 0;
+    return out.set(Math.cos(rot) * a, Math.sin(rot) * a);
+  });
+});
+/** Live dielectric transmission factor of the compiling NodeMaterial. */
+export const materialTransmission = /* @__PURE__ */ scalarMaterialAccessor(
+  "transmission",
+  0,
+);
+/** Live volumetric thickness of the compiling NodeMaterial. */
+export const materialThickness = /* @__PURE__ */ scalarMaterialAccessor(
+  "thickness",
+  0,
+);
+/** Live Beer-Lambert volume attenuation color of the compiling NodeMaterial. */
+export const materialAttenuationColor = /* @__PURE__ */ colorMaterialAccessor(
+  "attenuationColor",
+  0xffffff,
+);
+/** Live Beer-Lambert volume attenuation distance of the compiling NodeMaterial. */
+export const materialAttenuationDistance =
+  /* @__PURE__ */ scalarMaterialAccessor("attenuationDistance", 1e6);
+/** Live chromatic dispersion factor of the compiling NodeMaterial. */
+export const materialDispersion = /* @__PURE__ */ scalarMaterialAccessor(
+  "dispersion",
+  0,
+);
+/** Live reflectivity scalar of the compiling NodeMaterial. */
+export const materialReflectivity = /* @__PURE__ */ scalarMaterialAccessor(
+  "reflectivity",
+  0.5,
+);
+/** Live refraction ratio of the compiling NodeMaterial. */
+export const materialRefractionRatio = /* @__PURE__ */ scalarMaterialAccessor(
+  "refractionRatio",
+  0.98,
+);
+/** Live Oren-Nayar diffuse roughness of the compiling NodeMaterial. */
+export const materialDiffuseRoughness = /* @__PURE__ */ scalarMaterialAccessor(
+  "diffuseRoughness",
+  0,
+);
+/** Live retroreflectivity scalar of the compiling NodeMaterial. */
+export const materialRetroreflectivity = /* @__PURE__ */ scalarMaterialAccessor(
+  "retroreflectivity",
+  0,
+);
+/** Live Phong/Lambert specular strength scalar of the compiling NodeMaterial. */
+export const materialSpecularStrength = /* @__PURE__ */ scalarMaterialAccessor(
+  "specularStrength",
+  1,
+);
+/** Live 4x4 environment rotation matrix of the compiling NodeMaterial. */
+export const materialEnvRotation: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  const rotMat = new Matrix4();
+  if (!mat) return b.constant(Array.from(rotMat.elements), { type: "mat4" });
+  return materialValue(b, () => {
+    const euler = mat.envMapRotation;
+    if (euler instanceof Euler) {
+      rotMat.makeRotationFromEuler(euler);
+    } else {
+      rotMat.identity();
+    }
+    return rotMat;
+  });
+});
+/** Live view-space clearcoat normal of the compiling NodeMaterial. */
+export const materialClearcoatNormal: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  const custom = mat?.clearcoatNormalNode as TslNode | null | undefined;
+  return custom ? snapshot(custom)(b) : normalView.build(b);
+});
+/** Live ambient occlusion factor sampled from `aoMap` scaled by `aoMapIntensity`, or 1. */
+export const materialAO: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  if (!mat || !(mat.aoMap instanceof Texture)) return b.constant(1);
+  const sampleAo = texture(mat.aoMap).r.build(b);
+  const intensity = materialValue(b, () =>
+    typeof mat.aoMapIntensity === "number" ? mat.aoMapIntensity : 1,
+  );
+  return b.constant(1).mix(sampleAo, intensity);
+});
+/** Live lightmap irradiance sampled from `lightMap` scaled by `lightMapIntensity`, or black. */
+export const materialLightMap: TslNode = /* @__PURE__ */ node((b) => {
+  const mat = currentCompilingMaterial();
+  if (!mat || !(mat.lightMap instanceof Texture)) return b.constant([0, 0, 0]);
+  const sampleLight = texture(mat.lightMap).rgb.build(b);
+  const intensity = materialValue(b, () =>
+    typeof mat.lightMapIntensity === "number" ? mat.lightMapIntensity : 1,
+  );
+  return sampleLight.multiply(intensity);
+});
 
 /** Named uniform group handle backed by native MaterialUniformGroup storage. */
 export interface TslUniformGroup {

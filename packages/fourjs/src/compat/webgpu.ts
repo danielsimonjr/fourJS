@@ -69,8 +69,32 @@ export {
 export { NodeMaterialObserver } from "@fourjs/materials";
 export { NodeUtils } from "./tsl-utils.js";
 export {
+  InspectorBase,
+  NodeError,
+  StackTrace,
+  NodeAccess,
+  NodeShaderStage,
+  NodeType,
+  NodeUpdateType,
+  defaultBuildStages,
+  defaultShaderStages,
+  shaderStages,
+  vectorComponents,
+  RendererUtils,
+  type SavedRendererState,
+} from "./tsl-node-meta.js";
+export {
+  PassNode,
+  ToonOutlinePassNode,
+  ReflectorNode,
+  RTTNode,
+  RenderOutputNode,
+  type CompatReflectorOptions,
+} from "./tsl-pipeline.js";
+export {
   QuadMesh,
   PostProcessing,
+  RenderPipeline,
   ClippingGroup,
   BundleGroup,
   StorageBufferAttribute,
