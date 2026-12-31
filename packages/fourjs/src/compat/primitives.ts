@@ -7,7 +7,16 @@ import {
   type PickHit,
   type PickPrimitiveKind,
 } from "@fourjs/input";
-import type { UnlitMaterial } from "@fourjs/materials";
+import type {
+  UnlitMaterial,
+  NodeMaterial,
+  PointMaterial,
+  ShaderPointMaterial,
+} from "@fourjs/materials";
+import type {
+  LineBasicNodeMaterial,
+  PointsNodeMaterial,
+} from "./node-primitives.js";
 import { Mesh as NativeMesh, PointCloud } from "@fourjs/render";
 import { resolveWorldTransform } from "@fourjs/scene";
 import { threeLineDashes } from "../three-line-dashes.js";
@@ -23,7 +32,11 @@ import {
 } from "./primitive-materials.js";
 import type { Intersection, Raycaster } from "./raycaster.js";
 
-type Draw = NativeMesh<UnlitMaterial> | PointCloud;
+type LineSurface = LineBasicMaterial | LineBasicNodeMaterial;
+type PointSurface = PointsMaterial | PointsNodeMaterial;
+type Draw =
+  | NativeMesh<UnlitMaterial | NodeMaterial>
+  | PointCloud<PointMaterial | ShaderPointMaterial>;
 
 /** Read a safe range before expanding indices or allocating an export view. */
 export function primitiveRange(source: NativeGeometry) {
@@ -58,7 +71,7 @@ export function lineIndices(source: NativeGeometry, kind: PickPrimitiveKind) {
 // a single geometry can back a mesh, an open line and a closed loop at once.
 abstract class Primitive<
   G extends BufferGeometry,
-  M extends LineBasicMaterial | PointsMaterial,
+  M extends LineSurface | PointSurface,
 > extends Object3D {
   declare readonly native: Draw;
   protected abstract readonly kind: PickPrimitiveKind;
@@ -89,7 +102,20 @@ abstract class Primitive<
     const pattern = dashed
       ? ([dashed.dashSize, dashed.gapSize, dashed.scale] as const)
       : undefined;
-    const key = pattern?.join("/") ?? "";
+    const shader = draw.material.kind === "node";
+    if (
+      !(draw instanceof PointCloud) &&
+      draw.material.kind === "node" &&
+      draw.material.reflection.customAttributes?.some(
+        (a) => a.name === "lineDistance",
+      ) &&
+      source.vertexCount &&
+      !source.getAttribute("lineDistance")
+    )
+      throw new Error(
+        "LineDashedNodeMaterial requires lineDistance. Call computeLineDistances() before rendering.",
+      );
+    const key = shader ? "node" : (pattern?.join("/") ?? "");
     if (
       source === this.#source &&
       this.#version === source.version &&
@@ -102,11 +128,16 @@ abstract class Primitive<
       // PointCloud owns a view cache but borrows this input. Invalidate its
       // quads by updating the streams in dependency order, including resizes.
       const target = draw.source;
+      for (const [name] of target.attributes?.entries() ?? [])
+        target.deleteAttribute(name);
       target.indices = undefined;
       target.colors = undefined;
       target.positions = source.positions;
       target.colors = source.colors;
       target.indices = source.indices;
+      if (shader)
+        for (const [name, attribute] of source.attributes?.entries() ?? [])
+          target.setAttribute(name, attribute);
       target.setDrawRange(start, count);
     } else {
       const { indices, size } = lineIndices(source, this.kind);
@@ -119,7 +150,12 @@ abstract class Primitive<
           colors: source.colors,
           uvs: source.uvs,
           uvs1: source.uvs1,
+          normals: source.normals,
+          tangents: source.tangents,
         });
+      if (shader)
+        for (const [name, attribute] of source.attributes?.entries() ?? [])
+          view.setAttribute(name, attribute);
       threePrimitiveSources.set(view, {
         geometry: source,
         kind: this.kind,
@@ -202,22 +238,23 @@ abstract class Primitive<
 /** Connected line strip. Indices, when present, define the vertex order. */
 export class Line<
   G extends BufferGeometry = BufferGeometry,
-  M extends LineBasicMaterial = LineBasicMaterial,
+  M extends LineSurface = LineBasicMaterial,
 > extends Primitive<G, M> {
   readonly isLine = true;
   override type = "Line";
   protected override readonly kind: PickPrimitiveKind = "line-strip";
-  declare readonly native: NativeMesh<UnlitMaterial>;
+  declare readonly native: NativeMesh<M["native"]>;
   constructor(
     geometry: G = new BufferGeometry() as G,
     material: M = new LineBasicMaterial() as M,
   ) {
+    const surface = material.native;
     super(
       geometry,
       material,
       new NativeMesh(
         new NativeGeometry({ mode: "lines", positions: new Float32Array() }),
-        material.native,
+        surface,
       ),
     );
   }
@@ -244,7 +281,7 @@ export class Line<
 /** A strip with a final edge from the last vertex back to the first. */
 export class LineLoop<
   G extends BufferGeometry = BufferGeometry,
-  M extends LineBasicMaterial = LineBasicMaterial,
+  M extends LineSurface = LineBasicMaterial,
 > extends Line<G, M> {
   readonly isLineLoop = true;
   override type = "LineLoop";
@@ -254,7 +291,7 @@ export class LineLoop<
 /** Independent pairs of line endpoints. An unmatched final vertex is ignored. */
 export class LineSegments<
   G extends BufferGeometry = BufferGeometry,
-  M extends LineBasicMaterial = LineBasicMaterial,
+  M extends LineSurface = LineBasicMaterial,
 > extends Line<G, M> {
   readonly isLineSegments = true;
   override type = "LineSegments";
@@ -264,22 +301,23 @@ export class LineSegments<
 /** Camera-facing point sprites backed by native PointCloud draws. */
 export class Points<
   G extends BufferGeometry = BufferGeometry,
-  M extends PointsMaterial = PointsMaterial,
+  M extends PointSurface = PointsMaterial,
 > extends Primitive<G, M> {
   readonly isPoints = true;
   override type = "Points";
   protected override readonly kind: PickPrimitiveKind = "points";
-  declare readonly native: PointCloud;
+  declare readonly native: PointCloud<M["native"]>;
   constructor(
     geometry: G = new BufferGeometry() as G,
     material: M = new PointsMaterial() as M,
   ) {
+    const surface = material.native;
     super(
       geometry,
       material,
       new PointCloud(
         new NativeGeometry({ mode: "points", positions: new Float32Array() }),
-        material.native,
+        surface,
       ),
     );
   }

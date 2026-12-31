@@ -1,4 +1,4 @@
-import type { SpriteMaterial } from "@fourjs/materials";
+import type { SpriteMaterial, NodeMaterial } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
   resolveWorldTransform,
@@ -27,7 +27,9 @@ export interface CameraFacingSpriteOptions extends Omit<
 
 /** A textured Sprite oriented separately for each camera. The ordinary Sprite
  * keeps its fixed local XY plane. Both share anchor, frame, sizing and material APIs. */
-export class CameraFacingSprite extends Sprite {
+export class CameraFacingSprite<
+  M extends SpriteMaterial | NodeMaterial = SpriteMaterial,
+> extends Sprite<M> {
   readonly billboardMode: "spherical" | "cylindrical";
   readonly sizeMode: "world" | "pixels";
   #screenRotation = 0;
@@ -53,10 +55,7 @@ export class CameraFacingSprite extends Sprite {
   readonly #eye = new Vector3();
   readonly #viewWorld = new Matrix4();
 
-  constructor(
-    material: SpriteMaterial,
-    options: CameraFacingSpriteOptions = {},
-  ) {
+  constructor(material: M, options: CameraFacingSpriteOptions = {}) {
     super(material, { ...options, frustumCulled: false });
     this.billboardMode = options.billboardMode ?? "spherical";
     this.sizeMode = options.sizeMode ?? "world";
@@ -75,6 +74,13 @@ export class CameraFacingSprite extends Sprite {
         view: Viewport,
         pixels?: ViewRenderListOptions["pixels"],
       ) => {
+        // A vertex recipe can project its own camera-aligned corners. Supply
+        // the original object transform so its scale and anchor apply once.
+        if (
+          this.material.kind === "node" &&
+          this.material.graph.clipPosition !== undefined
+        )
+          return item;
         let worldMatrix = this.worldMatrixForView(
           view.camera,
           item.worldMatrix,

@@ -15,6 +15,7 @@ export interface Intersection extends Omit<
   "object" | "point" | "normal" | "barycoord" | "uv" | "uv1" | "face"
 > {
   object: Object3D;
+  pointOnLine?: Vector3;
   point: Vector3;
   normal?: Vector3;
   barycoord?: Vector3;
@@ -37,6 +38,7 @@ export class Raycaster {
   params = {
     Mesh: {},
     Line: { threshold: 1 },
+    Line2: { threshold: 0 },
     LOD: {},
     Points: { threshold: 1 },
     Sprite: {},
@@ -102,6 +104,7 @@ export function raycastMesh(
   raycaster: Raycaster,
   intersections: Intersection[],
   instances?: Node,
+  source: BufferGeometry = mesh.geometry.native,
 ): void {
   const picker = raycaster.native;
   picker.ray.copy(raycaster.ray);
@@ -113,7 +116,7 @@ export function raycastMesh(
   picker.lineThreshold = raycaster.params.Line.threshold;
   const node = mesh.native;
   const previous = node.bindGeometry;
-  const source = mesh.geometry.native;
+
   if (!instances && previous !== source) node.geometry = source;
   node.material = mesh.material.native;
   let hits: SceneRayHit[];

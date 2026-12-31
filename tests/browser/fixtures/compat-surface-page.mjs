@@ -1,4 +1,48 @@
 import * as F from "fourJS/compat/webgpu";
+import * as T from "fourJS/compat/tsl";
+
+/** Exercise the automatic GGX texture binding through two texels, then switch to diffuse. */
+window.compatLightResponse = async (gpu) => {
+  const renderer = gpu ? new F.WebGPURenderer() : new F.WebGLRenderer();
+  const target = new F.RenderTarget(8, 8);
+  const camera = new F.OrthographicCamera(-1, 1, 1, -1, 1, 5);
+  const scene = new F.Scene();
+  const roughness = T.uniform(1.5 / 16);
+  const color = T.vec3(0.75, 0.25, 0.125);
+  const material = new F.MeshBasicNodeMaterial({
+    colorNode: T.EnvironmentBRDF({
+      roughness,
+      dotNV: 4.5 / 16,
+      specularColor: color,
+      specularF90: 1,
+    }),
+  });
+  const geometry = new F.PlaneGeometry(4, 4);
+  const mesh = new F.Mesh(geometry, material);
+  mesh.position.z = -2;
+  scene.add(mesh);
+  async function read() {
+    renderer.render(scene, camera);
+    return Array.from(
+      await renderer.readRenderTargetPixelsAsync(target, 4, 4, 1, 1),
+    );
+  }
+  try {
+    await renderer.init();
+    renderer.setRenderTarget(target);
+    const first = await read();
+    roughness.value = 13.5 / 16;
+    const second = await read();
+    material.colorNode = T.BRDF_Lambert({ diffuseColor: color });
+    return [first, second, await read()];
+  } finally {
+    mesh.native.dispose();
+    geometry.dispose();
+    material.dispose();
+    target.dispose();
+    renderer.dispose();
+  }
+};
 
 /** Exercise retained native shader variants through the public mesh facade. */
 window.compatSurfacePasses = async (gpu) => {

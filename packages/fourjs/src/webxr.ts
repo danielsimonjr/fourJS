@@ -22,6 +22,7 @@ import {
   type WebXRHitTest,
 } from "./webxr-hits.js";
 import {
+  presenting,
   trackWebXRInputs,
   type WebXRControllerEvent,
   type WebXRController,
@@ -122,8 +123,6 @@ function createBaseLayer<Layer extends WebXRLayer>(
     stencil: false,
   });
 }
-
-const presenting = /* @__PURE__ */ new WeakSet<object>();
 
 /**
  * Presents a scene on a session obtained from navigator.xr.requestSession().

@@ -26,6 +26,7 @@ import type { Camera, Node } from "@fourjs/scene";
 import type { TextureCache } from "./gl-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
+  EnvironmentLight,
   SceneLights,
   StandardRenderItem,
   TransmissionCapture,
@@ -193,6 +194,7 @@ export interface StandardMaterialBindings extends StandardPipeline {
     camera: Camera,
     root: Node,
     textures: TextureCache,
+    environment?: EnvironmentLight,
   ): boolean;
   baseMap(
     material: StandardRenderItem["material"],

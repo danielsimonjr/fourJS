@@ -81,6 +81,10 @@ it(
     const scene = new F.Scene();
     scene.environment = target.texture;
     expect(() => scene.toJSON()).toThrow(/radiance/);
+    const surface = new F.MeshStandardMaterial({ envMap: target.texture });
+    expect(() => surface.toJSON()).toThrow(/radiance/);
+    surface.dispose();
+    expect(target.disposed).toBe(false);
     const copy = target.texture.clone();
     expect(copy.nativeCube).not.toBe(native);
     expect(() => copy.copy(new F.Texture())).toThrow(/PMREM/);
