@@ -36,18 +36,18 @@ function nameAt(data: Uint8Array, start: number, size: number) {
   return name;
 }
 
+type Md2Decoder = AssetLoader<Md2Asset> & {
+  parse(file: ArrayBuffer): Md2Asset;
+};
+
 /** Decodes the Quake II MD2 version 8 format. Quantized frame data stays packed until sampled. */
-export function createMd2Loader(
-  options: MeshLoaderOptions = {},
-): AssetLoader<Md2Asset> {
+export function createMd2Loader(options: MeshLoaderOptions = {}): Md2Decoder {
   const limits = meshLoaderSettings(options, "MD2");
-  return {
-    name: "md2",
-    async load(response) {
-      const file = await readBoundedBytes(response, limits.maximumBytes, () =>
-          invalid("Invalid MD2 file length."),
-        ),
-        buffer = new Uint8Array(file),
+  // The sampler retains the packed frame stream. A direct caller owns
+  // its input and may edit or transfer it after parse() returns.
+  const decoder = {
+    read(file: ArrayBuffer): Md2Asset {
+      const buffer = new Uint8Array(file),
         v = new DataView(file);
       if (file.byteLength < 68) invalid("Invalid MD2 file length.");
       const h = Array.from({ length: 17 }, (_, i) => v.getInt32(i * 4, true));
@@ -235,6 +235,21 @@ export function createMd2Loader(
         ),
         sample,
       };
+    },
+  };
+  return {
+    name: "md2",
+    async load(response) {
+      return decoder.read(
+        await readBoundedBytes(response, limits.maximumBytes, () =>
+          invalid("Invalid MD2 file length."),
+        ),
+      );
+    },
+    parse(file) {
+      if (file.byteLength > limits.maximumBytes)
+        invalid("Invalid MD2 file length.");
+      return decoder.read(file.slice(0));
     },
   };
 }

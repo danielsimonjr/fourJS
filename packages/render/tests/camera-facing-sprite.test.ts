@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { SpriteMaterial } from "@fourjs/materials";
+import {
+  SpriteMaterial,
+  NodeMaterialBuilder,
+  shaderSpriteNodeClipPosition,
+} from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
   Group,
@@ -55,4 +59,24 @@ it("keeps each view's model separate and rounds out camera-independent picking",
   expect(material.disposed).toBe(false);
   material.dispose();
   texture.dispose();
+});
+
+it("preserves the original world transform when a sprite graph supplies clip positions", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.clipPosition = shaderSpriteNodeClipPosition(b, [0, 0, 0]);
+  b.output.color = b.vec4(1, 0, 0, 1);
+  const graph = b.build();
+  const sprite = new CameraFacingSprite(graph, { screenRotation: 1.5 });
+  const scene = new Scene().add(sprite);
+  const camera = new OrthographicCamera();
+  const item = buildViewRenderList(
+    buildRenderList(scene, []),
+    createFullscreenViewport(camera),
+    [],
+  )[0];
+  expect(item.worldMatrix).toBe(sprite.transform.worldMatrix);
+  expect(item.sourceWorldMatrix).toBeUndefined();
+  sprite.dispose();
+  expect(graph.disposed).toBe(false);
+  graph.dispose();
 });
