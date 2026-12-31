@@ -67,15 +67,23 @@ interface NamedStream {
 
 /**
  * Welds vertices with matching base, skin and morph attributes into an indexed mesh.
- * Positive tolerance quantizes floating components to the nearest grid cell.
+ * Positive tolerance quantizes floating components to the nearest grid cell by default.
+ * Set truncateBuckets to use r187's truncation of value / tolerance + 0.5,
+ * including decoded normalized custom fields. This differs for negative inputs.
  * Zero uses exact component equality. Joint indices always use exact equality.
  * Output vertices retain the values of the first occurrence in draw order.
  */
 export function mergeVertices(
   source: BufferGeometry,
   tolerance = 1e-4,
+  truncateBuckets = false,
 ): BufferGeometry {
-  return weldGeometryStreams(source, tolerance, true);
+  return weldGeometryStreams(
+    source,
+    tolerance,
+    true,
+    truncateBuckets && tolerance > 0,
+  );
 }
 
 /** Internal welding kernel; callers rebuilding base normals can disregard that stream when matching vertices. */

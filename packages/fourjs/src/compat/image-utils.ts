@@ -33,6 +33,13 @@ export interface ByteImage {
   data: Uint8Array | null;
 }
 
+/** Numeric texels. Uint16Array stores binary16 words for half-float images. */
+export interface DataImage {
+  width: number;
+  height: number;
+  data: Uint8Array | Uint16Array | Float32Array | null;
+}
+
 /** Child of a drawable canvas. No DOM globals are required at module load. */
 export interface DrawableChild {
   readonly parentElement: object | null;
@@ -42,7 +49,7 @@ export interface DrawableChild {
 
 /** CPU bytes or a host image supplied to the compatibility texture API. */
 export type TextureImage =
-  ByteImage | BrowserImage | VideoTextureSource | FrameImage | DrawableChild;
+  DataImage | BrowserImage | VideoTextureSource | FrameImage | DrawableChild;
 
 /** Resolve intrinsic dimensions independently of CSS layout and video element sizing. */
 export function imageSize(image: TextureImage | null) {
@@ -101,7 +108,7 @@ export function videoSurface(): ImageReadSurface {
 }
 
 /** Pixel snapshots from native image and video adapters already have bottom-first rows. */
-export interface Pixels extends ByteImage {
+export interface Pixels extends DataImage {
   bottomFirst?: boolean;
 }
 
