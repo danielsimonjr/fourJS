@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3562,
+  "totalFiles": 3571,
   "byDisposition": {
     "reachable": 1422,
-    "build-entry": 88,
+    "build-entry": 97,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1514,
+    "src": 1523,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 502,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5012,11 +5012,39 @@
       "loc": 472
     },
     {
+      "file": "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 285
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 165
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 320
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 297
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -5082,11 +5110,46 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 278
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 161
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 153
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 52
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 81
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 52
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -18918,7 +18981,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 775
+      "loc": 784
     },
     {
       "file": "packages/ui/src/editor/code-editor-actions.ts",
