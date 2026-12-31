@@ -73,8 +73,10 @@ Build a perspective projection, and find the depth of the near and far planes.
 **In[2]:=**
 ```ts
 const m = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem);
-console.log(new Vector3(0, 0, -1).applyProjection(m).z);
-console.log(new Vector3(0, 0, -3).applyProjection(m).z);
+const logged1 = new Vector3(0, 0, -1).applyProjection(m).z;
+console.log(logged1);
+const logged2 = new Vector3(0, 0, -3).applyProjection(m).z;
+console.log(logged2);
 assert.equal(new Vector3(0, 0, -1).applyProjection(m).z, 0);
 assert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);
 ```
@@ -91,7 +93,8 @@ Build an orthographic projection with the same depth range.
 **In[3]:=**
 ```ts
 const m = new Matrix4().makeOrthographic(-1, 1, 1, -1, 0, 4, WebGPUCoordinateSystem);
-console.log([0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z));
+const logged1 = [0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z);
+console.log(logged1);
 [0, -2, -4].forEach((z, i) => assert.equal(new Vector3(0, 0, z).applyProjection(m).z, [0,0.5,1][i]));
 ```
 **Out[3]=**
@@ -136,9 +139,11 @@ The constant is not a `DepthRange`. The `set...` methods do not reject a number:
 **In[6]:=**
 ```ts
 const byNumber = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, WebGPUCoordinateSystem);
-console.log(byNumber.equals(new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'negative-one-to-one')));
+const logged1 = byNumber.equals(new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'negative-one-to-one'));
+console.log(logged1);
 const orthographic = new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, WebGPUCoordinateSystem);
-console.log(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));
+const logged2 = orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one'));
+console.log(logged2);
 assert.ok(byNumber.equals(new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'negative-one-to-one')));
 assert.ok(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));
 ```
@@ -153,8 +158,11 @@ With `reversedDepth` the constant has no effect. An unknown number is then not r
 **In[7]:=**
 ```ts
 const m = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem, true);
-console.log(new Vector3(0, 0, -1).applyProjection(m).z, new Vector3(0, 0, -3).applyProjection(m).z);
-console.log(new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99, true).equals(m));
+const logged1 = new Vector3(0, 0, -1).applyProjection(m).z;
+const logged2 = new Vector3(0, 0, -3).applyProjection(m).z;
+console.log(logged1, logged2);
+const logged3 = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99, true).equals(m);
+console.log(logged3);
 try {
   new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99);
 } catch (e) {

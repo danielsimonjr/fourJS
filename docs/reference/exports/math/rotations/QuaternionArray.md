@@ -106,7 +106,8 @@ const end = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1);
 const keys = [...new Quaternion(), ...end];
 const out = new Float64Array(4);
 Quaternion.slerpFlat(out, 0, keys, 0, keys, 4, 0.25);
-console.log(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4));
+const logged1 = new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4);
+console.log(logged1);
 assert.equal(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4), "0.2500");
 ```
 **Out[4]=**
@@ -123,7 +124,8 @@ assert.equal(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4
 const a = new Quaternion(0.5, 0.5, 0.5, 0.5);
 const b = new Quaternion(0, 0.6, 0, 0.8);
 const flat = Quaternion.multiplyQuaternionsFlat([], 0, [...a], 0, [...b], 0);
-console.log(flat.join() === a.clone().multiply(b).toArray().join());
+const logged1 = flat.join() === a.clone().multiply(b).toArray().join();
+console.log(logged1);
 assert.deepEqual(flat, a.clone().multiply(b).toArray());
 ```
 **Out[5]=**
@@ -136,7 +138,8 @@ true
 **In[6]:=**
 ```ts
 const q = new Quaternion(0.1, 0.2, 0.3, 0.4);
-console.log(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));
+const logged1 = new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q);
+console.log(logged1);
 assert.ok(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));
 ```
 **Out[6]=**

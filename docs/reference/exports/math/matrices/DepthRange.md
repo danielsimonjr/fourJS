@@ -88,7 +88,9 @@ Orthographic projections use the same values. The depth is then linear in the di
 ```ts
 for (const range of ['negative-one-to-one', 'zero-to-one', 'reversed-zero-to-one']) {
   const m = new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 4, range);
-  console.log(range, [0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z));
+  const logged1 = range;
+  const logged2 = [0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z);
+  console.log(logged1, logged2);
 }
 const expected = { 'negative-one-to-one': [-1, 0, 1], 'zero-to-one': [0, 0.5, 1], 'reversed-zero-to-one': [1, 0.5, 0] };
 for (const [range, depths] of Object.entries(expected)) {
@@ -108,7 +110,8 @@ A reversed depth range with an infinite far distance. The depth goes toward 0 as
 **In[3]:=**
 ```ts
 const m = new Matrix4().setPerspective(Math.PI / 2, 1, 1, Infinity, 'reversed-zero-to-one');
-console.log([1, 2, 1000].map((d) => new Vector3(0, 0, -d).applyProjection(m).z));
+const logged1 = [1, 2, 1000].map((d) => new Vector3(0, 0, -d).applyProjection(m).z);
+console.log(logged1);
 [1, 0.5, 0.001].forEach((depth, i) => assert.equal(new Vector3(0, 0, -[1, 2, 1000][i]).applyProjection(m).z, depth));
 ```
 **Out[3]=**
@@ -139,9 +142,11 @@ An unknown string is not an error, and the fallback is not the same in all metho
 **In[5]:=**
 ```ts
 const perspective = new Matrix4().setPerspective(1, 1, 1, 10, 'zero-one');
-console.log(perspective.equals(new Matrix4().setPerspective(1, 1, 1, 10)));
+const logged1 = perspective.equals(new Matrix4().setPerspective(1, 1, 1, 10));
+console.log(logged1);
 const orthographic = new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-one');
-console.log(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));
+const logged2 = orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one'));
+console.log(logged2);
 assert.ok(perspective.equals(new Matrix4().setPerspective(1, 1, 1, 10, 'negative-one-to-one')));
 assert.ok(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));
 ```
@@ -158,7 +163,9 @@ A query with a different depth range than the projection gives a wrong answer. H
 const projection = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'zero-to-one');
 const point = new Vector3(0, 0, -0.8);
 for (const range of ['zero-to-one', 'negative-one-to-one']) {
-  console.log(range, new Frustum().setFromViewProjection(projection, range).containsPoint(point));
+  const logged1 = range;
+  const logged2 = new Frustum().setFromViewProjection(projection, range).containsPoint(point);
+  console.log(logged1, logged2);
 }
 assert.equal(new Frustum().setFromViewProjection(projection, 'zero-to-one').containsPoint(point), false);
 assert.equal(new Frustum().setFromViewProjection(projection, 'negative-one-to-one').containsPoint(point), true);

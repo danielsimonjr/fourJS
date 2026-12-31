@@ -39,21 +39,21 @@
     {
       "section": "Scope",
       "description": "Interpolate between two packed keyframes.",
-      "input": "const end = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1);\nconst keys = [...new Quaternion(), ...end];\nconst out = new Float64Array(4);\nQuaternion.slerpFlat(out, 0, keys, 0, keys, 4, 0.25);\nconsole.log(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4));\nassert.equal(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4), \"0.2500\");",
+      "input": "const end = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1);\nconst keys = [...new Quaternion(), ...end];\nconst out = new Float64Array(4);\nQuaternion.slerpFlat(out, 0, keys, 0, keys, 4, 0.25);\nconst logged1 = new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4);\nconsole.log(logged1);\nassert.equal(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4), \"0.2500\");",
       "output": "0.2500",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "`multiplyQuaternionsFlat` gives the same components as `Quaternion.multiply`.",
-      "input": "const a = new Quaternion(0.5, 0.5, 0.5, 0.5);\nconst b = new Quaternion(0, 0.6, 0, 0.8);\nconst flat = Quaternion.multiplyQuaternionsFlat([], 0, [...a], 0, [...b], 0);\nconsole.log(flat.join() === a.clone().multiply(b).toArray().join());\nassert.deepEqual(flat, a.clone().multiply(b).toArray());",
+      "input": "const a = new Quaternion(0.5, 0.5, 0.5, 0.5);\nconst b = new Quaternion(0, 0.6, 0, 0.8);\nconst flat = Quaternion.multiplyQuaternionsFlat([], 0, [...a], 0, [...b], 0);\nconst logged1 = flat.join() === a.clone().multiply(b).toArray().join();\nconsole.log(logged1);\nassert.deepEqual(flat, a.clone().multiply(b).toArray());",
       "output": "true",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "`fromArray` reads what `toArray` wrote.",
-      "input": "const q = new Quaternion(0.1, 0.2, 0.3, 0.4);\nconsole.log(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));\nassert.ok(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));",
+      "input": "const q = new Quaternion(0.1, 0.2, 0.3, 0.4);\nconst logged1 = new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q);\nconsole.log(logged1);\nassert.ok(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));",
       "output": "true",
       "executed": true
     },

@@ -26,21 +26,21 @@
     {
       "section": "Basic Examples",
       "description": "A new matrix is the identity. A translation is in elements 12 to 14.",
-      "input": "console.log(new Matrix4().toArray());\nconsole.log(new Matrix4().makeTranslation(5, 6, 7).toArray());\nassert.deepEqual(new Matrix4().toArray(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);\nassert.deepEqual(new Matrix4().makeTranslation(5, 6, 7).toArray().slice(12, 15), [5, 6, 7]);",
+      "input": "console.log(new Matrix4().toArray());\nconst logged1 = new Matrix4().makeTranslation(5, 6, 7).toArray();\nconsole.log(logged1);\nassert.deepEqual(new Matrix4().toArray(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);\nassert.deepEqual(new Matrix4().makeTranslation(5, 6, 7).toArray().slice(12, 15), [5, 6, 7]);",
       "output": "[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]\n[1,0,0,0,0,1,0,0,0,0,1,0,5,6,7,1]",
       "executed": true
     },
     {
       "section": "Basic Examples",
       "description": "Compose a transform from a position, a rotation and a scale, and apply it to a point.",
-      "input": "const m = new Matrix4().compose(\n  new Vector3(10, 0, 0),\n  new Quaternion(),\n  new Vector3(2, 2, 2),\n);\nconsole.log(new Vector3(1, 1, 1).applyMatrix4(m).toArray());\nassert.deepEqual(new Vector3(1, 1, 1).applyMatrix4(m).toArray(), [12, 2, 2]);",
+      "input": "const m = new Matrix4().compose(\n  new Vector3(10, 0, 0),\n  new Quaternion(),\n  new Vector3(2, 2, 2),\n);\nconst logged1 = new Vector3(1, 1, 1).applyMatrix4(m).toArray();\nconsole.log(logged1);\nassert.deepEqual(new Vector3(1, 1, 1).applyMatrix4(m).toArray(), [12, 2, 2]);",
       "output": "[12,2,2]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Scale about a pivot. The pivot point keeps its place.",
-      "input": "const pivot = new Vector3(1, 0, 0);\nconst m = new Matrix4().compose(new Vector3(), new Quaternion(), new Vector3(3, 3, 3), pivot);\nconsole.log(new Vector3(1, 0, 0).applyMatrix4(m).toArray());\nconsole.log(new Vector3(2, 0, 0).applyMatrix4(m).toArray());\nassert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [1, 0, 0]);\nassert.deepEqual(new Vector3(2, 0, 0).applyMatrix4(m).toArray(), [4, 0, 0]);",
+      "input": "const pivot = new Vector3(1, 0, 0);\nconst m = new Matrix4().compose(new Vector3(), new Quaternion(), new Vector3(3, 3, 3), pivot);\nconst logged1 = new Vector3(1, 0, 0).applyMatrix4(m).toArray();\nconsole.log(logged1);\nconst logged2 = new Vector3(2, 0, 0).applyMatrix4(m).toArray();\nconsole.log(logged2);\nassert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [1, 0, 0]);\nassert.deepEqual(new Vector3(2, 0, 0).applyMatrix4(m).toArray(), [4, 0, 0]);",
       "output": "[1,0,0]\n[4,0,0]",
       "executed": true
     },
@@ -54,7 +54,7 @@
     {
       "section": "Scope",
       "description": "Build a perspective projection. With the default depth range, the near plane maps to -1 and the far plane to 1.",
-      "input": "const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);\nconsole.log(new Vector3(0, 0, -1).applyProjection(m).z);\nconsole.log(new Vector3(0, 0, -3).applyProjection(m).z);\nassert.equal(new Vector3(0, 0, -1).applyProjection(m).z, -1);\nassert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);",
+      "input": "const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);\nconst logged1 = new Vector3(0, 0, -1).applyProjection(m).z;\nconsole.log(logged1);\nconst logged2 = new Vector3(0, 0, -3).applyProjection(m).z;\nconsole.log(logged2);\nassert.equal(new Vector3(0, 0, -1).applyProjection(m).z, -1);\nassert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);",
       "output": "-1\n1",
       "executed": true
     },
@@ -68,28 +68,28 @@
     {
       "section": "Scope",
       "description": "Check the rotation conventions. A quarter turn about +Y takes +X to -Z, and a quaternion is given in (x, y, z, w) order.",
-      "input": "const x = new Vector3(1, 0, 0);\nconst aboutY = new Matrix4().makeRotationY(Math.PI / 2);\nconst half = Math.SQRT1_2;\nconst fromQuaternion = new Matrix4().makeRotationFromQuaternion(new Quaternion(0, half, 0, half));\nconsole.log(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)), aboutY.equalsApprox(fromQuaternion));\nassert.ok(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)));\nassert.ok(aboutY.equalsApprox(fromQuaternion));\nassert.ok(new Vector3(0, 1, 0).applyMatrix4(new Matrix4().makeRotationX(Math.PI / 2)).equalsApprox(new Vector3(0, 0, 1)));\nassert.ok(x.clone().applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 2)).equalsApprox(new Vector3(0, 1, 0)));",
+      "input": "const x = new Vector3(1, 0, 0);\nconst aboutY = new Matrix4().makeRotationY(Math.PI / 2);\nconst half = Math.SQRT1_2;\nconst fromQuaternion = new Matrix4().makeRotationFromQuaternion(new Quaternion(0, half, 0, half));\nconst logged1 = x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1));\nconst logged2 = aboutY.equalsApprox(fromQuaternion);\nconsole.log(logged1, logged2);\nassert.ok(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)));\nassert.ok(aboutY.equalsApprox(fromQuaternion));\nassert.ok(new Vector3(0, 1, 0).applyMatrix4(new Matrix4().makeRotationX(Math.PI / 2)).equalsApprox(new Vector3(0, 0, 1)));\nassert.ok(x.clone().applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 2)).equalsApprox(new Vector3(0, 1, 0)));",
       "output": "true true",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "In a product, the right operand applies first.",
-      "input": "const translate = new Matrix4().makeTranslation(1, 0, 0);\nconst scale = new Matrix4().makeScale(2, 2, 2);\nconst p = () => new Vector3(1, 0, 0);\nconsole.log(p().applyMatrix4(translate.clone().multiply(scale)).x);\nconsole.log(p().applyMatrix4(translate.clone().premultiply(scale)).x);\nassert.equal(p().applyMatrix4(translate.clone().multiply(scale)).x, 3);\nassert.equal(p().applyMatrix4(translate.clone().premultiply(scale)).x, 4);",
+      "input": "const translate = new Matrix4().makeTranslation(1, 0, 0);\nconst scale = new Matrix4().makeScale(2, 2, 2);\nconst p = () => new Vector3(1, 0, 0);\nconst logged1 = p().applyMatrix4(translate.clone().multiply(scale)).x;\nconsole.log(logged1);\nconst logged2 = p().applyMatrix4(translate.clone().premultiply(scale)).x;\nconsole.log(logged2);\nassert.equal(p().applyMatrix4(translate.clone().multiply(scale)).x, 3);\nassert.equal(p().applyMatrix4(translate.clone().premultiply(scale)).x, 4);",
       "output": "3\n4",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "A matrix multiplied by its inverse is the identity.",
-      "input": "const m = new Matrix4().makeRotationY(0.3).setPosition(1, 2, 3);\nconst inverse = m.clone().invert();\nconsole.log(m.multiply(inverse).equalsApprox(new Matrix4(), 1e-12));\nassert.ok(m.equalsApprox(new Matrix4(), 1e-12));",
+      "input": "const m = new Matrix4().makeRotationY(0.3).setPosition(1, 2, 3);\nconst inverse = m.clone().invert();\nconst product = m.clone().multiply(inverse);\nconst logged1 = product.equalsApprox(new Matrix4(), 1e-12);\nconsole.log(logged1);\nassert.ok(product.equalsApprox(new Matrix4(), 1e-12));",
       "output": "true",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "The determinant of a scale is the product of its factors. It is negative for a reflection.",
-      "input": "console.log(new Matrix4().makeScale(2, 3, 4).determinant());\nconsole.log(new Matrix4().makeScale(-1, 1, 1).determinant());\nassert.equal(new Matrix4().makeScale(2, 3, 4).determinant(), 24);\nassert.equal(new Matrix4().makeScale(-1, 1, 1).determinant(), -1);",
+      "input": "const logged1 = new Matrix4().makeScale(2, 3, 4).determinant();\nconsole.log(logged1);\nconst logged2 = new Matrix4().makeScale(-1, 1, 1).determinant();\nconsole.log(logged2);\nassert.equal(new Matrix4().makeScale(2, 3, 4).determinant(), 24);\nassert.equal(new Matrix4().makeScale(-1, 1, 1).determinant(), -1);",
       "output": "24\n-1",
       "executed": true
     },
@@ -103,14 +103,14 @@
     {
       "section": "Possible Issues",
       "description": "`set` reads rows, but `fromArray` reads columns. The same 16 numbers give transposed matrices.",
-      "input": "const n = [1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7, 0, 0, 0, 1];\nconst rows = new Matrix4().set(...n);\nconst columns = new Matrix4().fromArray(n);\nconsole.log(new Vector3().applyMatrix4(rows).toArray());\nconsole.log(new Vector3().applyMatrix4(columns).toArray(), columns.transpose().equals(rows));\nassert.deepEqual(new Vector3().applyMatrix4(rows).toArray(), [5, 6, 7]);\nassert.deepEqual(new Vector3().applyMatrix4(new Matrix4().fromArray(n)).toArray(), [0, 0, 0]);\nassert.ok(columns.equals(rows));",
+      "input": "const n = [1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7, 0, 0, 0, 1];\nconst rows = new Matrix4().set(...n);\nconst columns = new Matrix4().fromArray(n);\nconst logged1 = new Vector3().applyMatrix4(rows).toArray();\nconsole.log(logged1);\nconst logged2 = new Vector3().applyMatrix4(columns).toArray();\nconst logged3 = columns.clone().transpose().equals(rows);\nconsole.log(logged2, logged3);\nassert.deepEqual(new Vector3().applyMatrix4(rows).toArray(), [5, 6, 7]);\nassert.deepEqual(new Vector3().applyMatrix4(new Matrix4().fromArray(n)).toArray(), [0, 0, 0]);\nassert.ok(columns.clone().transpose().equals(rows));\nassert.ok(!columns.equals(rows));",
       "output": "[5,6,7]\n[0,0,0] true",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "A singular matrix does not invert, and no error is reported. Test the determinant first.",
-      "input": "const flat = new Matrix4().makeScale(1, 0, 1);\nconst before = flat.clone();\nconsole.log(flat.determinant(), flat.invert().equals(before));\nassert.equal(before.determinant(), 0);\nassert.ok(flat.equals(before));",
+      "input": "const flat = new Matrix4().makeScale(1, 0, 1);\nconst before = flat.clone();\nconst logged1 = flat.determinant();\nconst logged2 = flat.clone().invert().equals(before);\nconsole.log(logged1, logged2);\nassert.equal(before.determinant(), 0);\nconst inverted = flat.clone().invert();\nassert.ok(inverted.equals(before));\nassert.ok(flat.equals(before));",
       "output": "0 true",
       "executed": true
     },

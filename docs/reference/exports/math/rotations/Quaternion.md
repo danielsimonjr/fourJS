@@ -59,17 +59,17 @@ new Quaternion(x?: number, y?: number, z?: number, w?: number): Quaternion
 <a id="member-static-slerpflat"></a>
 - `static slerpFlat(target: QuaternionArray, offset: number, first: ArrayLike<number>, firstOffset: number, second: ArrayLike<number>, secondOffset: number, t: number): void` — Interpolates two packed unit rotations into a possibly overlapping output range.
 <a id="member-x"></a>
-- `x: number` — *Unverified: no doc comment*
+- `x: number` — The X component of the vector part. The constructor defaults it to 0. `toArray` writes it first, in (x, y, z, w) order. A direct write such as `q.x = 1` does not call `onChanged`.
 <a id="member-y"></a>
-- `y: number` — *Unverified: no doc comment*
+- `y: number` — The Y component of the vector part. The constructor defaults it to 0. `toArray` writes it second, in (x, y, z, w) order. A direct write does not call `onChanged`.
 <a id="member-z"></a>
-- `z: number` — *Unverified: no doc comment*
+- `z: number` — The Z component of the vector part. The constructor defaults it to 0. `toArray` writes it third, in (x, y, z, w) order. A direct write does not call `onChanged`.
 <a id="member-w"></a>
-- `w: number` — *Unverified: no doc comment*
+- `w: number` — The scalar component. The constructor defaults it to 1, so `new Quaternion()` is the identity rotation (0, 0, 0, 1). `toArray` writes it fourth, in (x, y, z, w) order. A direct write does not call `onChanged`.
 <a id="member-onchanged"></a>
 - `onChanged?: () => void` — Optional change hook invoked at the end of every mutator. Engine-internal: owners install it, user code normally leaves it unset. It is intentionally *not* copied by {@link Quaternion.copy} or {@link Quaternion.clone}.
 <a id="member-isquaternion"></a>
-- `isQuaternion: true` — Identifies a quaternion through the Three.js runtime type marker.
+- `isQuaternion: true` — Identifies a quaternion through the runtime type marker.
 <a id="member-fromarray"></a>
 - `fromArray(source: ArrayLike<number>, offset?: number): Quaternion` — Loads four consecutive components starting at the given offset.
 <a id="member-toarray"></a>
@@ -87,7 +87,7 @@ new Quaternion(x?: number, y?: number, z?: number, w?: number): Quaternion
 <a id="member-identity"></a>
 - `identity(): Quaternion` — Resets this quaternion to the identity rotation `(0, 0, 0, 1)`.
 <a id="member-setfromaxisangle"></a>
-- `setFromAxisAngle(axis: Vector3, angleRadians: number): Quaternion` — Sets this quaternion to the rotation of `angleRadians` about `axis`, counter-clockwise when looking down the axis toward the origin (right-handed, §7a). Angles are radians (§7a) — there is no degree overload.  `axis` need not be unit length: it is normalized from plain scalars, with no temporary vector. A zero-length axis has no direction to rotate about, so it produces the identity rotation rather than `NaN` (defined here; the same "no-op beats poisoning the frame" reasoning as `Vector3.normalize`). The change hook fires in either case.
+- `setFromAxisAngle(axis: Vector3, angleRadians: number): Quaternion` — Sets this quaternion to the rotation of `angleRadians` about `axis`, counter-clockwise when looking down the axis toward the origin (right-handed, §7a). Angles are radians (§7a) — there is no degree overload. `axis` need not be unit length: it is normalized from plain scalars, with no temporary vector. A zero-length axis has no direction to rotate about, so it produces the identity rotation rather than `NaN` (defined here; the same "no-op beats poisoning the frame" reasoning as `Vector3.normalize`). The change hook fires in either case.
 <a id="member-setfromeuler"></a>
 - `setFromEuler(euler: { x: number; y: number; z: number; order: EulerOrder; }, update?: boolean): Quaternion` — Converts intrinsic Euler angles in radians using the supplied axis order. Pass `update = false` when synchronizing coupled Euler and quaternion properties.
 <a id="member-setfromrotationmatrix"></a>
@@ -105,7 +105,7 @@ new Quaternion(x?: number, y?: number, z?: number, w?: number): Quaternion
 <a id="member-equals"></a>
 - `equals(q: Quaternion): boolean` — Compares all four components exactly, including their signs.
 <a id="member-setfromlookdirection"></a>
-- `setFromLookDirection(direction: Vector3, up: Vector3): Quaternion` — Sets this quaternion to the rotation that aims the **−Z axis** along `direction` while keeping the +Y axis as close to `up` as the aim allows (§7a: right-handed, +Y up; §7b: radians and mutable math types).  −Z is the engine's one "forward" for every node, not a camera special case: `Matrix4.setPerspective` projects down −Z (plan D8), `Camera.viewMatrix` is the inverse of a world matrix built on that basis, and a directional or spot light shines along its node's −Z (§68). One convention means a rig aims a camera and a light with the same call.  Neither argument need be unit length and `up` need not be perpendicular to `direction`: the basis is built as  ```text zAxis = normalize(−direction)      // local +Z, opposite the aim xAxis = normalize(up × zAxis)      // local +X yAxis = zAxis × xAxis              // local +Y, already unit ```  and converted with Shepperd's method, so the result is a unit quaternion built from an exactly orthonormal basis. Allocates nothing — the basis uses reusable vectors — and writes through a single `set(...)`, so the change hook fires exactly once.  ## Degenerate input leaves this quaternion **unchanged**  A zero-length `direction`, a zero-length `up`, an `up` parallel to `direction`, or a non-finite component of either leaves every component alone and does **not** fire the change hook: there is no rotation those inputs describe, and the two rejected alternatives are both worse. Resetting to the identity substitutes a different, plausible-looking orientation for the failure (the reasoning `Matrix4.invert` already gives for refusing a singular matrix); picking a fallback `up` silently rewrites the aim the caller asked for. Leaving the previous aim in place is the only outcome that neither invents nor destroys information.  The math package validates nothing (see `Matrix4.setPerspective`), so this method reports nothing either. `Node.lookAt` in `@fourjs/scene` is the policy layer: it makes the same two tests on its own inputs and throws, so a scene node never reaches the silent branch.
+- `setFromLookDirection(direction: Vector3, up: Vector3): Quaternion` — Sets this quaternion to the rotation that aims the **−Z axis** along `direction` while keeping the +Y axis as close to `up` as the aim allows (§7a: right-handed, +Y up; §7b: radians and mutable math types). −Z is the engine's one "forward" for every node, not a camera special case: `Matrix4.setPerspective` projects down −Z (plan D8), `Camera.viewMatrix` is the inverse of a world matrix built on that basis, and a directional or spot light shines along its node's −Z (§68). One convention means a rig aims a camera and a light with the same call. Neither argument need be unit length and `up` need not be perpendicular to `direction`: the basis is built as ```text zAxis = normalize(−direction) // local +Z, opposite the aim xAxis = normalize(up × zAxis) // local +X yAxis = zAxis × xAxis // local +Y, already unit ``` and converted with Shepperd's method, so the result is a unit quaternion built from an exactly orthonormal basis. Allocates nothing — the basis uses reusable vectors — and writes through a single `set(...)`, so the change hook fires exactly once. ## Degenerate input leaves this quaternion **unchanged** A zero-length `direction`, a zero-length `up`, an `up` parallel to `direction`, or a non-finite component of either leaves every component alone and does **not** fire the change hook: there is no rotation those inputs describe, and the two rejected alternatives are both worse. Resetting to the identity substitutes a different, plausible-looking orientation for the failure (the reasoning `Matrix4.invert` already gives for refusing a singular matrix); picking a fallback `up` silently rewrites the aim the caller asked for. Leaving the previous aim in place is the only outcome that neither invents nor destroys information. The math package validates nothing (see `Matrix4.setPerspective`), so this method reports nothing either. `Node.lookAt` in `@fourjs/scene` is the policy layer: it makes the same two tests on its own inputs and throws, so a scene node never reaches the silent branch.
 <a id="member-multiply"></a>
 - `multiply(q: Quaternion): Quaternion` — Hamilton product `this = this * q`: the resulting rotation applies `q` first and this quaternion second. Aliasing-safe — `q` may be `this`.
 <a id="member-premultiply"></a>
@@ -115,13 +115,13 @@ new Quaternion(x?: number, y?: number, z?: number, w?: number): Quaternion
 <a id="member-conjugate"></a>
 - `conjugate(): Quaternion` — Negates the vector part, giving the conjugate. For a **unit** quaternion this is the inverse rotation; for a non-unit quaternion it is not (the inverse would also divide by the squared length).
 <a id="member-normalize"></a>
-- `normalize(): Quaternion` — Scales this quaternion to unit length.  Zero-length behaviour (defined here): a zero-length quaternion is not a rotation at all and cannot be scaled into one, so it is reset to the identity rather than producing `NaN`. This differs from `Vector3.normalize`, which leaves the zero vector alone — the zero *vector* is a legitimate value downstream, the zero *quaternion* never is. The change hook fires in either case.  Range behaviour — the guard below tests the **squared** length, so three ranges do not produce a unit quaternion and none of them reports an error (measured from a consumer seat, dogfood cycle 10):  - **Underflow.** A squared length that rounds to `0` (components below   about `1.57e-162`) is read as zero length, so the quaternion is **reset   to the identity** — a tiny but real rotation is discarded silently. - **Overflow.** A component at or above `1.3407807929942597e+154` squares   to `Infinity`, so the reciprocal is `0` and every component becomes `0`,   including `w`. Unlike the zero-length branch, this leaves the **zero**   quaternion rather than the identity. - **Non-finite input.** A `NaN` component makes `lengthSquared > 0` false,   so the quaternion is reset to the identity; an infinite component gives   `NaN` in that slot and `0` in the others.
+- `normalize(): Quaternion` — Scales this quaternion to unit length. Zero-length behaviour (defined here): a zero-length quaternion is not a rotation at all and cannot be scaled into one, so it is reset to the identity rather than producing `NaN`. This differs from `Vector3.normalize`, which leaves the zero vector alone — the zero *vector* is a legitimate value downstream, the zero *quaternion* never is. The change hook fires in either case. Range behaviour — the guard below tests the **squared** length, so three ranges do not produce a unit quaternion and none of them reports an error (measured from a consumer seat, dogfood cycle 10): - **Underflow.** A squared length that rounds to `0` (components below about `1.57e-162`) is read as zero length, so the quaternion is **reset to the identity** — a tiny but real rotation is discarded silently. - **Overflow.** A component at or above `1.3407807929942597e+154` squares to `Infinity`, so the reciprocal is `0` and every component becomes `0`, including `w`. Unlike the zero-length branch, this leaves the **zero** quaternion rather than the identity. - **Non-finite input.** A `NaN` component makes `lengthSquared > 0` false, so the quaternion is reset to the identity; an infinite component gives `NaN` in that slot and `0` in the others.
 <a id="member-slerp"></a>
-- `slerp(target: Quaternion, t: number): Quaternion` — Spherically interpolates this quaternion toward `target` by `t`, mutating this quaternion. `t = 0` leaves it unchanged, `t = 1` makes it equal to `target` (up to sign — see below). Values outside `[0, 1]` extrapolate along the same arc; no clamping is applied. Both inputs are assumed unit length.  Shortest arc (plan D8): `q` and `-q` denote the same rotation, so when the dot product is negative the *target's* components are negated for the interpolation. The result then travels the short way round, and at `t = 1` equals `-target` — the same rotation as `target`, with opposite components.  Nearly parallel inputs (dot above `SLERP_LINEAR_THRESHOLD`, 0.9995) fall back to normalized linear interpolation, which avoids dividing by `sin(theta)` as `theta` goes to zero. See that constant for the error bound.
+- `slerp(target: Quaternion, t: number): Quaternion` — Spherically interpolates this quaternion toward `target` by `t`, mutating this quaternion. `t = 0` leaves it unchanged, `t = 1` makes it equal to `target` (up to sign — see below). Values outside `[0, 1]` extrapolate along the same arc; no clamping is applied. Both inputs are assumed unit length. Shortest arc (plan D8): `q` and `-q` denote the same rotation, so when the dot product is negative the *target's* components are negated for the interpolation. The result then travels the short way round, and at `t = 1` equals `-target` — the same rotation as `target`, with opposite components. Nearly parallel inputs (dot above `SLERP_LINEAR_THRESHOLD`, 0.9995) fall back to normalized linear interpolation, which avoids dividing by `sin(theta)` as `theta` goes to zero. See that constant for the error bound.
 <a id="member-slerpquaternions"></a>
 - `slerpQuaternions(start: Quaternion, target: Quaternion, t: number): Quaternion` — Interpolates along the shortest arc between two unit quaternions into this receiver.
 <a id="member-rotatevector3"></a>
-- `rotateVector3(v: Vector3, out: Vector3): Vector3` — Rotates `v` by this (unit) quaternion and writes the result into `out`, which is **required** (plan D7: the result is not `this`, so the caller owns the storage — nothing here allocates). Returns `out`.  Aliasing-safe: `v` and `out` may be the same vector; `v` is read into scalars before `out` is written. This quaternion is not modified and its change hook does not fire; `out` is written through `Vector3.set`, so `out`'s hook fires exactly once.  Uses `v' = v + 2 * w * (u x v) + 2 * (u x (u x v))` with `u = (x, y, z)`, the standard expansion of `q * v * q⁻¹` for unit `q`.
+- `rotateVector3(v: Vector3, out: Vector3): Vector3` — Rotates `v` by this (unit) quaternion and writes the result into `out`, which is **required** (plan D7: the result is not `this`, so the caller owns the storage — nothing here allocates). Returns `out`. Aliasing-safe: `v` and `out` may be the same vector; `v` is read into scalars before `out` is written. This quaternion is not modified and its change hook does not fire; `out` is written through `Vector3.set`, so `out`'s hook fires exactly once. Uses `v' = v + 2 * w * (u x v) + 2 * (u x (u x v))` with `u = (x, y, z)`, the standard expansion of `q * v * q⁻¹` for unit `q`.
 <a id="member-dot"></a>
 - `dot(q: Quaternion): number` — Four-component dot product with `q`. Does not mutate; `|dot| = 1` for equal rotations of unit quaternions.
 <a id="member-invert"></a>
@@ -192,7 +192,9 @@ Rotate one direction onto another. Opposite directions are also valid.
 const from = new Vector3(0, 0, 1);
 for (const to of [new Vector3(0, 1, 0), new Vector3(0, 0, -1)]) {
   const q = new Quaternion().setFromUnitVectors(from, to);
-  console.log(from.clone().applyQuaternion(q).equalsApprox(to), q.angleTo(new Quaternion()).toFixed(4));
+  const logged1 = from.clone().applyQuaternion(q).equalsApprox(to);
+  const logged2 = q.angleTo(new Quaternion()).toFixed(4);
+  console.log(logged1, logged2);
 }
 for (const [to, angle] of [[new Vector3(0, 1, 0), Math.PI / 2], [new Vector3(0, 0, -1), Math.PI]]) {
   const turn = new Quaternion().setFromUnitVectors(from, to);
@@ -275,8 +277,10 @@ true
 const q = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3), 0.9);
 const m = new Matrix4().makeRotationFromQuaternion(q);
 const v = new Vector3(4, 5, 6);
-console.log(v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12));
-console.log(new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12));
+const logged1 = v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12);
+console.log(logged1);
+const logged2 = new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12);
+console.log(logged2);
 assert.ok(v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12));
 assert.ok(new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12));
 ```
@@ -291,8 +295,10 @@ For a unit quaternion the conjugate is the inverse. For another length only `inv
 **In[9]:=**
 ```ts
 const q = new Quaternion(0, 0, 0, 2);
-console.log(q.clone().multiply(q.clone().invert()).toArray());
-console.log(q.clone().multiply(q.clone().conjugate()).toArray());
+const logged1 = q.clone().multiply(q.clone().invert()).toArray();
+console.log(logged1);
+const logged2 = q.clone().multiply(q.clone().conjugate()).toArray();
+console.log(logged2);
 assert.equal(q.clone().multiply(q.clone().invert()).equals(new Quaternion(0, 0, 0, 1)), true);
 assert.equal(q.clone().multiply(q.clone().conjugate()).equals(new Quaternion(0, 0, 0, 4)), true);
 ```
@@ -396,7 +402,8 @@ NaN NaN NaN NaN 1
 **In[15]:=**
 ```ts
 const m = new Matrix4().makeScale(2, 2, 2);
-console.log(new Quaternion().setFromRotationMatrix(m).length().toFixed(4));
+const logged1 = new Quaternion().setFromRotationMatrix(m).length().toFixed(4);
+console.log(logged1);
 const rotation = new Quaternion();
 m.decompose(new Vector3(), rotation, new Vector3());
 console.log(rotation.length());
@@ -414,7 +421,8 @@ assert.equal(rotation.length(), 1);
 **In[16]:=**
 ```ts
 const target = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 1);
-console.log(new Quaternion().rotateTowards(target, -0.5).angleTo(target).toFixed(3));
+const logged1 = new Quaternion().rotateTowards(target, -0.5).angleTo(target).toFixed(3);
+console.log(logged1);
 assert.ok(Math.abs(new Quaternion().rotateTowards(target, -0.5).angleTo(target) - 1.5) < 1e-6);
 ```
 **Out[16]=**

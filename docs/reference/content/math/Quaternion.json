@@ -46,7 +46,7 @@
     {
       "section": "Scope",
       "description": "Rotate one direction onto another. Opposite directions are also valid.",
-      "input": "const from = new Vector3(0, 0, 1);\nfor (const to of [new Vector3(0, 1, 0), new Vector3(0, 0, -1)]) {\n  const q = new Quaternion().setFromUnitVectors(from, to);\n  console.log(from.clone().applyQuaternion(q).equalsApprox(to), q.angleTo(new Quaternion()).toFixed(4));\n}\nfor (const [to, angle] of [[new Vector3(0, 1, 0), Math.PI / 2], [new Vector3(0, 0, -1), Math.PI]]) {\n  const turn = new Quaternion().setFromUnitVectors(from, to);\n  assert.ok(from.clone().applyQuaternion(turn).equalsApprox(to));\n  assert.ok(Math.abs(turn.angleTo(new Quaternion()) - angle) < 1e-6);\n}",
+      "input": "const from = new Vector3(0, 0, 1);\nfor (const to of [new Vector3(0, 1, 0), new Vector3(0, 0, -1)]) {\n  const q = new Quaternion().setFromUnitVectors(from, to);\n  const logged1 = from.clone().applyQuaternion(q).equalsApprox(to);\n  const logged2 = q.angleTo(new Quaternion()).toFixed(4);\n  console.log(logged1, logged2);\n}\nfor (const [to, angle] of [[new Vector3(0, 1, 0), Math.PI / 2], [new Vector3(0, 0, -1), Math.PI]]) {\n  const turn = new Quaternion().setFromUnitVectors(from, to);\n  assert.ok(from.clone().applyQuaternion(turn).equalsApprox(to));\n  assert.ok(Math.abs(turn.angleTo(new Quaternion()) - angle) < 1e-6);\n}",
       "output": "true 1.5708\ntrue 3.1416",
       "executed": true
     },
@@ -74,14 +74,14 @@
     {
       "section": "Properties and Relations",
       "description": "`makeRotationFromQuaternion` gives the matrix of the same rotation, and `setFromRotationMatrix` reads it back.",
-      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3), 0.9);\nconst m = new Matrix4().makeRotationFromQuaternion(q);\nconst v = new Vector3(4, 5, 6);\nconsole.log(v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12));\nconsole.log(new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12));\nassert.ok(v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12));\nassert.ok(new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12));",
+      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3), 0.9);\nconst m = new Matrix4().makeRotationFromQuaternion(q);\nconst v = new Vector3(4, 5, 6);\nconst logged1 = v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12);\nconsole.log(logged1);\nconst logged2 = new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12);\nconsole.log(logged2);\nassert.ok(v.clone().applyMatrix4(m).equalsApprox(v.clone().applyQuaternion(q), 1e-12));\nassert.ok(new Quaternion().setFromRotationMatrix(m).equalsApprox(q, 1e-12));",
       "output": "true\ntrue",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "For a unit quaternion the conjugate is the inverse. For another length only `invert` is correct.",
-      "input": "const q = new Quaternion(0, 0, 0, 2);\nconsole.log(q.clone().multiply(q.clone().invert()).toArray());\nconsole.log(q.clone().multiply(q.clone().conjugate()).toArray());\nassert.equal(q.clone().multiply(q.clone().invert()).equals(new Quaternion(0, 0, 0, 1)), true);\nassert.equal(q.clone().multiply(q.clone().conjugate()).equals(new Quaternion(0, 0, 0, 4)), true);",
+      "input": "const q = new Quaternion(0, 0, 0, 2);\nconst logged1 = q.clone().multiply(q.clone().invert()).toArray();\nconsole.log(logged1);\nconst logged2 = q.clone().multiply(q.clone().conjugate()).toArray();\nconsole.log(logged2);\nassert.equal(q.clone().multiply(q.clone().invert()).equals(new Quaternion(0, 0, 0, 1)), true);\nassert.equal(q.clone().multiply(q.clone().conjugate()).equals(new Quaternion(0, 0, 0, 4)), true);",
       "output": "[0,0,0,1]\n[0,0,0,4]",
       "executed": true
     },
@@ -123,14 +123,14 @@
     {
       "section": "Possible Issues",
       "description": "`setFromRotationMatrix` needs a pure rotation. A scaled matrix gives a quaternion that does not have unit length; use `Matrix4.decompose` for it.",
-      "input": "const m = new Matrix4().makeScale(2, 2, 2);\nconsole.log(new Quaternion().setFromRotationMatrix(m).length().toFixed(4));\nconst rotation = new Quaternion();\nm.decompose(new Vector3(), rotation, new Vector3());\nconsole.log(rotation.length());\nassert.equal(new Quaternion().setFromRotationMatrix(m).length().toFixed(4), \"1.3229\");\nassert.equal(rotation.length(), 1);",
+      "input": "const m = new Matrix4().makeScale(2, 2, 2);\nconst logged1 = new Quaternion().setFromRotationMatrix(m).length().toFixed(4);\nconsole.log(logged1);\nconst rotation = new Quaternion();\nm.decompose(new Vector3(), rotation, new Vector3());\nconsole.log(rotation.length());\nassert.equal(new Quaternion().setFromRotationMatrix(m).length().toFixed(4), \"1.3229\");\nassert.equal(rotation.length(), 1);",
       "output": "1.3229\n1",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "`rotateTowards` limits only the largest step. A negative step turns away from the target.",
-      "input": "const target = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 1);\nconsole.log(new Quaternion().rotateTowards(target, -0.5).angleTo(target).toFixed(3));\nassert.ok(Math.abs(new Quaternion().rotateTowards(target, -0.5).angleTo(target) - 1.5) < 1e-6);",
+      "input": "const target = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 1);\nconst logged1 = new Quaternion().rotateTowards(target, -0.5).angleTo(target).toFixed(3);\nconsole.log(logged1);\nassert.ok(Math.abs(new Quaternion().rotateTowards(target, -0.5).angleTo(target) - 1.5) < 1e-6);",
       "output": "1.500",
       "executed": true
     },
@@ -149,5 +149,11 @@
       "executed": true
     }
   ],
-  "seeAlso": ["Vector3", "Matrix4", "EulerOrder", "QuaternionArray"]
+  "seeAlso": ["Vector3", "Matrix4", "EulerOrder", "QuaternionArray"],
+  "members": {
+    "x": "The X component of the vector part. The constructor defaults it to 0. `toArray` writes it first, in (x, y, z, w) order. A direct write such as `q.x = 1` does not call `onChanged`.",
+    "y": "The Y component of the vector part. The constructor defaults it to 0. `toArray` writes it second, in (x, y, z, w) order. A direct write does not call `onChanged`.",
+    "z": "The Z component of the vector part. The constructor defaults it to 0. `toArray` writes it third, in (x, y, z, w) order. A direct write does not call `onChanged`.",
+    "w": "The scalar component. The constructor defaults it to 1, so `new Quaternion()` is the identity rotation (0, 0, 0, 1). `toArray` writes it fourth, in (x, y, z, w) order. A direct write does not call `onChanged`."
+  }
 }

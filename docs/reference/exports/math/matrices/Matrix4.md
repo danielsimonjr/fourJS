@@ -60,7 +60,7 @@ new Matrix4(...rows: [] | Parameters<Matrix4["set"]>): Matrix4
 <a id="member-onchanged"></a>
 - `onChanged?: () => void` — Optional change hook invoked at the end of every mutator that actually writes elements. Engine-internal: owners install it, user code normally leaves it unset. It is intentionally *not* copied by {@link Matrix4.copy} or {@link Matrix4.clone}.
 <a id="member-ismatrix4"></a>
-- `isMatrix4: true` — Identifies this matrix to Three.js consumers across module boundaries.
+- `isMatrix4: true` — Identifies this matrix to consumers across module boundaries.
 <a id="member-setfrommatrix3"></a>
 - `setFromMatrix3(m: Matrix3): Matrix4` — Embeds the supplied linear transformation in homogeneous coordinates.
 <a id="member-setposition"></a>
@@ -130,15 +130,15 @@ new Matrix4(...rows: [] | Parameters<Matrix4["set"]>): Matrix4
 <a id="member-determinant"></a>
 - `determinant(): number` — Determinant of this matrix. Does not mutate and does not allocate.
 <a id="member-invert"></a>
-- `invert(): Matrix4` — Inverts this matrix in place (general inverse via the adjugate — no assumption that the matrix is affine, orthogonal, or uniformly scaled, so it also inverts projection matrices, §47's `inverseProjectionMatrix`).  Singular behaviour (defined here, plan §1 rule 12): a matrix whose determinant is exactly `0` has no inverse, so this method **leaves the elements unchanged, returns `this`, and does not fire the change hook** — the hook reports a change, and nothing changed. Callers that must distinguish "inverted" from "left alone" check `m.determinant() !== 0` first. Resetting to the identity was rejected: it silently substitutes a different, plausible-looking transform for the failure, which is the hardest kind of bug to trace. Throwing was rejected because inversion sits on per-frame paths (§43, §47) where an exception would take down the frame.  A *nearly* singular matrix still inverts, producing large elements; this method deliberately applies no epsilon, since the right threshold depends on the caller's units (§40).
+- `invert(): Matrix4` — Inverts this matrix in place (general inverse via the adjugate — no assumption that the matrix is affine, orthogonal, or uniformly scaled, so it also inverts projection matrices, §47's `inverseProjectionMatrix`). Singular behaviour (defined here, plan §1 rule 12): a matrix whose determinant is exactly `0` has no inverse, so this method **leaves the elements unchanged, returns `this`, and does not fire the change hook** — the hook reports a change, and nothing changed. Callers that must distinguish "inverted" from "left alone" check `m.determinant() !== 0` first. Resetting to the identity was rejected: it silently substitutes a different, plausible-looking transform for the failure, which is the hardest kind of bug to trace. Throwing was rejected because inversion sits on per-frame paths (§43, §47) where an exception would take down the frame. A *nearly* singular matrix still inverts, producing large elements; this method deliberately applies no epsilon, since the right threshold depends on the caller's units (§40).
 <a id="member-compose"></a>
-- `compose(position: Vector3, rotation: Quaternion, scale: Vector3, pivot?: Vector3): Matrix4` — Sets this matrix to the §7 local transform `T · Tp · R · S · Tp⁻¹`: translate by `position`, then rotate and scale **about `pivot`**. The pivot therefore affects rotation and scale but not `position` — a node at `position` with any pivot still has its pivot point at `position`.  Expanding the product, the upper-left 3×3 block is exactly `R · S` (the rotation columns scaled by `scale.x/y/z`) and the translation column is  ```text position + (I − R · S) · pivot ```  which is how the formula is evaluated here — one pass over raw scalars, no intermediate matrices and no allocation. `rotation` is assumed unit length (§7b); a non-unit quaternion scales the result by its squared length.  All four inputs are required: `pivot` has no default because §7 makes it a first-class field of `Transform`, and an implicit zero would quietly hide a caller that forgot to pass it. Pass a zero vector for "no pivot".
+- `compose(position: Vector3, rotation: Quaternion, scale: Vector3, pivot?: Vector3): Matrix4` — Sets this matrix to the §7 local transform `T · Tp · R · S · Tp⁻¹`: translate by `position`, then rotate and scale **about `pivot`**. The pivot therefore affects rotation and scale but not `position` — a node at `position` with any pivot still has its pivot point at `position`. Expanding the product, the upper-left 3×3 block is exactly `R · S` (the rotation columns scaled by `scale.x/y/z`) and the translation column is ```text position + (I − R · S) · pivot ``` which is how the formula is evaluated here — one pass over raw scalars, no intermediate matrices and no allocation. `rotation` is assumed unit length (§7b); a non-unit quaternion scales the result by its squared length. All four inputs are required: `pivot` has no default because §7 makes it a first-class field of `Transform`, and an implicit zero would quietly hide a caller that forgot to pass it. Pass a zero vector for "no pivot".
 <a id="member-decompose"></a>
-- `decompose(outPosition: Vector3, outRotation: Quaternion, outScale: Vector3, signedScale?: boolean): Matrix4` — Splits this matrix into translation, rotation, and scale, writing each into the corresponding **required** out object (plan D7) and returning `this`. This matrix is not modified and its own change hook does not fire; each out object is written through a single `set(...)`, so each of their hooks fires exactly once.  Two documented limitations, both inherent rather than implementation shortcuts:  - **Pivot is not recovered.** `compose` folds the pivot into the   translation column, and infinitely many `(position, pivot)` pairs produce   the same matrix. `outPosition` therefore receives the *composed*   translation `position + (I − R · S) · pivot`, which equals `position`   exactly when the pivot is zero. Round-tripping a transform means keeping   the pivot alongside the matrix (§7 keeps it on `Transform`). - **Scale is assumed positive.** Column lengths are magnitudes, so a   negative (mirroring) scale reads back as positive with the mirror folded   into the returned rotation — which is then not the rotation that was   composed. Mirrored transforms cannot be decomposed unambiguously by any   method; keep the authored values if you need them back.  A zero scale component collapses a column, leaving no direction to recover: `outRotation` is set to the identity rather than `NaN` (defined here — the same "no-op beats poisoning the frame" reasoning as `Quaternion.normalize`). Shear (a non-orthogonal upper-left block) is not detected; the returned rotation is then the closest thing the column-normalization produces. Set signedScale to recover a reflection on the X scale and a proper rotation.
+- `decompose(outPosition: Vector3, outRotation: Quaternion, outScale: Vector3, signedScale?: boolean): Matrix4` — Splits this matrix into translation, rotation, and scale, writing each into the corresponding **required** out object (plan D7) and returning `this`. This matrix is not modified and its own change hook does not fire; each out object is written through a single `set(...)`, so each of their hooks fires exactly once. Two documented limitations, both inherent rather than implementation shortcuts: - **Pivot is not recovered.** `compose` folds the pivot into the translation column, and infinitely many `(position, pivot)` pairs produce the same matrix. `outPosition` therefore receives the *composed* translation `position + (I − R · S) · pivot`, which equals `position` exactly when the pivot is zero. Round-tripping a transform means keeping the pivot alongside the matrix (§7 keeps it on `Transform`). - **Scale is assumed positive.** Column lengths are magnitudes, so a negative (mirroring) scale reads back as positive with the mirror folded into the returned rotation — which is then not the rotation that was composed. Mirrored transforms cannot be decomposed unambiguously by any method; keep the authored values if you need them back. A zero scale component collapses a column, leaving no direction to recover: `outRotation` is set to the identity rather than `NaN` (defined here — the same "no-op beats poisoning the frame" reasoning as `Quaternion.normalize`). Shear (a non-orthogonal upper-left block) is not detected; the returned rotation is then the closest thing the column-normalization produces. Set signedScale to recover a reflection on the X scale and a proper rotation.
 <a id="member-setperspective"></a>
-- `setPerspective(fovYRadians: number, aspect: number, near: number, far: number, depthRange?: DepthRange): Matrix4` — Sets this matrix to a right-handed perspective projection (plan D8, §47).  The camera looks down its own **−Z** axis with +Y up (§7a), so `near` and `far` are positive *distances* in front of the camera, not Z coordinates: `0 < near < far`. Use `Infinity` for a perspective view with no far clip. `fovYRadians` is the full vertical field of view in radians (§7a — there is no degree overload) and `aspect` is width ÷ height.  The name says `set` because this **overwrites every element** rather than post-multiplying — the same reason `identity()` is a mutator, and the reason it is not called `perspective()`.  `depthRange` selects the backend's clip-space depth convention and defaults to `"negative-one-to-one"` (WebGL 2, §120); WebGPU passes `"zero-to-one"`. Nothing above this method ever sees the difference (§7a).  Degenerate arguments (`near === far`, `aspect === 0`, a field of view at or beyond π) produce non-finite or meaningless elements rather than throwing: the math package validates nothing, and camera types (§47) are the layer that reports configuration errors.
+- `setPerspective(fovYRadians: number, aspect: number, near: number, far: number, depthRange?: DepthRange): Matrix4` — Sets this matrix to a right-handed perspective projection (plan D8, §47). The camera looks down its own **−Z** axis with +Y up (§7a), so `near` and `far` are positive *distances* in front of the camera, not Z coordinates: `0 < near < far`. Use `Infinity` for a perspective view with no far clip. `fovYRadians` is the full vertical field of view in radians (§7a — there is no degree overload) and `aspect` is width ÷ height. The name says `set` because this **overwrites every element** rather than post-multiplying — the same reason `identity()` is a mutator, and the reason it is not called `perspective()`. `depthRange` selects the backend's clip-space depth convention and defaults to `"negative-one-to-one"` (WebGL 2, §120); WebGPU passes `"zero-to-one"`. Nothing above this method ever sees the difference (§7a). Degenerate arguments (`near === far`, `aspect === 0`, a field of view at or beyond π) produce non-finite or meaningless elements rather than throwing: the math package validates nothing, and camera types (§47) are the layer that reports configuration errors.
 <a id="member-setorthographic"></a>
-- `setOrthographic(left: number, right: number, bottom: number, top: number, near: number, far: number, depthRange?: DepthRange): Matrix4` — Sets this matrix to a right-handed orthographic projection (plan D8, §47).  `left/right/bottom/top` bound the view volume in camera space with +Y up (§7a); the camera looks down its own **−Z** axis, so `near` and `far` are positive *distances* in front of the camera, not Z coordinates.  The name says `set` because this **overwrites every element** rather than post-multiplying — see {@link Matrix4.setPerspective}.  `depthRange` selects the backend's clip-space depth convention and defaults to `"negative-one-to-one"` (WebGL 2, §120); WebGPU passes `"zero-to-one"`.  A degenerate box (`right === left`, `top === bottom`, `far === near`) produces non-finite elements rather than throwing — see {@link Matrix4.setPerspective}.
+- `setOrthographic(left: number, right: number, bottom: number, top: number, near: number, far: number, depthRange?: DepthRange): Matrix4` — Sets this matrix to a right-handed orthographic projection (plan D8, §47). `left/right/bottom/top` bound the view volume in camera space with +Y up (§7a); the camera looks down its own **−Z** axis, so `near` and `far` are positive *distances* in front of the camera, not Z coordinates. The name says `set` because this **overwrites every element** rather than post-multiplying — see {@link Matrix4.setPerspective}. `depthRange` selects the backend's clip-space depth convention and defaults to `"negative-one-to-one"` (WebGL 2, §120); WebGPU passes `"zero-to-one"`. A degenerate box (`right === left`, `top === bottom`, `far === near`) produces non-finite elements rather than throwing — see {@link Matrix4.setPerspective}.
 <a id="member-transpose"></a>
 - `transpose(): Matrix4` — Transposes this matrix in place: the diagonal stays, the six off-diagonal pairs swap. Fires the change hook once, after the last write.
 <a id="member-equalsapprox"></a>
@@ -160,7 +160,8 @@ A new matrix is the identity. A translation is in elements 12 to 14.
 **In[1]:=**
 ```ts
 console.log(new Matrix4().toArray());
-console.log(new Matrix4().makeTranslation(5, 6, 7).toArray());
+const logged1 = new Matrix4().makeTranslation(5, 6, 7).toArray();
+console.log(logged1);
 assert.deepEqual(new Matrix4().toArray(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 assert.deepEqual(new Matrix4().makeTranslation(5, 6, 7).toArray().slice(12, 15), [5, 6, 7]);
 ```
@@ -179,7 +180,8 @@ const m = new Matrix4().compose(
   new Quaternion(),
   new Vector3(2, 2, 2),
 );
-console.log(new Vector3(1, 1, 1).applyMatrix4(m).toArray());
+const logged1 = new Vector3(1, 1, 1).applyMatrix4(m).toArray();
+console.log(logged1);
 assert.deepEqual(new Vector3(1, 1, 1).applyMatrix4(m).toArray(), [12, 2, 2]);
 ```
 **Out[2]=**
@@ -195,8 +197,10 @@ Scale about a pivot. The pivot point keeps its place.
 ```ts
 const pivot = new Vector3(1, 0, 0);
 const m = new Matrix4().compose(new Vector3(), new Quaternion(), new Vector3(3, 3, 3), pivot);
-console.log(new Vector3(1, 0, 0).applyMatrix4(m).toArray());
-console.log(new Vector3(2, 0, 0).applyMatrix4(m).toArray());
+const logged1 = new Vector3(1, 0, 0).applyMatrix4(m).toArray();
+console.log(logged1);
+const logged2 = new Vector3(2, 0, 0).applyMatrix4(m).toArray();
+console.log(logged2);
 assert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [1, 0, 0]);
 assert.deepEqual(new Vector3(2, 0, 0).applyMatrix4(m).toArray(), [4, 0, 0]);
 ```
@@ -229,8 +233,10 @@ Build a perspective projection. With the default depth range, the near plane map
 **In[5]:=**
 ```ts
 const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);
-console.log(new Vector3(0, 0, -1).applyProjection(m).z);
-console.log(new Vector3(0, 0, -3).applyProjection(m).z);
+const logged1 = new Vector3(0, 0, -1).applyProjection(m).z;
+console.log(logged1);
+const logged2 = new Vector3(0, 0, -3).applyProjection(m).z;
+console.log(logged2);
 assert.equal(new Vector3(0, 0, -1).applyProjection(m).z, -1);
 assert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);
 ```
@@ -262,7 +268,9 @@ const x = new Vector3(1, 0, 0);
 const aboutY = new Matrix4().makeRotationY(Math.PI / 2);
 const half = Math.SQRT1_2;
 const fromQuaternion = new Matrix4().makeRotationFromQuaternion(new Quaternion(0, half, 0, half));
-console.log(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)), aboutY.equalsApprox(fromQuaternion));
+const logged1 = x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1));
+const logged2 = aboutY.equalsApprox(fromQuaternion);
+console.log(logged1, logged2);
 assert.ok(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)));
 assert.ok(aboutY.equalsApprox(fromQuaternion));
 assert.ok(new Vector3(0, 1, 0).applyMatrix4(new Matrix4().makeRotationX(Math.PI / 2)).equalsApprox(new Vector3(0, 0, 1)));
@@ -282,8 +290,10 @@ In a product, the right operand applies first.
 const translate = new Matrix4().makeTranslation(1, 0, 0);
 const scale = new Matrix4().makeScale(2, 2, 2);
 const p = () => new Vector3(1, 0, 0);
-console.log(p().applyMatrix4(translate.clone().multiply(scale)).x);
-console.log(p().applyMatrix4(translate.clone().premultiply(scale)).x);
+const logged1 = p().applyMatrix4(translate.clone().multiply(scale)).x;
+console.log(logged1);
+const logged2 = p().applyMatrix4(translate.clone().premultiply(scale)).x;
+console.log(logged2);
 assert.equal(p().applyMatrix4(translate.clone().multiply(scale)).x, 3);
 assert.equal(p().applyMatrix4(translate.clone().premultiply(scale)).x, 4);
 ```
@@ -299,8 +309,10 @@ A matrix multiplied by its inverse is the identity.
 ```ts
 const m = new Matrix4().makeRotationY(0.3).setPosition(1, 2, 3);
 const inverse = m.clone().invert();
-console.log(m.multiply(inverse).equalsApprox(new Matrix4(), 1e-12));
-assert.ok(m.equalsApprox(new Matrix4(), 1e-12));
+const product = m.clone().multiply(inverse);
+const logged1 = product.equalsApprox(new Matrix4(), 1e-12);
+console.log(logged1);
+assert.ok(product.equalsApprox(new Matrix4(), 1e-12));
 ```
 **Out[9]=**
 ```text
@@ -311,8 +323,10 @@ The determinant of a scale is the product of its factors. It is negative for a r
 
 **In[10]:=**
 ```ts
-console.log(new Matrix4().makeScale(2, 3, 4).determinant());
-console.log(new Matrix4().makeScale(-1, 1, 1).determinant());
+const logged1 = new Matrix4().makeScale(2, 3, 4).determinant();
+console.log(logged1);
+const logged2 = new Matrix4().makeScale(-1, 1, 1).determinant();
+console.log(logged2);
 assert.equal(new Matrix4().makeScale(2, 3, 4).determinant(), 24);
 assert.equal(new Matrix4().makeScale(-1, 1, 1).determinant(), -1);
 ```
@@ -345,11 +359,15 @@ true
 const n = [1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7, 0, 0, 0, 1];
 const rows = new Matrix4().set(...n);
 const columns = new Matrix4().fromArray(n);
-console.log(new Vector3().applyMatrix4(rows).toArray());
-console.log(new Vector3().applyMatrix4(columns).toArray(), columns.transpose().equals(rows));
+const logged1 = new Vector3().applyMatrix4(rows).toArray();
+console.log(logged1);
+const logged2 = new Vector3().applyMatrix4(columns).toArray();
+const logged3 = columns.clone().transpose().equals(rows);
+console.log(logged2, logged3);
 assert.deepEqual(new Vector3().applyMatrix4(rows).toArray(), [5, 6, 7]);
 assert.deepEqual(new Vector3().applyMatrix4(new Matrix4().fromArray(n)).toArray(), [0, 0, 0]);
-assert.ok(columns.equals(rows));
+assert.ok(columns.clone().transpose().equals(rows));
+assert.ok(!columns.equals(rows));
 ```
 **Out[12]=**
 ```text
@@ -363,8 +381,12 @@ A singular matrix does not invert, and no error is reported. Test the determinan
 ```ts
 const flat = new Matrix4().makeScale(1, 0, 1);
 const before = flat.clone();
-console.log(flat.determinant(), flat.invert().equals(before));
+const logged1 = flat.determinant();
+const logged2 = flat.clone().invert().equals(before);
+console.log(logged1, logged2);
 assert.equal(before.determinant(), 0);
+const inverted = flat.clone().invert();
+assert.ok(inverted.equals(before));
 assert.ok(flat.equals(before));
 ```
 **Out[13]=**

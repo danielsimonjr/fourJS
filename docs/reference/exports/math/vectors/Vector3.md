@@ -57,11 +57,11 @@ new Vector3(x?: number, y?: number, z?: number): Vector3
 <a id="member-isvector3"></a>
 - `isVector3: true` — Identifies this vector dimension across realms.
 <a id="member-x"></a>
-- `x: number` — *Unverified: no doc comment*
+- `x: number` — The X component. The constructor defaults it to 0. `getComponent(0)` reads it. A direct write such as `v.x = 1` does not call `onChanged`.
 <a id="member-y"></a>
-- `y: number` — *Unverified: no doc comment*
+- `y: number` — The Y component. The constructor defaults it to 0. `getComponent(1)` reads it. A direct write does not call `onChanged`.
 <a id="member-z"></a>
-- `z: number` — *Unverified: no doc comment*
+- `z: number` — The Z component. The constructor defaults it to 0. `getComponent(2)` reads it. A direct write does not call `onChanged`.
 <a id="member-onchanged"></a>
 - `onChanged?: () => void` — Optional change hook invoked at the end of every mutator. Engine-internal: owners install it, user code normally leaves it unset. It is intentionally *not* copied by {@link Vector3.copy} or {@link Vector3.clone}.
 <a id="member-set"></a>
@@ -93,7 +93,7 @@ new Vector3(x?: number, y?: number, z?: number): Vector3
 <a id="member-length"></a>
 - `length(): number` — Euclidean length.
 <a id="member-normalize"></a>
-- `normalize(): Vector3` — Scales this vector to unit length.  Zero-length behaviour (defined here): normalizing a zero-length vector leaves it at `(0, 0, 0)` rather than producing `NaN` or throwing — there is no meaningful direction to pick, and poisoning a hot path with `NaN` is worse than a no-op. The change hook still fires.  Range behaviour — the guard below tests the **squared** length, so three ranges leave this vector non-unit and none of them reports an error (measured from a consumer seat, dogfood cycle 10):  - **Underflow.** A vector whose squared length rounds to `0` — every   component below about `1.57e-162` — takes the zero-length branch and is   left unchanged, non-unit. Just above that bound the square is denormal   and has lost most of its mantissa, so the result can be as far off as   `0.707` in length. - **Overflow.** A component at or above `1.3407807929942597e+154` squares   to `Infinity`, so `1 / Math.sqrt(lengthSquared)` is `0` and every   component is written as `0`: a large finite vector normalizes to the   **zero vector**. - **Non-finite input.** An infinite component gives `NaN` in that slot and   `0` in the others. A `NaN` component leaves the vector untouched,   because `NaN > 0` is false. The zero-length promise above covers a zero   input, not a non-finite one — `normalize()` does produce `NaN` here.  Nothing clamps and nothing throws (§85, §61): a hot path that can see such magnitudes scales into range before normalizing.
+- `normalize(): Vector3` — Scales this vector to unit length. Zero-length behaviour (defined here): normalizing a zero-length vector leaves it at `(0, 0, 0)` rather than producing `NaN` or throwing — there is no meaningful direction to pick, and poisoning a hot path with `NaN` is worse than a no-op. The change hook still fires. Range behaviour — the guard below tests the **squared** length, so three ranges leave this vector non-unit and none of them reports an error (measured from a consumer seat, dogfood cycle 10): - **Underflow.** A vector whose squared length rounds to `0` — every component below about `1.57e-162` — takes the zero-length branch and is left unchanged, non-unit. Just above that bound the square is denormal and has lost most of its mantissa, so the result can be as far off as `0.707` in length. - **Overflow.** A component at or above `1.3407807929942597e+154` squares to `Infinity`, so `1 / Math.sqrt(lengthSquared)` is `0` and every component is written as `0`: a large finite vector normalizes to the **zero vector**. - **Non-finite input.** An infinite component gives `NaN` in that slot and `0` in the others. A `NaN` component leaves the vector untouched, because `NaN > 0` is false. The zero-length promise above covers a zero input, not a non-finite one — `normalize()` does produce `NaN` here. Nothing clamps and nothing throws (§85, §61): a hot path that can see such magnitudes scales into range before normalizing.
 <a id="member-lerp"></a>
 - `lerp(target: Vector3, t: number): Vector3` — Moves this vector toward `target` by the factor `t`, mutating this vector. `t = 0` leaves it unchanged, `t = 1` makes it equal to `target`. Values outside `[0, 1]` extrapolate; no clamping is applied.
 <a id="member-equalsapprox"></a>
@@ -240,7 +240,8 @@ Length, dot product and right-handed cross product.
 ```ts
 console.log(new Vector3(3, 4, 0).length());
 console.log(new Vector3(1, 2, 3).dot(new Vector3(4, 5, 6)));
-console.log(new Vector3(1, 0, 0).cross(new Vector3(0, 1, 0)).toArray());
+const logged1 = new Vector3(1, 0, 0).cross(new Vector3(0, 1, 0)).toArray();
+console.log(logged1);
 assert.equal(new Vector3(3, 4, 0).length(), 5);
 assert.equal(new Vector3(1, 2, 3).dot(new Vector3(4, 5, 6)), 32);
 assert.deepEqual(new Vector3(1, 0, 0).cross(new Vector3(0, 1, 0)).toArray(), [0, 0, 1]);
@@ -259,8 +260,10 @@ Transform the same components as a point and as a direction. Only the point take
 **In[3]:=**
 ```ts
 const m = new Matrix4().makeTranslation(10, 0, 0).scale(new Vector3(2, 2, 2));
-console.log(new Vector3(1, 0, 0).applyMatrix4(m).toArray());
-console.log(new Vector3(1, 0, 0).transformDirection(m).toArray());
+const logged1 = new Vector3(1, 0, 0).applyMatrix4(m).toArray();
+console.log(logged1);
+const logged2 = new Vector3(1, 0, 0).transformDirection(m).toArray();
+console.log(logged2);
 assert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [12, 0, 0]);
 assert.deepEqual(new Vector3(1, 0, 0).transformDirection(m).toArray(), [2, 0, 0]);
 ```
@@ -275,7 +278,8 @@ Rotate a vector with a unit quaternion. A quarter turn about +Z takes +X to +Y.
 **In[4]:=**
 ```ts
 const q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
-console.log(new Vector3(1, 0, 0).applyQuaternion(q).toArray().map((c) => Math.round(c)));
+const logged1 = new Vector3(1, 0, 0).applyQuaternion(q).toArray().map((c) => Math.round(c));
+console.log(logged1);
 assert.ok(new Vector3(1, 0, 0).applyQuaternion(q).equalsApprox(new Vector3(0, 1, 0)));
 ```
 **Out[4]=**
@@ -287,9 +291,12 @@ Interpolate, clamp and limit the length.
 
 **In[5]:=**
 ```ts
-console.log(new Vector3(0, 0, 0).lerp(new Vector3(10, 20, 30), 0.5).toArray());
-console.log(new Vector3(-5, 0.5, 5).clampScalar(0, 1).toArray());
-console.log(new Vector3(0, 0, 10).clampLength(0, 4).toArray());
+const logged1 = new Vector3(0, 0, 0).lerp(new Vector3(10, 20, 30), 0.5).toArray();
+console.log(logged1);
+const logged2 = new Vector3(-5, 0.5, 5).clampScalar(0, 1).toArray();
+console.log(logged2);
+const logged3 = new Vector3(0, 0, 10).clampLength(0, 4).toArray();
+console.log(logged3);
 assert.deepEqual(new Vector3(0, 0, 0).lerp(new Vector3(10, 20, 30), 0.5).toArray(), [5, 10, 15]);
 assert.deepEqual(new Vector3(-5, 0.5, 5).clampScalar(0, 1).toArray(), [0, 0.5, 1]);
 assert.deepEqual(new Vector3(0, 0, 10).clampLength(0, 4).toArray(), [0, 0, 4]);
@@ -306,9 +313,12 @@ Convert from spherical coordinates. The azimuth goes from +Z toward +X.
 **In[6]:=**
 ```ts
 const show = (v) => v.toArray().map((c) => Math.abs(c).toFixed(3)).join(' ');
-console.log(show(new Vector3().setFromSphericalCoords(2, 0, 0)));
-console.log(show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, 0)));
-console.log(show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, Math.PI / 2)));
+const logged1 = show(new Vector3().setFromSphericalCoords(2, 0, 0));
+console.log(logged1);
+const logged2 = show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, 0));
+console.log(logged2);
+const logged3 = show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, Math.PI / 2));
+console.log(logged3);
 const at = (phi, theta) => new Vector3().setFromSphericalCoords(2, phi, theta);
 assert.ok(at(0, 0).equalsApprox(new Vector3(0, 2, 0)));
 assert.ok(at(Math.PI / 2, 0).equalsApprox(new Vector3(0, 0, 2)));
@@ -328,7 +338,8 @@ Read and write packed storage, and iterate over the components.
 const packed = new Float32Array(6);
 new Vector3(1, 2, 3).toArray(packed, 3);
 console.log(packed);
-console.log([...new Vector3().fromArray(packed, 3)]);
+const logged1 = [...new Vector3().fromArray(packed, 3)];
+console.log(logged1);
 assert.deepEqual(Array.from(packed), [0, 0, 0, 1, 2, 3]);
 assert.deepEqual([...new Vector3().fromArray(packed, 3)], [1, 2, 3]);
 ```
@@ -346,7 +357,11 @@ Methods return the receiver. Use `clone` to keep the original.
 ```ts
 const a = new Vector3(1, 1, 1);
 const b = a.clone().scale(3);
-console.log(a.scale(2) === a, a.toArray(), b.toArray());
+const scaled = a.scale(2);
+const logged1 = scaled === a;
+const logged2 = a.toArray();
+const logged3 = b.toArray();
+console.log(logged1, logged2, logged3);
 assert.deepEqual(a.toArray(), [2, 2, 2]);
 assert.deepEqual(b.toArray(), [3, 3, 3]);
 ```
@@ -380,10 +395,14 @@ const v = new Vector3(3, 4, 5);
 const up = new Vector3(0, 2, 0);
 const along = v.clone().projectOnVector(up);
 const across = v.clone().projectOnPlane(up);
-console.log(along.toArray(), across.toArray(), along.add(across).equals(v));
+const logged1 = along.toArray();
+const logged2 = across.toArray();
+const logged3 = along.clone().add(across).equals(v);
+console.log(logged1, logged2, logged3);
 assert.deepEqual(v.clone().projectOnVector(up).toArray(), [0, 4, 0]);
 assert.deepEqual(across.toArray(), [3, 0, 5]);
-assert.ok(along.equals(v));
+assert.ok(along.clone().add(across).equals(v));
+assert.deepEqual(along.toArray(), [0, 4, 0]);
 ```
 **Out[10]=**
 ```text
@@ -402,7 +421,9 @@ v.onChanged = () => {
 v.normalize();
 v.set(1, 2, 3);
 v.x = 9;
-console.log(calls, v.clone().onChanged === undefined);
+const logged1 = calls;
+const logged2 = v.clone().onChanged === undefined;
+console.log(logged1, logged2);
 assert.equal(calls, 2);
 assert.equal(v.clone().onChanged, undefined);
 ```
@@ -433,8 +454,10 @@ assert.deepEqual(a.toArray(), [4, 3, 2]);
 
 **In[13]:=**
 ```ts
-console.log(new Vector3(0, 0, 0).normalize().toArray());
-console.log(new Vector3(1e200, 0, 0).normalize().toArray());
+const logged1 = new Vector3(0, 0, 0).normalize().toArray();
+console.log(logged1);
+const logged2 = new Vector3(1e200, 0, 0).normalize().toArray();
+console.log(logged2);
 assert.deepEqual(new Vector3(0, 0, 0).normalize().toArray(), [0, 0, 0]);
 assert.deepEqual(new Vector3(1e200, 0, 0).normalize().toArray(), [0, 0, 0]);
 ```
@@ -448,8 +471,10 @@ assert.deepEqual(new Vector3(1e200, 0, 0).normalize().toArray(), [0, 0, 0]);
 
 **In[14]:=**
 ```ts
-console.log(new Vector3(49, 0, 0).divideScalar(49).x);
-console.log(new Vector3(1, 0, 0).divideScalar(0).toArray().map(String).join(' '));
+const logged1 = new Vector3(49, 0, 0).divideScalar(49).x;
+console.log(logged1);
+const logged2 = new Vector3(1, 0, 0).divideScalar(0).toArray().map(String).join(' ');
+console.log(logged2);
 assert.equal(new Vector3(49, 0, 0).divideScalar(49).x, 0.9999999999999999);
 assert.deepEqual(new Vector3(1, 0, 0).divideScalar(0).toArray(), [Infinity, NaN, NaN]);
 ```
@@ -464,8 +489,10 @@ Infinity NaN NaN
 **In[15]:=**
 ```ts
 const projection = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);
-console.log(new Vector3(0, 0, -3).applyMatrix4(projection).z);
-console.log(new Vector3(0, 0, -3).applyProjection(projection).z);
+const logged1 = new Vector3(0, 0, -3).applyMatrix4(projection).z;
+console.log(logged1);
+const logged2 = new Vector3(0, 0, -3).applyProjection(projection).z;
+console.log(logged2);
 assert.equal(new Vector3(0, 0, -3).applyMatrix4(projection).z, 3);
 assert.equal(new Vector3(0, 0, -3).applyProjection(projection).z, 1);
 ```
