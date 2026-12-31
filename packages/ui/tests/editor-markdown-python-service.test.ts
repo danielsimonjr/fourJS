@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CompletionTriggerKind,
   LanguageRegistry,
   MarkerService,
   MarkerSeverity,
@@ -14,6 +15,7 @@ import {
 import { CancellationTokenSource } from "../src/editor/model/uri-events.js";
 
 const token = new CancellationTokenSource().token;
+const invokeContext = { triggerKind: CompletionTriggerKind.Invoke };
 
 describe("@fourjs/ui/editor Markdown language service", () => {
   it("extracts nested heading symbols, section/fence folds, links, and diagnostics", () => {
@@ -142,6 +144,7 @@ describe("@fourjs/ui/editor Markdown language service", () => {
     const completions = await registry.provideCompletionItems(
       model,
       new Position(3, 30),
+      invokeContext,
       token,
     );
     expect(
@@ -151,6 +154,7 @@ describe("@fourjs/ui/editor Markdown language service", () => {
     const generalCompletions = await registry.provideCompletionItems(
       model,
       new Position(2, 1),
+      invokeContext,
       token,
     );
     expect(
@@ -160,7 +164,7 @@ describe("@fourjs/ui/editor Markdown language service", () => {
       generalCompletions.suggestions.some((s) => s.label === "codeblock"),
     ).toBe(true);
 
-    const folds = await registry.provideFoldingRanges(model, token);
+    const folds = await registry.provideFoldingRanges(model, {}, token);
     expect(folds.length).toBeGreaterThanOrEqual(1);
 
     const edits = await registry.provideDocumentFormattingEdits(
@@ -297,7 +301,7 @@ describe("@fourjs/ui/editor Python language service", () => {
     const symbols = await registry.provideDocumentSymbols(model, token);
     expect(symbols.length).toBe(4);
 
-    const folds = await registry.provideFoldingRanges(model, token);
+    const folds = await registry.provideFoldingRanges(model, {}, token);
     expect(folds.length).toBeGreaterThanOrEqual(2);
 
     const builtinHover = await registry.provideHover(
@@ -362,6 +366,7 @@ describe("@fourjs/ui/editor Python language service", () => {
     const completions = await registry.provideCompletionItems(
       model,
       new Position(8, 12),
+      invokeContext,
       token,
     );
     expect(completions.suggestions.some((s) => s.label === "scale_vec")).toBe(
@@ -377,6 +382,7 @@ describe("@fourjs/ui/editor Python language service", () => {
     const emptyLineCompletions = await registry.provideCompletionItems(
       model,
       new Position(3, 1),
+      invokeContext,
       token,
     );
     expect(emptyLineCompletions.suggestions.length).toBeGreaterThan(10);
