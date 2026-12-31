@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4469
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14776
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42860,6 +42860,40 @@ modules:
             - Range
             - Selection
             - Uri
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-macros-snippets-ini.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - CompletionTriggerKind
+            - EditorMacroRecorder
+            - EditorMacroRegistry
+            - INI_LANGUAGE_CONFIGURATION
+            - INI_MONARCH_LANGUAGE
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - Range
+            - Selection
+            - SnippetLibrary
+            - TextModel
+            - analyzeIniText
+            - expandUserSnippet
+            - formatIniText
+            - registerIniLanguage
+            - registerIniLanguageFeatures
+            - EditorMacroReplayTarget
+          typeOnly: false
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - CancellationTokenSource
           typeOnly: false
       exports: []
     packages/ui/tests/editor-markdown-python-service.test.ts:
@@ -126145,6 +126179,40 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/ini-language-service.ts
+          imports:
+            - INI_LANGUAGE_CONFIGURATION
+            - INI_MONARCH_LANGUAGE
+            - analyzeIniText
+            - formatIniText
+            - registerIniLanguage
+            - registerIniLanguageFeatures
+            - IniAnalysisResult
+            - IniEntry
+            - IniFormatOptions
+            - IniLanguageFeaturesHandle
+            - IniLanguageFeaturesOptions
+            - IniSection
+          typeOnly: false
+        - file: packages/ui/src/editor/workspace/editor-macros.ts
+          imports:
+            - DEFAULT_MAX_MACRO_REPLAY_STEPS
+            - EditorMacroRecorder
+            - EditorMacroRegistry
+            - EditorMacroDefinition
+            - EditorMacroReplayOptions
+            - EditorMacroReplayResult
+            - EditorMacroReplayTarget
+            - EditorMacroStep
+          typeOnly: false
+        - file: packages/ui/src/editor/workspace/snippet-library.ts
+          imports:
+            - SnippetLibrary
+            - expandUserSnippet
+            - SnippetExpansionContext
+            - UserSnippetDefinition
+            - UserSnippetJsonMap
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -126667,6 +126735,31 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - INI_LANGUAGE_CONFIGURATION
+        - INI_MONARCH_LANGUAGE
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguage
+        - registerIniLanguageFeatures
+        - IniAnalysisResult
+        - IniEntry
+        - IniFormatOptions
+        - IniLanguageFeaturesHandle
+        - IniLanguageFeaturesOptions
+        - IniSection
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+        - EditorMacroDefinition
+        - EditorMacroReplayOptions
+        - EditorMacroReplayResult
+        - EditorMacroReplayTarget
+        - EditorMacroStep
+        - SnippetLibrary
+        - expandUserSnippet
+        - SnippetExpansionContext
+        - UserSnippetDefinition
+        - UserSnippetJsonMap
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -127355,6 +127448,72 @@ modules:
           typeOnly: false
       exports:
         - FoldingController
+    packages/ui/src/editor/language/ini-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - LanguageConfiguration
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/monarch-tokenizer.ts
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - INI_MONARCH_LANGUAGE
+        - INI_LANGUAGE_CONFIGURATION
+        - IniEntry
+        - IniSection
+        - IniAnalysisResult
+        - IniFormatOptions
+        - IniLanguageFeaturesOptions
+        - IniLanguageFeaturesHandle
+        - registerIniLanguage
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguageFeatures
     packages/ui/src/editor/language/language-config.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129298,6 +129457,72 @@ modules:
         - ManagedViewZone
         - ViewZoneManager
         - applyWorkspaceEdit
+    packages/ui/src/editor/workspace/editor-macros.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - IPosition
+            - IRange
+            - ISelection
+          typeOnly: true
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - IIdentifiedSingleEditOperation
+          typeOnly: true
+      exports:
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+        - EditorMacroStep
+        - EditorMacroDefinition
+        - EditorMacroReplayTarget
+        - EditorMacroReplayOptions
+        - EditorMacroReplayResult
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+    packages/ui/src/editor/workspace/snippet-library.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - EditorDisposable
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - CompletionItem
+          typeOnly: false
+        - file: packages/ui/src/editor/language/snippets.ts
+          imports:
+            - parseSnippet
+            - ParsedSnippet
+            - SnippetVariables
+          typeOnly: false
+      exports:
+        - UserSnippetDefinition
+        - UserSnippetJsonMap
+        - SnippetExpansionContext
+        - expandUserSnippet
+        - SnippetLibrary
     packages/ui/src/feedback.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131741,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4469
+  totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1162264
+  totalExports: 14776
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1538
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2238
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131536,13 +131761,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalClasses: 879
+  totalInterfaces: 2027
+  totalFunctions: 3771
   totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2089
-  totalReExports: 5335
+  totalConstants: 2092
+  totalReExports: 5360
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131878,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1538
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

@@ -611,6 +611,40 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  INI_LANGUAGE_CONFIGURATION,
+  INI_MONARCH_LANGUAGE,
+  analyzeIniText,
+  formatIniText,
+  registerIniLanguage,
+  registerIniLanguageFeatures,
+  type IniAnalysisResult,
+  type IniEntry,
+  type IniFormatOptions,
+  type IniLanguageFeaturesHandle,
+  type IniLanguageFeaturesOptions,
+  type IniSection,
+} from "./language/ini-language-service.js";
+
+export {
+  DEFAULT_MAX_MACRO_REPLAY_STEPS,
+  EditorMacroRecorder,
+  EditorMacroRegistry,
+  type EditorMacroDefinition,
+  type EditorMacroReplayOptions,
+  type EditorMacroReplayResult,
+  type EditorMacroReplayTarget,
+  type EditorMacroStep,
+} from "./workspace/editor-macros.js";
+
+export {
+  SnippetLibrary,
+  expandUserSnippet,
+  type SnippetExpansionContext,
+  type UserSnippetDefinition,
+  type UserSnippetJsonMap,
+} from "./workspace/snippet-library.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

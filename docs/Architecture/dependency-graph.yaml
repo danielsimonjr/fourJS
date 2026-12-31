@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1537
+  totalFiles: 1540
   totalModules: 33
-  totalExports: 9923
+  totalExports: 9959
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -66058,6 +66058,40 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           reExport: true
+        - file: ./language/ini-language-service.js
+          imports:
+            - INI_LANGUAGE_CONFIGURATION
+            - INI_MONARCH_LANGUAGE
+            - analyzeIniText
+            - formatIniText
+            - registerIniLanguage
+            - registerIniLanguageFeatures
+            - IniAnalysisResult
+            - IniEntry
+            - IniFormatOptions
+            - IniLanguageFeaturesHandle
+            - IniLanguageFeaturesOptions
+            - IniSection
+          reExport: true
+        - file: ./workspace/editor-macros.js
+          imports:
+            - DEFAULT_MAX_MACRO_REPLAY_STEPS
+            - EditorMacroRecorder
+            - EditorMacroRegistry
+            - EditorMacroDefinition
+            - EditorMacroReplayOptions
+            - EditorMacroReplayResult
+            - EditorMacroReplayTarget
+            - EditorMacroStep
+          reExport: true
+        - file: ./workspace/snippet-library.js
+          imports:
+            - SnippetLibrary
+            - expandUserSnippet
+            - SnippetExpansionContext
+            - UserSnippetDefinition
+            - UserSnippetJsonMap
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -66523,6 +66557,31 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - INI_LANGUAGE_CONFIGURATION
+        - INI_MONARCH_LANGUAGE
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguage
+        - registerIniLanguageFeatures
+        - IniAnalysisResult
+        - IniEntry
+        - IniFormatOptions
+        - IniLanguageFeaturesHandle
+        - IniLanguageFeaturesOptions
+        - IniSection
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+        - EditorMacroDefinition
+        - EditorMacroReplayOptions
+        - EditorMacroReplayResult
+        - EditorMacroReplayTarget
+        - EditorMacroStep
+        - SnippetLibrary
+        - expandUserSnippet
+        - SnippetExpansionContext
+        - UserSnippetDefinition
+        - UserSnippetJsonMap
         - editor
       reExported:
         - SceneEditorSession
@@ -66988,6 +67047,31 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - INI_LANGUAGE_CONFIGURATION
+        - INI_MONARCH_LANGUAGE
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguage
+        - registerIniLanguageFeatures
+        - IniAnalysisResult
+        - IniEntry
+        - IniFormatOptions
+        - IniLanguageFeaturesHandle
+        - IniLanguageFeaturesOptions
+        - IniSection
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+        - EditorMacroDefinition
+        - EditorMacroReplayOptions
+        - EditorMacroReplayResult
+        - EditorMacroReplayTarget
+        - EditorMacroStep
+        - SnippetLibrary
+        - expandUserSnippet
+        - SnippetExpansionContext
+        - UserSnippetDefinition
+        - UserSnippetJsonMap
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -67797,6 +67881,77 @@ modules:
         - FoldingController
       classes:
         - FoldingController
+    packages/ui/src/editor/language/ini-language-service.ts:
+      description: Pure TypeScript built-in INI / `.env` / `.properties` / `.cfg` language
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-config.js
+          imports:
+            - LanguageConfiguration
+            - TextEdit
+          typeOnly: true
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./monarch-tokenizer.js
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+      workspaceDependencies: []
+      exports:
+        - INI_MONARCH_LANGUAGE
+        - INI_LANGUAGE_CONFIGURATION
+        - registerIniLanguage
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguageFeatures
+      interfaces:
+        - IniEntry
+        - IniSection
+        - IniAnalysisResult
+        - IniFormatOptions
+        - IniLanguageFeaturesOptions
+        - IniLanguageFeaturesHandle
+      functions:
+        - registerIniLanguage
+        - analyzeIniText
+        - formatIniText
+        - registerIniLanguageFeatures
+      constants:
+        - INI_MONARCH_LANGUAGE
+        - INI_LANGUAGE_CONFIGURATION
     packages/ui/src/editor/language/language-config.ts:
       description: Language configuration schema, built-in language configurations, and shared
       externalDependencies: []
@@ -70072,6 +70227,81 @@ modules:
       enums:
         - ContentWidgetPositionPreference
         - OverlayWidgetPositionPreference
+    packages/ui/src/editor/workspace/editor-macros.ts:
+      description: Deterministic editor macro recorder and replay registry for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/primitives.js
+          imports:
+            - IPosition
+            - IRange
+            - ISelection
+          typeOnly: true
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - IIdentifiedSingleEditOperation
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+      classes:
+        - EditorMacroRecorder
+        - EditorMacroRegistry
+      interfaces:
+        - EditorMacroDefinition
+        - EditorMacroReplayTarget
+        - EditorMacroReplayOptions
+        - EditorMacroReplayResult
+      constants:
+        - DEFAULT_MAX_MACRO_REPLAY_STEPS
+    packages/ui/src/editor/workspace/snippet-library.ts:
+      description: VS Code / Monaco-compatible user snippet library and deterministic variable
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+        - file: ../model/uri-events.js
+          imports:
+            - EditorDisposable
+          typeOnly: true
+        - file: ../language/language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ../language/languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ../language/provider-types.js
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - CompletionItem
+        - file: ../language/snippets.js
+          imports:
+            - parseSnippet
+            - ParsedSnippet
+            - SnippetVariables
+      workspaceDependencies: []
+      exports:
+        - expandUserSnippet
+        - SnippetLibrary
+      classes:
+        - SnippetLibrary
+      interfaces:
+        - UserSnippetDefinition
+        - SnippetExpansionContext
+      functions:
+        - expandUserSnippet
   packages/wasm-kernels:
     packages/wasm-kernels/src/arena.ts:
       description: Decodes a base64-encoded WebAssembly binary into a fresh `Uint8Array`.
@@ -72337,6 +72567,7 @@ dependencyGraph:
         - packages/ui/src/editor/language/brackets.ts
         - packages/ui/src/editor/language/folding-indent.ts
         - packages/ui/src/editor/language/folding.ts
+        - packages/ui/src/editor/language/ini-language-service.ts
         - packages/ui/src/editor/language/language-config.ts
         - packages/ui/src/editor/language/language-registry-store.ts
         - packages/ui/src/editor/language/language-registry.ts
@@ -72380,6 +72611,8 @@ dependencyGraph:
         - packages/ui/src/editor/widgets/intellisense-controllers.ts
         - packages/ui/src/editor/widgets/navigation-controllers.ts
         - packages/ui/src/editor/widgets/widget-managers.ts
+        - packages/ui/src/editor/workspace/editor-macros.ts
+        - packages/ui/src/editor/workspace/snippet-library.ts
     - name: Packages/wasm-kernels
       files:
         - packages/wasm-kernels/src/arena.ts
@@ -72405,18 +72638,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1537
+  totalTypeScriptFiles: 1540
   totalModules: 33
-  totalLinesOfCode: 483013
-  totalExports: 9923
-  totalClasses: 853
-  totalInterfaces: 1842
-  totalFunctions: 2656
+  totalLinesOfCode: 484450
+  totalExports: 9959
+  totalClasses: 856
+  totalInterfaces: 1854
+  totalFunctions: 2661
   totalTypeGuards: 73
   totalEnums: 25
-  totalConstants: 1180
-  totalReExports: 5256
-  totalTypeOnlyImports: 1466
+  totalConstants: 1183
+  totalReExports: 5281
+  totalTypeOnlyImports: 1475
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0

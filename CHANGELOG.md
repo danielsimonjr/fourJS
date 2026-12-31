@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Editor macros, user snippet library, and INI language service in `@fourjs/ui/editor`
+
+- Add deterministic `EditorMacroRecorder` and `EditorMacroRegistry` (JSON serialization, bounded step replay), VS Code-compatible `SnippetLibrary` and `expandUserSnippet`, and a pure TypeScript INI/`.env`/`.properties` Monarch grammar and language service (`analyzeIniText`, `formatIniText`, `registerIniLanguage`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

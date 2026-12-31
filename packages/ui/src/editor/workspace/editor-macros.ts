@@ -1,0 +1,403 @@
+/**
+ * Deterministic editor macro recorder and replay registry for
+ * `@fourjs/ui/editor`. Records typing, commands, cursor moves, selections, and
+ * explicit edits, serializes macros safely to/from JSON, and replays them with
+ * bounded step limits.
+ */
+
+import {
+  type IPosition,
+  type IRange,
+  type ISelection,
+} from "../model/primitives.js";
+import type { ITextModel } from "../model/text-model-types.js";
+import type { IIdentifiedSingleEditOperation } from "../model/uri-events.js";
+
+/** Default hard cap on total executed steps during one macro replay. */
+export const DEFAULT_MAX_MACRO_REPLAY_STEPS = 10_000;
+
+/** Single recorded action inside an {@link EditorMacroDefinition}. */
+export type EditorMacroStep =
+  | { readonly kind: "type"; readonly text: string }
+  | {
+      readonly kind: "command";
+      readonly commandId: string;
+      readonly args?: readonly unknown[];
+    }
+  | {
+      readonly kind: "cursor";
+      readonly lineNumber: number;
+      readonly column: number;
+    }
+  | {
+      readonly kind: "selection";
+      readonly selectionStartLineNumber: number;
+      readonly selectionStartColumn: number;
+      readonly positionLineNumber: number;
+      readonly positionColumn: number;
+    }
+  | {
+      readonly kind: "edit";
+      readonly range: {
+        readonly startLineNumber: number;
+        readonly startColumn: number;
+        readonly endLineNumber: number;
+        readonly endColumn: number;
+      };
+      readonly text: string | null;
+    };
+
+/** Named, serializable editor macro. */
+export interface EditorMacroDefinition {
+  readonly name: string;
+  readonly description?: string;
+  readonly steps: readonly EditorMacroStep[];
+}
+
+/**
+ * Minimal editor target contract satisfied by {@link CodeEditor} and test
+ * doubles for {@link EditorMacroRegistry.replay}.
+ */
+export interface EditorMacroReplayTarget {
+  getModel(): ITextModel | null;
+  getPosition(): IPosition | null;
+  setPosition(position: IPosition, source?: string): void;
+  setSelection(selection: ISelection, source?: string): void;
+  executeEdits(
+    source: string | null | undefined,
+    edits: readonly IIdentifiedSingleEditOperation[],
+  ): boolean;
+  trigger(
+    source: string | null | undefined,
+    handlerId: string,
+    payload?: unknown,
+  ): void;
+  executeCommand(
+    source: string | null | undefined,
+    commandId: string,
+    ...args: unknown[]
+  ): unknown;
+}
+
+/** Options accepted by {@link EditorMacroRegistry.replay}. */
+export interface EditorMacroReplayOptions {
+  /** Number of consecutive iterations to run (defaults to `1`). */
+  readonly count?: number;
+  /** Maximum total steps allowed across all iterations (defaults to `10_000`). */
+  readonly maxSteps?: number;
+  /** Source identifier passed to editor edit/command APIs. */
+  readonly source?: string;
+}
+
+/** Summary returned by {@link EditorMacroRegistry.replay}. */
+export interface EditorMacroReplayResult {
+  readonly macroName: string;
+  readonly iterations: number;
+  readonly executedSteps: number;
+  readonly truncated: boolean;
+}
+
+/** Stateful recorder capturing {@link EditorMacroStep} items into a macro. */
+export class EditorMacroRecorder {
+  #recording = false;
+  #paused = false;
+  #steps: EditorMacroStep[] = [];
+
+  /** Whether recording is currently active. */
+  get isRecording(): boolean {
+    return this.#recording;
+  }
+
+  /** Whether an active recording is currently paused. */
+  get isPaused(): boolean {
+    return this.#paused;
+  }
+
+  /** Number of captured steps in the current recording buffer. */
+  get stepCount(): number {
+    return this.#steps.length;
+  }
+
+  /** Starts a fresh recording session, clearing any prior unsaved steps. */
+  start(): void {
+    this.#steps = [];
+    this.#recording = true;
+    this.#paused = false;
+  }
+
+  /** Temporarily pauses step capture without discarding recorded steps. */
+  pause(): void {
+    if (this.#recording) this.#paused = true;
+  }
+
+  /** Resumes step capture after {@link pause}. */
+  resume(): void {
+    if (this.#recording) this.#paused = false;
+  }
+
+  /** Captures a typed text step when actively recording and not paused. */
+  recordType(text: string): void {
+    if (!this.#recording || this.#paused) return;
+    this.#steps.push({ kind: "type", text });
+  }
+
+  /** Captures a command invocation step when actively recording and not paused. */
+  recordCommand(commandId: string, ...args: unknown[]): void {
+    if (!this.#recording || this.#paused) return;
+    this.#steps.push(
+      args.length > 0
+        ? { kind: "command", commandId, args: [...args] }
+        : { kind: "command", commandId },
+    );
+  }
+
+  /** Captures an absolute cursor movement when actively recording and not paused. */
+  recordCursor(position: IPosition): void {
+    if (!this.#recording || this.#paused) return;
+    this.#steps.push({
+      kind: "cursor",
+      lineNumber: position.lineNumber,
+      column: position.column,
+    });
+  }
+
+  /** Captures an explicit selection change when actively recording and not paused. */
+  recordSelection(selection: ISelection): void {
+    if (!this.#recording || this.#paused) return;
+    this.#steps.push({
+      kind: "selection",
+      selectionStartLineNumber: selection.selectionStartLineNumber,
+      selectionStartColumn: selection.selectionStartColumn,
+      positionLineNumber: selection.positionLineNumber,
+      positionColumn: selection.positionColumn,
+    });
+  }
+
+  /** Captures an explicit text edit operation when actively recording and not paused. */
+  recordEdit(range: IRange, text: string | null): void {
+    if (!this.#recording || this.#paused) return;
+    this.#steps.push({
+      kind: "edit",
+      range: {
+        startLineNumber: range.startLineNumber,
+        startColumn: range.startColumn,
+        endLineNumber: range.endLineNumber,
+        endColumn: range.endColumn,
+      },
+      text,
+    });
+  }
+
+  /** Stops recording and returns an immutable {@link EditorMacroDefinition}. */
+  stop(name: string, description?: string): EditorMacroDefinition {
+    const trimmed = name.trim();
+    if (trimmed.length === 0) {
+      throw new Error("Macro name must be a non-empty string.");
+    }
+    this.#recording = false;
+    this.#paused = false;
+    const steps = this.#steps.slice();
+    this.#steps = [];
+    return description !== undefined
+      ? { name: trimmed, description, steps }
+      : { name: trimmed, steps };
+  }
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
+
+function isValidStep(raw: unknown): raw is EditorMacroStep {
+  if (typeof raw !== "object" || raw === null) return false;
+  const r = raw as Record<string, unknown>;
+  switch (r.kind) {
+    case "type":
+      return typeof r.text === "string";
+    case "command":
+      return (
+        typeof r.commandId === "string" &&
+        r.commandId.length > 0 &&
+        (r.args === undefined || Array.isArray(r.args))
+      );
+    case "cursor":
+      return isPositiveInt(r.lineNumber) && isPositiveInt(r.column);
+    case "selection":
+      return (
+        isPositiveInt(r.selectionStartLineNumber) &&
+        isPositiveInt(r.selectionStartColumn) &&
+        isPositiveInt(r.positionLineNumber) &&
+        isPositiveInt(r.positionColumn)
+      );
+    case "edit": {
+      if (typeof r.range !== "object" || r.range === null) return false;
+      const rng = r.range as Record<string, unknown>;
+      return (
+        isPositiveInt(rng.startLineNumber) &&
+        isPositiveInt(rng.startColumn) &&
+        isPositiveInt(rng.endLineNumber) &&
+        isPositiveInt(rng.endColumn) &&
+        (r.text === null || typeof r.text === "string")
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+/** Named storage, JSON serialization, and bounded replay engine for editor macros. */
+export class EditorMacroRegistry {
+  readonly #macros = new Map<string, EditorMacroDefinition>();
+
+  /** Registers or replaces a named macro definition. */
+  register(macro: EditorMacroDefinition): void {
+    const name = macro.name.trim();
+    if (name.length === 0) {
+      throw new Error("Macro name must be a non-empty string.");
+    }
+    this.#macros.set(name, {
+      name,
+      ...(macro.description !== undefined
+        ? { description: macro.description }
+        : {}),
+      steps: macro.steps.slice(),
+    });
+  }
+
+  /** Looks up a macro by name, returning `null` if absent. */
+  get(name: string): EditorMacroDefinition | null {
+    return this.#macros.get(name) ?? null;
+  }
+
+  /** Lists all registered macros in insertion order. */
+  list(): readonly EditorMacroDefinition[] {
+    return Array.from(this.#macros.values());
+  }
+
+  /** Removes a macro by name; returns `true` when removed. */
+  remove(name: string): boolean {
+    return this.#macros.delete(name);
+  }
+
+  /** Serializes all registered macros to formatted JSON. */
+  toJson(): string {
+    return JSON.stringify(this.list(), null, 2);
+  }
+
+  /**
+   * Parses and registers macros from untrusted JSON produced by {@link toJson}.
+   * Throws an `Error` if the payload is malformed or contains invalid steps.
+   */
+  fromJson(json: string): number {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch (err) {
+      throw new Error("Invalid macro JSON payload.", { cause: err });
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error("Expected a JSON array of macro definitions.");
+    }
+    let count = 0;
+    for (const item of parsed) {
+      if (typeof item !== "object" || item === null) {
+        throw new Error("Invalid macro entry in JSON payload.");
+      }
+      const record = item as Record<string, unknown>;
+      if (
+        typeof record.name !== "string" ||
+        record.name.trim().length === 0 ||
+        !Array.isArray(record.steps) ||
+        !record.steps.every(isValidStep)
+      ) {
+        throw new Error("Malformed macro definition in JSON payload.");
+      }
+      const description =
+        typeof record.description === "string" ? record.description : undefined;
+      this.register({
+        name: record.name,
+        description,
+        steps: record.steps,
+      });
+      count++;
+    }
+    return count;
+  }
+
+  /**
+   * Replays a registered macro (by name) or inline {@link EditorMacroDefinition}
+   * against `target`, enforcing `maxSteps` to prevent runaway execution.
+   */
+  replay(
+    macroOrName: string | EditorMacroDefinition,
+    target: EditorMacroReplayTarget,
+    options: EditorMacroReplayOptions = {},
+  ): EditorMacroReplayResult {
+    const macro =
+      typeof macroOrName === "string" ? this.get(macroOrName) : macroOrName;
+    if (!macro) {
+      throw new Error(`Unknown editor macro '${String(macroOrName)}'.`);
+    }
+    const count = Math.max(0, Math.floor(options.count ?? 1));
+    const maxSteps = Math.max(
+      1,
+      Math.floor(options.maxSteps ?? DEFAULT_MAX_MACRO_REPLAY_STEPS),
+    );
+    const source = options.source ?? `macro:${macro.name}`;
+
+    let executedSteps = 0;
+    let iterations = 0;
+    let truncated = false;
+
+    outer: for (let iter = 0; iter < count; iter++) {
+      for (const step of macro.steps) {
+        if (executedSteps >= maxSteps) {
+          truncated = true;
+          break outer;
+        }
+        switch (step.kind) {
+          case "type":
+            target.trigger(source, "type", { text: step.text });
+            break;
+          case "command":
+            target.executeCommand(source, step.commandId, ...(step.args ?? []));
+            break;
+          case "cursor":
+            target.setPosition(
+              { lineNumber: step.lineNumber, column: step.column },
+              source,
+            );
+            break;
+          case "selection":
+            target.setSelection(
+              {
+                selectionStartLineNumber: step.selectionStartLineNumber,
+                selectionStartColumn: step.selectionStartColumn,
+                positionLineNumber: step.positionLineNumber,
+                positionColumn: step.positionColumn,
+              },
+              source,
+            );
+            break;
+          case "edit":
+            target.executeEdits(source, [
+              {
+                range: step.range,
+                text: step.text,
+              },
+            ]);
+            break;
+        }
+        executedSteps++;
+      }
+      iterations++;
+    }
+
+    return {
+      macroName: macro.name,
+      iterations,
+      executedSteps,
+      truncated,
+    };
+  }
+}
