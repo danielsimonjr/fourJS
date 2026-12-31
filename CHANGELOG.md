@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
+
+- Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
+- Implement exact Cineon, AgX, and Khronos PBR Neutral tone-mapping curves in `examples/editor/path-tracer.ts` (matching `@fourjs/render`'s `shaderToneMapRgb` across all 7 viewport modes) and apply linear-space Beer-Lambert distance fog across secondary reflection and refraction bounces.
+
 ### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
 
 - Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.

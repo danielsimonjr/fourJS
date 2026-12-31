@@ -8,6 +8,9 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog:**
+  Wired `registerJsLanguageFeatures` from `@fourjs/ui/editor` into `examples/editor/script-intellisense.ts` so the script dialog surfaces live syntax diagnostics, symbols, folding, and highlights alongside `this`/`FOUR`/`THREE`/`scene`/`camera` IntelliSense. Added full RGB `cineon`, `agx`, and `neutral` tone-mapping curves matching native `@fourjs/render` (`filmicMatrices`) and secondary-bounce linear-space distance fog in `examples/editor/path-tracer.ts` while preserving primary-surface fog display compositing.
+
 - **2026-12-30 — `@fourjs/ui/editor` built-in HTML5 language service:**
   Added pure-TS `analyzeHtmlText`, `formatHtmlText`, and
   `registerHtmlLanguageFeatures` (`packages/ui/src/editor/language/html-language-service.ts`),

@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3572,
+  "totalFiles": 3573,
   "byDisposition": {
     "reachable": 1412,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1888,
+    "test": 1889,
     "tool": 6,
     "config": 19,
     "example": 159
@@ -16,10 +16,10 @@
     "examples": 159,
     "config": 19,
     "src": 1500,
-    "tests": 1888
+    "tests": 1889
   },
   "byPackage": {
-    "(root)": 898,
+    "(root)": 899,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -494,7 +494,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 706
+      "loc": 853
     },
     {
       "file": "examples/editor/player.ts",
@@ -585,7 +585,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 384
+      "loc": 399
     },
     {
       "file": "examples/editor/script-runtime.ts",
@@ -24309,6 +24309,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 564
+    },
+    {
+      "file": "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 158
     },
     {
       "file": "tests/integration/editor-sprites.test.ts",

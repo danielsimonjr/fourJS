@@ -32959,9 +32959,9 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4429    |
+| Total Source Files          | 4430    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161736 |
+| Total Lines of Code         | 1162055 |
 | Total Exports               | 14646   |
 | Total Re-exports            | 5329    |
 | Total Classes               | 771     |
@@ -32969,7 +32969,7 @@ graph TD
 | Total Functions             | 3811    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2224    |
+| Type-only Imports           | 2225    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

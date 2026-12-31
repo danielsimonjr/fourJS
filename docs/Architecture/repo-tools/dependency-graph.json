@@ -3,7 +3,7 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4429,
+    "totalFiles": 4430,
     "totalModules": 6,
     "totalExports": 14646
   },
@@ -4182,9 +4182,14 @@
               "CompletionItemKind",
               "Range",
               "getDefaultLanguageRegistry",
+              "getDefaultMarkerService",
+              "getDefaultModelRegistry",
+              "registerJsLanguageFeatures",
               "CompletionItem",
               "EditorDisposable",
-              "LanguageRegistry"
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry"
             ],
             "typeOnly": false
           }
@@ -79952,6 +79957,49 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry",
+              "Uri"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-intellisense.ts",
+            "imports": ["registerEditorScriptIntelliSense"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMesh", "TraceWorld"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "Vec", "ViewSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-sprites.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -153602,10 +153650,10 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4429,
-    "totalSourceFiles": 4429,
+    "totalTypeScriptFiles": 4430,
+    "totalSourceFiles": 4430,
     "totalModules": 6,
-    "totalLinesOfCode": 1161736,
+    "totalLinesOfCode": 1162055,
     "totalExports": 14646,
     "entryRoots": 78,
     "reachableFiles": 1494,
@@ -153614,7 +153662,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2224,
+    "totalTypeOnlyImports": 2225,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
