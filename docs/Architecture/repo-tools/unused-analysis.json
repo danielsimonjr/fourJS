@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 190,
+    "unusedExportCount": 193,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 178,
+    "referencedInModuleCount": 181,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -184,6 +184,13 @@
     ],
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
       "SvgElementLike"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": [
+      "GLSLToken"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": [
+      "TranspilerDecoder",
+      "TranspilerEncoder"
     ],
     "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": [
       "GaussianSplatGeometryInput"
