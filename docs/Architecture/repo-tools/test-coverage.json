@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1549,
-    "totalTestFiles": 2014,
-    "testedCount": 1340,
+    "totalSourceFiles": 1561,
+    "totalTestFiles": 2015,
+    "testedCount": 1352,
     "untestedCount": 209,
-    "coveragePercent": "86.5",
+    "coveragePercent": "86.6",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1549,
-      "testedActive": 1340,
+      "activeFiles": 1561,
+      "testedActive": 1352,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.5",
+      "percent": "86.6",
       "breakdown": {
         "active_untested": 209
       }
@@ -500,6 +500,7 @@
     "packages/fourjs/src/compat/addons/csm/CSM.ts",
     "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
     "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+    "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
     "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
@@ -514,6 +515,17 @@
     "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
     "packages/fourjs/src/compat/addons/renderers/Projector.ts",
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+    "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+    "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/SSRShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+    "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
     "packages/fourjs/src/compat/addons/transpiler/AST.ts",
     "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
@@ -32938,6 +32950,9 @@
     "packages/fourjs/src/compat/addons/csm/CSMHelper.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/csm/CSMShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
@@ -32985,6 +33000,39 @@
     ],
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
       "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/SSRShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/ToonShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts": [
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
@@ -33040,6 +33088,7 @@
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
       "packages/fourjs/tests/compat-aliases.test.mjs",
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs",
       "packages/fourjs/tests/compat-types.test.mjs"
     ],
     "packages/fourjs/src/compat/animation.ts": [
@@ -33544,6 +33593,7 @@
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
@@ -273931,6 +273981,22 @@
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "packages/fourjs/src/compat/addons/utils/UVsDebug.ts"
+    ],
+    "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs": [
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/aliases.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+      "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SSRShader.ts"
     ],
     "packages/fourjs/tests/compat-curves.test.mjs": [
       "packages/fourjs/src/compat/curves.ts",

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4478,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14754
   },
   "modules": {
     "benchmarks": {
@@ -15288,6 +15288,100 @@
           {
             "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
             "imports": ["UVsDebug"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-csm-material-multipass-shaders.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/aliases.ts",
+            "imports": ["threeAliases"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
+            "imports": ["CSMShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+            "imports": [
+              "ToonShader1",
+              "ToonShader2",
+              "ToonShaderDotted",
+              "ToonShaderHatching"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+            "imports": ["SubsurfaceScatteringShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+            "imports": ["VolumeRenderShader1"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
+            "imports": ["WaterRefractionShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+            "imports": ["BokehDepthShader", "BokehShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+            "imports": ["BlurShaderUtils", "DepthLimitedBlurShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+            "imports": [
+              "GTAOBlendShader",
+              "GTAODepthShader",
+              "GTAOShader",
+              "generateMagicSquareNoise"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+            "imports": [
+              "PoissonDenoiseShader",
+              "generatePdSamplePointInitializer"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+            "imports": [
+              "SMAABlendShader",
+              "SMAAEdgesShader",
+              "SMAAWeightsShader"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+            "imports": ["SSAOBlurShader", "SSAODepthShader", "SSAOShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SSRShader.ts",
+            "imports": ["SSRBlurShader", "SSRDepthShader", "SSRShader"],
             "typeOnly": false
           }
         ],
@@ -96849,6 +96943,18 @@
         ],
         "exports": ["CSMHelper"]
       },
+      "packages/fourjs/src/compat/addons/csm/CSMShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSMShader"]
+      },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -97444,6 +97550,173 @@
           }
         ],
         "exports": ["SvgElementLike", "SVGObject", "SVGRenderer"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BokehShader", "BokehDepthShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ConfigurableBlurMaterial",
+          "DepthLimitedBlurShader",
+          "BlurShaderUtils"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "DataTexture",
+              "NearestFilter",
+              "RGBAFormat",
+              "RepeatWrapping",
+              "UnsignedByteType"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "GTAOShader",
+          "GTAODepthShader",
+          "GTAOBlendShader",
+          "generateMagicSquareNoise"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2", "Vector3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["PoissonDenoiseShader", "generatePdSamplePointInitializer"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SMAAEdgesShader", "SMAAWeightsShader", "SMAABlendShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SSAOShader", "SSAODepthShader", "SSAOBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SSRShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SSRShader", "SSRDepthShader", "SSRBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SubsurfaceScatteringShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ToonShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ToonShader1",
+          "ToonShader2",
+          "ToonShaderHatching",
+          "ToonShaderDotted"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2", "Vector3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["VolumeRenderShader1"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["WaterRefractionShader"]
       },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "externalDependencies": [],
@@ -154576,13 +154849,13 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4478,
+    "totalSourceFiles": 4478,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
-    "entryRoots": 108,
-    "reachableFiles": 1535,
+    "totalLinesOfCode": 1161124,
+    "totalExports": 14754,
+    "entryRoots": 120,
+    "reachableFiles": 1547,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
@@ -154590,18 +154863,18 @@
     "typeOnlyCircularDeps": 23,
     "totalTypeOnlyImports": 2229,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 193,
+    "unusedExportsCount": 194,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 876,
-    "totalInterfaces": 2015,
-    "totalFunctions": 3766,
+    "totalInterfaces": 2016,
+    "totalFunctions": 3768,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2089,
+    "totalConstants": 2114,
     "totalReExports": 5335
   },
   "reachability": {
@@ -154683,6 +154956,18 @@
       "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
       "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
       "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+      "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SSRShader.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -154715,7 +155000,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1547,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

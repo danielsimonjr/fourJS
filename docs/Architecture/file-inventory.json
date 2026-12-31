@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3601,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 114,
+    "build-entry": 126,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
+    "src": 1553,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 519,
+    "fourJS": 531,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -5033,6 +5033,13 @@
       "loc": 165
     },
     {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 19
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "package": "fourJS",
       "area": "src",
@@ -5143,6 +5150,83 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 207
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 47
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 83
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 51
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 44
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 51
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SSRShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 56
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 26
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 60
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 16
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 16
     },
     {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
@@ -5268,7 +5352,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 79
+      "loc": 97
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

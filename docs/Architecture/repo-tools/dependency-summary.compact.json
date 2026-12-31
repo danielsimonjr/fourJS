@@ -2,18 +2,18 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4465,
-    "e": 14726,
+    "f": 4478,
+    "e": 14754,
     "re": 5335
   },
   "s": {
-    "loc": 1160326,
+    "loc": 1161124,
     "cls": 876,
-    "int": 2015,
-    "fn": 3766,
+    "int": 2016,
+    "fn": 3768,
     "tg": 78,
     "en": 25,
-    "co": 2089,
+    "co": 2114,
     "toi": 2229
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 76,
+      "f": 88,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -365,6 +365,7 @@
         "CSM",
         "CSMFrustum",
         "CSMHelper",
+        "CSMShader",
         "GLTFExporter",
         "LightProbeGenerator",
         "GLTF",
@@ -375,8 +376,7 @@
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
-        "gltfExtras",
-        "gltfSurface"
+        "gltfExtras"
       ],
       "cls": [
         "MapControls",

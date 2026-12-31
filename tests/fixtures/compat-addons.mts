@@ -57,6 +57,49 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
+import { CSMShader } from "three/addons/csm/CSMShader.js";
+import {
+  ToonShader1,
+  ToonShader2,
+  ToonShaderDotted,
+  ToonShaderHatching,
+} from "three/addons/shaders/ToonShader.js";
+import { SubsurfaceScatteringShader } from "three/addons/shaders/SubsurfaceScatteringShader.js";
+import { VolumeRenderShader1 } from "three/addons/shaders/VolumeShader.js";
+import { WaterRefractionShader } from "three/addons/shaders/WaterRefractionShader.js";
+import {
+  BokehDepthShader,
+  BokehShader,
+} from "three/addons/shaders/BokehShader2.js";
+import {
+  BlurShaderUtils,
+  DepthLimitedBlurShader,
+} from "three/addons/shaders/DepthLimitedBlurShader.js";
+import {
+  GTAOBlendShader,
+  GTAODepthShader,
+  GTAOShader,
+  generateMagicSquareNoise,
+} from "three/addons/shaders/GTAOShader.js";
+import {
+  PoissonDenoiseShader,
+  generatePdSamplePointInitializer,
+} from "three/addons/shaders/PoissonDenoiseShader.js";
+import {
+  SMAABlendShader,
+  SMAAEdgesShader,
+  SMAAWeightsShader,
+} from "three/addons/shaders/SMAAShader.js";
+import {
+  SSAOBlurShader,
+  SSAODepthShader,
+  SSAOShader,
+} from "three/addons/shaders/SSAOShader.js";
+import {
+  SSRBlurShader,
+  SSRDepthShader,
+  SSRShader,
+} from "three/addons/shaders/SSRShader.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -182,5 +225,40 @@ export function verifyWebxrSvgSplats() {
     ARButton,
     XRButton,
     label,
+  };
+}
+
+export function verifyCsmMaterialMultipassShaders() {
+  const weights = BlurShaderUtils.createSampleWeights(2, 1.5);
+  const noise = generateMagicSquareNoise(5);
+  const samples = generatePdSamplePointInitializer(8, 2);
+  return {
+    CSMShader,
+    ToonShader1,
+    ToonShader2,
+    ToonShaderDotted,
+    ToonShaderHatching,
+    SubsurfaceScatteringShader,
+    VolumeRenderShader1,
+    WaterRefractionShader,
+    BokehShader,
+    BokehDepthShader,
+    DepthLimitedBlurShader,
+    weights,
+    GTAOShader,
+    GTAODepthShader,
+    GTAOBlendShader,
+    noise,
+    PoissonDenoiseShader,
+    samples,
+    SMAAEdgesShader,
+    SMAAWeightsShader,
+    SMAABlendShader,
+    SSAOShader,
+    SSAODepthShader,
+    SSAOBlurShader,
+    SSRShader,
+    SSRDepthShader,
+    SSRBlurShader,
   };
 }

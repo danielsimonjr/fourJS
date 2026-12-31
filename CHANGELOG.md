@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility CSM, surface/volume material, and multi-pass shader descriptors
+
+- Add 12 RFC 0012-compliant `three/addons/*` compatibility modules directly on `main`: `csm/CSMShader.js`, `shaders/ToonShader.js`, `shaders/SubsurfaceScatteringShader.js`, `shaders/VolumeShader.js`, `shaders/WaterRefractionShader.js`, `shaders/BokehShader2.js`, `shaders/DepthLimitedBlurShader.js` (`BlurShaderUtils` Gaussian kernel weights/offsets/configure), `shaders/GTAOShader.js` (`generateMagicSquareNoise` odd-order Siamese magic-square `DataTexture`), `shaders/PoissonDenoiseShader.js` (`generatePdSamplePointInitializer`), `shaders/SMAAShader.js`, `shaders/SSAOShader.js`, and `shaders/SSRShader.js`.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

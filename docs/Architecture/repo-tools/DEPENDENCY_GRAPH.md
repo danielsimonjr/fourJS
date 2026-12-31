@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 76 files
+- **packages/fourjs/compat**: 88 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10686,6 +10686,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/csm/CSMShader.ts` - Structured RFC 0012 Cascaded Shadow Maps shader descriptor.
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `CSMShader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -11039,6 +11053,166 @@ The codebase is organized into the following modules:
 
 - Classes: `SVGObject`, `SVGRenderer`
 - Interfaces: `SvgElementLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BokehShader2.ts` - BokehShader2 module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `BokehShader`, `BokehDepthShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts` - DepthLimitedBlurShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Interfaces: `ConfigurableBlurMaterial`
+- Constants: `DepthLimitedBlurShader`, `BlurShaderUtils`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/GTAOShader.ts` - Generates an odd-order Siamese magic-square 2D noise {@link DataTexture}
+
+**Internal Dependencies:**
+
+| File               | Imports                                                                    | Type   |
+| ------------------ | -------------------------------------------------------------------------- | ------ |
+| `../../math.js`    | `Matrix4, Vector2`                                                         | Import |
+| `../../texture.js` | `DataTexture, NearestFilter, RGBAFormat, RepeatWrapping, UnsignedByteType` | Import |
+
+**Exports:**
+
+- Functions: `generateMagicSquareNoise`
+- Constants: `GTAOShader`, `GTAODepthShader`, `GTAOBlendShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts` - Computes deterministic concentric Poisson-disk spiral sample vectors
+
+**Internal Dependencies:**
+
+| File            | Imports                     | Type   |
+| --------------- | --------------------------- | ------ |
+| `../../math.js` | `Matrix4, Vector2, Vector3` | Import |
+
+**Exports:**
+
+- Functions: `generatePdSamplePointInitializer`
+- Constants: `PoissonDenoiseShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SMAAShader.ts` - SMAAShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SMAAEdgesShader`, `SMAAWeightsShader`, `SMAABlendShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SSAOShader.ts` - SSAOShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SSAOShader`, `SSAODepthShader`, `SSAOBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SSRShader.ts` - SSRShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SSRShader`, `SSRDepthShader`, `SSRBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts` - Structured RFC 0012 translucent subsurface scattering descriptor.
+
+**Internal Dependencies:**
+
+| File             | Imports | Type   |
+| ---------------- | ------- | ------ |
+| `../../basic.js` | `Color` | Import |
+
+**Exports:**
+
+- Constants: `SubsurfaceScatteringShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ToonShader.ts` - ToonShader module
+
+**Internal Dependencies:**
+
+| File             | Imports   | Type   |
+| ---------------- | --------- | ------ |
+| `../../basic.js` | `Color`   | Import |
+| `../../math.js`  | `Vector3` | Import |
+
+**Exports:**
+
+- Constants: `ToonShader1`, `ToonShader2`, `ToonShaderHatching`, `ToonShaderDotted`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VolumeShader.ts` - VolumeShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Vector2, Vector3` | Import |
+
+**Exports:**
+
+- Constants: `VolumeRenderShader1`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts` - WaterRefractionShader module
+
+**Internal Dependencies:**
+
+| File             | Imports   | Type   |
+| ---------------- | --------- | ------ |
+| `../../basic.js` | `Color`   | Import |
+| `../../math.js`  | `Matrix4` | Import |
+
+**Exports:**
+
+- Constants: `WaterRefractionShader`
 
 ---
 
@@ -33251,6 +33425,7 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/math`               | 0 files      | 35 files   |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
@@ -33263,7 +33438,6 @@ The codebase is organized into the following modules:
 | `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
 | `packages/physics/src/index`                    | 25 files     | 0 files    |
 | `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
 | `packages/physics/src/world`                    | 18 files     | 6 files    |
 
 ---
@@ -33388,11 +33562,11 @@ graph TD
         N58[CSM]
         N59[CSMFrustum]
         N60[CSMHelper]
-        N61[GLTFExporter]
-        N62[LightProbeGenerator]
-        N63[GLTFLoader]
-        N64[PLYLoader]
-        N65[...66 more]
+        N61[CSMShader]
+        N62[GLTFExporter]
+        N63[LightProbeGenerator]
+        N64[GLTFLoader]
+        N65[...78 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33803,14 +33977,14 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4465    |
+| Total Source Files          | 4478    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1160326 |
-| Total Exports               | 14726   |
+| Total Lines of Code         | 1161124 |
+| Total Exports               | 14754   |
 | Total Re-exports            | 5335    |
 | Total Classes               | 876     |
-| Total Interfaces            | 2015    |
-| Total Functions             | 3766    |
+| Total Interfaces            | 2016    |
+| Total Functions             | 3768    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2229    |

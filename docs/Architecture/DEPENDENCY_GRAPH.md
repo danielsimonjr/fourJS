@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 76 files
+- **packages/fourjs/compat**: 88 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 359            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 371            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10477,6 +10477,20 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/csm/CSMShader.ts` - Structured RFC 0012 Cascaded Shadow Maps shader descriptor.
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `CSMShader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -10830,6 +10844,166 @@ graph LR
 
 - Classes: `SVGObject`, `SVGRenderer`
 - Interfaces: `SvgElementLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BokehShader2.ts` - BokehShader2 module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `BokehShader`, `BokehDepthShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts` - DepthLimitedBlurShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Interfaces: `ConfigurableBlurMaterial`
+- Constants: `DepthLimitedBlurShader`, `BlurShaderUtils`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/GTAOShader.ts` - Generates an odd-order Siamese magic-square 2D noise {@link DataTexture}
+
+**Internal Dependencies:**
+
+| File               | Imports                                                                    | Type   |
+| ------------------ | -------------------------------------------------------------------------- | ------ |
+| `../../math.js`    | `Matrix4, Vector2`                                                         | Import |
+| `../../texture.js` | `DataTexture, NearestFilter, RGBAFormat, RepeatWrapping, UnsignedByteType` | Import |
+
+**Exports:**
+
+- Functions: `generateMagicSquareNoise`
+- Constants: `GTAOShader`, `GTAODepthShader`, `GTAOBlendShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts` - Computes deterministic concentric Poisson-disk spiral sample vectors
+
+**Internal Dependencies:**
+
+| File            | Imports                     | Type   |
+| --------------- | --------------------------- | ------ |
+| `../../math.js` | `Matrix4, Vector2, Vector3` | Import |
+
+**Exports:**
+
+- Functions: `generatePdSamplePointInitializer`
+- Constants: `PoissonDenoiseShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SMAAShader.ts` - SMAAShader module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SMAAEdgesShader`, `SMAAWeightsShader`, `SMAABlendShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SSAOShader.ts` - SSAOShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SSAOShader`, `SSAODepthShader`, `SSAOBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SSRShader.ts` - SSRShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector2` | Import |
+
+**Exports:**
+
+- Constants: `SSRShader`, `SSRDepthShader`, `SSRBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts` - Structured RFC 0012 translucent subsurface scattering descriptor.
+
+**Internal Dependencies:**
+
+| File             | Imports | Type   |
+| ---------------- | ------- | ------ |
+| `../../basic.js` | `Color` | Import |
+
+**Exports:**
+
+- Constants: `SubsurfaceScatteringShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ToonShader.ts` - ToonShader module
+
+**Internal Dependencies:**
+
+| File             | Imports   | Type   |
+| ---------------- | --------- | ------ |
+| `../../basic.js` | `Color`   | Import |
+| `../../math.js`  | `Vector3` | Import |
+
+**Exports:**
+
+- Constants: `ToonShader1`, `ToonShader2`, `ToonShaderHatching`, `ToonShaderDotted`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VolumeShader.ts` - VolumeShader module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Vector2, Vector3` | Import |
+
+**Exports:**
+
+- Constants: `VolumeRenderShader1`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts` - WaterRefractionShader module
+
+**Internal Dependencies:**
+
+| File             | Imports   | Type   |
+| ---------------- | --------- | ------ |
+| `../../basic.js` | `Color`   | Import |
+| `../../math.js`  | `Matrix4` | Import |
+
+**Exports:**
+
+- Constants: `WaterRefractionShader`
 
 ---
 
@@ -31118,6 +31292,7 @@ graph LR
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/math`               | 0 files      | 35 files   |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
@@ -31130,7 +31305,6 @@ graph LR
 | `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
 | `packages/physics/src/index`                    | 25 files     | 0 files    |
 | `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
 | `packages/physics/src/world`                    | 18 files     | 6 files    |
 
 ---
@@ -31245,11 +31419,11 @@ graph TD
         N58[CSM]
         N59[CSMFrustum]
         N60[CSMHelper]
-        N61[GLTFExporter]
-        N62[LightProbeGenerator]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...66 more]
+        N61[CSMShader]
+        N62[GLTFExporter]
+        N63[LightProbeGenerator]
+        N64[geometry-loader]
+        N65[...78 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31651,14 +31825,14 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1537   |
+| Total TypeScript Files  | 1549   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 483013 |
-| Total Exports           | 9923   |
+| Total Lines of Code     | 483614 |
+| Total Exports           | 9950   |
 | Total Re-exports        | 5256   |
 | Total Classes           | 853    |
-| Total Interfaces        | 1842   |
-| Total Functions         | 2656   |
+| Total Interfaces        | 1843   |
+| Total Functions         | 2658   |
 | Total Type Guards       | 73     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1466   |

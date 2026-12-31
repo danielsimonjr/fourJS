@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1537,
+    "totalFiles": 1549,
     "totalModules": 33,
-    "totalExports": 9923
+    "totalExports": 9950
   },
   "entryPoints": [
     {
@@ -22125,6 +22125,20 @@
         "exports": ["CSMHelper"],
         "classes": ["CSMHelper"]
       },
+      "packages/fourjs/src/compat/addons/csm/CSMShader.ts": {
+        "description": "Structured RFC 0012 Cascaded Shadow Maps shader descriptor.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CSMShader"],
+        "constants": ["CSMShader"]
+      },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "description": "Serialize loose roots in one additional scene without reparenting them or",
         "externalDependencies": [],
@@ -22740,6 +22754,196 @@
         "exports": ["SVGObject", "SVGRenderer"],
         "classes": ["SVGObject", "SVGRenderer"],
         "interfaces": ["SvgElementLike"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts": {
+        "description": "BokehShader2 module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["BokehShader", "BokehDepthShader"],
+        "constants": ["BokehShader", "BokehDepthShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts": {
+        "description": "DepthLimitedBlurShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["DepthLimitedBlurShader", "BlurShaderUtils"],
+        "interfaces": ["ConfigurableBlurMaterial"],
+        "constants": ["DepthLimitedBlurShader", "BlurShaderUtils"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts": {
+        "description": "Generates an odd-order Siamese magic-square 2D noise {@link DataTexture}",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": [
+              "DataTexture",
+              "NearestFilter",
+              "RGBAFormat",
+              "RepeatWrapping",
+              "UnsignedByteType"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "GTAOShader",
+          "GTAODepthShader",
+          "GTAOBlendShader",
+          "generateMagicSquareNoise"
+        ],
+        "functions": ["generateMagicSquareNoise"],
+        "constants": ["GTAOShader", "GTAODepthShader", "GTAOBlendShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts": {
+        "description": "Computes deterministic concentric Poisson-disk spiral sample vectors",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2", "Vector3"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["PoissonDenoiseShader", "generatePdSamplePointInitializer"],
+        "functions": ["generatePdSamplePointInitializer"],
+        "constants": ["PoissonDenoiseShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts": {
+        "description": "SMAAShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SMAAEdgesShader", "SMAAWeightsShader", "SMAABlendShader"],
+        "constants": ["SMAAEdgesShader", "SMAAWeightsShader", "SMAABlendShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts": {
+        "description": "SSAOShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SSAOShader", "SSAODepthShader", "SSAOBlurShader"],
+        "constants": ["SSAOShader", "SSAODepthShader", "SSAOBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SSRShader.ts": {
+        "description": "SSRShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SSRShader", "SSRDepthShader", "SSRBlurShader"],
+        "constants": ["SSRShader", "SSRDepthShader", "SSRBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts": {
+        "description": "Structured RFC 0012 translucent subsurface scattering descriptor.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SubsurfaceScatteringShader"],
+        "constants": ["SubsurfaceScatteringShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ToonShader.ts": {
+        "description": "ToonShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ToonShader1",
+          "ToonShader2",
+          "ToonShaderHatching",
+          "ToonShaderDotted"
+        ],
+        "constants": [
+          "ToonShader1",
+          "ToonShader2",
+          "ToonShaderHatching",
+          "ToonShaderDotted"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts": {
+        "description": "VolumeShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2", "Vector3"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["VolumeRenderShader1"],
+        "constants": ["VolumeRenderShader1"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts": {
+        "description": "WaterRefractionShader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["WaterRefractionShader"],
+        "constants": ["WaterRefractionShader"]
       },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "description": "FlakesTexture module",
@@ -79197,6 +79401,7 @@
           "packages/fourjs/src/compat/addons/csm/CSM.ts",
           "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
           "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+          "packages/fourjs/src/compat/addons/csm/CSMShader.ts",
           "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
           "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
           "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -79213,6 +79418,17 @@
           "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
           "packages/fourjs/src/compat/addons/renderers/Projector.ts",
           "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+          "packages/fourjs/src/compat/addons/shaders/BokehShader2.ts",
+          "packages/fourjs/src/compat/addons/shaders/DepthLimitedBlurShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/GTAOShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/PoissonDenoiseShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/SMAAShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/SSAOShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/SSRShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/SubsurfaceScatteringShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/ToonShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/VolumeShader.ts",
+          "packages/fourjs/src/compat/addons/shaders/WaterRefractionShader.ts",
           "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
           "packages/fourjs/src/compat/addons/transpiler/AST.ts",
           "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
@@ -80332,16 +80548,16 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1537,
+    "totalTypeScriptFiles": 1549,
     "totalModules": 33,
-    "totalLinesOfCode": 483013,
-    "totalExports": 9923,
+    "totalLinesOfCode": 483614,
+    "totalExports": 9950,
     "totalClasses": 853,
-    "totalInterfaces": 1842,
-    "totalFunctions": 2656,
+    "totalInterfaces": 1843,
+    "totalFunctions": 2658,
     "totalTypeGuards": 73,
     "totalEnums": 25,
-    "totalConstants": 1180,
+    "totalConstants": 1205,
     "totalReExports": 5256,
     "totalTypeOnlyImports": 1466,
     "runtimeCircularDeps": 0,

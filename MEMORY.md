@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compatibility CSM, material, and multi-pass shader descriptors:** Added 12 RFC 0012-compliant `three/addons/{csm/CSMShader,shaders/*}` modules directly on `main` (disjoint from `#2019` screen shaders), exposing exact r187 named exports, Gaussian `BlurShaderUtils`, Siamese magic-square `generateMagicSquareNoise`, and `generatePdSamplePointInitializer` with zero runtime GLSL compilation.
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
