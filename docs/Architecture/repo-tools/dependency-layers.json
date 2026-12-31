@@ -69071,6 +69071,8 @@
         ],
         "exports": [
           "prefersReducedMotion",
+          "onReducedMotionChange",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
           "accessibilityElementId",
           "WidgetAccessibility"
@@ -69084,6 +69086,8 @@
         ],
         "functions": [
           "prefersReducedMotion",
+          "onReducedMotionChange",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
           "accessibilityElementId"
         ]
@@ -69675,7 +69679,9 @@
             "file": "./accessibility.js",
             "imports": [
               "accessibilityElementId",
+              "effectiveTransitionDuration",
               "installAccessibilityMirror",
+              "onReducedMotionChange",
               "prefersReducedMotion"
             ],
             "reExport": true
@@ -69914,7 +69920,9 @@
           "ElementLike",
           "ElementStyleLike",
           "accessibilityElementId",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
+          "onReducedMotionChange",
           "prefersReducedMotion",
           "ButtonOptions",
           "Button",
@@ -70032,7 +70040,9 @@
           "ElementLike",
           "ElementStyleLike",
           "accessibilityElementId",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
+          "onReducedMotionChange",
           "prefersReducedMotion",
           "ButtonOptions",
           "Button",

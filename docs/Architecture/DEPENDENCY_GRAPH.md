@@ -27898,7 +27898,7 @@ graph LR
 
 - Interfaces: `DocumentLike`, `ElementStyleLike`, `ElementLike`, `AccessibilityMirrorOptions`, `AccessibilityMirror`
 - Types: `AccessibilityMirrorRoot`
-- Functions: `prefersReducedMotion`, `installAccessibilityMirror`, `accessibilityElementId`
+- Functions: `prefersReducedMotion`, `onReducedMotionChange`, `effectiveTransitionDuration`, `installAccessibilityMirror`, `accessibilityElementId`
 
 ---
 
@@ -28226,7 +28226,7 @@ graph LR
 | `./control-registry.js` | `UIControlConstructor`                                                                                                                                                                                            | Re-export (type-only) |
 | `./control-registry.js` | `UIControlRegistry`                                                                                                                                                                                               | Re-export             |
 | `./accessibility.js`    | `AccessibilityMirror, AccessibilityMirrorOptions, AccessibilityMirrorRoot, DocumentLike, ElementLike, ElementStyleLike`                                                                                           | Re-export (type-only) |
-| `./accessibility.js`    | `accessibilityElementId, installAccessibilityMirror, prefersReducedMotion`                                                                                                                                        | Re-export             |
+| `./accessibility.js`    | `accessibilityElementId, effectiveTransitionDuration, installAccessibilityMirror, onReducedMotionChange, prefersReducedMotion`                                                                                    | Re-export             |
 | `./button.js`           | `ButtonOptions`                                                                                                                                                                                                   | Re-export (type-only) |
 | `./button.js`           | `Button`                                                                                                                                                                                                          | Re-export             |
 | `./canvas-view.js`      | `CanvasViewWidgetOptions`                                                                                                                                                                                         | Re-export (type-only) |
@@ -28256,7 +28256,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `ChoiceDialog`, `Modal`, `choose`, `ChoiceDialogOptions`, `ChoicePromise`, `ModalOptions`, `Await`, `Banner`, `BoardMessage`, `MessageBoard`, `AwaitOptions`, `AwaitState`, `BannerOptions`, `FeedbackContent`, `MessageBoardOptions`, `MessageOptions`, `FloatingWindow`, `WindowStack`, `topMostZIndex`, `FloatingWindowOptions`, `WindowCloseEvent`, `WindowGrip`, `OptionGroup`, `Tabs`, `OptionGroupOptions`, `TabsOptions`, `mountUI`, `BrowserElement`, `BrowserHost`, `BrowserOptions`, `BrowserView`, `uiTheme`, `TextInput`, `ScrollView`, `List`, `VirtualList`, `Menu`, `Tooltip`, `TooltipOptions`, `EmbeddedViewport`, `VirtualListOptions`, `UI_CONTROLS`, `UIControlConstructor`, `UIControlRegistry`, `AccessibilityMirror`, `AccessibilityMirrorOptions`, `AccessibilityMirrorRoot`, `DocumentLike`, `ElementLike`, `ElementStyleLike`, `accessibilityElementId`, `installAccessibilityMirror`, `prefersReducedMotion`, `ButtonOptions`, `Button`, `CanvasViewWidgetOptions`, `CanvasViewWidget`, `CheckableWidgetOptions`, `CheckboxOptions`, `ToggleOptions`, `CheckableWidget`, `Checkbox`, `Toggle`, `ImageWidgetOptions`, `ImageWidget`, `KeyboardTraversalOptions`, `collectFocusOrder`, `installKeyboardTraversal`, `keyboardFocusTarget`, `LabelOptions`, `Label`, `LayoutAlign`, `LayoutDirection`, `LayoutJustify`, `LayoutType`, `PanelLayout`, `PanelOptions`, `GridPanel`, `ConstraintPanel`, `layoutDevicePixels`, `EdgeConstraints`, `LayoutLength`, `Panel`, `ProgressIndicatorOptions`, `ProgressIndicator`, `RadioButtonOptions`, `RadioButton`, `checkedRadio`, `collectRadioGroup`, `SliderOptions`, `SliderOrientation`, `Slider`, `AccessibilitySync`, `InsetsInit`, `UIFocusEvent`, `UIWidgetOptions`, `WidgetAccessibility`, `WidgetActivateEvent`, `WidgetActivationSource`, `WidgetSkin`, `WidgetStateChangeEvent`, `WidgetStateSnapshot`, `WidgetValueChangeEvent`, `Insets`, `UIWidget`, `UI_LAYOUT_AUTHORITY`, `UI_STAGED`, `applyInsets`, `collectPickables`, `focusedWidget`, `isUIWidget`, `registerAccessibilitySync`, `Chart`, `ChartOptions`, `Gauge`, `GaugeOptions`
+- Re-exports: `ChoiceDialog`, `Modal`, `choose`, `ChoiceDialogOptions`, `ChoicePromise`, `ModalOptions`, `Await`, `Banner`, `BoardMessage`, `MessageBoard`, `AwaitOptions`, `AwaitState`, `BannerOptions`, `FeedbackContent`, `MessageBoardOptions`, `MessageOptions`, `FloatingWindow`, `WindowStack`, `topMostZIndex`, `FloatingWindowOptions`, `WindowCloseEvent`, `WindowGrip`, `OptionGroup`, `Tabs`, `OptionGroupOptions`, `TabsOptions`, `mountUI`, `BrowserElement`, `BrowserHost`, `BrowserOptions`, `BrowserView`, `uiTheme`, `TextInput`, `ScrollView`, `List`, `VirtualList`, `Menu`, `Tooltip`, `TooltipOptions`, `EmbeddedViewport`, `VirtualListOptions`, `UI_CONTROLS`, `UIControlConstructor`, `UIControlRegistry`, `AccessibilityMirror`, `AccessibilityMirrorOptions`, `AccessibilityMirrorRoot`, `DocumentLike`, `ElementLike`, `ElementStyleLike`, `accessibilityElementId`, `effectiveTransitionDuration`, `installAccessibilityMirror`, `onReducedMotionChange`, `prefersReducedMotion`, `ButtonOptions`, `Button`, `CanvasViewWidgetOptions`, `CanvasViewWidget`, `CheckableWidgetOptions`, `CheckboxOptions`, `ToggleOptions`, `CheckableWidget`, `Checkbox`, `Toggle`, `ImageWidgetOptions`, `ImageWidget`, `KeyboardTraversalOptions`, `collectFocusOrder`, `installKeyboardTraversal`, `keyboardFocusTarget`, `LabelOptions`, `Label`, `LayoutAlign`, `LayoutDirection`, `LayoutJustify`, `LayoutType`, `PanelLayout`, `PanelOptions`, `GridPanel`, `ConstraintPanel`, `layoutDevicePixels`, `EdgeConstraints`, `LayoutLength`, `Panel`, `ProgressIndicatorOptions`, `ProgressIndicator`, `RadioButtonOptions`, `RadioButton`, `checkedRadio`, `collectRadioGroup`, `SliderOptions`, `SliderOrientation`, `Slider`, `AccessibilitySync`, `InsetsInit`, `UIFocusEvent`, `UIWidgetOptions`, `WidgetAccessibility`, `WidgetActivateEvent`, `WidgetActivationSource`, `WidgetSkin`, `WidgetStateChangeEvent`, `WidgetStateSnapshot`, `WidgetValueChangeEvent`, `Insets`, `UIWidget`, `UI_LAYOUT_AUTHORITY`, `UI_STAGED`, `applyInsets`, `collectPickables`, `focusedWidget`, `isUIWidget`, `registerAccessibilitySync`, `Chart`, `ChartOptions`, `Gauge`, `GaugeOptions`
 
 ---
 
@@ -30836,12 +30836,12 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1496   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475451 |
-| Total Exports           | 9784   |
-| Total Re-exports        | 5250   |
+| Total Lines of Code     | 475622 |
+| Total Exports           | 9788   |
+| Total Re-exports        | 5252   |
 | Total Classes           | 747    |
 | Total Interfaces        | 1819   |
-| Total Functions         | 2631   |
+| Total Functions         | 2633   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1446   |

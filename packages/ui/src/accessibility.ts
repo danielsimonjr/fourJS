@@ -194,22 +194,57 @@ const VISUALLY_HIDDEN: Readonly<Omit<ElementStyleLike, "fontSize">> =
   });
 
 const CONTRAST_QUERY = "(prefers-contrast: more)";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const ELEMENT_ID_PREFIX = "four-a11y-";
 
 /** Installed mirrors that asked for reduced motion — see {@link prefersReducedMotion}. */
 let reducedMotionInstalls = 0;
 
+/** Subscribers notified whenever {@link prefersReducedMotion} changes state. */
+const reducedMotionListeners = new Set<(reduced: boolean) => void>();
+
+function notifyReducedMotion(reduced: boolean): void {
+  for (const listener of reducedMotionListeners) {
+    listener(reduced);
+  }
+}
+
 /**
  * Whether any installed mirror asked for reduced motion.
  *
  * The hook menu / tooltip (and any later animated control) will call. It is
  * `true` while at least one live mirror was constructed with
- * `reducedMotion: true`. Application.reducedMotion is not visible in this
- * package; the installer accepts the already-resolved boolean.
+ * `reducedMotion: true` or matched `(prefers-reduced-motion: reduce)`.
  */
 export function prefersReducedMotion(): boolean {
   return reducedMotionInstalls > 0;
+}
+
+/**
+ * Subscribes to transitions of {@link prefersReducedMotion}.
+ * Returns an unsubscriber; does not invoke `listener` immediately.
+ */
+export function onReducedMotionChange(
+  listener: (reduced: boolean) => void,
+): Unsubscribe {
+  reducedMotionListeners.add(listener);
+  return () => {
+    reducedMotionListeners.delete(listener);
+  };
+}
+
+/**
+ * Returns `0` when {@link prefersReducedMotion} is active (or `seconds` is
+ * non-positive / non-finite), otherwise returns `seconds` unchanged.
+ * Intended for custom skins and controls implementing §75 reduced-motion
+ * transitions without duplicating preference checks.
+ */
+export function effectiveTransitionDuration(seconds: number): number {
+  if (!Number.isFinite(seconds) || seconds <= 0 || prefersReducedMotion()) {
+    return 0;
+  }
+  return seconds;
 }
 
 /**
@@ -255,9 +290,14 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     this.#document = resolveDocument(options.document);
     this.#roots = Array.isArray(root) ? root : [root];
     this.fontScale = options.fontScale ?? 1;
-    this.reducedMotion = options.reducedMotion === true;
-    this.highContrast = resolveHighContrast(
+    this.reducedMotion = resolveMediaPreference(
       this.#document,
+      REDUCED_MOTION_QUERY,
+      options.reducedMotion,
+    );
+    this.highContrast = resolveMediaPreference(
+      this.#document,
+      CONTRAST_QUERY,
       options.highContrast,
     );
 
@@ -271,8 +311,10 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     }
     if (this.reducedMotion) {
       container.setAttribute("data-reduced-motion", "true");
+      const wasReduced = reducedMotionInstalls > 0;
       reducedMotionInstalls += 1;
       this.#ownsReducedMotion = true;
+      if (!wasReduced) notifyReducedMotion(true);
     }
     this.#document.body?.appendChild(container);
     this.root = container;
@@ -331,6 +373,7 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     if (this.#ownsReducedMotion && reducedMotionInstalls > 0) {
       reducedMotionInstalls -= 1;
       this.#ownsReducedMotion = false;
+      if (reducedMotionInstalls === 0) notifyReducedMotion(false);
     }
   }
 
@@ -358,8 +401,9 @@ function resolveDocument(explicit: DocumentLike | undefined): DocumentLike {
   );
 }
 
-function resolveHighContrast(
+function resolveMediaPreference(
   document: DocumentLike,
+  query: string,
   explicit: boolean | undefined,
 ): boolean {
   if (explicit === true) return true;
@@ -370,10 +414,10 @@ function resolveHighContrast(
     view !== undefined &&
     typeof view.matchMedia === "function"
   ) {
-    return view.matchMedia(CONTRAST_QUERY).matches;
+    return view.matchMedia(query).matches;
   }
   if (typeof document.matchMedia === "function") {
-    return document.matchMedia(CONTRAST_QUERY).matches;
+    return document.matchMedia(query).matches;
   }
   return false;
 }

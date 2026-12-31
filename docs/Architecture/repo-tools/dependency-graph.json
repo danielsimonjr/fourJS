@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4430,
+    "totalFiles": 4431,
     "totalModules": 6,
-    "totalExports": 14646
+    "totalExports": 14650
   },
   "modules": {
     "benchmarks": {
@@ -51475,6 +51475,37 @@
             "file": "packages/ui/src/index.ts",
             "imports": ["PACKAGE_NAME"],
             "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/ui-reduced-motion-and-markdown.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "Button",
+              "effectiveTransitionDuration",
+              "installAccessibilityMirror",
+              "onReducedMotionChange",
+              "prefersReducedMotion",
+              "DocumentLike",
+              "ElementLike",
+              "ElementStyleLike"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/widgets/dom-markdown.ts",
+            "imports": ["renderMarkdownToElement"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/view/dom-renderer.ts",
+            "imports": ["EditorDOMDocumentLike", "EditorDOMElementLike"],
+            "typeOnly": true
           }
         ],
         "exports": []
@@ -145304,6 +145335,8 @@
           "AccessibilityMirrorOptions",
           "AccessibilityMirror",
           "prefersReducedMotion",
+          "onReducedMotionChange",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
           "accessibilityElementId",
           "WidgetAccessibility"
@@ -151450,7 +151483,9 @@
             "file": "packages/ui/src/accessibility.ts",
             "imports": [
               "accessibilityElementId",
+              "effectiveTransitionDuration",
               "installAccessibilityMirror",
+              "onReducedMotionChange",
               "prefersReducedMotion"
             ],
             "typeOnly": false
@@ -151677,7 +151712,9 @@
           "ElementLike",
           "ElementStyleLike",
           "accessibilityElementId",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
+          "onReducedMotionChange",
           "prefersReducedMotion",
           "ButtonOptions",
           "Button",
@@ -153650,11 +153687,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4430,
-    "totalSourceFiles": 4430,
+    "totalTypeScriptFiles": 4431,
+    "totalSourceFiles": 4431,
     "totalModules": 6,
-    "totalLinesOfCode": 1162055,
-    "totalExports": 14646,
+    "totalLinesOfCode": 1162478,
+    "totalExports": 14650,
     "entryRoots": 78,
     "reachableFiles": 1494,
     "dormantFiles": 16,
@@ -153662,7 +153699,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2225,
+    "totalTypeOnlyImports": 2226,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -153672,11 +153709,11 @@
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
     "totalInterfaces": 1996,
-    "totalFunctions": 3811,
+    "totalFunctions": 3813,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,
-    "totalReExports": 5329
+    "totalReExports": 5331
   },
   "reachability": {
     "roots": [

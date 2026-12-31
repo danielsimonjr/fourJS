@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — `@fourjs/ui` reduced-motion media detection/helpers and `@fourjs/ui/editor` GFM tables/lists
+
+- Auto-detect `(prefers-reduced-motion: reduce)` via `matchMedia` in `installAccessibilityMirror` when `options.reducedMotion` is omitted, and export `onReducedMotionChange` and `effectiveTransitionDuration` from `@fourjs/ui` (tree-shaken with zero bytes added to `ui-demo`).
+- Add safe, zero-`innerHTML` GFM pipe-table rendering (with column alignment and escaped pipes), bullet/ordered lists, and inline italic spans to `@fourjs/ui/editor`'s `renderMarkdownToElement` (`packages/ui/src/editor/widgets/dom-markdown.ts`).
+
 ### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
 
 - Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.

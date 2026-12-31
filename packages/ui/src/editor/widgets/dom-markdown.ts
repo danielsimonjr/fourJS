@@ -24,13 +24,14 @@ export function clearElementChildren(parent: EditorDOMElementLike): void {
   parent.textContent = null;
 }
 
-/** Appends inline formatted Markdown spans (`code`, **bold**, [label](url)) safely. */
+/** Appends inline formatted Markdown spans (`code`, **bold**, *italic*, [label](url)) safely. */
 function appendInlineMarkdown(
   doc: EditorDOMDocumentLike,
   parent: EditorDOMElementLike,
   text: string,
 ): void {
-  const tokenPattern = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const tokenPattern =
+    /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
   let lastIndex = 0;
 
   for (const match of text.matchAll(tokenPattern)) {
@@ -50,9 +51,13 @@ function appendInlineMarkdown(
       const strongEl = doc.createElement("strong");
       strongEl.textContent = match[2];
       parent.appendChild(strongEl);
-    } else if (match[3] !== undefined && match[4] !== undefined) {
-      const label = match[3];
-      const href = match[4];
+    } else if (match[3] !== undefined) {
+      const emEl = doc.createElement("em");
+      emEl.textContent = match[3];
+      parent.appendChild(emEl);
+    } else if (match[4] !== undefined && match[5] !== undefined) {
+      const label = match[4];
+      const href = match[5];
       if (SAFE_LINK_SCHEME.test(href)) {
         const linkEl = doc.createElement("a");
         linkEl.className = "four-editor-md-link";
@@ -76,6 +81,70 @@ function appendInlineMarkdown(
     tail.textContent = text.slice(lastIndex);
     parent.appendChild(tail);
   }
+}
+
+type ColumnAlign = "left" | "center" | "right" | undefined;
+
+function splitTableRow(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  const cells: string[] = [];
+  let current = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === "\\" && trimmed[i + 1] === "|") {
+      current += "|";
+      i++;
+    } else if (trimmed[i] === "|") {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += trimmed[i];
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function parseTableDelimiter(line: string): ColumnAlign[] | null {
+  if (!line.includes("|")) return null;
+  const cells = splitTableRow(line);
+  if (cells.length === 0) return null;
+  const aligns: ColumnAlign[] = [];
+  for (const cell of cells) {
+    if (!/^:?-{3,}:?$/.test(cell)) return null;
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    aligns.push(
+      left && right ? "center" : right ? "right" : left ? "left" : undefined,
+    );
+  }
+  return aligns;
+}
+
+const BULLET_LIST_RE = /^[-*]\s+(.*)$/;
+const ORDERED_LIST_RE = /^\d+\.\s+(.*)$/;
+
+function isBlockStarter(lines: readonly string[], index: number): boolean {
+  const trimmed = lines[index].trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.startsWith("```") ||
+    /^#{1,3}\s+/.test(trimmed) ||
+    /^-{3,}$/.test(trimmed) ||
+    /^\*{3,}$/.test(trimmed) ||
+    BULLET_LIST_RE.test(trimmed) ||
+    ORDERED_LIST_RE.test(trimmed)
+  ) {
+    return true;
+  }
+  return (
+    trimmed.includes("|") &&
+    index + 1 < lines.length &&
+    parseTableDelimiter(lines[index + 1]) !== null
+  );
 }
 
 function renderSingleMarkdownBlock(
@@ -135,14 +204,70 @@ function renderSingleMarkdownBlock(
       continue;
     }
 
-    const paraLines: string[] = [];
-    while (
-      i < lines.length &&
-      lines[i].trim().length > 0 &&
-      !lines[i].trim().startsWith("```") &&
-      !/^#{1,3}\s+/.test(lines[i].trim()) &&
-      !/^-{3,}$/.test(lines[i].trim())
+    if (
+      trimmed.includes("|") &&
+      i + 1 < lines.length &&
+      parseTableDelimiter(lines[i + 1]) !== null
     ) {
+      const headerCells = splitTableRow(line);
+      const aligns = parseTableDelimiter(lines[i + 1])!;
+      i += 2;
+      const table = doc.createElement("table");
+      table.className = "four-editor-md-table";
+      const thead = doc.createElement("thead");
+      const headRow = doc.createElement("tr");
+      for (let c = 0; c < headerCells.length; c++) {
+        const th = doc.createElement("th");
+        if (aligns[c]) th.style.textAlign = aligns[c];
+        appendInlineMarkdown(doc, th, headerCells[c]);
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = doc.createElement("tbody");
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        const rowCells = splitTableRow(lines[i]);
+        const tr = doc.createElement("tr");
+        const cols = Math.max(headerCells.length, rowCells.length);
+        for (let c = 0; c < cols; c++) {
+          const td = doc.createElement("td");
+          if (aligns[c]) td.style.textAlign = aligns[c];
+          appendInlineMarkdown(doc, td, rowCells[c] ?? "");
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+        i++;
+      }
+      table.appendChild(tbody);
+      container.appendChild(table);
+      continue;
+    }
+
+    const isBullet = BULLET_LIST_RE.test(trimmed);
+    const isOrdered = !isBullet && ORDERED_LIST_RE.test(trimmed);
+    if (isBullet || isOrdered) {
+      const list = doc.createElement(isBullet ? "ul" : "ol");
+      list.className = "four-editor-md-list";
+      const pattern = isBullet ? BULLET_LIST_RE : ORDERED_LIST_RE;
+      while (i < lines.length) {
+        const m = pattern.exec(lines[i].trim());
+        if (!m) break;
+        const li = doc.createElement("li");
+        appendInlineMarkdown(doc, li, m[1]);
+        list.appendChild(li);
+        i++;
+      }
+      container.appendChild(list);
+      continue;
+    }
+
+    const paraLines: string[] = [];
+    while (i < lines.length && !isBlockStarter(lines, i)) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    if (paraLines.length === 0) {
       paraLines.push(lines[i]);
       i++;
     }

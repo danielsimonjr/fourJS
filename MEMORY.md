@@ -8,6 +8,9 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-31 — `@fourjs/ui` reduced-motion media detection & `@fourjs/ui/editor` GFM markdown tables/lists:**
+  `installAccessibilityMirror` now auto-detects `(prefers-reduced-motion: reduce)` when `options.reducedMotion` is omitted (matching `prefers-contrast: more`), and `@fourjs/ui` exports `onReducedMotionChange` and `effectiveTransitionDuration` without adding bytes to `ui-demo` (80.23 / 80.5 kB gzip). `packages/ui/src/editor/widgets/dom-markdown.ts` now renders aligned GFM pipe tables (`<table>`/`<thead>`/`<tbody>`), bullet/ordered lists, and `*italic*` spans strictly via `createElement`/`textContent` (zero `innerHTML`).
+
 - **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog:**
   Wired `registerJsLanguageFeatures` from `@fourjs/ui/editor` into `examples/editor/script-intellisense.ts` so the script dialog surfaces live syntax diagnostics, symbols, folding, and highlights alongside `this`/`FOUR`/`THREE`/`scene`/`camera` IntelliSense. Added full RGB `cineon`, `agx`, and `neutral` tone-mapping curves matching native `@fourjs/render` (`filmicMatrices`) and secondary-bounce linear-space distance fog in `examples/editor/path-tracer.ts` while preserving primary-surface fog display compositing.
 
