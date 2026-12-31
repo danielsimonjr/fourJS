@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat WebGPU & TSL pipeline, storage, and physical accessor expansion**:
+  Expanded `three/webgpu` to 485/637 (+18) and `three/tsl` to 574/819 (+82), with 0 `typeDifferences` across all 178 live routes (`three` 439/443, `three/addons` 175/483). `storage()`/`attributeArray()`/`instancedArray()` bind native `@fourjs/materials` `ShaderStorageBuffer` (WebGPU-only per §82; WebGL2 refuses storage graphs). `uv(0)` and `uv(1)` return memoized singletons so `replaceDefaultUV` and `overrideNode(uv(), ...)` replace default UV reads reliably.
+
 - 2026-12-30 — **Compat scene objects, helpers & core utilities**:
   Exported `marchingCubesCases` from `@fourjs/geometry` and added 14 `three/addons/*` routes (`Sky`, `GroundedSkybox`, `ShadowMesh`, `Lensflare`, `MarchingCubes`, `PositionalAudioHelper`, `AnimationPathHelper`, `ViewHelper`, `ColorUtils`, `GeometryUtils`, `CameraUtils`, `SortUtils`, `WorkerPool`, `unwrapUVs`), lifting live compat routes to 149 (`three/addons` 146/483, 0 `missingNames`, 0 `typeDifferences`).
 
@@ -7085,3 +7088,7 @@ Base transforms update the existing attributes and leave authored morph streams 
 ## 2026-12-31 — Compatibility postprocessing passes
 
 Sixteen additional `three/addons/postprocessing/*` passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) delegate directly to native `@fourjs/render` passes. Depth-backed passes reuse `readBuffer.native` when it already carries a depth texture and lazily capture `(scene, camera)` otherwise. `EffectComposer` scopes swapping passes between `MaskPass` and `ClearMaskPass` using native coverage-texture compositing so masking works identically on WebGL2 and WebGPU. Raw GLSL `ShaderPass` strings remain an RFC 0012 non-goal.
+
+## 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers and CurveModifier
+
+Thirteen additional `three/addons/*` routes (`Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveModifier`) wrap existing native implementations (`PlanarSurface`, `WaterSurface`, `SsrGroundReflector`, `css-renderer.ts`, `renderTargetToAscii`, `TextureHelper`, `LightProbeGridHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveFlow`), raising live runtime add-on coverage to 175 of 483 routes with zero missing names or type differences.

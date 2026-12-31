@@ -156,6 +156,11 @@ export class PostProcessing {
   }
 }
 
+/** r187 RenderPipeline class aliasing node-based PostProcessing. */
+export class RenderPipeline extends PostProcessing {
+  readonly isRenderPipeline = true;
+}
+
 /** Group carrying scoped clipping planes backed by native ClippingGroup. */
 export class ClippingGroup extends Group {
   readonly isClippingGroup = true;

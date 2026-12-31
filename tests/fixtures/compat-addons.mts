@@ -1540,3 +1540,72 @@ export function nativePostprocessingPasses(
     clearMask,
   };
 }
+
+import { LightProbe } from "three";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { Refractor } from "three/addons/objects/Refractor.js";
+import { Water } from "three/addons/objects/Water.js";
+import { Water as FlowWater } from "three/addons/objects/Water2.js";
+import { ReflectorForSSRPass } from "three/addons/objects/ReflectorForSSRPass.js";
+import {
+  CSS2DObject,
+  CSS2DRenderer,
+} from "three/addons/renderers/CSS2DRenderer.js";
+import {
+  CSS3DObject,
+  CSS3DRenderer,
+  CSS3DSprite,
+} from "three/addons/renderers/CSS3DRenderer.js";
+import { AsciiEffect } from "three/addons/effects/AsciiEffect.js";
+import { TextureHelper } from "three/addons/helpers/TextureHelper.js";
+import { LightProbeHelper } from "three/addons/helpers/LightProbeHelper.js";
+import { ShadowMapViewer } from "three/addons/utils/ShadowMapViewer.js";
+import { SceneOptimizer } from "three/addons/utils/SceneOptimizer.js";
+import { Flow, InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
+
+export function surfacesRenderersAndUtils(
+  scene: Scene,
+  mesh: Mesh,
+  tex: Texture,
+  probe: LightProbe,
+  light: DirectionalLight,
+  renderer: WebGLRenderer,
+) {
+  const plane = new PlaneGeometry(4, 4);
+  const reflector = new Reflector(plane);
+  const refractor = new Refractor(plane);
+  const water = new Water(plane, { waterNormals: tex });
+  const flowWater = new FlowWater(plane, { normalMap0: tex, normalMap1: tex });
+  const ssrRef = new ReflectorForSSRPass(plane);
+  const css2d = new CSS2DRenderer();
+  const css2dObj = new CSS2DObject();
+  const css3d = new CSS3DRenderer();
+  const css3dObj = new CSS3DObject();
+  const css3dSpr = new CSS3DSprite();
+  const ascii = new AsciiEffect(renderer);
+  const texHelper = new TextureHelper(tex);
+  const probeHelper = new LightProbeHelper(probe);
+  const smv = new ShadowMapViewer(light);
+  const opt = new SceneOptimizer(scene);
+  const flow = new Flow(mesh);
+  const instFlow = new InstancedFlow(2, 1, plane, new MeshStandardMaterial());
+  return {
+    reflector,
+    refractor,
+    water,
+    flowWater,
+    ssrRef,
+    css2d,
+    css2dObj,
+    css3d,
+    css3dObj,
+    css3dSpr,
+    ascii,
+    texHelper,
+    probeHelper,
+    smv,
+    opt,
+    flow,
+    instFlow,
+  };
+}
