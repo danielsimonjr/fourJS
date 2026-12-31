@@ -61,6 +61,7 @@ import {
   importedAnimation,
   threeAnimation,
 } from "./model-animation.js";
+import { buildMd2Import } from "./md2-import.js";
 import { ModelSnapshot } from "./model-snapshot.js";
 import {
   checkCapacity,
@@ -422,8 +423,17 @@ async function readModel(
       return surface(await read(createPlyLoader(limits)));
     case "stl":
       return surface(await read(createStlLoader(limits)));
-    case "md2":
-      return surface(await read(createMd2Loader(limits)));
+    case "md2": {
+      const asset = await read(createMd2Loader(limits));
+      let skin: Texture | null = null;
+      for (const candidate of asset.skins) {
+        const skinFile = local.find(candidate, file);
+        if (!skinFile) continue;
+        skin = new Texture(await local.image(local.url(skinFile), file));
+        break;
+      }
+      return buildMd2Import(asset, ranges, skin);
+    }
     case "xyz":
       return surface(await read(createXyzLoader(limits)));
     case "pcd":

@@ -4,6 +4,14 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Wire live `@fourjs/ui/editor` JS syntax diagnostics/symbols into `examples/editor` script editing and verify Cineon/AgX/Neutral tone mapping + multi-bounce distance fog in the CPU path tracer.
+
+- [x] Add pure-TypeScript built-in JavaScript/TypeScript language service (`analyzeJsText`, `registerJsLanguageFeatures`) in `@fourjs/ui/editor` with >=95% package coverage and zero `ui-demo` bundle impact.
+
+- [x] Verify 3-axis X/Y/Z background and environment rotation across Object JSON import/export and CPU path tracing, plus trilinear ray-footprint mip filtering in `examples/editor`.
+
+- [x] Verify scripted light intensity/color, camera FOV/zoom bounds, desktop CSP policy, and live `@fourjs/ui/editor` script completions/hover docs in `examples/editor`.
+
 - [x] Add pure-TypeScript built-in JSON language service (`analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`) in `@fourjs/ui/editor` with >=95% coverage and zero `ui-demo` bundle impact.
 
 - [x] Verify clearcoat, sheen, thin-film iridescence, and refractive transmission with Beer-Lambert attenuation in the editor CPU path tracer.
