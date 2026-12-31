@@ -1,5 +1,11 @@
 # @fourjs/serialization
 
+## 0.3.2
+
+### Patch Changes
+
+- ab09791: Reject a null point count from a custom scene reader before constructing nodes. The node and point limits remain independent and opt-in so applications can continue to load large drawings.
+
 ## 0.3.1
 
 ### Patch Changes
