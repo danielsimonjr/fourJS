@@ -971,6 +971,22 @@
         "packages/input/src/transform-controls.ts"
       ],
       "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+    },
+    {
+      "names": ["Sculptor"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/Sculptor.ts",
+        "packages/fourjs/src/sculptor.ts"
+      ],
+      "reason": "The compatibility adapter exposes r187 getter/setter and EventDispatcher methods around the native fourJS Sculptor session."
+    },
+    {
+      "names": ["ProgressiveLightMap"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+        "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts"
+      ],
+      "reason": "Three.js r187 ships both ProgressiveLightMap.js and ProgressiveLightMapGPU.js exporting a class named ProgressiveLightMap."
     }
   ]
 }

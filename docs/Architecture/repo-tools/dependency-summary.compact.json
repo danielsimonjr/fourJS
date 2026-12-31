@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
+    "f": 4444,
+    "e": 14643,
     "re": 5322
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
-    "fn": 3741,
+    "loc": 1153410,
+    "cls": 839,
+    "int": 1991,
+    "fn": 3762,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2208
+    "co": 2085,
+    "toi": 2217
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 60,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -374,9 +374,9 @@
         "gltfSurface",
         "ImprovedNoise",
         "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "GPUComputationRenderer",
+        "MD2Character",
+        "MD2CharacterComplex"
       ],
       "cls": [
         "MapControls",
@@ -391,6 +391,17 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "GPUComputationRenderer",
+        "MD2Character",
+        "MD2CharacterComplex",
+        "ProgressiveLightMap",
+        "RollerCoasterGeometry",
+        "RollerCoasterLiftersGeometry",
+        "RollerCoasterShadowGeometry",
+        "SkyGeometry",
+        "TreesGeometry",
+        "Sculptor",
+        "SculptorMesh",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -531,12 +542,12 @@
         "GLTFWriter",
         "GLTFExporterPlugin",
         "GLTF",
+        "GPUComputationTexture",
+        "GPUComputationVariable",
+        "RollerCoasterCurve",
         "MeshBasicMaterialParameters",
         "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "PrimitiveConstructor"
       ]
     },
     "packages/fourjs/exports": {

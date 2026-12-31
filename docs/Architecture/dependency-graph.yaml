@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1519
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9865
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20401,6 +20401,311 @@ modules:
         - SimplexNoise
       classes:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts:
+      description: Ping-pong floating-point texture computation helper matching the Three.js r187
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../constants.js
+          imports:
+            - FloatType
+        - file: ../../renderer.js
+          imports:
+            - RenderTarget
+        - file: ../../texture.js
+          imports:
+            - Texture
+      workspaceDependencies: []
+      exports:
+        - GPUComputationRenderer
+      classes:
+        - GPUComputationRenderer
+      interfaces:
+        - GPUComputationTexture
+        - GPUComputationVariable
+    packages/fourjs/src/compat/addons/misc/MD2Character.ts:
+      description: Animated MD2 character wrapper backed by native fourJS
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../md2-character.js
+          imports:
+            - Md2Character
+            - Md2CharacterParts
+        - file: ../../object3d.js
+          imports:
+            - Group
+      workspaceDependencies: []
+      exports:
+        - MD2Character
+      classes:
+        - MD2Character
+    packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts:
+      description: Interactive Quake-style MD2 character controller with movement physics,
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../md2-character-complex.js
+          imports:
+            - Md2CharacterComplex
+            - Md2Behaviors
+            - Md2Controls
+        - file: ../../../md2-character.js
+          imports:
+            - Md2CharacterParts
+          typeOnly: true
+        - file: ../../object3d.js
+          imports:
+            - Group
+      workspaceDependencies: []
+      exports:
+        - MD2CharacterComplex
+      classes:
+        - MD2CharacterComplex
+    packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts:
+      description: Progressive UV1 lightmap accumulator backed by native `@fourjs/render`
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../cameras.js
+          imports:
+            - Camera
+          typeOnly: true
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+          typeOnly: true
+      workspaceDependencies:
+        - package: "@fourjs/render"
+          directory: packages/render
+          imports:
+            - LightMapper
+        - package: "@fourjs/materials"
+          directory: packages/materials
+          imports:
+            - Material
+        - package: "@fourjs/render"
+          directory: packages/render
+          imports:
+            - Mesh
+        - package: "@fourjs/scene"
+          directory: packages/scene
+          imports:
+            - DirectionalLight
+            - PointLight
+            - SpotLight
+      exports:
+        - ProgressiveLightMap
+      classes:
+        - ProgressiveLightMap
+    packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts:
+      description: WebGPU-oriented progressive lightmap accumulator sharing native
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./ProgressiveLightMap.js
+          imports:
+            - ProgressiveLightMap
+      workspaceDependencies: []
+      exports:
+        - ProgressiveLightMap
+      classes:
+        - ProgressiveLightMap
+    packages/fourjs/src/compat/addons/misc/RollerCoaster.ts:
+      description: RollerCoaster module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+        - file: ../../raycaster.js
+          imports:
+            - Raycaster
+        - file: ../../math.js
+          imports:
+            - Vector3
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+          typeOnly: true
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - rollerCoasterShadowGeometry
+            - rollerCoasterSkyGeometry
+            - rollerCoasterSupportsGeometry
+            - rollerCoasterTrackGeometry
+            - rollerCoasterTreesGeometry
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - createMulberry32
+      exports:
+        - RollerCoasterGeometry
+        - RollerCoasterLiftersGeometry
+        - RollerCoasterShadowGeometry
+        - SkyGeometry
+        - TreesGeometry
+      classes:
+        - RollerCoasterGeometry
+        - RollerCoasterLiftersGeometry
+        - RollerCoasterShadowGeometry
+        - SkyGeometry
+        - TreesGeometry
+      interfaces:
+        - RollerCoasterCurve
+    packages/fourjs/src/compat/addons/misc/Sculptor.ts:
+      description: Interactive mesh sculpting controller backed by native fourJS
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../sculptor.js
+          imports:
+            - Sculptor
+            - SculptSurface
+            - SculptTool
+        - file: ../../cameras.js
+          imports:
+            - Camera
+          typeOnly: true
+        - file: ../../events.js
+          imports:
+            - EventDispatcher
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+        - file: ../../math.js
+          imports:
+            - Ray
+            - Vector3
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - Sculptor
+      classes:
+        - Sculptor
+    packages/fourjs/src/compat/addons/misc/SculptorMesh.ts:
+      description: Editable triangle-mesh topology and spatial query structure backing
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+        - file: ./SculptorUtils.js
+          imports:
+            - MAX_FLAG
+            - TRI_INDEX
+            - intersectionRayTriangle
+            - tidy
+            - triangleInsideSphere
+            - SculptVec3
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - BufferGeometry
+            - mergeVertices
+      exports:
+        - SculptorMesh
+      classes:
+        - SculptorMesh
+    packages/fourjs/src/compat/addons/misc/SculptorTools.ts:
+      description: SculptorTools module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./SculptorMesh.js
+          imports:
+            - SculptorMesh
+          typeOnly: true
+        - file: ./SculptorUtils.js
+          imports:
+            - falloff
+            - sqrDist
+            - SculptVec3
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - BufferGeometry
+            - decimateSculptGeometry
+            - subdivideSculptGeometry
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - Vector3
+      exports:
+        - getFrontVertices
+        - areaCenter
+        - areaNormal
+        - toolBrush
+        - toolInflate
+        - toolSmooth
+        - toolFlatten
+        - toolPinch
+        - toolCrease
+        - toolDrag
+        - toolScale
+        - subdivisionPass
+        - decimationPass
+      functions:
+        - getFrontVertices
+        - areaCenter
+        - areaNormal
+        - toolBrush
+        - toolInflate
+        - toolSmooth
+        - toolFlatten
+        - toolPinch
+        - toolCrease
+        - toolDrag
+        - toolScale
+        - subdivisionPass
+        - decimationPass
+    packages/fourjs/src/compat/addons/misc/SculptorUtils.ts:
+      description: Intersects a ray with a 3D triangle using native `@fourjs/math`
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - Vector3
+            - rayTriangleParameter
+      exports:
+        - TRI_INDEX
+        - MAX_FLAG
+        - getMemory
+        - falloff
+        - sqrDist
+        - removeElement
+        - replaceElement
+        - tidy
+        - intersectionRayTriangle
+        - triangleInsideSphere
+      functions:
+        - getMemory
+        - falloff
+        - sqrDist
+        - removeElement
+        - replaceElement
+        - tidy
+        - intersectionRayTriangle
+        - triangleInsideSphere
+      constants:
+        - TRI_INDEX
+        - MAX_FLAG
     packages/fourjs/src/compat/aliases.ts:
       description: aliases module
       externalDependencies: []
@@ -70438,6 +70743,16 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/loaders/XYZLoader.ts
         - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
         - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
+        - packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts
+        - packages/fourjs/src/compat/addons/misc/MD2Character.ts
+        - packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts
+        - packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts
+        - packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts
+        - packages/fourjs/src/compat/addons/misc/RollerCoaster.ts
+        - packages/fourjs/src/compat/addons/misc/Sculptor.ts
+        - packages/fourjs/src/compat/addons/misc/SculptorMesh.ts
+        - packages/fourjs/src/compat/addons/misc/SculptorTools.ts
+        - packages/fourjs/src/compat/addons/misc/SculptorUtils.ts
         - packages/fourjs/src/compat/aliases.ts
         - packages/fourjs/src/compat/animation.ts
         - packages/fourjs/src/compat/attributes.ts
@@ -71459,18 +71774,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1519
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
-  totalFunctions: 2631
+  totalLinesOfCode: 477639
+  totalExports: 9865
+  totalClasses: 816
+  totalInterfaces: 1818
+  totalFunctions: 2652
   totalTypeGuards: 70
   totalEnums: 25
-  totalConstants: 1174
+  totalConstants: 1176
   totalReExports: 5243
-  totalTypeOnlyImports: 1445
+  totalTypeOnlyImports: 1452
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0

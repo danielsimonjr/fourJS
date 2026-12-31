@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4444,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14643
   },
   "modules": {
     "benchmarks": {
@@ -15871,6 +15871,140 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-misc-sculpt-md2-lightmap.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": [
+              "BoxGeometry",
+              "BufferAttribute",
+              "BufferGeometry",
+              "PlaneGeometry",
+              "SphereGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["PerspectiveCamera"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Ray", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/standard.ts",
+            "imports": ["MeshStandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["FloatType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/RollerCoaster.ts",
+            "imports": [
+              "RollerCoasterGeometry",
+              "RollerCoasterLiftersGeometry",
+              "RollerCoasterShadowGeometry",
+              "SkyGeometry",
+              "TreesGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts",
+            "imports": [
+              "MAX_FLAG",
+              "TRI_INDEX",
+              "falloff",
+              "getMemory",
+              "intersectionRayTriangle",
+              "removeElement",
+              "replaceElement",
+              "sqrDist",
+              "tidy",
+              "triangleInsideSphere"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorMesh.ts",
+            "imports": ["SculptorMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorTools.ts",
+            "imports": [
+              "areaCenter",
+              "areaNormal",
+              "decimationPass",
+              "getFrontVertices",
+              "subdivisionPass",
+              "toolBrush",
+              "toolCrease",
+              "toolDrag",
+              "toolFlatten",
+              "toolInflate",
+              "toolPinch",
+              "toolScale",
+              "toolSmooth"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/Sculptor.ts",
+            "imports": ["Sculptor"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/MD2Character.ts",
+            "imports": ["MD2Character"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts",
+            "imports": ["MD2CharacterComplex"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+            "imports": ["ProgressiveLightMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts",
+            "imports": ["ProgressiveLightMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts",
+            "imports": ["GPUComputationRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["rollerCoasterTrackGeometry"],
             "typeOnly": false
           }
         ],
@@ -96883,6 +97017,311 @@
         ],
         "exports": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["FloatType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/renderer.ts",
+            "imports": ["RenderTarget"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "GPUComputationTexture",
+          "ComputationKernel",
+          "GPUComputationVariable",
+          "GPUComputationRenderer"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/misc/MD2Character.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/md2-character.ts",
+            "imports": ["Md2Character", "Md2CharacterParts"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["MD2Character"]
+      },
+      "packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/md2-character-complex.ts",
+            "imports": ["Md2CharacterComplex", "Md2Behaviors", "Md2Controls"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/md2-character.ts",
+            "imports": ["Md2CharacterParts"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["MD2CharacterComplex"]
+      },
+      "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["LightMapper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["Material"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["Mesh"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["DirectionalLight", "PointLight", "SpotLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["ProgressiveLightMap"]
+      },
+      "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+            "imports": ["ProgressiveLightMap"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ProgressiveLightMap"]
+      },
+      "packages/fourjs/src/compat/addons/misc/RollerCoaster.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "rollerCoasterShadowGeometry",
+              "rollerCoasterSkyGeometry",
+              "rollerCoasterSupportsGeometry",
+              "rollerCoasterTrackGeometry",
+              "rollerCoasterTreesGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["createMulberry32"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/raycaster.ts",
+            "imports": ["Raycaster"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "RollerCoasterCurve",
+          "RollerCoasterGeometry",
+          "RollerCoasterLiftersGeometry",
+          "RollerCoasterShadowGeometry",
+          "SkyGeometry",
+          "TreesGeometry"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/misc/Sculptor.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/sculptor.ts",
+            "imports": ["Sculptor", "SculptSurface", "SculptTool"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/events.ts",
+            "imports": ["EventDispatcher"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Ray", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["Sculptor"]
+      },
+      "packages/fourjs/src/compat/addons/misc/SculptorMesh.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry", "mergeVertices"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts",
+            "imports": [
+              "MAX_FLAG",
+              "TRI_INDEX",
+              "intersectionRayTriangle",
+              "tidy",
+              "triangleInsideSphere",
+              "SculptVec3"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SculptorMesh"]
+      },
+      "packages/fourjs/src/compat/addons/misc/SculptorTools.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "BufferGeometry",
+              "decimateSculptGeometry",
+              "subdivideSculptGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorMesh.ts",
+            "imports": ["SculptorMesh"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts",
+            "imports": ["falloff", "sqrDist", "SculptVec3"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "getFrontVertices",
+          "areaCenter",
+          "areaNormal",
+          "toolBrush",
+          "toolInflate",
+          "toolSmooth",
+          "toolFlatten",
+          "toolPinch",
+          "toolCrease",
+          "toolDrag",
+          "toolScale",
+          "subdivisionPass",
+          "decimationPass"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3", "rayTriangleParameter"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "TRI_INDEX",
+          "MAX_FLAG",
+          "SculptVec3",
+          "getMemory",
+          "falloff",
+          "sqrDist",
+          "removeElement",
+          "replaceElement",
+          "tidy",
+          "intersectionRayTriangle",
+          "triangleInsideSphere"
+        ]
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -152605,7 +153044,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,32 +153838,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4444,
+    "totalSourceFiles": 4444,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
-    "entryRoots": 82,
-    "reachableFiles": 1507,
+    "totalLinesOfCode": 1153410,
+    "totalExports": 14643,
+    "entryRoots": 92,
+    "reachableFiles": 1517,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2217,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 174,
+    "unusedExportsCount": 178,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalClasses": 839,
+    "totalInterfaces": 1991,
+    "totalFunctions": 3762,
     "totalTypeGuards": 75,
     "totalEnums": 25,
-    "totalConstants": 2083,
+    "totalConstants": 2085,
     "totalReExports": 5322
   },
   "reachability": {
@@ -153475,6 +153919,16 @@
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts",
+      "packages/fourjs/src/compat/addons/misc/MD2Character.ts",
+      "packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts",
+      "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+      "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts",
+      "packages/fourjs/src/compat/addons/misc/RollerCoaster.ts",
+      "packages/fourjs/src/compat/addons/misc/Sculptor.ts",
+      "packages/fourjs/src/compat/addons/misc/SculptorMesh.ts",
+      "packages/fourjs/src/compat/addons/misc/SculptorTools.ts",
+      "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153507,7 +153961,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1517,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

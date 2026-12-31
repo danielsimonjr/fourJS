@@ -193,6 +193,46 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/misc/GPUComputationRenderer.js": {
+      "types": "./dist/compat/addons/misc/GPUComputationRenderer.d.ts",
+      "import": "./dist/compat/addons/misc/GPUComputationRenderer.js"
+    },
+    "./compat/addons/misc/MD2Character.js": {
+      "types": "./dist/compat/addons/misc/MD2Character.d.ts",
+      "import": "./dist/compat/addons/misc/MD2Character.js"
+    },
+    "./compat/addons/misc/MD2CharacterComplex.js": {
+      "types": "./dist/compat/addons/misc/MD2CharacterComplex.d.ts",
+      "import": "./dist/compat/addons/misc/MD2CharacterComplex.js"
+    },
+    "./compat/addons/misc/ProgressiveLightMap.js": {
+      "types": "./dist/compat/addons/misc/ProgressiveLightMap.d.ts",
+      "import": "./dist/compat/addons/misc/ProgressiveLightMap.js"
+    },
+    "./compat/addons/misc/ProgressiveLightMapGPU.js": {
+      "types": "./dist/compat/addons/misc/ProgressiveLightMapGPU.d.ts",
+      "import": "./dist/compat/addons/misc/ProgressiveLightMapGPU.js"
+    },
+    "./compat/addons/misc/RollerCoaster.js": {
+      "types": "./dist/compat/addons/misc/RollerCoaster.d.ts",
+      "import": "./dist/compat/addons/misc/RollerCoaster.js"
+    },
+    "./compat/addons/misc/Sculptor.js": {
+      "types": "./dist/compat/addons/misc/Sculptor.d.ts",
+      "import": "./dist/compat/addons/misc/Sculptor.js"
+    },
+    "./compat/addons/misc/SculptorMesh.js": {
+      "types": "./dist/compat/addons/misc/SculptorMesh.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorMesh.js"
+    },
+    "./compat/addons/misc/SculptorTools.js": {
+      "types": "./dist/compat/addons/misc/SculptorTools.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorTools.js"
+    },
+    "./compat/addons/misc/SculptorUtils.js": {
+      "types": "./dist/compat/addons/misc/SculptorUtils.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorUtils.js"
     }
   },
   "files": [

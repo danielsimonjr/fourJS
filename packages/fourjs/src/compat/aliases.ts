@@ -23,6 +23,23 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/misc/GPUComputationRenderer.js":
+      prefix + "addons/misc/GPUComputationRenderer.js",
+    "three/addons/misc/MD2Character.js": prefix + "addons/misc/MD2Character.js",
+    "three/addons/misc/MD2CharacterComplex.js":
+      prefix + "addons/misc/MD2CharacterComplex.js",
+    "three/addons/misc/ProgressiveLightMap.js":
+      prefix + "addons/misc/ProgressiveLightMap.js",
+    "three/addons/misc/ProgressiveLightMapGPU.js":
+      prefix + "addons/misc/ProgressiveLightMapGPU.js",
+    "three/addons/misc/RollerCoaster.js":
+      prefix + "addons/misc/RollerCoaster.js",
+    "three/addons/misc/Sculptor.js": prefix + "addons/misc/Sculptor.js",
+    "three/addons/misc/SculptorMesh.js": prefix + "addons/misc/SculptorMesh.js",
+    "three/addons/misc/SculptorTools.js":
+      prefix + "addons/misc/SculptorTools.js",
+    "three/addons/misc/SculptorUtils.js":
+      prefix + "addons/misc/SculptorUtils.js",
   });
 }
 

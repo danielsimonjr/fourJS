@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Sculptor, MD2 character, RollerCoaster, lightmap and GPGPU compatibility add-ons
+
+- Add all 10 remaining `three/addons/misc/*` compatibility routes (`RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, `GPUComputationRenderer`) backed by native `@fourjs/geometry`, `@fourjs/render`, and `fourJS`.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

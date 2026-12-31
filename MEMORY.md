@@ -6981,3 +6981,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+- 2026-12-31 — **Compat remaining `three/addons/misc/*` (10 routes):** Added `RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, and `GPUComputationRenderer` directly on `main`, delegating to native `@fourjs/geometry` (`rollerCoaster*Geometry`, `subdivideSculptGeometry`, `decimateSculptGeometry`), `@fourjs/render` (`LightMapper`), and `fourJS` (`Sculptor`, `Md2Character`, `Md2CharacterComplex`). `GPUComputationRenderer` executes typed `ComputationKernel` callbacks over ping-pong float render targets within RFC 0012 bounds (no arbitrary GLSL compilation).

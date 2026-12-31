@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 60 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 343            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10644,6 +10644,197 @@ graph LR
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts` - Ping-pong floating-point texture computation helper matching the Three.js r187
+
+**Internal Dependencies:**
+
+| File                 | Imports        | Type   |
+| -------------------- | -------------- | ------ |
+| `../../constants.js` | `FloatType`    | Import |
+| `../../renderer.js`  | `RenderTarget` | Import |
+| `../../texture.js`   | `Texture`      | Import |
+
+**Exports:**
+
+- Classes: `GPUComputationRenderer`
+- Interfaces: `GPUComputationTexture`, `GPUComputationVariable`
+- Types: `ComputationKernel`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/MD2Character.ts` - Animated MD2 character wrapper backed by native fourJS
+
+**Internal Dependencies:**
+
+| File                        | Imports                           | Type   |
+| --------------------------- | --------------------------------- | ------ |
+| `../../../md2-character.js` | `Md2Character, Md2CharacterParts` | Import |
+| `../../object3d.js`         | `Group`                           | Import |
+
+**Exports:**
+
+- Classes: `MD2Character`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/MD2CharacterComplex.ts` - Interactive Quake-style MD2 character controller with movement physics,
+
+**Internal Dependencies:**
+
+| File                                | Imports                                          | Type               |
+| ----------------------------------- | ------------------------------------------------ | ------------------ |
+| `../../../md2-character-complex.js` | `Md2CharacterComplex, Md2Behaviors, Md2Controls` | Import             |
+| `../../../md2-character.js`         | `Md2CharacterParts`                              | Import (type-only) |
+| `../../object3d.js`                 | `Group`                                          | Import             |
+
+**Exports:**
+
+- Classes: `MD2CharacterComplex`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts` - Progressive UV1 lightmap accumulator backed by native `@fourjs/render`
+
+**Workspace Dependencies:**
+
+| Package             | Import                                    |
+| ------------------- | ----------------------------------------- |
+| `@fourjs/render`    | `LightMapper`                             |
+| `@fourjs/materials` | `Material`                                |
+| `@fourjs/render`    | `Mesh`                                    |
+| `@fourjs/scene`     | `DirectionalLight, PointLight, SpotLight` |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../cameras.js`  | `Camera`   | Import (type-only) |
+| `../../mesh.js`     | `Mesh`     | Import             |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ProgressiveLightMap`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts` - WebGPU-oriented progressive lightmap accumulator sharing native
+
+**Internal Dependencies:**
+
+| File                       | Imports               | Type   |
+| -------------------------- | --------------------- | ------ |
+| `./ProgressiveLightMap.js` | `ProgressiveLightMap` | Import |
+
+**Exports:**
+
+- Classes: `ProgressiveLightMap`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/RollerCoaster.ts` - RollerCoaster module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `rollerCoasterShadowGeometry, rollerCoasterSkyGeometry, rollerCoasterSupportsGeometry, rollerCoasterTrackGeometry, rollerCoasterTreesGeometry` |
+| `@fourjs/math`     | `createMulberry32`                                                                                                                             |
+
+**Internal Dependencies:**
+
+| File                 | Imports          | Type               |
+| -------------------- | ---------------- | ------------------ |
+| `../../geometry.js`  | `BufferGeometry` | Import             |
+| `../../raycaster.js` | `Raycaster`      | Import             |
+| `../../math.js`      | `Vector3`        | Import             |
+| `../../object3d.js`  | `Object3D`       | Import (type-only) |
+
+**Exports:**
+
+- Classes: `RollerCoasterGeometry`, `RollerCoasterLiftersGeometry`, `RollerCoasterShadowGeometry`, `SkyGeometry`, `TreesGeometry`
+- Interfaces: `RollerCoasterCurve`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/Sculptor.ts` - Interactive mesh sculpting controller backed by native fourJS
+
+**Internal Dependencies:**
+
+| File                   | Imports                               | Type               |
+| ---------------------- | ------------------------------------- | ------------------ |
+| `../../../sculptor.js` | `Sculptor, SculptSurface, SculptTool` | Import             |
+| `../../cameras.js`     | `Camera`                              | Import (type-only) |
+| `../../events.js`      | `EventDispatcher`                     | Import             |
+| `../../geometry.js`    | `BufferGeometry`                      | Import             |
+| `../../math.js`        | `Ray, Vector3`                        | Import             |
+| `../../mesh.js`        | `Mesh, MeshSurface`                   | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Sculptor`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/SculptorMesh.ts` - Editable triangle-mesh topology and spatial query structure backing
+
+**Workspace Dependencies:**
+
+| Package            | Import                          |
+| ------------------ | ------------------------------- |
+| `@fourjs/geometry` | `BufferGeometry, mergeVertices` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                | Type   |
+| -------------------- | -------------------------------------------------------------------------------------- | ------ |
+| `../../geometry.js`  | `BufferGeometry`                                                                       | Import |
+| `./SculptorUtils.js` | `MAX_FLAG, TRI_INDEX, intersectionRayTriangle, tidy, triangleInsideSphere, SculptVec3` | Import |
+
+**Exports:**
+
+- Classes: `SculptorMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/SculptorTools.ts` - SculptorTools module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                            |
+| ------------------ | ----------------------------------------------------------------- |
+| `@fourjs/geometry` | `BufferGeometry, decimateSculptGeometry, subdivideSculptGeometry` |
+| `@fourjs/math`     | `Vector3`                                                         |
+
+**Internal Dependencies:**
+
+| File                 | Imports                        | Type               |
+| -------------------- | ------------------------------ | ------------------ |
+| `./SculptorMesh.js`  | `SculptorMesh`                 | Import (type-only) |
+| `./SculptorUtils.js` | `falloff, sqrDist, SculptVec3` | Import             |
+
+**Exports:**
+
+- Functions: `getFrontVertices`, `areaCenter`, `areaNormal`, `toolBrush`, `toolInflate`, `toolSmooth`, `toolFlatten`, `toolPinch`, `toolCrease`, `toolDrag`, `toolScale`, `subdivisionPass`, `decimationPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/SculptorUtils.ts` - Intersects a ray with a 3D triangle using native `@fourjs/math`
+
+**Workspace Dependencies:**
+
+| Package        | Import                          |
+| -------------- | ------------------------------- |
+| `@fourjs/math` | `Vector3, rayTriangleParameter` |
+
+**Exports:**
+
+- Types: `SculptVec3`
+- Functions: `getMemory`, `falloff`, `sqrDist`, `removeElement`, `replaceElement`, `tidy`, `intersectionRayTriangle`, `triangleInsideSphere`
+- Constants: `TRI_INDEX`, `MAX_FLAG`
 
 ---
 
@@ -30756,7 +30947,7 @@ graph TD
         N62[GLTFLoader]
         N63[PLYLoader]
         N64[STLLoader]
-        N65[...40 more]
+        N65[...50 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31158,17 +31349,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1509   |
+| Total TypeScript Files  | 1519   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475853 |
-| Total Exports           | 9830   |
+| Total Lines of Code     | 477639 |
+| Total Exports           | 9865   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 804    |
-| Total Interfaces        | 1815   |
-| Total Functions         | 2631   |
+| Total Classes           | 816    |
+| Total Interfaces        | 1818   |
+| Total Functions         | 2652   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1445   |
+| Type-only Imports       | 1452   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

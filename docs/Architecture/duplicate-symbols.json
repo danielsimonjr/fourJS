@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 62
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -1070,6 +1070,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ProgressiveLightMap",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Three.js r187 ships both ProgressiveLightMap.js and ProgressiveLightMapGPU.js exporting a class named ProgressiveLightMap."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Three.js r187 ships both ProgressiveLightMap.js and ProgressiveLightMapGPU.js exporting a class named ProgressiveLightMap."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -1262,6 +1284,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Sculptor",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/misc/Sculptor.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility adapter exposes r187 getter/setter and EventDispatcher methods around the native fourJS Sculptor session."
+        },
+        {
+          "file": "packages/fourjs/src/sculptor.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility adapter exposes r187 getter/setter and EventDispatcher methods around the native fourJS Sculptor session."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
