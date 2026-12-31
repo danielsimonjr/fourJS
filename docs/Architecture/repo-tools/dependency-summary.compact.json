@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4444,
-    "e": 14634,
+    "f": 4454,
+    "e": 14661,
     "re": 5322
   },
   "s": {
-    "loc": 1152651,
-    "cls": 836,
-    "int": 2006,
-    "fn": 3742,
+    "loc": 1154618,
+    "cls": 842,
+    "int": 2016,
+    "fn": 3747,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2212
+    "co": 2086,
+    "toi": 2218
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,14 +355,18 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 60,
+      "f": 69,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFGaussianSplatLoaderExtension",
         "GLTF",
         "GLTFLoader",
@@ -372,11 +376,7 @@
         "geometryWithRgb",
         "convertGltf",
         "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise",
-        "SimplexNoise",
-        "OculusHandModel",
-        "OculusHandPointerModel"
+        "gltfSurface"
       ],
       "cls": [
         "MapControls",
@@ -384,7 +384,11 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFGaussianSplatLoaderExtension",
         "GLTFLoader",
         "PLYLoader",
@@ -392,6 +396,8 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "OculusHandModel",
         "OculusHandPointerModel",
         "XRControllerModelFactory",
@@ -536,16 +542,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTFAccessorBufferLike",
-        "GLTFSplatPrimitiveDef",
-        "GLTFSplatParserLike",
-        "GLTF",
-        "OculusHandButtonLike",
-        "WebGLXRFallbackRendererLike",
-        "WebGLXRFallbackOptions"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike",
+        "GLTFAccessorBufferLike"
       ]
     },
     "packages/fourjs/exports": {
