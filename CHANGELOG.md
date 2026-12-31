@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Scriptable lights, camera lenses and live script IntelliSense in the editor
+
+- Preview scripted light `intensity` and `color` and camera `fov` and `zoom` in `examples/editor` isolated playback and approved renders without expanding the fixed 14-column validated worker packet.
+- Register live `@fourjs/ui/editor` completion and hover providers (`examples/editor/script-intellisense.ts`) for the fourJS script dialog.
+
 ### 2026-12-30 — Built-in JSON language service in `@fourjs/ui/editor`
 
 - Add `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JSON syntax/schema markers, duplicate-key warnings, outline symbols, formatting, hover documentation, and schema-aware completions without external workers.

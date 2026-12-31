@@ -24,6 +24,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Editor scripted lights, camera lens, and script IntelliSense**:
+  `examples/editor/playback-worker.js` and `script-runtime.ts` reuse columns 10–13 of the fixed 14-column `Float64Array` packet for lights (`color` RGB + `intensity`) and cameras (`fov`, `zoom`, `0`, `0`) because lights and cameras never have `paint`. This keeps `script-host.html` and its desktop CSP SHA-256 hash unchanged while preserving strict host bounds (`intensity` in `[0, 10000]`, `fov` in `[1, 179]`, `zoom` in `[0.01, 100]`, camera cols 12–13 strictly `0`). `examples/editor/script-intellisense.ts` wires `@fourjs/ui/editor` completions and hover docs for the script dialog.
+
 - 2026-12-30 — **`@fourjs/ui/editor` built-in JSON language service**:
   `packages/ui/src/editor/language/json-language-service.ts` exports `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` (zero external dependencies, deterministic, bounded nesting depth). Lives strictly under `@fourjs/ui/editor` with `sideEffects: false` so `examples/ui-demo` stays within its gzip budget.
 

@@ -52,6 +52,10 @@ function preview(item) {
       opacity: item.paint.opacity,
     };
   }
+  if (item.light) {
+    target.color = new FOUR.Color(...item.light.rgb);
+    target.intensity = item.light.intensity;
+  }
   target.position.fromArray(item.position);
   target.scale.fromArray(item.scale);
   target.rotation.set(
@@ -70,6 +74,8 @@ function preview(item) {
 
 const targets = [];
 const paints = [];
+const lightFlags = [];
+const cameraKinds = [];
 function dispatch(event) {
   // Listeners can modify their own packet without changing later recipients.
   scene.dispatchEvent({ ...event });
@@ -85,6 +91,14 @@ globalThis.onmessage = ({ data }) => {
       if (target.isCamera && item.id === data.cameraId) camera = target;
       targets.push(target);
       paints.push(!!item.paint);
+      lightFlags.push(!!item.light);
+      cameraKinds.push(
+        item.kind === "Perspective Camera"
+          ? 1
+          : item.kind === "Orthographic Camera"
+            ? 2
+            : 0,
+      );
       ids.set(item.id, target);
     }
     for (const [i, target] of targets.entries()) {
@@ -138,6 +152,17 @@ globalThis.onmessage = ({ data }) => {
       const { color, opacity } = item.material;
       for (const value of [color.r, color.g, color.b, opacity])
         result[i++] = typeof value === "number" ? value : NaN;
+    } else if (lightFlags[index]) {
+      const { color, intensity } = item;
+      for (const value of [color?.r, color?.g, color?.b, intensity])
+        result[i++] = typeof value === "number" ? value : NaN;
+    } else if (cameraKinds[index]) {
+      const fov = cameraKinds[index] === 1 ? item.fov : 0;
+      const zoom = item.zoom;
+      result[i++] = typeof fov === "number" ? fov : NaN;
+      result[i++] = typeof zoom === "number" ? zoom : NaN;
+      result[i++] = 0;
+      result[i++] = 0;
     } else i += 4;
   }
   send(result);
