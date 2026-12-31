@@ -138,7 +138,12 @@ export function rayIndex(meshes: TraceMesh[]) {
           py = z * fx - x * fz,
           pz = x * fy - y * fx;
         const determinant = ex * px + ey * py + ez * pz;
-        if (Math.abs(determinant) < 1e-12) continue;
+        if (
+          Math.abs(determinant) < 1e-12 ||
+          (mesh.side === "front" && determinant < 0) ||
+          (mesh.side === "back" && determinant > 0)
+        )
+          continue;
         const dx = origin[0] - ax,
           dy = origin[1] - ay,
           dz = origin[2] - az;

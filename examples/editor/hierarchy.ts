@@ -1,3 +1,5 @@
+import { relinkLayerTargets } from "./clip-layers.js";
+import { checkCurves } from "./transform-curves.js";
 import { Euler, Matrix4, Quaternion, Vector3 } from "fourJS/math";
 import { checkCapacity, newId, object } from "./project.js";
 import {
@@ -200,6 +202,26 @@ function moved(
     to.shift();
   }
   const next: Item = { ...item, parentId, ...rebase(from, to, item) };
+  // A static translation only moves the keys. Keep slopes intact when
+  // grouping or ungrouping beneath a stationary, unrotated origin.
+  const curved = item.keyframes?.some((key) => key.tangents);
+  if (
+    curved &&
+    item.keyframes &&
+    [...from, ...to].every(
+      (node) =>
+        !node.keyframes?.length &&
+        node.rotation.every((v) => v === 0) &&
+        node.scale.every((v) => v === 1),
+    )
+  ) {
+    next.keyframes = item.keyframes.map((frame) => ({
+      ...frame,
+      ...rebase(from, to, frame),
+    }));
+    checkCurves(next.keyframes);
+    return next;
+  }
   const times = new Set(item.keyframes?.map((k) => k.time));
   // Keep motion inherited from a parent which is being removed, even if the
   // child had no local animation. The new parent can still animate its children.
@@ -207,7 +229,10 @@ function moved(
     for (const frame of ancestor.keyframes ?? []) times.add(frame.time);
   reserve(times.size - (item.keyframes?.length ?? 0));
   if (times.size) {
-    const inherited = from.some((ancestor) => ancestor.keyframes?.length);
+    // Reparenting changes tangent coordinates. Bake curved local motion through
+    // the same bounded world-space refinement used for animated ancestors.
+    const inherited =
+      from.some((ancestor) => ancestor.keyframes?.length) || curved;
     // Reverse the new parent's motion over the inherited interval. Include
     // its cuts so a jump is never mistaken for a very steep continuous arc.
     // Outside this interval, children continue to follow the new parent.
@@ -489,7 +514,8 @@ export function hierarchy(session: Session, redraw: () => void) {
         };
       return next;
     });
-    const settings = session.settings;
+    const settings =
+      session.settings && relinkLayerTargets(session.settings, item.id, id);
     apply(
       items,
       id,
@@ -598,6 +624,8 @@ export function hierarchy(session: Session, redraw: () => void) {
       };
     });
     try {
+      for (const copy of copies)
+        if (copy.keyframes) checkCurves(copy.keyframes);
       apply(
         [...session.items, ...copies],
         copies.find(
@@ -631,6 +659,7 @@ export function hierarchy(session: Session, redraw: () => void) {
         next.keyframes?.some((frame) => outside(frame.position))
       )
         throw Error("Centering would exceed the position limits.");
+      if (next.keyframes) checkCurves(next.keyframes);
       session.update(next, "Center object");
     } catch (error) {
       notify(

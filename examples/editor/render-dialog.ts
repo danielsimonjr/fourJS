@@ -1,6 +1,6 @@
 import { action, row, ui } from "./controls.js";
 import { firstTime, playbackFrame, videoDuration } from "./clip-playback.js";
-import { pose } from "./motion.js";
+import { clipSampler } from "./clip-layers.js";
 import { startScripts } from "./script-runtime.js";
 import { initialSettings, type Session, type ViewSettings } from "./types.js";
 import type { createViewport } from "./viewport.js";
@@ -73,6 +73,7 @@ export function renderDialog(
 ): void {
   const video = format === "video";
   const settings = session.settings ?? initialSettings;
+  const pose = clipSampler(settings, session.items);
   const title = video ? "Render video" : "Render image";
   const dialog = ui("dialog", "render-dialog");
   dialog.setAttribute("aria-label", title);
@@ -301,6 +302,7 @@ export function renderDialog(
           import("./trace-scene.js"),
         ]);
         signal.throwIfAborted();
+        const maps = viewport.tracingMaps();
         const snapshot = viewport.withScene((root) =>
           traceScene(
             root,
@@ -309,6 +311,7 @@ export function renderDialog(
             h,
             cameras.find((item) => item.id === view.cameraId)?.camera
               ?.customFrustum,
+            maps.details,
           ),
         );
         const started = performance.now();
@@ -331,7 +334,7 @@ export function renderDialog(
               ((performance.now() - started) / 1000).toFixed(1) +
               " s";
           },
-          viewport.tracingMaps(),
+          maps,
         );
       } else if (!video)
         output = await image(viewport, w, h, file.value, Number(quality.value));

@@ -92,9 +92,17 @@ export function sampleTraceMap(
 ): Vec {
   let face = -1;
   if (map.cube) {
-    const x = direction[0] * map.cos - direction[2] * map.sin,
-      y = direction[1],
+    let x: number, y: number, z: number;
+    const m = map.rotationMatrix;
+    if (m) {
+      x = m[0] * direction[0] + m[1] * direction[1] + m[2] * direction[2];
+      y = m[3] * direction[0] + m[4] * direction[1] + m[5] * direction[2];
+      z = m[6] * direction[0] + m[7] * direction[1] + m[8] * direction[2];
+    } else {
+      x = direction[0] * map.cos - direction[2] * map.sin;
+      y = direction[1];
       z = direction[0] * map.sin + direction[2] * map.cos;
+    }
     const major = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
     if (!major) return [0, 0, 0];
     face = faceOf(x, y, z);

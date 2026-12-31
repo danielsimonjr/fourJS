@@ -44,7 +44,7 @@ import { bindSkins } from "./imported-mesh.js";
 import { lighting, updateLens } from "./scene-nodes.ts";
 import { requireMeshExport } from "./sprite-display.js";
 import { materialMaps } from "./surface-state.ts";
-import type { TraceMaps } from "./trace-types.js";
+import type { TraceMaps, TraceDetail } from "./trace-types.js";
 import { textureCache } from "./texture-cache.ts";
 import { isHDR, panoramaCache } from "./panorama.js";
 import {
@@ -536,7 +536,11 @@ async function startViewport(
       app.scene,
       show && mode === "equirectangular" ? backdrop : null,
       {
-        rotation: { x: 0, y: settings.backgroundRotation * rad, z: 0 },
+        rotation: {
+          x: (settings.backgroundRotationX ?? 0) * rad,
+          y: settings.backgroundRotation * rad,
+          z: (settings.backgroundRotationZ ?? 0) * rad,
+        },
         intensity: settings.backgroundIntensity,
         blurriness: settings.backgroundBlur,
       },
@@ -546,6 +550,7 @@ async function startViewport(
         ...materialMaps(assembly.item, textures.get),
         world: environment ?? undefined,
       });
+    textures.prune();
     invalidate();
   }
   function object(id: string) {
@@ -878,7 +883,28 @@ async function startViewport(
     withScene,
     getScene: () => content,
     activeCamera: () => viewport.camera,
-    tracingMaps: () => tracingMaps,
+    tracingMaps: (): TraceMaps => {
+      // Only collect editor shader inputs when a CPU still is requested.
+      const details = new Map<Node, TraceDetail>();
+      for (const { item, surfaces } of items.values()) {
+        const s = item.surface;
+        if (!s?.maps || !(s.maps.alpha || s.maps.displacement || s.maps.bump))
+          continue;
+        const { alpha, displacement, bump } = materialMaps(item, textures.get);
+        for (const { mesh } of surfaces)
+          if (mesh.name === "Paint")
+            details.set(mesh, {
+              sampling: s.sampling,
+              alpha,
+              displacement,
+              bump,
+              displacementScale: s.displacementScale,
+              displacementBias: s.displacementBias,
+              bumpScale: s.bumpScale,
+            });
+      }
+      return { ...tracingMaps, details };
+    },
     worldTexture: textures.get,
     object,
     geometryInfo,
