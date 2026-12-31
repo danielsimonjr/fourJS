@@ -890,9 +890,9 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/curves/NURBSUtils.ts`                | fourJS                 | src        | build-entry |   181 |
 | `packages/fourjs/src/compat/addons/curves/NURBSVolume.ts`               | fourJS                 | src        | build-entry |    56 |
 | `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`             | fourJS                 | src        | reachable   |    85 |
-| `packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts`    | fourJS                 | src        | build-entry |    26 |
-| `packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts`    | fourJS                 | src        | build-entry |    56 |
-| `packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts`     | fourJS                 | src        | build-entry |   103 |
+| `packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts`    | fourJS                 | src        | build-entry |    27 |
+| `packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts`    | fourJS                 | src        | build-entry |    57 |
+| `packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts`     | fourJS                 | src        | build-entry |   104 |
 | `packages/fourjs/src/compat/addons/exporters/EXRExporter.ts`            | fourJS                 | src        | build-entry |    58 |
 | `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`           | fourJS                 | src        | build-entry |   465 |
 | `packages/fourjs/src/compat/addons/exporters/KTX2Exporter.ts`           | fourJS                 | src        | build-entry |    16 |
@@ -1404,7 +1404,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-device-input.test.mjs`                    | fourJS                 | tests      | test        |   102 |
 | `packages/fourjs/tests/compat-drawable.test.mjs`                        | fourJS                 | tests      | test        |   122 |
 | `packages/fourjs/tests/compat-environment-maps.test.mjs`                | fourJS                 | tests      | test        |   404 |
-| `packages/fourjs/tests/compat-environments-capabilities.test.mjs`       | fourJS                 | tests      | test        |   440 |
+| `packages/fourjs/tests/compat-environments-capabilities.test.mjs`       | fourJS                 | tests      | test        |   445 |
 | `packages/fourjs/tests/compat-float-panorama.test.mjs`                  | fourJS                 | tests      | test        |   125 |
 | `packages/fourjs/tests/compat-frame-history.test.mjs`                   | fourJS                 | tests      | test        |   371 |
 | `packages/fourjs/tests/compat-frustum-array.test.mjs`                   | fourJS                 | tests      | test        |   100 |
