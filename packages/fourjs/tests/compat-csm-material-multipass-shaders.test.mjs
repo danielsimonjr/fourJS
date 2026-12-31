@@ -142,13 +142,15 @@ describe("compat CSM, surface/volume material, and multi-pass shader descriptors
     expect(tex5.image.width).toBe(5);
     expect(tex5.image.height).toBe(5);
     expect(tex5.image.data.length).toBe(5 * 5 * 4);
-    expect(tex5.needsUpdate).toBe(true);
+    expect(tex5.version).toBeGreaterThan(0);
 
-    // Even size rounds down to odd order >= 3
+    // Even size rounds down to odd order >= 3, and small size clamps to 3
     const tex4 = generateMagicSquareNoise(4);
     expect(tex4.image.width).toBe(3);
     expect(tex4.image.height).toBe(3);
     expect(tex4.image.data.length).toBe(3 * 3 * 4);
+    const tex2 = generateMagicSquareNoise(2);
+    expect(tex2.image.width).toBe(3);
 
     // Poisson disk sample initializer
     expect(PoissonDenoiseShader.name).toBe("PoissonDenoiseShader");
