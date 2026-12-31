@@ -333,10 +333,15 @@ export class EditorMacroRegistry {
     target: EditorMacroReplayTarget,
     options: EditorMacroReplayOptions = {},
   ): EditorMacroReplayResult {
-    const macro =
-      typeof macroOrName === "string" ? this.get(macroOrName) : macroOrName;
-    if (!macro) {
-      throw new Error(`Unknown editor macro '${String(macroOrName)}'.`);
+    let macro: EditorMacroDefinition;
+    if (typeof macroOrName === "string") {
+      const resolved = this.get(macroOrName);
+      if (!resolved) {
+        throw new Error(`Unknown editor macro '${macroOrName}'.`);
+      }
+      macro = resolved;
+    } else {
+      macro = macroOrName;
     }
     const count = Math.max(0, Math.floor(options.count ?? 1));
     const maxSteps = Math.max(

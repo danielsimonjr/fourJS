@@ -120,7 +120,7 @@ describe("@fourjs/ui/editor INI / .env language service", () => {
     const langDisp = registerIniLanguage(registry);
     expect(INI_MONARCH_LANGUAGE.tokenizer.root.length).toBeGreaterThan(0);
     expect(INI_LANGUAGE_CONFIGURATION.comments?.lineComment).toBe(";");
-    expect(registry.getLanguage("ini")).not.toBeNull();
+    expect(registry.getLanguages().some((l) => l.id === "ini")).toBe(true);
 
     const handle = registerIniLanguageFeatures(registry, {
       markerService: markers,
