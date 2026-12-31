@@ -330,5 +330,135 @@ describe("three/addons/loaders/GLTFGaussianSplatLoaderExtension", () => {
 
     const plain = await ext.loadMesh(1);
     expect(plain).toBeNull();
+    expect(await ext.loadMesh(99)).toBeNull();
+
+    // Minimal KHR_spz_gaussian_splats_compression primitive (defaults for rot/scale/color/opacity/name), COLOR_0 without OPACITY, and missing POSITION
+    const minimalParser = {
+      json: {
+        meshes: [
+          {
+            primitives: [
+              {
+                extensions: { KHR_spz_gaussian_splats_compression: {} },
+                attributes: { POSITION: 0 },
+              },
+            ],
+          },
+          {
+            primitives: [
+              {
+                extensions: { KHR_gaussian_splatting: {} },
+                attributes: { POSITION: 0, COLOR_0: 1 },
+              },
+            ],
+          },
+          {
+            primitives: [
+              {
+                extensions: { KHR_gaussian_splatting: {} },
+                attributes: {},
+              },
+            ],
+          },
+        ],
+      },
+      getDependency: async (_t, idx) =>
+        idx === 0
+          ? { array: new Float32Array([0, 0, 0]), count: 1 }
+          : { array: new Float32Array([0.5, 0.5, 0.5, 0.5]), count: 1 },
+    };
+    const minExt = new GLTFGaussianSplatLoaderExtension(minimalParser);
+    const minSplat = await minExt.loadMesh(0);
+    expect(minSplat.name).toBe("GaussianSplat");
+    const colorOnlySplat = await minExt.loadMesh(1);
+    expect(colorOnlySplat.userData.gaussianSplatCount).toBe(1);
+    expect(await minExt.loadMesh(2)).toBeNull();
+  });
+
+  it("covers branch edge-cases in OculusHandPointerModel, XRControllerModelFactory, and XRPlanes", () => {
+    // OculusHandPointerModel auto-create cursor, idempotent createPointer, unpinch hysteresis, default recursive, double dispose
+    const hand = makeMockHandController();
+    const controller = new Object3D();
+    const pointer = new OculusHandPointerModel(hand, controller);
+    pointer.setCursor(1.2);
+    pointer.createPointer();
+    pointer.updateMatrixWorld(true);
+    expect(pointer.isPinched()).toBe(true);
+    hand.joints["index-finger-tip"].position.set(1, 0, -0.5);
+    pointer.updateMatrixWorld(true);
+    expect(pointer.isPinched()).toBe(false);
+    expect(pointer.intersectObject(new Object3D())).toEqual([]);
+    expect(pointer.checkIntersections([new Object3D()])).toEqual([]);
+    pointer.dispose();
+    pointer.dispose();
+
+    // XRControllerModelFactory missing data, minimal data, empty gamepad, onLoad callback
+    const onLoad = vi.fn();
+    const factory = new XRControllerModelFactory(null, onLoad);
+    const ctrl = new Object3D();
+    const cModel = factory.createControllerModel(ctrl);
+    ctrl.dispatchEvent({ type: "connected" });
+    ctrl.dispatchEvent({ type: "connected", data: {} });
+    cModel.updateMatrixWorld(true);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    ctrl.dispatchEvent({ type: "connected", data: { gamepad: {} } });
+    cModel.updateMatrixWorld(true);
+    expect(cModel.motionController.values.trigger).toBe(0);
+
+    // XRPlanes degenerate polygon, vertical plane without label, update existing plane, dispose with active planes
+    const planes = new XRPlanes({});
+    const vertPlane = {
+      orientation: "vertical",
+      polygon: [
+        { x: 0, y: 0, z: 0 },
+        { x: 1, y: 0, z: 0 },
+        { x: 1, y: 1, z: 0 },
+      ],
+    };
+    const degenPlane = { polygon: [{ x: 0, y: 0, z: 0 }] };
+    planes.updatePlanes([degenPlane, vertPlane]);
+    expect(planes.children).toHaveLength(1);
+    expect(planes.children[0].name).toBe("xr-plane");
+    planes.updatePlanes([vertPlane]);
+    expect(planes.children).toHaveLength(1);
+    planes.dispose();
+    expect(planes.children).toHaveLength(0);
+
+    // OculusHandModel disconnected, untracked joints, onPress/onHover, non-intersecting checkButton
+    const emptyCtrl = new Object3D();
+    const emptyHand = new OculusHandModel(emptyCtrl);
+    expect(emptyHand.getPointerPosition()).toBeNull();
+    expect(emptyHand.intersectBoxObject(new Object3D())).toBe(false);
+    emptyHand.checkButton(new Object3D());
+    emptyCtrl.dispatchEvent({ type: "connected", data: { hand: {} } });
+    emptyCtrl.dispatchEvent({ type: "disconnected" });
+    expect(emptyHand.visible).toBe(false);
+    const trackedCtrl = makeMockHandController();
+    const trackedHand = new OculusHandModel(trackedCtrl);
+    const pressBtn = new Mesh(
+      new BoxGeometry(0.2, 0.2, 0.2),
+      new MeshBasicMaterial(),
+    );
+    pressBtn.position.set(0, 0, -0.5);
+    pressBtn.updateMatrixWorld(true);
+    const onHover = vi.fn();
+    const onPress = vi.fn();
+    pressBtn.onHover = onHover;
+    pressBtn.onPress = onPress;
+    trackedHand.checkButton(pressBtn);
+    expect(onHover).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    // XREstimatedLight environmentEstimation=false + empty applyEstimate
+    const bareLight = new XREstimatedLight({}, false);
+    bareLight.applyEstimate({});
+    bareLight.dispose();
+
+    // setupWebGLXRFallback default options + post-dispose no-op resize/render
+    const bareHandle = setupWebGLXRFallback({});
+    bareHandle.dispose();
+    bareHandle.resize(100, 100);
+    bareHandle.render({}, {});
+    expect(bareHandle.enabled).toBe(false);
   });
 });
