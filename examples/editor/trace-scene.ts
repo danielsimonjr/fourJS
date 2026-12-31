@@ -1,6 +1,6 @@
 import { StandardMaterial } from "fourJS/materials";
-import { Matrix3, Matrix4, Vector3 } from "fourJS/math";
-import { Mesh, Texture } from "fourJS/render";
+import { Matrix3, Matrix4, Vector3, parseColor } from "fourJS/math";
+import { Mesh, Texture, float16Words } from "fourJS/render";
 import {
   DirectionalLight,
   HemisphereLight,
@@ -16,10 +16,14 @@ import {
 import type {
   TraceCamera,
   TraceLight,
+  TraceMap,
+  TraceMaps,
+  TraceWorld,
   TraceMesh,
   TraceScene,
 } from "./trace-types.js";
-import type { Vec } from "./types.js";
+import type { Vec, ViewSettings } from "./types.js";
+import { lighting } from "./scene-nodes.js";
 
 function vec(v: Vector3): Vec {
   return [v.x, v.y, v.z];
@@ -38,7 +42,7 @@ function rays(
   const x = new Vector3(1, 0, 0).transformDirection(matrix);
   const y = new Vector3(0, 1, 0).transformDirection(matrix);
   const forward = new Vector3(0, 0, -1).transformDirection(matrix);
-  const clip = { near: camera.near, far: camera.far };
+  const clip = { near: camera.near, far: camera.far, eye: vec(position) };
   if (camera instanceof PerspectiveCamera) {
     const h = Math.tan(camera.fieldOfView / 2) / camera.zoom;
     const w = h * aspect;
@@ -237,5 +241,109 @@ export function traceScene(
     camera: rays(camera, width / height, customFrustum),
     meshes,
     lights,
+  };
+}
+
+// Snapshot only the half-float levels that will actually be sampled. These
+// buffers can be transferred without detaching the viewport's texture data.
+function captureMap(
+  texture: Texture | null | undefined,
+  role: "light" | "cube" | "screen",
+  intensity: number,
+  rotation: number,
+  blur = 0,
+): TraceMap | undefined {
+  if (
+    !texture ||
+    texture.disposed ||
+    !texture.data ||
+    texture.format !== "rgba16float"
+  )
+    return;
+  const cube = role !== "screen";
+  if (texture.dimension !== (cube ? "cube" : "2d")) return;
+  const { width, height } = texture;
+  // panoramaTexture caps the two cube sizes. HDR decoders cap RGBA32F at 64 MiB.
+  if (
+    cube
+      ? width !== height || width > (role === "light" ? 128 : 384)
+      : width * height > 2048 * 2048
+  )
+    throw Error("The path tracing panorama exceeds the editor texture limit.");
+  const mips = texture.radianceMips;
+  const lod = cube
+    ? Math.min(mips?.length ?? 0, Math.floor(Math.log2(width))) *
+      Math.min(1, Math.max(0, blur))
+    : 0;
+  const level = Math.floor(lod);
+  function capture(index: number) {
+    const bytes = index ? mips?.[index - 1] : texture?.data;
+    const expected = (width >> index) * (height >> index) * (cube ? 6 : 1) * 8;
+    if (!bytes || bytes.byteLength !== expected)
+      throw Error("Invalid panorama data.");
+    return float16Words(bytes).slice();
+  }
+  const angle = (rotation * Math.PI) / 180;
+  return {
+    cube,
+    width: width >> level,
+    height: height >> level,
+    data: capture(level),
+    next: lod > level ? capture(level + 1) : undefined,
+    blend: lod - level,
+    cos: Math.cos(angle),
+    sin: Math.sin(angle),
+    intensity,
+  };
+}
+
+/** Keep visible backgrounds separate from incident lighting. The viewport has
+ * already applied the input color transfers and generated filtered cube levels. */
+export function traceWorld(view: ViewSettings, maps: TraceMaps): TraceWorld {
+  const mode =
+    view.backgroundMode ?? (view.backgroundImage ? "texture" : "color");
+  const fromBackground = view.environment === "background";
+  // Authored lights are already in the scene snapshot. Only take the preset
+  // and solid-background terms from the shared viewport lighting model.
+  const { sky, ground, ambient, sun } = lighting(view, []);
+  const hemispheres = (color: Vec): Vec => [
+    color[0] + ambient[0],
+    color[1] + ambient[1],
+    color[2] + ambient[2],
+  ];
+  return {
+    sky: hemispheres(sky),
+    ground: hemispheres(ground),
+    sun: sun ? (maps.sun ?? 0) * Math.PI : 0,
+    backdrop:
+      mode === "color"
+        ? undefined
+        : captureMap(
+            maps.background,
+            mode === "texture" ? "screen" : "cube",
+            view.backgroundIntensity,
+            view.backgroundRotation,
+            view.backgroundBlur,
+          ),
+    light:
+      fromBackground || view.environment === "equirectangular"
+        ? captureMap(
+            maps.environment,
+            "light",
+            view.environmentIntensity,
+            view.environmentRotation +
+              (fromBackground ? view.backgroundRotation : 0),
+          )
+        : undefined,
+    fog:
+      view.fog === "none"
+        ? undefined
+        : {
+            mode: view.fog,
+            color: rgb(parseColor(view.fogColor)),
+            near: view.fogNear,
+            span: Math.max(0.0001, view.fogFar - view.fogNear),
+            density: view.fogDensity,
+          },
   };
 }

@@ -1,6 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "fourJS/math";
 import { checkCapacity, newId, object } from "./project.js";
-import { pose } from "./motion.js";
+import { authoredPose, pose, outgoing, previousKeyTime } from "./motion.js";
 import type { Item, Session, Vec, Keyframe } from "./types.js";
 import { notify } from "./controls.js";
 
@@ -66,12 +66,14 @@ function rebase(
   to: Item[],
   value: Transform,
   time?: number,
+  holdFrom?: number,
 ): Transform {
   const expected: Vec = [...value.rotation];
   function matrix(path: Item[], direction: number) {
     const result = new Matrix4();
     for (const node of path) {
-      const sample = time === undefined ? node : pose(node, time);
+      const sample =
+        time === undefined ? node : beforeJump(node, time, holdFrom);
       result.multiply(local(sample));
       for (let i = 0; i < 3; i++) expected[i] += direction * sample.rotation[i];
     }
@@ -106,6 +108,25 @@ function rebase(
   return next;
 }
 
+const channels = ["position", "rotation", "scale"] as const;
+// The left limit at a key keeps held channels at the preceding value and
+// samples continuous channels at the endpoint. This also handles parent turns
+// that jump a child from one world position to another.
+function beforeJump(item: Item, time: number, holdFrom?: number) {
+  const value = pose(item, time);
+  if (holdFrom === undefined) return value;
+  const modes = outgoing(item, holdFrom).interpolation;
+  if (!modes) return value;
+  const held = pose(item, holdFrom);
+  for (const channel of channels)
+    if (modes[channel] === "step") value[channel] = held[channel];
+  return value;
+}
+
+function differs(a: Vec, b: Vec) {
+  return a.some((value, i) => Math.abs(value - b[i]) > 1e-8);
+}
+
 function moved(items: readonly Item[], item: Item, parentId?: string): Item {
   if (item.parentId === parentId) return item;
   const from = ancestry(items, item.parentId),
@@ -124,12 +145,72 @@ function moved(items: readonly Item[], item: Item, parentId?: string): Item {
   if (times.size > 2000)
     throw Error("Changing parents would exceed 2,000 keyframes on one object.");
   if (times.size) {
-    next.keyframes = Array.from(times)
-      .sort((a, b) => a - b)
-      .map((time): Keyframe => ({
+    function frame(time: number): Keyframe {
+      const sample = pose(item, time);
+      return {
         time,
-        ...rebase(from, to, pose(item, time), time),
-      }));
+        ...rebase(from, to, sample, time),
+        ...outgoing(item, time),
+        ...(sample.sampledWeights && { weights: sample.sampledWeights }),
+      };
+    }
+    const keys = Array.from(times)
+      .sort((a, b) => a - b)
+      .map(frame);
+    const sources = [...from, item];
+    next.keyframes = [];
+    for (const [i, key] of keys.entries()) {
+      next.keyframes.push(key);
+      const end = keys[i + 1];
+      if (!end) continue;
+      const modes = sources.map((s) => outgoing(s, key.time).interpolation);
+      const settings = { ...key.interpolation };
+      if (
+        modes.some((m) => m?.rotation === "spherical") &&
+        !settings.rotation &&
+        key.rotation.every(
+          (angle, axis) => Math.abs(end.rotation[axis] - angle) <= 180,
+        )
+      )
+        settings.rotation = "spherical";
+      if (modes.some((m) => channels.some((k) => m?.[k] === "step"))) {
+        const before = rebase(
+          from,
+          to,
+          beforeJump(item, end.time, key.time),
+          end.time,
+          key.time,
+        );
+        // A channel can have both continuous motion and an instantaneous
+        // jump after composition. Split the final instant in that case.
+        let split = false;
+        for (const k of channels) {
+          if (settings[k] === "step") delete settings[k];
+          if (!differs(before[k], end[k])) continue;
+          if (!differs(before[k], key[k])) settings[k] = "step";
+          else split = true;
+        }
+        if (split) {
+          const t = previousKeyTime(key.time, end.time);
+          if (t === undefined)
+            throw Error(
+              "The animated parent changes too close to the next key.",
+            );
+          const extra = frame(t);
+          const hold = { ...settings };
+          for (const k of channels)
+            if (differs(before[k], end[k])) hold[k] = "step";
+          extra.interpolation = hold;
+          next.keyframes.push(extra);
+        }
+      }
+      if (Object.keys(settings).length) key.interpolation = settings;
+      else delete key.interpolation;
+    }
+    if (next.keyframes.length > 2000)
+      throw Error(
+        "Changing parents would exceed 2,000 keyframes on one object.",
+      );
   }
   return next;
 }
@@ -421,7 +502,8 @@ export function hierarchy(session: Session, redraw: () => void) {
     }
   }
 
-  function moveTogether(next: Item) {
+  function moveTogether(preview: Item) {
+    const next = authoredPose(preview);
     const current = session.selected;
     if (!current || !extra.size) {
       session.update(next, "Transform " + next.name);
@@ -433,7 +515,7 @@ export function hierarchy(session: Session, redraw: () => void) {
     const items = session.items.map((it) =>
       set.includes(it)
         ? {
-            ...it,
+            ...(it === current ? next : it),
             position: delta(it.position, "position"),
             rotation: delta(it.rotation, "rotation"),
             scale: delta(it.scale, "scale"),

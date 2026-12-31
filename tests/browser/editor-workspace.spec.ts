@@ -249,3 +249,209 @@ test("round trips editor resources and renders a sampled still through the scene
   expect(png.length).toBeGreaterThan(500);
   await expect(dialog).toHaveCount(0);
 });
+
+test("edits named clips and morph keys, scrubs tracks and exports the rest pose", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const frame = (time: number, x: number, weight: number) => ({
+    time,
+    position: [x, 1, 0],
+    rotation: [time * 20, time * 30, 0],
+    scale: [1, 1 + time, 1],
+    interpolation: { rotation: "spherical", scale: "step" },
+    weights: [weight],
+  });
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Test clips",
+    items: [
+      {
+        id: "sail",
+        kind: "Mesh",
+        name: "Sail",
+        visible: true,
+        position: [0, 1, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#8030ee",
+        roughness: 0.5,
+        metalness: 0,
+        mesh: {
+          positions: [-1, -1, 0, 1, -1, 0, 0, 1, 0],
+          morphs: [
+            {
+              name: "Bend",
+              weight: 0.25,
+              positions: [-1, -1, 0, 1, -1, 0, 0, 2, 0],
+            },
+          ],
+        },
+        keyframes: [frame(0, -2, 0), frame(2, 2, 1)],
+      },
+    ],
+  };
+  await page.locator("#file").setInputFiles({
+    name: "Sail.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  const weight = page.getByLabel("Morph 1 weight", { exact: true });
+  await expect(weight).toHaveValue("0.25");
+  const clock = page.getByLabel("Time in seconds");
+  await number(page, "Time in seconds", "1");
+  await expect(weight).toHaveValue("0.5");
+  await number(page, "Morph 1 weight", "0.75");
+  await button(page, "Add keyframe").click();
+  await button(page, "Animation tracks").click();
+  const tracks = page.locator("#tracks");
+  await expect(tracks.locator(".track-row")).toHaveCount(4);
+  await expect(
+    tracks.getByRole("button", { name: "Scale" }).locator("path").first(),
+  ).toHaveAttribute("d", /H[0-9.]+V/);
+  await expect(
+    tracks
+      .getByRole("button", { name: "Rotation (°)" })
+      .locator("path")
+      .first(),
+  ).toHaveAttribute("d", /(?:L[^L]+){10}/);
+  await button(page, "Motion path").click();
+  await expect(button(page, "Motion path")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await tracks.getByRole("button", { name: "Bend" }).press("ArrowLeft");
+  await expect(clock).toHaveValue("0.000");
+  await expect(weight).toHaveValue("0");
+  await button(page, "Stop").click();
+  await expect(weight).toHaveValue("0.75");
+  await page.getByRole("tab", { name: "Project" }).click();
+  const clip = page.getByLabel("Clip", { exact: true });
+  const name = page.getByLabel("Clip name");
+  await name.fill("Raise");
+  await page.getByLabel("End (s)", { exact: true }).fill("1");
+  await button(page, "Add clip").click();
+  await expect(clip).toHaveValue("Raise");
+  await name.fill("Lower");
+  await page.getByLabel("End (s)", { exact: true }).fill("2");
+  await page.getByLabel("Start (s)", { exact: true }).fill("1");
+  await button(page, "Add clip").click();
+  await expect(clip).toHaveValue("Lower");
+  await expect(clock).toHaveAttribute("min", "1");
+  await expect(clock).toHaveAttribute("max", "2");
+  await tracks.getByRole("button", { name: "Bend" }).click();
+  expect(Number(await clock.inputValue())).toBeCloseTo(1.5, 2);
+  expect(Number(await weight.inputValue())).toBeCloseTo(0.875, 2);
+  const gltf = JSON.parse((await download(page, "GLTF")).toString());
+  expect(gltf.animations.map((a: { name: string }) => a.name)).toEqual([
+    "Raise",
+    "Lower",
+  ]);
+  for (const clip of gltf.animations)
+    expect(
+      clip.channels.some(
+        (c: { target: { path: string } }) => c.target.path === "weights",
+      ),
+    ).toBe(true);
+  expect(
+    gltf.meshes[0].weights ??
+      gltf.nodes.find((n: { mesh?: number }) => n.mesh === 0).weights,
+  ).toEqual([0.75]);
+  const saved = JSON.parse(
+    (await download(page, "Project (.json)")).toString(),
+  );
+  expect(saved.items[0]).not.toHaveProperty("sampledWeights");
+  expect(saved.items[0].keyframes[1].weights).toEqual([0.75]);
+  expect(saved.settings.activeClip).toBe("Lower");
+  await button(page, "Delete clip").click();
+  await expect(clip).toHaveValue("");
+  await button(page, "Undo").click();
+  await expect(clip).toHaveValue("Lower");
+  await page.reload();
+  await ready(page);
+  await page.getByRole("tab", { name: "Project" }).click();
+  await expect(clip).toHaveValue("Lower");
+  await expect(clock).toHaveValue("1.000");
+  expect(errors).toEqual([]);
+});
+
+test("the traced still uses the decoded scene background and distance fog", async ({
+  page,
+}) => {
+  const red = await page.evaluate(() => {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 4;
+    const painter = tile.getContext("2d")!;
+    painter.fillStyle = "#ff0000";
+    painter.fillRect(0, 0, 4, 4);
+    return tile.toDataURL();
+  });
+  const object = {
+    visible: true,
+    scale: [1, 1, 1],
+    rotation: [0, 0, 0],
+    color: "#ffffff",
+    roughness: 0.5,
+    metalness: 0.1,
+  };
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Fog test",
+    settings: {
+      background: "#0000ff",
+      backgroundMode: "texture",
+      backgroundImage: red,
+      backgroundIntensity: 1,
+      fog: "linear",
+      fogColor: "#00ff00",
+      fogNear: 0,
+      fogFar: 1,
+      cameraId: "lens",
+      toneMapping: "none",
+    },
+    items: [
+      {
+        ...object,
+        id: "lens",
+        kind: "Perspective Camera",
+        name: "Lens",
+        position: [0, 0, 5],
+        camera: { fov: 50, near: 0.1, far: 100 },
+      },
+      { ...object, id: "box", kind: "Box", name: "Box", position: [0, 0, 0] },
+    ],
+  };
+  await page.locator("#file").setInputFiles({
+    name: "Fog.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.locator("#stats")).toContainText("Objects 2");
+  await menu(page, "Render", "Image…");
+  const dialog = page.getByRole("dialog", { name: "Render image" });
+  await dialog.getByLabel("Shading").selectOption("trace");
+  await dialog.getByLabel("Width").fill("64");
+  await dialog.getByLabel("Height").fill("64");
+  await dialog.getByLabel("Samples").fill("1");
+  const output = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Render", exact: true }).click();
+  const png = await readFile(await (await output).path());
+  const pixels = await page.evaluate(async (data) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    const image = await createImageBitmap(
+      new Blob([new Uint8Array(data)], { type: "image/png" }),
+    );
+    ctx.drawImage(image, 0, 0);
+    image.close();
+    return [1, 32].map((n) => Array.from(ctx.getImageData(n, n, 1, 1).data));
+  }, Array.from(png));
+  expect(pixels).toEqual([
+    [255, 0, 0, 255],
+    [0, 255, 0, 255],
+  ]);
+});

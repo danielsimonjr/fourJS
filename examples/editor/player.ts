@@ -1,3 +1,4 @@
+import { firstTime, playbackFrame } from "./clip-playback.js";
 import { pose } from "./motion.ts";
 import { load } from "./project.ts";
 import { initialSettings } from "./types.ts";
@@ -30,7 +31,9 @@ async function mount() {
       ...settings,
       helpers: false,
     });
-  show(items);
+  const at = (time: number) => items.map((it) => pose(it, time));
+  const initial = settings.activeClip ? at(firstTime(settings)) : items;
+  show(initial);
   await viewport.ready();
   if (settings.editable) {
     const edit = document.querySelector("a")!;
@@ -41,50 +44,56 @@ async function mount() {
   document.title = name;
   let raf = 0;
   let scripts: Awaited<ReturnType<typeof startScripts>> | undefined;
-  function stop() {
+  let startup: AbortController | undefined;
+  function stop(scene = initial) {
+    startup?.abort();
+    startup = undefined;
     cancelAnimationFrame(raf);
     scripts?.stop();
     scripts = undefined;
     play.textContent = "Play";
-    show(items);
+    show(scene);
   }
   play.disabled = false;
   play.onclick = async () => {
-    if (scripts) {
+    if (scripts || startup) {
       stop();
       return;
     }
-    play.disabled = true;
+    startup = new AbortController();
+    const { signal } = startup;
+    play.textContent = "Cancel";
     try {
-      scripts = await startScripts(items, message);
+      const engine = await startScripts(items, message, settings.cameraId, {
+        signal,
+      });
+      if (signal.aborted) {
+        engine.stop();
+        return;
+      }
+      startup = undefined;
+      scripts = engine;
       play.textContent = "Stop";
       const start = performance.now();
       function frame(now: number) {
-        const elapsed = Math.max(
-          0,
-          ((now - start) / 1000) * settings.timeScale,
+        const { elapsed, time, done } = playbackFrame(
+          settings,
+          (now - start) / 1000,
         );
-        if (!settings.loop && elapsed >= settings.duration) {
-          stop();
+        if (done) {
+          stop(settings.activeClip ? at(time) : initial);
           return;
         }
-        const time = elapsed % settings.duration;
         if (!scripts) return;
-        show(
-          scripts.step(
-            time,
-            items.map((it) => pose(it, time)),
-            elapsed,
-          ),
-        );
+        show(scripts.step(time, at(time), elapsed));
         raf = requestAnimationFrame(frame);
       }
       raf = requestAnimationFrame(frame);
     } catch (e) {
-      message(String(e));
-      stop();
-    } finally {
-      play.disabled = false;
+      if (!signal.aborted) {
+        message(String(e));
+        stop();
+      }
     }
   };
 }

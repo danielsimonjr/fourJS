@@ -1,3 +1,4 @@
+import type { Texture } from "fourJS/render";
 import type { Vec } from "./types.js";
 
 /** Contiguous world-space triangle geometry and one surface evaluated in linear RGB. */
@@ -33,6 +34,7 @@ export interface TraceLight {
 }
 /** Ray origin and direction at the top left of the image with deltas over normalized X and Y. */
 export interface TraceCamera {
+  eye?: Vec;
   near?: number;
   far?: number;
   origin: Vec;
@@ -47,4 +49,41 @@ export interface TraceScene {
   meshes: TraceMesh[];
   camera: TraceCamera;
   lights: TraceLight[];
+}
+
+/** Borrowed, fully decoded frame resources. Never pass viewport textures to a worker. */
+export interface TraceMaps {
+  background?: Texture | null;
+  environment?: Texture | null;
+  /** Active viewport preset sunlight, before integration over the hemisphere. */
+  sun?: number;
+}
+
+/** Packed RGBA16F screen or cube image and at most one adjacent blur level. */
+export interface TraceMap {
+  cube: boolean;
+  width: number;
+  height: number;
+  data: Uint16Array<ArrayBuffer>;
+  next?: Uint16Array<ArrayBuffer>;
+  blend: number;
+  cos: number;
+  sin: number;
+  intensity: number;
+}
+
+/** Static frame lighting. Only the backdrop and fog are in display space. */
+export interface TraceWorld {
+  backdrop?: TraceMap;
+  light?: TraceMap;
+  sky: Vec;
+  ground: Vec;
+  sun: number;
+  fog?: {
+    mode: "linear" | "exp2";
+    color: Vec;
+    near: number;
+    span: number;
+    density: number;
+  };
 }
