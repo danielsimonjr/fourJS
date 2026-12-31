@@ -193,7 +193,10 @@ const batchSources = /* @__PURE__ */ new WeakMap<
 >();
 const MAX_TINT_CHANNELS = 4;
 
-function storedGeometryInfo(d: RecordData): StoredGeometryInfo[] | undefined {
+/** Decode the reserved ranges in an r187 packed geometry. */
+export function storedGeometryInfo(
+  d: RecordData,
+): StoredGeometryInfo[] | undefined {
   if (!Array.isArray(d.geometryInfo)) return undefined;
   return list(d.geometryInfo).map((entry) => {
     const info = record(entry);
@@ -436,6 +439,56 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
         : { visible: false, active: false, geometryIndex: -1 },
     ),
     activeGeometries = new Set(ids),
+    tables = batchTextureTables(batch, maxInstanceCount, live);
+  return {
+    geometry: mergeGeometries(
+      shapes.length
+        ? shapes
+        : [new BufferGeometry({ positions: new Float32Array(0) })],
+    ),
+    material: batch.material,
+    textures: tables.textures,
+    images: tables.images,
+    fields: {
+      type: "BatchedMesh",
+      perObjectFrustumCulled: batch.perObjectFrustumCulled,
+      sortObjects: batch.sortMode !== "none",
+      geometryInfo,
+      instanceInfo,
+      availableInstanceIds: instanceInfo.flatMap((info, id) =>
+        info.active ? [] : [id],
+      ),
+      availableGeometryIds:
+        authored && source?.availableGeometryIds
+          ? source.availableGeometryIds
+          : geometryInfo.flatMap((info, id) => (info.active ? [] : [id])),
+      nextIndexStart:
+        authored && source?.nextIndexStart !== undefined
+          ? source.nextIndexStart
+          : indexed
+            ? indexStart
+            : -2,
+      nextVertexStart:
+        authored && source?.nextVertexStart !== undefined
+          ? source.nextVertexStart
+          : vertexStart,
+      geometryCount: geometryInfo.length,
+      maxInstanceCount,
+      maxVertexCount: Math.max(source?.maxVertexCount ?? 0, vertexStart),
+      maxIndexCount: Math.max(source?.maxIndexCount ?? 0, indexStart),
+      geometryInitialized: activeGeometries.size > 0,
+      ...tables.fields,
+    },
+  };
+}
+
+/** Encode the mutable batch tables independently of the reserved source buffer layout. */
+export function batchTextureTables(
+  batch: BatchedMesh<Material>,
+  maxInstanceCount: number,
+  live: ReadonlySet<number>,
+) {
+  const source = batchSources.get(batch),
     matrixSide = matrixTextureSide(maxInstanceCount),
     // r187 packs colours one RGBA texel per instance, not one quad per matrix.
     colorSide = indirectTextureSide(maxInstanceCount),
@@ -452,7 +505,7 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
   ).fill(1);
   const tinted =
     source?.colorsTexture !== undefined || batch.instanceColorsAllocated;
-  for (const id of instances) {
+  for (const id of live) {
     const color = batch.getColorAt(id);
     colors.set(color, id * MAX_TINT_CHANNELS);
   }
@@ -487,12 +540,6 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
         )
       : undefined;
   return {
-    geometry: mergeGeometries(
-      shapes.length
-        ? shapes
-        : [new BufferGeometry({ positions: new Float32Array(0) })],
-    ),
-    material: batch.material,
     textures: [
       matrixTexture.texture,
       indirectTexture.texture,
@@ -504,33 +551,6 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
       ...(colorsTexture ? [colorsTexture.image] : []),
     ],
     fields: {
-      type: "BatchedMesh",
-      perObjectFrustumCulled: batch.perObjectFrustumCulled,
-      sortObjects: batch.sortMode !== "none",
-      geometryInfo,
-      instanceInfo,
-      availableInstanceIds: instanceInfo.flatMap((info, id) =>
-        info.active ? [] : [id],
-      ),
-      availableGeometryIds:
-        authored && source?.availableGeometryIds
-          ? source.availableGeometryIds
-          : geometryInfo.flatMap((info, id) => (info.active ? [] : [id])),
-      nextIndexStart:
-        authored && source?.nextIndexStart !== undefined
-          ? source.nextIndexStart
-          : indexed
-            ? indexStart
-            : -2,
-      nextVertexStart:
-        authored && source?.nextVertexStart !== undefined
-          ? source.nextVertexStart
-          : vertexStart,
-      geometryCount: geometryInfo.length,
-      maxInstanceCount,
-      maxVertexCount: Math.max(source?.maxVertexCount ?? 0, vertexStart),
-      maxIndexCount: Math.max(source?.maxIndexCount ?? 0, indexStart),
-      geometryInitialized: activeGeometries.size > 0,
       matricesTexture: matrixTexture.texture,
       indirectTexture: indirectTexture.texture,
       ...(colorsTexture ? { colorsTexture: colorsTexture.texture } : {}),

@@ -40,6 +40,10 @@ import { DEV, disposeTracked, trackDisposable } from "@fourjs/core";
 /** Live (constructed, undisposed) `Texture` instances. */
 let liveTextures = 0;
 
+// A scalar change stamp lets each device defer its disposal sweep until needed.
+// Equal live counts can conceal any number of replacements.
+let disposedTextures = 0;
+
 /** Bytes described by those textures. */
 let liveTextureBytes = 0;
 
@@ -59,6 +63,7 @@ let liveRenderTargetBytes = 0;
  * `noteConstruction` is.
  */
 export function noteTexture(instances: number, bytes: number): void {
+  if (instances < 0) disposedTextures += 1;
   liveTextures += instances;
   liveTextureBytes += bytes;
 }
@@ -90,6 +95,11 @@ export function noteRenderTarget(instances: number, bytes: number): void {
  */
 export function textureMemoryBytes(): number {
   return liveTextureBytes + liveRenderTargetBytes;
+}
+
+/** Total explicit texture disposals, independent of creations and source updates. */
+export function textureDisposalCount(): number {
+  return disposedTextures;
 }
 
 /** Attachment bytes described by live render targets, included in textureMemoryBytes(). */

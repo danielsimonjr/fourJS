@@ -12,6 +12,8 @@ import {
 import {
   beginShaderDrawUpdates,
   setShaderAttributeReferences,
+  usesGeometryAttributeRate,
+  setGeometryAttributeRates,
   resolveShaderAttributeReference,
   setShaderDrawHooks,
   createShaderPropertyUpdates,
@@ -137,5 +139,24 @@ it("resolves separate source attributes from captured and interpolated poses wit
     setShaderAttributeReferences(m, null);
     g.dispose();
     m.dispose();
+  }
+});
+
+it("snapshots step-rate inference without affecting other node materials", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.customAttribute("tint", "vec4");
+  const a = b.build(),
+    other = b.build();
+  try {
+    const names = new Set(["tint"]);
+    setGeometryAttributeRates(a, names);
+    names.clear();
+    expect(usesGeometryAttributeRate(a, "tint")).toBe(true);
+    expect(usesGeometryAttributeRate(other, "tint")).toBe(false);
+    setGeometryAttributeRates(a, names);
+    expect(usesGeometryAttributeRate(a, "tint")).toBe(false);
+  } finally {
+    a.dispose();
+    other.dispose();
   }
 });

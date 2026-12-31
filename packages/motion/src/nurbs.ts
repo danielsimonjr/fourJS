@@ -349,12 +349,25 @@ class BasisAxis {
 
   /** Computes the basis at a normalized parameter and returns its first control index. */
   evaluate(parameter: number, lowerDegrees?: Float64Array[]): number {
-    const { knots, degree, count, values, left, right } = this;
+    const { knots, degree, count } = this;
     const u =
       parameter === 1
         ? knots[count]
         : knots[degree] + parameter * (knots[count] - knots[degree]);
-    const span = findSpan(degree, knots, count, u);
+    return this.atKnot(u, lowerDegrees);
+  }
+
+  atKnot(u: number, lowerDegrees?: Float64Array[], selected?: number): number {
+    const { knots, degree, count, values, left, right } = this;
+    const span = selected ?? findSpan(degree, knots, count, u);
+    if (
+      selected !== undefined &&
+      (!Number.isInteger(span) ||
+        span < degree ||
+        span >= count ||
+        knots[span] >= knots[span + 1])
+    )
+      throw new RangeError("Expected a nonempty knot span.");
     values[0] = 1;
     for (let j = 1; j <= degree; j++) {
       lowerDegrees?.push(values.slice(0, j));
@@ -382,6 +395,27 @@ export function sampleNurbsBasis(
   parameter: number,
   derivativeOrder = 0,
 ): { span: number; weights: Float64Array } {
+  return evaluateBasis(axis, parameter, derivativeOrder, true);
+}
+
+/** Evaluate a B-spline basis and its derivatives in original knot units.
+ * Pass a specific nonempty span to select a one-sided derivative at a knot. */
+export function sampleNurbsBasisAtKnot(
+  axis: NurbsAxis,
+  parameter: number,
+  derivativeOrder = 0,
+  span?: number,
+): { span: number; weights: Float64Array } {
+  return evaluateBasis(axis, parameter, derivativeOrder, false, span);
+}
+
+function evaluateBasis(
+  axis: NurbsAxis,
+  parameter: number,
+  derivativeOrder: number,
+  normalized: boolean,
+  selected?: number,
+) {
   if (!Number.isFinite(parameter))
     throw new RangeError("NURBS parameter must be finite.");
   const basis = new BasisAxis(axis);
@@ -392,12 +426,16 @@ export function sampleNurbsBasis(
   const { degree, knots, values } = basis;
   const rows: Float64Array[] = [];
   const differentiating = derivativeOrder > 0 && derivativeOrder <= degree;
+  const levels = differentiating ? rows : undefined;
   const span =
-    basis.evaluate(parameter, differentiating ? rows : undefined) + degree;
+    degree +
+    (normalized
+      ? basis.evaluate(parameter, levels)
+      : basis.atKnot(parameter, levels, selected));
   if (derivativeOrder > degree) values.fill(0);
   if (differentiating) {
     rows.push(values);
-    const rate = knots[basis.count] - knots[degree];
+    const rate = normalized ? knots[basis.count] - knots[degree] : 1;
     // Each derivative is the scaled difference of two lower-degree basis functions.
     // Descend through degree so the previous derivative row remains available.
     for (let order = 1; order <= derivativeOrder; order++) {

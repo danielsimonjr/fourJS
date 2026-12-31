@@ -33,6 +33,14 @@ export class PropertyMixer<
     readonly valueSize: number,
   ) {
     this.#format = mixerFormat(binding.path, typeName, valueSize);
+    if (
+      !this.#format.size &&
+      (!(binding instanceof PropertyBinding) ||
+        binding.lanes.length !== valueSize)
+    )
+      throw new RangeError(
+        "Morph mixer width differs from the target palette.",
+      );
     this.buffer = (
       typeName === "bool" || typeName === "string"
         ? new Array<string | boolean>(valueSize * 5)
@@ -42,11 +50,10 @@ export class PropertyMixer<
   }
   #members() {
     return this.binding instanceof PropertyBinding
-      ? [this.binding]
-      : this.binding.bindings;
+      ? this.binding.lanes
+      : this.binding.bindings.map((binding) => binding.native);
   }
-  #mixer(member: PropertyBinding) {
-    const key = member.native;
+  #mixer(key: NativeBinding) {
     let mixer = this.#mixers.get(key);
     if (!mixer) {
       mixer = new PropertySampleMixer(key);
@@ -81,8 +88,20 @@ export class PropertyMixer<
     if (!Number.isFinite(this[key] + weight) || weight < 0)
       throw new RangeError("Expected a finite nonnegative animation weight.");
     if (!weight) return;
-    const value = unpackSample(this.#format, this.buffer, 0);
+    const packed = !this.#format.size;
+    if (
+      packed &&
+      !(this.buffer as Float64Array)
+        .subarray(0, this.valueSize)
+        .every((v) => Number.isFinite(Math.fround(v)))
+    )
+      throw new TypeError("Expected finite morph influences.");
+    const shared = packed
+      ? undefined
+      : unpackSample(this.#format, this.buffer, 0);
+    let i = 0;
     for (const member of this.#members()) {
+      const value = packed ? this.buffer[i++] : shared;
       const mixer = this.#mixer(member);
       if (additive) mixer.accumulateAdditive(value, weight);
       else mixer.accumulate(value, weight);

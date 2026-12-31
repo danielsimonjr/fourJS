@@ -1997,12 +1997,12 @@ export class ShaderGraphBuilder {
 
   /** Enters a nested `shaderTslFn` materialization scope. @internal */
   enterTslFnMaterialize(): void {
-    this.#tslFnMaterializeDepth += 1;
-    if (this.#tslFnMaterializeDepth > 64) {
+    if (this.#tslFnMaterializeDepth >= 64) {
       throw new RangeError(
         "shaderTslFn: recursive Fn invocation while building the graph.",
       );
     }
+    this.#tslFnMaterializeDepth += 1;
   }
 
   /** Leaves a nested `shaderTslFn` materialization scope. @internal */

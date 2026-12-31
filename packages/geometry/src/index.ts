@@ -262,6 +262,7 @@ export {
 export { simplifyGeometryByVertexCount } from "./simplify-meshopt.js";
 export { simplifyGeometry } from "./simplify.js";
 export { MarchingCubesField } from "./marching-cubes.js";
+export { marchingCubesCases } from "./marching-cubes-cases.js";
 export { parametricGeometry } from "./parametric.js";
 export {
   planeSurface,

@@ -337,3 +337,40 @@ it("re-evaluates custom camera order and rejects lost or duplicated batch ranges
   batch.dispose();
   material.dispose();
 });
+
+it("allows explicit vacant handle reuse only when requested, with fresh poses and bounds", () => {
+  const material = new UnlitMaterial(),
+    g = shape();
+  for (const reuseDeletedIds of [false, true]) {
+    const batch = new BatchedMesh(material, { reuseDeletedIds });
+    const first = batch.addGeometry(g),
+      second = batch.addGeometry(g);
+    const id = batch.addInstance(first);
+    batch.setMatrixAt(id, new Matrix4().makeTranslation(8, 0, 0));
+    batch.setColorAt(id, [1, 0, 0, 1]);
+    batch.setVisibleAt(id, false);
+    batch.computeBoundingBox();
+    expect(() => batch.addInstance(first, id)).toThrow();
+    expect(() => batch.addGeometry(g, first)).toThrow();
+    batch.deleteInstance(id);
+    batch.deleteGeometry(first);
+    if (reuseDeletedIds) {
+      expect(batch.addGeometry(g, first)).toBe(first);
+      expect(batch.addInstance(second, id)).toBe(id);
+      expect(batch.getMatrixAt(id, new Matrix4()).equals(new Matrix4())).toBe(
+        true,
+      );
+      expect(batch.getColorAt(id)).toEqual([1, 1, 1, 1]);
+      expect(batch.getVisibleAt(id)).toBe(true);
+      expect(batch.computeBoundingBox().max.x).toBe(1);
+    } else {
+      expect(() => batch.addGeometry(g, first)).toThrow();
+      expect(() => batch.addInstance(second, id)).toThrow();
+    }
+    expect(batch.addGeometry(g)).toBe(2);
+    expect(batch.addInstance(second)).toBe(1);
+    batch.dispose();
+  }
+  material.dispose();
+  g.dispose();
+});

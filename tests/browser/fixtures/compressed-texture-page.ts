@@ -1,13 +1,17 @@
-import { registerExtendedTextureFormats } from "@fourjs/core";
+import {
+  registerExtendedTextureFormats,
+  textureBlockLayouts,
+  type TextureBlockFormat,
+} from "@fourjs/core";
+import {
+  CompressedArrayTexture,
+  CompressedTexture,
+  NearestFilter,
+  NearestMipmapNearestFilter,
+} from "fourJS/compat/three";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
-import {
-  Mesh,
-  ArrayTexture,
-  RenderTarget,
-  Texture,
-  type TextureFormat,
-} from "@fourjs/render";
+import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -186,16 +190,27 @@ async function probe(backend: "webgl" | "webgpu") {
           { length: r.length * 4 },
           (_, i) => r[i % r.length],
         );
-      const tex = rgba
-        ? new Texture({ width: 8, height: 8, data })
-        : new Texture({
+      const authored = rgba
+        ? undefined
+        : new CompressedTexture(
+            [
+              { width, height, data: base },
+              {
+                width: width / 2,
+                height: height / 2,
+                data: block(format, true),
+              },
+            ],
             width,
             height,
-            format: format as TextureFormat,
-            levels: [base, block(format, true)],
-            minFilter: "nearest-mipmap-nearest",
-            filter: "nearest",
-          });
+            textureBlockLayouts[format as TextureBlockFormat]![3],
+          );
+      if (authored) {
+        authored.magFilter = NearestFilter;
+        authored.minFilter = NearestMipmapNearestFilter;
+      }
+      const tex =
+        authored?.native ?? new Texture({ width: 8, height: 8, data });
       mat.map = tex;
       for (const targetSize of [Math.max(width, height), 1]) {
         const target = new RenderTarget({
@@ -210,7 +225,8 @@ async function probe(backend: "webgl" | "webgpu") {
         );
         target.dispose();
       }
-      tex.dispose();
+      if (authored) authored.dispose();
+      else tex.dispose();
     }
     registerNodeMaterialPipeline();
     registerWebgpuNodeMaterialPipeline();
@@ -231,14 +247,20 @@ async function probe(backend: "webgl" | "webgpu") {
           data.set(i < blocks ? a : b, i * a.length);
         return data;
       });
-      const texture = new ArrayTexture({
-        width: 8,
-        height: 8,
-        depth: 2,
-        format: format as TextureFormat,
-        levels,
-        filter: "nearest",
-      });
+      const authored = new CompressedArrayTexture(
+        levels.map((data, index) => ({
+          width: 8 >> index,
+          height: 8 >> index,
+          data,
+        })),
+        8,
+        8,
+        2,
+        textureBlockLayouts[format as TextureBlockFormat]![3],
+      );
+      authored.magFilter = NearestFilter;
+      authored.minFilter = NearestMipmapNearestFilter;
+      const texture = authored.native;
       const values: number[][] = [];
       for (const edited of [false, true]) {
         if (edited) {
@@ -255,7 +277,9 @@ async function probe(backend: "webgl" | "webgpu") {
                 level.set(color, pos);
             }
           }
-          texture.addLayerUpdate(1);
+          authored.addLayerUpdate(1);
+          authored.needsUpdate = true;
+          authored.clearLayerUpdates();
         }
         for (const mip of [0, 1])
           for (const layer of [0, 1]) {
@@ -285,7 +309,7 @@ async function probe(backend: "webgl" | "webgpu") {
             }
           }
       }
-      texture.dispose();
+      authored.dispose();
       arrayReads.push({ format, values });
     }
     return { formats, expected, reads, arrayReads, error: gl?.getError() ?? 0 };
