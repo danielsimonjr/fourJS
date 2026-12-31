@@ -1,4 +1,4 @@
-import { clipSampler, validateLayers } from "./clip-layers.js";
+import { clipMix, validateLayers } from "./clip-layers.js";
 import { held, pose, rotationQuaternion } from "./motion.js";
 import type { ClipLayer, ClipRange, Item, Keyframe } from "./types.js";
 
@@ -194,30 +194,28 @@ function differs(a: Keyframe, b: Keyframe, sample: Keyframe, t: number) {
 }
 
 /** Bounded export-only mixer. No project transforms, layer settings or rest weights are edited. */
-export function layerBaker(ranges: readonly ClipRange[]) {
+export function layerBaker(
+  ranges: readonly ClipRange[],
+  items: readonly Item[] = [],
+) {
   const clips = [...ranges];
-  const samplers = new Map<ClipRange, ReturnType<typeof clipSampler>>();
+  const samplers = new Map<ClipRange, ReturnType<typeof clipMix>>();
   for (const range of clips) {
     if (!(range.start >= 0 && range.start < range.end && range.end <= 3600))
       throw Error(precision);
     if (!range.layers?.length || range.layersMuted) continue;
     validateLayers(clips, range.name, range.layers);
-    samplers.set(range, clipSampler({ clips, activeClip: range.name }));
+    samplers.set(range, clipMix({ clips, activeClip: range.name }, items));
   }
   let probes = 0;
   return (item: Item, range: ClipRange): Keyframe[] | undefined => {
-    const sample = samplers.get(range);
-    if (!sample) return;
-    const layers = range
-      .layers!.filter(
-        (layer) =>
-          (layer.startWeight || layer.endWeight) &&
-          (!layer.targetId || layer.targetId === item.id),
-      )
-      .map((layer) => ({
-        layer,
-        source: clips.find((c) => c.name === layer.source)!,
-      }));
+    const mix = samplers.get(range);
+    if (!mix) return;
+    const { sample } = mix;
+    const layers = mix.layers.filter(
+      ({ layer, matches }) =>
+        (layer.startWeight || layer.endWeight) && matches(item.id),
+    );
     if (!layers.length) return;
     const grid = anchors(item, range, layers);
     const additive = layers.some(({ layer }) => layer.additive);
@@ -229,7 +227,7 @@ export function layerBaker(ranges: readonly ClipRange[]) {
         throw Error(
           "Layer bake exceeded its sampling budget. Simplify the animation.",
         );
-      const value = sample!(
+      const value = sample(
         item,
         range.start + (anchor?.local ?? time),
         anchor?.exact,

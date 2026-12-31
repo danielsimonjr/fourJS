@@ -63,7 +63,7 @@ export function timeline(
   bar.append(play, stopButton, clock, prev, rail, next, total, key, erase);
   const settings = () => session.settings ?? initialSettings;
   let range = playbackRange(settings());
-  let sample = clipSampler(settings());
+  let sample = clipSampler(settings(), session.items);
   let first = firstTime(settings());
   let time = first,
     raf = 0;
@@ -206,7 +206,7 @@ export function timeline(
     if (session.items !== previousItems) preview = editingTrack;
     previousItems = session.items;
     const next = playbackRange(settings());
-    sample = clipSampler(settings());
+    sample = clipSampler(settings(), session.items);
     if (range.layers !== next.layers || range.layersMuted !== next.layersMuted)
       preview = true;
     const entry = firstTime(settings());

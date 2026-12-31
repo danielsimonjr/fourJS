@@ -4,7 +4,14 @@ import {
   exportCurves,
   attachCurves,
 } from "./curve-interchange.js";
-import type { GltfInstance, MeshSceneClip, ThreeObjectAsset } from "fourJS";
+import { fbxWeightTracks } from "./fbx-weights.js";
+import type { FbxAsset } from "fourJS/assets";
+import type {
+  FbxInstance,
+  GltfInstance,
+  MeshSceneClip,
+  ThreeObjectAsset,
+} from "fourJS";
 import {
   AnimationClip,
   AnimationTrack,
@@ -106,7 +113,7 @@ export function sceneAnimations(
     throw Error(
       "Baking layers would exceed 20,000 project keys at the clip boundaries. Reduce the number of clips.",
     );
-  const bake = bakeLayers ? layerBaker(ranges) : undefined;
+  const bake = bakeLayers ? layerBaker(ranges, items) : undefined;
   const countKeys = exportBudget(bindings, ranges.length, bakeLayers);
   return (ranges.length ? ranges : [undefined]).map((range) =>
     sceneAnimation(bindings, byId, countKeys, range, bake),
@@ -777,6 +784,43 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
   return result;
 }
 
+function putTransform(
+  take: Take,
+  track: AnimationTrackLike,
+  nodes: readonly Node[],
+  selected?: ReadonlySet<Node>,
+) {
+  const match = /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
+    track.path,
+  );
+  if (!match) return;
+  const node = nodes[Number(match[1])];
+  if (node && (!selected || selected.has(node)))
+    put(take, node, match[2], track);
+}
+
+/** Import native FBX model and joint tracks plus editable progressive shape weights. */
+export function fbxAnimation(
+  asset: FbxAsset,
+  instance: FbxInstance,
+  ranges: ClipRange[],
+) {
+  const takes = instance.clips.map((clip) => {
+    const take: Take = {
+      name: clip.name,
+      duration: clip.duration,
+      targets: new Map(),
+    };
+    for (const track of clip.tracks)
+      putTransform(take, track, instance.animationTarget.nodes);
+    return take;
+  });
+  fbxWeightTracks(asset, instance, (index, mesh, slot, track) =>
+    putWeight(takes[index], mesh, String(slot), track),
+  );
+  return timeline(takes, ranges);
+}
+
 /** Import glTF transforms, joint motion and the individual slots of packed weight tracks. */
 export function importedAnimation(
   instance: GltfInstance,
@@ -809,13 +853,7 @@ export function importedAnimation(
               if (!indexed.has(child)) putWeight(take, child, weight[2], track);
           continue;
         }
-        const match =
-          /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
-            track.path,
-          );
-        if (!match) continue;
-        const node = nodes[Number(match[1])];
-        if (selected.has(node)) put(take, node, match[2], track);
+        putTransform(take, track, nodes, selected);
       }
       return take;
     }),

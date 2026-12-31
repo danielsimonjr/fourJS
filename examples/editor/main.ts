@@ -188,14 +188,23 @@ async function exportScene(format: string, bakeLayers = false) {
             scene,
             bakeLayers ? format + "-baked" : format,
             session.items,
-            format === "obj" ? session.selected?.id : undefined,
+            format === "obj" || format === "obj-mtl"
+              ? session.selected?.id
+              : undefined,
             settings().clips,
             { ...settings(), sceneName: session.name },
             viewport?.worldTexture,
           ),
         animation,
       );
-      download(data, format === "json" ? "object.json" : format.split("-")[0]);
+      download(
+        data,
+        format === "json"
+          ? "object.json"
+          : format === "obj-mtl"
+            ? "obj.zip"
+            : format.split("-")[0],
+      );
       if (bakeLayers)
         notify(
           "Baked motion and morph weights. Visibility, color and opacity use the static scene.",
@@ -690,7 +699,9 @@ const exportMenu = (): Entry[] => [
     .map((ext): Entry => [
       ext === "json"
         ? "Object (.json)"
-        : ext.toUpperCase().replace("-BINARY", " (binary)"),
+        : ext === "obj-mtl"
+          ? "OBJ + MTL (.zip)"
+          : ext.toUpperCase().replace("-BINARY", " (binary)"),
       () => void exportScene(ext),
     ]),
   null,

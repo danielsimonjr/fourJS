@@ -73,7 +73,7 @@ export function renderDialog(
 ): void {
   const video = format === "video";
   const settings = session.settings ?? initialSettings;
-  const pose = clipSampler(settings);
+  const pose = clipSampler(settings, session.items);
   const title = video ? "Render video" : "Render image";
   const dialog = ui("dialog", "render-dialog");
   dialog.setAttribute("aria-label", title);

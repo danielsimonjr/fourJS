@@ -11,6 +11,7 @@ export interface TraceTexture {
   wrapS?: TextureWrap;
   wrapT?: TextureWrap;
   filter?: TextureFilter;
+  mipmaps?: boolean;
   uv1?: boolean;
   matrix?: readonly number[];
 }
@@ -23,7 +24,15 @@ type TraceSlot =
   | "light"
   | "emissive"
   | "alpha"
-  | "specular";
+  | "specular"
+  | "clearcoat"
+  | "clearcoatRoughness"
+  | "sheenColor"
+  | "sheenRoughness"
+  | "transmission"
+  | "thickness"
+  | "iridescence"
+  | "iridescenceThickness";
 
 /** Editor-only bindings absent from StandardMaterial. Captured before crossing to a worker. */
 export interface TraceDetail {
@@ -58,6 +67,17 @@ export interface TraceMesh {
   specularColor?: Vec;
   specularIntensity?: number;
   ior?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  sheenColor?: Vec;
+  sheenRoughness?: number;
+  transmission?: number;
+  thickness?: number;
+  attenuationColor?: Vec;
+  attenuationDistance?: number;
+  iridescence?: number;
+  iridescenceIOR?: number;
+  iridescenceThicknessRange?: readonly [number, number];
   texture?: TraceTexture;
   maps?: Partial<Record<TraceSlot, TraceTexture>>;
   aoIntensity?: number;
@@ -120,6 +140,8 @@ export interface TraceMap {
   blend: number;
   cos: number;
   sin: number;
+  /** Optional row-major 3x3 inverse XYZ Euler rotation matrix for 3-axis cube rotations. */
+  rotationMatrix?: readonly number[];
   intensity: number;
 }
 
