@@ -7,15 +7,21 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 184,
-    "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 172,
+    "unusedExportCount": 241,
+    "unreferencedAnywhereCount": 14,
+    "referencedInModuleCount": 227,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
   "unreferencedAnywhere": {
     "packages/assets/src/jxl-vardct-dequant.ts": ["JXL_DEFAULT_M_LF"],
     "packages/assets/src/jxl-vardct-transforms.ts": ["JxlAcStrategyId"],
+    "packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts": [
+      "LoftGeometryOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lines/LineMaterial.ts": [
+      "LineMaterialParameters"
+    ],
     "packages/render-webgl/src/gl-program.ts": [
       "JOINTS1_ATTRIBUTE_LOCATION",
       "WEIGHTS1_ATTRIBUTE_LOCATION"
@@ -47,6 +53,12 @@
     },
     "packages/assets/src/jxl-vardct-transforms.ts": {
       "JxlAcStrategyId": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
+    },
+    "packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts": {
+      "LoftGeometryOptions": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'LoftGeometryOptions' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
+    },
+    "packages/fourjs/src/compat/addons/lines/LineMaterial.ts": {
+      "LineMaterialParameters": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/lines/LineMaterial.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'LineMaterialParameters' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
     },
     "packages/render-webgl/src/gl-program.ts": {
       "JOINTS1_ATTRIBUTE_LOCATION": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
@@ -157,6 +169,18 @@
       "RhinoTables"
     ],
     "packages/assets/src/vtk-data.ts": ["VtkCells"],
+    "packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts": [
+      "IK",
+      "IKLink"
+    ],
+    "packages/fourjs/src/compat/addons/curves/nurbs-support.ts": ["Control"],
+    "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts": [
+      "AsciiDomElement",
+      "CompatAsciiEffectOptions"
+    ],
+    "packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts": [
+      "DRACOExporterOptions"
+    ],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
@@ -172,8 +196,118 @@
       "STLExporterOptionsBinary",
       "STLExporterOptionsString"
     ],
+    "packages/fourjs/src/compat/addons/exporters/USDZExporter.ts": [
+      "USDZExporterOptions"
+    ],
+    "packages/fourjs/src/compat/addons/geometries/ParametricFunctions.ts": [
+      "klein",
+      "mobius",
+      "mobius3d",
+      "plane"
+    ],
+    "packages/fourjs/src/compat/addons/geometries/ParametricGeometry.ts": [
+      "ParametricFunction"
+    ],
+    "packages/fourjs/src/compat/addons/geometries/TextGeometry.ts": [
+      "TextGeometryParameters"
+    ],
+    "packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts": [
+      "AnimationPathHelperOptions"
+    ],
+    "packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts": [
+      "PositionalAudioLike"
+    ],
+    "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts": [
+      "ViewHelperSurface"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts": ["BVH"],
+    "packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts": [
+      "ColladaResult"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts": [
+      "DracoDecoderConfig",
+      "DracoTaskConfig"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/FontLoader.ts": ["FontData"],
+    "packages/fourjs/src/compat/addons/loaders/KMZLoader.ts": ["KMZResult"],
+    "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts": [
+      "KTX2Texture",
+      "Ktx2TranscoderConfig"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/LWOLoader.ts": [
+      "LWOLoaderResult"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/MD2Loader.ts": ["MD2Geometry"],
+    "packages/fourjs/src/compat/addons/loaders/MDDLoader.ts": ["MDD"],
     "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts": [
       "WavefrontMaterialOptions"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts": [
+      "MaterialXLoaderResult"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts": [
+      "NRRDVolume",
+      "NRRDVolumeSlice"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/PDBLoader.ts": [
+      "PDB",
+      "PDBAtom"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts": [
+      "SVGResult",
+      "SVGStrokeStyle"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts": [
+      "Chunk",
+      "VOXLoaderResult"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/splat-geometry.ts": [
+      "SplatAssetWithHarmonics"
+    ],
+    "packages/fourjs/src/compat/addons/objects/Reflector.ts": [
+      "ReflectorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts": [
+      "ReflectorForSSRPassOptions"
+    ],
+    "packages/fourjs/src/compat/addons/objects/Refractor.ts": [
+      "RefractorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/objects/Sky.ts": ["SkyUniforms"],
+    "packages/fourjs/src/compat/addons/objects/Water.ts": ["WaterOptions"],
+    "packages/fourjs/src/compat/addons/objects/Water2.ts": ["Water2Options"],
+    "packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts": [
+      "BokehPassParams"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts": [
+      "GTAODenoiseParameters",
+      "GTAOMaterialParameters"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts": [
+      "HalftonePassParams"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts": [
+      "LUTPassOptions",
+      "LUTPassTexture"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts": [
+      "RenderPixelatedPassOptions"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts": [
+      "SSRPassOptions"
+    ],
+    "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts": [
+      "SceneOptimizerOptions"
+    ],
+    "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts": [
+      "ShadowMapViewerRectPair",
+      "ShadowMapViewerSizePair"
+    ],
+    "packages/fourjs/src/compat/addons/utils/SortUtils.ts": [
+      "ThreeRadixSortOptions"
+    ],
+    "packages/fourjs/src/compat/addons/utils/WorkerPool.ts": [
+      "CompatPoolWorker"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],
@@ -265,7 +399,6 @@
       "morphNormalShaderLocation",
       "morphPositionShaderLocation"
     ],
-    "packages/render/src/texture.ts": ["textureChainBytes"],
     "packages/render/src/wood-shader-registration.ts": [
       "WoodShaderRegistration"
     ],

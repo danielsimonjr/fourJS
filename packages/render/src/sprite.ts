@@ -94,7 +94,7 @@
 import type { Disposable } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Vector2, type Matrix3 } from "@fourjs/math";
-import type { SpriteMaterial } from "@fourjs/materials";
+import type { SpriteMaterial, NodeMaterial } from "@fourjs/materials";
 
 import { Renderable, type RenderableOptions } from "./renderable.js";
 
@@ -294,12 +294,12 @@ function requireFinite(name: string, value: number): number {
  * `node.layers`: an absent value means "cannot check", never "check against
  * zero", which would refuse every frame ever written.
  */
-function textureSizeOf(material: SpriteMaterial): {
+function textureSizeOf(material: SpriteMaterial | NodeMaterial): {
   width: number;
   height: number;
 } | null {
   const texture: { width?: number; height?: number } | undefined =
-    material.texture;
+    "texture" in material ? material.texture : undefined;
   const width = texture?.width ?? 0;
   const height = texture?.height ?? 0;
   return Number.isFinite(width) && width > 0 && height > 0
@@ -402,7 +402,10 @@ function validateFrame(
  * node's own rotation and scale turn about. A sprite that should spin about its
  * bottom-left corner sets `anchor` to `(0, 0)` and leaves the pivot alone.
  */
-export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
+export class Sprite<M extends SpriteMaterial | NodeMaterial = SpriteMaterial>
+  extends Renderable<M>
+  implements Disposable
+{
   /**
    * The point of the quad that sits on the node origin, in quad-relative units;
    * `(0.5, 0.5)` (centre) by default. See the class documentation.
@@ -449,7 +452,7 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
    * takes the geometry: a sprite owns its geometry rather than being handed
    * one, so it hands its own to the base and keeps the reference.
    */
-  constructor(material: SpriteMaterial, options: SpriteOptions = {}) {
+  constructor(material: M, options: SpriteOptions = {}) {
     const quad = new BufferGeometry({
       positions: new Float32Array(QUAD_VERTEX_COUNT * 3),
       uvs: new Float32Array(QUAD_VERTEX_COUNT * 2),

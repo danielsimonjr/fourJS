@@ -1,6 +1,7 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { ExternalTexture, Mesh, RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget } from "@fourjs/render";
+import { ExternalTexture } from "fourJS/compat/three";
 import { WebglRenderer, importWebglTexture } from "@fourjs/render-webgl";
 import { WebgpuRenderer, importWebgpuTexture } from "@fourjs/render-webgpu";
 import {
@@ -40,7 +41,7 @@ async function probe(backend: "webgl" | "webgpu") {
       );
       gl.bindTexture(gl.TEXTURE_2D, null);
     };
-    borrow = () => Promise.resolve(importWebglTexture(gl, handle, 1, 1));
+    borrow = () => Promise.resolve(new ExternalTexture(handle));
     try {
       importWebglTexture(
         document.createElement("canvas").getContext("webgl2")!,
@@ -66,7 +67,7 @@ async function probe(backend: "webgl" | "webgpu") {
         { bytesPerRow: 4 },
         [1, 1, 1],
       );
-    borrow = () => importWebgpuTexture(device, handle);
+    borrow = () => ExternalTexture.fromWebGPU(device, handle);
     const other = new WebgpuRenderer();
     await other.initialize({ canvas: document.createElement("canvas") });
     try {
@@ -100,17 +101,20 @@ async function probe(backend: "webgl" | "webgpu") {
   const pixels: number[][] = [];
   edit(Uint8Array.of(202, 14, 27, 255));
   const first = await borrow();
-  material.map = first;
-  const prepared = await renderer.prepareTexture(first);
+  const inputView = first.native;
+  material.map = inputView;
+  const prepared = await renderer.prepareTexture(inputView);
   pixels.push(await read());
   edit(Uint8Array.of(37, 119, 233, 255));
   pixels.push(await read());
   first.dispose();
-  const disposed = await renderer.prepareTexture(first);
+  const disposed = await renderer.prepareTexture(inputView);
   const second = await borrow();
-  material.map = second;
-  pixels.push(await read());
+  const clone = second.clone();
   second.dispose();
+  material.map = clone.native;
+  pixels.push(await read());
+  clone.dispose();
   release();
   geometry.dispose();
   material.dispose();
