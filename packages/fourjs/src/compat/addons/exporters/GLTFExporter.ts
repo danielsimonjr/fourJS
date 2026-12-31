@@ -6,6 +6,7 @@ import {
 } from "@fourjs/animation";
 import {
   BufferGeometry as NativeGeometry,
+  MAX_MORPH_TARGETS,
   geometryPrimitiveRange,
 } from "@fourjs/geometry";
 import { drawGeometry } from "../../mesh-geometry.js";
@@ -16,7 +17,13 @@ import {
   type MeshSceneGlbAsyncOptions,
 } from "../../../export-mesh-scene.js";
 import type { DecompressTexture } from "../../../export-texture-pixels.js";
-import { type AnimationClip, KeyframeTrack } from "../../animation.js";
+import {
+  type AnimationClip,
+  KeyframeTrack,
+  InterpolateLinear,
+  InterpolateDiscrete,
+} from "../../animation.js";
+import { PropertyBinding } from "../../property-binding.js";
 import { DirectionalLight, SpotLight } from "../../lights.js";
 import { Quaternion, Vector3 } from "../../math.js";
 import type { BufferGeometry } from "../../geometry.js";
@@ -140,45 +147,85 @@ class LooseRoots extends Group {
 
 function animation(clip: AnimationClip, roots: readonly Object3D[]) {
   const nodes: Node[] = [];
-  const native = parseThreeAnimationClip(
-    {
-      name: clip.name || clip.uuid,
-      tracks: clip.tracks.map((track) => KeyframeTrack.toJSON(track)),
-    },
-    {
-      mapPath(name) {
-        if (name.length > 1024)
-          throw new RangeError("Animation track name too long.");
-        const path = parseThreeTrackPath(name);
-        const key = path.propertyName;
-        if (
-          path.objectName ||
-          path.propertyIndex !== undefined ||
-          !(key === "position" || key === "quaternion" || key === "scale")
-        )
-          throw new RangeError(
-            "glTF requires complete transform tracks: " + name,
-          );
-        const target = path.nodeName;
-        let found: Object3D | undefined;
-        for (const root of roots) {
-          found =
-            target && target !== "."
-              ? (root.getObjectByProperty("uuid", target) ??
-                root.getObjectByName(target))
-              : root;
-          if (found) break;
-        }
-        if (!found) throw new RangeError("Unknown animation target: " + name);
-        const index = nodes.push(found.native) - 1;
-        return (
+  // Expand packed weights into the same scalar layout as the native writer.
+  // Only generated numeric paths enter the native clip.
+  const tracks: ReturnType<typeof KeyframeTrack.toJSON>[] = [];
+  let morphValues = 0;
+  for (const track of clip.tracks) {
+    const name = track.name;
+    if (name.length > 1024)
+      throw new RangeError("Animation track name too long.");
+    const path = parseThreeTrackPath(name);
+    const key = path.propertyName;
+    const morph = key === "morphTargetInfluences";
+    if (
+      path.objectName ||
+      (!morph &&
+        (path.propertyIndex !== undefined ||
+          !(key === "position" || key === "quaternion" || key === "scale")))
+    )
+      throw new RangeError("glTF requires complete transform tracks: " + name);
+    const target = path.nodeName;
+    let found: Object3D | undefined;
+    for (const root of roots) {
+      found =
+        target && target !== "."
+          ? (root.getObjectByProperty("uuid", target) ??
+            root.getObjectByName(target))
+          : root;
+      if (found) break;
+    }
+    if (!found) throw new RangeError("Unknown animation target: " + name);
+    const index = nodes.push(found.native) - 1;
+    if (morph) {
+      const interpolation = track.getInterpolation();
+      const selector = path.propertyIndex;
+      const binding = new PropertyBinding(
+        found,
+        ".morphTargetInfluences" +
+          (selector === undefined ? "" : "[" + selector + "]"),
+      );
+      const lanes = binding.lanes;
+      morphValues += track.values.length;
+      if (
+        morphValues > 4194304 ||
+        lanes.length > MAX_MORPH_TARGETS ||
+        track.ValueTypeName !== "number" ||
+        lanes.length !== track.getValueSize() ||
+        (interpolation !== InterpolateLinear &&
+          interpolation !== InterpolateDiscrete)
+      )
+        throw new RangeError(
+          "glTF requires linear or stepped morph weights with a matching palette of at most four targets.",
+        );
+      lanes.forEach((lane, slot) => {
+        tracks.push({
+          name: "morphWeights." + index + "." + lane.key,
+          type: "number",
+          times: Array.from(track.times),
+          values: Array.from(
+            track.times,
+            (_, i) => track.values[i * lanes.length + slot],
+          ),
+          interpolation,
+        });
+      });
+    } else
+      tracks.push({
+        ...KeyframeTrack.toJSON(track),
+        name:
           "nodes." +
           index +
           ".transform." +
-          (key === "quaternion" ? "rotation" : key)
-        );
-      },
+          (key === "quaternion" ? "rotation" : key),
+      });
+  }
+  const native = parseThreeAnimationClip(
+    {
+      name: clip.name || clip.uuid,
+      tracks: tracks.map((track, i) => ({ ...track, name: String(i) })),
     },
+    { mapPath: (name) => tracks[Number(name)].name },
   );
   return { clip: native, nodes };
 }
@@ -313,6 +360,10 @@ export class GLTFExporter {
     for (const root of roots) {
       root.updateMatrixWorld();
       root.traverse((object) => {
+        if ("isLineSegments2" in object)
+          throw new TypeError(
+            "Export centerlines as LineSegments before exporting a wide line.",
+          );
         if (object instanceof BatchedMesh)
           throw new TypeError(
             "Expand BatchedMesh before exporting this format.",
@@ -321,7 +372,16 @@ export class GLTFExporter {
           throw new TypeError(
             "Expand InstancedMesh before exporting this format.",
           );
-        if (isMesh(object)) requireReadableFields(object.geometry);
+        if (isMesh(object)) {
+          requireReadableFields(object.geometry);
+          if (
+            object instanceof Mesh &&
+            (object.morphTargetInfluences?.length ?? 0) > MAX_MORPH_TARGETS
+          )
+            throw new RangeError(
+              "glTF supports at most four native morph targets.",
+            );
+        }
         // Publish edits to the bind mode or inverse matrices before export,
         // even when the application hasn't rendered a frame yet.
         if (object instanceof SkinnedMesh) object.syncResources();

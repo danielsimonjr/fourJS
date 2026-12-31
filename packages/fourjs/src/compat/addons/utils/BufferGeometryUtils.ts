@@ -301,7 +301,8 @@ export function computeMorphedAttributes(
   mesh: Mesh<BufferGeometry, MeshSurface>,
 ) {
   const geometry = mesh.geometry;
-  const source = input(geometry);
+  input(geometry);
+  const source = mesh.poseGeometry();
   mesh.syncResources();
   const render = mesh.native;
   const drawn = render.bindGeometry;

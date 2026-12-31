@@ -181,7 +181,7 @@ import {
   SHADOW_FACTOR_WGSL,
   SHADOW_LIGHT_UNIFORM_WGSL,
 } from "./wgpu-shadow.js";
-import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
+import { EFFECT_PASS_VERTEX_COUNT, setEffectRegion } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
   blendStateFor,
@@ -2217,21 +2217,15 @@ export class WgpuNodePipelineStore
         ) ?? []),
       ],
     });
-    if (rect) {
-      const x = Math.round(rect.x),
-        y =
-          (destinationHeight ?? 0) -
-          Math.round(rect.y) -
-          Math.round(rect.height);
-      renderPass.setViewport(
-        x,
-        y,
-        Math.round(rect.width),
-        Math.round(rect.height),
-        0,
-        1,
-      );
-    }
+    // Legacy direct store callers supply only the Y-flip height. The public
+    // renderer always supplies both destination dimensions.
+    setEffectRegion(
+      renderPass,
+      rect,
+      pass?.scissor,
+      destination?.width ?? destinationWidth ?? source.width,
+      destination?.height ?? destinationHeight ?? source.height,
+    );
     renderPass.setPipeline(
       targetPipeline(device, pipeline, destination?.samples ?? 1),
     );
