@@ -145,3 +145,45 @@ it("bounds chunks, storage and metadata and rejects inconsistent models and inva
   ])
     await expect(load(b)).rejects.toThrow();
 });
+
+it("retains packed voxel records when requested and validates edited chunks and synchronous limits", async () => {
+  const { createVoxChunkLoader, rebuildVoxChunk } =
+    await import("../src/index.js");
+  const sample = Uint8Array.from(fixture()).buffer;
+  const loader = createVoxChunkLoader();
+  const asset = loader.parse(sample);
+  const { size: dimensions, voxels, positions } = asset.models[0];
+  expect(positions).toEqual(
+    rebuildVoxChunk(dimensions, voxels, asset.palette).positions,
+  );
+  expect(rebuildVoxChunk(dimensions, voxels)).toEqual(
+    new Uint8Array([255, 255]),
+  );
+  expect(
+    (await loader.load(new Response(sample), "shared.vox")).models[0].voxels,
+  ).toEqual(voxels);
+  expect(() =>
+    createVoxChunkLoader({ maximumBytes: sample.byteLength - 1 }).parse(sample),
+  ).toThrow(/size/);
+  expect(() => rebuildVoxChunk(dimensions, voxels, new Uint8Array(20))).toThrow(
+    /palette/,
+  );
+  expect(() => rebuildVoxChunk(dimensions, new Uint8Array([1]))).toThrow(
+    /model/,
+  );
+});
+
+it("isolates XYZI edits from the source and other parses and charges their byte budget", async () => {
+  const { createVoxChunkLoader } = await import("../src/index.js");
+  const buffer = Uint8Array.from(fixture()).buffer;
+  const loader = createVoxChunkLoader();
+  const first = loader.parse(buffer).models[0],
+    second = loader.parse(buffer).models[0];
+  expect(first.voxels.buffer.byteLength).toBe(first.voxels.byteLength);
+  first.voxels[3] = 22;
+  expect(second.voxels[3]).toBe(1);
+  expect(new Uint8Array(buffer)).toEqual(Uint8Array.from(fixture()));
+  expect(() =>
+    createVoxChunkLoader({ maximumDecodedBytes: 1 }).parse(buffer),
+  ).toThrow();
+});
