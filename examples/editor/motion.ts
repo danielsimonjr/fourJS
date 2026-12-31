@@ -1,3 +1,4 @@
+import { checkCurves, cubicVector, cutTangents } from "./transform-curves.js";
 import { Euler, Quaternion, linearToSrgb, srgbToLinear } from "fourJS/math";
 import type { Item, Keyframe, KeyModes, Vec } from "./types.js";
 
@@ -18,6 +19,15 @@ export function outgoing(item: Item, time: number) {
   const frames = item.keyframes;
   const mode = frames?.length && frames[segment(frames, time)].interpolation;
   return mode ? { interpolation: { ...mode } } : {};
+}
+
+/** Preserve independent derivatives at a key or split a cubic interval exactly. */
+export function keyTangents(item: Item, time: number) {
+  const frames = item.keyframes;
+  if (!frames?.length) return {};
+  const i = segment(frames, time);
+  const tangents = cutTangents(frames[i], frames[i + 1], time);
+  return tangents ? { tangents } : {};
 }
 
 const rad = Math.PI / 180;
@@ -43,8 +53,44 @@ export function rotationQuaternion([x, y, z]: Vec) {
   });
 }
 
+/** Apply a weighted rotation delta in the current local frame. */
+export function addLocalRotation(
+  base: Vec,
+  reference: Vec,
+  sample: Vec,
+  weight: number,
+  frames?: readonly Keyframe[],
+  sourceStart = 0,
+): Vec {
+  if (reference.every((v, i) => v === sample[i]) || !weight) return base;
+  // Pick one convention for the entire source. Reducing an authored Euler turn
+  // to the shortest arc on each frame would reverse it halfway through.
+  const shortest =
+    !frames?.length ||
+    frames[segment(frames, sourceStart)].interpolation?.rotation ===
+      "spherical";
+  const target = shortest
+    ? sample
+    : (reference.map((a, i) => a + (sample[i] - a) * weight) as Vec);
+  const delta = rotationQuaternion(reference)
+    .invert()
+    .multiply(rotationQuaternion(target));
+  const result = rotationQuaternion(base).multiply(
+    shortest ? new Quaternion().slerp(delta, weight) : delta,
+  );
+  const { x, y, z } = new Euler().setFromQuaternion(result, "XYZ");
+  return [x, y, z].map((angle, i) => {
+    const degrees = angle / rad;
+    const guide = shortest
+      ? base[i]
+      : base[i] + (sample[i] - reference[i]) * weight;
+    const lifted = degrees + 360 * Math.round((guide - degrees) / 360);
+    return Math.abs(lifted) <= 36000 ? lifted : lifted % 360;
+  }) as Vec;
+}
+
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
-function spherical(a: Vec, b: Vec, u: number): Vec {
+export function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
   const q = rotationQuaternion(a).slerp(rotationQuaternion(b), u);
   const { x, y, z } = new Euler().setFromQuaternion(q, "XYZ");
@@ -129,6 +175,12 @@ export function pose(item: Item, time: number): Item {
     const mode = a.interpolation?.[prop];
     if (prop === "rotation" && a.interpolation?.rotation === "spherical")
       return spherical(a.rotation, b.rotation, u);
+    if (prop !== "rotation") {
+      const left = a.tangents?.[prop]?.out;
+      const right = b.tangents?.[prop]?.in;
+      if (left && right)
+        return cubicVector(a[prop], b[prop], left, right, b.time - a.time, u);
+    }
     return a[prop].map((n, i) =>
       held(mode, i) ? n : n + (b[prop][i] - n) * u,
     ) as Vec;
@@ -205,6 +257,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     rotation,
     scale,
     ...outgoing(item, at),
+    ...keyTangents(item, at),
     ...(item.keyframes?.[0]?.appearance &&
       appearanceKey(item.sampledAppearance ? item : pose(item, at))),
   };
@@ -217,6 +270,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     keyframes: [...rest, frame].sort((a, b) => a.time - b.time),
   };
   delete next.sampledWeights;
+  checkCurves(next.keyframes);
   return next;
 }
 
