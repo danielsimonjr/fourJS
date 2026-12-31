@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4444,
-    "e": 14622,
+    "f": 4454,
+    "e": 14649,
     "re": 5323
   },
   "s": {
-    "loc": 1151990,
-    "cls": 834,
-    "int": 1990,
-    "fn": 3744,
+    "loc": 1154256,
+    "cls": 840,
+    "int": 2000,
+    "fn": 3749,
     "tg": 75,
     "en": 25,
-    "co": 2085,
-    "toi": 2215
+    "co": 2088,
+    "toi": 2221
   },
   "c": { "rtc": 0, "toc": 13, "rtf": 0, "tof": 29, "rtp": [] },
   "mod": {
@@ -355,14 +355,18 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 60,
+      "f": 69,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTF",
         "GLTFLoader",
         "PLYLoader",
@@ -372,10 +376,7 @@
         "convertGltf",
         "gltfExtras",
         "gltfSurface",
-        "LDrawConditionalLineMaterial",
-        "WoodGenuses",
-        "Finishes",
-        "GetWoodPreset"
+        "LDrawConditionalLineMaterial"
       ],
       "cls": [
         "MapControls",
@@ -383,7 +384,11 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
@@ -392,11 +397,13 @@
         "WoodNodeMaterial",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
         "MorphAnimMesh",
         "MorphBlendMesh",
         "TileCreasedNormalsPlugin",
         "Volume",
         "VolumeSlice",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -533,16 +540,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTF",
-        "TileCreasedNormalsOptions",
-        "VolumePerpendicularPlane",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike",
+        "GLTF"
       ]
     },
     "packages/fourjs/exports": {

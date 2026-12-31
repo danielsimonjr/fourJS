@@ -39,6 +39,15 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/XYZLoader.js`                          | `./compat/addons/loaders/XYZLoader.js`                          |
 | `three/addons/math/ImprovedNoise.js`                         | `./compat/addons/math/ImprovedNoise.js`                         |
 | `three/addons/math/SimplexNoise.js`                          | `./compat/addons/math/SimplexNoise.js`                          |
+| `three/addons/textures/FlakesTexture.js`                     | `./compat/addons/textures/FlakesTexture.js`                     |
+| `three/addons/lights/LightProbeGenerator.js`                 | `./compat/addons/lights/LightProbeGenerator.js`                 |
+| `three/addons/csm/CSMFrustum.js`                             | `./compat/addons/csm/CSMFrustum.js`                             |
+| `three/addons/csm/CSM.js`                                    | `./compat/addons/csm/CSM.js`                                    |
+| `three/addons/csm/CSMHelper.js`                              | `./compat/addons/csm/CSMHelper.js`                              |
+| `three/addons/misc/ConvexObjectBreaker.js`                   | `./compat/addons/misc/ConvexObjectBreaker.js`                   |
+| `three/addons/utils/GeometryCompressionUtils.js`             | `./compat/addons/utils/GeometryCompressionUtils.js`             |
+| `three/addons/utils/MeshletGeometryUtils.js`                 | `./compat/addons/utils/MeshletGeometryUtils.js`                 |
+| `three/addons/utils/UVsDebug.js`                             | `./compat/addons/utils/UVsDebug.js`                             |
 | `three/addons/misc/Volume.js`                                | `./compat/addons/misc/Volume.js`                                |
 | `three/addons/misc/VolumeSlice.js`                           | `./compat/addons/misc/VolumeSlice.js`                           |
 | `three/addons/misc/MorphAnimMesh.js`                         | `./compat/addons/misc/MorphAnimMesh.js`                         |
@@ -50,7 +59,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/utils/WebGLTextureUtils.js`                    | `./compat/addons/utils/WebGLTextureUtils.js`                    |
 | `three/addons/utils/WebGPUTextureUtils.js`                   | `./compat/addons/utils/WebGPUTextureUtils.js`                   |
 
-On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 29 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
