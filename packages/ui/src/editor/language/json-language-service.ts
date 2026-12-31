@@ -523,7 +523,8 @@ function validateSchema(
     for (const prop of node.properties) {
       present.add(prop.key);
       const propSchema = schema.properties?.[prop.key];
-      if (propSchema) validateSchema(prop.value, propSchema, markers);
+      if (propSchema && Object.hasOwn(schema.properties ?? {}, prop.key))
+        validateSchema(prop.value, propSchema, markers);
     }
     if (schema.required) {
       for (const req of schema.required) {
@@ -608,7 +609,7 @@ function parseJsonWithAst(
 
   function parseObject(depth: number): JsonAstNode {
     const open = next();
-    const obj: Record<string, unknown> = {};
+    const obj = Object.create(null) as Record<string, unknown>;
     const properties: JsonPropertyNode[] = [];
     const seenKeys = new Set<string>();
 
@@ -653,7 +654,12 @@ function parseJsonWithAst(
 
         const valNode = parseValue(depth + 1);
         if (valNode) {
-          obj[key] = valNode.value;
+          Object.defineProperty(obj, key, {
+            value: valNode.value,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
           properties.push({
             key,
             keyRange,
@@ -878,14 +884,25 @@ function findPropertyAt(
   return null;
 }
 
+type SchemaPathStep =
+  | { readonly kind: "property"; readonly key: string }
+  | { readonly kind: "item" };
+
 function resolveSchemaAtPath(
   rootSchema: JsonSchemaNode | undefined,
-  path: readonly string[],
+  path: readonly SchemaPathStep[],
 ): JsonSchemaNode | undefined {
   let cur = rootSchema;
-  for (const segment of path) {
+  for (const step of path) {
     if (!cur) return undefined;
-    cur = cur.properties?.[segment] ?? cur.items;
+    if (step.kind === "item") {
+      cur = cur.items;
+    } else {
+      cur =
+        cur.properties && Object.hasOwn(cur.properties, step.key)
+          ? cur.properties[step.key]
+          : undefined;
+    }
   }
   return cur;
 }
@@ -894,7 +911,7 @@ function computeCompletionContext(
   text: string,
   offset: number,
 ): {
-  path: string[];
+  path: SchemaPathStep[];
   expectingKey: boolean;
   inQuotes: boolean;
   existingKeys: Set<string>;
@@ -954,14 +971,16 @@ function computeCompletionContext(
   }
 
   const top = stack[stack.length - 1];
-  const path: string[] = [];
+  const path: SchemaPathStep[] = [];
   for (const frame of stack) {
     if (
       frame.kind === "object" &&
       frame.afterColon &&
       frame.key !== undefined
     ) {
-      path.push(frame.key);
+      path.push({ kind: "property", key: frame.key });
+    } else if (frame.kind === "array") {
+      path.push({ kind: "item" });
     }
   }
   const expectingKey = top?.kind === "object" && !top.afterColon;
