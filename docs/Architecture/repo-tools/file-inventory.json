@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4443,
+  "totalFiles": 4466,
   "byDisposition": {
     "reachable": 1424,
-    "build-entry": 92,
+    "build-entry": 114,
     "test-only": 4,
     "orphan": 12,
-    "test": 2628,
+    "test": 2629,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2628,
-    "src": 1532,
+    "tests": 2629,
+    "src": 1554,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 704,
+    "fourJS": 727,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -5690,7 +5690,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 116
+      "loc": 113
     },
     {
       "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
@@ -5707,11 +5707,165 @@
       "loc": 319
     },
     {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 133
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 103
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 110
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 30
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 369
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 59
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 27
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 39
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 38
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 37
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 44
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 138
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 27
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 31
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 40
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 31
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 31
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 31
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 248
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 177
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 300
+      "loc": 296
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
@@ -5788,21 +5942,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 158
+      "loc": 160
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 155
+      "loc": 152
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 52
+      "loc": 51
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
@@ -5816,7 +5970,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 51
+      "loc": 109
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8112,7 +8266,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 278
+      "loc": 376
     },
     {
       "file": "packages/fourjs/tests/compat-curves.test.mjs",
@@ -8162,6 +8316,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 316
+    },
+    {
+      "file": "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 557
     },
     {
       "file": "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -30512,14 +30673,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -31016,7 +31177,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -31051,7 +31212,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -31114,7 +31275,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

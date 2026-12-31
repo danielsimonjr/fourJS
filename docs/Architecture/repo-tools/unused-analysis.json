@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 187,
+    "unusedExportCount": 193,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 175,
+    "referencedInModuleCount": 181,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -168,6 +168,22 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts": [
+      "ColorGradingSerializedState"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts": [
+      "ColorWheelOptions"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts": [
+      "CurveEditorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts": [
+      "ColorGradingParams",
+      "ColorWheelParams"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts": [
+      "TSLGraphBundle"
     ],
     "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": [
       "CubeFaceImage",

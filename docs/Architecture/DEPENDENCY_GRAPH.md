@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 59 files
+- **packages/fourjs/compat**: 81 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 342            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 364            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10506,6 +10506,368 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts` - ColorGrading module
+
+**Internal Dependencies:**
+
+| File                              | Imports              | Type   |
+| --------------------------------- | -------------------- | ------ |
+| `./LUT3DStyle.js`                 | `LUT3DStyle`         | Import |
+| `./LUTMath.js`                    | `generate3DLUTData`  | Import |
+| `./modules/Module.js`             | `Module, ModuleJSON` | Import |
+| `./modules/WhiteBalanceModule.js` | `WhiteBalanceModule` | Import |
+| `./modules/ExposureModule.js`     | `ExposureModule`     | Import |
+| `./modules/ContrastModule.js`     | `ContrastModule`     | Import |
+| `./modules/ColorWheelModule.js`   | `ColorWheelModule`   | Import |
+| `./modules/CurvesModule.js`       | `CurvesModule`       | Import |
+| `./modules/SaturationModule.js`   | `SaturationModule`   | Import |
+| `./modules/VibranceModule.js`     | `VibranceModule`     | Import |
+
+**Exports:**
+
+- Classes: `ColorGrading`
+- Interfaces: `ColorGradingSerializedState`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts` - ColorWheel module
+
+**Exports:**
+
+- Classes: `ColorWheel`
+- Interfaces: `ColorWheelOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts` - CurveEditor module
+
+**Internal Dependencies:**
+
+| File                                       | Imports                                                            | Type               |
+| ------------------------------------------ | ------------------------------------------------------------------ | ------------------ |
+| `../../../../../inspector-grade-curves.js` | `copyGradeCurves`                                                  | Import             |
+| `../../../../../inspector-grade-stages.js` | `EditableGradeCurves, InspectorCurveChannel, InspectorGradeCurves` | Import (type-only) |
+| `./LUTMath.js`                             | `evaluateSpline`                                                   | Import             |
+
+**Exports:**
+
+- Classes: `CurveEditor`
+- Interfaces: `CurveEditorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts` - LUT3DStyle module
+
+**Exports:**
+
+- Classes: `LUT3DStyle`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts` - LUTMath module
+
+**Workspace Dependencies:**
+
+| Package          | Import                         |
+| ---------------- | ------------------------------ |
+| `@fourjs/assets` | `parseCubeLut, sampleCubeLut`  |
+| `@fourjs/math`   | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File                                        | Imports                                                          | Type               |
+| ------------------------------------------- | ---------------------------------------------------------------- | ------------------ |
+| `../../../../../inspector-grade-export.js`  | `gradeCube`                                                      | Import             |
+| `../../../../../inspector-grade-curves.js`  | `copyGradeCurves, gradeCurveTransform`                           | Import             |
+| `../../../../../inspector-grade-presets.js` | `INSPECTOR_GRADE_PRESETS, presetStages`                          | Import             |
+| `../../../../../inspector-grade-stages.js`  | `InspectorCurvePoint, InspectorGradeCurves, InspectorGradeStage` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `ColorWheelParams`, `ColorGradingParams`
+- Functions: `createDefaultParams`, `rgbToHsv`, `hsvToRgb`, `evaluateSpline`, `applyColorTransform`, `generate3DLUTData`, `sample3DLUT`, `exportCubeFormat`, `parseCubeFormat`, `exportLUTCanvas`
+- Constants: `LUT_PRESETS`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts` - BrightnessModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `BrightnessModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts` - ColorWheelModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `ColorWheelModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts` - ContrastModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `ContrastModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts` - CurvesModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import     |
+| -------------- | ---------- |
+| `@fourjs/math` | `ColorRGB` |
+
+**Internal Dependencies:**
+
+| File                                          | Imports                                | Type               |
+| --------------------------------------------- | -------------------------------------- | ------------------ |
+| `../../../../../../inspector-grade-curves.js` | `copyGradeCurves, gradeCurveTransform` | Import             |
+| `../../../../../../inspector-grade-stages.js` | `InspectorGradeCurves`                 | Import (type-only) |
+| `./Module.js`                                 | `Module`                               | Import             |
+
+**Exports:**
+
+- Classes: `CurvesModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts` - ExposureHueModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import                         |
+| -------------- | ------------------------------ |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `ExposureHueModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts` - ExposureModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `ExposureModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts` - HueModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import                         |
+| -------------- | ------------------------------ |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `HueModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts` - ImportedCubeModule module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                 |
+| ---------------- | -------------------------------------- |
+| `@fourjs/assets` | `parseCubeLut, sampleCubeLut, CubeLut` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `ImportedCubeModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts` - Module module
+
+**Exports:**
+
+- Classes: `Module`
+- Interfaces: `ModuleJSON`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts` - OutputModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `OutputModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts` - RendererModule module
+
+**Internal Dependencies:**
+
+| File          | Imports              | Type   |
+| ------------- | -------------------- | ------ |
+| `./Module.js` | `Module, ModuleJSON` | Import |
+
+**Exports:**
+
+- Classes: `RendererModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts` - SaturationModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import                         |
+| -------------- | ------------------------------ |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `SaturationModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts` - SatVibranceModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import                         |
+| -------------- | ------------------------------ |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `SatVibranceModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts` - VibranceModule module
+
+**Workspace Dependencies:**
+
+| Package        | Import                         |
+| -------------- | ------------------------------ |
+| `@fourjs/math` | `hsvToRGB, rgbToHSV, ColorRGB` |
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `VibranceModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts` - WhiteBalanceModule module
+
+**Internal Dependencies:**
+
+| File          | Imports  | Type   |
+| ------------- | -------- | ------ |
+| `./Module.js` | `Module` | Import |
+
+**Exports:**
+
+- Classes: `WhiteBalanceModule`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts` - Returns a safe, sandbox-free evaluator function for the registered graph
+
+**Internal Dependencies:**
+
+| File                  | Imports                          | Type   |
+| --------------------- | -------------------------------- | ------ |
+| `./TSLGraphLoader.js` | `TSLGraphLoader, TSLGraphRecord` | Import |
+
+**Exports:**
+
+- Default: `TSLGraphEditor`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts` - TSLGraphLoader module
+
+**Workspace Dependencies:**
+
+| Package             | Import                            |
+| ------------------- | --------------------------------- |
+| `@fourjs/materials` | `analyzeShaderGraph, ShaderGraph` |
+
+**Exports:**
+
+- Classes: `TSLGraphLoader`
+- Interfaces: `TSLGraphRecord`, `TSLGraphBundle`
+
+---
+
 ### `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts` - LightProbeGenerator module
 
 **Internal Dependencies:**
@@ -10789,9 +11151,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletRange, MeshletSet` |
+| Package            | Import                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletSet` |
 
 **Internal Dependencies:**
 
@@ -30934,10 +31296,10 @@ graph TD
         N59[CSMFrustum]
         N60[CSMHelper]
         N61[GLTFExporter]
-        N62[LightProbeGenerator]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...49 more]
+        N62[ColorGrading]
+        N63[ColorWheel]
+        N64[CurveEditor]
+        N65[...71 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31339,17 +31701,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1518   |
+| Total TypeScript Files  | 1540   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 477462 |
-| Total Exports           | 9844   |
+| Total Lines of Code     | 479318 |
+| Total Exports           | 9875   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 810    |
-| Total Interfaces        | 1825   |
-| Total Functions         | 2636   |
+| Total Classes           | 830    |
+| Total Interfaces        | 1833   |
+| Total Functions         | 2646   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1451   |
+| Type-only Imports       | 1454   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

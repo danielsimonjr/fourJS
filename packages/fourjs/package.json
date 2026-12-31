@@ -229,6 +229,94 @@
     "./compat/addons/utils/UVsDebug.js": {
       "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
       "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/ColorGrading.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/ColorGrading.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/ColorGrading.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/ColorWheel.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/ColorWheel.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/ColorWheel.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/CurveEditor.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/CurveEditor.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/CurveEditor.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/LUT3DStyle.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/LUT3DStyle.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/LUT3DStyle.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/LUTMath.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/LUTMath.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/LUTMath.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ContrastModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/CurvesModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ExposureModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/HueModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/HueModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/HueModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/Module.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/Module.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/Module.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/OutputModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/OutputModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/OutputModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/RendererModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/RendererModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/RendererModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/SaturationModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/VibranceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js"
+    },
+    "./compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js": {
+      "types": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js"
+    },
+    "./compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js": {
+      "types": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js"
     }
   },
   "files": [

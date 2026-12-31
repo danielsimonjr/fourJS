@@ -37,6 +37,77 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
+import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
+import { ColorWheel } from "three/addons/inspector/extensions/color-grading/ColorWheel.js";
+import { CurveEditor } from "three/addons/inspector/extensions/color-grading/CurveEditor.js";
+import { LUT3DStyle } from "three/addons/inspector/extensions/color-grading/LUT3DStyle.js";
+import {
+  LUT_PRESETS,
+  applyColorTransform,
+  createDefaultParams,
+  evaluateSpline,
+  exportCubeFormat,
+  exportLUTCanvas,
+  generate3DLUTData,
+  hsvToRgb,
+  parseCubeFormat,
+  rgbToHsv,
+  sample3DLUT,
+} from "three/addons/inspector/extensions/color-grading/LUTMath.js";
+import { BrightnessModule } from "three/addons/inspector/extensions/color-grading/modules/BrightnessModule.js";
+import { ColorWheelModule } from "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js";
+import { ContrastModule } from "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js";
+import { CurvesModule } from "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js";
+import { ExposureHueModule } from "three/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js";
+import { ExposureModule } from "three/addons/inspector/extensions/color-grading/modules/ExposureModule.js";
+import { HueModule } from "three/addons/inspector/extensions/color-grading/modules/HueModule.js";
+import { ImportedCubeModule } from "three/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js";
+import { Module } from "three/addons/inspector/extensions/color-grading/modules/Module.js";
+import { OutputModule } from "three/addons/inspector/extensions/color-grading/modules/OutputModule.js";
+import { RendererModule } from "three/addons/inspector/extensions/color-grading/modules/RendererModule.js";
+import { SatVibranceModule } from "three/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js";
+import { SaturationModule } from "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js";
+import { VibranceModule } from "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js";
+import { WhiteBalanceModule } from "three/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js";
+import TSLGraphEditor from "three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js";
+import { TSLGraphLoader } from "three/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js";
+
+export function verifyInspectorExtensions() {
+  return {
+    ColorGrading,
+    ColorWheel,
+    CurveEditor,
+    LUT3DStyle,
+    LUT_PRESETS,
+    applyColorTransform,
+    createDefaultParams,
+    evaluateSpline,
+    exportCubeFormat,
+    exportLUTCanvas,
+    generate3DLUTData,
+    hsvToRgb,
+    parseCubeFormat,
+    rgbToHsv,
+    sample3DLUT,
+    BrightnessModule,
+    ColorWheelModule,
+    ContrastModule,
+    CurvesModule,
+    ExposureHueModule,
+    ExposureModule,
+    HueModule,
+    ImportedCubeModule,
+    Module,
+    OutputModule,
+    RendererModule,
+    SatVibranceModule,
+    SaturationModule,
+    VibranceModule,
+    WhiteBalanceModule,
+    TSLGraphEditor,
+    TSLGraphLoader,
+  };
+}
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);

@@ -22341,6 +22341,457 @@
           "GLTFExporterPlugin"
         ]
       },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts": {
+        "description": "ColorGrading module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./LUT3DStyle.js",
+            "imports": ["LUT3DStyle"]
+          },
+          {
+            "file": "./LUTMath.js",
+            "imports": ["generate3DLUTData"]
+          },
+          {
+            "file": "./modules/Module.js",
+            "imports": ["Module", "ModuleJSON"]
+          },
+          {
+            "file": "./modules/WhiteBalanceModule.js",
+            "imports": ["WhiteBalanceModule"]
+          },
+          {
+            "file": "./modules/ExposureModule.js",
+            "imports": ["ExposureModule"]
+          },
+          {
+            "file": "./modules/ContrastModule.js",
+            "imports": ["ContrastModule"]
+          },
+          {
+            "file": "./modules/ColorWheelModule.js",
+            "imports": ["ColorWheelModule"]
+          },
+          {
+            "file": "./modules/CurvesModule.js",
+            "imports": ["CurvesModule"]
+          },
+          {
+            "file": "./modules/SaturationModule.js",
+            "imports": ["SaturationModule"]
+          },
+          {
+            "file": "./modules/VibranceModule.js",
+            "imports": ["VibranceModule"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ColorGrading"],
+        "classes": ["ColorGrading"],
+        "interfaces": ["ColorGradingSerializedState"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts": {
+        "description": "ColorWheel module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["ColorWheel"],
+        "classes": ["ColorWheel"],
+        "interfaces": ["ColorWheelOptions"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts": {
+        "description": "CurveEditor module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../../inspector-grade-curves.js",
+            "imports": ["copyGradeCurves"]
+          },
+          {
+            "file": "../../../../../inspector-grade-stages.js",
+            "imports": [
+              "EditableGradeCurves",
+              "InspectorCurveChannel",
+              "InspectorGradeCurves"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./LUTMath.js",
+            "imports": ["evaluateSpline"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CurveEditor"],
+        "classes": ["CurveEditor"],
+        "interfaces": ["CurveEditorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts": {
+        "description": "LUT3DStyle module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["LUT3DStyle"],
+        "classes": ["LUT3DStyle"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts": {
+        "description": "LUTMath module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../../inspector-grade-export.js",
+            "imports": ["gradeCube"]
+          },
+          {
+            "file": "../../../../../inspector-grade-curves.js",
+            "imports": ["copyGradeCurves", "gradeCurveTransform"]
+          },
+          {
+            "file": "../../../../../inspector-grade-presets.js",
+            "imports": ["INSPECTOR_GRADE_PRESETS", "presetStages"]
+          },
+          {
+            "file": "../../../../../inspector-grade-stages.js",
+            "imports": [
+              "InspectorCurvePoint",
+              "InspectorGradeCurves",
+              "InspectorGradeStage"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parseCubeLut", "sampleCubeLut"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": [
+          "createDefaultParams",
+          "LUT_PRESETS",
+          "rgbToHsv",
+          "hsvToRgb",
+          "evaluateSpline",
+          "applyColorTransform",
+          "generate3DLUTData",
+          "sample3DLUT",
+          "exportCubeFormat",
+          "parseCubeFormat",
+          "exportLUTCanvas"
+        ],
+        "interfaces": ["ColorWheelParams", "ColorGradingParams"],
+        "functions": [
+          "createDefaultParams",
+          "rgbToHsv",
+          "hsvToRgb",
+          "evaluateSpline",
+          "applyColorTransform",
+          "generate3DLUTData",
+          "sample3DLUT",
+          "exportCubeFormat",
+          "parseCubeFormat",
+          "exportLUTCanvas"
+        ],
+        "constants": ["LUT_PRESETS"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts": {
+        "description": "BrightnessModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["BrightnessModule"],
+        "classes": ["BrightnessModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts": {
+        "description": "ColorWheelModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ColorWheelModule"],
+        "classes": ["ColorWheelModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts": {
+        "description": "ContrastModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ContrastModule"],
+        "classes": ["ContrastModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts": {
+        "description": "CurvesModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../../../inspector-grade-curves.js",
+            "imports": ["copyGradeCurves", "gradeCurveTransform"]
+          },
+          {
+            "file": "../../../../../../inspector-grade-stages.js",
+            "imports": ["InspectorGradeCurves"],
+            "typeOnly": true
+          },
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["ColorRGB"]
+          }
+        ],
+        "exports": ["CurvesModule"],
+        "classes": ["CurvesModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts": {
+        "description": "ExposureHueModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": ["ExposureHueModule"],
+        "classes": ["ExposureHueModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts": {
+        "description": "ExposureModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ExposureModule"],
+        "classes": ["ExposureModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts": {
+        "description": "HueModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": ["HueModule"],
+        "classes": ["HueModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts": {
+        "description": "ImportedCubeModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parseCubeLut", "sampleCubeLut", "CubeLut"]
+          }
+        ],
+        "exports": ["ImportedCubeModule"],
+        "classes": ["ImportedCubeModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts": {
+        "description": "Module module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["Module"],
+        "classes": ["Module"],
+        "interfaces": ["ModuleJSON"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts": {
+        "description": "OutputModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["OutputModule"],
+        "classes": ["OutputModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts": {
+        "description": "RendererModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module", "ModuleJSON"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["RendererModule"],
+        "classes": ["RendererModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts": {
+        "description": "SatVibranceModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": ["SatVibranceModule"],
+        "classes": ["SatVibranceModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts": {
+        "description": "SaturationModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": ["SaturationModule"],
+        "classes": ["SaturationModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts": {
+        "description": "VibranceModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["hsvToRGB", "rgbToHSV", "ColorRGB"]
+          }
+        ],
+        "exports": ["VibranceModule"],
+        "classes": ["VibranceModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts": {
+        "description": "WhiteBalanceModule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Module.js",
+            "imports": ["Module"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["WhiteBalanceModule"],
+        "classes": ["WhiteBalanceModule"]
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts": {
+        "description": "Returns a safe, sandbox-free evaluator function for the registered graph",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./TSLGraphLoader.js",
+            "imports": ["TSLGraphLoader", "TSLGraphRecord"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts": {
+        "description": "TSLGraphLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["analyzeShaderGraph", "ShaderGraph"]
+          }
+        ],
+        "exports": ["TSLGraphLoader"],
+        "classes": ["TSLGraphLoader"],
+        "interfaces": ["TSLGraphRecord", "TSLGraphBundle"]
+      },
       "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": {
         "description": "LightProbeGenerator module",
         "externalDependencies": [],
@@ -22818,7 +23269,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -79136,6 +79586,28 @@
         "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
         "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts",
+        "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts",
         "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",

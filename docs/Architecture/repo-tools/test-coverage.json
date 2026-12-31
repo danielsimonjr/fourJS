@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1530,
-    "totalTestFiles": 2011,
-    "testedCount": 1321,
+    "totalSourceFiles": 1552,
+    "totalTestFiles": 2012,
+    "testedCount": 1343,
     "untestedCount": 209,
-    "coveragePercent": "86.3",
+    "coveragePercent": "86.5",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1530,
-      "testedActive": 1321,
+      "activeFiles": 1552,
+      "testedActive": 1343,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.3",
+      "percent": "86.5",
       "breakdown": {
         "active_untested": 209
       }
@@ -501,6 +501,28 @@
     "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
     "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts",
+    "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts",
     "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -32923,6 +32945,72 @@
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts": [
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
@@ -32982,6 +33070,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33009,6 +33098,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33034,6 +33124,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33058,6 +33149,7 @@
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33088,6 +33180,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-controls.test.mjs",
@@ -33112,6 +33205,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-controls.test.mjs",
@@ -33134,6 +33228,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33157,6 +33252,7 @@
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33178,6 +33274,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33201,6 +33298,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-loading.test.mjs",
@@ -33224,6 +33322,7 @@
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33252,6 +33351,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33277,6 +33377,7 @@
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33300,6 +33401,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-controls.test.mjs",
@@ -33331,6 +33433,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33356,6 +33459,7 @@
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33381,6 +33485,7 @@
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-loader-utils.test.mjs",
@@ -33403,6 +33508,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33434,6 +33540,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-loading.test.mjs",
@@ -33460,6 +33567,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-lights.test.mjs",
@@ -33487,6 +33595,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33516,6 +33625,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-json-loaders.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
@@ -33544,6 +33654,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33567,6 +33678,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33591,6 +33703,7 @@
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33615,6 +33728,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33640,6 +33754,7 @@
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-controls.test.mjs",
@@ -33667,6 +33782,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -33688,6 +33804,7 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
+      "packages/fourjs/tests/compat-inspector-extensions.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
       "packages/fourjs/tests/compat-light-resources.test.mjs",
       "packages/fourjs/tests/compat-map-transform.test.mjs",
@@ -274452,6 +274569,59 @@
       "packages/fourjs/src/compat/loader-utils.ts",
       "packages/fourjs/src/compat/texture.ts",
       "packages/fourjs/src/compat/image-utils.ts"
+    ],
+    "packages/fourjs/tests/compat-inspector-extensions.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorGrading.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/ColorWheel.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/CurveEditor.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUT3DStyle.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/LUTMath.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/Module.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/HueModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/OutputModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/RendererModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.ts",
+      "packages/fourjs/src/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.ts"
     ],
     "packages/fourjs/tests/compat-interpolants.test.mjs": [
       "packages/fourjs/src/compat/three.ts",

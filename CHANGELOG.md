@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility inspector extensions (color grading & TSL graph)
+
+- Add all 22 `three/addons/inspector/extensions/*` compatibility modules directly on `main`: `color-grading/{ColorGrading,ColorWheel,CurveEditor,LUT3DStyle,LUTMath}.js`, all 15 `color-grading/modules/*.js` grading stages, and `tsl-graph/{TSLGraphEditor,TSLGraphLoader}.js`.
+- Back LUT math, presets, cubic Hermite spline curves, `.cube` parsing/export, and shader graph validation directly on native `fourJS` inspector modules, `@fourjs/math`, `@fourjs/assets`, and `@fourjs/materials` with zero runtime `eval`/`Function` usage.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.
