@@ -118,6 +118,62 @@ export function createVoxVolumeLoader(
   );
 }
 
+type VoxDecoder<Model> = AssetLoader<VoxAsset<Model>> & {
+  parse(file: ArrayBuffer): VoxAsset<Model>;
+};
+
+/** A model with its original, editable XYZI records in MagicaVoxel file axes. */
+export interface VoxChunk extends VoxModel {
+  readonly voxels: Uint8Array;
+}
+
+/** Keep original records alongside each decoded surface for volume conversion and editing. */
+export function createVoxChunkLoader(
+  options: VoxLoaderOptions = {},
+): VoxDecoder<VoxChunk> {
+  return voxLoader("vox-chunks", options, (size, voxels, palette, budget) => {
+    // Each returned chunk owns its editable records without pinning the file.
+    budget.take(voxels.byteLength);
+    return {
+      ...meshVox(size, voxels, palette, budget),
+      voxels: voxels.slice(),
+    };
+  });
+}
+
+/** Rebuild a surface or a dense occupancy grid after editing a model's packed XYZI records. */
+export function rebuildVoxChunk(
+  size: readonly [number, number, number],
+  voxels: Uint8Array,
+  palette: Uint8Array,
+): VoxModel;
+export function rebuildVoxChunk(
+  size: readonly [number, number, number],
+  voxels: Uint8Array,
+): Uint8Array<ArrayBuffer>;
+export function rebuildVoxChunk(
+  size: readonly [number, number, number],
+  voxels: Uint8Array,
+  palette?: Uint8Array,
+): VoxModel | Uint8Array<ArrayBuffer> {
+  if (
+    size.length !== 3 ||
+    size.some((n) => !Number.isInteger(n) || n < 1 || n > 256) ||
+    !(voxels instanceof Uint8Array) ||
+    voxels.length % 4 !== 0 ||
+    voxels.length > 4 * size[0] * size[1] * size[2]
+  )
+    bad("Invalid VOX model data.");
+  const budget = new ModelBudget(
+    meshLoaderSettings({}, "VOX").maximumDecodedBytes,
+    "VOX",
+  );
+  if (palette === undefined) return voxGrid(size, voxels, budget, true);
+  if (!(palette instanceof Uint8Array) || palette.byteLength !== 1024)
+    bad("Invalid VOX palette.");
+  return meshVox(size, voxels, palette, budget);
+}
+
 function voxLoader<Model>(
   name: string,
   options: VoxLoaderOptions,
@@ -127,7 +183,7 @@ function voxLoader<Model>(
     palette: Uint8Array,
     budget: ModelBudget,
   ) => Model,
-): AssetLoader<VoxAsset<Model>> {
+): VoxDecoder<Model> {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
       options,
       "VOX",
@@ -135,14 +191,18 @@ function voxLoader<Model>(
     frame = options.frame ?? 0;
   if (!Number.isSafeInteger(frame) || frame < 0)
     throw new RangeError("Invalid VOX frame.");
-  return {
+  const loader: VoxDecoder<Model> = {
     name,
     async load(response) {
-      const data = new Uint8Array(
-          await readBoundedBytes(response, maximumBytes, () =>
-            bad("Invalid VOX file size."),
-          ),
+      return loader.parse(
+        await readBoundedBytes(response, maximumBytes, () =>
+          bad("Invalid VOX file size."),
         ),
+      );
+    },
+    parse(file) {
+      if (file.byteLength > maximumBytes) bad("Invalid VOX file size.");
+      const data = new Uint8Array(file),
         view = new DataView(data.buffer);
       if (data.length < 20) bad("Invalid VOX file size.");
       const tag = (p: number) =>
@@ -341,4 +401,5 @@ function voxLoader<Model>(
       };
     },
   };
+  return loader;
 }

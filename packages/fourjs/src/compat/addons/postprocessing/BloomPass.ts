@@ -5,7 +5,11 @@ import {
   type GraphEffect,
 } from "@fourjs/render";
 import { BloomBase, bloomSurface } from "./bloom-base.js";
-import type { PassRenderer, PassTarget } from "./Pass.js";
+import {
+  effectDestination,
+  type PassRenderer,
+  type PassTarget,
+} from "./Pass.js";
 
 /** Full-resolution separable Gaussian glow, weighted by the blurred image's alpha. */
 export class BloomPass extends BloomBase {
@@ -74,9 +78,10 @@ export class BloomPass extends BloomBase {
       strength: this.combineUniforms.strength.value,
       sigma: this.#sigma,
     });
+    const output = effectDestination(renderer, target);
     for (const [i, pass] of passes.entries()) {
       const effect = this.#shortKernel?.[i];
-      renderer.native.renderEffect(effect ? { ...pass, effect } : pass);
+      output.renderEffect(effect ? { ...pass, effect } : pass);
     }
   }
 
