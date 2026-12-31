@@ -86,6 +86,14 @@ it("leaves the previous map and UV matrix intact after an invalid replacement", 
   expect(material.map).toBe(map);
   expect(native.map).toBe(map.native);
   expect(native.textureTransformRows[2]).toBe(0.5);
+  bad.mapping = F.EquirectangularReflectionMapping;
+  expect(() => {
+    material.map = bad;
+  }).toThrow(/UV mapping/);
+  expect(material.map).toBe(map);
+  expect(native.map).toBe(map.native);
+  expect(native.textureTransformRows[2]).toBe(0.5);
+  bad.mapping = F.UVMapping;
   bad.dispose();
   expect(() => {
     material.map = bad;

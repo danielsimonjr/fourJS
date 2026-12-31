@@ -63,3 +63,22 @@ export function resolveShaderAttributeReference(
     derived?.get(item.material)?.get(name);
   return read ? (read(shaderDrawSource(item.worldMatrix)) ?? null) : undefined;
 }
+
+let geometryRates: WeakMap<NodeMaterial, ReadonlySet<string>> | undefined;
+
+/** Let selected named vertex inputs take their step rate from each draw's geometry. */
+export function setGeometryAttributeRates(
+  material: NodeMaterial,
+  names: ReadonlySet<string>,
+): void {
+  if (names.size === 0) geometryRates?.delete(material);
+  else (geometryRates ??= new WeakMap()).set(material, new Set(names));
+}
+
+/** Explicit graph declarations remain strict unless the author selected rate inference. */
+export function usesGeometryAttributeRate(
+  material: NodeMaterial,
+  name: string,
+): boolean {
+  return geometryRates?.get(material)?.has(name) ?? false;
+}

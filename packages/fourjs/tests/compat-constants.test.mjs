@@ -43,11 +43,15 @@ it("accepts both mipmap filter spellings and preserves native sampler semantics"
   }
 });
 
-it("keeps native byte and transform constraints when more identifiers are available", () => {
+it("supports half-float textures while rejecting unsupported integer data and interpolation", () => {
   const texture = new F.DataTexture();
   expect(texture.type).toBe(1009);
   texture.type = F.HalfFloatType;
-  expect(() => texture.native).toThrow(/unsigned-byte/);
+  expect(texture.native.format).toBe("rgba16float");
+  const unsupported = new F.DataTexture();
+  unsupported.type = F.UnsignedShortType;
+  expect(() => unsupported.native).toThrow(/unsigned-byte/);
+  unsupported.dispose();
   const track = new GPU.NumberKeyframeTrack(".position[x]", [0, 1], [1, 2]);
   expect(track.getInterpolation()).toBe(2301);
   expect(() => track.setInterpolation(2308)).toThrow(

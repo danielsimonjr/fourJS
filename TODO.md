@@ -4,6 +4,69 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify compatibility WebGPU/TSL pipeline, storage, background/velocity/clipping, and extended physical `material*` accessors (`PassNode`, `ToonOutlinePassNode`, `ReflectorNode`, `RTTNode`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `storage*`, `bufferAttribute*`, `background*`, `velocity`, `clipping*`, `subBuild`, `Three_TSL`, node enums/constants) against native `@fourjs/materials` and `@fourjs/render`.
+
+- [x] Verify compatibility `Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, and `CurveModifier` (`Flow`, `InstancedFlow`) against native implementations.
+
+- [x] Verify compatibility postprocessing passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) against native `@fourjs/render` passes and `EffectComposer` coverage masking.
+
+- [x] Verify compatibility `SkeletonUtils`, `SceneUtils`, `SimplifyModifier`, `TessellateModifier`, `EdgeSplitModifier` and `RectAreaLightHelper` against native `@fourjs/geometry` and compatibility rig/instancing APIs.
+
+- [x] Verify compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader` and `GLTFLoader.setDRACOLoader`/`setKTX2Loader` against native codecs and recorded r187 PVR fixtures.
+
+- [x] Verify `RoomEnvironment`, `DebugEnvironment`, `ColorEnvironment`, `PMREMGenerator.fromScene`/`fromSceneAsync` and WebGL/WebGPU capability helpers against recorded r187 fixtures and browser backends.
+
+- [x] Check clipping, projection and color output in WebGL2 and WebGPU with fractional pixel ratios, multiple cameras, offscreen targets and nested mesh regions.
+
+- [x] Compare geometry edits, morph bounds, tangent frames and decal cloning with native and recorded cases.
+
+- [x] Check all 36 recorded Color operations on both renderer import paths, including typed arrays, interpolation and live color updates.
+
+- [x] Verify cube orientation, individual face refresh, HDR mip levels, readback limits and target restoration on both graphics backends.
+
+- [x] Verify independent HTML paint listeners, live rendering, resource disposal and WebGL format conversion in a browser.
+
+- [x] Check packed source slots, selection, culling, deleted ID reuse and single-draw output on WebGL2 and WebGPU.
+
+- [x] Verify point attributes, linear travel and extrusion paths, vertex alpha and canceled geometry imports.
+
+- [x] Simulate XR session setup, stereo camera updates, input changes and loop handoff with a recording WebGL context.
+- [ ] Validate stereo output, device color and hand input on an XR headset.
+
+- [x] Check compressed texture loaders, invalid byte ranges and native sampling against the recorded reference for cube faces and per-layer changes.
+
+- [x] Check repeated geometry with explicit counts, interleaved attributes and changing vertex input rates on both renderers.
+
+- [x] Verify array layers and volume slices on both GPU backends against the recorded texel values at three mip levels.
+
+- [x] Verify independent material reflections and scene fallback, including live changes to rotation, map replacement and GPU memory after disposal.
+
+- [x] Verify typed diffuse, specular and harmonic lighting inputs. Compare GGX texels on both GPU backends and release lookup textures after graph replacement.
+
+- [x] Check radial depth, captured lighting, shadow receivers and lit materials against WebGL and WebGPU pixels, then verify their material and scene records.
+- [x] Generate and replace environment reflections while preserving HDR values and caller-owned resources. Check scene-lit toon outlines.
+
+- [x] Check camera frusta against disjoint views, inspect light projections and read back depth and normal pixels in both renderers.
+- [x] Exercise mutable animation groups, per-member restoration and packed property mixing. Verify compatibility diagnostics without redirecting native messages.
+
+- [x] Verify camera-facing sprites, shared material state, typed uniform copies and moving rig guides on the compatibility entry points.
+- [x] Test pointer lock, first-person navigation and flight with real keyboard, touch and pointer events. Check teardown and focus loss.
+
+- [x] Verify interleaved joint and weight edits, posed ray hits, attached glTF reimports, Wavefront resource limits and the behavior of rejected texture and mesh edits.
+- [x] Check the margins around inset views and noninteger pixel ratios in both WebGL and WebGPU.
+
+- [x] Compare scene guides, color conversion and texture layout with recorded data. Verify that mesh instances share draws, retain distinct hit IDs and follow edits. Check that stopping a clip restores material colors, light colors, names and visibility.
+
+- [x] Check indexed and non-indexed points, line segments, strips and loops through glTF and GLB exchange.
+
+- [x] Check live line and point updates, export topology, cube face orientation and panorama reflections with native fourJS adapters.
+
+- [x] Route OBJ, PLY and STL exporter imports to the fourJS mesh writers. Test world transforms, draw ranges, material groups, byte order and typed return values.
+
+- [x] Check stereo projection, per-eye layers, drawing-buffer coordinates and level selection from rendered pixels. Preserve secondary UVs and tangents across geometry edits.
+
+- [x] Compare typed shader helpers and animated uniforms in numeric tests and read back the resulting pixels from WebGL and WebGPU.
+
 - [x] Check browser resource loading, frame capture, spatial audio, cache isolation and timers through the opt-in compatibility entry points.
 
 - [x] Compare compatibility curves, nested shape extraction, typed attribute editing and packed interpolants against the existing recorded fixtures and native APIs.

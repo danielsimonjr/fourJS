@@ -322,6 +322,12 @@ export interface GltfPrimitiveRecord {
   readonly indices?: Uint16Array | Uint32Array;
   /** Primitive assembly. */
   readonly mode: GltfPrimitiveMode;
+  /** Original LINE_LOOP (2) or LINE_STRIP (3) order before expansion into segment pairs.
+   * Missing indices mean sequential vertices. The existing validated accessor is retained by reference. */
+  readonly authoredLine?: {
+    readonly mode: 2 | 3;
+    readonly indices?: Uint16Array | Uint32Array;
+  };
   /** Index into {@link GltfAsset.materials}, or `null` for the default. */
   readonly material: number | null;
   /** Variant name to replacement material index, scoped to this primitive. */
@@ -5367,6 +5373,10 @@ function parsePrimitive(
     );
   }
 
+  const authoredLine: GltfPrimitiveRecord["authoredLine"] =
+    modeValue === 2 || modeValue === 3
+      ? { mode: modeValue, indices }
+      : undefined;
   if (modeValue === 2 || modeValue === 3 || modeValue === 5 || modeValue === 6)
     indices = assembleIndices(context, modeValue, indices, vertexCount, where);
 
@@ -5571,6 +5581,7 @@ function parsePrimitive(
     }
   }
   const result: GltfPrimitiveRecord = {
+    ...(authoredLine && { authoredLine }),
     ...(materialVariants && { materialVariants }),
     ...(customAttributes.length && { customAttributes }),
     ...(gaussianSplats && { gaussianSplats }),

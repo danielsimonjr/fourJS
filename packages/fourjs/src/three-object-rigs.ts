@@ -34,7 +34,8 @@ type Material = ThreeMaterialAsset["material"];
 type Slot = Material | readonly Material[];
 type ImportedMesh = Mesh<Slot>;
 
-class BoundSkeleton extends Skeleton {
+/** Three-style bind frames shared by native Object JSON imports and compatibility meshes. */
+export class BoundSkeleton extends Skeleton {
   readonly bindings = new WeakMap<
     Node,
     { matrix: Matrix4; detached: boolean }

@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "./console.js";
 import {
   AssetManager,
   binaryLoader,
@@ -96,7 +97,7 @@ export class Loader<T = unknown, M extends LoadingHooks = LoadingManager> {
     onProgress?: Progress,
     onError?: (error: unknown) => void,
   ): void {
-    void this.request(url, onLoad, onProgress, onError ?? console.error);
+    void this.request(url, onLoad, onProgress, onError ?? reportLoadFailure);
   }
 
   /** Promise counterpart, including support for subclasses overriding load. */

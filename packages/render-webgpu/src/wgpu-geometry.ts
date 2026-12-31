@@ -86,8 +86,15 @@ export function submitMeshDraw(
   record: WgpuGeometryRecord,
   statistics: RenderStatistics | null = null,
   instances?: number,
-  range?: { drawStart?: number; drawCount?: number },
+  range?: {
+    drawStart?: number;
+    drawCount?: number;
+    geometry?: { drawRange?: { instanceCount?: number } };
+  },
 ): boolean {
+  const requested = range?.geometry?.drawRange?.instanceCount;
+  if (instances === undefined && requested !== Infinity) instances = requested;
+  if (instances === 0) return false;
   const indexed = record.indexBuffer !== null && record.indexFormat !== null;
   const command = range?.drawCount === undefined ? record.indirect : undefined;
   if (command && (command.buffer.disposed || command.indexed !== indexed))

@@ -8,22 +8,31 @@ export interface Event {
 }
 type Listener = (this: EventDispatcher, event: Event) => void;
 
+// Keep the dispatcher usable by native subclasses such as BufferAttribute
+// without replacing their native prototype or allocating a table per vertex stream.
+const subscriptions = /* @__PURE__ */ new WeakMap<
+  EventDispatcher,
+  Map<string, Set<Listener>>
+>();
+
 /** Listeners added or removed during dispatch affect subsequent dispatches. */
 export class EventDispatcher {
-  readonly #listeners = new Map<string, Set<Listener>>();
   addEventListener(type: string, listener: Listener): void {
-    const listeners = this.#listeners.get(type) ?? new Set<Listener>();
+    let table = subscriptions.get(this);
+    if (!table)
+      subscriptions.set(this, (table = new Map<string, Set<Listener>>()));
+    const listeners = table.get(type) ?? new Set<Listener>();
     listeners.add(listener);
-    this.#listeners.set(type, listeners);
+    table.set(type, listeners);
   }
   hasEventListener(type: string, listener: Listener): boolean {
-    return this.#listeners.get(type)?.has(listener) ?? false;
+    return subscriptions.get(this)?.get(type)?.has(listener) ?? false;
   }
   removeEventListener(type: string, listener: Listener): void {
-    this.#listeners.get(type)?.delete(listener);
+    subscriptions.get(this)?.get(type)?.delete(listener);
   }
   dispatchEvent(event: Event): void {
-    const listeners = this.#listeners.get(event.type);
+    const listeners = subscriptions.get(this)?.get(event.type);
     if (!listeners) return;
     event.target = this;
     try {

@@ -1,5 +1,8 @@
 import { Matrix3 } from "@fourjs/math";
-import { isRenderTargetTexture } from "@fourjs/render";
+import { isRenderTargetTexture, setMaterialEnvironment } from "@fourjs/render";
+import { Euler } from "./math.js";
+import { Texture, UVMapping } from "./texture.js";
+import { resourceTables, libraries } from "./json-resources.js";
 import { StandardMaterial } from "@fourjs/materials";
 import {
   Color,
@@ -11,6 +14,9 @@ import {
 
 /** Base color, surface, and draw options for metalness and roughness shading. */
 export interface MeshStandardMaterialParameters extends MeshBasicMaterialParameters {
+  envMap?: Texture | null;
+  envMapIntensity?: number;
+  envMapRotation?: Euler;
   emissive?: ColorRepresentation;
   emissiveIntensity?: number;
   roughness?: number;
@@ -22,7 +28,7 @@ export interface MeshStandardMaterialParameters extends MeshBasicMaterialParamet
 /** The native standard material stores the product of emission and intensity. */
 export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
   readonly isMeshStandardMaterial = true;
-  readonly type: string = "MeshStandardMaterial";
+  override readonly type: string = "MeshStandardMaterial";
   #intensity = 1;
   readonly #emissive = new MaterialColor((r, g, b) =>
     this.native.setEmissive(
@@ -45,7 +51,7 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
   // Mesh.syncResources reads native before each draw. Track the last uploaded
   // matrix per material since a texture can be shared by several surfaces.
   #uploadedMatrix?: Matrix3;
-  #syncMap(map: MeshStandardMaterial["map"]) {
+  protected override syncMapTransform(map: MeshStandardMaterial["map"]) {
     if (!map || isRenderTargetTexture(map)) {
       if (this.#uploadedMatrix) {
         super.native.setTextureTransform("map", null);
@@ -58,19 +64,58 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     super.native.setTextureTransform("map", { matrix: map.matrix });
     (this.#uploadedMatrix ??= new Matrix3()).copy(map.matrix);
   }
-  override get map(): MeshMaterialView<StandardMaterial>["map"] {
-    return super.map;
+  #envMap: Texture | null = null;
+  #envMapIntensity = 1;
+  envMapRotation = new Euler();
+
+  /** The surface borrows this cube, PMREM target texture or panorama. */
+  get envMap(): Texture | null {
+    return this.#envMap;
   }
-  override set map(value: MeshMaterialView<StandardMaterial>["map"]) {
-    // Resolve potentially invalid image data before changing either binding.
-    if (value && !isRenderTargetTexture(value) && value.native.disposed)
-      throw new Error("Cannot bind a disposed texture.");
-    this.#syncMap(value);
-    super.map = value;
+  set envMap(value: Texture | null) {
+    if (value !== null) {
+      if (!(value instanceof Texture) || value.mapping === UVMapping)
+        throw new RangeError(
+          "An environment requires cube or equirectangular mapping.",
+        );
+      if (value.disposed) throw new Error("Cannot bind a disposed texture.");
+    }
+    if (!super.native.disposed)
+      setMaterialEnvironment(
+        super.native,
+        value?.nativeCube ?? null,
+        this.#envMapIntensity,
+        this.envMapRotation,
+      );
+    this.#envMap = value;
   }
+  get envMapIntensity() {
+    return this.#envMapIntensity;
+  }
+  set envMapIntensity(value: number) {
+    if (!Number.isFinite(value) || value < 0)
+      throw new RangeError(
+        "Environment intensity must be finite and nonnegative.",
+      );
+    this.#envMapIntensity = value;
+  }
+
   override get native() {
-    this.#syncMap(super.map);
+    this.syncMapTransform(super.map);
+    // Resolve again on draw so in-place rotations, updated panoramas and
+    // disposal of borrowed textures are visible without a material rebuild.
+    if (this.#envMap && !super.native.disposed)
+      setMaterialEnvironment(
+        super.native,
+        this.#envMap.nativeCube,
+        this.#envMapIntensity,
+        this.envMapRotation,
+      );
     return super.native;
+  }
+  override dispose(): void {
+    if (this.#envMap) setMaterialEnvironment(super.native, null);
+    super.dispose();
   }
 
   get emissive(): Color {
@@ -112,8 +157,13 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     this.native.alphaCutoff = value === 0 ? null : value;
   }
 
-  #apply(options: MeshStandardMaterialParameters): void {
-    super.setValues(options);
+  #apply(options: MeshStandardMaterialParameters, copyUserData = true): void {
+    super.setValues(options, copyUserData);
+    if (options.envMapRotation !== undefined)
+      this.envMapRotation.copy(options.envMapRotation);
+    if (options.envMapIntensity !== undefined)
+      this.envMapIntensity = options.envMapIntensity;
+    if (options.envMap !== undefined) this.envMap = options.envMap;
     if (options.emissive !== undefined) this.#emissive.set(options.emissive);
     if (options.flatShading !== undefined)
       this.flatShading = options.flatShading;
@@ -125,13 +175,24 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     ] as const)
       if (options[field] !== undefined) this[field] = options[field];
   }
-  override setValues(options: MeshStandardMaterialParameters): void {
-    this.#apply(options);
+  override setValues(
+    options: MeshStandardMaterialParameters,
+    copyUserData = true,
+  ): void {
+    this.#apply(options, copyUserData);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
+    const tables = resourceTables(meta);
+    const base = super.toJSON(tables);
+    const envMap = this.#envMap?.toJSON(tables);
     return {
-      ...super.toJSON(meta),
-      envMapIntensity: 1,
+      ...base,
+      ...(meta === undefined || typeof meta === "string"
+        ? libraries(tables)
+        : {}),
+      ...(envMap && { envMap: envMap.uuid }),
+      envMapRotation: this.envMapRotation.toArray(),
+      envMapIntensity: this.envMapIntensity,
       emissive: this.emissive.getHex(),
       emissiveIntensity: this.emissiveIntensity,
       metalness: this.metalness,
@@ -140,11 +201,11 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
       alphaTest: this.alphaTest,
     };
   }
-  copy(source: MeshStandardMaterial): this {
+  override copy(source: MeshStandardMaterial): this {
     this.setValues(source);
     return this;
   }
-  clone(): MeshStandardMaterial {
+  override clone(): MeshStandardMaterial {
     return new MeshStandardMaterial(this);
   }
 }
@@ -343,14 +404,20 @@ export class MeshPhysicalMaterial extends MeshStandardMaterial {
     for (const field of physicalScalars)
       if (options[field] !== undefined) this[field] = options[field];
   }
-  override setValues(options: MeshPhysicalMaterialParameters): void {
-    super.setValues(options);
+  override setValues(
+    options: MeshPhysicalMaterialParameters,
+    copyUserData = true,
+  ): void {
+    super.setValues(options, copyUserData);
     this.#applyPhysical(options);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
     const fields = super.toJSON(meta);
     for (const field of physicalScalars)
       if (field !== "ior") fields[field] = this[field];
+    // Reflectivity only represents indices from 1 through 7/3.
+    // Preserve out-of-range native values with the explicit optical index.
+    if (this.ior === 0 || this.ior > 7 / 3) fields.ior = this.ior;
     return {
       ...fields,
       iridescenceThicknessMinimum: 100,

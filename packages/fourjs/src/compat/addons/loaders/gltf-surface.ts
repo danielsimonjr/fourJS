@@ -1,5 +1,10 @@
 import type { GltfMaterialRecord } from "@fourjs/assets";
 import {
+  registerExtendedTextureFormats,
+  textureBlockLayouts,
+  type TextureBlockFormat,
+} from "@fourjs/core";
+import {
   STANDARD_TEXTURE_SLOTS,
   type StandardMaterial,
 } from "@fourjs/materials";
@@ -11,13 +16,22 @@ import {
   FrontSide,
   MeshBasicMaterial,
 } from "../../basic.js";
+import { CompressedTexture } from "../../compressed-texture.js";
+import {
+  LineBasicMaterial,
+  PointsMaterial,
+} from "../../primitive-materials.js";
 import { MeshPhysicalMaterial, MeshStandardMaterial } from "../../standard.js";
 import {
   DataTexture,
   NearestFilter,
   RepeatWrapping,
   SRGBColorSpace,
+  type BlockMip,
 } from "../../texture.js";
+
+/** Loaded 2D texture resource owned by a compatibility glTF document. */
+export type GltfCompatTexture = DataTexture | CompressedTexture;
 
 /** Map object extras without interpreting user-selected property names as methods. */
 export function gltfExtras(value: unknown): Record<string, unknown> {
@@ -26,11 +40,13 @@ export function gltfExtras(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function pixels(source: NativeTexture) {
+function pixels(source: NativeTexture): GltfCompatTexture {
   const {
     width,
     height,
     data,
+    levels,
+    format,
     wrap,
     wrapT,
     filter,
@@ -38,14 +54,29 @@ function pixels(source: NativeTexture) {
     mipmaps,
     colorSpace,
   } = source.source;
-  const texture = new DataTexture(data, width, height);
   const horizontal = wrap ?? "repeat";
   const magnify = filter ?? "linear";
+  let texture: GltfCompatTexture;
+  if (levels && levels.length > 0 && format && format !== "rgba8unorm") {
+    registerExtendedTextureFormats();
+    const layout = textureBlockLayouts[format as TextureBlockFormat];
+    if (!layout)
+      throw new RangeError(`Unsupported compressed glTF format: ${format}`);
+    const blockMips: BlockMip[] = levels.map((bytes, i) => ({
+      width: Math.max(1, width >> i),
+      height: Math.max(1, height >> i),
+      data: bytes,
+    }));
+    texture = new CompressedTexture(blockMips, width, height, layout[3]);
+    texture.generateMipmaps = false;
+  } else {
+    texture = new DataTexture(data, width, height);
+    texture.generateMipmaps = !!mipmaps;
+  }
   texture.wrapS = RepeatWrapping + wraps.indexOf(horizontal);
   texture.wrapT = RepeatWrapping + wraps.indexOf(wrapT ?? horizontal);
   texture.magFilter = NearestFilter + filters.indexOf(magnify);
   texture.minFilter = NearestFilter + filters.indexOf(minFilter ?? magnify);
-  texture.generateMipmaps = !!mipmaps;
   if (colorSpace === "srgb") texture.colorSpace = SRGBColorSpace;
   return texture;
 }
@@ -56,9 +87,11 @@ const rgb = ([r, g, b]: readonly number[]) => new Color(r, g, b);
 export function gltfSurface(
   source: StandardMaterial,
   record: GltfMaterialRecord | undefined,
-  textures: Set<DataTexture>,
+  textures: Set<GltfCompatTexture>,
+  mode: "triangles" | "lines" | "points",
+  vertexColors: boolean,
 ) {
-  const images = new Map<string, DataTexture>();
+  const images = new Map<string, GltfCompatTexture>();
   for (const [i, slot] of STANDARD_TEXTURE_SLOTS.entries()) {
     const bound = source[slot];
     if (!(bound instanceof NativeTexture)) continue;
@@ -91,9 +124,19 @@ export function gltfSurface(
     side: source.side === "double" ? DoubleSide : FrontSide,
     transparent: source.transparent,
     depthWrite: !source.transparent,
-    vertexColors: source.vertexColors,
+    vertexColors,
     map: images.get("map"),
   } as const;
+  if (mode === "points") {
+    // glTF specifies points, but no screen footprint or attenuation.
+    return new PointsMaterial({
+      ...common,
+      size: 1,
+      sizeAttenuation: false,
+      alphaTest: source.alphaCutoff ?? 0,
+    });
+  }
+  if (mode === "lines") return new LineBasicMaterial(common);
   if (
     source.unlit &&
     source.alphaCutoff === null &&

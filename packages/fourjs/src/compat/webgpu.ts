@@ -1,14 +1,41 @@
+import type { Rectangle2 } from "@fourjs/math";
 import {
   WebgpuRenderer,
+  WgpuBatching,
+  copyWebgpuTextureSlice,
+  readWebgpuTextureSlice,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { instanceBatching } from "./instance-batching.js";
+import {
+  type TextureSlice,
+  type RenderTarget as NativeTarget,
+} from "@fourjs/render";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
+export { WebGLCubeRenderTarget as CubeRenderTarget } from "./render-target.js";
+export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
 export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 
 /** Await init before the first synchronous draw or call renderAsync. */
 export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   readonly isWebGPURenderer = true;
+  protected override layerLimits(volume: boolean) {
+    const limits = this.native.nativeDevice?.limits;
+    const layers = volume
+      ? (limits?.maxTextureDimension3D ?? 2048)
+      : (limits?.maxTextureArrayLayers ?? 256);
+    return { edge: volume ? layers : this.capabilities.maxTextureSize, layers };
+  }
+  protected override copyLayer(surface: NativeTarget, slice: TextureSlice) {
+    copyWebgpuTextureSlice(this.native, surface, slice);
+  }
+  protected override readLayer(slice: TextureSlice, region: Rectangle2) {
+    return readWebgpuTextureSlice(this.native, slice, region);
+  }
+  protected override enableInstances(): void {
+    this.native.batching ??= instanceBatching(new WgpuBatching());
+  }
   #loopRequest = 0;
   /** Initialize before starting a loop. Later requests supersede pending ones. */
   async setAnimationLoop(callback: ((time: number) => void) | null) {
@@ -22,85 +49,60 @@ export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   }
 }
 
-import { NodeMaterialBuilder, type NodeMaterial } from "@fourjs/materials";
-import { Color, type ColorRepresentation } from "./basic.js";
-import { vec4, type TslNode } from "./tsl.js";
+export {
+  NodeMaterial,
+  MeshBasicNodeMaterial,
+  MeshNormalNodeMaterial,
+  MeshMatcapNodeMaterial,
+  type NodeMaterialParameters,
+  type MeshBasicNodeMaterialParameters,
+  type MeshNormalNodeMaterialParameters,
+  type MeshMatcapNodeMaterialParameters,
+} from "./node-material.js";
+export * from "./node-lighting.js";
+export * from "./node-primitives.js";
 
-/** Basic unlit surface accepting deferred numeric color and opacity expressions. */
-export class MeshBasicNodeMaterial {
-  readonly isMaterial = true;
-  readonly isNodeMaterial = true;
-  readonly isMeshBasicNodeMaterial = true;
-  readonly type = "MeshBasicNodeMaterial";
-  readonly color: Color;
-  colorNode: TslNode | null = null;
-  opacityNode: TslNode | null = null;
-  transparent = false;
-  visible = true;
-  opacity = 1;
-  wireframe = false;
-  depthTest = true;
-  depthWrite = true;
-  #colorNode?: TslNode | null;
-  #opacityNode?: TslNode | null;
-  #constant = new Color();
-  #native?: NodeMaterial;
-  constructor(
-    options: {
-      color?: ColorRepresentation;
-      colorNode?: TslNode;
-      opacityNode?: TslNode;
-      opacity?: number;
-      transparent?: boolean;
-    } = {},
-  ) {
-    this.color = new Color(options.color);
-    this.colorNode = options.colorNode ?? null;
-    this.opacityNode = options.opacityNode ?? null;
-    this.opacity = options.opacity ?? 1;
-    this.transparent = options.transparent ?? false;
-  }
-  get native() {
-    if (
-      !this.#native ||
-      this.colorNode !== this.#colorNode ||
-      this.opacityNode !== this.#opacityNode ||
-      (!this.colorNode && !this.#constant.equals(this.color)) ||
-      this.#native.transparent !== this.transparent
-    ) {
-      const builder = new NodeMaterialBuilder();
-      const expr = (
-        this.colorNode ?? vec4(this.color.r, this.color.g, this.color.b, 1)
-      ).build(builder);
-      const type = builder.typeOf(expr);
-      let color;
-      if (type === "float") color = builder.vec4(expr, expr, expr, 1);
-      else if (type === "vec3") color = builder.vec4(expr, 1);
-      else if (type === "vec4") color = expr;
-      else throw new TypeError("Use float, vec3 or vec4 for colorNode.");
-      if (!this.transparent) color = builder.vec4(color.swizzle("xyz"), 1);
-      else if (this.opacityNode)
-        color = builder.vec4(
-          color.swizzle("xyz"),
-          color.swizzle("w").multiply(this.opacityNode.build(builder)),
-        );
-      builder.output.color = color;
-      const next = builder.build({ transparent: this.transparent });
-      this.#native?.dispose();
-      this.#native = next;
-      this.#constant.copy(this.color);
-      this.#colorNode = this.colorNode;
-      this.#opacityNode = this.opacityNode;
-    }
-    this.#native.visible = this.visible;
-    this.#native.depthTest = this.depthTest;
-    this.#native.depthWrite = this.depthWrite;
-    this.#native.opacity =
-      this.transparent && !this.opacityNode ? this.opacity : 1;
-    return this.#native;
-  }
-  dispose() {
-    this.#native?.dispose();
-    this.#native = undefined;
-  }
-}
+export {
+  Line2NodeMaterial,
+  type Line2NodeMaterialParameters,
+} from "./wide-line-material.js";
+export { NodeMaterialObserver } from "@fourjs/materials";
+export { NodeUtils } from "./tsl-utils.js";
+export {
+  InspectorBase,
+  NodeError,
+  StackTrace,
+  NodeAccess,
+  NodeShaderStage,
+  NodeType,
+  NodeUpdateType,
+  defaultBuildStages,
+  defaultShaderStages,
+  shaderStages,
+  vectorComponents,
+  RendererUtils,
+  type SavedRendererState,
+} from "./tsl-node-meta.js";
+export {
+  PassNode,
+  ToonOutlinePassNode,
+  ReflectorNode,
+  RTTNode,
+  RenderOutputNode,
+  type CompatReflectorOptions,
+} from "./tsl-pipeline.js";
+export {
+  QuadMesh,
+  PostProcessing,
+  RenderPipeline,
+  ClippingGroup,
+  BundleGroup,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  IndirectStorageBufferAttribute,
+  StorageTexture,
+  Storage3DTexture,
+  StorageArrayTexture,
+  type QuadRenderHost,
+} from "./webgpu-core.js";
+export * as TSL from "./tsl.js";

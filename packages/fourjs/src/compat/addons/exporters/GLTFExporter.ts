@@ -1,7 +1,15 @@
+import { requireReadableFields } from "../../gl-buffer-attribute.js";
+import { reportLoadFailure } from "../../console.js";
 import {
   parseThreeAnimationClip,
   parseThreeTrackPath,
 } from "@fourjs/animation";
+import {
+  BufferGeometry as NativeGeometry,
+  MAX_MORPH_TARGETS,
+  geometryPrimitiveRange,
+} from "@fourjs/geometry";
+import { drawGeometry } from "../../mesh-geometry.js";
 import { Group, type Node } from "@fourjs/scene";
 import {
   exportMeshSceneGlbAsync,
@@ -9,11 +17,21 @@ import {
   type MeshSceneGlbAsyncOptions,
 } from "../../../export-mesh-scene.js";
 import type { DecompressTexture } from "../../../export-texture-pixels.js";
-import { type AnimationClip, KeyframeTrack } from "../../animation.js";
+import {
+  type AnimationClip,
+  KeyframeTrack,
+  InterpolateLinear,
+  InterpolateDiscrete,
+} from "../../animation.js";
+import { PropertyBinding } from "../../property-binding.js";
 import { DirectionalLight, SpotLight } from "../../lights.js";
 import { Quaternion, Vector3 } from "../../math.js";
 import type { BufferGeometry } from "../../geometry.js";
+import { BatchedMesh } from "../../batched-mesh.js";
+import { InstancedMesh } from "../../instanced-mesh.js";
+import { SkinnedMesh } from "../../skinning.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
+import { Line, LineLoop, LineSegments, Points } from "../../primitives.js";
 import { type Object3D, Scene } from "../../object3d.js";
 
 type Input = Object3D | readonly Object3D[];
@@ -26,13 +44,66 @@ type Document = Definition & {
   extensionsRequired?: string[];
 };
 type Result = Document | ArrayBuffer;
-type ExportMesh = Mesh<
-  BufferGeometry,
-  MeshSurface & { name?: string; userData?: Definition }
->;
+type ExportMesh =
+  | Line
+  | Points
+  | Mesh<
+      BufferGeometry,
+      MeshSurface & { name?: string; userData?: Definition }
+    >;
 function isMesh(object?: Object3D): object is ExportMesh {
-  return object instanceof Mesh;
+  return (
+    object instanceof Mesh || object instanceof Line || object instanceof Points
+  );
 }
+function lineMode(line: Line) {
+  return line instanceof LineSegments ? 1 : line instanceof LineLoop ? 2 : 3;
+}
+
+// glTF has connected line modes, whereas native GPU draws expand them
+// into independent pairs. Encode the original stream with element stride
+// one, then set the glTF mode before plugins see the mesh definition.
+class PrimitiveViews {
+  readonly #views = new Map<NativeGeometry, Map<number, NativeGeometry>>();
+  get(object: Line | Points) {
+    const source = object.geometry.native;
+    const mode = object instanceof Line ? lineMode(object) : 0;
+    let modes = this.#views.get(source);
+    if (!modes) {
+      modes = new Map<number, NativeGeometry>();
+      this.#views.set(source, modes);
+    }
+    const existing = modes.get(mode);
+    if (existing) return existing;
+    const { positions, normals, uvs, uvs1, tangents, colors, indices } = source;
+    const view = new NativeGeometry({
+      mode: "points",
+      positions,
+      normals,
+      uvs,
+      uvs1,
+      tangents,
+      colors,
+      indices,
+    });
+    modes.set(mode, view);
+    for (const [name, attribute] of source.attributes?.entries() ?? [])
+      view.setAttribute(name, attribute);
+    view.setDrawRange(source.drawRange.start, source.drawRange.count);
+    const { start, count } = geometryPrimitiveRange(view);
+    if (count < (mode === 0 ? 1 : 2))
+      throw new RangeError(
+        "glTF needs at least one point or two line vertices.",
+      );
+    if (mode === 1 && count % 2) view.setDrawRange(start, count - 1);
+    return view;
+  }
+  dispose() {
+    for (const modes of this.#views.values())
+      for (const view of modes.values()) view.dispose();
+  }
+}
+
 type MaybeAsync = void | PromiseLike<void>;
 
 /** glTF output format and scene selection. Animations always use local TRS. */
@@ -76,45 +147,85 @@ class LooseRoots extends Group {
 
 function animation(clip: AnimationClip, roots: readonly Object3D[]) {
   const nodes: Node[] = [];
-  const native = parseThreeAnimationClip(
-    {
-      name: clip.name || clip.uuid,
-      tracks: clip.tracks.map((track) => KeyframeTrack.toJSON(track)),
-    },
-    {
-      mapPath(name) {
-        if (name.length > 1024)
-          throw new RangeError("Animation track name too long.");
-        const path = parseThreeTrackPath(name);
-        const key = path.propertyName;
-        if (
-          path.objectName ||
-          path.propertyIndex !== undefined ||
-          !(key === "position" || key === "quaternion" || key === "scale")
-        )
-          throw new RangeError(
-            "glTF requires complete transform tracks: " + name,
-          );
-        const target = path.nodeName;
-        let found: Object3D | undefined;
-        for (const root of roots) {
-          found =
-            target && target !== "."
-              ? (root.getObjectByProperty("uuid", target) ??
-                root.getObjectByName(target))
-              : root;
-          if (found) break;
-        }
-        if (!found) throw new RangeError("Unknown animation target: " + name);
-        const index = nodes.push(found.native) - 1;
-        return (
+  // Expand packed weights into the same scalar layout as the native writer.
+  // Only generated numeric paths enter the native clip.
+  const tracks: ReturnType<typeof KeyframeTrack.toJSON>[] = [];
+  let morphValues = 0;
+  for (const track of clip.tracks) {
+    const name = track.name;
+    if (name.length > 1024)
+      throw new RangeError("Animation track name too long.");
+    const path = parseThreeTrackPath(name);
+    const key = path.propertyName;
+    const morph = key === "morphTargetInfluences";
+    if (
+      path.objectName ||
+      (!morph &&
+        (path.propertyIndex !== undefined ||
+          !(key === "position" || key === "quaternion" || key === "scale")))
+    )
+      throw new RangeError("glTF requires complete transform tracks: " + name);
+    const target = path.nodeName;
+    let found: Object3D | undefined;
+    for (const root of roots) {
+      found =
+        target && target !== "."
+          ? (root.getObjectByProperty("uuid", target) ??
+            root.getObjectByName(target))
+          : root;
+      if (found) break;
+    }
+    if (!found) throw new RangeError("Unknown animation target: " + name);
+    const index = nodes.push(found.native) - 1;
+    if (morph) {
+      const interpolation = track.getInterpolation();
+      const selector = path.propertyIndex;
+      const binding = new PropertyBinding(
+        found,
+        ".morphTargetInfluences" +
+          (selector === undefined ? "" : "[" + selector + "]"),
+      );
+      const lanes = binding.lanes;
+      morphValues += track.values.length;
+      if (
+        morphValues > 4194304 ||
+        lanes.length > MAX_MORPH_TARGETS ||
+        track.ValueTypeName !== "number" ||
+        lanes.length !== track.getValueSize() ||
+        (interpolation !== InterpolateLinear &&
+          interpolation !== InterpolateDiscrete)
+      )
+        throw new RangeError(
+          "glTF requires linear or stepped morph weights with a matching palette of at most four targets.",
+        );
+      lanes.forEach((lane, slot) => {
+        tracks.push({
+          name: "morphWeights." + index + "." + lane.key,
+          type: "number",
+          times: Array.from(track.times),
+          values: Array.from(
+            track.times,
+            (_, i) => track.values[i * lanes.length + slot],
+          ),
+          interpolation,
+        });
+      });
+    } else
+      tracks.push({
+        ...KeyframeTrack.toJSON(track),
+        name:
           "nodes." +
           index +
           ".transform." +
-          (key === "quaternion" ? "rotation" : key)
-        );
-      },
+          (key === "quaternion" ? "rotation" : key),
+      });
+  }
+  const native = parseThreeAnimationClip(
+    {
+      name: clip.name || clip.uuid,
+      tracks: tracks.map((track, i) => ({ ...track, name: String(i) })),
     },
+    { mapPath: (name) => tracks[Number(name)].name },
   );
   return { clip: native, nodes };
 }
@@ -166,6 +277,7 @@ async function writeDefinitions(
       if (!seen.has(mesh)) {
         seen.add(mesh);
         for (const primitive of mesh.primitives as Definition[]) {
+          if (object instanceof Line) primitive.mode = lineMode(object);
           if (typeof primitive.material !== "number") continue;
           const material = json.materials![primitive.material];
           if (seen.has(material)) continue;
@@ -223,7 +335,7 @@ export class GLTFExporter {
     error?: (error: unknown) => void,
     options?: GLTFExporterOptions,
   ) {
-    void this.parseAsync(input, options).then(done, error ?? console.error);
+    void this.parseAsync(input, options).then(done, error ?? reportLoadFailure);
   }
   async parseAsync(
     input: Input,
@@ -248,10 +360,36 @@ export class GLTFExporter {
     for (const root of roots) {
       root.updateMatrixWorld();
       root.traverse((object) => {
+        if ("isLineSegments2" in object)
+          throw new TypeError(
+            "Export centerlines as LineSegments before exporting a wide line.",
+          );
+        if (object instanceof BatchedMesh)
+          throw new TypeError(
+            "Expand BatchedMesh before exporting this format.",
+          );
+        if (object instanceof InstancedMesh)
+          throw new TypeError(
+            "Expand InstancedMesh before exporting this format.",
+          );
+        if (isMesh(object)) {
+          requireReadableFields(object.geometry);
+          if (
+            object instanceof Mesh &&
+            (object.morphTargetInfluences?.length ?? 0) > MAX_MORPH_TARGETS
+          )
+            throw new RangeError(
+              "glTF supports at most four native morph targets.",
+            );
+        }
+        // Publish edits to the bind mode or inverse matrices before export,
+        // even when the application hasn't rendered a frame yet.
+        if (object instanceof SkinnedMesh) object.syncResources();
         objects.set(object.native, object);
         if (
           object instanceof DirectionalLight ||
           object instanceof SpotLight ||
+          object instanceof Line ||
           (isMesh(object) &&
             (object.material.name ||
               Object.keys(object.material.userData ?? {}).length))
@@ -262,6 +400,7 @@ export class GLTFExporter {
     }
     if (loose.length) scenes.push(new LooseRoots(loose));
     const opts = writer.options;
+    const views = new PrimitiveViews();
     const config: MeshSceneGlbAsyncOptions = {
       cameras: true,
       lights: true,
@@ -278,7 +417,10 @@ export class GLTFExporter {
         const mesh = objects.get(node);
         if (isMesh(mesh))
           return {
-            geometry: mesh.geometry.native,
+            geometry:
+              mesh instanceof Mesh
+                ? drawGeometry(mesh.geometry)
+                : views.get(mesh),
             material: mesh.material.native,
           };
       },
@@ -295,13 +437,17 @@ export class GLTFExporter {
     let binary: ArrayBuffer | undefined;
     let end = 0;
     let source: string;
-    if (opts.binary) {
-      binary = await exportMeshSceneGlbAsync(scenes, config);
-      if (!editDocument) return binary;
-      const length = new DataView(binary).getUint32(12, true);
-      end = 20 + length;
-      source = new TextDecoder().decode(new Uint8Array(binary, 20, length));
-    } else source = await exportMeshSceneGltfAsync(scenes, config);
+    try {
+      if (opts.binary) {
+        binary = await exportMeshSceneGlbAsync(scenes, config);
+        if (!editDocument) return binary;
+        const length = new DataView(binary).getUint32(12, true);
+        end = 20 + length;
+        source = new TextDecoder().decode(new Uint8Array(binary, 20, length));
+      } else source = await exportMeshSceneGltfAsync(scenes, config);
+    } finally {
+      views.dispose();
+    }
     const json = Object.assign(writer.json, JSON.parse(source) as Document);
     if (!editDocument) return json;
     await writeDefinitions(writer, plugins, nodes);

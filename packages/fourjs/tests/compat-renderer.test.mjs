@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -13,6 +14,9 @@ import {
   PerspectiveCamera,
   Color,
   Vector2,
+  Vector4,
+  ArrayCamera,
+  WebGLCubeRenderTarget,
   LinearSRGBColorSpace,
   Group,
 } from "../src/compat/webgpu.js";
@@ -35,10 +39,12 @@ function device(Backend, element, floatRenderTargets = false) {
   if (Backend === WebglRenderer)
     vi.spyOn(b, "initialized", "get").mockReturnValue(true);
   vi.spyOn(b, "capabilities", "get").mockReturnValue({ floatRenderTargets });
-  const resize = vi.spyOn(b, "resize").mockImplementation((w, h) => {
-    element.width = w;
-    element.height = h;
-  });
+  const resize = vi
+    .spyOn(b, "resize")
+    .mockImplementation((w, h, resolution = 1) => {
+      element.width = Math.round(w * resolution);
+      element.height = Math.round(h * resolution);
+    });
   const render = vi.spyOn(b, "render").mockImplementation(() => {});
   const effect = vi.spyOn(b, "renderEffect").mockImplementation(() => {});
   const read = vi
@@ -68,6 +74,7 @@ it("synchronizes canvas dimensions, resolves sRGB once and keeps linear targets 
   r.setSize(17, 11);
   expect(c.style).toEqual({ width: "17px", height: "11px" });
   r.setPixelRatio(1.5);
+  expect(d.resize).toHaveBeenLastCalledWith(25 / 1.5, 16 / 1.5, 1.5);
   expect(r.getSize(new Vector2()).toArray()).toEqual([17, 11]);
   expect(r.getDrawingBufferSize(new Vector2()).toArray()).toEqual([25, 16]);
   expect(() => r.setPixelRatio(0)).toThrow(RangeError);
@@ -128,7 +135,7 @@ it("waits for WebGPU initialization once across async renders and cancels old fr
   expect(c.width).toBe(10);
   await Promise.all([r.renderAsync(s, camera), r.renderAsync(s, camera)]);
   expect(d.initialize).toHaveBeenCalledTimes(1);
-  expect(d.resize).toHaveBeenCalledWith(10, 20);
+  expect(d.resize).toHaveBeenCalledWith(10, 20, 1);
   expect(d.effect).toHaveBeenCalledTimes(2);
   await expect(r.setAnimationLoop(() => {})).rejects.toThrow(/scheduler/);
   expect(r.getAnimationLoop()).toBeNull();
@@ -234,3 +241,208 @@ it.each([MeshBasicMaterial, MeshStandardMaterial])(
     target.dispose();
   },
 );
+
+it.each([
+  [WebGLRenderer, WebglRenderer],
+  [WebGPURenderer, WebgpuRenderer],
+])(
+  "keeps %s canvas state independent from cameras and targets",
+  async (Renderer, Backend) => {
+    const c = canvas();
+    const { render, effect } = device(Backend, c);
+    const r = new Renderer({ canvas: c });
+    const scene = new Scene(),
+      camera = new PerspectiveCamera(),
+      rect = new Vector4();
+    const target = new WebGLRenderTarget(9, 7);
+    const cube = new WebGLCubeRenderTarget(8);
+    function draw(source = camera) {
+      r.render(scene, source);
+      return render.mock.lastCall[1][0];
+    }
+    try {
+      r.setSize(20, 10);
+      r.setDrawingBufferSize(17, 11, 1.5);
+      expect(c.style).toEqual({ width: "20px", height: "10px" });
+      expect(r.getViewport(rect)).toBe(rect);
+      expect(rect.toArray()).toEqual([0, 0, 17, 11]);
+      expect(r.getScissor(rect).toArray()).toEqual([0, 0, 17, 11]);
+      expect(r.getScissorTest()).toBe(false);
+      expect(r.getCurrentViewport(rect).toArray()).toEqual([0, 0, 25, 16]);
+      expect(r.getDrawingBufferSize(new Vector2()).toArray()).toEqual([25, 16]);
+      const authored = new Vector4(2, 3, 12, 6);
+      r.setViewport(authored);
+      authored.set(4, 1, 5, 8);
+      r.setScissor(authored);
+      authored.set(0, 0, 1, 1);
+      r.setScissorTest(true);
+      await r.init();
+      expect(r.getViewport(rect).toArray()).toEqual([2, 3, 12, 6]);
+      expect(r.getCurrentViewport(rect).toArray()).toEqual([3, 4, 18, 9]);
+      expect(r.getScissor(rect).toArray()).toEqual([4, 1, 5, 8]);
+      const submitted = draw();
+      expect(submitted).toMatchObject({
+        normalized: false,
+        x: 3,
+        y: 4,
+        width: 18,
+        height: 9,
+        clearSurface: true,
+        scissor: { x: 6, y: 1, width: 7, height: 12 },
+      });
+      expect(effect.mock.lastCall[0].scissor).toEqual(submitted.scissor);
+      r.setRenderTarget(target);
+      expect(r.getCurrentViewport(rect).toArray()).toEqual([0, 0, 9, 7]);
+      expect(draw()).toMatchObject({ normalized: true, width: 1, height: 1 });
+      expect(render.mock.lastCall[1][0].scissor).toBeUndefined();
+      r.setRenderTarget(cube, 3, 1);
+      expect(r.getCurrentViewport(rect).toArray()).toEqual([0, 0, 4, 4]);
+      r.setRenderTarget(null);
+      camera.viewport = new Vector4(3, 7, 8, 8);
+      const eye = draw(new ArrayCamera([camera]));
+      expect(eye).toMatchObject({
+        x: 3,
+        y: 7,
+        width: 8,
+        height: 8,
+        cameraIndex: 0,
+      });
+      expect(eye.scissor).toBeUndefined();
+      expect(draw()).toEqual(submitted);
+      r.autoClear = false;
+      effect.mockClear();
+      const empty = new PerspectiveCamera(),
+        right = new PerspectiveCamera();
+      empty.viewport = new Vector4(16, 0, 0, 12);
+      right.viewport = new Vector4(18, 0, 5, 12);
+      draw(new ArrayCamera([camera, empty, right]));
+      expect(effect.mock.calls.map(([pass]) => pass.scissor)).toEqual([
+        { x: 3, y: 7, width: 8, height: 8 },
+        { x: 18, y: 0, width: 5, height: 12 },
+      ]);
+      draw(new ArrayCamera([empty]));
+      expect(effect).toHaveBeenCalledTimes(2);
+      r.setScissor(2, 2, 3, 4);
+      const overlay = draw();
+      expect(overlay.clearColor).toBeUndefined();
+      expect(overlay.clearSurface).toBeUndefined();
+      expect(overlay.scissor).toEqual({ x: 3, y: 3, width: 4, height: 6 });
+      expect(effect.mock.lastCall[0].scissor).toEqual({
+        x: 3,
+        y: 4,
+        width: 4,
+        height: 5,
+      });
+      r.setScissorTest(false);
+      r.setViewport(1, 1, 6, 6);
+      expect(draw().scissor).toBeUndefined();
+      expect(effect.mock.lastCall[0].scissor).toEqual({
+        x: 1,
+        y: 1,
+        width: 9,
+        height: 9,
+      });
+      expect(r.getScissor(rect).toArray()).toEqual([2, 2, 3, 4]);
+      r.setPixelRatio(2);
+      expect(r.getViewport(rect).toArray()).toEqual([0, 0, 17, 11]);
+      expect(r.getScissor(rect).toArray()).toEqual([2, 2, 3, 4]);
+      expect(draw().normalized).toBe(true);
+      r.setDrawingBufferSize(0, 1, 1);
+      expect(r.getDrawingBufferSize(new Vector2()).toArray()).toEqual([0, 1]);
+      r.setDrawingBufferSize(1, 0, 1);
+      expect(r.getDrawingBufferSize(new Vector2()).toArray()).toEqual([1, 0]);
+      c.width = c.height = 1;
+      render.mockClear();
+      r.render(scene, camera);
+      expect(render).not.toHaveBeenCalled();
+    } finally {
+      r.dispose();
+      target.dispose();
+      cube.dispose();
+    }
+  },
+);
+
+it("rejects malformed canvas state and out-of-bounds WebGPU viewports before submission", async () => {
+  const c = canvas(),
+    { render } = device(WebgpuRenderer, c);
+  const r = new WebGPURenderer({ canvas: c });
+  await r.init();
+  const camera = new PerspectiveCamera(),
+    scene = new Scene(),
+    rect = new Vector4();
+  try {
+    r.setViewport(1, 0, 2, 3);
+    for (const args of [
+      [NaN, 1, 1],
+      [1, -2, 1],
+      [1, 1, NaN],
+      [1, 1, 0],
+      [8193, 1, 2],
+      [1, 8193, 2],
+    ]) {
+      expect(() => r.setDrawingBufferSize(...args)).toThrow(RangeError);
+    }
+    expect(r.getPixelRatio()).toBe(1);
+    expect(r.getSize(new Vector2()).toArray()).toEqual([4, 5]);
+    expect(() => r.setViewport(1, NaN, 1, 1)).toThrow(RangeError);
+    expect(() => r.setViewport(1, 1, -1, 1)).toThrow(RangeError);
+    expect(() => r.setScissor(0, 0, 0, -1)).toThrow(RangeError);
+    expect(r.getViewport(rect).toArray()).toEqual([1, 0, 2, 3]);
+    expect(r.getScissor(rect).toArray()).toEqual([0, 0, 4, 5]);
+    for (const args of [
+      [-1, 0, 1, 1],
+      [0, -1, 1, 1],
+      [0, 0, 5, 5],
+      [0, 0, 4, 6],
+      [0, 0, 1e12, 2],
+    ]) {
+      r.setViewport(...args);
+      expect(() => r.render(scene, camera)).toThrow(RangeError);
+    }
+    const eye = new ArrayCamera([camera]);
+    camera.viewport = new Vector4(0, 0, 5, 5);
+    expect(() => r.render(scene, eye)).toThrow(/WebGPU viewports/);
+    const target = new WebGLRenderTarget(3, 2);
+    r.setRenderTarget(target);
+    camera.viewport.set(0, 0, 4, 2);
+    expect(() => r.render(scene, eye)).toThrow(/WebGPU viewports/);
+    camera.viewport.set(0, 0, 3, 3);
+    expect(() => r.render(scene, eye)).toThrow(/WebGPU viewports/);
+    target.dispose();
+    expect(render).not.toHaveBeenCalled();
+  } finally {
+    r.dispose();
+  }
+});
+
+it("replays the recorded lower-left WebGL viewport and scissor at both pixel ratios", () => {
+  const read = recorded(
+    new URL(
+      "../../../tests/browser/fixtures/r187-webgl-context-page.mjs",
+      import.meta.url,
+    ),
+  ).inOrder("page");
+  const c = canvas(),
+    { render } = device(WebglRenderer, c);
+  const renderer = new WebGLRenderer({ canvas: c });
+  try {
+    for (const ratio of [1, 2]) {
+      renderer.setDrawingBufferSize(8, 8, ratio);
+      renderer.setViewport(1, 2, 5, 4);
+      renderer.setScissor(1, 2, 5, 4);
+      renderer.setScissorTest(true);
+      renderer.render(new Scene(), new PerspectiveCamera());
+      expect(renderer.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
+        read("buffer size"),
+      );
+      expect(renderer.getCurrentViewport(new Vector4()).toArray()).toEqual(
+        read("viewport"),
+      );
+      const { x, y, width, height } = render.mock.lastCall[1][0].scissor;
+      expect([x, y, width, height]).toEqual(read("scissor"));
+    }
+  } finally {
+    renderer.dispose();
+  }
+});

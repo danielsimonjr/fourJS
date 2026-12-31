@@ -339,6 +339,9 @@ it("rejects invalid declared block sizes before retaining inflated data", async 
         'format="binary">' + content,
       );
     await expect(load(doc)).rejects.toThrow();
+    expect(() =>
+      createVtkLoader().parseSync(new TextEncoder().encode(doc)),
+    ).toThrow();
   }
 });
 
@@ -379,4 +382,19 @@ it("reads double points and unsigned 32/64-bit connectivity while validating app
       'type="UInt64" format="binary">' + encode([3], 8, "unsigned"),
     );
   expect((await load(document)).indices).toEqual(new Uint32Array([0, 1, 2]));
+});
+
+it("parses compressed XML synchronously with the same validation and bounded geometry", async () => {
+  const bytes = new TextEncoder().encode(fixture);
+  const loader = createVtkLoader();
+  expect(loader.parseSync(bytes)).toEqual(await loader.parse(bytes));
+  expect(loader.parseSync(new TextEncoder().encode(quad).buffer)).toEqual(
+    await load(quad),
+  );
+  expect(() =>
+    createVtkLoader({ maximumBytes: bytes.length - 1 }).parseSync(bytes),
+  ).toThrow(/maximumBytes/);
+  expect(() =>
+    createVtkLoader({ maximumDecodedBytes: 16 }).parseSync(bytes),
+  ).toThrow(/maximumDecodedBytes/);
 });

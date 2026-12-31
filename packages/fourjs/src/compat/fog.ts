@@ -10,8 +10,8 @@ export class LinkedColor extends Color {
     super();
     this.set(value);
   }
-  override setRGB(r: number, g: number, b: number): this {
-    super.setRGB(r, g, b);
+  override setRGB(r: number, g: number, b: number, space?: string): this {
+    super.setRGB(r, g, b, space);
     this.write(this.native);
     return this;
   }

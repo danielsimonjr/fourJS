@@ -101,8 +101,8 @@ import {
  *
  * ## Eviction policy
  *
- * Identical to `WgpuGeometryCache`'s and to the GL twin's, for identical
- * reasons: a **version bump** re-uploads on the next `acquire`, a
+ * Disposed cube uploads are retired before the next render, including
+ * environments omitted from later render lists. A **version bump** re-uploads on the next `acquire`, a
  * **`dispose()`d texture** is destroyed and then skipped (§83's "disposed
  * resources still in use"), and **device loss is not eviction** —
  * {@link WgpuTextureCache.forget} drops the records without destroying
@@ -111,7 +111,7 @@ import {
 
 import { DEV, FourError, devWarnOnce } from "@fourjs/core";
 import type { RenderItem } from "@fourjs/render";
-import { warnDisposedInUse } from "@fourjs/render";
+import { textureDisposalCount, warnDisposedInUse } from "@fourjs/render";
 
 import {
   GPU_TEXTURE_USAGE,
@@ -675,6 +675,31 @@ export class WgpuTextureCache {
     return this.#acquire(texture, true);
   }
 
+  #evict(texture: WgpuCacheableTexture, existing: WgpuTextureRecord): void {
+    this.#destroyRecord(existing);
+    this.#records.delete(texture.id);
+    const prevOwner = this.#ownerByRecord.get(existing);
+    if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
+    this.#recordsByObject.delete(texture);
+    if (this.#lastRecord === existing) {
+      this.#lastTexture = null;
+      this.#lastRecord = null;
+      this.#lastVersion = -1;
+    }
+  }
+
+  #disposals = textureDisposalCount();
+
+  /** Retire disposed cube uploads even when scene fallback skips reacquiring them. */
+  releaseDisposedCubes(): void {
+    const count = textureDisposalCount();
+    if (this.#disposals === count) return;
+    this.#disposals = count;
+    for (const [texture, record] of this.#recordsByObject)
+      if (texture.disposed && record.dimension === "cube")
+        this.#evict(texture, record);
+  }
+
   #acquire(
     texture: WgpuCacheableTexture,
     any: boolean,
@@ -759,16 +784,7 @@ export class WgpuTextureCache {
           return updated;
         }
       }
-      this.#destroyRecord(existing);
-      this.#records.delete(texture.id);
-      const prevOwner = this.#ownerByRecord.get(existing);
-      if (prevOwner !== undefined) this.#recordsByObject.delete(prevOwner);
-      this.#recordsByObject.delete(texture);
-      if (this.#lastRecord === existing) {
-        this.#lastTexture = null;
-        this.#lastRecord = null;
-        this.#lastVersion = -1;
-      }
+      this.#evict(texture, existing);
     }
 
     if (texture.disposed) {

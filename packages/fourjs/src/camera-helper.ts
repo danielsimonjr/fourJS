@@ -50,66 +50,39 @@ const defaults: ColorRGB[] = [
   [gray, gray, gray],
 ];
 
-/** A scene overlay for a camera's frustum, eye cone, up marker, target axis and plane crosshairs. */
-export class CameraHelper extends Mesh<UnlitMaterial> {
+/** Vertex count shared by the editable RGB stream and native RGBA draw. */
+export const cameraGuideCount = vertices.length;
+
+/** Assign each category of line endpoints its own color. */
+export function paintCameraGuide(
+  colors: Float32Array,
+  stride: 3 | 4,
+  palette: readonly Readonly<ColorRGB>[] = defaults,
+): void {
+  let offset = 0;
+  for (let g = 0; g < groups.length; g++)
+    for (let i = 0; i < groups[g].length; i++) {
+      colors.set(palette[g], offset);
+      if (stride === 4) colors[offset + 3] = 1;
+      offset += stride;
+    }
+}
+
+/** Reusable projection scratch for a native or compatibility camera guide. */
+export class CameraGuideProjection {
   readonly #projectionPoints = new Float64Array(points.length * 3);
   readonly #h = new Vector4();
 
-  constructor(
-    readonly camera: Camera,
-    public farDistance?: number,
-  ) {
-    super(
-      new BufferGeometry({
-        mode: "lines",
-        positions: new Float32Array(vertices.length * 3),
-        colors: new Float32Array(vertices.length * 4),
-      }),
-      new UnlitMaterial({ vertexColors: true }),
-    );
-    this.castShadow = this.receiveShadow = false;
-    this.setColors(
-      defaults[0],
-      defaults[1],
-      defaults[2],
-      defaults[3],
-      defaults[4],
-    );
-    this.update();
-  }
-
-  /** Changes the five linear RGB component colors without rebuilding the camera projection. */
-  setColors(
-    frustum: ColorRGB,
-    cone: ColorRGB,
-    up: ColorRGB,
-    target: ColorRGB,
-    cross: ColorRGB,
-  ): this {
-    const colors = this.geometry.colors!,
-      palette = [frustum, cone, up, target, cross];
-    let offset = 0;
-    for (let g = 0; g < groups.length; g++)
-      for (let i = 0; i < groups[g].length; i++) {
-        colors.set(palette[g], offset);
-        colors[offset + 3] = 1;
-        offset += 4;
-      }
-    this.geometry.markDirty();
-    return this;
-  }
-
-  /** Refreshes the guide after a camera pose or projection change. Infinite lenses require a finite visible distance. */
-  update(): this {
+  /** Compute all points before replacing the previous finite frustum. */
+  write(camera: Camera, data: Float32Array, distance?: number): void {
     const { inverseProjectionMatrix: inverse, projectionDepthRange: range } =
-      this.camera;
+      camera;
     const near =
         range === "reversed-zero-to-one" ? 1 : range === "zero-to-one" ? 0 : -1,
       far = range === "reversed-zero-to-one" ? 0 : 1;
-    const distance = this.farDistance;
     if (
       distance !== undefined &&
-      (!Number.isFinite(distance) || distance <= this.camera.near)
+      (!Number.isFinite(distance) || distance <= camera.near)
     )
       throw new RangeError(
         "Camera helper far distance must be finite and beyond the near plane.",
@@ -143,13 +116,68 @@ export class CameraHelper extends Mesh<UnlitMaterial> {
       this.#projectionPoints[3 * i + 1] = h.y / h.w;
       this.#projectionPoints[3 * i + 2] = h.z / h.w;
     }
-    const data = this.geometry.positions;
     for (let i = 0; i < vertices.length; i++) {
       const j = 3 * vertices[i];
       data[3 * i] = this.#projectionPoints[j];
       data[3 * i + 1] = this.#projectionPoints[j + 1];
       data[3 * i + 2] = this.#projectionPoints[j + 2];
     }
+  }
+}
+
+/** A scene overlay for a camera's frustum, eye cone, up marker, target axis and plane crosshairs. */
+export class CameraHelper extends Mesh<UnlitMaterial> {
+  readonly #projection = new CameraGuideProjection();
+
+  constructor(
+    readonly camera: Camera,
+    public farDistance?: number,
+  ) {
+    super(
+      new BufferGeometry({
+        mode: "lines",
+        positions: new Float32Array(vertices.length * 3),
+        colors: new Float32Array(vertices.length * 4),
+      }),
+      new UnlitMaterial({ vertexColors: true }),
+    );
+    this.castShadow = this.receiveShadow = false;
+    this.setColors(
+      defaults[0],
+      defaults[1],
+      defaults[2],
+      defaults[3],
+      defaults[4],
+    );
+    this.update();
+  }
+
+  /** Changes the five linear RGB component colors without rebuilding the camera projection. */
+  setColors(
+    frustum: ColorRGB,
+    cone: ColorRGB,
+    up: ColorRGB,
+    target: ColorRGB,
+    cross: ColorRGB,
+  ): this {
+    paintCameraGuide(this.geometry.colors!, 4, [
+      frustum,
+      cone,
+      up,
+      target,
+      cross,
+    ]);
+    this.geometry.markDirty();
+    return this;
+  }
+
+  /** Refreshes the guide after a camera pose or projection change. Infinite lenses require a finite visible distance. */
+  update(): this {
+    this.#projection.write(
+      this.camera,
+      this.geometry.positions,
+      this.farDistance,
+    );
     this.geometry.markDirty();
     setNodeWorldMatrix(this, resolveWorldTransform(this.camera));
     return this;

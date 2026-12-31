@@ -4,7 +4,8 @@ import { Matrix4, Vector3, type ColorRGB } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { SpotLight, setNodeWorldMatrix } from "@fourjs/scene";
 
-function spotlightWireCone(): BufferGeometry {
+/** Native indexed marker also used for the compatibility helper. */
+export function spotlightWireCone(): BufferGeometry {
   const segments = 32;
   const positions = new Float32Array((segments + 2) * 3),
     indices = [0, 1, 0, 2, 0, 18, 0, 10, 0, 26];

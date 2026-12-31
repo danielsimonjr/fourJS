@@ -52,6 +52,7 @@ import {
   setSceneFog,
   setSceneTextureBackground,
   setEnvironmentLight,
+  setMaterialEnvironment,
   RenderTarget,
   Renderable,
   Sprite,
@@ -2549,6 +2550,83 @@ describe("WebglRenderer.render — viewport and clear semantics (§61, §48)", (
         [51, 28, 50, 27],
       ]);
     }
+  });
+
+  it("clears the entire surface before restoring a partial eye's scissor", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(101, 55);
+    gl.reset();
+    renderer.render(createRoot(), [
+      createView(camera, {
+        x: 0.5,
+        y: 0.5,
+        width: 0.5,
+        height: 0.5,
+        clearSurface: true,
+        clearColor: [0, 1, 0, 1],
+      }),
+    ]);
+    expect(gl.callsOf("scissor").map((c) => c.args)).toEqual([
+      [0, 0, 101, 55],
+      [51, 28, 50, 27],
+    ]);
+    expect(gl.callsOf("viewport").map((c) => c.args)).toEqual([
+      [51, 28, 50, 27],
+    ]);
+    expect(indexOf(gl, "clear")).toBeLessThan(indexOf(gl, "viewport"));
+  });
+
+  it("clips surface clears, item draws and restores independently of projection", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const child = renderable(triangleGeometry());
+    child.scissor = { x: 12, y: 0, width: 10, height: 9 };
+    root.add(child);
+    const view = createView(camera, {
+      x: 4,
+      y: 3,
+      width: 14,
+      height: 9,
+      normalized: false,
+      clearSurface: true,
+      clearColor: [1, 0, 0, 1],
+      scissor: { x: 1, y: 6, width: 17, height: 10 },
+    });
+    renderer.resize(30, 20);
+    gl.reset();
+    renderer.render(root, [view]);
+    expect(gl.callsOf("viewport").map((c) => c.args)).toEqual([[4, 3, 14, 9]]);
+    expect(gl.callsOf("scissor").map((c) => c.args)).toEqual([
+      [1, 6, 17, 10],
+      [4, 6, 14, 6],
+      [12, 6, 6, 3],
+      [4, 6, 14, 6],
+    ]);
+    gl.reset();
+    renderer.render(root, [{ ...view, clearSurface: false }]);
+    expect(gl.callsOf("scissor")[0]?.args).toEqual([4, 6, 14, 6]);
+    gl.reset();
+    renderer.render(root, [
+      { ...view, scissor: { x: 40, y: 0, width: 8, height: 8 } },
+    ]);
+    expect(gl.countOf("clear")).toBe(0);
+    expect(gl.countOf("drawArrays")).toBe(0);
+  });
+
+  it("clears an empty first eye without preparing view-dependent draws", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    root.add(renderable(triangleGeometry()));
+    gl.reset();
+    renderer.render(root, [
+      createView(camera, {
+        width: 0,
+        clearSurface: true,
+        clearColor: [1, 0, 0, 1],
+      }),
+    ]);
+    expect(gl.countOf("clear")).toBe(1);
+    expect(gl.countOf("drawArrays")).toBe(0);
   });
 
   it("resolves a normalized rectangle against the drawing-buffer size", async () => {
@@ -8484,6 +8562,69 @@ describe("WebglRenderer.renderEffect — drawing one (§70, R-6)", () => {
     expect(effectiveGlState(gl)).toEqual(RESTING_GL_STATE);
   });
 
+  it("clips destination effect writes without rescaling the source", async () => {
+    const { renderer, gl } = await initialized();
+    renderer.resize(64, 32);
+    const source = new RenderTarget({ width: 16, height: 16 });
+    const rect = { x: 8, y: 4, width: 16, height: 12 },
+      scissor = { x: 9, y: 6, width: 5, height: 4 };
+    gl.reset();
+    renderer.renderEffect({ ...effectPass(source), rect, scissor });
+    renderer.renderEffect({ ...effectPass(source), scissor });
+    renderer.renderEffect(effectPass(source));
+    expect(gl.callsOf("viewport").map((c) => c.args)).toEqual([
+      [8, 4, 16, 12],
+      [0, 0, 64, 32],
+      [0, 0, 64, 32],
+    ]);
+    expect(gl.callsOf("scissor").map((c) => c.args)).toEqual([
+      [9, 6, 5, 4],
+      [9, 6, 5, 4],
+      [0, 0, 64, 32],
+    ]);
+    renderer.dispose();
+    source.dispose();
+  });
+
+  it("bounds effect scissors before WebGL converts safe integers to GLint", async () => {
+    const { renderer, gl } = await initialized();
+    const source = new RenderTarget({ width: 16, height: 16 });
+    const target = new RenderTarget({ width: 16, height: 16 });
+    const pass = effectPass(source, { kind: "copy" }, target);
+    const clip = { x: 0, y: 0, width: 8, height: 8 };
+    gl.reset();
+    for (const bounds of [
+      { x: 2 ** 32 },
+      { y: 2 ** 32 },
+      { width: 2 ** 31 },
+      { height: 2 ** 31 },
+      { x: -(2 ** 31), width: 2 ** 31 + 2 },
+    ]) {
+      renderer.renderEffect({ ...pass, scissor: { ...clip, ...bounds } });
+    }
+    expect(gl.callsOf("scissor").map((c) => c.args)).toEqual([
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 16, 8],
+      [0, 0, 8, 16],
+      [0, 0, 2, 8],
+    ]);
+    gl.reset();
+    for (const bounds of [
+      { x: 2 ** 32 },
+      { y: 2 ** 32 },
+      { width: 2 ** 31 },
+      { height: 2 ** 31 },
+    ])
+      renderer.renderEffect({ ...pass, rect: { ...clip, ...bounds } });
+    expect(gl.callsOf("viewport").map((c) => c.args)).toEqual(
+      Array(4).fill([0, 0, 0, 0]),
+    );
+    renderer.dispose();
+    source.dispose();
+    target.dispose();
+  });
+
   it("binds the source's colour attachment on the map unit", async () => {
     const { renderer, gl } = await initialized();
     const source = new RenderTarget({ width: 8, height: 8 });
@@ -13896,6 +14037,30 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
     return (fy * 1024 + fx * 4 + channel) % 251;
   }
 
+  it("bounds synchronous rectangles before allocating readback memory", async () => {
+    const { renderer, gl } = await initialized();
+    const large = new RenderTarget({
+      width: 4096,
+      height: 4096,
+      format: "rgba16float",
+    });
+    const small = new RenderTarget({ width: 3, height: 2 });
+    gl.reset();
+    expect(() => renderer.readPixelsSync(large)).toThrow(/64 MiB/);
+    expect(() =>
+      renderer.readPixelsSync(small, new Rectangle2(0, 0, 4, 1)),
+    ).toThrow();
+    expect(gl.callsOf("readPixels")).toHaveLength(0);
+    expect(
+      new Uint8Array(
+        renderer.readPixelsSync(small, new Rectangle2(1, 1, 1, 1)),
+      )[0],
+    ).toBe(patternByte(1, 1, 0));
+    expect(renderer.readPixelsSync(small).byteLength).toBe(24);
+    large.dispose();
+    small.dispose();
+    renderer.dispose();
+  });
   it("allocates half-float colour attachments only on supported contexts and reads floats", async () => {
     const { renderer, gl } = await initialized();
     const target = new RenderTarget({
@@ -16657,6 +16822,74 @@ it("keeps batched foreground sprites textured when two views share the backgroun
   expect(uploadsAt(gl, unlitUniforms(gl).get("useMap"))[0]).toBe(1);
   renderer.dispose();
   background.dispose();
+});
+
+it("retires each replaced environment while retaining a live borrowed scene cube", async () => {
+  const { renderer, camera, gl } = await initialized();
+  const root = createRoot(),
+    material = new TestStandardMaterial();
+  root.add(standardRenderable(), standardRenderable(undefined, material));
+  const makeCube = () =>
+    new Texture({ width: 1, height: 1, dimension: "cube" });
+  const shared = makeCube();
+  let override = makeCube();
+  const view = createView(camera);
+  try {
+    setEnvironmentLight(root, shared);
+    const count = () => renderer.getResourceAllocations().textures;
+    for (let i = 0; i < 6; i++) {
+      if (i > 0) {
+        override.dispose();
+        override = makeCube();
+      }
+      setMaterialEnvironment(material.asMaterial, override);
+      renderer.render(root, [view]);
+      expect(count()).toBe(2);
+    }
+    override.dispose();
+    renderer.render(root, [view]);
+    expect(count()).toBe(1);
+    setEnvironmentLight(root, null);
+    renderer.render(root, [view]);
+    expect(count()).toBe(1);
+    expect(shared.disposed).toBe(false);
+    shared.dispose();
+    renderer.render(root, [view]);
+    expect(count()).toBe(0);
+    expect(gl.countOf("deleteTexture")).toBe(7);
+  } finally {
+    shared.dispose();
+    override.dispose();
+    renderer.dispose();
+  }
+});
+
+it("restores the GL scene cube on both sides of an overridden surface", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  const middle = new TestStandardMaterial();
+  root.add(
+    standardRenderable(),
+    standardRenderable(undefined, middle),
+    standardRenderable(),
+  );
+  const scene = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const override = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const view = createView(camera);
+  try {
+    setEnvironmentLight(root, scene, 2);
+    setMaterialEnvironment(middle.asMaterial, override, 3);
+    renderer.render(root, [view]);
+    setEnvironmentLight(root, null);
+    renderer.render(root, [view]);
+    expect(
+      uploadsAt(gl, standardUniforms(gl).get("environmentIntensity")),
+    ).toEqual([2, 3, 2, 0, 3, 0]);
+  } finally {
+    scene.dispose();
+    override.dispose();
+    renderer.dispose();
+  }
 });
 
 it("binds cube radiance on its own sampler and restores a dark environment", async () => {
