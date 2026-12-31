@@ -4,7 +4,7 @@
 
 # Unused Files and Exports Analysis
 
-**Generated**: 2026-12-30
+**Generated**: 2026-12-31
 
 ## Summary
 
@@ -12,9 +12,9 @@
 - **Dormant files** (runtime code on disk, unreachable from any entry/build root): 4
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
   - **Test-only (exercised by a test, ships nothing)**: 4
-- **Potentially unused exports**: 174
+- **Potentially unused exports**: 175
   - **Unreferenced anywhere (deletion candidates)**: 8
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 166
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 167
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -225,6 +225,10 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/assets/src/vtk-data.ts`
 
 - `VtkCells` (interface) — 1 in-file ref
+
+### `packages/fourjs/src/compat/image-utils.ts`
+
+- `imageSurface` (function) — 3 in-file refs
 
 ### `packages/fourjs/src/compat/json-resources.ts`
 

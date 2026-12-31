@@ -1,4 +1,5 @@
 import { action, byId, icon, notify, ui } from "./controls.ts";
+import { firstTime, playbackFrame, playbackRange } from "./clip-playback.js";
 import { keyed, keyTime, pose } from "./motion.ts";
 import { startScripts, type ScriptPlayback } from "./script-runtime.ts";
 import { checkCapacity } from "./project.ts";
@@ -22,15 +23,12 @@ export function timeline(
   const stopButton = action("Stop", stop, "stop");
   const clock = ui("input");
   clock.type = "number";
-  clock.min = "0";
   clock.step = ".001";
   clock.ariaLabel = "Time in seconds";
   clock.onchange = () => seek(clock.valueAsNumber || 0);
   const rail = ui("div", "rail");
   const scrub = ui("input");
   scrub.type = "range";
-  scrub.min = "0";
-  scrub.step = "0.001";
   scrub.ariaLabel = "Timeline";
   scrub.oninput = () => seek(scrub.valueAsNumber);
   const ticks = ui("div", "ticks");
@@ -57,45 +55,62 @@ export function timeline(
   prev.textContent = "‹";
   next.textContent = "›";
   bar.append(play, stopButton, clock, prev, rail, next, total, key, erase);
-  let time = 0,
+  const settings = () => session.settings ?? initialSettings;
+  let range = playbackRange(settings());
+  let first = firstTime(settings());
+  let time = first,
     raf = 0;
   let running = false,
     starting = false,
-    preview = false;
+    preview = !!range.name;
   let scripts: ScriptPlayback | undefined;
-  let generation = 0;
-  const settings = () => session.settings ?? initialSettings;
+  let startup: AbortController | undefined;
+  function clamp(t: number) {
+    return Math.max(range.start, Math.min(t, range.end));
+  }
+  function percent(t: number) {
+    return ((t - range.start) / (range.end - range.start)) * 100 + "%";
+  }
   function update() {
-    const { duration } = settings();
-    time = Math.min(time, duration);
-    scrub.max = clock.max = String(duration);
+    time = clamp(time);
     scrub.value = String(time);
     clock.value = time.toFixed(3);
-    total.textContent = duration + " s";
     const frames = session.selected?.keyframes ?? [];
     key.disabled = starting || running || !session.selected;
     erase.disabled =
       starting || running || !frames.some((k) => k.time === time);
-    prev.disabled = !frames.some((k) => k.time < time);
-    next.disabled = !frames.some((k) => k.time > time && k.time <= duration);
-    scrub.style.setProperty("--percent", (100 * time) / duration + "%");
+    prev.disabled = !frames.some((k) => k.time >= range.start && k.time < time);
+    next.disabled = !frames.some((k) => k.time > time && k.time <= range.end);
+    const progress = percent(time);
+    scrub.style.setProperty("--percent", progress);
+    bar.style.setProperty("--percent", progress);
   }
   function refresh() {
+    scrub.min = clock.min = String(range.start);
+    scrub.max = clock.max = String(range.end);
+    // Preserve arbitrary imported boundaries on the slider.
+    scrub.step = range.name ? "any" : "0.001";
+    total.textContent = Number(range.end.toFixed(3)) + " s";
+    total.title = range.name;
+    total.translate = false;
     update();
     const frames = session.selected?.keyframes ?? [];
     ticks.replaceChildren(
       ...frames
-        .filter((k) => k.time <= settings().duration)
+        .filter((k) => k.time >= range.start && k.time <= range.end)
         .map((k) => {
           const dot = ui("span");
-          dot.style.left = (100 * k.time) / settings().duration + "%";
+          dot.style.left = percent(k.time);
           return dot;
         }),
     );
   }
   function jump(dir: number) {
     const keys = (session.selected?.keyframes ?? []).filter(
-      (k) => k.time <= settings().duration && (k.time - time) * dir > 0,
+      (k) =>
+        k.time >= range.start &&
+        k.time <= range.end &&
+        (k.time - time) * dir > 0,
     );
     const frame = dir > 0 ? keys[0] : keys.at(-1);
     if (frame) seek(frame.time);
@@ -110,7 +125,7 @@ export function timeline(
   function seek(t: number) {
     halt();
     // Navigation retains imported key times even when the clock displays milliseconds.
-    time = Math.max(0, Math.min(t, settings().duration));
+    time = clamp(t);
     update();
     preview = true;
     poseAt();
@@ -120,7 +135,8 @@ export function timeline(
     if (preview) poseAt();
   }
   function halt() {
-    generation++;
+    startup?.abort();
+    startup = undefined;
     starting = false;
     running = false;
     cancelAnimationFrame(raf);
@@ -133,7 +149,7 @@ export function timeline(
   }
   function stop() {
     halt();
-    time = 0;
+    time = first;
     preview = false;
     update();
     show([...session.items], false);
@@ -146,16 +162,35 @@ export function timeline(
     // playhead pose when inspecting another track at the same time.
     if (session.items !== previousItems) preview = false;
     previousItems = session.items;
+    const next = playbackRange(settings());
+    const entry = firstTime(settings());
+    if (
+      range.name !== next.name ||
+      (next.name && (next.start !== range.start || next.end !== range.end))
+    ) {
+      time = entry;
+      preview = true;
+    } else if (first !== entry && (!preview || time === first)) {
+      time = entry;
+    }
+    range = next;
+    first = entry;
     refresh();
   }
   async function start() {
     if (running || starting) return;
     starting = true;
     update();
-    const id = ++generation;
+    startup = new AbortController();
+    const { signal } = startup;
     try {
-      const engine = await startScripts(session.items, notify);
-      if (id !== generation) {
+      const engine = await startScripts(
+        session.items,
+        notify,
+        settings().cameraId,
+        { signal },
+      );
+      if (signal.aborted) {
         engine.stop();
         return;
       }
@@ -165,41 +200,45 @@ export function timeline(
       document.body.classList.add("playing");
       play.replaceChildren(icon("pause"));
       play.ariaLabel = play.title = "Pause";
-      if (time >= settings().duration) time = 0;
       const startTime = time;
       const begin = performance.now();
       function tick(now: number) {
         if (!running) return;
-        const { timeScale, duration, loop } = settings();
-        const elapsed =
-          startTime + (Math.max(0, now - begin) / 1000) * timeScale;
-        if (!loop && elapsed >= duration) {
-          seek(duration);
+        const frame = playbackFrame(
+          settings(),
+          (now - begin) / 1000,
+          startTime,
+        );
+        if (frame.done) {
+          seek(frame.time);
           return;
         }
-        time = elapsed % duration;
+        time = frame.time;
         update();
-        poseAt(elapsed);
+        poseAt(frame.elapsed);
         raf = requestAnimationFrame(tick);
       }
       raf = requestAnimationFrame(tick);
     } catch (e) {
-      if (id === generation) {
+      if (!signal.aborted) {
         notify(String(e));
         stop();
       }
     } finally {
-      if (id === generation) starting = false;
+      if (!signal.aborted) {
+        startup = undefined;
+        starting = false;
+      }
     }
   }
   function keyframe() {
     const current = session.selected;
     if (!current || running || starting) return;
-    const duration = settings().duration;
-    const candidate = keyTime(current, time);
     const at =
-      candidate > duration ? Math.floor(duration * 1000) / 1000 : candidate;
-    const item = keyed(preview ? pose(current, time) : current, at);
+      time === range.start || time === range.end
+        ? time
+        : clamp(keyTime(current, time));
+    const item = keyed(preview ? pose(current, time) : current, at, true);
     try {
       if (item.keyframes!.length > 2000) throw Error("Track limit reached.");
       checkCapacity(session.items.map((it) => (it === current ? item : it)));
@@ -212,6 +251,8 @@ export function timeline(
   }
   refresh();
   return {
+    // Graph navigation must use the exact key time, independent of the rounded clock.
+    playhead: () => time,
     time: () => (preview ? time : undefined),
     changed,
     pause,
