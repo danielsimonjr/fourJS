@@ -19,6 +19,105 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import {
+  CityGenerator,
+  createBuildingMaterial,
+  createRoadMaterial,
+} from "three/addons/generators/CityGenerator.js";
+import {
+  ForestGenerator,
+  createForestMaterial,
+} from "three/addons/generators/ForestGenerator.js";
+import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
+import {
+  TreeGenerator,
+  createTreeMaterial,
+} from "three/addons/generators/TreeGenerator.js";
+import { BenchGenerator } from "three/addons/generators/city/BenchGenerator.js";
+import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
+import {
+  bumpNormal,
+  part,
+} from "three/addons/generators/city/CityGeneratorUtils.js";
+import { HydrantGenerator } from "three/addons/generators/city/HydrantGenerator.js";
+import {
+  InstancedMeshGenerator,
+  createInstances,
+  updateInstances,
+} from "three/addons/generators/city/InstancedMeshGenerator.js";
+import { PersonGenerator } from "three/addons/generators/city/PersonGenerator.js";
+import { SidewalkGenerator } from "three/addons/generators/city/SidewalkGenerator.js";
+import {
+  SkyscraperGenerator,
+  buildingPalette,
+  createSkyscraperMaterial,
+  pickBuildingColor,
+} from "three/addons/generators/city/SkyscraperGenerator.js";
+import { StreetTreeGenerator } from "three/addons/generators/city/StreetTreeGenerator.js";
+import { StreetlightGenerator } from "three/addons/generators/city/StreetlightGenerator.js";
+import { TrafficlightGenerator } from "three/addons/generators/city/TrafficlightGenerator.js";
+import { TrashcanGenerator } from "three/addons/generators/city/TrashcanGenerator.js";
+import { float } from "three/tsl";
+
+export function buildProceduralWorld() {
+  const terrain = new TerrainGenerator({
+    seed: 1,
+    size: 40,
+    segments: 8,
+    talusPasses: 1,
+  });
+  const terrainMesh = terrain.build();
+  const forest = new ForestGenerator(terrain, { seed: 2, count: 4 });
+  const forestGroup = forest.build(terrain, createForestMaterial());
+  const tree = new TreeGenerator({ seed: 3, levels: 1 }).build(
+    createTreeMaterial(),
+  );
+  const city = new CityGenerator({ blocksX: 1, blocksZ: 1, seed: 4 });
+  const cityGroup = city.buildProxy();
+  const tower = new SkyscraperGenerator({ seed: 5, totalHeight: 16 }).build(
+    createSkyscraperMaterial({ color: pickBuildingColor(buildingPalette[0]) }),
+  );
+  const bench = new BenchGenerator().build();
+  const car = new CarGenerator().build();
+  const hydrant = new HydrantGenerator().build();
+  const person = new PersonGenerator().build();
+  const sidewalk = new SidewalkGenerator().build();
+  const streetTree = new StreetTreeGenerator().build();
+  const streetlight = new StreetlightGenerator().build();
+  const trafficlight = new TrafficlightGenerator().build();
+  const trashcan = new TrashcanGenerator().build();
+  const baseInstanced = new InstancedMeshGenerator(() =>
+    part(terrainMesh.geometry, 1),
+  );
+  const batch = createInstances(
+    terrainMesh.geometry,
+    createBuildingMaterial(),
+    [],
+  );
+  updateInstances(batch, []);
+  const roadMat = createRoadMaterial();
+  const normal = bumpNormal(float(0.25), 0.5);
+  return {
+    terrainMesh,
+    forestGroup,
+    tree,
+    cityGroup,
+    tower,
+    bench,
+    car,
+    hydrant,
+    person,
+    sidewalk,
+    streetTree,
+    streetlight,
+    trafficlight,
+    trashcan,
+    baseInstanced,
+    batch,
+    roadMat,
+    normal,
+  };
+}
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);

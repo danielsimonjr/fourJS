@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 174
+- **Potentially unused exports**: 186
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 162
+  - **Referenced in their own module**: 174
   - **Not classified**: 0
 
 ## Caveats
@@ -126,6 +126,18 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
+- `packages/fourjs/src/compat/addons/generators/ForestGenerator.ts`: `ForestGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts`: `TerrainGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/TreeGenerator.ts`: `TreeMaterialOptions`
+- `packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts`: `BenchGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts`: `CarPlacement`
+- `packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts`: `HydrantGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts`: `PersonPlacement`
+- `packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts`: `SidewalkGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts`: `StreetTreeGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts`: `StreetlightGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts`: `TrafficlightGeneratorOptions`
+- `packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts`: `TrashcanGeneratorOptions`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/inspector-texture-display.ts`: `PreviewImage`

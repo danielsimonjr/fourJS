@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3576,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 104,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1529,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 509,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5019,6 +5019,118 @@
       "loc": 320
     },
     {
+      "file": "packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 29
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 105
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 33
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 196
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 94
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 92
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 88
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 29
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 29
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/CityGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 193
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/ForestGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 121
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 115
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 77
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5086,7 +5198,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 70
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

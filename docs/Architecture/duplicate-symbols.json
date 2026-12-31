@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 62
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -564,6 +564,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "createTreeMaterial",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility helper returns a MeshStandardMaterial backed by native treeBarkGrain while tree-bark builds a native StandardMaterial with a baked grain atlas."
+        },
+        {
+          "file": "packages/fourjs/src/tree-bark.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility helper returns a MeshStandardMaterial backed by native treeBarkGrain while tree-bark builds a native StandardMaterial with a baked grain atlas."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "DirectionalLight",
       "category": "class",
       "definers": [
@@ -891,6 +913,28 @@
         }
       ],
       "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "part",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/city-part.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility utility writes partId on a compat BufferGeometry while city-part tags native CityPart instances."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility utility writes partId on a compat BufferGeometry while city-part tags native CityPart instances."
+        }
+      ],
+      "canonicalHint": "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
       "tag": "ALLOWLISTED"
     },
     {

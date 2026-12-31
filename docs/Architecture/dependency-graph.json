@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1509,
+    "totalFiles": 1525,
     "totalModules": 33,
-    "totalExports": 9830
+    "totalExports": 9856
   },
   "entryPoints": [
     {
@@ -22096,6 +22096,581 @@
           "GLTFWriter",
           "GLTFExporterPlugin"
         ]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts": {
+        "description": "BenchGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-furniture.js",
+            "imports": ["benchGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["BenchGenerator"],
+        "classes": ["BenchGenerator"],
+        "interfaces": ["BenchGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts": {
+        "description": "Procedural city vehicle generator backed by native fourJS {@link carGeometry}",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-car.js",
+            "imports": ["carGeometry", "carInstances"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Matrix4"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["createInstances", "InstancedMeshBatch"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CarGenerator"],
+        "classes": ["CarGenerator"],
+        "interfaces": ["CarPlacement"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts": {
+        "description": "Tags every vertex of a geometry with a numeric `partId` attribute so merged",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferAttribute", "BufferGeometry"]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dFdx",
+              "dFdy",
+              "normalize",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["part", "bumpNormal"],
+        "functions": ["part", "bumpNormal"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts": {
+        "description": "HydrantGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-furniture.js",
+            "imports": ["hydrantGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["HydrantGenerator"],
+        "classes": ["HydrantGenerator"],
+        "interfaces": ["HydrantGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts": {
+        "description": "Updates an existing {@link InstancedMeshBatch} in place with a new matrix",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../basic.js",
+            "imports": ["Color", "ColorRepresentation"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Matrix4", "Quaternion", "Vector3"]
+          },
+          {
+            "file": "../../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "updateInstances",
+          "createInstances",
+          "InstancedMeshGenerator"
+        ],
+        "classes": ["InstancedMeshGenerator"],
+        "interfaces": ["InstancedMeshBatch"],
+        "functions": ["updateInstances", "createInstances"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts": {
+        "description": "Procedural pedestrian generator backed by native fourJS",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-pedestrian.js",
+            "imports": ["pedestrianGeometry", "pedestrianInstances"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Matrix4"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["createInstances", "InstancedMeshBatch"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["PersonGenerator"],
+        "classes": ["PersonGenerator"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts": {
+        "description": "Procedural city sidewalk slab + raised curb generator backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-sidewalk.js",
+            "imports": ["sidewalkGeometry"]
+          },
+          {
+            "file": "../../../../city-paving.js",
+            "imports": ["mapCityPaving"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Matrix4"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["createInstances", "InstancedMeshBatch"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SidewalkGenerator"],
+        "classes": ["SidewalkGenerator"],
+        "interfaces": ["SidewalkGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts": {
+        "description": "Procedural skyscraper generator backed by native `@fourjs/geometry`",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../skyscraper.js",
+            "imports": ["skyscraperColor"]
+          },
+          {
+            "file": "../../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": [
+              "MeshStandardMaterial",
+              "MeshStandardMaterialParameters"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["skyscraperGeometry", "SkyscraperOptions"]
+          }
+        ],
+        "exports": [
+          "buildingPalette",
+          "pickBuildingColor",
+          "createSkyscraperMaterial",
+          "SkyscraperGenerator"
+        ],
+        "classes": ["SkyscraperGenerator"],
+        "functions": ["pickBuildingColor", "createSkyscraperMaterial"],
+        "constants": ["buildingPalette"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts": {
+        "description": "StreetlightGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-furniture.js",
+            "imports": ["streetlightGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["StreetlightGenerator"],
+        "classes": ["StreetlightGenerator"],
+        "interfaces": ["StreetlightGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts": {
+        "description": "StreetTreeGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-street-tree.js",
+            "imports": ["streetTreeGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["StreetTreeGenerator"],
+        "classes": ["StreetTreeGenerator"],
+        "interfaces": ["StreetTreeGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts": {
+        "description": "TrafficlightGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-furniture.js",
+            "imports": ["trafficlightGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["TrafficlightGenerator"],
+        "classes": ["TrafficlightGenerator"],
+        "interfaces": ["TrafficlightGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts": {
+        "description": "TrashcanGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../city-furniture.js",
+            "imports": ["trashcanGeometry"]
+          },
+          {
+            "file": "../../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "./InstancedMeshGenerator.js",
+            "imports": ["InstancedMeshGenerator"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["TrashcanGenerator"],
+        "classes": ["TrashcanGenerator"],
+        "interfaces": ["TrashcanGeneratorOptions"]
+      },
+      "packages/fourjs/src/compat/addons/generators/CityGenerator.ts": {
+        "description": "Procedural city block generator backed by native `@fourjs/geometry`",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BoxGeometry", "PlaneGeometry"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": [
+              "MeshStandardMaterial",
+              "MeshStandardMaterialParameters"
+            ]
+          },
+          {
+            "file": "./city/BenchGenerator.js",
+            "imports": ["BenchGenerator"]
+          },
+          {
+            "file": "./city/CarGenerator.js",
+            "imports": ["CarGenerator"]
+          },
+          {
+            "file": "./city/HydrantGenerator.js",
+            "imports": ["HydrantGenerator"]
+          },
+          {
+            "file": "./city/PersonGenerator.js",
+            "imports": ["PersonGenerator"]
+          },
+          {
+            "file": "./city/SidewalkGenerator.js",
+            "imports": ["SidewalkGenerator"]
+          },
+          {
+            "file": "./city/SkyscraperGenerator.js",
+            "imports": ["SkyscraperGenerator", "pickBuildingColor"]
+          },
+          {
+            "file": "./city/StreetTreeGenerator.js",
+            "imports": ["StreetTreeGenerator"]
+          },
+          {
+            "file": "./city/StreetlightGenerator.js",
+            "imports": ["StreetlightGenerator"]
+          },
+          {
+            "file": "./city/TrafficlightGenerator.js",
+            "imports": ["TrafficlightGenerator"]
+          },
+          {
+            "file": "./city/TrashcanGenerator.js",
+            "imports": ["TrashcanGenerator"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["generateCity", "CityOptions"]
+          }
+        ],
+        "exports": [
+          "createBuildingMaterial",
+          "createRoadMaterial",
+          "CityGenerator"
+        ],
+        "classes": ["CityGenerator"],
+        "functions": ["createBuildingMaterial", "createRoadMaterial"]
+      },
+      "packages/fourjs/src/compat/addons/generators/ForestGenerator.ts": {
+        "description": "Procedural terrain-scattered forest generator backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector3"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": [
+              "MeshStandardMaterial",
+              "MeshStandardMaterialParameters"
+            ]
+          },
+          {
+            "file": "./city/InstancedMeshGenerator.js",
+            "imports": ["createInstances", "InstancedMeshBatch"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "forestCanopyGeometry",
+              "placeForest",
+              "ForestPlacement",
+              "ForestPlacementOptions",
+              "ForestTerrain"
+            ]
+          }
+        ],
+        "exports": ["createForestMaterial", "ForestGenerator"],
+        "classes": ["ForestGenerator"],
+        "functions": ["createForestMaterial"]
+      },
+      "packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts": {
+        "description": "Procedural mountain-range terrain generator backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": [
+              "MeshStandardMaterial",
+              "MeshStandardMaterialParameters"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["generateTerrain", "GeneratedTerrain", "TerrainOptions"]
+          }
+        ],
+        "exports": ["TerrainGenerator"],
+        "classes": ["TerrainGenerator"]
+      },
+      "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts": {
+        "description": "Creates a standard bark surface material whose default tint incorporates",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tree-bark.js",
+            "imports": ["treeBarkGrain"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": [
+              "MeshStandardMaterial",
+              "MeshStandardMaterialParameters"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["treeGeometry", "TreeGeometryOptions"]
+          }
+        ],
+        "exports": ["createTreeMaterial", "TreeGenerator"],
+        "classes": ["TreeGenerator"],
+        "functions": ["createTreeMaterial"]
       },
       "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts": {
         "description": "geometry-loader module",
@@ -78184,6 +78759,22 @@
           "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
           "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
           "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+          "packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
+          "packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/CityGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/ForestGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts",
+          "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
           "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
@@ -79293,18 +79884,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1509,
+    "totalTypeScriptFiles": 1525,
     "totalModules": 33,
-    "totalLinesOfCode": 475853,
-    "totalExports": 9830,
-    "totalClasses": 804,
-    "totalInterfaces": 1815,
-    "totalFunctions": 2631,
+    "totalLinesOfCode": 477170,
+    "totalExports": 9856,
+    "totalClasses": 819,
+    "totalInterfaces": 1824,
+    "totalFunctions": 2641,
     "totalTypeGuards": 70,
     "totalEnums": 25,
-    "totalConstants": 1174,
+    "totalConstants": 1175,
     "totalReExports": 5243,
-    "totalTypeOnlyImports": 1445,
+    "totalTypeOnlyImports": 1446,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

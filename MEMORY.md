@@ -6981,3 +6981,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+- 2026-12-31 — **Compat procedural generators (`three/addons/generators/*` 16/16):** Added `CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and all 12 `generators/city/*` add-on routes directly on `main`, delegating to native `@fourjs/geometry` (`generateCity`, `generateTerrain`, `treeGeometry`, `forestCanopyGeometry`, `placeForest`, `skyscraperGeometry`) and `fourJS` street-furniture/car/pedestrian/sidewalk/skyscraper/tree-bark modules. `InstancedMeshGenerator` / `createInstances` / `updateInstances` build native-backed `Group` batches of `Mesh` children so procedural city and forest scenes render directly without relying on stacked `InstancedMesh` PRs.

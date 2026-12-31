@@ -23,6 +23,38 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/generators/CityGenerator.js":
+      prefix + "addons/generators/CityGenerator.js",
+    "three/addons/generators/ForestGenerator.js":
+      prefix + "addons/generators/ForestGenerator.js",
+    "three/addons/generators/TerrainGenerator.js":
+      prefix + "addons/generators/TerrainGenerator.js",
+    "three/addons/generators/TreeGenerator.js":
+      prefix + "addons/generators/TreeGenerator.js",
+    "three/addons/generators/city/BenchGenerator.js":
+      prefix + "addons/generators/city/BenchGenerator.js",
+    "three/addons/generators/city/CarGenerator.js":
+      prefix + "addons/generators/city/CarGenerator.js",
+    "three/addons/generators/city/CityGeneratorUtils.js":
+      prefix + "addons/generators/city/CityGeneratorUtils.js",
+    "three/addons/generators/city/HydrantGenerator.js":
+      prefix + "addons/generators/city/HydrantGenerator.js",
+    "three/addons/generators/city/InstancedMeshGenerator.js":
+      prefix + "addons/generators/city/InstancedMeshGenerator.js",
+    "three/addons/generators/city/PersonGenerator.js":
+      prefix + "addons/generators/city/PersonGenerator.js",
+    "three/addons/generators/city/SidewalkGenerator.js":
+      prefix + "addons/generators/city/SidewalkGenerator.js",
+    "three/addons/generators/city/SkyscraperGenerator.js":
+      prefix + "addons/generators/city/SkyscraperGenerator.js",
+    "three/addons/generators/city/StreetTreeGenerator.js":
+      prefix + "addons/generators/city/StreetTreeGenerator.js",
+    "three/addons/generators/city/StreetlightGenerator.js":
+      prefix + "addons/generators/city/StreetlightGenerator.js",
+    "three/addons/generators/city/TrafficlightGenerator.js":
+      prefix + "addons/generators/city/TrafficlightGenerator.js",
+    "three/addons/generators/city/TrashcanGenerator.js":
+      prefix + "addons/generators/city/TrashcanGenerator.js",
   });
 }
 

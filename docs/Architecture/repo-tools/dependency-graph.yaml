@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4450
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14642
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13757,6 +13757,128 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-procedural-generators.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BoxGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - vec4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts
+          imports:
+            - bumpNormal
+            - part
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+            - createInstances
+            - updateInstances
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts
+          imports:
+            - BenchGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts
+          imports:
+            - HydrantGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts
+          imports:
+            - StreetlightGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts
+          imports:
+            - TrafficlightGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts
+          imports:
+            - TrashcanGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts
+          imports:
+            - StreetTreeGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts
+          imports:
+            - CarGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts
+          imports:
+            - PersonGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts
+          imports:
+            - SidewalkGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts
+          imports:
+            - SkyscraperGenerator
+            - buildingPalette
+            - createSkyscraperMaterial
+            - pickBuildingColor
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/CityGenerator.ts
+          imports:
+            - CityGenerator
+            - createBuildingMaterial
+            - createRoadMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts
+          imports:
+            - TerrainGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/TreeGenerator.ts
+          imports:
+            - TreeGenerator
+            - createTreeMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/ForestGenerator.ts
+          imports:
+            - ForestGenerator
+            - createForestMaterial
+          typeOnly: false
+        - file: packages/geometry/src/index.ts
+          imports:
+            - generateTerrain
+            - treeGeometry
+            - forestCanopyGeometry
+            - placeForest
+            - generateCity
+          typeOnly: false
+        - file: packages/fourjs/src/skyscraper.ts
+          imports:
+            - skyscraperColor
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-raycaster.test.mjs:
@@ -81686,6 +81808,506 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/generators/CityGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - generateCity
+            - CityOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BoxGeometry
+            - PlaneGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+            - MeshStandardMaterialParameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts
+          imports:
+            - BenchGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts
+          imports:
+            - CarGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts
+          imports:
+            - HydrantGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts
+          imports:
+            - PersonGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts
+          imports:
+            - SidewalkGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts
+          imports:
+            - SkyscraperGenerator
+            - pickBuildingColor
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts
+          imports:
+            - StreetTreeGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts
+          imports:
+            - StreetlightGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts
+          imports:
+            - TrafficlightGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts
+          imports:
+            - TrashcanGenerator
+          typeOnly: false
+      exports:
+        - createBuildingMaterial
+        - createRoadMaterial
+        - CityGenerator
+    packages/fourjs/src/compat/addons/generators/ForestGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - forestCanopyGeometry
+            - placeForest
+            - ForestPlacement
+            - ForestPlacementOptions
+            - ForestTerrain
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+            - MeshStandardMaterialParameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - createInstances
+            - InstancedMeshBatch
+          typeOnly: false
+      exports:
+        - ForestGeneratorOptions
+        - createForestMaterial
+        - ForestGenerator
+    packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - generateTerrain
+            - GeneratedTerrain
+            - TerrainOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+            - MeshStandardMaterialParameters
+          typeOnly: false
+      exports:
+        - TerrainGeneratorOptions
+        - TerrainGenerator
+    packages/fourjs/src/compat/addons/generators/TreeGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - treeGeometry
+            - TreeGeometryOptions
+          typeOnly: false
+        - file: packages/fourjs/src/tree-bark.ts
+          imports:
+            - treeBarkGrain
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+            - MeshStandardMaterialParameters
+          typeOnly: false
+      exports:
+        - TreeMaterialOptions
+        - createTreeMaterial
+        - TreeGenerator
+    packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-furniture.ts
+          imports:
+            - benchGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - BenchGeneratorOptions
+        - BenchGenerator
+    packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-car.ts
+          imports:
+            - carGeometry
+            - carInstances
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - createInstances
+            - InstancedMeshBatch
+          typeOnly: false
+      exports:
+        - CarPlacement
+        - CarGenerator
+    packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - dFdx
+            - dFdy
+            - normalize
+            - vec3
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - part
+        - bumpNormal
+    packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-furniture.ts
+          imports:
+            - hydrantGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - HydrantGeneratorOptions
+        - HydrantGenerator
+    packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Quaternion
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+      exports:
+        - InstancedMeshBatch
+        - updateInstances
+        - createInstances
+        - InstancedMeshGenerator
+    packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-pedestrian.ts
+          imports:
+            - pedestrianGeometry
+            - pedestrianInstances
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - createInstances
+            - InstancedMeshBatch
+          typeOnly: false
+      exports:
+        - PersonPlacement
+        - PersonGenerator
+    packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-sidewalk.ts
+          imports:
+            - sidewalkGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/city-paving.ts
+          imports:
+            - mapCityPaving
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - createInstances
+            - InstancedMeshBatch
+          typeOnly: false
+      exports:
+        - SidewalkGeneratorOptions
+        - SidewalkGenerator
+    packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - skyscraperGeometry
+            - SkyscraperOptions
+          typeOnly: false
+        - file: packages/fourjs/src/skyscraper.ts
+          imports:
+            - skyscraperColor
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+            - MeshStandardMaterialParameters
+          typeOnly: false
+      exports:
+        - buildingPalette
+        - pickBuildingColor
+        - createSkyscraperMaterial
+        - SkyscraperGenerator
+    packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-street-tree.ts
+          imports:
+            - streetTreeGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - StreetTreeGeneratorOptions
+        - StreetTreeGenerator
+    packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-furniture.ts
+          imports:
+            - streetlightGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - StreetlightGeneratorOptions
+        - StreetlightGenerator
+    packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-furniture.ts
+          imports:
+            - trafficlightGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - TrafficlightGeneratorOptions
+        - TrafficlightGenerator
+    packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/city-furniture.ts
+          imports:
+            - trashcanGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+          imports:
+            - InstancedMeshGenerator
+          typeOnly: false
+      exports:
+        - TrashcanGeneratorOptions
+        - TrashcanGenerator
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +130367,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,32 +131122,32 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4450
+  totalSourceFiles: 4450
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1152888
+  totalExports: 14642
+  entryRoots: 98
+  reachableFiles: 1523
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2209
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 186
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalClasses: 842
+  totalInterfaces: 1997
+  totalFunctions: 3751
   totalTypeGuards: 75
   totalEnums: 25
-  totalConstants: 2083
+  totalConstants: 2084
   totalReExports: 5322
 reachability:
   roots:
@@ -130577,6 +131202,22 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/generators/CityGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/ForestGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/TreeGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts
+    - packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts
+    - packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +131249,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1523
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

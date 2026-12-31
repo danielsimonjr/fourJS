@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Procedural city, terrain, tree and forest compatibility generators
+
+- Add all 16 `three/addons/generators/*` compatibility routes (`CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and all 12 `generators/city/*` modules) backed by native `@fourjs/geometry` and `fourJS` procedural builders.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

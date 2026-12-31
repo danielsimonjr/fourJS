@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 66 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 349            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10443,6 +10443,345 @@ graph LR
 
 - Classes: `GLTFExporter`
 - Interfaces: `GLTFExporterOptions`, `GLTFWriter`, `GLTFExporterPlugin`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts` - BenchGenerator module
+
+**Internal Dependencies:**
+
+| File                            | Imports                  | Type   |
+| ------------------------------- | ------------------------ | ------ |
+| `../../../../city-furniture.js` | `benchGeometry`          | Import |
+| `../../../geometry.js`          | `BufferGeometry`         | Import |
+| `../../../standard.js`          | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`   | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `BenchGenerator`
+- Interfaces: `BenchGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts` - Procedural city vehicle generator backed by native fourJS {@link carGeometry}
+
+**Internal Dependencies:**
+
+| File                          | Imports                               | Type   |
+| ----------------------------- | ------------------------------------- | ------ |
+| `../../../../city-car.js`     | `carGeometry, carInstances`           | Import |
+| `../../../geometry.js`        | `BufferGeometry`                      | Import |
+| `../../../math.js`            | `Matrix4`                             | Import |
+| `../../../object3d.js`        | `Group`                               | Import |
+| `../../../standard.js`        | `MeshStandardMaterial`                | Import |
+| `./InstancedMeshGenerator.js` | `createInstances, InstancedMeshBatch` | Import |
+
+**Exports:**
+
+- Classes: `CarGenerator`
+- Interfaces: `CarPlacement`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts` - Tags every vertex of a geometry with a numeric `partId` attribute so merged
+
+**Internal Dependencies:**
+
+| File                   | Imports                                          | Type   |
+| ---------------------- | ------------------------------------------------ | ------ |
+| `../../../geometry.js` | `BufferAttribute, BufferGeometry`                | Import |
+| `../../../tsl.js`      | `dFdx, dFdy, normalize, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `part`, `bumpNormal`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts` - HydrantGenerator module
+
+**Internal Dependencies:**
+
+| File                            | Imports                  | Type   |
+| ------------------------------- | ------------------------ | ------ |
+| `../../../../city-furniture.js` | `hydrantGeometry`        | Import |
+| `../../../geometry.js`          | `BufferGeometry`         | Import |
+| `../../../standard.js`          | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`   | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `HydrantGenerator`
+- Interfaces: `HydrantGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/InstancedMeshGenerator.ts` - Updates an existing {@link InstancedMeshBatch} in place with a new matrix
+
+**Internal Dependencies:**
+
+| File                   | Imports                        | Type               |
+| ---------------------- | ------------------------------ | ------------------ |
+| `../../../basic.js`    | `Color, ColorRepresentation`   | Import             |
+| `../../../geometry.js` | `BufferGeometry`               | Import (type-only) |
+| `../../../math.js`     | `Matrix4, Quaternion, Vector3` | Import             |
+| `../../../mesh.js`     | `Mesh, MeshSurface`            | Import             |
+| `../../../object3d.js` | `Group`                        | Import             |
+| `../../../standard.js` | `MeshStandardMaterial`         | Import             |
+
+**Exports:**
+
+- Classes: `InstancedMeshGenerator`
+- Interfaces: `InstancedMeshBatch`
+- Functions: `updateInstances`, `createInstances`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts` - Procedural pedestrian generator backed by native fourJS
+
+**Internal Dependencies:**
+
+| File                             | Imports                                   | Type   |
+| -------------------------------- | ----------------------------------------- | ------ |
+| `../../../../city-pedestrian.js` | `pedestrianGeometry, pedestrianInstances` | Import |
+| `../../../geometry.js`           | `BufferGeometry`                          | Import |
+| `../../../math.js`               | `Matrix4`                                 | Import |
+| `../../../object3d.js`           | `Group`                                   | Import |
+| `../../../standard.js`           | `MeshStandardMaterial`                    | Import |
+| `./InstancedMeshGenerator.js`    | `createInstances, InstancedMeshBatch`     | Import |
+
+**Exports:**
+
+- Classes: `PersonGenerator`
+- Types: `PersonPlacement`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts` - Procedural city sidewalk slab + raised curb generator backed by native
+
+**Internal Dependencies:**
+
+| File                           | Imports                               | Type   |
+| ------------------------------ | ------------------------------------- | ------ |
+| `../../../../city-sidewalk.js` | `sidewalkGeometry`                    | Import |
+| `../../../../city-paving.js`   | `mapCityPaving`                       | Import |
+| `../../../geometry.js`         | `BufferGeometry`                      | Import |
+| `../../../math.js`             | `Matrix4`                             | Import |
+| `../../../object3d.js`         | `Group`                               | Import |
+| `../../../standard.js`         | `MeshStandardMaterial`                | Import |
+| `./InstancedMeshGenerator.js`  | `createInstances, InstancedMeshBatch` | Import |
+
+**Exports:**
+
+- Classes: `SidewalkGenerator`
+- Interfaces: `SidewalkGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/SkyscraperGenerator.ts` - Procedural skyscraper generator backed by native `@fourjs/geometry`
+
+**Workspace Dependencies:**
+
+| Package            | Import                                  |
+| ------------------ | --------------------------------------- |
+| `@fourjs/geometry` | `skyscraperGeometry, SkyscraperOptions` |
+
+**Internal Dependencies:**
+
+| File                        | Imports                                                | Type   |
+| --------------------------- | ------------------------------------------------------ | ------ |
+| `../../../../skyscraper.js` | `skyscraperColor`                                      | Import |
+| `../../../basic.js`         | `Color`                                                | Import |
+| `../../../geometry.js`      | `BufferGeometry`                                       | Import |
+| `../../../mesh.js`          | `Mesh`                                                 | Import |
+| `../../../standard.js`      | `MeshStandardMaterial, MeshStandardMaterialParameters` | Import |
+
+**Exports:**
+
+- Classes: `SkyscraperGenerator`
+- Functions: `pickBuildingColor`, `createSkyscraperMaterial`
+- Constants: `buildingPalette`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts` - StreetlightGenerator module
+
+**Internal Dependencies:**
+
+| File                            | Imports                  | Type   |
+| ------------------------------- | ------------------------ | ------ |
+| `../../../../city-furniture.js` | `streetlightGeometry`    | Import |
+| `../../../geometry.js`          | `BufferGeometry`         | Import |
+| `../../../standard.js`          | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`   | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `StreetlightGenerator`
+- Interfaces: `StreetlightGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts` - StreetTreeGenerator module
+
+**Internal Dependencies:**
+
+| File                              | Imports                  | Type   |
+| --------------------------------- | ------------------------ | ------ |
+| `../../../../city-street-tree.js` | `streetTreeGeometry`     | Import |
+| `../../../geometry.js`            | `BufferGeometry`         | Import |
+| `../../../standard.js`            | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`     | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `StreetTreeGenerator`
+- Interfaces: `StreetTreeGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts` - TrafficlightGenerator module
+
+**Internal Dependencies:**
+
+| File                            | Imports                  | Type   |
+| ------------------------------- | ------------------------ | ------ |
+| `../../../../city-furniture.js` | `trafficlightGeometry`   | Import |
+| `../../../geometry.js`          | `BufferGeometry`         | Import |
+| `../../../standard.js`          | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`   | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `TrafficlightGenerator`
+- Interfaces: `TrafficlightGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts` - TrashcanGenerator module
+
+**Internal Dependencies:**
+
+| File                            | Imports                  | Type   |
+| ------------------------------- | ------------------------ | ------ |
+| `../../../../city-furniture.js` | `trashcanGeometry`       | Import |
+| `../../../geometry.js`          | `BufferGeometry`         | Import |
+| `../../../standard.js`          | `MeshStandardMaterial`   | Import |
+| `./InstancedMeshGenerator.js`   | `InstancedMeshGenerator` | Import |
+
+**Exports:**
+
+- Classes: `TrashcanGenerator`
+- Interfaces: `TrashcanGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/CityGenerator.ts` - Procedural city block generator backed by native `@fourjs/geometry`
+
+**Workspace Dependencies:**
+
+| Package            | Import                      |
+| ------------------ | --------------------------- |
+| `@fourjs/geometry` | `generateCity, CityOptions` |
+
+**Internal Dependencies:**
+
+| File                              | Imports                                                | Type   |
+| --------------------------------- | ------------------------------------------------------ | ------ |
+| `../../geometry.js`               | `BoxGeometry, PlaneGeometry`                           | Import |
+| `../../math.js`                   | `Matrix4`                                              | Import |
+| `../../mesh.js`                   | `Mesh`                                                 | Import |
+| `../../object3d.js`               | `Group`                                                | Import |
+| `../../standard.js`               | `MeshStandardMaterial, MeshStandardMaterialParameters` | Import |
+| `./city/BenchGenerator.js`        | `BenchGenerator`                                       | Import |
+| `./city/CarGenerator.js`          | `CarGenerator`                                         | Import |
+| `./city/HydrantGenerator.js`      | `HydrantGenerator`                                     | Import |
+| `./city/PersonGenerator.js`       | `PersonGenerator`                                      | Import |
+| `./city/SidewalkGenerator.js`     | `SidewalkGenerator`                                    | Import |
+| `./city/SkyscraperGenerator.js`   | `SkyscraperGenerator, pickBuildingColor`               | Import |
+| `./city/StreetTreeGenerator.js`   | `StreetTreeGenerator`                                  | Import |
+| `./city/StreetlightGenerator.js`  | `StreetlightGenerator`                                 | Import |
+| `./city/TrafficlightGenerator.js` | `TrafficlightGenerator`                                | Import |
+| `./city/TrashcanGenerator.js`     | `TrashcanGenerator`                                    | Import |
+
+**Exports:**
+
+- Classes: `CityGenerator`
+- Functions: `createBuildingMaterial`, `createRoadMaterial`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/ForestGenerator.ts` - Procedural terrain-scattered forest generator backed by native
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `forestCanopyGeometry, placeForest, ForestPlacement, ForestPlacementOptions, ForestTerrain` |
+
+**Internal Dependencies:**
+
+| File                               | Imports                                                | Type   |
+| ---------------------------------- | ------------------------------------------------------ | ------ |
+| `../../geometry.js`                | `BufferGeometry`                                       | Import |
+| `../../math.js`                    | `Matrix4, Vector3`                                     | Import |
+| `../../standard.js`                | `MeshStandardMaterial, MeshStandardMaterialParameters` | Import |
+| `./city/InstancedMeshGenerator.js` | `createInstances, InstancedMeshBatch`                  | Import |
+
+**Exports:**
+
+- Classes: `ForestGenerator`
+- Types: `ForestGeneratorOptions`
+- Functions: `createForestMaterial`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts` - Procedural mountain-range terrain generator backed by native
+
+**Workspace Dependencies:**
+
+| Package            | Import                                              |
+| ------------------ | --------------------------------------------------- |
+| `@fourjs/geometry` | `generateTerrain, GeneratedTerrain, TerrainOptions` |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                | Type   |
+| ------------------- | ------------------------------------------------------ | ------ |
+| `../../geometry.js` | `BufferGeometry`                                       | Import |
+| `../../mesh.js`     | `Mesh`                                                 | Import |
+| `../../standard.js` | `MeshStandardMaterial, MeshStandardMaterialParameters` | Import |
+
+**Exports:**
+
+- Classes: `TerrainGenerator`
+- Types: `TerrainGeneratorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/generators/TreeGenerator.ts` - Creates a standard bark surface material whose default tint incorporates
+
+**Workspace Dependencies:**
+
+| Package            | Import                              |
+| ------------------ | ----------------------------------- |
+| `@fourjs/geometry` | `treeGeometry, TreeGeometryOptions` |
+
+**Internal Dependencies:**
+
+| File                    | Imports                                                | Type   |
+| ----------------------- | ------------------------------------------------------ | ------ |
+| `../../../tree-bark.js` | `treeBarkGrain`                                        | Import |
+| `../../geometry.js`     | `BufferGeometry`                                       | Import |
+| `../../mesh.js`         | `Mesh`                                                 | Import |
+| `../../standard.js`     | `MeshStandardMaterial, MeshStandardMaterialParameters` | Import |
+
+**Exports:**
+
+- Classes: `TreeGenerator`
+- Types: `TreeMaterialOptions`
+- Functions: `createTreeMaterial`
 
 ---
 
@@ -30626,6 +30965,7 @@ graph LR
 | `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
 | `packages/scene/src/index`                       | 36 files     | 0 files    |
 | `packages/animation/src/index`                   | 33 files     | 0 files    |
+| `packages/fourjs/src/compat/geometry`            | 7 files      | 26 files   |
 | `packages/render/src/renderer`                   | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`     | 29 files     | 2 files    |
 | `packages/fourjs/src/exports/importers`          | 28 files     | 1 file     |
@@ -30638,7 +30978,6 @@ graph LR
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
-| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -30750,13 +31089,13 @@ graph TD
         N56[OrbitControls]
         N57[TransformControls]
         N58[GLTFExporter]
-        N59[geometry-loader]
-        N60[gltf-scene]
-        N61[gltf-surface]
-        N62[GLTFLoader]
-        N63[PLYLoader]
-        N64[STLLoader]
-        N65[...40 more]
+        N59[BenchGenerator]
+        N60[CarGenerator]
+        N61[CityGeneratorUtils]
+        N62[HydrantGenerator]
+        N63[InstancedMeshGenerator]
+        N64[PersonGenerator]
+        N65[...56 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31103,10 +31442,10 @@ graph TD
     N42 --> N41
     N49 --> N48
     N55 --> N56
-    N60 --> N61
-    N62 --> N60
-    N63 --> N59
-    N64 --> N59
+    N59 --> N63
+    N60 --> N63
+    N62 --> N63
+    N64 --> N63
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -31158,17 +31497,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1509   |
+| Total TypeScript Files  | 1525   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475853 |
-| Total Exports           | 9830   |
+| Total Lines of Code     | 477170 |
+| Total Exports           | 9856   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 804    |
-| Total Interfaces        | 1815   |
-| Total Functions         | 2631   |
+| Total Classes           | 819    |
+| Total Interfaces        | 1824   |
+| Total Functions         | 2641   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1445   |
+| Type-only Imports       | 1446   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

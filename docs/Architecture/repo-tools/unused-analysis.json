@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 174,
+    "unusedExportCount": 186,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 162,
+    "referencedInModuleCount": 174,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -161,6 +161,42 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/generators/ForestGenerator.ts": [
+      "ForestGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts": [
+      "TerrainGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts": [
+      "TreeMaterialOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/BenchGenerator.ts": [
+      "BenchGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/CarGenerator.ts": [
+      "CarPlacement"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/HydrantGenerator.ts": [
+      "HydrantGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/PersonGenerator.ts": [
+      "PersonPlacement"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/SidewalkGenerator.ts": [
+      "SidewalkGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/StreetTreeGenerator.ts": [
+      "StreetTreeGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/StreetlightGenerator.ts": [
+      "StreetlightGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/TrafficlightGenerator.ts": [
+      "TrafficlightGeneratorOptions"
+    ],
+    "packages/fourjs/src/compat/addons/generators/city/TrashcanGenerator.ts": [
+      "TrashcanGeneratorOptions"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],

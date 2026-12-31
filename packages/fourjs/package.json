@@ -193,6 +193,70 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/generators/CityGenerator.js": {
+      "types": "./dist/compat/addons/generators/CityGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/CityGenerator.js"
+    },
+    "./compat/addons/generators/ForestGenerator.js": {
+      "types": "./dist/compat/addons/generators/ForestGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/ForestGenerator.js"
+    },
+    "./compat/addons/generators/TerrainGenerator.js": {
+      "types": "./dist/compat/addons/generators/TerrainGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/TerrainGenerator.js"
+    },
+    "./compat/addons/generators/TreeGenerator.js": {
+      "types": "./dist/compat/addons/generators/TreeGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/TreeGenerator.js"
+    },
+    "./compat/addons/generators/city/BenchGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/BenchGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/BenchGenerator.js"
+    },
+    "./compat/addons/generators/city/CarGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/CarGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/CarGenerator.js"
+    },
+    "./compat/addons/generators/city/CityGeneratorUtils.js": {
+      "types": "./dist/compat/addons/generators/city/CityGeneratorUtils.d.ts",
+      "import": "./dist/compat/addons/generators/city/CityGeneratorUtils.js"
+    },
+    "./compat/addons/generators/city/HydrantGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/HydrantGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/HydrantGenerator.js"
+    },
+    "./compat/addons/generators/city/InstancedMeshGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/InstancedMeshGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/InstancedMeshGenerator.js"
+    },
+    "./compat/addons/generators/city/PersonGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/PersonGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/PersonGenerator.js"
+    },
+    "./compat/addons/generators/city/SidewalkGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/SidewalkGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/SidewalkGenerator.js"
+    },
+    "./compat/addons/generators/city/SkyscraperGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/SkyscraperGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/SkyscraperGenerator.js"
+    },
+    "./compat/addons/generators/city/StreetTreeGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/StreetTreeGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/StreetTreeGenerator.js"
+    },
+    "./compat/addons/generators/city/StreetlightGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/StreetlightGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/StreetlightGenerator.js"
+    },
+    "./compat/addons/generators/city/TrafficlightGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/TrafficlightGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/TrafficlightGenerator.js"
+    },
+    "./compat/addons/generators/city/TrashcanGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/TrashcanGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/TrashcanGenerator.js"
     }
   },
   "files": [

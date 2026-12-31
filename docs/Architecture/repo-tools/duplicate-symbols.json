@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 71,
-    "totalSymbols": 7073,
-    "runtimeDuplicates": 60,
+    "duplicateCount": 73,
+    "totalSymbols": 7110,
+    "runtimeDuplicates": 62,
     "typeDuplicates": 7,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 60,
+      "TRUE_DUPLICATE": 62,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -296,9 +296,17 @@
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
     ],
+    "createTreeMaterial": [
+      "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
+      "packages/fourjs/src/tree-bark.ts"
+    ],
     "mix": [
       "packages/fourjs/src/compat/tsl.ts",
       "packages/fourjs/src/skyscraper-palette.ts"
+    ],
+    "part": [
+      "packages/fourjs/src/city-part.ts",
+      "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts"
     ],
     "queryBoundsVisibility": [
       "packages/render-webgl/src/index.ts",
@@ -1579,6 +1587,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "createTreeMaterial",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/tree-bark.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "mix",
       "category": "function",
       "definers": [
@@ -1596,6 +1624,26 @@
         }
       ],
       "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "part",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/city-part.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
       "tag": "TRUE_DUPLICATE"
     },
     {
