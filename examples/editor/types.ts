@@ -67,6 +67,8 @@ export interface ViewSettings {
   backgroundColorSpace: "none" | "linear" | "srgb";
   backgroundBlur: number;
   backgroundRotation: number;
+  backgroundRotationX?: number;
+  backgroundRotationZ?: number;
   backgroundIntensity: number;
   environment:
     "studio" | "none" | "room" | "outdoor" | "background" | "equirectangular";
@@ -74,6 +76,8 @@ export interface ViewSettings {
   environmentColorSpace?: "none" | "linear" | "srgb";
   environmentIntensity: number;
   environmentRotation: number;
+  environmentRotationX?: number;
+  environmentRotationZ?: number;
   fog: "none" | "linear" | "exp2";
   fogColor: string;
   fogNear: number;
@@ -239,6 +243,14 @@ export interface Item extends MaterialFields {
 
 /** Ordered overlay. Source endpoints and blend weights are normalized to [0, 1]. */
 export interface ClipLayer {
+  /** Restrict playback to one stable project object. A missing target stays silent. */
+  targetId?: string;
+  /** A set of two or more stable object IDs, mutually exclusive with targetId. */
+  targetIds?: readonly string[];
+  /** Extend each selected root to its current descendants, including nested groups. */
+  includeDescendants?: true;
+  /** Add local transform and morph deltas relative to the source clip's first pose. */
+  additive?: true;
   source: string;
   from: number;
   to: number;

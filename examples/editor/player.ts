@@ -31,7 +31,7 @@ async function mount() {
       ...settings,
       helpers: false,
     });
-  const pose = clipSampler(settings);
+  const pose = clipSampler(settings, items);
   const at = (time: number) => items.map((it) => pose(it, time));
   const initial = settings.activeClip ? at(firstTime(settings)) : items;
   show(initial);

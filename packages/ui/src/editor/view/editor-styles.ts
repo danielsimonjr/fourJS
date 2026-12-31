@@ -184,17 +184,65 @@ export const EDITOR_BASE_CSS = `
   left: 0;
   right: 0;
   white-space: pre;
+  cursor: pointer;
+}
+[data-four-editor="root"] [data-four-editor="fold"][data-fold-state="expanded"],
+[data-four-editor="root"] [data-four-editor="fold"][data-fold-state="collapsed"] {
+  cursor: pointer;
+}
+[data-four-editor="root"] [data-four-editor="lightbulb"] {
+  position: absolute;
+  left: 2px;
+  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  color: var(--four-editor-warning);
+  font-size: 12px;
 }
 [data-four-editor="root"] [data-four-editor="minimap"] {
   position: absolute;
   top: 0;
   overflow: hidden;
+  cursor: pointer;
   background-color: var(--four-editor-minimap-bg);
 }
 [data-four-editor="root"] [data-four-editor="minimap-slider"] {
   position: absolute;
   left: 0;
   right: 0;
+  cursor: grab;
+  background-color: var(--four-editor-minimap-slider);
+}
+[data-four-editor="root"] [data-four-editor="v-scrollbar"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  z-index: 6;
+  cursor: pointer;
+}
+[data-four-editor="root"] [data-four-editor="v-scrollbar-thumb"] {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  border-radius: 4px;
+  background-color: var(--four-editor-minimap-slider);
+}
+[data-four-editor="root"] [data-four-editor="h-scrollbar"] {
+  position: absolute;
+  bottom: 0;
+  height: 10px;
+  z-index: 6;
+  cursor: pointer;
+}
+[data-four-editor="root"] [data-four-editor="h-scrollbar-thumb"] {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 4px;
   background-color: var(--four-editor-minimap-slider);
 }
 [data-four-editor="root"] [data-four-editor="minimap-strip"] {
