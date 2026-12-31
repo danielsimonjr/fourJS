@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4468,
     "totalModules": 6,
-    "totalExports": 14693
+    "totalExports": 14719
   },
   "modules": {
     "benchmarks": {
@@ -50531,6 +50531,35 @@
               "Selection",
               "Uri"
             ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-markdown-python-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CompletionTriggerKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "Position",
+              "TextModel",
+              "analyzeMarkdownText",
+              "analyzePythonText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "registerPythonLanguageFeatures"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["CancellationTokenSource"],
             "typeOnly": false
           }
         ],
@@ -148534,6 +148563,31 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/markdown-language-service.ts",
+            "imports": [
+              "analyzeMarkdownText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "MarkdownAnalysisResult",
+              "MarkdownHeading",
+              "MarkdownLanguageFeaturesHandle",
+              "MarkdownLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/python-language-service.ts",
+            "imports": [
+              "analyzePythonText",
+              "registerPythonLanguageFeatures",
+              "PythonAnalysisResult",
+              "PythonDeclaration",
+              "PythonLanguageFeaturesHandle",
+              "PythonLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -149063,6 +149117,19 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions",
           "editor"
         ]
       },
@@ -150168,6 +150235,77 @@
         ],
         "exports": ["getDefaultLanguageRegistry", "languages"]
       },
+      "packages/ui/src/editor/language/markdown-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-config.ts",
+            "imports": ["TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol",
+              "ILink"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "MarkdownHeading",
+          "MarkdownAnalysisResult",
+          "MarkdownLanguageFeaturesOptions",
+          "MarkdownLanguageFeaturesHandle",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ]
+      },
       "packages/ui/src/editor/language/monarch-grammars.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -150316,6 +150454,71 @@
           "LinkProvider",
           "DocumentSemanticTokensProvider",
           "DocumentRangeSemanticTokensProvider"
+        ]
+      },
+      "packages/ui/src/editor/language/python-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "PythonDeclaration",
+          "PythonAnalysisResult",
+          "PythonLanguageFeaturesOptions",
+          "PythonLanguageFeaturesHandle",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/language/semantic-tokens.ts": {
@@ -154490,19 +154693,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4468,
+    "totalSourceFiles": 4468,
     "totalModules": 6,
-    "totalLinesOfCode": 1157873,
-    "totalExports": 14693,
+    "totalLinesOfCode": 1159641,
+    "totalExports": 14719,
     "entryRoots": 111,
-    "reachableFiles": 1536,
+    "reachableFiles": 1538,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2233,
+    "totalTypeOnlyImports": 2238,
     "noImporterFileCount": 12,
     "unusedExportsCount": 202,
     "circularDepsTruncated": false,
@@ -154511,12 +154714,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 873,
-    "totalInterfaces": 2008,
-    "totalFunctions": 3753,
+    "totalInterfaces": 2016,
+    "totalFunctions": 3758,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2086,
-    "totalReExports": 5322
+    "totalReExports": 5335
   },
   "reachability": {
     "roots": [
@@ -154632,7 +154835,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1536,
+    "reachableCount": 1538,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

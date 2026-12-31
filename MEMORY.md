@@ -11,6 +11,7 @@ readable; never delete the pointer itself.
 ## Standing facts
 
 - 2026-12-31 — **Compat lighting, Rapier physics & interaction add-ons:** Added 12 native-backed `three/addons/*` routes (`InteractionManager`, `LightProbeGrid`/`LightProbeGridWebGL`/`LightProbeGridUtils`/`LightProbeGridHelper`/`LightProbeGridHelperWebGL`, `RectAreaLightUniformsLib`/`RectAreaLightTexturesLib`, `SunLight`/`SunLightShadow`, `RapierPhysics`/`RapierHelper`). `RapierPhysics` sets `transformAuthority = "physics"` on dynamic bodies and restores the prior authority on removal/disposal (§42).
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
