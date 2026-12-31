@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — `@fourjs/ui/editor` built-in JavaScript & TypeScript language service
+
+- Add pure TypeScript built-in JavaScript and TypeScript language service (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` with live syntax/duplicate/`const`-initializer diagnostics, hierarchical outline symbols, folding ranges, deterministic formatting, keyword/built-in/member/local completions, hover docs, signature help, go-to-definition, comment/string-safe highlights, and safe local symbol rename.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.

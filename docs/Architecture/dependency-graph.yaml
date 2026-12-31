@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1518
+  totalFiles: 1519
   totalModules: 33
-  totalExports: 9844
+  totalExports: 9857
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20616,7 +20616,6 @@ modules:
             - buildMeshletLODs
             - buildMeshlets
             - MeshletLevel
-            - MeshletRange
             - MeshletSet
       exports:
         - MAX_LODS
@@ -65529,6 +65528,19 @@ modules:
             - DiffEditor
             - createDiffEditor
           reExport: true
+        - file: ./language/js-ts-language-service.js
+          imports:
+            - analyzeJsTsText
+            - formatJsTsText
+            - registerJsTsLanguageFeatures
+            - JsTsAnalysisResult
+            - JsTsDeclaration
+            - JsTsDeclarationKind
+            - JsTsFormatOptions
+            - JsTsLanguageFeaturesHandle
+            - JsTsLanguageFeaturesOptions
+            - JsTsLanguageId
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -65981,6 +65993,16 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeJsTsText
+        - formatJsTsText
+        - registerJsTsLanguageFeatures
+        - JsTsAnalysisResult
+        - JsTsDeclaration
+        - JsTsDeclarationKind
+        - JsTsFormatOptions
+        - JsTsLanguageFeaturesHandle
+        - JsTsLanguageFeaturesOptions
+        - JsTsLanguageId
         - editor
       reExported:
         - SceneEditorSession
@@ -66433,6 +66455,16 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeJsTsText
+        - formatJsTsText
+        - registerJsTsLanguageFeatures
+        - JsTsAnalysisResult
+        - JsTsDeclaration
+        - JsTsDeclarationKind
+        - JsTsFormatOptions
+        - JsTsLanguageFeaturesHandle
+        - JsTsLanguageFeaturesOptions
+        - JsTsLanguageId
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -67242,6 +67274,67 @@ modules:
         - FoldingController
       classes:
         - FoldingController
+    packages/ui/src/editor/language/js-ts-language-service.ts:
+      description: Pure TypeScript built-in JavaScript and TypeScript language service for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+            - IRange
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+            - Location
+            - SignatureHelpResult
+            - WorkspaceEdit
+            - WorkspaceTextEdit
+      workspaceDependencies: []
+      exports:
+        - analyzeJsTsText
+        - formatJsTsText
+        - registerJsTsLanguageFeatures
+      interfaces:
+        - JsTsDeclaration
+        - JsTsAnalysisResult
+        - JsTsFormatOptions
+        - JsTsLanguageFeaturesOptions
+        - JsTsLanguageFeaturesHandle
+      functions:
+        - analyzeJsTsText
+        - formatJsTsText
+        - registerJsTsLanguageFeatures
     packages/ui/src/editor/language/language-config.ts:
       description: Language configuration schema, built-in language configurations, and shared
       externalDependencies: []
@@ -71653,6 +71746,7 @@ dependencyGraph:
         - packages/ui/src/editor/language/brackets.ts
         - packages/ui/src/editor/language/folding-indent.ts
         - packages/ui/src/editor/language/folding.ts
+        - packages/ui/src/editor/language/js-ts-language-service.ts
         - packages/ui/src/editor/language/language-config.ts
         - packages/ui/src/editor/language/language-registry-store.ts
         - packages/ui/src/editor/language/language-registry.ts
@@ -71719,18 +71813,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1518
+  totalTypeScriptFiles: 1519
   totalModules: 33
-  totalLinesOfCode: 477462
-  totalExports: 9844
+  totalLinesOfCode: 479062
+  totalExports: 9857
   totalClasses: 810
-  totalInterfaces: 1825
-  totalFunctions: 2636
+  totalInterfaces: 1830
+  totalFunctions: 2639
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1177
-  totalReExports: 5243
-  totalTypeOnlyImports: 1451
+  totalReExports: 5253
+  totalTypeOnlyImports: 1453
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0

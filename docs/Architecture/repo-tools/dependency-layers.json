@@ -22818,7 +22818,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -73479,6 +73478,22 @@
               "ContentWidgetPositionPreference",
               "OverlayWidgetPositionPreference"
             ]
+          },
+          {
+            "file": "./language/js-ts-language-service.js",
+            "imports": [
+              "analyzeJsTsText",
+              "formatJsTsText",
+              "registerJsTsLanguageFeatures",
+              "JsTsAnalysisResult",
+              "JsTsDeclaration",
+              "JsTsDeclarationKind",
+              "JsTsFormatOptions",
+              "JsTsLanguageFeaturesHandle",
+              "JsTsLanguageFeaturesOptions",
+              "JsTsLanguageId"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -73933,7 +73948,17 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
-          "editor"
+          "editor",
+          "analyzeJsTsText",
+          "formatJsTsText",
+          "registerJsTsLanguageFeatures",
+          "JsTsAnalysisResult",
+          "JsTsDeclaration",
+          "JsTsDeclarationKind",
+          "JsTsFormatOptions",
+          "JsTsLanguageFeaturesHandle",
+          "JsTsLanguageFeaturesOptions",
+          "JsTsLanguageId"
         ],
         "reExported": [
           "SceneEditorSession",
@@ -74385,7 +74410,17 @@
           "ResolvedDiffEditorOptions",
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
-          "createDiffEditor"
+          "createDiffEditor",
+          "analyzeJsTsText",
+          "formatJsTsText",
+          "registerJsTsLanguageFeatures",
+          "JsTsAnalysisResult",
+          "JsTsDeclaration",
+          "JsTsDeclarationKind",
+          "JsTsFormatOptions",
+          "JsTsLanguageFeaturesHandle",
+          "JsTsLanguageFeaturesOptions",
+          "JsTsLanguageId"
         ],
         "constants": ["editor"]
       },
@@ -75304,6 +75339,80 @@
         "workspaceDependencies": [],
         "exports": ["FoldingController"],
         "classes": ["FoldingController"]
+      },
+      "packages/ui/src/editor/language/js-ts-language-service.ts": {
+        "description": "Pure TypeScript built-in JavaScript and TypeScript language service for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol",
+              "Location",
+              "SignatureHelpResult",
+              "WorkspaceEdit",
+              "WorkspaceTextEdit"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeJsTsText",
+          "formatJsTsText",
+          "registerJsTsLanguageFeatures"
+        ],
+        "interfaces": [
+          "JsTsDeclaration",
+          "JsTsAnalysisResult",
+          "JsTsFormatOptions",
+          "JsTsLanguageFeaturesOptions",
+          "JsTsLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "analyzeJsTsText",
+          "formatJsTsText",
+          "registerJsTsLanguageFeatures"
+        ]
       },
       "packages/ui/src/editor/language/language-config.ts": {
         "description": "Language configuration schema, built-in language configurations, and shared",
@@ -80192,6 +80301,7 @@
         "packages/ui/src/editor/language/brackets.ts",
         "packages/ui/src/editor/language/folding-indent.ts",
         "packages/ui/src/editor/language/folding.ts",
+        "packages/ui/src/editor/language/js-ts-language-service.ts",
         "packages/ui/src/editor/language/language-config.ts",
         "packages/ui/src/editor/language/language-registry-store.ts",
         "packages/ui/src/editor/language/language-registry.ts",

@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 65 files
+- **packages/ui/editor**: 66 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -10998,9 +10998,9 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletRange, MeshletSet` |
+| Package            | Import                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletSet` |
 
 **Internal Dependencies:**
 
@@ -31209,6 +31209,7 @@ The codebase is organized into the following modules:
 | `./model/uri-events.js`                  | `EndOfLinePreference, EndOfLineSequence, GlyphMarginLane, MarkerSeverity, MarkerTag, OverviewRulerLane, TrackedRangeStickiness`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Import                |
 | `./view/word-wrap.js`                    | `ScrollType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Import                |
 | `./widgets/widget-managers.js`           | `ContentWidgetPositionPreference, OverlayWidgetPositionPreference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
+| `./language/js-ts-language-service.js`   | `analyzeJsTsText, formatJsTsText, registerJsTsLanguageFeatures, JsTsAnalysisResult, JsTsDeclaration, JsTsDeclarationKind, JsTsFormatOptions, JsTsLanguageFeaturesHandle, JsTsLanguageFeaturesOptions, JsTsLanguageId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
 
 **Exports:**
 
@@ -31315,7 +31316,10 @@ The codebase is organized into the following modules:
   CodeEditor, createEditor, DiffInlineDeletedZoneData, DiffSpacerZoneData,
   IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState,
   IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions,
-  ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions, DiffEditor, createDiffEditor
+  ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions, DiffEditor, createDiffEditor,
+  analyzeJsTsText, formatJsTsText, registerJsTsLanguageFeatures, JsTsAnalysisResult, JsTsDeclaration,
+  JsTsDeclarationKind, JsTsFormatOptions, JsTsLanguageFeaturesHandle, JsTsLanguageFeaturesOptions,
+  JsTsLanguageId
   ```
 
 ---
@@ -31645,6 +31649,29 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `FoldingController`
+
+---
+
+### `packages/ui/src/editor/language/js-ts-language-service.ts` - Pure TypeScript built-in JavaScript and TypeScript language service for
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                                                                                                     | Type               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                                                                                                       | Import             |
+| `../model/primitives.js`       | `Range, IPosition, IRange`                                                                                                                                                  | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                                                                                                | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                                                                                                          | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                                                                                                                            | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                                                                                                          | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                                                                                                | Import             |
+| `./provider-types.js`          | `CompletionItemKind, DocumentHighlightKind, SymbolKind, CompletionItem, DocumentHighlight, DocumentSymbol, Location, SignatureHelpResult, WorkspaceEdit, WorkspaceTextEdit` | Import             |
+
+**Exports:**
+
+- Interfaces: `JsTsDeclaration`, `JsTsAnalysisResult`, `JsTsFormatOptions`, `JsTsLanguageFeaturesOptions`, `JsTsLanguageFeaturesHandle`
+- Types: `JsTsLanguageId`, `JsTsDeclarationKind`
+- Functions: `analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`
 
 ---
 
@@ -32906,9 +32933,9 @@ The codebase is organized into the following modules:
 | `packages/render-webgl/src/gl-program`           | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`              | 5 files      | 53 files   |
 | `packages/render/src/texture`                    | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                   | 53 files     | 0 files    |
+| `packages/ui/src/editor/index`                   | 54 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`        | 1 file       | 52 files   |
 | `packages/assets/src/model-package`              | 0 files      | 52 files   |
-| `packages/ui/src/editor/model/uri-events`        | 1 file       | 51 files   |
 | `packages/render/src/effect-pass`                | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`               | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-device`       | 0 files      | 48 files   |
@@ -32916,11 +32943,11 @@ The codebase is organized into the following modules:
 | `packages/assets/src/bounded-body`               | 0 files      | 44 files   |
 | `packages/math/src/index`                        | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`             | 40 files     | 3 files    |
+| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 37 files   |
 | `packages/assets/src/mesh-loader-support`        | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`                | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 36 files   |
+| `packages/ui/src/editor/model/primitives`        | 0 files      | 39 files   |
 | `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
-| `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
 | `packages/scene/src/index`                       | 36 files     | 0 files    |
 | `packages/animation/src/index`                   | 33 files     | 0 files    |
 | `packages/render/src/renderer`                   | 7 files      | 26 files   |
@@ -33368,7 +33395,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...55 more]
+        N292[...56 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -33474,17 +33501,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4443    |
+| Total Source Files          | 4445    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1152838 |
-| Total Exports               | 14630   |
-| Total Re-exports            | 5322    |
+| Total Lines of Code         | 1155318 |
+| Total Exports               | 14650   |
+| Total Re-exports            | 5332    |
 | Total Classes               | 833     |
-| Total Interfaces            | 1998    |
-| Total Functions             | 3746    |
+| Total Interfaces            | 2003    |
+| Total Functions             | 3749    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2214    |
+| Type-only Imports           | 2216    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

@@ -665,3 +665,16 @@ export const editor = {
   ContentWidgetPositionPreference,
   OverlayWidgetPositionPreference,
 } as const;
+
+export {
+  analyzeJsTsText,
+  formatJsTsText,
+  registerJsTsLanguageFeatures,
+  type JsTsAnalysisResult,
+  type JsTsDeclaration,
+  type JsTsDeclarationKind,
+  type JsTsFormatOptions,
+  type JsTsLanguageFeaturesHandle,
+  type JsTsLanguageFeaturesOptions,
+  type JsTsLanguageId,
+} from "./language/js-ts-language-service.js";
