@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `VectorInput` (multi-component tuple editor with linked uniform scaling, pointer scrub, and keyboard navigation), `CurveEditorWidget` (2D linear/step/cubic Hermite curve authoring and sampling), and `SplitPane` (resizable horizontal/vertical 2-pane splitter with min-size clamping and pane collapsing) to `@fourjs/ui`.
 
+### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
+
+- Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.
+- Back compatibility compression, meshlet clustering, convex fracture, flake normal generation, and UV layouts directly on `@fourjs/geometry` and `@fourjs/render`, with automatic unpacking on compressed attributes so native WebGL2/WebGPU rendering remains intact.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.
