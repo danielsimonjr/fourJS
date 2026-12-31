@@ -1,7 +1,7 @@
 # fourJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: 5a10cccfcb542edbc37c179c4cd1edc52a6f3977 -->
+<!-- source-ref: 22150fc9898cd8e1ea531991053ce2c8adfe10a4 -->
 
 Public API reference for **@danielsimonjr/fourjs** (23 exports across 4 categories; 23 documented, 0 unverified).
 

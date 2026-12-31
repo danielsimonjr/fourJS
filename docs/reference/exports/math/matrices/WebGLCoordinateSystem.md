@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/fourjs`](https://www.npmjs.com/package/@danielsimonjr/fourjs)
 
-**Kind:** const · **Entry:** `./math` · **Source:** [`packages/math/src/matrix4.ts:19`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/matrix4.ts#L19)
+**Kind:** const · **Entry:** `./math` · **Source:** [`packages/math/src/matrix4.ts:19`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/matrix4.ts#L19)
 
 **Usage**
 
@@ -181,6 +181,6 @@ RangeError: Unknown projection coordinate system: 99
 - [Public API index](../../../API.md)
 - [Matrices category index](index.md)
 - [`@danielsimonjr/fourjs` on npm](https://www.npmjs.com/package/@danielsimonjr/fourjs)
-- Source [`packages/math/src/matrix4.ts#L19`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/matrix4.ts#L19)
+- Source [`packages/math/src/matrix4.ts#L19`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/matrix4.ts#L19)
 
 <!-- END GENERATED -->

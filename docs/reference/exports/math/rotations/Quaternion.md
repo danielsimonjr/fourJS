@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/fourjs`](https://www.npmjs.com/package/@danielsimonjr/fourjs)
 
-**Kind:** class · **Entry:** `./math` · **Source:** [`packages/math/src/quaternion.ts:120`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/quaternion.ts#L120)
+**Kind:** class · **Entry:** `./math` · **Source:** [`packages/math/src/quaternion.ts:120`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/quaternion.ts#L120)
 
 **Usage**
 
@@ -39,7 +39,7 @@ import { Quaternion } from '@fourjs/math';
 - `setFromAxisAngle(axis, angle)` does not need a unit axis, because it normalizes the axis. A zero axis gives the identity. The test uses the squared length, so an extremely small axis such as `(1e-200, 0, 0)` also gives the identity, and an extremely large axis such as `(1e200, 0, 0)` gives a quaternion that does not have unit length.
 - `setFromEuler({ x, y, z, order }, update = true)` converts intrinsic Euler angles. The `onChanged` hook does not run when `update` is false.
 - `setFromUnitVectors(from, to)` gives the shortest rotation between two unit vectors. For opposite vectors it selects a perpendicular axis for the half turn.
-- `setFromLookDirection(direction, up)` aims the -Z axis along `direction` and keeps +Y as close to `up` as the aim allows. When `direction` or `up` is zero, or the cross product of the two is exactly zero, the quaternion does not change and the hook does not run. Parallel vectors whose cross product has a rounding error are not rejected.
+- `setFromLookDirection(direction, up)` aims the -Z axis along `direction` and keeps +Y as close to `up` as the aim allows. When `direction` or `up` is zero, or the cross product of the two is exactly zero, the quaternion does not change and the hook does not run. A very large or very small `direction`, such as `(1e200, 0, 0)` or `(1e-200, 0, 0)`, also leaves it unchanged, because its squared length overflows or underflows. Parallel vectors whose cross product has a rounding error are not rejected.
 - `slerp(target, t)` follows the shortest arc and does not clamp `t`. When the absolute value of the dot product is above 0.9995 it uses normalized linear interpolation. `slerpQuaternions` does the same for two other operands.
 - `normalize()` and `invert()` give the identity for a zero quaternion.
 - `q` and `-q` are the same rotation. `equalsApprox(q, epsilon = 1e-6)` accepts either sign; `equals` compares the components exactly.
@@ -178,7 +178,7 @@ Convert intrinsic Euler angles.
 ```ts
 const q = new Quaternion().setFromEuler({ x: 0, y: Math.PI, z: 0, order: 'XYZ' });
 console.log(q.toArray().map((c) => c.toFixed(3)).join(' '));
-assert.ok(q.equalsApprox(new Quaternion(0, 1, 0, 0)));
+[0, 1, 0, 0].forEach((c, i) => assert.ok(Math.abs(q.toArray()[i] - c) < 1e-6));
 ```
 **Out[3]=**
 ```text
@@ -206,7 +206,7 @@ true 1.5708
 true 3.1416
 ```
 
-Aim the -Z axis along a direction. The direction can have any length.
+Aim the -Z axis along a direction. The direction does not need unit length.
 
 **In[5]:=**
 ```ts
@@ -216,6 +216,10 @@ const up = new Vector3(0, 1, 0).applyQuaternion(q);
 console.log(forward.equalsApprox(new Vector3(1, 0, 0)), up.equalsApprox(new Vector3(0, 1, 0)));
 assert.ok(forward.equalsApprox(new Vector3(1, 0, 0)));
 assert.ok(up.equalsApprox(new Vector3(0, 1, 0)));
+for (const x of [1e200, 1e-200]) {
+  const kept = new Quaternion(0, 1, 0, 0).setFromLookDirection(new Vector3(x, 0, 0), new Vector3(0, 1, 0));
+  assert.deepEqual(kept.toArray(), [0, 1, 0, 0]);
+}
 ```
 **Out[5]=**
 ```text
@@ -298,7 +302,7 @@ assert.equal(q.clone().multiply(q.clone().conjugate()).equals(new Quaternion(0, 
 [0,0,0,4]
 ```
 
-The component order is (x, y, z, w): the fourth argument is the scalar part. A positive quarter turn about +Y is `(0, sin 45°, 0, cos 45°)`.
+The component order is (x, y, z, w): the fourth argument is the scalar part. A positive quarter turn about +Y is `(0, sin(π/4), 0, cos(π/4))`.
 
 **In[10]:=**
 ```ts
@@ -456,6 +460,6 @@ assert.deepEqual(small.toArray(), [0, 0, 0, 1]);
 - [Public API index](../../../API.md)
 - [Rotations category index](index.md)
 - [`@danielsimonjr/fourjs` on npm](https://www.npmjs.com/package/@danielsimonjr/fourjs)
-- Source [`packages/math/src/quaternion.ts#L120`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/quaternion.ts#L120)
+- Source [`packages/math/src/quaternion.ts#L120`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/quaternion.ts#L120)
 
 <!-- END GENERATED -->

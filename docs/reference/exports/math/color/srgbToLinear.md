@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/fourjs`](https://www.npmjs.com/package/@danielsimonjr/fourjs)
 
-**Kind:** function · **Entry:** `./math` · **Source:** [`packages/math/src/color.ts:151`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/color.ts#L151)
+**Kind:** function · **Entry:** `./math` · **Source:** [`packages/math/src/color.ts:151`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/color.ts#L151)
 
 **Usage**
 
@@ -184,6 +184,6 @@ NaN -Infinity
 - [Public API index](../../../API.md)
 - [Color category index](index.md)
 - [`@danielsimonjr/fourjs` on npm](https://www.npmjs.com/package/@danielsimonjr/fourjs)
-- Source [`packages/math/src/color.ts#L151`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/color.ts#L151)
+- Source [`packages/math/src/color.ts#L151`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/color.ts#L151)
 
 <!-- END GENERATED -->

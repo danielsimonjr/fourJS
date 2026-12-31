@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/fourjs`](https://www.npmjs.com/package/@danielsimonjr/fourjs)
 
-**Kind:** class · **Entry:** `./math` · **Source:** [`packages/math/src/vector3.ts:27`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/vector3.ts#L27)
+**Kind:** class · **Entry:** `./math` · **Source:** [`packages/math/src/vector3.ts:27`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/vector3.ts#L27)
 
 **Usage**
 
@@ -500,6 +500,6 @@ Error: index is out of range: 3
 - [Public API index](../../../API.md)
 - [Vectors category index](index.md)
 - [`@danielsimonjr/fourjs` on npm](https://www.npmjs.com/package/@danielsimonjr/fourjs)
-- Source [`packages/math/src/vector3.ts#L27`](https://github.com/danielsimonjr/fourJS/blob/5a10cccfcb542edbc37c179c4cd1edc52a6f3977/packages/math/src/vector3.ts#L27)
+- Source [`packages/math/src/vector3.ts#L27`](https://github.com/danielsimonjr/fourJS/blob/22150fc9898cd8e1ea531991053ce2c8adfe10a4/packages/math/src/vector3.ts#L27)
 
 <!-- END GENERATED -->
