@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4443
+  totalFiles: 4456
   totalModules: 6
-  totalExports: 14630
+  totalExports: 14694
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13111,6 +13111,7 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - BoxGeometry
+            - BufferGeometry
             - Mesh
             - MeshStandardMaterial
             - PerspectiveCamera
@@ -13639,6 +13640,17 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-materialx-submodules.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-math.test.mjs:
@@ -74920,6 +74932,16 @@ modules:
             - MaterialXImage
             - MaterialXSurface
           typeOnly: false
+        - file: packages/assets/src/materialx-archive.ts
+          imports:
+            - readMaterialXArchive
+          typeOnly: false
+        - file: packages/assets/src/model-package.ts
+          imports:
+            - ModelBudget
+            - visitModelXml
+            - ModelXmlTag
+          typeOnly: false
         - file: packages/assets/src/sprite-atlas.ts
           imports:
             - SpriteAtlas
@@ -75676,6 +75698,10 @@ modules:
         - createMaterialXLoader
         - MaterialXImage
         - MaterialXSurface
+        - readMaterialXArchive
+        - ModelBudget
+        - visitModelXml
+        - ModelXmlTag
         - PACKAGE_NAME
         - SpriteAtlas
         - AtlasFrame
@@ -82114,6 +82140,330 @@ modules:
       exports:
         - gltfExtras
         - gltfSurface
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - DEFAULT_MAXIMUM_DECODED_BYTES
+            - ModelBudget
+            - readMaterialXArchive
+          typeOnly: false
+      exports:
+        - MaterialXArchiveResource
+        - MaterialXArchiveData
+        - ReadMtlxArchiveOptions
+        - isZipBuffer
+        - readMtlxArchive
+        - createArchiveResolver
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshPhysicalMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - TslNode
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts
+          imports:
+            - MaterialXArchiveResource
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts
+          imports:
+            - MaterialXLog
+            - MaterialXLogCodes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts
+          imports:
+            - MaterialXNodeDef
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts
+          imports:
+            - applyDisplacement
+            - getSurfaceMapper
+            - MaterialXSurfaceValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts
+          imports:
+            - compileNodeFromRegistry
+            - createMaterialXCompileRegistry
+            - MaterialXCompileRegistry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts
+          imports:
+            - parseMaterialXNodeTree
+            - parseMaterialXText
+            - MaterialXNodeTree
+            - MaterialXParsedNode
+            - MaterialXParsedPort
+            - MaterialXXmlElement
+          typeOnly: false
+      exports:
+        - MaterialXDocumentOptions
+        - MaterialXDocument
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - add
+            - clamp
+            - cos
+            - div
+            - dot
+            - float
+            - floor
+            - fract
+            - max
+            - mul
+            - pow
+            - sin
+            - sub
+            - vec2
+            - vec3
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - MaterialXHextileResult
+        - mxHextileCoord
+        - mxHextileComputeBlendWeights
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts
+          imports:
+            - MaterialXLog
+            - MaterialXLogCodes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts
+          imports:
+            - default
+            - MaterialXNodeInterfaceEntry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts
+          imports:
+            - resolveNodeDef
+            - MaterialXNodeDef
+          typeOnly: false
+      exports:
+        - MaterialXValidatablePort
+        - MaterialXValidatableNode
+        - MaterialXInterfaceValidator
+        - createStrictInterfaceValidator
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - MaterialXLogCodes
+        - MaterialXLogLevel
+        - MaterialXLogEntry
+        - MaterialXLog
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - MaterialXPortSpec
+        - MaterialXNodeDef
+        - getNodeDefNames
+        - resolveNodeDef
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts
+          imports:
+            - getNodeDefNames
+            - resolveNodeDef
+            - MaterialXPortSpec
+          typeOnly: false
+      exports:
+        - MaterialXNodeInterfaceEntry
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - abs
+            - acos
+            - add
+            - asin
+            - atan
+            - ceil
+            - clamp
+            - cos
+            - cross
+            - distance
+            - div
+            - dot
+            - equal
+            - exp
+            - float
+            - floor
+            - greaterThan
+            - greaterThanEqual
+            - length
+            - log
+            - max
+            - min
+            - mix
+            - mod
+            - mul
+            - normalize
+            - pow
+            - reflect
+            - refract
+            - select
+            - sign
+            - sin
+            - smoothstep
+            - sqrt
+            - sub
+            - tan
+            - uv
+            - vec2
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts
+          imports:
+            - mxHextileComputeBlendWeights
+            - mxHextileCoord
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts
+          imports:
+            - toVec3Channels
+          typeOnly: false
+      exports:
+        - MaterialXLibraryHandler
+        - MtlXLibrary
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: true
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshPhysicalMaterial
+            - MeshStandardMaterial
+          typeOnly: true
+      exports:
+        - MaterialXSurfaceValue
+        - MaterialXSurfaceInputs
+        - MaterialXSurfaceMapper
+        - mappedStandardSurfaceInputs
+        - mappedOpenPbrInputs
+        - mappedGltfPbrInputs
+        - applyStandardSurface
+        - applyOpenPbrSurface
+        - applyGltfPbrSurface
+        - applySurfaceUnlit
+        - applyDisplacement
+        - surfaceMapperRegistry
+        - MaterialXSurfaceMappings
+        - getSurfaceMapper
+        - getSupportedSurfaceCategories
+    packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - ClampToEdgeWrapping
+            - MirroredRepeatWrapping
+            - RepeatWrapping
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - greaterThan
+            - vec3
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - WrappingMode
+        - TEXTURE_ADDRESS_MODE_WRAPPING
+        - resolveTextureAddressMode
+        - getComponentCountForType
+        - normalizeSpaceName
+        - isBooleanNode
+        - toBooleanNode
+        - toVec3Channels
+    packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - vec2
+            - vec3
+            - vec4
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts
+          imports:
+            - MaterialXLog
+            - MaterialXLogCodes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts
+          imports:
+            - MtlXLibrary
+            - MaterialXLibraryHandler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts
+          imports:
+            - toBooleanNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts
+          imports:
+            - MaterialXParsedPort
+          typeOnly: true
+      exports:
+        - MaterialXCompileRegistry
+        - MaterialXCompileNode
+        - MaterialXCompileContext
+        - createMaterialXCompileRegistry
+        - compileNodeFromRegistry
+    packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - visitModelXml
+          typeOnly: false
+        - file: packages/core/src/index.ts
+          imports:
+            - FourError
+          typeOnly: false
+      exports:
+        - MaterialXXmlElement
+        - MaterialXParsedPort
+        - MaterialXParsedNode
+        - MaterialXNodeTree
+        - parseMaterialXText
+        - parseMaterialXNodeTree
     packages/fourjs/src/compat/addons/math/ImprovedNoise.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82219,7 +82569,6 @@ modules:
             - buildMeshletLODs
             - buildMeshlets
             - MeshletLevel
-            - MeshletRange
             - MeshletSet
           typeOnly: false
         - file: packages/fourjs/src/compat/geometry.ts
@@ -130025,6 +130374,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130777,33 +131129,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4443
-  totalSourceFiles: 4443
+  totalTypeScriptFiles: 4456
+  totalSourceFiles: 4456
   totalModules: 6
-  totalLinesOfCode: 1152838
-  totalExports: 14630
-  entryRoots: 91
-  reachableFiles: 1516
+  totalLinesOfCode: 1156386
+  totalExports: 14694
+  entryRoots: 103
+  reachableFiles: 1528
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2214
+  totalTypeOnlyImports: 2220
   noImporterFileCount: 12
-  unusedExportsCount: 187
+  unusedExportsCount: 221
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 833
-  totalInterfaces: 1998
-  totalFunctions: 3746
-  totalTypeGuards: 75
+  totalClasses: 835
+  totalInterfaces: 2016
+  totalFunctions: 3771
+  totalTypeGuards: 77
   totalEnums: 25
-  totalConstants: 2086
-  totalReExports: 5322
+  totalConstants: 2094
+  totalReExports: 5326
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130866,6 +131218,18 @@ reachability:
     - packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
     - packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
     - packages/fourjs/src/compat/addons/utils/UVsDebug.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts
+    - packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130897,7 +131261,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1516
+  reachableCount: 1528
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

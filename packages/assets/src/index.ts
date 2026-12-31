@@ -3,6 +3,12 @@ export {
   type MaterialXImage,
   type MaterialXSurface,
 } from "./materialx.js";
+export { readMaterialXArchive } from "./materialx-archive.js";
+export {
+  ModelBudget,
+  visitModelXml,
+  type ModelXmlTag,
+} from "./model-package.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *

@@ -4310,6 +4310,16 @@
             "reExport": true
           },
           {
+            "file": "./materialx-archive.js",
+            "imports": ["readMaterialXArchive"],
+            "reExport": true
+          },
+          {
+            "file": "./model-package.js",
+            "imports": ["ModelBudget", "visitModelXml", "ModelXmlTag"],
+            "reExport": true
+          },
+          {
             "file": "./sprite-atlas.js",
             "imports": ["SpriteAtlas", "AtlasFrame"],
             "reExport": true
@@ -5278,6 +5288,10 @@
           "createMaterialXLoader",
           "MaterialXImage",
           "MaterialXSurface",
+          "readMaterialXArchive",
+          "ModelBudget",
+          "visitModelXml",
+          "ModelXmlTag",
           "PACKAGE_NAME",
           "SpriteAtlas",
           "AtlasFrame",
@@ -5667,6 +5681,10 @@
           "createMaterialXLoader",
           "MaterialXImage",
           "MaterialXSurface",
+          "readMaterialXArchive",
+          "ModelBudget",
+          "visitModelXml",
+          "ModelXmlTag",
           "SpriteAtlas",
           "AtlasFrame",
           "ASSET_LOADERS",
@@ -22677,6 +22695,409 @@
         "exports": ["gltfExtras", "gltfSurface"],
         "functions": ["gltfExtras", "gltfSurface"]
       },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts": {
+        "description": "MaterialXArchive module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "DEFAULT_MAXIMUM_DECODED_BYTES",
+              "ModelBudget",
+              "readMaterialXArchive"
+            ]
+          }
+        ],
+        "exports": ["isZipBuffer", "readMtlxArchive", "createArchiveResolver"],
+        "interfaces": [
+          "MaterialXArchiveResource",
+          "MaterialXArchiveData",
+          "ReadMtlxArchiveOptions"
+        ],
+        "functions": ["isZipBuffer", "readMtlxArchive", "createArchiveResolver"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts": {
+        "description": "Stateful MaterialX document model managing parsed graphs, scopes, interface",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../basic.js",
+            "imports": ["MeshBasicMaterial"]
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshPhysicalMaterial"]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["TslNode"],
+            "typeOnly": true
+          },
+          {
+            "file": "./MaterialXArchive.js",
+            "imports": ["MaterialXArchiveResource"],
+            "typeOnly": true
+          },
+          {
+            "file": "./MaterialXLog.js",
+            "imports": ["MaterialXLog", "MaterialXLogCodes"]
+          },
+          {
+            "file": "./MaterialXNodeDefs.js",
+            "imports": ["MaterialXNodeDef"],
+            "typeOnly": true
+          },
+          {
+            "file": "./MaterialXSurfaceMappings.js",
+            "imports": [
+              "applyDisplacement",
+              "getSurfaceMapper",
+              "MaterialXSurfaceValue"
+            ]
+          },
+          {
+            "file": "./compile/MaterialXCompileRegistry.js",
+            "imports": [
+              "compileNodeFromRegistry",
+              "createMaterialXCompileRegistry",
+              "MaterialXCompileRegistry"
+            ]
+          },
+          {
+            "file": "./parse/MaterialXParser.js",
+            "imports": [
+              "parseMaterialXNodeTree",
+              "parseMaterialXText",
+              "MaterialXNodeTree",
+              "MaterialXParsedNode",
+              "MaterialXParsedPort",
+              "MaterialXXmlElement"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["MaterialXDocument"],
+        "classes": ["MaterialXDocument"],
+        "interfaces": ["MaterialXDocumentOptions"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts": {
+        "description": "Computes hexagonal lattice triangle vertices, barycentric weights, and per-tile",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "add",
+              "clamp",
+              "cos",
+              "div",
+              "dot",
+              "float",
+              "floor",
+              "fract",
+              "max",
+              "mul",
+              "pow",
+              "sin",
+              "sub",
+              "vec2",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["mxHextileCoord", "mxHextileComputeBlendWeights"],
+        "interfaces": ["MaterialXHextileResult"],
+        "functions": ["mxHextileCoord", "mxHextileComputeBlendWeights"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts": {
+        "description": "Creates a strict validator checking MaterialX node inputs against the registered",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./MaterialXLog.js",
+            "imports": ["MaterialXLog", "MaterialXLogCodes"]
+          },
+          {
+            "file": "./MaterialXNodeInterfaceRegistry.js",
+            "imports": ["default", "MaterialXNodeInterfaceEntry"]
+          },
+          {
+            "file": "./MaterialXNodeDefs.js",
+            "imports": ["resolveNodeDef", "MaterialXNodeDef"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["createStrictInterfaceValidator"],
+        "interfaces": [
+          "MaterialXValidatablePort",
+          "MaterialXValidatableNode",
+          "MaterialXInterfaceValidator"
+        ],
+        "functions": ["createStrictInterfaceValidator"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts": {
+        "description": "MaterialXLog module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["MaterialXLogCodes", "MaterialXLog"],
+        "classes": ["MaterialXLog"],
+        "interfaces": ["MaterialXLogEntry"],
+        "constants": ["MaterialXLogCodes"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts": {
+        "description": "MaterialXNodeDefs module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["getNodeDefNames", "resolveNodeDef"],
+        "interfaces": ["MaterialXPortSpec", "MaterialXNodeDef"],
+        "functions": ["getNodeDefNames", "resolveNodeDef"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts": {
+        "description": "oxlint-disable-next-line import/no-default-export -- matches r187 default export surface",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./MaterialXNodeDefs.js",
+            "imports": [
+              "getNodeDefNames",
+              "resolveNodeDef",
+              "MaterialXPortSpec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [],
+        "interfaces": ["MaterialXNodeInterfaceEntry"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts": {
+        "description": "MaterialXNodeLibrary module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "abs",
+              "acos",
+              "add",
+              "asin",
+              "atan",
+              "ceil",
+              "clamp",
+              "cos",
+              "cross",
+              "distance",
+              "div",
+              "dot",
+              "equal",
+              "exp",
+              "float",
+              "floor",
+              "greaterThan",
+              "greaterThanEqual",
+              "length",
+              "log",
+              "max",
+              "min",
+              "mix",
+              "mod",
+              "mul",
+              "normalize",
+              "pow",
+              "reflect",
+              "refract",
+              "select",
+              "sign",
+              "sin",
+              "smoothstep",
+              "sqrt",
+              "sub",
+              "tan",
+              "uv",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          },
+          {
+            "file": "./MaterialXHextile.js",
+            "imports": ["mxHextileComputeBlendWeights", "mxHextileCoord"]
+          },
+          {
+            "file": "./MaterialXUtils.js",
+            "imports": ["toVec3Channels"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["MtlXLibrary"],
+        "constants": ["MtlXLibrary"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts": {
+        "description": "MaterialXSurfaceMappings module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../basic.js",
+            "imports": ["MeshBasicMaterial"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../standard.js",
+            "imports": ["MeshPhysicalMaterial", "MeshStandardMaterial"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "mappedStandardSurfaceInputs",
+          "mappedOpenPbrInputs",
+          "mappedGltfPbrInputs",
+          "applyStandardSurface",
+          "applyOpenPbrSurface",
+          "applyGltfPbrSurface",
+          "applySurfaceUnlit",
+          "applyDisplacement",
+          "surfaceMapperRegistry",
+          "MaterialXSurfaceMappings",
+          "getSurfaceMapper",
+          "getSupportedSurfaceCategories"
+        ],
+        "functions": [
+          "applyStandardSurface",
+          "applyOpenPbrSurface",
+          "applyGltfPbrSurface",
+          "applySurfaceUnlit",
+          "applyDisplacement",
+          "getSurfaceMapper",
+          "getSupportedSurfaceCategories"
+        ],
+        "constants": [
+          "mappedStandardSurfaceInputs",
+          "mappedOpenPbrInputs",
+          "mappedGltfPbrInputs",
+          "surfaceMapperRegistry",
+          "MaterialXSurfaceMappings"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts": {
+        "description": "MaterialXUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../texture.js",
+            "imports": [
+              "ClampToEdgeWrapping",
+              "MirroredRepeatWrapping",
+              "RepeatWrapping"
+            ]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "greaterThan", "vec3", "TslInput", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "TEXTURE_ADDRESS_MODE_WRAPPING",
+          "resolveTextureAddressMode",
+          "getComponentCountForType",
+          "normalizeSpaceName",
+          "isBooleanNode",
+          "toBooleanNode",
+          "toVec3Channels"
+        ],
+        "functions": [
+          "resolveTextureAddressMode",
+          "getComponentCountForType",
+          "normalizeSpaceName",
+          "isBooleanNode",
+          "toBooleanNode",
+          "toVec3Channels"
+        ],
+        "constants": ["TEXTURE_ADDRESS_MODE_WRAPPING"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts": {
+        "description": "MaterialXCompileRegistry module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../tsl.js",
+            "imports": ["float", "vec2", "vec3", "vec4", "TslNode"]
+          },
+          {
+            "file": "../MaterialXLog.js",
+            "imports": ["MaterialXLog", "MaterialXLogCodes"]
+          },
+          {
+            "file": "../MaterialXNodeLibrary.js",
+            "imports": ["MtlXLibrary", "MaterialXLibraryHandler"]
+          },
+          {
+            "file": "../MaterialXUtils.js",
+            "imports": ["toBooleanNode"]
+          },
+          {
+            "file": "../parse/MaterialXParser.js",
+            "imports": ["MaterialXParsedPort"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createMaterialXCompileRegistry",
+          "compileNodeFromRegistry"
+        ],
+        "interfaces": ["MaterialXCompileNode", "MaterialXCompileContext"],
+        "functions": [
+          "createMaterialXCompileRegistry",
+          "compileNodeFromRegistry"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts": {
+        "description": "MaterialXParser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["visitModelXml"]
+          },
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          }
+        ],
+        "exports": ["parseMaterialXText", "parseMaterialXNodeTree"],
+        "interfaces": [
+          "MaterialXXmlElement",
+          "MaterialXParsedPort",
+          "MaterialXParsedNode",
+          "MaterialXNodeTree"
+        ],
+        "functions": ["parseMaterialXText", "parseMaterialXNodeTree"]
+      },
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts": {
         "description": "ImprovedNoise module",
         "externalDependencies": [],
@@ -22818,7 +23239,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -79144,6 +79564,18 @@
         "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts",
+        "packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
         "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",

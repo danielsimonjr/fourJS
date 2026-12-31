@@ -37,6 +37,30 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/MeshletGeometryUtils.js":
       prefix + "addons/utils/MeshletGeometryUtils.js",
     "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
+    "three/addons/loaders/materialx/MaterialXArchive.js":
+      prefix + "addons/loaders/materialx/MaterialXArchive.js",
+    "three/addons/loaders/materialx/MaterialXDocument.js":
+      prefix + "addons/loaders/materialx/MaterialXDocument.js",
+    "three/addons/loaders/materialx/MaterialXHextile.js":
+      prefix + "addons/loaders/materialx/MaterialXHextile.js",
+    "three/addons/loaders/materialx/MaterialXInterfaceValidation.js":
+      prefix + "addons/loaders/materialx/MaterialXInterfaceValidation.js",
+    "three/addons/loaders/materialx/MaterialXLog.js":
+      prefix + "addons/loaders/materialx/MaterialXLog.js",
+    "three/addons/loaders/materialx/MaterialXNodeDefs.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeDefs.js",
+    "three/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js",
+    "three/addons/loaders/materialx/MaterialXNodeLibrary.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeLibrary.js",
+    "three/addons/loaders/materialx/MaterialXSurfaceMappings.js":
+      prefix + "addons/loaders/materialx/MaterialXSurfaceMappings.js",
+    "three/addons/loaders/materialx/MaterialXUtils.js":
+      prefix + "addons/loaders/materialx/MaterialXUtils.js",
+    "three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js":
+      prefix + "addons/loaders/materialx/compile/MaterialXCompileRegistry.js",
+    "three/addons/loaders/materialx/parse/MaterialXParser.js":
+      prefix + "addons/loaders/materialx/parse/MaterialXParser.js",
   });
 }
 

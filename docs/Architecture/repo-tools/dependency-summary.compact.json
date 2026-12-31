@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4443,
-    "e": 14630,
-    "re": 5322
+    "f": 4456,
+    "e": 14694,
+    "re": 5326
   },
   "s": {
-    "loc": 1152838,
-    "cls": 833,
-    "int": 1998,
-    "fn": 3746,
-    "tg": 75,
+    "loc": 1156386,
+    "cls": 835,
+    "int": 2016,
+    "fn": 3771,
+    "tg": 77,
     "en": 25,
-    "co": 2086,
-    "toi": 2214
+    "co": 2094,
+    "toi": 2220
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 59,
+      "f": 71,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -376,7 +376,7 @@
         "convertGltf",
         "gltfExtras",
         "gltfSurface",
-        "ImprovedNoise"
+        "isZipBuffer"
       ],
       "cls": [
         "MapControls",
@@ -393,6 +393,8 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
+        "MaterialXDocument",
+        "MaterialXLog",
         "ImprovedNoise",
         "SimplexNoise",
         "ConvexObjectBreaker",
@@ -1899,7 +1901,7 @@
   },
   "hp": [
     { "p": "src/index.ts", "i": 209, "o": 0 },
-    { "p": "src/index.ts", "i": 124, "o": 0 },
+    { "p": "src/index.ts", "i": 126, "o": 0 },
     { "p": "src/index.ts", "i": 107, "o": 0 },
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
@@ -1911,7 +1913,7 @@
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
-    { "p": "src/model-package.ts", "i": 0, "o": 52 },
+    { "p": "src/model-package.ts", "i": 0, "o": 53 },
     { "p": "src/index.ts", "i": 52, "o": 0 }
   ]
 }

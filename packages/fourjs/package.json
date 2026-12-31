@@ -229,6 +229,54 @@
     "./compat/addons/utils/UVsDebug.js": {
       "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
       "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXArchive.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXArchive.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXArchive.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXDocument.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXDocument.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXDocument.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXHextile.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXHextile.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXHextile.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXInterfaceValidation.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXInterfaceValidation.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXInterfaceValidation.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXLog.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXLog.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXLog.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeDefs.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeDefs.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeDefs.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeLibrary.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeLibrary.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeLibrary.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXSurfaceMappings.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXSurfaceMappings.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXSurfaceMappings.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXUtils.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXUtils.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXUtils.js"
+    },
+    "./compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js": {
+      "types": "./dist/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js"
+    },
+    "./compat/addons/loaders/materialx/parse/MaterialXParser.js": {
+      "types": "./dist/compat/addons/loaders/materialx/parse/MaterialXParser.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/parse/MaterialXParser.js"
     }
   },
   "files": [

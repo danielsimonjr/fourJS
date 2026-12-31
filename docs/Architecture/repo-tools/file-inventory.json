@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4443,
+  "totalFiles": 4456,
   "byDisposition": {
     "reachable": 1424,
-    "build-entry": 92,
+    "build-entry": 104,
     "test-only": 4,
     "orphan": 12,
-    "test": 2628,
+    "test": 2629,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2628,
-    "src": 1532,
+    "tests": 2629,
+    "src": 1544,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 704,
+    "fourJS": 717,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -2519,7 +2519,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 526
+      "loc": 532
     },
     {
       "file": "packages/assets/src/jxl-bit-reader.ts",
@@ -5690,7 +5690,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 116
+      "loc": 113
     },
     {
       "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
@@ -5711,7 +5711,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 300
+      "loc": 296
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
@@ -5763,6 +5763,90 @@
       "loc": 170
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 69
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 367
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 107
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 48
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 587
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 42
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 293
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 384
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 130
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 102
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 219
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
       "package": "fourJS",
       "area": "src",
@@ -5788,21 +5872,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 158
+      "loc": 160
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 155
+      "loc": 152
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 52
+      "loc": 51
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
@@ -5816,7 +5900,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 51
+      "loc": 75
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8112,7 +8196,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 278
+      "loc": 376
     },
     {
       "file": "packages/fourjs/tests/compat-curves.test.mjs",
@@ -8218,6 +8302,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 96
+    },
+    {
+      "file": "packages/fourjs/tests/compat-materialx-submodules.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 673
     },
     {
       "file": "packages/fourjs/tests/compat-math.test.mjs",
@@ -30512,14 +30603,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -31016,7 +31107,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -31051,7 +31142,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -31114,7 +31205,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

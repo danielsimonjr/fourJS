@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility MaterialX parser, archive, compile registry, and surface mapping sub-modules
+
+- Export `readMaterialXArchive`, `ModelBudget`, and `visitModelXml` from `@fourjs/assets`.
+- Add all 12 native-backed `three/addons/loaders/materialx/*` compatibility modules directly on `main`: `MaterialXArchive.js`, `MaterialXDocument.js`, `MaterialXHextile.js`, `MaterialXInterfaceValidation.js`, `MaterialXLog.js`, `MaterialXNodeDefs.js`, `MaterialXNodeInterfaceRegistry.js`, `MaterialXNodeLibrary.js`, `MaterialXSurfaceMappings.js`, `MaterialXUtils.js`, `compile/MaterialXCompileRegistry.js`, and `parse/MaterialXParser.js`.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.

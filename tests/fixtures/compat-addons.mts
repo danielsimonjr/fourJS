@@ -37,6 +37,43 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
+import {
+  createArchiveResolver,
+  isZipBuffer,
+  readMtlxArchive,
+} from "three/addons/loaders/materialx/MaterialXArchive.js";
+import { MaterialXDocument } from "three/addons/loaders/materialx/MaterialXDocument.js";
+import {
+  mxHextileComputeBlendWeights,
+  mxHextileCoord,
+} from "three/addons/loaders/materialx/MaterialXHextile.js";
+import { createStrictInterfaceValidator } from "three/addons/loaders/materialx/MaterialXInterfaceValidation.js";
+import {
+  MaterialXLog,
+  MaterialXLogCodes,
+} from "three/addons/loaders/materialx/MaterialXLog.js";
+import {
+  getNodeDefNames,
+  resolveNodeDef,
+} from "three/addons/loaders/materialx/MaterialXNodeDefs.js";
+import MaterialXNodeInterfaceRegistry from "three/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js";
+import { MtlXLibrary } from "three/addons/loaders/materialx/MaterialXNodeLibrary.js";
+import {
+  MaterialXSurfaceMappings,
+  getSupportedSurfaceCategories,
+} from "three/addons/loaders/materialx/MaterialXSurfaceMappings.js";
+import {
+  resolveTextureAddressMode,
+  toVec3Channels,
+} from "three/addons/loaders/materialx/MaterialXUtils.js";
+import {
+  compileNodeFromRegistry,
+  createMaterialXCompileRegistry,
+} from "three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js";
+import {
+  parseMaterialXNodeTree,
+  parseMaterialXText,
+} from "three/addons/loaders/materialx/parse/MaterialXParser.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -123,5 +160,42 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function checkMaterialXSubmodules(
+  bytes: Uint8Array,
+  xml: string,
+): unknown {
+  const doc = new MaterialXDocument();
+  const log = new MaterialXLog();
+  const validator = createStrictInterfaceValidator(
+    MaterialXNodeInterfaceRegistry,
+    log,
+  );
+  const registry = createMaterialXCompileRegistry();
+  const hex = mxHextileCoord([0.5, 0.5]);
+  return {
+    zip: isZipBuffer(bytes),
+    readMtlxArchive,
+    createArchiveResolver,
+    doc,
+    weights: mxHextileComputeBlendWeights([0.5, 0.3, 0.2]),
+    hex,
+    validator,
+    code: MaterialXLogCodes.UNKNOWN_NODE,
+    defs: getNodeDefNames(),
+    addDef: resolveNodeDef("add", "float"),
+    lib: MtlXLibrary,
+    mappings: MaterialXSurfaceMappings,
+    cats: getSupportedSurfaceCategories(),
+    wrap: resolveTextureAddressMode("periodic"),
+    v3: toVec3Channels(1),
+    compiled: compileNodeFromRegistry(registry, {
+      category: "constant",
+      type: "float",
+      inputs: [{ name: "value", type: "float", value: "1" }],
+    }),
+    tree: parseMaterialXNodeTree(parseMaterialXText(xml)),
   };
 }
