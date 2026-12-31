@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1537,
+    "totalFiles": 1539,
     "totalModules": 33,
-    "totalExports": 9923
+    "totalExports": 9968
   },
   "entryPoints": [
     {
@@ -73431,6 +73431,50 @@
               "PythonLanguageFeaturesOptions"
             ],
             "reExport": true
+          },
+          {
+            "file": "./language/yaml-language-service.js",
+            "imports": [
+              "YAML_LANGUAGE_CONFIGURATION",
+              "YAML_MONARCH_LANGUAGE",
+              "analyzeYamlText",
+              "formatYamlText",
+              "registerYamlLanguage",
+              "registerYamlLanguageFeatures",
+              "YamlAliasUsage",
+              "YamlAnalysisResult",
+              "YamlAnchorInfo",
+              "YamlFormatOptions",
+              "YamlLanguageFeaturesHandle",
+              "YamlLanguageFeaturesOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./workspace/workspace-service.js",
+            "imports": [
+              "DEFAULT_WORKSPACE_SEARCH_LIMIT",
+              "DEFAULT_WORKSPACE_SYMBOL_LIMIT",
+              "collectWorkspaceProblems",
+              "matchUriGlob",
+              "queryWorkspaceSymbols",
+              "replaceInWorkspace",
+              "searchWorkspace",
+              "WorkspaceFileMatches",
+              "WorkspaceFileProblems",
+              "WorkspaceFileReplacement",
+              "WorkspaceFilterOptions",
+              "WorkspaceMatch",
+              "WorkspaceProblemsOptions",
+              "WorkspaceProblemsResult",
+              "WorkspaceReplaceOptions",
+              "WorkspaceReplaceResult",
+              "WorkspaceSearchOptions",
+              "WorkspaceSearchResult",
+              "WorkspaceSymbolMatch",
+              "WorkspaceSymbolQueryOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -73898,6 +73942,38 @@
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
           "PythonLanguageFeaturesOptions",
+          "YAML_LANGUAGE_CONFIGURATION",
+          "YAML_MONARCH_LANGUAGE",
+          "analyzeYamlText",
+          "formatYamlText",
+          "registerYamlLanguage",
+          "registerYamlLanguageFeatures",
+          "YamlAliasUsage",
+          "YamlAnalysisResult",
+          "YamlAnchorInfo",
+          "YamlFormatOptions",
+          "YamlLanguageFeaturesHandle",
+          "YamlLanguageFeaturesOptions",
+          "DEFAULT_WORKSPACE_SEARCH_LIMIT",
+          "DEFAULT_WORKSPACE_SYMBOL_LIMIT",
+          "collectWorkspaceProblems",
+          "matchUriGlob",
+          "queryWorkspaceSymbols",
+          "replaceInWorkspace",
+          "searchWorkspace",
+          "WorkspaceFileMatches",
+          "WorkspaceFileProblems",
+          "WorkspaceFileReplacement",
+          "WorkspaceFilterOptions",
+          "WorkspaceMatch",
+          "WorkspaceProblemsOptions",
+          "WorkspaceProblemsResult",
+          "WorkspaceReplaceOptions",
+          "WorkspaceReplaceResult",
+          "WorkspaceSearchOptions",
+          "WorkspaceSearchResult",
+          "WorkspaceSymbolMatch",
+          "WorkspaceSymbolQueryOptions",
           "editor"
         ],
         "reExported": [
@@ -74363,7 +74439,39 @@
           "PythonAnalysisResult",
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
-          "PythonLanguageFeaturesOptions"
+          "PythonLanguageFeaturesOptions",
+          "YAML_LANGUAGE_CONFIGURATION",
+          "YAML_MONARCH_LANGUAGE",
+          "analyzeYamlText",
+          "formatYamlText",
+          "registerYamlLanguage",
+          "registerYamlLanguageFeatures",
+          "YamlAliasUsage",
+          "YamlAnalysisResult",
+          "YamlAnchorInfo",
+          "YamlFormatOptions",
+          "YamlLanguageFeaturesHandle",
+          "YamlLanguageFeaturesOptions",
+          "DEFAULT_WORKSPACE_SEARCH_LIMIT",
+          "DEFAULT_WORKSPACE_SYMBOL_LIMIT",
+          "collectWorkspaceProblems",
+          "matchUriGlob",
+          "queryWorkspaceSymbols",
+          "replaceInWorkspace",
+          "searchWorkspace",
+          "WorkspaceFileMatches",
+          "WorkspaceFileProblems",
+          "WorkspaceFileReplacement",
+          "WorkspaceFilterOptions",
+          "WorkspaceMatch",
+          "WorkspaceProblemsOptions",
+          "WorkspaceProblemsResult",
+          "WorkspaceReplaceOptions",
+          "WorkspaceReplaceResult",
+          "WorkspaceSearchOptions",
+          "WorkspaceSearchResult",
+          "WorkspaceSymbolMatch",
+          "WorkspaceSymbolQueryOptions"
         ],
         "constants": ["editor"]
       },
@@ -76048,6 +76156,95 @@
           "ITokensChangedEvent",
           "RevalidationResult"
         ]
+      },
+      "packages/ui/src/editor/language/yaml-language-service.ts": {
+        "description": "Pure TypeScript built-in YAML language registration and language service for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["LanguageConfiguration", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./monarch-tokenizer.js",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol",
+              "Location",
+              "WorkspaceEdit",
+              "WorkspaceTextEdit"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "YAML_MONARCH_LANGUAGE",
+          "YAML_LANGUAGE_CONFIGURATION",
+          "analyzeYamlText",
+          "formatYamlText",
+          "registerYamlLanguage",
+          "registerYamlLanguageFeatures"
+        ],
+        "interfaces": [
+          "YamlAnchorInfo",
+          "YamlAliasUsage",
+          "YamlAnalysisResult",
+          "YamlFormatOptions",
+          "YamlLanguageFeaturesOptions",
+          "YamlLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "analyzeYamlText",
+          "formatYamlText",
+          "registerYamlLanguage",
+          "registerYamlLanguageFeatures"
+        ],
+        "constants": ["YAML_MONARCH_LANGUAGE", "YAML_LANGUAGE_CONFIGURATION"]
       },
       "packages/ui/src/editor/model/decorations.ts": {
         "description": "Model and editor decoration storage with edit-tracked range stickiness for",
@@ -77831,6 +78028,97 @@
         "enums": [
           "ContentWidgetPositionPreference",
           "OverlayWidgetPositionPreference"
+        ]
+      },
+      "packages/ui/src/editor/workspace/workspace-service.ts": {
+        "description": "Multi-model workspace services for `@fourjs/ui/editor`: deterministic glob",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../interaction/cursor-helpers.js",
+            "imports": ["DEFAULT_WORD_SEPARATORS"]
+          },
+          {
+            "file": "../interaction/find-helpers.js",
+            "imports": ["expandRegexReplacement", "preserveCaseReplace"]
+          },
+          {
+            "file": "../language/language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../language/languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "../language/provider-types.js",
+            "imports": ["DocumentSymbol", "SymbolKind"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/markers.js",
+            "imports": ["getDefaultMarkerService", "IMarker", "MarkerService"]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["IRange", "Range"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": [
+              "MarkerSeverity",
+              "Uri",
+              "IIdentifiedSingleEditOperation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "DEFAULT_WORKSPACE_SEARCH_LIMIT",
+          "DEFAULT_WORKSPACE_SYMBOL_LIMIT",
+          "matchUriGlob",
+          "searchWorkspace",
+          "replaceInWorkspace",
+          "queryWorkspaceSymbols",
+          "collectWorkspaceProblems"
+        ],
+        "interfaces": [
+          "WorkspaceFilterOptions",
+          "WorkspaceSearchOptions",
+          "WorkspaceMatch",
+          "WorkspaceFileMatches",
+          "WorkspaceSearchResult",
+          "WorkspaceReplaceOptions",
+          "WorkspaceFileReplacement",
+          "WorkspaceReplaceResult",
+          "WorkspaceSymbolQueryOptions",
+          "WorkspaceSymbolMatch",
+          "WorkspaceProblemsOptions",
+          "WorkspaceFileProblems",
+          "WorkspaceProblemsResult"
+        ],
+        "functions": [
+          "matchUriGlob",
+          "searchWorkspace",
+          "replaceInWorkspace",
+          "queryWorkspaceSymbols",
+          "collectWorkspaceProblems"
+        ],
+        "constants": [
+          "DEFAULT_WORKSPACE_SEARCH_LIMIT",
+          "DEFAULT_WORKSPACE_SYMBOL_LIMIT"
         ]
       }
     },
@@ -80270,6 +80558,7 @@
           "packages/ui/src/editor/language/snippets.ts",
           "packages/ui/src/editor/language/themes.ts",
           "packages/ui/src/editor/language/tokenization-controller.ts",
+          "packages/ui/src/editor/language/yaml-language-service.ts",
           "packages/ui/src/editor/model/decorations.ts",
           "packages/ui/src/editor/model/diff-algorithm.ts",
           "packages/ui/src/editor/model/markers.ts",
@@ -80299,7 +80588,8 @@
           "packages/ui/src/editor/widgets/editor-widgets-host.ts",
           "packages/ui/src/editor/widgets/intellisense-controllers.ts",
           "packages/ui/src/editor/widgets/navigation-controllers.ts",
-          "packages/ui/src/editor/widgets/widget-managers.ts"
+          "packages/ui/src/editor/widgets/widget-managers.ts",
+          "packages/ui/src/editor/workspace/workspace-service.ts"
         ]
       },
       {
@@ -80332,18 +80622,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1537,
+    "totalTypeScriptFiles": 1539,
     "totalModules": 33,
-    "totalLinesOfCode": 483013,
-    "totalExports": 9923,
+    "totalLinesOfCode": 484852,
+    "totalExports": 9968,
     "totalClasses": 853,
-    "totalInterfaces": 1842,
-    "totalFunctions": 2656,
+    "totalInterfaces": 1861,
+    "totalFunctions": 2665,
     "totalTypeGuards": 73,
     "totalEnums": 25,
-    "totalConstants": 1180,
-    "totalReExports": 5256,
-    "totalTypeOnlyImports": 1466,
+    "totalConstants": 1184,
+    "totalReExports": 5288,
+    "totalTypeOnlyImports": 1474,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

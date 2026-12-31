@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Multi-model workspace services and built-in YAML language service in `@fourjs/ui/editor`
+
+- Add multi-model workspace services (`matchUriGlob`, `searchWorkspace`, `replaceInWorkspace`, `queryWorkspaceSymbols`, `collectWorkspaceProblems`) to `@fourjs/ui/editor` for deterministic glob-filtered cross-file search, undoable bulk replace, fuzzy-ranked workspace symbols, and cross-file diagnostic aggregation.
+- Add built-in pure TypeScript YAML language registration and language service (`YAML_MONARCH_LANGUAGE`, `YAML_LANGUAGE_CONFIGURATION`, `registerYamlLanguage`, `analyzeYamlText`, `formatYamlText`, `registerYamlLanguageFeatures`) with live diagnostics (duplicate keys, tab indentation, undefined aliases, unclosed quotes, unmatched flow brackets, §96 depth cap), outline symbols, folding ranges, formatting, hover, definition, highlights, synchronized rename, and completions without external workers.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

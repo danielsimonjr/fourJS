@@ -611,6 +611,44 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  YAML_LANGUAGE_CONFIGURATION,
+  YAML_MONARCH_LANGUAGE,
+  analyzeYamlText,
+  formatYamlText,
+  registerYamlLanguage,
+  registerYamlLanguageFeatures,
+  type YamlAliasUsage,
+  type YamlAnalysisResult,
+  type YamlAnchorInfo,
+  type YamlFormatOptions,
+  type YamlLanguageFeaturesHandle,
+  type YamlLanguageFeaturesOptions,
+} from "./language/yaml-language-service.js";
+
+export {
+  DEFAULT_WORKSPACE_SEARCH_LIMIT,
+  DEFAULT_WORKSPACE_SYMBOL_LIMIT,
+  collectWorkspaceProblems,
+  matchUriGlob,
+  queryWorkspaceSymbols,
+  replaceInWorkspace,
+  searchWorkspace,
+  type WorkspaceFileMatches,
+  type WorkspaceFileProblems,
+  type WorkspaceFileReplacement,
+  type WorkspaceFilterOptions,
+  type WorkspaceMatch,
+  type WorkspaceProblemsOptions,
+  type WorkspaceProblemsResult,
+  type WorkspaceReplaceOptions,
+  type WorkspaceReplaceResult,
+  type WorkspaceSearchOptions,
+  type WorkspaceSearchResult,
+  type WorkspaceSymbolMatch,
+  type WorkspaceSymbolQueryOptions,
+} from "./workspace/workspace-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

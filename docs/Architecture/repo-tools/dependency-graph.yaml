@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4468
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14790
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43264,6 +43264,36 @@ modules:
             - IContentWidget
             - IOverlayWidget
             - IViewZone
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-workspace-yaml-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - Range
+            - SymbolKind
+            - Uri
+            - YAML_LANGUAGE_CONFIGURATION
+            - YAML_MONARCH_LANGUAGE
+            - analyzeYamlText
+            - collectWorkspaceProblems
+            - formatYamlText
+            - matchUriGlob
+            - queryWorkspaceSymbols
+            - registerMarkdownLanguageFeatures
+            - registerYamlLanguage
+            - registerYamlLanguageFeatures
+            - replaceInWorkspace
+            - searchWorkspace
           typeOnly: false
       exports: []
     packages/ui/tests/feedback.test.ts:
@@ -126145,6 +126175,44 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/yaml-language-service.ts
+          imports:
+            - YAML_LANGUAGE_CONFIGURATION
+            - YAML_MONARCH_LANGUAGE
+            - analyzeYamlText
+            - formatYamlText
+            - registerYamlLanguage
+            - registerYamlLanguageFeatures
+            - YamlAliasUsage
+            - YamlAnalysisResult
+            - YamlAnchorInfo
+            - YamlFormatOptions
+            - YamlLanguageFeaturesHandle
+            - YamlLanguageFeaturesOptions
+          typeOnly: false
+        - file: packages/ui/src/editor/workspace/workspace-service.ts
+          imports:
+            - DEFAULT_WORKSPACE_SEARCH_LIMIT
+            - DEFAULT_WORKSPACE_SYMBOL_LIMIT
+            - collectWorkspaceProblems
+            - matchUriGlob
+            - queryWorkspaceSymbols
+            - replaceInWorkspace
+            - searchWorkspace
+            - WorkspaceFileMatches
+            - WorkspaceFileProblems
+            - WorkspaceFileReplacement
+            - WorkspaceFilterOptions
+            - WorkspaceMatch
+            - WorkspaceProblemsOptions
+            - WorkspaceProblemsResult
+            - WorkspaceReplaceOptions
+            - WorkspaceReplaceResult
+            - WorkspaceSearchOptions
+            - WorkspaceSearchResult
+            - WorkspaceSymbolMatch
+            - WorkspaceSymbolQueryOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -126667,6 +126735,38 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - YAML_LANGUAGE_CONFIGURATION
+        - YAML_MONARCH_LANGUAGE
+        - analyzeYamlText
+        - formatYamlText
+        - registerYamlLanguage
+        - registerYamlLanguageFeatures
+        - YamlAliasUsage
+        - YamlAnalysisResult
+        - YamlAnchorInfo
+        - YamlFormatOptions
+        - YamlLanguageFeaturesHandle
+        - YamlLanguageFeaturesOptions
+        - DEFAULT_WORKSPACE_SEARCH_LIMIT
+        - DEFAULT_WORKSPACE_SYMBOL_LIMIT
+        - collectWorkspaceProblems
+        - matchUriGlob
+        - queryWorkspaceSymbols
+        - replaceInWorkspace
+        - searchWorkspace
+        - WorkspaceFileMatches
+        - WorkspaceFileProblems
+        - WorkspaceFileReplacement
+        - WorkspaceFilterOptions
+        - WorkspaceMatch
+        - WorkspaceProblemsOptions
+        - WorkspaceProblemsResult
+        - WorkspaceReplaceOptions
+        - WorkspaceReplaceResult
+        - WorkspaceSearchOptions
+        - WorkspaceSearchResult
+        - WorkspaceSymbolMatch
+        - WorkspaceSymbolQueryOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -127957,6 +128057,77 @@ modules:
         - ITokensChangedEvent
         - RevalidationResult
         - TokenizationController
+    packages/ui/src/editor/language/yaml-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - LanguageConfiguration
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/monarch-tokenizer.ts
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+            - Location
+            - WorkspaceEdit
+            - WorkspaceTextEdit
+          typeOnly: false
+      exports:
+        - YamlAnchorInfo
+        - YamlAliasUsage
+        - YamlAnalysisResult
+        - YamlFormatOptions
+        - YamlLanguageFeaturesOptions
+        - YamlLanguageFeaturesHandle
+        - YAML_MONARCH_LANGUAGE
+        - YAML_LANGUAGE_CONFIGURATION
+        - analyzeYamlText
+        - formatYamlText
+        - registerYamlLanguage
+        - registerYamlLanguageFeatures
     packages/ui/src/editor/model/decorations.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129298,6 +129469,79 @@ modules:
         - ManagedViewZone
         - ViewZoneManager
         - applyWorkspaceEdit
+    packages/ui/src/editor/workspace/workspace-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/interaction/cursor-helpers.ts
+          imports:
+            - DEFAULT_WORD_SEPARATORS
+          typeOnly: false
+        - file: packages/ui/src/editor/interaction/find-helpers.ts
+          imports:
+            - expandRegexReplacement
+            - preserveCaseReplace
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - DocumentSymbol
+            - SymbolKind
+          typeOnly: true
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarker
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - IRange
+            - Range
+          typeOnly: true
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - Uri
+            - IIdentifiedSingleEditOperation
+          typeOnly: false
+      exports:
+        - DEFAULT_WORKSPACE_SEARCH_LIMIT
+        - DEFAULT_WORKSPACE_SYMBOL_LIMIT
+        - WorkspaceFilterOptions
+        - WorkspaceSearchOptions
+        - WorkspaceMatch
+        - WorkspaceFileMatches
+        - WorkspaceSearchResult
+        - WorkspaceReplaceOptions
+        - WorkspaceFileReplacement
+        - WorkspaceReplaceResult
+        - WorkspaceSymbolQueryOptions
+        - WorkspaceSymbolMatch
+        - WorkspaceProblemsOptions
+        - WorkspaceFileProblems
+        - WorkspaceProblemsResult
+        - matchUriGlob
+        - searchWorkspace
+        - replaceInWorkspace
+        - queryWorkspaceSymbols
+        - collectWorkspaceProblems
     packages/ui/src/feedback.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131760,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4468
+  totalSourceFiles: 4468
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1162740
+  totalExports: 14790
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1537
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2237
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131537,12 +131781,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalInterfaces: 2034
+  totalFunctions: 3775
   totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2089
-  totalReExports: 5335
+  totalConstants: 2093
+  totalReExports: 5367
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131897,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1537
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
