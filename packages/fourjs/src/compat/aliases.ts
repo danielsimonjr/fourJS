@@ -37,6 +37,21 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/MeshletGeometryUtils.js":
       prefix + "addons/utils/MeshletGeometryUtils.js",
     "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
+    "three/addons/transpiler/AST.js": prefix + "addons/transpiler/AST.js",
+    "three/addons/transpiler/GLSLDecoder.js":
+      prefix + "addons/transpiler/GLSLDecoder.js",
+    "three/addons/transpiler/Linker.js": prefix + "addons/transpiler/Linker.js",
+    "three/addons/transpiler/ShaderToyDecoder.js":
+      prefix + "addons/transpiler/ShaderToyDecoder.js",
+    "three/addons/transpiler/TSLEncoder.js":
+      prefix + "addons/transpiler/TSLEncoder.js",
+    "three/addons/transpiler/Transpiler.js":
+      prefix + "addons/transpiler/Transpiler.js",
+    "three/addons/transpiler/TranspilerUtils.js":
+      prefix + "addons/transpiler/TranspilerUtils.js",
+    "three/addons/transpiler/WGSLEncoder.js":
+      prefix + "addons/transpiler/WGSLEncoder.js",
+
     "three/addons/misc/Volume.js": prefix + "addons/misc/Volume.js",
     "three/addons/misc/VolumeSlice.js": prefix + "addons/misc/VolumeSlice.js",
     "three/addons/misc/MorphAnimMesh.js":
