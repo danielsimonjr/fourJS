@@ -489,8 +489,8 @@ export class Object3D extends EventDispatcher {
 export class Group extends Object3D {
   readonly isGroup = true;
   override type = "Group";
-  constructor() {
-    super(new NativeGroup());
+  constructor(native: NativeGroup = new NativeGroup()) {
+    super(native);
   }
 }
 /** Root node borrowing background and lighting textures independently. */

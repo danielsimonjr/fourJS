@@ -23,6 +23,8 @@ import {
   PMREMGenerator as WebGPUPMREM,
   WebGPURenderer,
 } from "fourJS/compat/webgpu";
+import { RoomEnvironment } from "fourJS/compat/addons/environments/RoomEnvironment.js";
+import { ColorEnvironment } from "fourJS/compat/addons/environments/ColorEnvironment.js";
 
 function raster(color: string, width = 2) {
   const canvas = document.createElement("canvas");
@@ -271,14 +273,73 @@ async function surfaces(gpu: boolean) {
   }
 }
 
+async function scenePmrem(gpu: boolean) {
+  const renderer = gpu ? new WebGPURenderer() : new WebGLRenderer();
+  const generator =
+    renderer instanceof WebGPURenderer
+      ? new WebGPUPMREM(renderer)
+      : new PMREMGenerator(renderer);
+  const target = new WebGLRenderTarget(17, 17);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  camera.position.z = 2;
+  const scene = new Scene();
+  const material = new MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 1,
+    roughness: 0.15,
+  });
+  const sphere = new Mesh(new SphereGeometry(0.75, 24, 12), material);
+  scene.add(sphere);
+  const room = new RoomEnvironment();
+  const tinted = new ColorEnvironment(0x00ff00);
+  let roomEnv: PMREMTarget | undefined;
+  let greenEnv: PMREMTarget | undefined;
+  const sample = async () => {
+    renderer.render(scene, camera);
+    return Array.from(
+      await renderer.readRenderTargetPixelsAsync(target, 8, 8, 1, 1),
+    ).slice(0, 3);
+  };
+  try {
+    await renderer.init();
+    roomEnv =
+      generator instanceof WebGPUPMREM
+        ? await generator.fromSceneAsync(room, 0.04, 0.1, 100, { size: 32 })
+        : generator.fromScene(room, 0.04, 0.1, 100, { size: 32 });
+    renderer.setRenderTarget(target);
+    scene.environment = roomEnv.texture;
+    const studioLit = await sample();
+
+    greenEnv =
+      generator instanceof WebGPUPMREM
+        ? await generator.fromSceneAsync(tinted, 0, 0.1, 100, { size: 16 })
+        : generator.fromScene(tinted, 0, 0.1, 100, { size: 16 });
+    scene.environment = greenEnv.texture;
+    const greenLit = await sample();
+    return { studioLit, greenLit };
+  } finally {
+    sphere.geometry.dispose();
+    material.dispose();
+    room.dispose();
+    tinted.dispose();
+    roomEnv?.dispose();
+    greenEnv?.dispose();
+    target.dispose();
+    generator.dispose();
+    renderer.dispose();
+  }
+}
+
 declare global {
   interface Window {
     probeCompatibilityEnvironment: typeof probe;
     probeMaterialEnvironments: typeof surfaces;
     probeCompatibilityPMREM: typeof prefilter;
+    probeScenePMREM: typeof scenePmrem;
   }
 }
 window.probeMaterialEnvironments = surfaces;
 window.probeCompatibilityPMREM = prefilter;
 window.probeCompatibilityEnvironment = probe;
+window.probeScenePMREM = scenePmrem;
 document.body.dataset.compatEnvironment = "ready";
