@@ -80,6 +80,37 @@ export function bindMorphs(
   );
 }
 
+/** Maintain one CPU pose per unskinned mesh. Rigs read the same weights during skinning. */
+export function morphPlayback(
+  mesh: Pick<Mesh, "bindGeometry" | "morphTargetWeights">,
+) {
+  const weights = mesh.morphTargetWeights;
+  if (!weights) return;
+  const defaults = weights.slice();
+  const bind = mesh.bindGeometry;
+  const cpu = bind.joints ? undefined : new CpuMorphing(bind);
+  const source = cpu?.update(weights) ?? bind;
+  let sampled: number[] | undefined;
+  return {
+    source,
+    update(next?: number[]) {
+      sampled = next;
+      weights.set(next ?? defaults);
+      const version = source.version;
+      cpu?.update(weights);
+      return source.version !== version;
+    },
+    // Animated formats store the base weights alongside the animation.
+    // Static snapshots need the current pose, including while paused.
+    useBindWeights(enabled: boolean) {
+      weights.set(enabled ? defaults : (sampled ?? defaults));
+    },
+    dispose() {
+      cpu?.dispose();
+    },
+  };
+}
+
 /** Override one influence without mutating shared target buffers or the undo snapshot. */
 export function editMorph(
   data: MeshData,

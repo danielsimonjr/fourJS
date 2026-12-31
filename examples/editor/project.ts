@@ -6,6 +6,7 @@ import {
   type EditorSettings,
   type MeshData,
   type Item,
+  type Keyframe,
   type Kind,
   type Vec,
 } from "./types.js";
@@ -88,7 +89,11 @@ export function save(project: {
     version: 2,
     settings: project.settings,
     name: project.name,
-    items: project.items,
+    items: project.items.map((item) => {
+      if (item.sampledWeights === undefined) return item;
+      const { sampledWeights: _preview, ...authored } = item;
+      return authored;
+    }),
   });
   if (exceedsBudget(data))
     throw new RangeError(
@@ -184,10 +189,13 @@ const settingsRules = {
   ],
   shadowResolution: ["256", "512", "1024", "2048"],
   duration: [0.1, 3600],
-  timeScale: [0.01, 10],
+  timeScale: [-10, 10],
   loop: "toggle",
   editable: "toggle",
-} as const satisfies Record<Exclude<keyof EditorSettings, "cameraId">, Rule>;
+} as const satisfies Record<
+  Exclude<keyof EditorSettings, "cameraId" | "clips" | "activeClip">,
+  Rule
+>;
 const properties = {
   parentId: "id",
   geometryId: "id",
@@ -435,7 +443,34 @@ export function readItem(value: unknown): Item {
       const time = numberIn(raw.time, 0, 3600);
       if (time <= last) throw Error(invalid);
       last = time;
-      return { time, ...transform(raw) };
+      const frameData: Keyframe = { time, ...transform(raw) };
+      if (raw.interpolation !== undefined) {
+        const modes = record(raw.interpolation);
+        frameData.interpolation = {};
+        for (const [key, value] of Object.entries(modes)) {
+          if (key === "rotation" && value === "spherical") {
+            frameData.interpolation.rotation = value;
+          } else if (
+            (key === "position" ||
+              key === "rotation" ||
+              key === "scale" ||
+              key === "weights") &&
+            value === "step"
+          ) {
+            frameData.interpolation[key] = value;
+          } else throw Error(invalid);
+        }
+      }
+      if (raw.weights === undefined) return frameData;
+      if (
+        !Array.isArray(raw.weights) ||
+        raw.weights.length !== item.mesh?.morphs?.length
+      )
+        throw Error(invalid);
+      return {
+        ...frameData,
+        weights: raw.weights.map((weight) => numberIn(weight, -10, 10)),
+      };
     });
   }
   if (input.scripts !== undefined) {
@@ -511,6 +546,35 @@ export function load(source: string): Project {
     ...initialSettings,
     ...subset(raw, settingsRules),
   };
+  if (raw.clips !== undefined) {
+    if (!Array.isArray(raw.clips) || raw.clips.length > 64)
+      throw Error(invalid);
+    const seen = new Set<string>();
+    settings.clips = raw.clips.map((entry: unknown) => {
+      const clip = record(entry);
+      const start = numberIn(clip.start, 0, settings.duration);
+      const end = numberIn(clip.end, 0, settings.duration);
+      if (
+        start >= end ||
+        typeof clip.name !== "string" ||
+        !clip.name ||
+        clip.name.length > 128 ||
+        clip.name.trim() !== clip.name ||
+        seen.has(clip.name)
+      )
+        throw Error(invalid);
+      seen.add(clip.name);
+      return { name: clip.name, start, end };
+    });
+  }
+  if (raw.activeClip !== undefined) {
+    if (
+      typeof raw.activeClip !== "string" ||
+      !settings.clips?.some((clip) => clip.name === raw.activeClip)
+    )
+      throw Error(invalid);
+    settings.activeClip = raw.activeClip;
+  }
   if (raw.backgroundMode === undefined && raw.backgroundImage)
     settings.backgroundMode = "texture";
   if (
