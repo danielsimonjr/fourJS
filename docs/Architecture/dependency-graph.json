@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1537,
+    "totalFiles": 1540,
     "totalModules": 33,
-    "totalExports": 9923
+    "totalExports": 9951
   },
   "entryPoints": [
     {
@@ -70576,6 +70576,43 @@
         ],
         "interfaces": ["VirtualListOptions", "TooltipOptions"]
       },
+      "packages/ui/src/data-table.ts": {
+        "description": "Generic sortable, filterable, multi-select virtualized data table widget for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["DataTableWidget"],
+        "classes": ["DataTableWidget"],
+        "interfaces": [
+          "DataTableColumn",
+          "DataTableSortState",
+          "DataTableVisibleSlice",
+          "DataTableChangeEvent",
+          "DataTableWidgetOptions"
+        ]
+      },
       "packages/ui/src/dialogs.ts": {
         "description": "A retained overlay. Add it to an absolute panel, give the backdrop a size,",
         "externalDependencies": [],
@@ -70677,6 +70714,38 @@
           "AwaitOptions"
         ]
       },
+      "packages/ui/src/flame-graph.ts": {
+        "description": "Deterministic hierarchical frame-timing profiler flamegraph widget for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["FlameGraphWidget"],
+        "classes": ["FlameGraphWidget"],
+        "interfaces": [
+          "FlameGraphSample",
+          "FlameGraphFrame",
+          "FlameGraphSnapshot",
+          "FlameGraphChangeEvent",
+          "FlameGraphWidgetOptions"
+        ]
+      },
       "packages/ui/src/floating-window.ts": {
         "description": "A retained floating panel. Add application widgets to `content` and attach",
         "externalDependencies": [],
@@ -70738,6 +70807,39 @@
         "exports": ["Gauge"],
         "classes": ["Gauge"],
         "interfaces": ["GaugeOptions"]
+      },
+      "packages/ui/src/hotkey-cheatsheet.ts": {
+        "description": "Searchable keyboard shortcut cheat sheet & live rebinding widget for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["normalizeHotkeyChord", "HotkeyCheatsheetWidget"],
+        "classes": ["HotkeyCheatsheetWidget"],
+        "interfaces": [
+          "HotkeyBindingInit",
+          "HotkeyBinding",
+          "HotkeyConflict",
+          "HotkeyCheatsheetChangeEvent",
+          "HotkeyCheatsheetOptions"
+        ],
+        "functions": ["normalizeHotkeyChord"]
       },
       "packages/ui/src/image.ts": {
         "description": "`ImageWidget` (§73's \"image\") — a box, a source key, and an intrinsic size",
@@ -71070,6 +71172,48 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./data-table.js",
+            "imports": [
+              "DataTableWidget",
+              "DataTableAlignment",
+              "DataTableChangeEvent",
+              "DataTableChangeReason",
+              "DataTableColumn",
+              "DataTableSortDirection",
+              "DataTableSortState",
+              "DataTableVisibleSlice",
+              "DataTableWidgetOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./flame-graph.js",
+            "imports": [
+              "FlameGraphWidget",
+              "FlameGraphChangeEvent",
+              "FlameGraphChangeReason",
+              "FlameGraphFrame",
+              "FlameGraphSample",
+              "FlameGraphSnapshot",
+              "FlameGraphWidgetOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./hotkey-cheatsheet.js",
+            "imports": [
+              "HotkeyCheatsheetWidget",
+              "normalizeHotkeyChord",
+              "HotkeyBinding",
+              "HotkeyBindingInit",
+              "HotkeyCheatsheetChangeEvent",
+              "HotkeyCheatsheetChangeReason",
+              "HotkeyCheatsheetOptions",
+              "HotkeyConflict"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -71190,6 +71334,30 @@
           "ChartOptions",
           "Gauge",
           "GaugeOptions",
+          "DataTableWidget",
+          "DataTableAlignment",
+          "DataTableChangeEvent",
+          "DataTableChangeReason",
+          "DataTableColumn",
+          "DataTableSortDirection",
+          "DataTableSortState",
+          "DataTableVisibleSlice",
+          "DataTableWidgetOptions",
+          "FlameGraphWidget",
+          "FlameGraphChangeEvent",
+          "FlameGraphChangeReason",
+          "FlameGraphFrame",
+          "FlameGraphSample",
+          "FlameGraphSnapshot",
+          "FlameGraphWidgetOptions",
+          "HotkeyCheatsheetWidget",
+          "normalizeHotkeyChord",
+          "HotkeyBinding",
+          "HotkeyBindingInit",
+          "HotkeyCheatsheetChangeEvent",
+          "HotkeyCheatsheetChangeReason",
+          "HotkeyCheatsheetOptions",
+          "HotkeyConflict",
           "PACKAGE_NAME"
         ],
         "reExported": [
@@ -71308,7 +71476,31 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "DataTableWidget",
+          "DataTableAlignment",
+          "DataTableChangeEvent",
+          "DataTableChangeReason",
+          "DataTableColumn",
+          "DataTableSortDirection",
+          "DataTableSortState",
+          "DataTableVisibleSlice",
+          "DataTableWidgetOptions",
+          "FlameGraphWidget",
+          "FlameGraphChangeEvent",
+          "FlameGraphChangeReason",
+          "FlameGraphFrame",
+          "FlameGraphSample",
+          "FlameGraphSnapshot",
+          "FlameGraphWidgetOptions",
+          "HotkeyCheatsheetWidget",
+          "normalizeHotkeyChord",
+          "HotkeyBinding",
+          "HotkeyBindingInit",
+          "HotkeyCheatsheetChangeEvent",
+          "HotkeyCheatsheetChangeReason",
+          "HotkeyCheatsheetOptions",
+          "HotkeyConflict"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -80212,10 +80404,13 @@
           "packages/ui/src/constraints.ts",
           "packages/ui/src/control-registry.ts",
           "packages/ui/src/controls.ts",
+          "packages/ui/src/data-table.ts",
           "packages/ui/src/dialogs.ts",
           "packages/ui/src/feedback.ts",
+          "packages/ui/src/flame-graph.ts",
           "packages/ui/src/floating-window.ts",
           "packages/ui/src/gauge.ts",
+          "packages/ui/src/hotkey-cheatsheet.ts",
           "packages/ui/src/image.ts",
           "packages/ui/src/index.ts",
           "packages/ui/src/keyboard.ts",
@@ -80332,17 +80527,17 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1537,
+    "totalTypeScriptFiles": 1540,
     "totalModules": 33,
-    "totalLinesOfCode": 483013,
-    "totalExports": 9923,
-    "totalClasses": 853,
-    "totalInterfaces": 1842,
-    "totalFunctions": 2656,
+    "totalLinesOfCode": 484084,
+    "totalExports": 9951,
+    "totalClasses": 856,
+    "totalInterfaces": 1857,
+    "totalFunctions": 2657,
     "totalTypeGuards": 73,
     "totalEnums": 25,
     "totalConstants": 1180,
-    "totalReExports": 5256,
+    "totalReExports": 5280,
     "totalTypeOnlyImports": 1466,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,

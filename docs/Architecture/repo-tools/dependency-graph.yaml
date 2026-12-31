@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4469
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14774
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42313,6 +42313,27 @@ modules:
           imports:
             - Chart
             - Gauge
+          typeOnly: false
+      exports: []
+    packages/ui/tests/data-table-profiler-hotkey-widgets.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/ui/src/index.ts
+          imports:
+            - DataTableWidget
+            - FlameGraphWidget
+            - HotkeyCheatsheetWidget
+            - normalizeHotkeyChord
+            - DataTableChangeEvent
+            - FlameGraphChangeEvent
+            - HotkeyCheatsheetChangeEvent
+            - UIWidget
           typeOnly: false
       exports: []
     packages/ui/tests/dialogs.test.ts:
@@ -124669,6 +124690,37 @@ modules:
         - TooltipOptions
         - Tooltip
         - EmbeddedViewport
+    packages/ui/src/data-table.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - DataTableAlignment
+        - DataTableSortDirection
+        - DataTableColumn
+        - DataTableSortState
+        - DataTableVisibleSlice
+        - DataTableChangeReason
+        - DataTableChangeEvent
+        - DataTableWidgetOptions
+        - DataTableWidget
     packages/ui/src/dialogs.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129338,6 +129390,31 @@ modules:
         - AwaitState
         - AwaitOptions
         - Await
+    packages/ui/src/flame-graph.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - FlameGraphSample
+        - FlameGraphFrame
+        - FlameGraphSnapshot
+        - FlameGraphChangeReason
+        - FlameGraphChangeEvent
+        - FlameGraphWidgetOptions
+        - FlameGraphWidget
     packages/ui/src/floating-window.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129397,6 +129474,32 @@ modules:
       exports:
         - GaugeOptions
         - Gauge
+    packages/ui/src/hotkey-cheatsheet.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - HotkeyBindingInit
+        - HotkeyBinding
+        - HotkeyConflict
+        - HotkeyCheatsheetChangeReason
+        - HotkeyCheatsheetChangeEvent
+        - HotkeyCheatsheetOptions
+        - normalizeHotkeyChord
+        - HotkeyCheatsheetWidget
     packages/ui/src/image.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129649,6 +129752,39 @@ modules:
             - Gauge
             - GaugeOptions
           typeOnly: false
+        - file: packages/ui/src/data-table.ts
+          imports:
+            - DataTableWidget
+            - DataTableAlignment
+            - DataTableChangeEvent
+            - DataTableChangeReason
+            - DataTableColumn
+            - DataTableSortDirection
+            - DataTableSortState
+            - DataTableVisibleSlice
+            - DataTableWidgetOptions
+          typeOnly: false
+        - file: packages/ui/src/flame-graph.ts
+          imports:
+            - FlameGraphWidget
+            - FlameGraphChangeEvent
+            - FlameGraphChangeReason
+            - FlameGraphFrame
+            - FlameGraphSample
+            - FlameGraphSnapshot
+            - FlameGraphWidgetOptions
+          typeOnly: false
+        - file: packages/ui/src/hotkey-cheatsheet.ts
+          imports:
+            - HotkeyCheatsheetWidget
+            - normalizeHotkeyChord
+            - HotkeyBinding
+            - HotkeyBindingInit
+            - HotkeyCheatsheetChangeEvent
+            - HotkeyCheatsheetChangeReason
+            - HotkeyCheatsheetOptions
+            - HotkeyConflict
+          typeOnly: false
       exports:
         - ChoiceDialog
         - Modal
@@ -129767,6 +129903,30 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - DataTableWidget
+        - DataTableAlignment
+        - DataTableChangeEvent
+        - DataTableChangeReason
+        - DataTableColumn
+        - DataTableSortDirection
+        - DataTableSortState
+        - DataTableVisibleSlice
+        - DataTableWidgetOptions
+        - FlameGraphWidget
+        - FlameGraphChangeEvent
+        - FlameGraphChangeReason
+        - FlameGraphFrame
+        - FlameGraphSample
+        - FlameGraphSnapshot
+        - FlameGraphWidgetOptions
+        - HotkeyCheatsheetWidget
+        - normalizeHotkeyChord
+        - HotkeyBinding
+        - HotkeyBindingInit
+        - HotkeyCheatsheetChangeEvent
+        - HotkeyCheatsheetChangeReason
+        - HotkeyCheatsheetOptions
+        - HotkeyConflict
     packages/ui/src/keyboard.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131676,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4469
+  totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1161783
+  totalExports: 14774
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1538
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2237
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131536,13 +131696,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalClasses: 879
+  totalInterfaces: 2030
+  totalFunctions: 3767
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5335
+  totalReExports: 5359
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131813,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1538
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

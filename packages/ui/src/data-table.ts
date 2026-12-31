@@ -1,0 +1,372 @@
+/**
+ * Generic sortable, filterable, multi-select virtualized data table widget for
+ * `@fourjs/ui`, suited for scene statistics, asset inventories, bone/morph
+ * lists, and physics body tables.
+ */
+
+import type { Unsubscribe } from "@fourjs/core";
+import type { SceneKeyEvent } from "@fourjs/input";
+import type { Vector2 } from "@fourjs/math";
+import { UIWidget, type UIWidgetOptions } from "./widget.js";
+
+/** Horizontal text alignment for a {@link DataTableColumn}. */
+export type DataTableAlignment = "left" | "center" | "right";
+
+/** Sort direction for {@link DataTableSortState}. */
+export type DataTableSortDirection = "asc" | "desc";
+
+/** Column descriptor for {@link DataTableWidget}. */
+export interface DataTableColumn {
+  readonly id: string;
+  readonly label: string;
+  readonly width: number;
+  readonly minWidth?: number;
+  readonly align?: DataTableAlignment;
+  readonly sortable?: boolean;
+}
+
+/** Active sort column and direction. */
+export interface DataTableSortState {
+  readonly columnId: string;
+  readonly direction: DataTableSortDirection;
+}
+
+/** Virtualized row slice returned by {@link DataTableWidget.getVisibleRows}. */
+export interface DataTableVisibleSlice<T> {
+  readonly startIndex: number;
+  readonly endIndex: number;
+  readonly totalHeight: number;
+  readonly rows: readonly T[];
+}
+
+/** Change reason emitted on {@link DataTableWidget}. */
+export type DataTableChangeReason =
+  "rows" | "sort" | "filter" | "columns" | "selection";
+
+/** Event payload emitted when table rows, sort, filter, columns, or selection change. */
+export interface DataTableChangeEvent {
+  readonly reason: DataTableChangeReason;
+  readonly totalRowCount: number;
+  readonly filteredRowCount: number;
+  readonly selectedRowIds: readonly string[];
+}
+
+/** Configuration options for {@link DataTableWidget}. */
+export interface DataTableWidgetOptions<T> extends UIWidgetOptions {
+  readonly columns: readonly DataTableColumn[];
+  readonly getRowId: (row: T) => string;
+  readonly getCellValue: (
+    row: T,
+    columnId: string,
+  ) => string | number | boolean;
+  readonly rowHeight?: number;
+  readonly onChange?: (event: DataTableChangeEvent) => void;
+  readonly onActivateRow?: (row: T) => void;
+}
+
+interface MutableColumn {
+  readonly id: string;
+  readonly label: string;
+  width: number;
+  readonly minWidth: number;
+  readonly align: DataTableAlignment;
+  readonly sortable: boolean;
+}
+
+/**
+ * Retained-mode virtualized data table widget with sorting, substring
+ * filtering, resizable columns, multi-selection, and keyboard row navigation.
+ */
+export class DataTableWidget<T> extends UIWidget {
+  readonly #columns: MutableColumn[];
+  readonly #getRowId: (row: T) => string;
+  readonly #getCellValue: (
+    row: T,
+    columnId: string,
+  ) => string | number | boolean;
+  readonly #rowHeight: number;
+  readonly #onActivateRow?: (row: T) => void;
+  readonly #listeners = new Set<(event: DataTableChangeEvent) => void>();
+  #rows: readonly T[] = [];
+  #processed: readonly T[] = [];
+  #sortState: DataTableSortState | null = null;
+  #filter = "";
+  #selectedIds = new Set<string>();
+  #focusedIndex = 0;
+
+  constructor(options: DataTableWidgetOptions<T>) {
+    super({
+      ...options,
+      focusable: options.focusable ?? true,
+      accessibility: options.accessibility ?? {
+        role: "grid",
+        label: "Data Table",
+      },
+    });
+    this.#columns = options.columns.map((c) => ({
+      id: c.id,
+      label: c.label,
+      width: Math.max(24, c.width),
+      minWidth: Math.max(24, c.minWidth ?? 48),
+      align: c.align ?? "left",
+      sortable: c.sortable ?? true,
+    }));
+    this.#getRowId = options.getRowId;
+    this.#getCellValue = options.getCellValue;
+    this.#rowHeight = Math.max(12, Math.floor(options.rowHeight ?? 24));
+    this.#onActivateRow = options.onActivateRow;
+    if (options.onChange) {
+      this.#listeners.add(options.onChange);
+    }
+
+    this.on("keydown", (event: SceneKeyEvent) => {
+      if (!this.interactive || this.#processed.length === 0) return;
+      const last = this.#processed.length - 1;
+      if (event.key === "ArrowDown") {
+        this.#focusedIndex = Math.min(last, this.#focusedIndex + 1);
+        this.selectRow(this.#getRowId(this.#processed[this.#focusedIndex]));
+      } else if (event.key === "ArrowUp") {
+        this.#focusedIndex = Math.max(0, this.#focusedIndex - 1);
+        this.selectRow(this.#getRowId(this.#processed[this.#focusedIndex]));
+      } else if (event.key === "Home") {
+        this.#focusedIndex = 0;
+        this.selectRow(this.#getRowId(this.#processed[0]));
+      } else if (event.key === "End") {
+        this.#focusedIndex = last;
+        this.selectRow(this.#getRowId(this.#processed[last]));
+      } else if (event.key === "Enter") {
+        const row = this.#processed[this.#focusedIndex];
+        if (row) this.#onActivateRow?.(row);
+      }
+    });
+  }
+
+  /** Current column configurations including resized widths. */
+  get columns(): readonly DataTableColumn[] {
+    return this.#columns.map((c) => ({
+      id: c.id,
+      label: c.label,
+      width: c.width,
+      minWidth: c.minWidth,
+      align: c.align,
+      sortable: c.sortable,
+    }));
+  }
+
+  /** Total unfiltered row count. */
+  get totalRowCount(): number {
+    return this.#rows.length;
+  }
+
+  /** Row count after applying the active filter. */
+  get filteredRowCount(): number {
+    return this.#processed.length;
+  }
+
+  /** Active sort state, or `null` if unsorted. */
+  get sortState(): DataTableSortState | null {
+    return this.#sortState;
+  }
+
+  /** Active case-insensitive filter query. */
+  get filter(): string {
+    return this.#filter;
+  }
+
+  /** Currently selected row IDs in insertion order. */
+  get selectedRowIds(): readonly string[] {
+    return Array.from(this.#selectedIds);
+  }
+
+  /** Subscribes to table change notifications. */
+  subscribe(listener: (event: DataTableChangeEvent) => void): Unsubscribe {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /** Replaces the backing rows, pruning stale selections. */
+  setRows(rows: readonly T[]): void {
+    this.#rows = [...rows];
+    const validIds = new Set(this.#rows.map((r) => this.#getRowId(r)));
+    for (const id of Array.from(this.#selectedIds)) {
+      if (!validIds.has(id)) this.#selectedIds.delete(id);
+    }
+    this.#recompute();
+    this.#emit("rows");
+  }
+
+  /** Sets explicit sort column and direction, or clears sorting with `null`. */
+  setSort(
+    columnId: string | null,
+    direction: DataTableSortDirection = "asc",
+  ): void {
+    if (columnId === null) {
+      if (this.#sortState === null) return;
+      this.#sortState = null;
+    } else {
+      const col = this.#columns.find((c) => c.id === columnId);
+      if (!col || !col.sortable) return;
+      this.#sortState = { columnId, direction };
+    }
+    this.#recompute();
+    this.#emit("sort");
+  }
+
+  /** Cycles sort state on `columnId`: unsorted -> `asc` -> `desc` -> unsorted. */
+  toggleSort(columnId: string): void {
+    const col = this.#columns.find((c) => c.id === columnId);
+    if (!col || !col.sortable) return;
+    if (!this.#sortState || this.#sortState.columnId !== columnId) {
+      this.setSort(columnId, "asc");
+    } else if (this.#sortState.direction === "asc") {
+      this.setSort(columnId, "desc");
+    } else {
+      this.setSort(null);
+    }
+  }
+
+  /** Sets the case-insensitive substring filter applied across all columns. */
+  setFilter(query: string): void {
+    const next = query.trim().toLowerCase();
+    if (this.#filter === next) return;
+    this.#filter = next;
+    this.#recompute();
+    this.#emit("filter");
+  }
+
+  /** Resizes `columnId` clamped to its `minWidth`. */
+  resizeColumn(columnId: string, width: number): void {
+    const col = this.#columns.find((c) => c.id === columnId);
+    if (!col) return;
+    const clamped = Math.max(col.minWidth, width);
+    if (clamped === col.width) return;
+    col.width = clamped;
+    this.#emit("columns");
+  }
+
+  /** Returns the current filtered and sorted rows. */
+  getProcessedRows(): readonly T[] {
+    return this.#processed;
+  }
+
+  /** Computes the virtualized window of rows visible in `[scrollTop, scrollTop + viewportHeight]`. */
+  getVisibleRows(
+    scrollTop: number,
+    viewportHeight: number,
+  ): DataTableVisibleSlice<T> {
+    const totalHeight = this.#processed.length * this.#rowHeight;
+    if (this.#processed.length === 0) {
+      return { startIndex: 0, endIndex: 0, totalHeight: 0, rows: [] };
+    }
+    const clampedTop = Math.max(0, scrollTop);
+    const startIndex = Math.min(
+      this.#processed.length - 1,
+      Math.floor(clampedTop / this.#rowHeight),
+    );
+    const count = Math.max(1, Math.ceil(viewportHeight / this.#rowHeight) + 1);
+    const endIndex = Math.min(this.#processed.length, startIndex + count);
+    return {
+      startIndex,
+      endIndex,
+      totalHeight,
+      rows: this.#processed.slice(startIndex, endIndex),
+    };
+  }
+
+  /** Selects a single row (or toggles membership when `additive` is true). */
+  selectRow(rowId: string, additive = false): void {
+    const exists = this.#rows.some((r) => this.#getRowId(r) === rowId);
+    if (!exists) return;
+    if (additive) {
+      if (this.#selectedIds.has(rowId)) {
+        this.#selectedIds.delete(rowId);
+      } else {
+        this.#selectedIds.add(rowId);
+      }
+    } else {
+      this.#selectedIds.clear();
+      this.#selectedIds.add(rowId);
+    }
+    this.#emit("selection");
+  }
+
+  /** Selects all processed rows inclusively between `fromRowId` and `toRowId`. */
+  selectRange(fromRowId: string, toRowId: string): void {
+    const a = this.#processed.findIndex((r) => this.#getRowId(r) === fromRowId);
+    const b = this.#processed.findIndex((r) => this.#getRowId(r) === toRowId);
+    if (a === -1 || b === -1) return;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    this.#selectedIds.clear();
+    for (let i = lo; i <= hi; i++) {
+      this.#selectedIds.add(this.#getRowId(this.#processed[i]));
+    }
+    this.#emit("selection");
+  }
+
+  /** Selects all currently filtered rows. */
+  selectAll(): void {
+    this.#selectedIds.clear();
+    for (const row of this.#processed) {
+      this.#selectedIds.add(this.#getRowId(row));
+    }
+    this.#emit("selection");
+  }
+
+  /** Clears all row selections. */
+  clearSelection(): void {
+    if (this.#selectedIds.size === 0) return;
+    this.#selectedIds.clear();
+    this.#emit("selection");
+  }
+
+  public override measureIntrinsic(out: Vector2): void {
+    const width = this.#columns.reduce((acc, c) => acc + c.width, 0);
+    const height = this.#rowHeight * (Math.min(10, this.#processed.length) + 1);
+    out.set(Math.max(160, width), Math.max(64, height));
+  }
+
+  #recompute(): void {
+    let list = [...this.#rows];
+    if (this.#filter.length > 0) {
+      const q = this.#filter;
+      list = list.filter((row) =>
+        this.#columns.some((col) =>
+          String(this.#getCellValue(row, col.id)).toLowerCase().includes(q),
+        ),
+      );
+    }
+    if (this.#sortState) {
+      const { columnId, direction } = this.#sortState;
+      const sign = direction === "asc" ? 1 : -1;
+      list.sort((a, b) => {
+        const va = this.#getCellValue(a, columnId);
+        const vb = this.#getCellValue(b, columnId);
+        if (typeof va === "number" && typeof vb === "number") {
+          return (va - vb) * sign;
+        }
+        return String(va).localeCompare(String(vb)) * sign;
+      });
+    }
+    this.#processed = list;
+    this.#focusedIndex = Math.min(
+      this.#focusedIndex,
+      Math.max(0, list.length - 1),
+    );
+  }
+
+  #emit(reason: DataTableChangeReason): void {
+    this.notifyContentChange();
+    const event: DataTableChangeEvent = {
+      reason,
+      totalRowCount: this.#rows.length,
+      filteredRowCount: this.#processed.length,
+      selectedRowIds: this.selectedRowIds,
+    };
+    for (const listener of this.#listeners) {
+      listener(event);
+    }
+  }
+}

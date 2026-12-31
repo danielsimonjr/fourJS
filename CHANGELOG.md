@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — DataTableWidget, FlameGraphWidget, and HotkeyCheatsheetWidget in `@fourjs/ui`
+
+- Add `DataTableWidget` to `@fourjs/ui` for sortable, filterable, multi-select virtualized tabular data with resizable columns and keyboard row navigation/activation.
+- Add `FlameGraphWidget` to `@fourjs/ui` for deterministic hierarchical frame-timing profiling with self/total duration calculation, subtree zoom, search highlighting, and category self-time breakdown.
+- Add `HotkeyCheatsheetWidget` and `normalizeHotkeyChord` to `@fourjs/ui` for searchable shortcut inspection, live rebinding, context-aware conflict detection, and override export/import.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

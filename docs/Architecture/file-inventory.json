@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3593,
   "byDisposition": {
-    "reachable": 1423,
+    "reachable": 1426,
     "build-entry": 114,
     "test-only": 4,
     "orphan": 0,
-    "test": 1879,
+    "test": 1880,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
-    "tests": 1879
+    "src": 1544,
+    "tests": 1880
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -19089,6 +19089,13 @@
       "loc": 405
     },
     {
+      "file": "packages/ui/src/data-table.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 374
+    },
+    {
       "file": "packages/ui/src/dialogs.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19572,6 +19579,13 @@
       "loc": 341
     },
     {
+      "file": "packages/ui/src/flame-graph.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 310
+    },
+    {
       "file": "packages/ui/src/floating-window.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19586,6 +19600,13 @@
       "loc": 68
     },
     {
+      "file": "packages/ui/src/hotkey-cheatsheet.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 357
+    },
+    {
       "file": "packages/ui/src/image.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19597,7 +19618,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 186
+      "loc": 216
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -19731,6 +19752,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 69
+    },
+    {
+      "file": "packages/ui/tests/data-table-profiler-hotkey-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 370
     },
     {
       "file": "packages/ui/tests/dialogs.test.ts",

@@ -183,3 +183,33 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  DataTableWidget,
+  type DataTableAlignment,
+  type DataTableChangeEvent,
+  type DataTableChangeReason,
+  type DataTableColumn,
+  type DataTableSortDirection,
+  type DataTableSortState,
+  type DataTableVisibleSlice,
+  type DataTableWidgetOptions,
+} from "./data-table.js";
+export {
+  FlameGraphWidget,
+  type FlameGraphChangeEvent,
+  type FlameGraphChangeReason,
+  type FlameGraphFrame,
+  type FlameGraphSample,
+  type FlameGraphSnapshot,
+  type FlameGraphWidgetOptions,
+} from "./flame-graph.js";
+export {
+  HotkeyCheatsheetWidget,
+  normalizeHotkeyChord,
+  type HotkeyBinding,
+  type HotkeyBindingInit,
+  type HotkeyCheatsheetChangeEvent,
+  type HotkeyCheatsheetChangeReason,
+  type HotkeyCheatsheetOptions,
+  type HotkeyConflict,
+} from "./hotkey-cheatsheet.js";
