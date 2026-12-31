@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+- Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.
+
 ### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
 
 - Support full 3-axis (`X`, `Y`, `Z`) background and environment Euler rotations across Object JSON import/export (`examples/editor/model-world.ts`, `model-world-write.ts`), project settings (`types.ts`, `project.ts`), world controls (`world-controls.ts`), viewport cube background (`viewport.ts`), and the CPU path tracer (`trace-scene.ts`, `trace-environment.ts`).

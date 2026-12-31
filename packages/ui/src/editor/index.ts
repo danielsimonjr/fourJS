@@ -622,6 +622,13 @@ export {
   type HtmlLanguageServiceOptions,
 } from "./language/html-language-service.js";
 
+export {
+  analyzeJsText,
+  registerJsLanguageFeatures,
+  type JsAnalysisResult,
+  type JsLanguageServiceOptions,
+} from "./language/js-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

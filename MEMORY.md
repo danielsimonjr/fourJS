@@ -7045,3 +7045,7 @@ FBX animation addresses model nodes and progressive channels by index. Preserve 
 ## 2026-12-31 — Editor 3-axis world rotations and CPU path tracer mip filtering
 
 `examples/editor` stores optional `backgroundRotationX`/`Z` and `environmentRotationX`/`Z` (omitted when zero so existing project snapshots remain identical), round-trips full XYZ Euler angles in Object JSON, passes all three axes to `setCubeBackground`, and transforms cube directions in `sampleTraceMap` via the transposed 3x3 Euler rotation matrix (`TraceMap.rotationMatrix`). The CPU path tracer lazily builds linear-space box-filtered mip pyramids in a `WeakMap` (`trace-material.ts`) and computes primary-ray UV footprint LOD via ray-plane differentials plus bounce roughness bias (`path-tracer.ts`).
+
+## 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+`packages/ui/src/editor/language/js-language-service.ts` completes the built-in pure-TypeScript web language service quartet (`JSON`, `CSS`, `HTML5`, `JS/TS`) in `@fourjs/ui/editor` with zero external workers and zero `ui-demo` bundle impact, providing live syntax diagnostics (including `MAX_NESTING_DEPTH = 64`), outline symbols, folding ranges, identifier highlights, go-to-definition, symbol rename, hover docs, and member/local/global/keyword completions.

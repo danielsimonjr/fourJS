@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4427
+  totalFiles: 4429
   totalModules: 6
-  totalExports: 14638
+  totalExports: 14646
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42833,6 +42833,27 @@ modules:
           imports:
             - WidgetSkin
           typeOnly: true
+      exports: []
+    packages/ui/tests/editor-js-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - CompletionTriggerKind
+            - DocumentHighlightKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - SymbolKind
+            - Uri
+            - analyzeJsText
+            - registerJsLanguageFeatures
+          typeOnly: false
       exports: []
     packages/ui/tests/editor-json-service.test.ts:
       externalDependencies:
@@ -125210,6 +125231,13 @@ modules:
             - HtmlFormatOptions
             - HtmlLanguageServiceOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/js-language-service.ts
+          imports:
+            - analyzeJsText
+            - registerJsLanguageFeatures
+            - JsAnalysisResult
+            - JsLanguageServiceOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -125740,6 +125768,10 @@ modules:
         - HtmlAnalysisResult
         - HtmlFormatOptions
         - HtmlLanguageServiceOptions
+        - analyzeJsText
+        - registerJsLanguageFeatures
+        - JsAnalysisResult
+        - JsLanguageServiceOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -126537,6 +126569,61 @@ modules:
         - analyzeHtmlText
         - formatHtmlText
         - registerHtmlLanguageFeatures
+    packages/ui/src/editor/language/js-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - JsAnalysisResult
+        - JsLanguageServiceOptions
+        - analyzeJsText
+        - registerJsLanguageFeatures
     packages/ui/src/editor/language/json-language-service.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130639,19 +130726,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4427
-  totalSourceFiles: 4427
+  totalTypeScriptFiles: 4429
+  totalSourceFiles: 4429
   totalModules: 6
-  totalLinesOfCode: 1160392
-  totalExports: 14638
+  totalLinesOfCode: 1161736
+  totalExports: 14646
   entryRoots: 78
-  reachableFiles: 1493
+  reachableFiles: 1494
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2222
+  totalTypeOnlyImports: 2224
   noImporterFileCount: 12
   unusedExportsCount: 172
   circularDepsTruncated: false
@@ -130660,12 +130747,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 771
-  totalInterfaces: 1994
-  totalFunctions: 3809
+  totalInterfaces: 1996
+  totalFunctions: 3811
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5325
+  totalReExports: 5329
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130746,7 +130833,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1493
+  reachableCount: 1494
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
