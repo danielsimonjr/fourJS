@@ -894,7 +894,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                   | fourJS                 | src        | build-entry |    18 |
 | `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`            | fourJS                 | src        | build-entry |   277 |
 | `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts`               | fourJS                 | src        | build-entry |   133 |
-| `packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts`           | fourJS                 | src        | build-entry |   163 |
+| `packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts`           | fourJS                 | src        | build-entry |   166 |
 | `packages/fourjs/src/compat/addons/renderers/Projector.ts`                 | fourJS                 | src        | build-entry |   196 |
 | `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`               | fourJS                 | src        | build-entry |   206 |
 | `packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts` | fourJS                 | src        | build-entry |    18 |
@@ -930,7 +930,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts`          | fourJS                 | src        | build-entry |    19 |
 | `packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts`     | fourJS                 | src        | build-entry |    21 |
 | `packages/fourjs/src/compat/addons/shaders/VignetteShader.ts`              | fourJS                 | src        | build-entry |    20 |
-| `packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts`     | fourJS                 | src        | reachable   |   226 |
+| `packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts`     | fourJS                 | src        | reachable   |   246 |
 | `packages/fourjs/src/compat/addons/textures/FlakesTexture.ts`              | fourJS                 | src        | build-entry |   160 |
 | `packages/fourjs/src/compat/addons/transpiler/AST.ts`                      | fourJS                 | src        | build-entry |   585 |
 | `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`              | fourJS                 | src        | build-entry |  1133 |
@@ -1305,7 +1305,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-scene-boundaries.test.mjs`                   | fourJS                 | tests      | test        |   111 |
 | `packages/fourjs/tests/compat-scene-json.test.mjs`                         | fourJS                 | tests      | test        |    37 |
 | `packages/fourjs/tests/compat-serialization.test.mjs`                      | fourJS                 | tests      | test        |   196 |
-| `packages/fourjs/tests/compat-shader-pass-and-screen-shaders.test.mjs`     | fourJS                 | tests      | test        |   363 |
+| `packages/fourjs/tests/compat-shader-pass-and-screen-shaders.test.mjs`     | fourJS                 | tests      | test        |   397 |
 | `packages/fourjs/tests/compat-shadow-map.test.mjs`                         | fourJS                 | tests      | test        |   203 |
 | `packages/fourjs/tests/compat-shape-loaders.test.mjs`                      | fourJS                 | tests      | test        |   134 |
 | `packages/fourjs/tests/compat-standard.test.mjs`                           | fourJS                 | tests      | test        |   171 |

@@ -22829,7 +22829,7 @@
               "TYPED_SHADER_EFFECT_BUILDER",
               "cloneUniforms",
               "isTypedShaderDescriptor",
-              "resolveNativeTexture",
+              "resolveRenderTargetTexture",
               "CompatShaderBuildContext",
               "CompatUniformMap",
               "TypedShaderEffectBuilder"
@@ -22849,8 +22849,7 @@
               "EffectRenderPass",
               "RenderTarget",
               "RenderTargetTexture",
-              "ScreenEffect",
-              "Texture"
+              "ScreenEffect"
             ]
           }
         ],
@@ -23656,6 +23655,7 @@
           "readVec2Uniform",
           "readVec3Uniform",
           "readColorUniform",
+          "resolveRenderTargetTexture",
           "resolveNativeTexture",
           "isTypedShaderDescriptor",
           "createTypedShaderDescriptor"
@@ -23672,6 +23672,7 @@
           "readVec2Uniform",
           "readVec3Uniform",
           "readColorUniform",
+          "resolveRenderTargetTexture",
           "resolveNativeTexture",
           "isTypedShaderDescriptor",
           "createTypedShaderDescriptor"

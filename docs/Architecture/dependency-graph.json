@@ -5,7 +5,7 @@
     "lastUpdated": "2026-12-31",
     "totalFiles": 1572,
     "totalModules": 33,
-    "totalExports": 9967
+    "totalExports": 9968
   },
   "entryPoints": [
     {
@@ -22677,7 +22677,7 @@
               "TYPED_SHADER_EFFECT_BUILDER",
               "cloneUniforms",
               "isTypedShaderDescriptor",
-              "resolveNativeTexture",
+              "resolveRenderTargetTexture",
               "CompatShaderBuildContext",
               "CompatUniformMap",
               "TypedShaderEffectBuilder"
@@ -22697,8 +22697,7 @@
               "EffectRenderPass",
               "RenderTarget",
               "RenderTargetTexture",
-              "ScreenEffect",
-              "Texture"
+              "ScreenEffect"
             ]
           }
         ],
@@ -23424,6 +23423,7 @@
           "readVec2Uniform",
           "readVec3Uniform",
           "readColorUniform",
+          "resolveRenderTargetTexture",
           "resolveNativeTexture",
           "isTypedShaderDescriptor",
           "createTypedShaderDescriptor"
@@ -23440,6 +23440,7 @@
           "readVec2Uniform",
           "readVec3Uniform",
           "readColorUniform",
+          "resolveRenderTargetTexture",
           "resolveNativeTexture",
           "isTypedShaderDescriptor",
           "createTypedShaderDescriptor"
@@ -81154,11 +81155,11 @@
   "statistics": {
     "totalTypeScriptFiles": 1572,
     "totalModules": 33,
-    "totalLinesOfCode": 484192,
-    "totalExports": 9967,
+    "totalLinesOfCode": 484215,
+    "totalExports": 9968,
     "totalClasses": 854,
     "totalInterfaces": 1848,
-    "totalFunctions": 2665,
+    "totalFunctions": 2666,
     "totalTypeGuards": 74,
     "totalEnums": 25,
     "totalConstants": 1214,

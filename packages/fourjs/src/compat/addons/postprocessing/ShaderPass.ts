@@ -4,13 +4,12 @@ import type {
   RenderTarget as NativeRenderTarget,
   RenderTargetTexture,
   ScreenEffect,
-  Texture as NativeTexture,
 } from "@fourjs/render";
 import {
   TYPED_SHADER_EFFECT_BUILDER,
   cloneUniforms,
   isTypedShaderDescriptor,
-  resolveNativeTexture,
+  resolveRenderTargetTexture,
   type CompatShaderBuildContext,
   type CompatUniformMap,
   type TypedShaderEffectBuilder,
@@ -29,6 +28,7 @@ export interface ShaderPassRendererLike {
   readonly native?: {
     renderEffect?(pass: EffectRenderPass): void;
   };
+  clear?(): void;
   renderEffect?(pass: EffectRenderPass): void;
 }
 
@@ -108,7 +108,7 @@ export class ShaderPass {
 
   /** Builds a validated-ready native `@fourjs/render` {@link EffectRenderPass}. */
   toEffectPass(
-    source: RenderTargetTexture | NativeTexture,
+    source: RenderTargetTexture,
     target?: NativeRenderTarget,
     context?: Partial<CompatShaderBuildContext>,
   ): EffectRenderPass {
@@ -117,7 +117,6 @@ export class ShaderPass {
       source,
       effect: this.toNativeEffect(context),
       ...(target !== undefined ? { target } : {}),
-      ...(this.clear ? { clear: true } : {}),
     };
   }
 
@@ -142,10 +141,14 @@ export class ShaderPass {
       this.#height = Math.round(height);
     }
 
-    const source = resolveNativeTexture(
+    const source = resolveRenderTargetTexture(
       readBuffer?.texture ?? this.uniforms[this.textureID]?.value,
     );
     if (!source) return;
+
+    if (this.clear && typeof renderer.clear === "function") {
+      renderer.clear();
+    }
 
     const target = this.renderToScreen ? undefined : writeBuffer?.native;
     const pass = this.toEffectPass(source, target);

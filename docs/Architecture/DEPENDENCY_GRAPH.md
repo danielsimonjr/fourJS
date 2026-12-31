@@ -10800,16 +10800,16 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                       |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `@fourjs/core`   | `FourError`                                                                  |
-| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect, Texture` |
+| Package          | Import                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| `@fourjs/core`   | `FourError`                                                         |
+| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect` |
 
 **Internal Dependencies:**
 
-| File                                    | Imports                                                                                                                                                           | Type   |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `../shaders/typed-shader-descriptor.js` | `TYPED_SHADER_EFFECT_BUILDER, cloneUniforms, isTypedShaderDescriptor, resolveNativeTexture, CompatShaderBuildContext, CompatUniformMap, TypedShaderEffectBuilder` | Import |
+| File                                    | Imports                                                                                                                                                                 | Type   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../shaders/typed-shader-descriptor.js` | `TYPED_SHADER_EFFECT_BUILDER, cloneUniforms, isTypedShaderDescriptor, resolveRenderTargetTexture, CompatShaderBuildContext, CompatUniformMap, TypedShaderEffectBuilder` | Import |
 
 **Exports:**
 
@@ -11438,7 +11438,7 @@ graph LR
 
 - Interfaces: `CompatUniformEntry`, `CompatShaderBuildContext`, `CompatTypedShaderDescriptor`
 - Types: `CompatUniformMap`, `TypedShaderEffectBuilder`
-- Functions: `cloneUniformValue`, `cloneUniforms`, `readNumberUniform`, `readVec2Uniform`, `readVec3Uniform`, `readColorUniform`, `resolveNativeTexture`, `isTypedShaderDescriptor`, `createTypedShaderDescriptor`
+- Functions: `cloneUniformValue`, `cloneUniforms`, `readNumberUniform`, `readVec2Uniform`, `readVec3Uniform`, `readColorUniform`, `resolveRenderTargetTexture`, `resolveNativeTexture`, `isTypedShaderDescriptor`, `createTypedShaderDescriptor`
 - Constants: `TYPED_SHADER_EFFECT_BUILDER`
 
 ---
@@ -32343,12 +32343,12 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1572   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 484192 |
-| Total Exports           | 9967   |
+| Total Lines of Code     | 484215 |
+| Total Exports           | 9968   |
 | Total Re-exports        | 5256   |
 | Total Classes           | 854    |
 | Total Interfaces        | 1848   |
-| Total Functions         | 2665   |
+| Total Functions         | 2666   |
 | Total Type Guards       | 74     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1466   |

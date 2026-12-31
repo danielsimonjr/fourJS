@@ -100,37 +100,50 @@ describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
     expect(() => validateEffectRenderPass(effectPass)).not.toThrow();
 
     const renderEffect = vi.fn();
+    const clear = vi.fn();
     passA.clear = true;
     passA.render(
-      { native: { renderEffect } },
+      { native: { renderEffect }, clear },
       writeBuffer,
       readBuffer,
       0.016,
       false,
     );
     expect(passA.uniforms.tDiffuse.value).toBe(readBuffer.texture);
+    expect(clear).toHaveBeenCalledTimes(1);
     expect(renderEffect).toHaveBeenCalledTimes(1);
     const submitted = renderEffect.mock.calls[0][0];
     expect(submitted.target).toBe(writeBuffer.native);
-    expect(submitted.clear).toBe(true);
+
+    // No-op when readBuffer has no native RenderTargetTexture
+    passA.render({ native: { renderEffect } }, writeBuffer, {
+      texture: { native: null },
+    });
+    expect(renderEffect).toHaveBeenCalledTimes(1);
+
+    // Wrapped .native RenderTargetTexture resolves cleanly
+    passA.render({ native: { renderEffect } }, writeBuffer, {
+      texture: { native: readBuffer.texture },
+    });
+    expect(renderEffect).toHaveBeenCalledTimes(2);
 
     // renderToScreen omits target
     passA.renderToScreen = true;
     passA.render({ renderEffect }, writeBuffer, readBuffer);
-    expect(renderEffect).toHaveBeenCalledTimes(2);
-    expect(renderEffect.mock.calls[1][0].target).toBeUndefined();
+    expect(renderEffect).toHaveBeenCalledTimes(3);
+    expect(renderEffect.mock.calls[2][0].target).toBeUndefined();
 
     // Disabled or disposed pass is a no-op
     passA.enabled = false;
     passA.render({ native: { renderEffect } }, writeBuffer, readBuffer);
-    expect(renderEffect).toHaveBeenCalledTimes(2);
+    expect(renderEffect).toHaveBeenCalledTimes(3);
 
     passA.enabled = true;
     passA.setSize(64, 32);
     passA.dispose();
     passA.material.dispose();
     passA.render({ native: { renderEffect } }, writeBuffer, readBuffer);
-    expect(renderEffect).toHaveBeenCalledTimes(2);
+    expect(renderEffect).toHaveBeenCalledTimes(3);
 
     readBuffer.dispose();
     writeBuffer.dispose();
@@ -356,6 +369,27 @@ describe("33 native-backed three/addons/shaders/* typed screen shader descriptor
     const validated = pass.toEffectPass(rt.colorTexture);
     expect(() => validateEffectRenderPass(validated)).not.toThrow();
     rt.dispose();
+
+    // Exercise array/fallback uniform readers & wrapped native textures
+    const arrPass = new ShaderPass(ColorCorrectionShader);
+    arrPass.uniforms.powRGB.value = [1.1, 1.2, 1.3];
+    arrPass.uniforms.mulRGB.value = null;
+    expect(arrPass.toNativeEffect().uniforms?.exponent).toEqual([
+      1.1, 1.2, 1.3,
+    ]);
+    expect(arrPass.toNativeEffect().uniforms?.gain).toEqual([1, 1, 1]);
+
+    const arrVec2 = new ShaderPass(TriangleBlurShader, "texture");
+    arrVec2.uniforms.delta.value = [0.2, 0.3];
+    expect(arrVec2.toNativeEffect().uniforms?.delta).toEqual([0.2, 0.3]);
+    arrVec2.uniforms.delta.value = null;
+    expect(arrVec2.toNativeEffect().uniforms?.delta).toEqual([1, 1]);
+
+    const blendWrapped = new ShaderPass(BlendShader, "tDiffuse1");
+    blendWrapped.uniforms.tDiffuse2.value = { native: makeTestTexture() };
+    expect(blendWrapped.toNativeEffect().kind).toBe("graph");
+    blendWrapped.uniforms.tDiffuse2.value = rt.colorTexture;
+    expect(blendWrapped.toNativeEffect().kind).toBe("graph");
 
     // Ensure Vector3 import is exercised
     expect(new Vector3(1, 2, 3).z).toBe(3);

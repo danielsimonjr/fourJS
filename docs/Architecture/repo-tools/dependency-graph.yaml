@@ -4,7 +4,7 @@ metadata:
   language: typescript
   totalFiles: 4501
   totalModules: 6
-  totalExports: 14778
+  totalExports: 14779
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -82575,14 +82575,13 @@ modules:
             - RenderTarget
             - RenderTargetTexture
             - ScreenEffect
-            - Texture
           typeOnly: true
         - file: packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts
           imports:
             - TYPED_SHADER_EFFECT_BUILDER
             - cloneUniforms
             - isTypedShaderDescriptor
-            - resolveNativeTexture
+            - resolveRenderTargetTexture
             - CompatShaderBuildContext
             - CompatUniformMap
             - TypedShaderEffectBuilder
@@ -83200,6 +83199,7 @@ modules:
         - readVec2Uniform
         - readVec3Uniform
         - readColorUniform
+        - resolveRenderTargetTexture
         - resolveNativeTexture
         - isTypedShaderDescriptor
         - createTypedShaderDescriptor
@@ -132260,8 +132260,8 @@ statistics:
   totalTypeScriptFiles: 4501
   totalSourceFiles: 4501
   totalModules: 6
-  totalLinesOfCode: 1161853
-  totalExports: 14778
+  totalLinesOfCode: 1161910
+  totalExports: 14779
   entryRoots: 142
   reachableFiles: 1570
   dormantFiles: 16
@@ -132279,7 +132279,7 @@ statistics:
   typeOnlyFilesInCycles: 27
   totalClasses: 877
   totalInterfaces: 2021
-  totalFunctions: 3775
+  totalFunctions: 3776
   totalTypeGuards: 79
   totalEnums: 25
   totalConstants: 2123

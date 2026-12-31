@@ -172,6 +172,26 @@ export function readColorUniform(
   return readVec3Uniform(uniforms, key, fallback);
 }
 
+function isRenderTargetTexture(value: unknown): value is RenderTargetTexture {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "isRenderTargetTexture" in value &&
+    (value as { isRenderTargetTexture: unknown }).isRenderTargetTexture === true
+  );
+}
+
+/** Resolves a native `@fourjs/render` {@link RenderTargetTexture} from a uniform or compat wrapper. */
+export function resolveRenderTargetTexture(
+  value: unknown,
+): RenderTargetTexture | null {
+  if (typeof value !== "object" || value === null) return null;
+  if ("native" in value) {
+    return resolveRenderTargetTexture((value as { native: unknown }).native);
+  }
+  return isRenderTargetTexture(value) ? value : null;
+}
+
 /** Resolves a native `@fourjs/render` texture or render-target texture from a uniform value. */
 export function resolveNativeTexture(
   value: unknown,
@@ -180,11 +200,11 @@ export function resolveNativeTexture(
   if ("native" in value) {
     return resolveNativeTexture((value as { native: unknown }).native);
   }
+  if (isRenderTargetTexture(value)) {
+    return value;
+  }
   if ("dimension" in value && "id" in value) {
     return value as NativeTexture;
-  }
-  if ("target" in value && "attachment" in value) {
-    return value as RenderTargetTexture;
   }
   return null;
 }

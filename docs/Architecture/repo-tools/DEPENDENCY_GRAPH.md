@@ -11009,16 +11009,16 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                       |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `@fourjs/core`   | `FourError`                                                                  |
-| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect, Texture` |
+| Package          | Import                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| `@fourjs/core`   | `FourError`                                                         |
+| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect` |
 
 **Internal Dependencies:**
 
-| File                                    | Imports                                                                                                                                                           | Type   |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `../shaders/typed-shader-descriptor.js` | `TYPED_SHADER_EFFECT_BUILDER, cloneUniforms, isTypedShaderDescriptor, resolveNativeTexture, CompatShaderBuildContext, CompatUniformMap, TypedShaderEffectBuilder` | Import |
+| File                                    | Imports                                                                                                                                                                 | Type   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../shaders/typed-shader-descriptor.js` | `TYPED_SHADER_EFFECT_BUILDER, cloneUniforms, isTypedShaderDescriptor, resolveRenderTargetTexture, CompatShaderBuildContext, CompatUniformMap, TypedShaderEffectBuilder` | Import |
 
 **Exports:**
 
@@ -11731,7 +11731,8 @@ The codebase is organized into the following modules:
 
   ```text
   cloneUniformValue, cloneUniforms, readNumberUniform, readVec2Uniform, readVec3Uniform,
-  readColorUniform, resolveNativeTexture, isTypedShaderDescriptor, createTypedShaderDescriptor
+  readColorUniform, resolveRenderTargetTexture, resolveNativeTexture, isTypedShaderDescriptor,
+  createTypedShaderDescriptor
   ```
 
 - Constants: `TYPED_SHADER_EFFECT_BUILDER`
@@ -34501,12 +34502,12 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4501    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161853 |
-| Total Exports               | 14778   |
+| Total Lines of Code         | 1161910 |
+| Total Exports               | 14779   |
 | Total Re-exports            | 5335    |
 | Total Classes               | 877     |
 | Total Interfaces            | 2021    |
-| Total Functions             | 3775    |
+| Total Functions             | 3776    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2231    |

@@ -5802,7 +5802,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 163
+      "loc": 166
     },
     {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
@@ -6054,7 +6054,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 226
+      "loc": 246
     },
     {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
@@ -8679,7 +8679,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 363
+      "loc": 397
     },
     {
       "file": "packages/fourjs/tests/compat-shadow-map.test.mjs",
