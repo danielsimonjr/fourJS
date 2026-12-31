@@ -25536,7 +25536,7 @@
         "functions": ["primitiveRange", "lineIndices"]
       },
       "packages/fourjs/src/compat/property-binding.ts": {
-        "description": "Use a closed property list. A supplied parsedPath is never authority for a",
+        "description": "Convert the public packed layout to the native adapter's logical value.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [

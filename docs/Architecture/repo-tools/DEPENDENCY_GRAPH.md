@@ -12121,7 +12121,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/property-binding.ts` - Use a closed property list. A supplied parsedPath is never authority for a
+### `packages/fourjs/src/compat/property-binding.ts` - Convert the public packed layout to the native adapter's logical value.
 
 **Workspace Dependencies:**
 
@@ -34509,17 +34509,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4508    |
+| Total Source Files          | 4518    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1167036 |
-| Total Exports               | 15114   |
-| Total Re-exports            | 5470    |
+| Total Lines of Code         | 1170577 |
+| Total Exports               | 15156   |
+| Total Re-exports            | 5492    |
 | Total Classes               | 887     |
-| Total Interfaces            | 2003    |
-| Total Functions             | 3860    |
+| Total Interfaces            | 2008    |
+| Total Functions             | 3875    |
 | Total Type Guards           | 77      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2242    |
+| Type-only Imports           | 2251    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 14      |
 | Files in Runtime Cycles     | 0       |
