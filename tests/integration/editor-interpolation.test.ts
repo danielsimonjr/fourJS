@@ -6,6 +6,10 @@ import { Mesh } from "fourJS/render";
 import { StandardMaterial } from "fourJS/materials";
 import { importModels, exportModel } from "../../examples/editor/formats.js";
 import { buildImportedMesh } from "../../examples/editor/imported-mesh.js";
+import {
+  editCurve,
+  removeKey,
+} from "../../examples/editor/transform-curves.js";
 import { pose, keyed } from "../../examples/editor/motion.js";
 import { sceneAnimations } from "../../examples/editor/model-animation.js";
 import { object, load, save, readItem } from "../../examples/editor/project.js";
@@ -314,8 +318,251 @@ function smoothSource(
   return new File([JSON.stringify(doc)], "Animation" + String(count) + ".json");
 }
 
+describe("editable Hermite transforms", () => {
+  it("edits both slopes independently, splits on inserts and reconnects or clears slopes on deletion", () => {
+    const base = makeItem();
+    let item = editCurve(base, 0, { key: "position", mode: "cubic" });
+    item = editCurve(item, 0, {
+      key: "position",
+      side: "out",
+      axis: 1,
+      value: 4,
+    });
+    item = editCurve(item, 1, {
+      key: "position",
+      side: "in",
+      axis: 1,
+      value: -4,
+    });
+    expect(pose(item, 0.5).position).toEqual([0.5, 1, 0]);
+    expect(base.keyframes![0].interpolation?.position).toBe("step");
+    const mid = keyed(pose(item, 0.25), 0.25);
+    expect(mid.keyframes![1].tangents?.position).toEqual({
+      in: [1.125, 2, 0],
+      out: [1.125, 2, 0],
+    });
+    for (const time of [0.125, 0.25, 0.625, 0.875, 1])
+      for (const [axis, v] of pose(mid, time).position.entries())
+        expect(v).toBeCloseTo(pose(item, time).position[axis], 12);
+    expect(removeKey(mid, 0.25).keyframes).toEqual(item.keyframes);
+    expect(removeKey(item, 1).keyframes![0].tangents).toBeUndefined();
+    const linear = editCurve(item, 0, { key: "position", mode: "linear" });
+    expect(linear.keyframes!.every((k) => !k.tangents)).toBe(true);
+    expect(pose(linear, 0.25).position).toEqual([0.25, 0, 0]);
+    expect(
+      pose(editCurve(item, 0, { key: "position", mode: "step" }), 0.5).position,
+    ).toEqual([0, 0, 0]);
+    expect(() =>
+      editCurve(item, 2, { key: "position", mode: "cubic" }),
+    ).toThrow();
+    expect(() =>
+      editCurve(item, 1, { key: "position", side: "out", axis: 2, value: 0 }),
+    ).toThrow();
+  });
+
+  it("rejects malformed, conflicting and out-of-range interior values before changing history", () => {
+    const item = editCurve(makeItem(), 0, { key: "scale", mode: "cubic" });
+    expect(() =>
+      editCurve(item, 0, { key: "scale", side: "out", axis: 0, value: -10 }),
+    ).toThrow(/range/);
+    expect(() =>
+      editCurve(item, 0, { key: "scale", side: "out", axis: 1, value: 1e41 }),
+    ).toThrow();
+    expect(() =>
+      editCurve(item, 0, { key: "scale", side: "out", axis: 1, value: NaN }),
+    ).toThrow();
+    expect(pose(item, 0.5).scale).toEqual([1, 1.5, 1]);
+    const project = save({ name: "Slopes", items: [item] });
+    for (const invalid of [
+      {},
+      { rotation: { out: [0, 0, 0] } },
+      { scale: {} },
+      { scale: { left: [0, 0, 0] } },
+      { scale: { out: [0, 0] } },
+      { scale: { in: [1, 2, 3] } },
+      { scale: { out: [0, "2", 0] } },
+    ]) {
+      const data = JSON.parse(project);
+      data.items[0].keyframes[0].tangents = invalid;
+      expect(() => load(JSON.stringify(data))).toThrow();
+    }
+    const data = JSON.parse(project);
+    data.items[0].keyframes[0].interpolation.scale = "step";
+    expect(() => load(JSON.stringify(data))).toThrow();
+    delete data.items[0].keyframes[0].interpolation.scale;
+    delete data.items[0].keyframes[1].tangents;
+    expect(() => load(JSON.stringify(data))).toThrow();
+  });
+
+  it.each(["glb", "gltf", "json"])(
+    "round trips edited slopes and cuts inside a segment with linear neighbors in %s",
+    async (ext) => {
+      const item = makeItem();
+      for (const frame of item.keyframes!) delete frame.interpolation?.position;
+      let motion = editCurve(item, 0, { key: "position", mode: "cubic" });
+      motion = editCurve(motion, 0, {
+        key: "position",
+        side: "out",
+        axis: 1,
+        value: 6,
+      });
+      motion = editCurve(motion, 1, {
+        key: "position",
+        side: "in",
+        axis: 1,
+        value: -2,
+      });
+      motion = editCurve(motion, 1, { key: "scale", mode: "cubic" });
+      const root = new Group(),
+        branch = buildImportedMesh(item);
+      branch.metadata.editorId = item.id;
+      root.add(branch);
+      const mesh = branch.children[0];
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh.");
+      try {
+        const file = exportModel(root, ext, [motion], undefined, [
+          { name: "Cut", start: 0.25, end: 1.75 },
+        ]);
+        if (ext === "gltf")
+          expect(
+            JSON.parse(await file.text()).animations[0].samplers.filter(
+              (s: { interpolation: string }) =>
+                s.interpolation === "CUBICSPLINE",
+            ),
+          ).toHaveLength(2);
+        if (ext === "json")
+          expect(
+            JSON.parse(await file.text()).animations[0].tracks.filter(
+              (s: { interpolation: number }) => s.interpolation === 2303,
+            ),
+          ).toHaveLength(2);
+        const restored = await importModels([new File([file], "cut." + ext)]);
+        const result = load(save({ name: "test", items: restored })).items.find(
+          (i) => i.keyframes?.some((key) => key.tangents?.position),
+        )!;
+        expect(result.keyframes).toHaveLength(3);
+        expect(result.keyframes![0].tangents?.position?.out?.[1]).toBeCloseTo(
+          1.75,
+          5,
+        );
+        for (const time of [0.125, 0.375, 0.6, 0.75, 1, 1.125, 1.5]) {
+          const a = pose(motion, time + 0.25);
+          const b = pose(result, time);
+          expect(b.position[1]).toBeCloseTo(a.position[1], 5);
+          expect(b.position[0]).toBeCloseTo(a.position[0], 5);
+          expect(b.scale[1]).toBeCloseTo(a.scale[1], 5);
+        }
+      } finally {
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.bindGeometry.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+
+  it.each(["glb", "json"])(
+    "preserves a cubic bend next to a hold in %s",
+    async (ext) => {
+      let item = makeItem();
+      item = editCurve(item, 0, { key: "position", mode: "cubic" });
+      item = editCurve(item, 0, {
+        key: "position",
+        side: "out",
+        axis: 1,
+        value: 8,
+      });
+      const root = new Group(),
+        branch = buildImportedMesh(item);
+      root.add(branch);
+      branch.metadata.editorId = item.id;
+      const mesh = branch.children[0];
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh.");
+      try {
+        const file = exportModel(root, ext, [item]);
+        const result = await importModels([new File([file], "rise." + ext)]);
+        const group = result.find((i) =>
+          i.keyframes?.some((k) => k.tangents?.position),
+        )!;
+        expect(pose(group, 0.5).position[1]).toBeCloseTo(1, 5);
+        expect(pose(group, 1.99).position[0]).toBeCloseTo(1, 5);
+        expect(pose(group, 2).position[0]).toBeCloseTo(2, 5);
+      } finally {
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.bindGeometry.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+  it("keeps Object JSON smooth vectors editable and samples nonuniform handle times", async () => {
+    const doc = JSON.parse(await smoothSource(2).text());
+    const track = doc.animations[0].tracks[0];
+    track.name = "Move0.position";
+    track.type = "vector";
+    track.values = [0, 0, 0, 2, 0, 0, 0, 0, 0];
+    const read = async () =>
+      (await importModels([new File([JSON.stringify(doc)], "ease.json")])).find(
+        (it) => it.name === "Move0",
+      )!;
+    const smooth = await read();
+    expect(smooth.keyframes).toHaveLength(3);
+    expect(smooth.keyframes![0].tangents?.position?.out).toEqual([2, 0, 0]);
+    expect(pose(smooth, 0.5).position[0]).toBeCloseTo(1.25, 8);
+    track.interpolation = 2303;
+    track.settings = {
+      inTangents: [
+        0, 0, 0, 0, 0, 0, 0.5, 2, 0.5, 0, 0.5, 0, 1.5, 0, 1.5, 0, 1.5, 0,
+      ],
+      outTangents: [
+        0.25, 0, 0.25, 0, 0.25, 0, 1.25, 2, 1.25, 0, 1.25, 0, 2, 0, 2, 0, 2, 0,
+      ],
+    };
+    const sampled = await read();
+    expect(sampled.keyframes!.length).toBeGreaterThan(3);
+    expect(sampled.keyframes!.every((key) => !key.tangents)).toBe(true);
+  });
+  it("uses identical derivatives where another track inserts an interior time", async () => {
+    const [file, bin] = curvedGltf();
+    const data = JSON.parse(await file.text());
+    const next = new Float32Array([0, 0.25, 2, 1, 1, 1, 2, 2, 2, 3, 3, 3]);
+    const offset = bin.size;
+    data.buffers[0].byteLength += next.byteLength;
+    data.bufferViews.push(
+      { buffer: 0, byteOffset: offset, byteLength: 12 },
+      { buffer: 0, byteOffset: offset + 12, byteLength: 36 },
+    );
+    data.accessors.push(
+      {
+        bufferView: 7,
+        componentType: 5126,
+        type: "SCALAR",
+        count: 3,
+        min: [0],
+        max: [2],
+      },
+      { bufferView: 8, componentType: 5126, type: "VEC3", count: 3 },
+    );
+    data.animations[0].samplers[4] = {
+      input: 7,
+      output: 8,
+      interpolation: "STEP",
+    };
+    const result = await importModels([
+      new File([JSON.stringify(data)], file.name),
+      new File([bin, next], bin.name),
+    ]);
+    const item = result.find((i) => i.name === "translation")!;
+    expect(item.keyframes).toHaveLength(3);
+    expect(item.keyframes![1].tangents?.position).toEqual({
+      in: [1.375, 0, 0],
+      out: [1.375, 0, 0],
+    });
+    expect(pose(item, 0.5).position[0]).toBeCloseTo(0.75, 10);
+    expect(pose(item, 0.5).scale).toEqual([2, 2, 2]);
+  });
+});
+
 describe("adaptive curve import", () => {
-  it("bakes independent CUBICSPLINE transforms and weights with matching endpoints and midpoint", async () => {
+  it("keeps CUBICSPLINE vectors and samples quaternion and weight curves with matching endpoints and midpoint", async () => {
     const items = await importModels(curvedGltf());
     const restored = load(save({ name: "Bends", items })).items;
     const find = (name: string) => restored.find((it) => it.name === name)!;
@@ -325,10 +572,20 @@ describe("adaptive curve import", () => {
       blend = find("weights");
     for (const item of [move, resize, spin, blend]) {
       const keys = item.keyframes!;
-      expect(keys.length).toBeGreaterThan(3);
+      if (item === move || item === resize) expect(keys).toHaveLength(2);
+      else expect(keys.length).toBeGreaterThan(3);
       expect(keys[0].time).toBe(0);
       expect(keys.at(-1)!.time).toBe(2);
     }
+    expect(move.keyframes![0].tangents).toEqual({
+      position: { out: [4, 0, 0] },
+    });
+    expect(move.keyframes![1].tangents).toEqual({
+      position: { in: [4, 0, 0] },
+    });
+    expect(resize.keyframes![0].tangents).toEqual({
+      scale: { out: [0, 1, 0] },
+    });
     expect(spin.keyframes![0].interpolation?.rotation).toBe("spherical");
     expect(pose(move, 1.999).scale).toEqual([1, 1, 1]);
     expect(pose(move, 2).scale).toEqual([2, 2, 2]);
@@ -337,12 +594,8 @@ describe("adaptive curve import", () => {
       const u = i / 75,
         t = 2 * u,
         bend = 2 * u * (1 - u) * (1 - 2 * u);
-      expect(Math.abs(pose(move, t).position[0] - 4 * bend)).toBeLessThan(
-        0.0011,
-      );
-      expect(Math.abs(pose(resize, t).scale[1] - 1 - bend)).toBeLessThan(
-        0.0011,
-      );
+      expect(pose(move, t).position[0]).toBeCloseTo(4 * bend, 12);
+      expect(pose(resize, t).scale[1]).toBeCloseTo(1 + bend, 12);
       expect(
         Math.abs(pose(blend, t).sampledWeights![0] - 0.5 + bend),
       ).toBeLessThan(0.0011);

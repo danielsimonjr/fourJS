@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { editCurve } from "../../examples/editor/transform-curves.js";
+import { describe, expect, it, vi } from "vitest";
+import * as controls from "../../examples/editor/controls.js";
 import { SceneEditorSession } from "fourJS/ui/editor";
 import { hierarchy } from "../../examples/editor/hierarchy.js";
 import { keyed, pose } from "../../examples/editor/motion.js";
@@ -258,6 +260,200 @@ describe("portable scene editing", () => {
     expect(pose(moved, 0.5).position).toEqual([1, 3, 0]);
     expect(pose(moved, 1).position).toEqual([11, 5, 0]);
   });
+  it("preserves slopes across a parent translation", () => {
+    const parent = object("Group", [5, 2, 0]);
+    let child = keyed(keyed(object("Box", [0, 0, 0]), 0), 2);
+    child = editCurve(child, 0, { key: "position", mode: "cubic" });
+    child = editCurve(child, 0, {
+      key: "position",
+      side: "out",
+      axis: 0,
+      value: 4,
+    });
+    child.parentId = parent.id;
+    const session = state([parent, child]);
+    hierarchy(session, () => {}).ungroup();
+    const moved = load(save(session)).items[0];
+    expect(moved.keyframes).toHaveLength(2);
+    expect(moved.keyframes![0].tangents).toEqual(child.keyframes![0].tangents);
+    expect(pose(moved, 1).position).toEqual([6, 2, 0]);
+  });
+  it("rebases a curved child under a static parent without erasing a bend whose midpoint is flat", () => {
+    const parent = object("Group", [5, 0, 0]);
+    parent.rotation = [0, 0, 90];
+    let child = keyed(keyed(object("Box", [0, 0, 0]), 0), 2);
+    child.parentId = parent.id;
+    child = editCurve(child, 0, { key: "position", mode: "cubic" });
+    child = editCurve(child, 0, {
+      key: "position",
+      side: "out",
+      axis: 0,
+      value: 3,
+    });
+    child = editCurve(child, 2, {
+      key: "position",
+      side: "in",
+      axis: 0,
+      value: 3,
+    });
+    const session = state([parent, child]);
+    hierarchy(session, () => {}).ungroup();
+    const moved = load(save(session)).items[0];
+    expect(moved.keyframes!.length).toBeGreaterThan(2);
+    for (let i = 0; i < 50; i++) {
+      const time = i / 25;
+      const world = pose(moved, time);
+      expect(world.position[0]).toBeCloseTo(5, 6);
+      expect(
+        Math.abs(world.position[1] - pose(child, time).position[0]),
+      ).toBeLessThan(0.0011);
+    }
+    session.undo();
+    expect(session.items[1]).toBe(child);
+  });
+  it.each([180, 1440])(
+    "keeps an offset child on a %s° parent orbit through ungroup, undo, redo and save",
+    (angle) => {
+      const group = keyed(
+        { ...keyed(object("Group", [0, 0, 0]), 0), rotation: [0, 0, angle] },
+        1,
+      );
+      const child = object("Box", [1, 0, 0]);
+      child.parentId = group.id;
+      const session = state([group, child]);
+      hierarchy(session, () => {}).ungroup();
+      expect(session.historyIndex).toBe(1);
+      const result = session.selected!;
+      expect(result.parentId).toBeUndefined();
+      expect(result.keyframes!.length).toBeGreaterThan(2);
+      session.undo();
+      expect(session.selected).toBe(group);
+      expect(session.items[1]).toBe(child);
+      session.redo();
+      expect(session.selected).toBe(result);
+      const copy = load(save(session)).items[0];
+      for (let i = 0; i <= 70; i++) {
+        const t = i / 70;
+        const radians = (angle * t * Math.PI) / 180;
+        const { position, rotation } = pose(copy, t);
+        expect(
+          Math.hypot(
+            position[0] - Math.cos(radians),
+            position[1] - Math.sin(radians),
+          ),
+        ).toBeLessThan(0.0011);
+        expect(rotation[2]).toBeCloseTo(angle * t, 6);
+      }
+    },
+  );
+
+  it("retains an orbit when the destination parent jumps between the original keys", () => {
+    const source = keyed(
+      { ...keyed(object("Group", [0, 0, 0]), 0), rotation: [0, 0, 180] },
+      1,
+    );
+    const target = keyed(
+      { ...keyed(object("Group", [0, 0, 0]), 0), position: [3, 0, 0] },
+      0.625,
+    );
+    target.keyframes![0].interpolation = { position: "step" };
+    const child = object("Box", [1, 0, 0]);
+    child.parentId = source.id;
+    const session = state([source, target, child]);
+    hierarchy(session, () => {}).reparent(child, target.id);
+    const result = session.selected!;
+    expect(result.parentId).toBe(target.id);
+    expect(result.keyframes!.some((frame) => frame.time === 0.625)).toBe(true);
+    for (const t of [0.125, 0.3, 0.6249, 0.625, 0.76, 0.9]) {
+      const local = pose(result, t).position;
+      const offset = pose(target, t).position;
+      expect(
+        Math.hypot(
+          local[0] + offset[0] - Math.cos(t * Math.PI),
+          local[1] + offset[1] - Math.sin(t * Math.PI),
+        ),
+      ).toBeLessThan(0.0011);
+    }
+  });
+
+  it("retains morph steps and keeps scaled child motion nonlinear when changing parents", () => {
+    const group = keyed(
+      { ...keyed(object("Group", [0, 0, 0]), 0), scale: [3, 3, 3] },
+      1,
+    );
+    const mesh = object("Mesh", [1, 0, 0]);
+    const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    mesh.mesh = {
+      positions,
+      morphs: [
+        { name: "Hold", weight: 0, positions },
+        { name: "Move", weight: 0, positions },
+      ],
+    };
+    mesh.parentId = group.id;
+    const child = keyed(
+      { ...keyed(mesh, 0), position: [2, 0, 0], sampledWeights: [1, 1] },
+      1,
+    );
+    child.keyframes![0].interpolation = { weights: [0] };
+    const session = state([group, child]);
+    hierarchy(session, () => {}).reparent(child);
+    const moved = load(save(session)).items[1];
+    for (const t of [0.1, 0.33, 0.7, 0.95, 1]) {
+      const actual = pose(moved, t);
+      expect(Math.abs(actual.position[0] - (1 + t) * (1 + 2 * t))).toBeLessThan(
+        0.0011,
+      );
+      expect(actual.sampledWeights![0]).toBe(Number(t === 1));
+      expect(actual.sampledWeights![1]).toBeCloseTo(t);
+    }
+  });
+
+  it.each(["precision", "2,000", "20,000"])(
+    "leaves the full edit untouched at the %s inherited-motion limit",
+    (limit) => {
+      const group = keyed(
+        { ...keyed(object("Group", [0, 0, 0]), 0), rotation: [0, 0, 180] },
+        1,
+      );
+      if (limit === "precision") {
+        group.keyframes![0].time = 1;
+        group.keyframes![1].time = 1 + 2 ** -23;
+      }
+      const child = object("Box", [1, 0, 0]);
+      child.parentId = group.id;
+      const sibling = object("Box", [0, 0, 0]);
+      sibling.parentId = group.id;
+      const filler = (count: number) => {
+        const node = object("Group", [0, 0, 0]);
+        node.keyframes = Array.from({ length: count }, (_, i) => ({
+          time: i + 2,
+          position: node.position,
+          rotation: node.rotation,
+          scale: node.scale,
+        }));
+        return node;
+      };
+      if (limit === "2,000") child.keyframes = filler(1998).keyframes;
+      const background =
+        limit === "20,000"
+          ? Array.from({ length: 10 }, (_, i) => filler(i === 9 ? 1994 : 2000))
+          : [];
+      const session = state([group, sibling, child, ...background]);
+      const notify = vi.spyOn(controls, "notify").mockImplementation(() => {});
+      try {
+        hierarchy(session, () => {}).ungroup();
+        expect(notify).toHaveBeenCalledWith(expect.stringContaining(limit));
+        expect(session.historyIndex).toBe(0);
+        expect(session.selected).toBe(group);
+        expect(session.items[1]).toBe(sibling);
+        expect(session.items[2]).toBe(child);
+      } finally {
+        notify.mockRestore();
+      }
+    },
+  );
+
   it("moves duplicated animation once at the root and retains inherited motion when ungrouping", () => {
     const group = keyed(
       { ...keyed(object("Group", [2, 0, 0]), 0), position: [6, 0, 0] },

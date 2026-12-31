@@ -1,3 +1,5 @@
+import { layerExportNotice } from "./clip-layers.js";
+import { droppedFiles, folderFiles, inCollection } from "./model-folders.ts";
 import { readResource } from "./resources.ts";
 import { rendererOptions } from "./world-controls.ts";
 import { resizer } from "./resize.ts";
@@ -47,6 +49,7 @@ import {
   exportExtensions,
   exportModel,
   importModels,
+  openProject,
   modelExtensions,
 } from "./formats.ts";
 import { renderDialog } from "./render-dialog.ts";
@@ -153,10 +156,14 @@ function saveFile() {
   }
 }
 
-async function exportScene(format: string) {
+async function exportScene(format: string, bakeLayers = false) {
   if (!viewport) return notify("The 3D viewport is unavailable.");
   try {
-    if (format !== "png" && !session.items.some((item) => item.visible))
+    if (
+      format !== "png" &&
+      format !== "json" &&
+      !session.items.some((item) => item.visible)
+    )
       throw Error("Show an object before exporting a model.");
     if (format === "drc") {
       const item = session.selected;
@@ -166,21 +173,50 @@ async function exportScene(format: string) {
       return;
     }
     await viewport.ready();
-    const data =
-      format === "png"
-        ? await viewport.png()
-        : viewport.withScene(
-            (scene) =>
-              exportModel(
-                scene,
-                format,
-                session.items,
-                format === "obj" ? session.selected?.id : undefined,
-                settings().clips,
-              ),
-            ["gltf", "glb", "usdz", "json"].includes(format),
-          );
-    download(data, format === "json" ? "object.json" : format.split("-")[0]);
+    if (format === "png") {
+      download(await viewport.png(), format);
+      return;
+    }
+    const animation = ["gltf", "glb", "usdz", "json"].includes(format);
+    // Do not imprint a layer on the model's rest transform or visibility.
+    const restore = animation && (bakeLayers || player.mixed());
+    try {
+      if (restore) show([...session.items]);
+      const data = viewport.withScene(
+        (scene) =>
+          exportModel(
+            scene,
+            bakeLayers ? format + "-baked" : format,
+            session.items,
+            format === "obj" || format === "obj-mtl"
+              ? session.selected?.id
+              : undefined,
+            settings().clips,
+            { ...settings(), sceneName: session.name },
+            viewport?.worldTexture,
+          ),
+        animation,
+      );
+      download(
+        data,
+        format === "json"
+          ? "object.json"
+          : format === "obj-mtl"
+            ? "obj.zip"
+            : format.split("-")[0],
+      );
+      if (bakeLayers)
+        notify(
+          "Baked motion and morph weights. Visibility, color and opacity use the static scene.",
+        );
+      else if (
+        animation &&
+        settings().clips?.some((clip) => clip.layers?.length)
+      )
+        notify(layerExportNotice);
+    } finally {
+      if (restore) sync();
+    }
   } catch (e) {
     fail(e);
   }
@@ -208,11 +244,9 @@ function replace(project: Project) {
   setTool("select");
   viewport?.view("Perspective");
 }
-async function openFile(file: File) {
-  if (file.size > maxBytes)
-    throw Error("Project files must be 64 MiB or smaller.");
+async function openFile(files: File[]) {
   try {
-    replace(load(await file.text()));
+    replace(await openProject(files));
   } catch (e) {
     if (e instanceof SyntaxError)
       throw Error("Choose a valid fourJS editor JSON file.");
@@ -221,9 +255,9 @@ async function openFile(file: File) {
 }
 const picker = byId<HTMLInputElement>("file");
 picker.onchange = () => {
-  const file = picker.files?.[0];
+  const files = Array.from(picker.files ?? []);
   picker.value = "";
-  if (file) void openFile(file).catch(fail);
+  if (files.length) void openFile(files).catch(fail);
 };
 const models = ui("input");
 models.type = "file";
@@ -247,15 +281,29 @@ models.accept = [
   .map((ext) => "." + ext)
   .join(",");
 document.body.append(models);
-async function importScene(files: File[], allowProject = false) {
+async function importScene(
+  selection: File[] | Promise<File[]>,
+  allowProject = false,
+) {
+  const before = session.items;
+  function ensureCurrent() {
+    if (session.items !== before)
+      throw Error(
+        "The scene changed during import. Try importing the model again.",
+      );
+  }
+  const files = await selection;
   if (!files.length) return;
+  ensureCurrent();
   let geometry: Item | undefined;
   if (
     files.length === 1 &&
+    !inCollection(files[0]) &&
     files[0].name.toLowerCase().endsWith(".json") &&
     files[0].size <= maxBytes
   ) {
     const source = await files[0].text();
+    ensureCurrent();
     const data: unknown = JSON.parse(source);
     if (
       allowProject &&
@@ -271,6 +319,7 @@ async function importScene(files: File[], allowProject = false) {
   const existingClips = settings().clips;
   const clips = [...(existingClips ?? [])];
   const items = geometry ? [geometry] : await importModels(files, clips);
+  ensureCurrent();
   if (!items.length) throw Error("No supported scene objects were found.");
   const names = new Set(session.items.map((it) => it.name));
   for (const item of items) item.name = uniqueName(item.name, names);
@@ -304,10 +353,30 @@ models.onchange = () => {
   models.value = "";
   void importScene(files).catch(fail);
 };
+const folder = ui("input");
+const folderActions: Entry[] = [];
+if ("webkitdirectory" in folder) {
+  folder.type = "file";
+  folder.webkitdirectory = true;
+  folder.multiple = true;
+  folder.hidden = true;
+  folder.onchange = () => {
+    try {
+      if (folder.files) void importScene(folderFiles(folder.files)).catch(fail);
+    } catch (error) {
+      fail(error);
+    } finally {
+      folder.value = "";
+    }
+  };
+  document.body.append(folder);
+  folderActions.push(["Import model folder…", () => folder.click()]);
+}
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault();
-  void importScene(Array.from(e.dataTransfer?.files ?? []), true).catch(fail);
+  if (e.dataTransfer)
+    void importScene(droppedFiles(e.dataTransfer), true).catch(fail);
 });
 function add(kind: Kind) {
   const lamp = kind.endsWith(" Light"),
@@ -369,10 +438,10 @@ function show(items: Item[], playing = false) {
   viewport?.sync(
     items,
     playing ? null : (session.selected?.id ?? null),
-    playing ? "select" : tool,
+    playing || player.mixed() ? "select" : tool,
     grid && !playing,
     playing ? { ...s, helpers: false } : s,
-    playing ? undefined : tracks.path(),
+    playing || player.mixed() ? undefined : tracks.path(),
   );
 }
 function sync(preview?: Item) {
@@ -443,6 +512,7 @@ const fileMenu = (): Entry[] => [
   ["Save project", saveFile, "Ctrl S"],
   ["Rename project…", promptProject],
   ["Import model…", () => models.click(), "Ctrl I"],
+  ...folderActions,
   ["Publish website (.zip)", publishScene],
   ...appActions(),
   null,
@@ -486,7 +556,7 @@ const editMenu = (): Entry[] => [
       edit.center(info.min, info.max, player.time());
     },
     undefined,
-    !session.selected,
+    !session.selected || player.mixed(),
   ],
   ["Delete", remove, shortcuts.keys.Delete.toUpperCase(), !session.selected],
 ];
@@ -609,6 +679,12 @@ const helpMenu = (): Entry[] => [
 ];
 const exportMenu = (): Entry[] => [
   ["3D model (.glb)", () => void exportScene("glb")],
+  ...(settings().clips?.some((c) => c.layers?.length && !c.layersMuted)
+    ? ([
+        ["GLB (bake layers)", () => void exportScene("glb", true)],
+        ["GLTF (bake layers)", () => void exportScene("gltf", true)],
+      ] as Entry[])
+    : []),
   ["Viewport image (.png)", () => void exportScene("png")],
   ["Project (.json)", saveFile],
   null,
@@ -623,7 +699,9 @@ const exportMenu = (): Entry[] => [
     .map((ext): Entry => [
       ext === "json"
         ? "Object (.json)"
-        : ext.toUpperCase().replace("-BINARY", " (binary)"),
+        : ext === "obj-mtl"
+          ? "OBJ + MTL (.zip)"
+          : ext.toUpperCase().replace("-BINARY", " (binary)"),
       () => void exportScene(ext),
     ]),
   null,
@@ -781,14 +859,28 @@ const refreshTree = tree(
   focus,
   () => openPanel("Project", "scene-settings"),
 );
-const refreshInspector = inspector(session, duplicate, remove, sync);
+const refreshInspector = inspector(
+  session,
+  duplicate,
+  remove,
+  sync,
+  (edit) => player.editTrack(edit),
+  () => player.playhead(),
+);
 const player = timeline(session, show, (item) => {
   refreshInspector(item);
   refreshProperties.sample(item);
 });
-const tracks = animationTracks(session, player.seek, player.playhead, () => {
-  if (!player.playing()) sync();
-});
+const tracks = animationTracks(
+  session,
+  player.seek,
+  player.playhead,
+  () => {
+    if (!player.playing()) sync();
+  },
+  player.pause,
+  () => openPanel("Project", "animation-settings"),
+);
 const refreshProperties = properties(
   session,
   edit,
@@ -800,6 +892,10 @@ const refreshProperties = properties(
 const language = installLanguage();
 const refreshPanels = panels(storage, {
   language,
+  playhead: () => {
+    player.pause();
+    return player.playhead();
+  },
   name: promptProject,
   download: saveFile,
   open: () => picker.click(),
@@ -837,6 +933,8 @@ document.addEventListener("keydown", (event) => {
     document.querySelector("dialog[open],.menu") ||
     (event.target instanceof HTMLElement &&
       (event.target.closest("input,select,textarea,[contenteditable=true]") ||
+        (event.target.closest('[role="slider"]') &&
+          ["Delete", "Backspace"].includes(event.key)) ||
         (event.target.closest("button") && ["Enter", " "].includes(event.key))))
   )
     return;

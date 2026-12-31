@@ -1,8 +1,12 @@
+import { layerMask, maxLayers, validateLayers } from "./clip-layers.js";
+import { checkCurves } from "./transform-curves.js";
+import { hasPaint, restoreAppearance } from "./motion.js";
 import { readMaterial, materialImageBytes } from "./material-options.js";
 import { validateGeometry } from "./primitives.js";
 import {
   kinds,
   initialSettings,
+  type ClipRange,
   type EditorSettings,
   type MeshData,
   type Item,
@@ -90,6 +94,7 @@ export function save(project: {
     settings: project.settings,
     name: project.name,
     items: project.items.map((item) => {
+      item = restoreAppearance(item);
       if (item.sampledWeights === undefined) return item;
       const { sampledWeights: _preview, ...authored } = item;
       return authored;
@@ -149,6 +154,8 @@ const settingsRules = {
   backgroundColorSpace: ["none", "linear", "srgb"],
   backgroundBlur: [0, 1],
   backgroundRotation: [-180, 180],
+  backgroundRotationX: [-180, 180],
+  backgroundRotationZ: [-180, 180],
   backgroundIntensity: [0, 10],
   backgroundImage: "panorama",
   environment: [
@@ -160,8 +167,11 @@ const settingsRules = {
     "equirectangular",
   ],
   environmentImage: "panorama",
+  environmentColorSpace: ["none", "linear", "srgb"],
   environmentIntensity: [0, 10],
   environmentRotation: [-180, 180],
+  environmentRotationX: [-180, 180],
+  environmentRotationZ: [-180, 180],
   shading: ["solid", "normals", "wireframe", "material", "realistic"],
   helpers: "toggle",
   lightHelpers: "toggle",
@@ -281,6 +291,7 @@ function readMesh(value: unknown): MeshData {
   if (buffer.tangents !== undefined)
     mesh.tangents = data(buffer.tangents, count * 4);
   if (buffer.uvs !== undefined) mesh.uvs = data(buffer.uvs, count * 2);
+  if (buffer.uvs1 !== undefined) mesh.uvs1 = data(buffer.uvs1, count * 2);
   if (buffer.colors !== undefined) {
     const values = data(buffer.colors);
     if (values.length !== count * 3 && values.length !== count * 4)
@@ -453,17 +464,68 @@ export function readItem(value: unknown): Item {
     if (!Array.isArray(input.keyframes) || input.keyframes.length > 2000)
       throw Error(invalid);
     let last = -1;
+    let layout: string | undefined;
     item.keyframes = input.keyframes.map((frame: unknown) => {
       const raw = record(frame);
       const time = numberIn(raw.time, 0, 3600);
       if (time <= last) throw Error(invalid);
       last = time;
       const frameData: Keyframe = { time, ...transform(raw) };
+      if (raw.tangents !== undefined) {
+        const entries = Object.entries(record(raw.tangents));
+        if (!entries.length) throw Error(invalid);
+        frameData.tangents = {};
+        for (const [key, sides] of entries) {
+          if (key !== "position" && key !== "scale") throw Error(invalid);
+          const pair = Object.entries(record(sides));
+          if (!pair.length) throw Error(invalid);
+          frameData.tangents[key] = {};
+          for (const [side, value] of pair) {
+            if (side !== "in" && side !== "out") throw Error(invalid);
+            frameData.tangents[key][side] = vector(
+              value,
+              -Number.MAX_VALUE,
+              Number.MAX_VALUE,
+            );
+          }
+        }
+      }
+      const keys = raw.appearance === undefined ? {} : record(raw.appearance);
+      const values: NonNullable<Keyframe["appearance"]> = {};
+      if (keys.visible !== undefined) {
+        if (typeof keys.visible !== "boolean") throw Error(invalid);
+        values.visible = keys.visible;
+      }
+      if (
+        (keys.color !== undefined || keys.opacity !== undefined) &&
+        !hasPaint(item)
+      )
+        throw Error(invalid);
+      if (keys.opacity !== undefined)
+        values.opacity = numberIn(keys.opacity, 0, 1);
+      if (keys.color !== undefined) values.color = vector(keys.color, 0, 1);
+      const channels = Object.keys(values).join(",");
+      if (raw.appearance !== undefined) {
+        if (
+          !channels ||
+          Object.keys(values).length !== Object.keys(keys).length
+        )
+          throw Error(invalid);
+        frameData.appearance = values;
+      }
+      layout ??= channels;
+      if (layout !== channels) throw Error(invalid);
       if (raw.interpolation !== undefined) {
         const modes = record(raw.interpolation);
         frameData.interpolation = {};
         for (const [key, value] of Object.entries(modes)) {
-          if (key === "rotation" && value === "spherical") {
+          if (
+            (key === "opacity" || key === "color") &&
+            value === "step" &&
+            values[key] !== undefined
+          ) {
+            frameData.interpolation[key] = value;
+          } else if (key === "rotation" && value === "spherical") {
             frameData.interpolation.rotation = value;
           } else if (
             key === "position" ||
@@ -488,6 +550,7 @@ export function readItem(value: unknown): Item {
         weights: raw.weights.map((weight) => numberIn(weight, -10, 10)),
       };
     });
+    checkCurves(item.keyframes);
   }
   if (input.scripts !== undefined) {
     if (!Array.isArray(input.scripts) || input.scripts.length > 8)
@@ -521,6 +584,22 @@ export function checkCapacity(items: readonly Item[]): void {
     indices += it.mesh?.indices?.length ?? 0;
     frames += it.keyframes?.length ?? 0;
     images += materialImageBytes(it);
+    if (it.surface?.sampling) {
+      if (
+        it.kind === "Sprite" ||
+        (it.mesh?.mode && it.mesh.mode !== "triangles")
+      )
+        throw Error("Texture coordinates require a triangle surface.");
+      if (
+        !it.mesh?.uvs1 &&
+        Object.values(it.surface.sampling).some(
+          (binding) => binding.channel === 1,
+        )
+      )
+        throw Error(
+          "This material needs UV1. Unwrap UV1 or switch its texture maps to UV0.",
+        );
+    }
     if (it.mesh?.skin?.bones.some((id) => !byId.get(id)?.bone))
       throw Error("This mesh needs a missing bone. Keep the rig together.");
     let parent = it.parentId;
@@ -580,8 +659,43 @@ export function load(source: string): Project {
       )
         throw Error(invalid);
       seen.add(clip.name);
-      return { name: clip.name, start, end };
+      const value: ClipRange = { name: clip.name, start, end };
+      if (clip.layers !== undefined) {
+        if (!Array.isArray(clip.layers) || clip.layers.length > maxLayers)
+          throw Error(invalid);
+        value.layers = clip.layers.map((entry: unknown) => {
+          const layer = record(entry);
+          if (
+            typeof layer.source !== "string" ||
+            Object.keys(layer).length !==
+              5 +
+                Number("targetId" in layer) +
+                Number("targetIds" in layer) +
+                Number("includeDescendants" in layer) +
+                Number("additive" in layer) ||
+            ("additive" in layer && layer.additive !== true)
+          )
+            throw Error(invalid);
+          return {
+            source: layer.source,
+            ...layerMask(layer),
+            ...(layer.additive === true && { additive: true as const }),
+            from: numberIn(layer.from, 0, 1),
+            to: numberIn(layer.to, 0, 1),
+            startWeight: numberIn(layer.startWeight, 0, 1),
+            endWeight: numberIn(layer.endWeight, 0, 1),
+          };
+        });
+      }
+      if (clip.layersMuted !== undefined) {
+        if (!value.layers || typeof clip.layersMuted !== "boolean")
+          throw Error(invalid);
+        value.layersMuted = clip.layersMuted;
+      }
+      return value;
     });
+    for (const clip of settings.clips)
+      if (clip.layers) validateLayers(settings.clips, clip.name, clip.layers);
   }
   if (raw.activeClip !== undefined) {
     if (

@@ -214,7 +214,9 @@ function readCamera(camera: Camera, root: Node): GlbCamera {
     };
   }
   if (camera.left !== -camera.right || camera.bottom !== -camera.top) {
-    throw new RangeError("glTF orthographic cameras require centered bounds.");
+    throw new RangeError(
+      "glTF orthographic cameras require centered bounds. Center the frustum or export Object JSON to keep off-center camera bounds.",
+    );
   }
   return {
     type: "orthographic",
