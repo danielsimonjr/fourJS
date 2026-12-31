@@ -603,3 +603,25 @@ it("marks built-in toon lighting graphs for outlines and excludes arbitrary ligh
       material.dispose();
   }
 });
+
+it("bounds authored positional light slots and preserves packed directional slots", () => {
+  const build = (maxPositionalLights?: number) =>
+    createClassicLightingMaterial({ model: "lambert", maxPositionalLights });
+  for (const invalid of [-1, 1.5, NaN, SHADER_POSITIONAL_LIGHT_SLOTS + 1])
+    expect(() => build(invalid)).toThrow(/positional/);
+  const all = build(),
+    full = build(SHADER_POSITIONAL_LIGHT_SLOTS);
+  expect(all.graph.nodes).toEqual(full.graph.nodes);
+  for (const count of [0, 2, SHADER_POSITIONAL_LIGHT_SLOTS]) {
+    const material = build(count);
+    const members = (name: string) =>
+      material.graph.nodes.filter(
+        (node) => "member" in node && node.member === name,
+      );
+    expect(members("punctualPosition")).toHaveLength(count);
+    expect(members("punctualDirection")).toHaveLength(count + 3);
+    material.dispose();
+  }
+  all.dispose();
+  full.dispose();
+});

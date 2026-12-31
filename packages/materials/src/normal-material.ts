@@ -28,6 +28,8 @@ export interface NormalMaterialOptions
 export function createNormalMaterial(
   options: NormalMaterialOptions = {},
   buildInputs?: (builder: NodeMaterialBuilder) => {
+    /** Final local-space vertex position, taking precedence over displacement. */
+    position?: ShaderExpression;
     normal?: ShaderExpression;
     opacity?: ShaderExpression;
     uniforms?: Readonly<Record<string, number | readonly number[]>>;
@@ -55,17 +57,24 @@ export function createNormalMaterial(
   const inputs = buildInputs?.(b);
   const textures: Record<string, MaterialTexture> = {};
   const uniforms: Record<string, readonly number[]> = {};
-  const position = graphDisplacedPosition(
-    b,
-    {
-      displacementMap,
-      displacementScale,
-      displacementBias,
-      displacementMapTransform,
-    },
-    textures,
-    uniforms,
-  );
+  if (inputs?.position) {
+    if (b.typeOf(inputs.position) !== "vec3")
+      throw new TypeError("Expected a vec3 normal material position.");
+    b.output.positionOffset = inputs.position.subtract(b.attribute("position"));
+  }
+  const position = inputs?.position
+    ? b.interpolate(inputs.position)
+    : graphDisplacedPosition(
+        b,
+        {
+          displacementMap,
+          displacementScale,
+          displacementBias,
+          displacementMapTransform,
+        },
+        textures,
+        uniforms,
+      );
   function surfaceViewNormal() {
     const normal = graphWorldSurfaceNormal(
       b,

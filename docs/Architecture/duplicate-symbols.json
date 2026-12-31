@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 86
+      "ALLOWLISTED": 130
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -345,6 +345,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "AfterimagePass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The AfterimagePass add-on adapts the composer buffers, reset and damp uniform to the native AfterimagePass. The native class owns the history surfaces and render kernel."
+        },
+        {
+          "file": "packages/render/src/afterimage.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The AfterimagePass add-on adapts the composer buffers, reset and damp uniform to the native AfterimagePass. The native class owns the history surfaces and render kernel."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "AnimationAction",
       "category": "class",
       "definers": [
@@ -405,6 +427,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "ArcballControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/arcball-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on maps compatibility cameras, scene picks, events and gizmos onto the native arcball rig with its own gesture state and animation clock."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on maps compatibility cameras, scene picks, events and gizmos onto the native arcball rig with its own gesture state and animation clock."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -520,6 +564,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "BundleGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/scene/src/group.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "CameraHelper",
       "category": "class",
       "definers": [
@@ -558,6 +624,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Capsule",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/Capsule.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Expose start and end as live axis aliases and return compatibility vectors from clones while retaining native capsule intersection tests."
+        },
+        {
+          "file": "packages/math/src/capsule.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Expose start and end as live axis aliases and return compatibility vectors from clones while retaining native capsule intersection tests."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -630,6 +718,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ClippingGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/render/src/clipping-group.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Color4",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
+        },
+        {
+          "file": "packages/render/src/renderer-common-host.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "ColorManagement",
       "category": "class+constant",
       "definers": [
@@ -652,6 +784,182 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "computeMorphedAttributes",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on maps a compatibility mesh and its current pose to the native draw-range evaluator and returns compatibility attributes."
+        },
+        {
+          "file": "packages/render/src/morphed-attributes.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on maps a compatibility mesh and its current pose to the native draw-range evaluator and returns compatibility attributes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "ConvexHull",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/ConvexHull.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
+        },
+        {
+          "file": "packages/geometry/src/convex-hull.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "createMultiMaterialObject",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
+        },
+        {
+          "file": "packages/fourjs/src/material-mesh-groups.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CSS2DObject",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CSS2DRenderer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CSS3DObject",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CSS3DRenderer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CSS3DSprite",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "CubeCamera",
       "category": "class",
       "definers": [
@@ -668,6 +976,72 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 camera provides six child cameras and a caller-provided cube target. The native CubeCamera owns a capture atlas and returns a native texture."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "DebugEnvironment",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+        },
+        {
+          "file": "packages/fourjs/src/debug-environment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "deinterleaveAttribute",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on detaches a compatibility attribute with its typed scalar codec and divisor. Native deinterleaveAttribute accepts geometry stream descriptors."
+        },
+        {
+          "file": "packages/geometry/src/interleave-attributes.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on detaches a compatibility attribute with its typed scalar codec and divisor. Native deinterleaveAttribute accepts geometry stream descriptors."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "deinterleaveGeometry",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on mutates the named and morph attributes of a compatibility BufferGeometry. The native API consumes an interleaved stream."
+        },
+        {
+          "file": "packages/geometry/src/interleaved-stream.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on mutates the named and morph attributes of a compatibility BufferGeometry. The native API consumes an interleaved stream."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -718,6 +1092,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "DotScreenPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The DotScreenPass add-on adapts composer targets and mutable uniforms to the native render DotScreenPass. Only the native class computes the halftone effect."
+        },
+        {
+          "file": "packages/render/src/dot-film.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The DotScreenPass add-on adapts composer targets and mutable uniforms to the native render DotScreenPass. Only the native class computes the halftone effect."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Euler",
       "category": "class",
       "definers": [
@@ -756,6 +1152,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 adapter accepts handles and provides a stable material sampler. The native ExternalTexture holds the context-checked borrowing record and leaves the GPU allocation with the caller."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "FilmPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The FilmPass add-on adapts composer buffers and time uniforms to the native render FilmPass. The native class owns the grain effect."
+        },
+        {
+          "file": "packages/render/src/dot-film.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The FilmPass add-on adapts composer buffers and time uniforms to the native render FilmPass. The native class owns the grain effect."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -916,6 +1334,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "GlitchPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/glitch-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Group",
       "category": "class",
       "definers": [
@@ -1004,6 +1444,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "interleaveAttributes",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry point returns typed shared InterleavedBufferAttribute views and preserves the instance divisor and GPU type. The native API returns packed geometry data."
+        },
+        {
+          "file": "packages/geometry/src/interleave-attributes.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry point returns typed shared InterleavedBufferAttribute views and preserves the instance divisor and GPU type. The native API returns packed geometry data."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "interleavedGradientNoise",
       "category": "function",
       "definers": [
@@ -1020,6 +1482,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Lensflare",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LensflareElement",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1158,6 +1664,94 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "mergeAttributes",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on joins typed compatibility attributes, preserving GPU metadata and the signed or normalized representation, with a nullable outcome for incompatible layouts."
+        },
+        {
+          "file": "packages/geometry/src/merge-geometries.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on joins typed compatibility attributes, preserving GPU metadata and the signed or normalized representation, with a nullable outcome for incompatible layouts."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "mergeGeometries",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility BufferGeometry adapter validates authored layouts, manages groups and morph fields and uses native mergeGeometries for geometry assembly."
+        },
+        {
+          "file": "packages/geometry/src/merge-geometries.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility BufferGeometry adapter validates authored layouts, manages groups and morph fields and uses native mergeGeometries for geometry assembly."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "mergeGroups",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on updates a caller's mutable BufferGeometry using native group consolidation."
+        },
+        {
+          "file": "packages/geometry/src/merge-groups.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on updates a caller's mutable BufferGeometry using native group consolidation."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "mergeVertices",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility wrapper selects r187 truncation and maps native welded streams into a compatibility BufferGeometry. Native welding retains its default nearest-grid behavior."
+        },
+        {
+          "file": "packages/geometry/src/merge-vertices.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility wrapper selects r187 truncation and maps native welded streams into a compatibility BufferGeometry. Native welding retains its default nearest-grid behavior."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Mesh",
       "category": "class",
       "definers": [
@@ -1174,6 +1768,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "A compatible Mesh owns editable geometry and material views and synchronizes them with its native render mesh."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "MeshSurfaceSampler",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on takes a mutable compatibility mesh and positional destinations. Native MeshSurfaceSampler owns the cumulative distribution and interpolates the decoded streams."
+        },
+        {
+          "file": "packages/geometry/src/surface-sampler.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on takes a mutable compatibility mesh and positional destinations. Native MeshSurfaceSampler owns the cumulative distribution and interpolates the decoded streams."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1199,6 +1815,28 @@
         }
       ],
       "canonicalHint": "packages/fourjs/src/compat/tsl-core.ts",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "NodeMaterial",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/node-material.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility NodeMaterial binds editable r187 inputs and per-draw values. Native NodeMaterial owns the resulting immutable typed graph and pipeline, shared by both backends."
+        },
+        {
+          "file": "packages/materials/src/node-material.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility NodeMaterial binds editable r187 inputs and per-draw values. Native NodeMaterial owns the resulting immutable typed graph and pipeline, shared by both backends."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
       "tag": "ALLOWLISTED"
     },
     {
@@ -1466,6 +2104,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "QuadMesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/render/src/shader-quad-cube.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -1482,6 +2142,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "radixSort",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/core/src/radix-sort.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1548,6 +2230,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "RenderPixelatedPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/pixelated-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1642,6 +2346,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "RoomEnvironment",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+        },
+        {
+          "file": "packages/fourjs/src/room-environment.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Scene",
       "category": "class",
       "definers": [
@@ -1658,6 +2384,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "SceneOptimizer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/render/src/scene-optimizer.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1705,6 +2453,28 @@
         }
       ],
       "canonicalHint": "internal-only",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "ShadowMapViewer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/render/src/shadow-map-viewer.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
       "tag": "ALLOWLISTED"
     },
     {
@@ -1884,6 +2654,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "SSAARenderPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/spatial-supersampling.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "StereoCamera",
       "category": "class",
       "definers": [
@@ -1906,6 +2698,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "StorageBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "StorageInstancedBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Texture",
       "category": "class",
       "definers": [
@@ -1922,6 +2758,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "TextureHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/texture-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "TrackballControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/TrackballControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on exposes the r187 gesture lifecycle, camera settings and reset state using the native TrackballControls input driver."
+        },
+        {
+          "file": "packages/fourjs/src/trackball-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on exposes the r187 gesture lifecycle, camera settings and reset state using the native TrackballControls input driver."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1988,6 +2868,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "unwrapUVs",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
+        },
+        {
+          "file": "packages/geometry/src/unwrap-uvs.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -2104,6 +3006,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ViewHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+        },
+        {
+          "file": "packages/fourjs/src/view-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "vogelDiskSample",
       "category": "function",
       "definers": [
@@ -2126,6 +3050,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Water",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Water.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Water2.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "WebXRController",
       "category": "class",
       "definers": [
@@ -2142,6 +3088,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "WorkerPool",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/core/src/worker-pool.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

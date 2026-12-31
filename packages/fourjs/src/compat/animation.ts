@@ -1,6 +1,7 @@
 import {
   AnimationActionMixer,
   type AnimationAction as NativeAction,
+  type PropertyBinding as NativeBinding,
   parseThreeAnimationClip,
   flattenThreeKeyframes,
   keyframeOrder,
@@ -874,7 +875,7 @@ export class AnimationAction<R extends AnimationRoot = AnimationRoot> {
 }
 
 /**
- * Mixer for transform, color, visibility and name channels.
+ * Mixer for transform, skeletal joint, morph weight, color, visibility and name channels.
  * Unsupported bindings fail at clipAction().
  * Keys are snapshots. Uncache and rebind after changing the clip. Native
  * lifecycle events are dispatched after the blended pose is written.
@@ -885,7 +886,13 @@ export class AnimationMixer<
   readonly native: AnimationActionMixer;
   readonly #actions = new Set<AnimationAction>();
   readonly #handles = new WeakMap<NativeAction, AnimationAction>();
-  readonly #targets = new WeakMap<AnimationRoot, AnimationTargets>();
+  // A mesh can be addressed by UUID under the scene and by a local path
+  // under an optional root. These refer to one pose and must blend together.
+  readonly #targets = new AnimationTargets();
+  readonly #bindings = new WeakMap<
+    AnimationAction,
+    Map<string, NativeBinding>
+  >();
   readonly #groupPaths = new WeakMap<AnimationAction, readonly string[]>();
   constructor(private readonly root: R) {
     super();
@@ -968,8 +975,19 @@ export class AnimationMixer<
         action.blendMode === mode
       )
         return action;
+    let channels = 0,
+      morphValues = 0;
     const paths = new Map(
-      clip.tracks.map((track) => [track.name, prepareTrack(root, track)]),
+      clip.tracks.map((track) => {
+        const result = prepareTrack(root, track);
+        channels += result.lanes?.length ?? 1;
+        if (result.lanes) morphValues += track.values.length;
+        if (channels > 100000 || morphValues > 4194304)
+          throw new RangeError(
+            "Animation exceeds 100,000 bindings or 4,194,304 morph values.",
+          );
+        return [track.name, result] as const;
+      }),
     );
     const tracks = clip.tracks.map((track) => KeyframeTrack.toJSON(track));
     const parsed = parseThreeAnimationClip(
@@ -984,20 +1002,26 @@ export class AnimationMixer<
     );
     let targets: AnimationTargets | AnimationObjectGroup["native"];
     const names = [...paths.keys()];
+    const bindings = new Map<string, NativeBinding>();
     if (root instanceof AnimationObjectGroup) {
       root[retainChannels](names);
       targets = root.native;
     } else {
-      const single = this.#targets.get(root) ?? new AnimationTargets();
-      for (const { key, binding } of paths.values())
-        single.slots.set(key, binding!);
-      this.#targets.set(root, single);
-      targets = single;
+      for (const { key, binding, lanes } of paths.values()) {
+        if (lanes)
+          lanes.forEach((lane, i) =>
+            bindings.set(lanes.length === 1 ? key : key + "[" + i + "]", lane),
+          );
+        else bindings.set(key, binding!.native);
+      }
+      this.#targets.retain(bindings);
+      targets = this.#targets;
     }
     const native = this.native.action(parsed, parsed.blendMode, targets);
     const action = new AnimationAction(this, clip, root, native, mode);
     if (root instanceof AnimationObjectGroup)
       this.#groupPaths.set(action, names);
+    else this.#bindings.set(action, bindings);
     this.#actions.add(action);
     this.#handles.set(native, action);
     return action;
@@ -1007,10 +1031,10 @@ export class AnimationMixer<
     if (this.#actions.has(action)) return;
     const root = action.getRoot(),
       paths = this.#groupPaths.get(action);
-    if (root instanceof AnimationObjectGroup && paths) {
+    if (root instanceof AnimationObjectGroup && paths)
       root[retainChannels](paths);
-      this.#actions.add(action);
-    }
+    else this.#targets.retain(this.#bindings.get(action)!);
+    this.#actions.add(action);
   }
   #remove(action: AnimationAction) {
     this.native.uncache(action.native.clip);
@@ -1018,8 +1042,7 @@ export class AnimationMixer<
     const root = action.getRoot();
     if (root instanceof AnimationObjectGroup)
       root[releaseChannels](this.#groupPaths.get(action)!);
-    for (const cached of this.#actions) if (cached.getRoot() === root) return;
-    this.#targets.delete(root);
+    else this.#targets.release(this.#bindings.get(action)!);
   }
   uncacheClip(clip: AnimationClip) {
     for (const action of this.#actions)
@@ -1028,7 +1051,6 @@ export class AnimationMixer<
   uncacheRoot(root: AnimationRoot) {
     for (const action of this.#actions)
       if (action.getRoot() === root) this.#remove(action);
-    this.#targets.delete(root);
   }
   uncacheAction(
     selection: AnimationClip | string,

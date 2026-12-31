@@ -24,8 +24,22 @@ import {
   RGBAFormat,
 } from "./texture.js";
 import { Color } from "./basic.js";
+import {
+  CubeDepthTexture,
+  DepthTexture,
+  type DepthAttachment,
+  depthOwners,
+  depthSize,
+  publishDepth,
+  resizeDepth,
+  resolveDepth,
+} from "./depth-texture.js";
+
+import type { LayerColor } from "./layer-color.js";
 
 interface TargetOptions {
+  depthTexture?: DepthAttachment | null;
+  stencilBuffer?: boolean;
   depthBuffer?: boolean;
   type?: number;
   samples?: number;
@@ -39,14 +53,16 @@ interface CubeOptions extends TargetOptions {
 }
 /** Color data accepted by compatibility target readback. */
 export type PixelBuffer = Uint8Array | Uint16Array;
-/** Either a rectangular target or the addressable faces of a cube. */
-export type Target = RenderTarget<CubeTexture>;
+/** A rectangular, layered or cube color destination. */
+export type Target = RenderTarget<Texture>;
 /** Private draw path shared by the renderer and the six-view camera. */
 export const cubeDraw = Symbol("cubeDraw");
 /** Resizable linear RGBA8 or half-float target, with optional depth attachment. */
-export class RenderTarget<T extends CubeTexture = never> {
+export class RenderTarget<T extends Texture = never> {
   readonly isRenderTarget = true;
+  readonly layers?: LayerColor;
   readonly native: NativeTarget;
+  #depthTexture: DepthAttachment | null = null;
   constructor(width = 1, height = 1, options: TargetOptions = {}) {
     this.native = new NativeTarget({
       width,
@@ -54,27 +70,89 @@ export class RenderTarget<T extends CubeTexture = never> {
       depth: options.depthBuffer ?? true,
       format: options.type === HalfFloatType ? "rgba16float" : "rgba8",
       samples: options.samples || 1,
+      stencil: options.stencilBuffer ?? false,
     });
+    try {
+      if (options.depthTexture != null)
+        this.#attach(options.depthTexture, width, height);
+    } catch (error) {
+      this.native.dispose();
+      throw error;
+    }
+  }
+  get depthBuffer() {
+    return this.native.depth;
+  }
+  get depthTexture() {
+    return this.#depthTexture;
+  }
+  set depthTexture(texture: DepthAttachment | null) {
+    this.#attach(texture, this.width, this.height);
+  }
+  #attach(texture: DepthAttachment | null, width: number, height: number) {
+    if (texture === this.#depthTexture) return;
+    if (texture !== null) {
+      if (this.layers)
+        throw new TypeError(
+          "Layered targets cannot attach 2D or cube depth textures.",
+        );
+      const cube = this instanceof WebGLCubeRenderTarget;
+      if (
+        !(texture instanceof DepthTexture) ||
+        cube !== texture instanceof CubeDepthTexture
+      )
+        throw new TypeError(
+          "Choose a depth texture matching the render target dimension.",
+        );
+      if (texture.renderTarget)
+        throw new Error("Depth texture is already attached to a target.");
+      texture.validate();
+      depthSize(width, height, cube);
+    }
+    this.native.setDepthTextureEnabled(!!texture);
+    if (this.#depthTexture) depthOwners.delete(this.#depthTexture);
+    if (texture) {
+      texture[resizeDepth](width, height);
+      depthOwners.set(texture, this);
+    }
+    this.#depthTexture = texture;
   }
   get width() {
-    return this.native.width;
+    return this.layers?.texture.width ?? this.native.width;
   }
   get height() {
-    return this.native.height;
+    return this.layers?.texture.height ?? this.native.height;
   }
   get texture(): NativeTarget["colorTexture"] | T {
     return this.native.colorTexture;
   }
-  setSize(width: number, height: number) {
+  get depth() {
+    return this.layers?.texture.depth ?? 1;
+  }
+  setSize(width: number, height: number, layers = this.depth) {
+    if (this.layers)
+      return this.layers.resize(this.native, width, height, layers);
+    const depth = this.#depthTexture;
+    if (depth) {
+      depth.validate();
+      depthSize(width, height, depth instanceof CubeDepthTexture);
+    }
     this.native.resize(width, height);
+    depth?.[resizeDepth](width, height);
   }
   dispose() {
+    if (this.#depthTexture) {
+      depthOwners.delete(this.#depthTexture);
+      this.#depthTexture.dispose();
+      this.#depthTexture = null;
+    }
+    this.layers?.texture.dispose();
     this.native.dispose();
   }
 }
 /** Resizable color attachment for WebGL rendering and readback. */
 export class WebGLRenderTarget<
-  T extends CubeTexture = never,
+  T extends Texture = never,
 > extends RenderTarget<T> {
   readonly isWebGLRenderTarget = true;
 }
@@ -239,6 +317,7 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
     super(shape(size, options), size, options);
     this.#options = {
       depthBuffer: options.depthBuffer,
+      stencilBuffer: options.stencilBuffer,
       type: options.type,
       samples: options.samples,
     };
@@ -263,7 +342,7 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
     if (this.width === width) return;
     validateSize(width, this.#cube.half);
     if (this.#busy) throw new Error("Cannot resize a cube during capture.");
-    this.native.resize(width, width);
+    super.setSize(width, width);
     this.#cube.resize(width);
   }
   override dispose() {
@@ -271,14 +350,16 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
     this.#atlas?.dispose();
     super.dispose();
   }
-  /** Fill the published color faces. Depth and stencil are private draw attachments. */
+  /** Fill the published color faces. Depth clears to the far plane. */
   clear(
     renderer: { getClearColor(target: Color): Color; getClearAlpha(): number },
     color = true,
-    _depth = true,
+    depth = true,
     _stencil = true,
   ) {
     this.#cube.validate();
+    if (depth && this.depthTexture instanceof CubeDepthTexture)
+      this.depthTexture[publishDepth]();
     if (!color) return;
     const tint = renderer.getClearColor(new Color());
     const rgba = new Float32Array([...tint.native, renderer.getClearAlpha()]);
@@ -346,6 +427,8 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
   edge(level: number, face?: number) {
     this.#cube.validate();
     if (face !== undefined) checkFace(face);
+    if (level && this.depthTexture)
+      throw new RangeError("Depth capture is restricted to base faces.");
     if (
       !Number.isInteger(level) ||
       level < 0 ||
@@ -368,17 +451,28 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
       height = atlas ? 2 * edge : edge;
     if (width > backend.capabilities.maxTextureSize)
       throw new RangeError("Cube capture exceeds the device texture limit.");
-    if (this.#cube.half && !backend.capabilities.floatRenderTargets)
+    const depth = this.depthTexture;
+    depth?.validate();
+    if ((this.#cube.half || depth) && !backend.capabilities.floatRenderTargets)
       throw new Error("Half-float render targets are unavailable.");
     const surface = atlas
       ? (this.#atlas ??= new RenderTarget(width, height, this.#options))
       : this;
+    if (atlas) surface.native.setDepthTextureEnabled(!!depth);
     surface.native.resize(width, height);
+    const revision = this.native.version,
+      depthVersion = depth?.version;
     const cube = this.#cube,
       version = cube.native.version;
-    const publish = (buffer: ArrayBuffer) => {
+    const publish = (buffer: ArrayBuffer, depthBuffer?: ArrayBuffer) => {
       cube.validate();
-      if (cube.native.version !== version) return;
+      if (
+        cube.native.version !== version ||
+        this.native.version !== revision ||
+        depth !== this.depthTexture ||
+        depth?.version !== depthVersion
+      )
+        return;
       const input = cube.half
         ? new Float32Array(buffer)
         : new Uint8Array(buffer);
@@ -389,15 +483,26 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
         : input instanceof Float32Array
           ? encode(input, true)
           : input;
+      if (depth instanceof CubeDepthTexture)
+        depth[publishDepth](face, depthBuffer);
       cube.publish(level, face, data);
     };
     this.#busy = true;
     let pending = false;
     try {
       draw(surface);
+      const sample = depth?.[resolveDepth](backend, surface.native);
       if (backend instanceof WebglRenderer)
-        return publish(backend.readPixelsSync(surface.native));
-      const read = backend.readPixels(surface.native).then(publish);
+        return publish(
+          backend.readPixelsSync(surface.native),
+          sample ? backend.readPixelsSync(sample) : undefined,
+        );
+      const read = sample
+        ? Promise.all([
+            backend.readPixels(surface.native),
+            backend.readPixels(sample),
+          ]).then(([color, z]) => publish(color, z))
+        : backend.readPixels(surface.native).then(publish);
       pending = true;
       return read.finally(() => {
         this.#busy = false;
