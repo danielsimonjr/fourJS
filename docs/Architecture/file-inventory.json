@@ -1,8 +1,8 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3880,
+  "totalFiles": 3885,
   "byDisposition": {
-    "reachable": 1513,
+    "reachable": 1518,
     "build-entry": 253,
     "test-only": 4,
     "orphan": 0,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1770,
+    "src": 1775,
     "tests": 1945
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 750,
+    "fourJS": 755,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -6731,7 +6731,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 402
+      "loc": 404
     },
     {
       "file": "packages/fourjs/src/compat/node-primitives.ts",
@@ -6906,7 +6906,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 137
+      "loc": 188
     },
     {
       "file": "packages/fourjs/src/compat/tsl-attributes.ts",
@@ -6934,14 +6934,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 956
+      "loc": 959
+    },
+    {
+      "file": "packages/fourjs/src/compat/tsl-exports.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 179
     },
     {
       "file": "packages/fourjs/src/compat/tsl-extensions.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 683
+      "loc": 835
     },
     {
       "file": "packages/fourjs/src/compat/tsl-filtering.ts",
@@ -6993,6 +7000,20 @@
       "loc": 179
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-node-meta.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 229
+    },
+    {
+      "file": "packages/fourjs/src/compat/tsl-pipeline.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 666
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-scene.ts",
       "package": "fourJS",
       "area": "src",
@@ -7007,6 +7028,20 @@
       "loc": 172
     },
     {
+      "file": "packages/fourjs/src/compat/tsl-storage-registry.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 78
+    },
+    {
+      "file": "packages/fourjs/src/compat/tsl-storage.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 308
+    },
+    {
       "file": "packages/fourjs/src/compat/tsl-textures.ts",
       "package": "fourJS",
       "area": "src",
@@ -7018,7 +7053,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 197
+      "loc": 201
     },
     {
       "file": "packages/fourjs/src/compat/tsl-utils.ts",
@@ -7039,7 +7074,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 159
+      "loc": 4
     },
     {
       "file": "packages/fourjs/src/compat/uniform-value.ts",
@@ -7067,7 +7102,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 373
+      "loc": 378
     },
     {
       "file": "packages/fourjs/src/compat/webgpu-lights.ts",
@@ -7081,7 +7116,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 85
+      "loc": 109
     },
     {
       "file": "packages/fourjs/src/compat/wide-line-material.ts",

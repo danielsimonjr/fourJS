@@ -20,6 +20,7 @@ import type { Texture } from "./texture.js";
 import { snapshot, type TslNode } from "./tsl-core.js";
 import { withMaterialContext } from "./tsl-material-context.js";
 import { bindTslTextures, tslTextureChannelsChanged } from "./tsl-textures.js";
+import { bindTslStorage } from "./tsl-storage-registry.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
 /** Typed graph inputs. A fragment override replaces the complete surface, including lighting. */
@@ -225,6 +226,7 @@ export class NodeMaterial extends GraphMaterial {
       try {
         bindTslUniforms(builder, next, lit ? hemisphereHook(next) : undefined);
         bindTslTextures(builder, next);
+        bindTslStorage(builder, next);
         if (
           next.reflection.textures.some(
             (texture) => texture.name === "fourDfgLut",

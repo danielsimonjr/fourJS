@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 306 files
+- **packages/fourjs/compat**: 311 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -16201,6 +16201,7 @@ The codebase is organized into the following modules:
 | `./tsl-core.js`             | `snapshot, TslNode`                          | Import             |
 | `./tsl-material-context.js` | `withMaterialContext`                        | Import             |
 | `./tsl-textures.js`         | `bindTslTextures, tslTextureChannelsChanged` | Import             |
+| `./tsl-storage-registry.js` | `bindTslStorage`                             | Import             |
 | `./tsl-uniforms.js`         | `bindTslUniforms`                            | Import             |
 
 **Exports:**
@@ -16951,10 +16952,10 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                                                       |
-| `@fourjs/render`    | `ShaderCameraBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, setGeometryAttributeRates, ShaderAttributeReference, ShaderCameraMember, ShaderDrawHooks, ShaderTransformMember` |
+| Package             | Import                                                                                                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderCustomAttribute`                                                                                                                                                                                                                                            |
+| `@fourjs/render`    | `ShaderBackgroundBindings, ShaderCameraBindings, ShaderVelocityBindings, createShaderPropertyUpdates, createShaderTransformReader, setShaderAttributeReferences, setGeometryAttributeRates, ShaderAttributeReference, ShaderCameraMember, ShaderDrawContext, ShaderDrawHooks, ShaderTransformMember` |
 
 **Internal Dependencies:**
 
@@ -16965,7 +16966,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Functions: `cameraValue`, `transformValue`, `inferAttributeRate`, `streamValue`, `tslAttributeHooks`, `targetValue`
+- Functions: `cameraValue`, `backgroundValue`, `velocityValue`, `transformValue`, `inferAttributeRate`, `streamValue`, `tslAttributeHooks`, `targetValue`
 
 ---
 
@@ -17115,6 +17116,72 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/tsl-exports.ts` - tsl-exports module
+
+**Workspace Dependencies:**
+
+| Package             | Import                 |
+| ------------------- | ---------------------- |
+| `@fourjs/materials` | `NodeMaterialObserver` |
+
+**Internal Dependencies:**
+
+| File                  | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `./tsl-core.js`       | `TslInput, TslNode, TslArray, array, TslStruct, struct, fromExpression, uv, float, int, uint, vec2, vec3, vec4, mat2, mat3, mat4, color, add, sub, mul, div, mix, step, smoothstep, radians, degrees, exp, exp2, log, log2, sqrt, inverseSqrt, floor, ceil, fract, round, trunc, saturate, abs, sign, negate, oneMinus, reciprocal, cbrt, pow2, pow3, pow4, sin, sinh, cos, cosh, tan, tanh, asin, asinh, acos, acosh, atanh, normalize, length, lengthSq, dFdx, dFdy, fwidth, transpose, inverse, determinant, mod, min, max, reflect, distance, dot, cross, pow, refract, faceForward, difference, transformNormalByViewMatrix, transformNormalByInverseViewMatrix, equal, notEqual, lessThan, greaterThan, lessThanEqual, greaterThanEqual, not, xor, all, any, select, bitNot, bitAnd, bitOr, bitXor, shiftLeft, shiftRight, atan, clamp, remap, remapClamp, and, or, transformDirection` | Re-export |
+| `./tsl-functions.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-control.js`    | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-math.js`       | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-uniforms.js`   | `uniform, uniformArray, time, deltaTime, frameId, oscSine, oscSquare, oscSawtooth, oscTriangle, mx_timer, TslUniform, UniformInput`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-color.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-lighting.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-integers.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-uv.js`         | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-attributes.js` | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./pmrem.js`          | `WebGPUPMREMGenerator`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export |
+| `./tsl-textures.js`   | `TslTextureNode, texture, textureLevel, textureLoad, texture3D, texture3DLevel, texture3DLoad, textureSize, maxMipLevel, cubeTexture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export |
+| `./tsl-materialx.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-scene.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-filtering.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-utils.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-extensions.js` | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-node-meta.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./tsl-storage.js`    | `TslStorageNode, storage, storageElement, attributeArray, instancedArray, storageTexture, storageTexture3D, buffer, dynamicBufferAttribute, instancedBufferAttribute, instancedDynamicBufferAttribute, uniformTexture, uniformCubeTexture, userData, rendererReference, referenceBuffer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export |
+| `./tsl-pipeline.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| `./render-target.js`  | `WebGLCubeRenderTarget`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export |
+| `./node-material.js`  | `NodeMaterial`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export |
+| `./webgpu-core.js`    | `QuadMesh, StorageBufferAttribute, StorageInstancedBufferAttribute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+
+**Exports:**
+
+- Re-exports:
+
+  ```text
+  TslInput, TslNode, TslArray, array, TslStruct, struct, fromExpression, uv, float, int, uint, vec2,
+  vec3, vec4, mat2, mat3, mat4, color, add, sub, mul, div, mix, step, smoothstep, radians, degrees,
+  exp, exp2, log, log2, sqrt, inverseSqrt, floor, ceil, fract, round, trunc, saturate, abs, sign,
+  negate, oneMinus, reciprocal, cbrt, pow2, pow3, pow4, sin, sinh, cos, cosh, tan, tanh, asin, asinh,
+  acos, acosh, atanh, normalize, length, lengthSq, dFdx, dFdy, fwidth, transpose, inverse,
+  determinant, mod, min, max, reflect, distance, dot, cross, pow, refract, faceForward, difference,
+  transformNormalByViewMatrix, transformNormalByInverseViewMatrix, equal, notEqual, lessThan,
+  greaterThan, lessThanEqual, greaterThanEqual, not, xor, all, any, select, bitNot, bitAnd, bitOr,
+  bitXor, shiftLeft, shiftRight, atan, clamp, remap, remapClamp, and, or, transformDirection,
+  * from ./tsl-functions.js, * from ./tsl-control.js, * from ./tsl-math.js, uniform, uniformArray,
+  time, deltaTime, frameId, oscSine, oscSquare, oscSawtooth, oscTriangle, mx_timer, TslUniform,
+  UniformInput, * from ./tsl-color.js, * from ./tsl-lighting.js, * from ./tsl-integers.js,
+  * from ./tsl-uv.js, * from ./tsl-attributes.js, PMREMGenerator, TslTextureNode, texture,
+  textureLevel, textureLoad, texture3D, texture3DLevel, texture3DLoad, textureSize, maxMipLevel,
+  cubeTexture, * from ./tsl-materialx.js, * from ./tsl-scene.js, * from ./tsl-filtering.js,
+  * from ./tsl-utils.js, * from ./tsl-extensions.js, * from ./tsl-node-meta.js, TslStorageNode,
+  storage, storageElement, attributeArray, instancedArray, storageTexture, storageTexture3D, buffer,
+  dynamicBufferAttribute, instancedBufferAttribute, instancedDynamicBufferAttribute, uniformTexture,
+  uniformCubeTexture, userData, rendererReference, referenceBuffer, * from ./tsl-pipeline.js,
+  CubeRenderTarget, NodeMaterial, NodeMaterialObserver, QuadMesh, StorageBufferAttribute,
+  StorageInstancedBufferAttribute
+  ```
+
+---
+
 ### `packages/fourjs/src/compat/tsl-extensions.ts` - tsl-extensions module
 
 **Workspace Dependencies:**
@@ -17122,17 +17189,19 @@ The codebase is organized into the following modules:
 | Package             | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/materials` | `MaterialUniformGroup, ShaderReferenceNode, shaderBasicPointShadowFilter, shaderBasicShadowFilter, shaderBillboard, shaderBuiltinAOContext, shaderBuiltinGIContext, shaderBuiltinShadowContext, shaderDefined, shaderFog, shaderLtcEvaluate, shaderLtcEvaluateVolume, shaderLtcUv, shaderPcfShadowFilter, shaderPmremTexture, shaderPointShadowFilter, shaderRange, shaderSampleNode, shaderVSMShadowFilter, shaderViewportDepthTexture, shaderViewportLinearDepth, ShaderExpression, ShaderFloatType, ShaderGraphBuilder, ShaderReferenceTarget` |
-| `@fourjs/math`      | `Matrix3`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@fourjs/math`      | `Matrix4, Vector2, Matrix3`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Internal Dependencies:**
 
 | File                        | Imports                                                         | Type               |
 | --------------------------- | --------------------------------------------------------------- | ------------------ |
 | `./basic.js`                | `Color`                                                         | Import             |
+| `./math.js`                 | `Euler`                                                         | Import             |
+| `./texture.js`              | `Texture`                                                       | Import             |
 | `./tsl-attributes.js`       | `cameraFar, cameraNear, normalView`                             | Import             |
 | `./tsl-core.js`             | `fromExpression, node, snapshot, vec3, vec4, TslInput, TslNode` | Import             |
 | `./tsl-material-context.js` | `currentCompilingMaterial`                                      | Import             |
-| `./tsl-textures.js`         | `textureBindingSlot, TslTextureNode`                            | Import             |
+| `./tsl-textures.js`         | `texture, textureBindingSlot, TslTextureNode`                   | Import             |
 | `./tsl-uniforms.js`         | `materialValue`                                                 | Import             |
 | `./tsl-uv.js`               | `viewportDepthTexture`                                          | Import             |
 | `./uniform-value.js`        | `UniformInput`                                                  | Import (type-only) |
@@ -17158,7 +17227,12 @@ The codebase is organized into the following modules:
   materialAlphaTest, materialClearcoat, materialClearcoatRoughness, materialIOR,
   materialSpecularColor, materialSpecularIntensity, materialEnvIntensity, materialLineWidth,
   materialLineScale, materialLineDashSize, materialLineGapSize, materialLineDashOffset,
-  materialPointSize, materialRotation, frameGroup, renderGroup, objectGroup
+  materialPointSize, materialRotation, materialSheen, materialSheenRoughness, materialIridescence,
+  materialIridescenceIOR, materialIridescenceThickness, materialAnisotropy, materialAnisotropyVector,
+  materialTransmission, materialThickness, materialAttenuationColor, materialAttenuationDistance,
+  materialDispersion, materialReflectivity, materialRefractionRatio, materialDiffuseRoughness,
+  materialRetroreflectivity, materialSpecularStrength, materialEnvRotation, materialClearcoatNormal,
+  materialAO, materialLightMap, frameGroup, renderGroup, objectGroup
   ```
 
 ---
@@ -17333,6 +17407,72 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/tsl-node-meta.ts` - tsl-node-meta module
+
+**Workspace Dependencies:**
+
+| Package             | Import                               |
+| ------------------- | ------------------------------------ |
+| `@fourjs/materials` | `ShaderGraphError, ShaderStackTrace` |
+| `@fourjs/render`    | `ChainMap, InspectorBase`            |
+
+**Internal Dependencies:**
+
+| File         | Imports | Type   |
+| ------------ | ------- | ------ |
+| `./basic.js` | `Color` | Import |
+
+**Exports:**
+
+- Interfaces: `SavedRendererState`
+- Constants:
+
+  ```text
+  NodeAccess, NodeShaderStage, NodeUpdateType, NodeType, defaultBuildStages, defaultShaderStages,
+  shaderStages, vectorComponents, RendererUtils
+  ```
+
+---
+
+### `packages/fourjs/src/compat/tsl-pipeline.ts` - tsl-pipeline module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderSubBuilds, applyShaderClipping, shaderRTT, ShaderExpression, ShaderRTTOptions, ShaderValueType`                                                                                                                                                                                                                     |
+| `@fourjs/render`    | `PassNode, ShaderReflector, ShaderRenderTexture, ToonOutlinePassNode, shaderReflectorSample, shaderRenderOutput, PassNodeOptions, PassNodeScope, RenderTarget, RenderTargetTexture, Renderer, ScreenEffectRenderer, ShaderReflectorOptions, ShaderReflectorOutput, ShaderReflectorRenderer, ShaderToneMappingOperator, ToonOutlinePassOptions` |
+| `@fourjs/math`      | `Vector4`                                                                                                                                                                                                                                                                                                                                      |
+
+**Internal Dependencies:**
+
+| File                          | Imports                                       | Type               |
+| ----------------------------- | --------------------------------------------- | ------------------ |
+| `./cameras.js`                | `Camera`                                      | Import (type-only) |
+| `./math.js`                   | `Plane`                                       | Import (type-only) |
+| `./object3d.js`               | `Object3D`                                    | Import (type-only) |
+| `./tsl-attribute-bindings.js` | `backgroundValue, velocityValue`              | Import             |
+| `./tsl-uv.js`                 | `positionLocal`                               | Import             |
+| `./tsl-core.js`               | `node, snapshot, uv, vec4, TslInput, TslNode` | Import             |
+| `./tsl-textures.js`           | `texture, TslTextureNode`                     | Import             |
+
+**Exports:**
+
+- Classes: `ReflectorNode`, `RTTNode`, `RenderOutputNode`
+- Interfaces: `CompatReflectorOptions`
+- Types: `TslReflectorNode`
+- Functions:
+
+  ```text
+  reflector, rtt, convertToTexture, clipping, clippingAlpha, hardwareClipping, subBuild, vertexStage,
+  property, varyingProperty, parameter, label, setName, inspect, uniformFlow, mergeContext, stack,
+  replaceDefaultUV
+  ```
+
+- Constants: `backgroundIntensity`, `backgroundBlurriness`, `backgroundRotation`, `velocity`, `positionPrevious`
+
+---
+
 ### `packages/fourjs/src/compat/tsl-scene.ts` - tsl-scene module
 
 **Workspace Dependencies:**
@@ -17375,6 +17515,68 @@ The codebase is organized into the following modules:
 
 - Classes: `Local`
 - Functions: `checkUniformWrite`, `activeCondition`, `author`, `current`, `enterLoop`, `signalLoop`, `branch`
+
+---
+
+### `packages/fourjs/src/compat/tsl-storage-registry.ts` - tsl-storage-registry module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                  |
+| ------------------- | ------------------------------------------------------- |
+| `@fourjs/materials` | `NodeMaterial, ShaderGraphBuilder, ShaderStorageBuffer` |
+
+**Internal Dependencies:**
+
+| File              | Imports           | Type               |
+| ----------------- | ----------------- | ------------------ |
+| `./attributes.js` | `BufferAttribute` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `TslStorageBinding`
+- Functions: `syncStorageBinding`, `registerTslStorage`, `bindTslStorage`, `syncTslStorage`
+
+---
+
+### `packages/fourjs/src/compat/tsl-storage.ts` - tsl-storage module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`      | `Matrix3, Matrix4, Vector2, Vector3, Vector4`                                                                                         |
+| `@fourjs/geometry`  | `AttributeSize`                                                                                                                       |
+| `@fourjs/materials` | `SHADER_VALUE_COMPONENTS, ShaderReferenceNode, ShaderStorageBuffer, ShaderFloatType, ShaderReferenceTarget, ShaderStorageElementType` |
+
+**Internal Dependencies:**
+
+| File                          | Imports                                                                                     | Type               |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------ |
+| `./attributes.js`             | `BufferAttribute, InstancedBufferAttribute`                                                 | Import             |
+| `./compressed-texture.js`     | `CompressedCubeTexture`                                                                     | Import (type-only) |
+| `./depth-texture.js`          | `CubeDepthTexture`                                                                          | Import (type-only) |
+| `./object3d.js`               | `Object3D`                                                                                  | Import (type-only) |
+| `./texture.js`                | `CubeTexture, Texture`                                                                      | Import (type-only) |
+| `./tsl-attribute-bindings.js` | `streamValue`                                                                               | Import             |
+| `./tsl-core.js`               | `node, snapshot, TslArray, TslInput, TslNode`                                               | Import             |
+| `./tsl-extensions.js`         | `reference`                                                                                 | Import             |
+| `./tsl-textures.js`           | `cubeTexture, texture, texture3D, TslTextureNode`                                           | Import             |
+| `./tsl-uniforms.js`           | `uniformArray`                                                                              | Import             |
+| `./uniform-value.js`          | `UniformInput`                                                                              | Import (type-only) |
+| `./tsl-storage-registry.js`   | `registerTslStorage, syncStorageBinding, TslStorageBinding`                                 | Import             |
+| `./webgpu-core.js`            | `Storage3DTexture, StorageBufferAttribute, StorageInstancedBufferAttribute, StorageTexture` | Import             |
+
+**Exports:**
+
+- Interfaces: `TslStorageNode`
+- Functions:
+
+  ```text
+  storage, storageElement, attributeArray, instancedArray, storageTexture, storageTexture3D, buffer,
+  dynamicBufferAttribute, instancedBufferAttribute, instancedDynamicBufferAttribute, uniformTexture,
+  uniformCubeTexture, userData, rendererReference, referenceBuffer
+  ```
 
 ---
 
@@ -17426,6 +17628,7 @@ The codebase is organized into the following modules:
 | `./uniform-value.js`          | `UniformInput, uniformType, uniformComponents`       | Import                |
 | `./uniform-value.js`          | `UniformInput`                                       | Re-export (type-only) |
 | `./tsl-attribute-bindings.js` | `tslAttributeHooks`                                  | Import                |
+| `./tsl-storage-registry.js`   | `syncTslStorage`                                     | Import                |
 | `./tsl-core.js`               | `node, snapshot, array, TslArray, TslInput, TslNode` | Import                |
 
 **Exports:**
@@ -17508,60 +17711,16 @@ The codebase is organized into the following modules:
 
 ### `packages/fourjs/src/compat/tsl.ts` - tsl module
 
-**Workspace Dependencies:**
-
-| Package             | Import                 |
-| ------------------- | ---------------------- |
-| `@fourjs/materials` | `NodeMaterialObserver` |
-
 **Internal Dependencies:**
 
-| File                  | Imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Type      |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `./tsl-core.js`       | `TslInput, TslNode, TslArray, array, TslStruct, struct, fromExpression, uv, float, int, uint, vec2, vec3, vec4, mat2, mat3, mat4, color, add, sub, mul, div, mix, step, smoothstep, radians, degrees, exp, exp2, log, log2, sqrt, inverseSqrt, floor, ceil, fract, round, trunc, saturate, abs, sign, negate, oneMinus, reciprocal, cbrt, pow2, pow3, pow4, sin, sinh, cos, cosh, tan, tanh, asin, asinh, acos, acosh, atanh, normalize, length, lengthSq, dFdx, dFdy, fwidth, transpose, inverse, determinant, mod, min, max, reflect, distance, dot, cross, pow, refract, faceForward, difference, transformNormalByViewMatrix, transformNormalByInverseViewMatrix, equal, notEqual, lessThan, greaterThan, lessThanEqual, greaterThanEqual, not, xor, all, any, select, bitNot, bitAnd, bitOr, bitXor, shiftLeft, shiftRight, atan, clamp, remap, remapClamp, and, or, transformDirection` | Re-export |
-| `./tsl-functions.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-control.js`    | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-math.js`       | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-uniforms.js`   | `uniform, uniformArray, time, deltaTime, frameId, oscSine, oscSquare, oscSawtooth, oscTriangle, mx_timer, TslUniform, UniformInput`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-color.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-lighting.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-integers.js`   | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-uv.js`         | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-attributes.js` | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./pmrem.js`          | `WebGPUPMREMGenerator`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export |
-| `./tsl-textures.js`   | `TslTextureNode, texture, textureLevel, textureLoad, texture3D, texture3DLevel, texture3DLoad, textureSize, maxMipLevel, cubeTexture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export |
-| `./tsl-materialx.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-scene.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-filtering.js`  | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-utils.js`      | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./tsl-extensions.js` | `*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
-| `./render-target.js`  | `WebGLCubeRenderTarget`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export |
-| `./node-material.js`  | `NodeMaterial`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export |
-| `./webgpu-core.js`    | `QuadMesh, StorageBufferAttribute, StorageInstancedBufferAttribute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export |
+| File               | Imports | Type      |
+| ------------------ | ------- | --------- |
+| `./tsl-exports.js` | `*`     | Re-export |
+| `./tsl-exports.js` | `*`     | Re-export |
 
 **Exports:**
 
-- Re-exports:
-
-  ```text
-  TslInput, TslNode, TslArray, array, TslStruct, struct, fromExpression, uv, float, int, uint, vec2,
-  vec3, vec4, mat2, mat3, mat4, color, add, sub, mul, div, mix, step, smoothstep, radians, degrees,
-  exp, exp2, log, log2, sqrt, inverseSqrt, floor, ceil, fract, round, trunc, saturate, abs, sign,
-  negate, oneMinus, reciprocal, cbrt, pow2, pow3, pow4, sin, sinh, cos, cosh, tan, tanh, asin, asinh,
-  acos, acosh, atanh, normalize, length, lengthSq, dFdx, dFdy, fwidth, transpose, inverse,
-  determinant, mod, min, max, reflect, distance, dot, cross, pow, refract, faceForward, difference,
-  transformNormalByViewMatrix, transformNormalByInverseViewMatrix, equal, notEqual, lessThan,
-  greaterThan, lessThanEqual, greaterThanEqual, not, xor, all, any, select, bitNot, bitAnd, bitOr,
-  bitXor, shiftLeft, shiftRight, atan, clamp, remap, remapClamp, and, or, transformDirection,
-  * from ./tsl-functions.js, * from ./tsl-control.js, * from ./tsl-math.js, uniform, uniformArray,
-  time, deltaTime, frameId, oscSine, oscSquare, oscSawtooth, oscTriangle, mx_timer, TslUniform,
-  UniformInput, * from ./tsl-color.js, * from ./tsl-lighting.js, * from ./tsl-integers.js,
-  * from ./tsl-uv.js, * from ./tsl-attributes.js, PMREMGenerator, TslTextureNode, texture,
-  textureLevel, textureLoad, texture3D, texture3DLevel, texture3DLoad, textureSize, maxMipLevel,
-  cubeTexture, * from ./tsl-materialx.js, * from ./tsl-scene.js, * from ./tsl-filtering.js,
-  * from ./tsl-utils.js, * from ./tsl-extensions.js, CubeRenderTarget, NodeMaterial,
-  NodeMaterialObserver, QuadMesh, StorageBufferAttribute, StorageInstancedBufferAttribute
-  ```
+- Re-exports: `* from ./tsl-exports.js`, `Three_TSL`
 
 ---
 
@@ -17669,7 +17828,7 @@ The codebase is organized into the following modules:
 - Classes:
 
   ```text
-  QuadMesh, PostProcessing, ClippingGroup, BundleGroup, StorageBufferAttribute,
+  QuadMesh, PostProcessing, RenderPipeline, ClippingGroup, BundleGroup, StorageBufferAttribute,
   StorageInstancedBufferAttribute, IndirectStorageBufferAttribute, StorageTexture, Storage3DTexture,
   StorageArrayTexture
   ```
@@ -17706,21 +17865,23 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                      | Imports                                                                                                                                                                                                                | Type      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `./instance-batching.js`  | `instanceBatching`                                                                                                                                                                                                     | Import    |
-| `./renderer.js`           | `SceneRenderer, RendererOptions`                                                                                                                                                                                       | Import    |
-| `./three.js`              | `*`                                                                                                                                                                                                                    | Re-export |
-| `./render-target.js`      | `WebGLCubeRenderTarget`                                                                                                                                                                                                | Re-export |
-| `./pmrem.js`              | `WebGPUPMREMGenerator`                                                                                                                                                                                                 | Re-export |
-| `./webgpu-lights.js`      | `IESSpotLight, ProjectorLight`                                                                                                                                                                                         | Re-export |
-| `./node-material.js`      | `NodeMaterial, MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters, MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters`     | Re-export |
-| `./node-lighting.js`      | `*`                                                                                                                                                                                                                    | Re-export |
-| `./node-primitives.js`    | `*`                                                                                                                                                                                                                    | Re-export |
-| `./wide-line-material.js` | `Line2NodeMaterial, Line2NodeMaterialParameters`                                                                                                                                                                       | Re-export |
-| `./tsl-utils.js`          | `NodeUtils`                                                                                                                                                                                                            | Re-export |
-| `./webgpu-core.js`        | `QuadMesh, PostProcessing, ClippingGroup, BundleGroup, StorageBufferAttribute, StorageInstancedBufferAttribute, IndirectStorageBufferAttribute, StorageTexture, Storage3DTexture, StorageArrayTexture, QuadRenderHost` | Re-export |
-| `./tsl.js`                | `*`                                                                                                                                                                                                                    | Re-export |
+| File                      | Imports                                                                                                                                                                                                                                | Type      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `./instance-batching.js`  | `instanceBatching`                                                                                                                                                                                                                     | Import    |
+| `./renderer.js`           | `SceneRenderer, RendererOptions`                                                                                                                                                                                                       | Import    |
+| `./three.js`              | `*`                                                                                                                                                                                                                                    | Re-export |
+| `./render-target.js`      | `WebGLCubeRenderTarget`                                                                                                                                                                                                                | Re-export |
+| `./pmrem.js`              | `WebGPUPMREMGenerator`                                                                                                                                                                                                                 | Re-export |
+| `./webgpu-lights.js`      | `IESSpotLight, ProjectorLight`                                                                                                                                                                                                         | Re-export |
+| `./node-material.js`      | `NodeMaterial, MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters, MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters`                     | Re-export |
+| `./node-lighting.js`      | `*`                                                                                                                                                                                                                                    | Re-export |
+| `./node-primitives.js`    | `*`                                                                                                                                                                                                                                    | Re-export |
+| `./wide-line-material.js` | `Line2NodeMaterial, Line2NodeMaterialParameters`                                                                                                                                                                                       | Re-export |
+| `./tsl-utils.js`          | `NodeUtils`                                                                                                                                                                                                                            | Re-export |
+| `./tsl-node-meta.js`      | `InspectorBase, NodeError, StackTrace, NodeAccess, NodeShaderStage, NodeType, NodeUpdateType, defaultBuildStages, defaultShaderStages, shaderStages, vectorComponents, RendererUtils, SavedRendererState`                              | Re-export |
+| `./tsl-pipeline.js`       | `PassNode, ToonOutlinePassNode, ReflectorNode, RTTNode, RenderOutputNode, CompatReflectorOptions`                                                                                                                                      | Re-export |
+| `./webgpu-core.js`        | `QuadMesh, PostProcessing, RenderPipeline, ClippingGroup, BundleGroup, StorageBufferAttribute, StorageInstancedBufferAttribute, IndirectStorageBufferAttribute, StorageTexture, Storage3DTexture, StorageArrayTexture, QuadRenderHost` | Re-export |
+| `./tsl.js`                | `*`                                                                                                                                                                                                                                    | Re-export |
 
 **Exports:**
 
@@ -17732,8 +17893,11 @@ The codebase is organized into the following modules:
   MeshBasicNodeMaterial, MeshNormalNodeMaterial, MeshMatcapNodeMaterial, NodeMaterialParameters,
   MeshBasicNodeMaterialParameters, MeshNormalNodeMaterialParameters, MeshMatcapNodeMaterialParameters,
   * from ./node-lighting.js, * from ./node-primitives.js, Line2NodeMaterial,
-  Line2NodeMaterialParameters, NodeMaterialObserver, NodeUtils, QuadMesh, PostProcessing,
-  ClippingGroup, BundleGroup, StorageBufferAttribute, StorageInstancedBufferAttribute,
+  Line2NodeMaterialParameters, NodeMaterialObserver, NodeUtils, InspectorBase, NodeError, StackTrace,
+  NodeAccess, NodeShaderStage, NodeType, NodeUpdateType, defaultBuildStages, defaultShaderStages,
+  shaderStages, vectorComponents, RendererUtils, SavedRendererState, PassNode, ToonOutlinePassNode,
+  ReflectorNode, RTTNode, RenderOutputNode, CompatReflectorOptions, QuadMesh, PostProcessing,
+  RenderPipeline, ClippingGroup, BundleGroup, StorageBufferAttribute, StorageInstancedBufferAttribute,
   IndirectStorageBufferAttribute, StorageTexture, Storage3DTexture, StorageArrayTexture,
   QuadRenderHost, TSL
   ```
@@ -38798,13 +38962,13 @@ The codebase is organized into the following modules:
 | `packages/render/src/index`                                 | 175 files    | 0 files    |
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
 | `packages/geometry/src/index`                               | 98 files     | 0 files    |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 88 files   |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 90 files   |
 | `packages/fourjs/src/compat/geometry`                       | 10 files     | 77 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 83 files   |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 81 files   |
-| `packages/fourjs/src/compat/basic`                          | 5 files      | 72 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 73 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/texture`                        | 7 files      | 57 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 59 files   |
 | `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
 | `packages/render/src/render-target`                         | 3 files      | 60 files   |
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
@@ -38814,9 +38978,9 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
 | `packages/assets/src/model-package`                         | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
+| `packages/fourjs/src/compat/cameras`                        | 2 files      | 48 files   |
 | `packages/render/src/effect-pass`                           | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`                          | 50 files     | 0 files    |
-| `packages/fourjs/src/compat/cameras`                        | 2 files      | 47 files   |
 | `packages/render-webgpu/src/webgpu-renderer`                | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`                  | 0 files      | 48 files   |
 | `packages/fourjs/src/compat/mesh`                           | 7 files      | 39 files   |
@@ -38845,7 +39009,7 @@ The codebase is organized into the following modules:
 **19 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 1 (2 files; require attention)
-- **Type-only components**: 18 (43 files; a type-only import closes each cycle)
+- **Type-only components**: 18 (44 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -38871,7 +39035,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - packages/fourjs/src/compat/lights.ts -> packages/fourjs/src/compat/shadows.ts -> packages/fourjs/src/compat/shadow-map.ts -> packages/fourjs/src/compat/lights.ts
   - Members (3): `packages/fourjs/src/compat/lights.ts`, `packages/fourjs/src/compat/shadow-map.ts`, `packages/fourjs/src/compat/shadows.ts`
 - packages/fourjs/src/compat/pmrem.ts -> packages/fourjs/src/compat/webgpu.ts -> packages/fourjs/src/compat/pmrem.ts
-  - Members (4): `packages/fourjs/src/compat/pmrem.ts`, `packages/fourjs/src/compat/three.ts`, `packages/fourjs/src/compat/tsl.ts`, `packages/fourjs/src/compat/webgpu.ts`
+  - Members (5): `packages/fourjs/src/compat/pmrem.ts`, `packages/fourjs/src/compat/three.ts`, `packages/fourjs/src/compat/tsl-exports.ts`, `packages/fourjs/src/compat/tsl.ts`, `packages/fourjs/src/compat/webgpu.ts`
 - packages/geometry/src/path-boolean.ts -> packages/geometry/src/path.ts -> packages/geometry/src/path-boolean.ts
   - Members (2): `packages/geometry/src/path-boolean.ts`, `packages/geometry/src/path.ts`
 - packages/math/src/matrix3.ts -> packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts
@@ -38969,7 +39133,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...296 more]
+        N65[...301 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -39380,21 +39544,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4846    |
+| Total Source Files          | 4852    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1216302 |
-| Total Exports               | 15877   |
-| Total Re-exports            | 5578    |
-| Total Classes               | 1122    |
-| Total Interfaces            | 2088    |
-| Total Functions             | 4091    |
+| Total Lines of Code         | 1218356 |
+| Total Exports               | 16007   |
+| Total Re-exports            | 5618    |
+| Total Classes               | 1126    |
+| Total Interfaces            | 2092    |
+| Total Functions             | 4130    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2467    |
+| Type-only Imports           | 2478    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |
-| Files in Type-only Cycles   | 43      |
+| Files in Type-only Cycles   | 44      |
 
 ---
 

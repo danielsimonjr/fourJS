@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility WebGPU and TSL pipeline, storage, and physical accessor expansion
+
+- Expand `three/webgpu` (+18 exports to 485/637) and `three/tsl` (+82 exports to 574/819) backed by native `@fourjs/materials` and `@fourjs/render`: `PassNode`, `ToonOutlinePassNode`, `pass`, `depthPass`, `passTexture`, `toonOutlinePass`, `ReflectorNode`, `reflector`, `RTTNode`, `rtt`, `convertToTexture`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `InspectorBase`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray` (WebGPU-only per §82), `storageTexture`/`storageTexture3D`, `buffer`, `dynamicBufferAttribute`/`instancedBufferAttribute`/`instancedDynamicBufferAttribute`, `uniformTexture`/`uniformCubeTexture`, `userData`/`rendererReference`/`referenceBuffer`, `backgroundIntensity`/`backgroundBlurriness`/`backgroundRotation`, `velocity`/`positionPrevious`, `clipping`/`clippingAlpha`/`hardwareClipping`, `subBuild`, `vertexStage`, `property`/`varyingProperty`/`parameter`/`label`/`setName`/`inspect`/`uniformFlow`/`mergeContext`/`stack`/`replaceDefaultUV`, 21 remaining live physical `material*` accessors, `NodeError`, `StackTrace`, `ChainMap`, r187 node enums/constants (`NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`), and `Three_TSL`.
+- Memoize `uv(0)` and `uv(1)` in `tsl-core.ts` so `replaceDefaultUV` and `overrideNode(uv(), ...)` substitute default UV reads across expressions.
+
 ### 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers, utilities and CurveModifier
 
 - Add 13 native-backed `three/addons/*` routes delegating to `fourJS` and `@fourjs/render`: `objects/Reflector`, `objects/Refractor`, `objects/Water`, `objects/Water2`, `objects/ReflectorForSSRPass`, `renderers/CSS2DRenderer` (`CSS2DObject`, `CSS2DRenderer`), `renderers/CSS3DRenderer` (`CSS3DObject`, `CSS3DSprite`, `CSS3DRenderer`), `effects/AsciiEffect`, `helpers/TextureHelper`, `helpers/LightProbeHelper`, `utils/ShadowMapViewer`, `utils/SceneOptimizer`, and `modifiers/CurveModifier` (`Flow`, `InstancedFlow`).
