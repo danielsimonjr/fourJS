@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1509,
+    "totalFiles": 1525,
     "totalModules": 33,
-    "totalExports": 9830
+    "totalExports": 9847
   },
   "entryPoints": [
     {
@@ -22430,6 +22430,384 @@
         ],
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts": {
+        "description": "Temporal persistence after-image TSL display node blending the current frame",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": ["clamp", "float", "max", "vec4", "TslInput", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["afterImage"],
+        "functions": ["afterImage"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts": {
+        "description": "Edge-preserving bilateral blur TSL display node combining spatial and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "exp",
+              "float",
+              "max",
+              "mix",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["bilateralBlur"],
+        "functions": ["bilateralBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts": {
+        "description": "Multi-scale HDR bloom TSL display node extracting luminance above",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "dot",
+              "float",
+              "max",
+              "smoothstep",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["bloom"],
+        "functions": ["bloom"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts": {
+        "description": "Radial chromatic aberration TSL display node introducing RGB fringe",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "float",
+              "length",
+              "mix",
+              "saturate",
+              "uv",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["chromaticAberration"],
+        "functions": ["chromaticAberration"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts": {
+        "description": "Poisson / geometry-guided TSL denoise display node attenuating noisy",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "float",
+              "mix",
+              "normalize",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["denoise"],
+        "functions": ["denoise"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts": {
+        "description": "Optical depth-of-field TSL display node computing circle-of-confusion from",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "abs",
+              "clamp",
+              "float",
+              "max",
+              "mix",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["dof"],
+        "functions": ["dof"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts": {
+        "description": "Halftone dot-screen TSL display node modulating luminance against a rotated",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "cos",
+              "dot",
+              "float",
+              "saturate",
+              "sin",
+              "uv",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["dotScreen"],
+        "functions": ["dotScreen"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts": {
+        "description": "Analog photographic film-grain TSL display node adding deterministic screen-",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "float",
+              "fract",
+              "saturate",
+              "sin",
+              "uv",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["film"],
+        "functions": ["film"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts": {
+        "description": "Fast approximate anti-aliasing (FXAA) TSL display node smoothing high-",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dot",
+              "dFdx",
+              "dFdy",
+              "mix",
+              "saturate",
+              "vec3",
+              "vec4",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["fxaa"],
+        "functions": ["fxaa"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts": {
+        "description": "Separable Gaussian blur TSL display node with configurable sigma, direction,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../math.js",
+            "imports": ["Vector2"]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "max", "vec4", "TslInput", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["gaussianBlur", "premultipliedGaussianBlur"],
+        "functions": ["gaussianBlur", "premultipliedGaussianBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts": {
+        "description": "3D color lookup table (LUT) grading TSL display node applying tetrahedral /",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "float",
+              "mix",
+              "saturate",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["lut3D"],
+        "functions": ["lut3D"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts": {
+        "description": "Selective silhouette outline TSL display node exposing visible and hidden",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Object3D", "Scene"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "float",
+              "saturate",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["outline"],
+        "interfaces": ["TslOutlineOptions"],
+        "functions": ["outline"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts": {
+        "description": "Pixelated low-resolution pass TSL display node quantizing screen-space UVs",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Scene"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "float",
+              "floor",
+              "max",
+              "uv",
+              "vec2",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["pixelationPass"],
+        "interfaces": ["TslPixelationOptions"],
+        "functions": ["pixelationPass"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts": {
+        "description": "Directional RGB channel-shift TSL display node displacing red and blue",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "cos",
+              "float",
+              "saturate",
+              "sin",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["rgbShift"],
+        "functions": ["rgbShift"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts": {
+        "description": "Contrast-adaptive sharpening TSL display node boosting local RGB detail",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dFdx",
+              "dFdy",
+              "float",
+              "saturate",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["sharpen"],
+        "functions": ["sharpen"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts": {
+        "description": "Sobel gradient edge-detection TSL display node outputting screen-space",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dot",
+              "dFdx",
+              "dFdy",
+              "saturate",
+              "sqrt",
+              "vec3",
+              "vec4",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["sobel"],
+        "functions": ["sobel"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
@@ -78193,6 +78571,22 @@
           "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
           "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
           "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts",
+          "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts",
           "packages/fourjs/src/compat/aliases.ts",
           "packages/fourjs/src/compat/animation.ts",
           "packages/fourjs/src/compat/attributes.ts",
@@ -79293,18 +79687,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1509,
+    "totalTypeScriptFiles": 1525,
     "totalModules": 33,
-    "totalLinesOfCode": 475853,
-    "totalExports": 9830,
+    "totalLinesOfCode": 477037,
+    "totalExports": 9847,
     "totalClasses": 804,
-    "totalInterfaces": 1815,
-    "totalFunctions": 2631,
+    "totalInterfaces": 1817,
+    "totalFunctions": 2648,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1174,
     "totalReExports": 5243,
-    "totalTypeOnlyImports": 1445,
+    "totalTypeOnlyImports": 1449,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

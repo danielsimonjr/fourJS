@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **TSL display post-processing compat add-ons:** Added 16 `three/addons/tsl/display/*` post-processing nodes directly on `main` (`AfterImageNode`, `BilateralBlurNode`, `BloomNode`, `ChromaticAberrationNode`, `DenoiseNode`, `DepthOfFieldNode`, `DotScreenNode`, `FilmNode`, `FXAANode`, `GaussianBlurNode`, `Lut3DNode`, `OutlineNode`, `PixelationPassNode`, `RGBShiftNode`, `SharpenNode`, `SobelOperatorNode`).
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

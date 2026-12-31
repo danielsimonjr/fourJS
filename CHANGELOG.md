@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — TSL display post-processing nodes
+
+- Add 16 `three/addons/tsl/display/*` post-processing display node routes (`AfterImageNode`, `BilateralBlurNode`, `BloomNode`, `ChromaticAberrationNode`, `DenoiseNode`, `DepthOfFieldNode`, `DotScreenNode`, `FilmNode`, `FXAANode`, `GaussianBlurNode`, `Lut3DNode`, `OutlineNode`, `PixelationPassNode`, `RGBShiftNode`, `SharpenNode`, `SobelOperatorNode`).
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.
