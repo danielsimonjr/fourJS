@@ -6428,9 +6428,9 @@ The codebase is organized into the following modules:
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/assets`    | `GltfAsset, GltfCameraRecord, GltfChannelRecord, GltfMaterialRecord`                                                                |
 | `@fourjs/animation` | `AnimationClip, AnimationTrack, numberAdapter, quaternionAdapter, vector3Adapter, AnimationTrackLike, ValueAdapter`                 |
-| `@fourjs/core`      | `FourError, JsonValue`                                                                                                              |
+| `@fourjs/core`      | `disposeAll, FourError, Disposable, JsonValue`                                                                                      |
 | `@fourjs/geometry`  | `BufferAttribute, BufferGeometry`                                                                                                   |
-| `@fourjs/materials` | `StandardMaterial, StandardTextureSlot, TextureUvTransform`                                                                         |
+| `@fourjs/materials` | `StandardMaterial, StandardMaterialOptions, StandardTextureSlot, TextureUvTransform`                                                |
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                                                                      |
 | `@fourjs/render`    | `GaussianSplatMesh, Mesh, Texture`                                                                                                  |
 | `@fourjs/scene`     | `Bone, Group, MorphWeights, Skeleton, PerspectiveCamera, OrthographicCamera, Camera, DirectionalLight, PointLight, SpotLight, Node` |
@@ -32858,17 +32858,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4387    |
+| Total Source Files          | 4397    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1136840 |
-| Total Exports               | 14465   |
-| Total Re-exports            | 5282    |
+| Total Lines of Code         | 1140526 |
+| Total Exports               | 14507   |
+| Total Re-exports            | 5304    |
 | Total Classes               | 770     |
-| Total Interfaces            | 1974    |
-| Total Functions             | 3715    |
+| Total Interfaces            | 1979    |
+| Total Functions             | 3730    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2182    |
+| Type-only Imports           | 2191    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 11      |
 | Files in Runtime Cycles     | 0       |

@@ -6949,3 +6949,19 @@ Use the [editor workflow checks](examples/editor/COVERAGE.md) and run the Chromi
 ### 2026-12-30 — Editor installation
 
 Keep Electron in the private `examples/editor/desktop` project with its own npm lockfile. The desktop shell serves the same Vite output as Pages through `fourjs://editor/`. The production web app registers a worker scoped to the editor directory. Preserve the app markup delimiters in `index.html` so website export can remove installation code from a published project.
+
+### 2026-12-30 — Editor animation ranges
+
+Keep clip ranges in project seconds and rebase keys to zero for each exported clip. Legacy version 2 documents without ranges use the full timeline. Playback evaluates transforms and optional weights into temporary poses. Keep mesh buffers shared and export the authored rest weights with the animation channels. The position guide belongs to viewport helpers, outside the exported scene.
+
+### 2026-12-30 — Playback and still images
+
+Bundle the preview worker's fourJS constructor list as a self-contained classic script. Load it only after script approval. Pass a camera and object snapshot to the worker and return ten numbers per object. Keep script changes out of the project. The still renderer snapshots decoded viewport maps separately from the camera and samples the lighting environment on escaping rays. Fog uses the distance to the first visible surface.
+
+### 2026-12-30 — Animation interpolation
+
+Store optional outgoing modes per key. Missing modes preserve the original linear editor behavior, including multi-turn XYZ rotations. Imported linear quaternion tracks use shortest-arc interpolation. The graph marks changes in held channels at the next key. File tracks with mixed holds and ramps need an extra sample immediately before each jump when the timestamp precision allows it.
+
+### 2026-12-30 — glTF import ownership
+
+The animation target table includes nodes outside the active glTF scene. Restrict editor clip ranges to reachable nodes. Detach scenes before calling `dispose()` on the instance returned by `instantiateGltf()`. Its meshes and generated materials are local. Shared geometry and textures belong to all live instances of one parsed asset. Release the parsed asset separately and retain responsibility for any caller-supplied replacements.

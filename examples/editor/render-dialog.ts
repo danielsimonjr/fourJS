@@ -1,4 +1,5 @@
 import { action, row, ui } from "./controls.js";
+import { playbackFrame, videoDuration } from "./clip-playback.js";
 import { pose } from "./motion.js";
 import { startScripts } from "./script-runtime.js";
 import { initialSettings, type Session, type ViewSettings } from "./types.js";
@@ -116,11 +117,13 @@ export function renderDialog(
   );
   const duration = numeric(
     "Duration",
-    Math.min(600, Math.max(0.1, Math.round(settings.duration * 10) / 10)),
-    0.1,
+    videoDuration(settings),
+    0.001,
     600,
     0.1,
   );
+  // A scaled clip need not end on a tenth of a second.
+  duration.step = "any";
   const fps = numeric("Frame rate", 30, 1, 60);
   const quality = video
     ? choice(
@@ -239,10 +242,17 @@ export function renderDialog(
       let output: Blob;
       if (video) {
         let scriptError = "";
-        const player = await startScripts(items, (message) => {
-          scriptError = message;
-        });
+        const player = await startScripts(
+          items,
+          (message) => {
+            scriptError = message;
+          },
+          view.cameraId,
+          { signal, aspect: w / h },
+        );
         try {
+          signal.throwIfAborted();
+          if (scriptError) throw Error(scriptError);
           output = await renderWebM(
             {
               width: w,
@@ -253,14 +263,11 @@ export function renderDialog(
             },
             signal,
             async (seconds, encode) => {
-              const elapsed = seconds * settings.timeScale;
-              const time = settings.loop
-                ? elapsed % settings.duration
-                : Math.min(elapsed, settings.duration);
+              const { elapsed, time } = playbackFrame(settings, seconds);
               const scene = await player.sample(
                 time,
                 items.map((it) => pose(it, time)),
-                settings.loop ? elapsed : time,
+                elapsed,
               );
               if (scriptError) throw Error(scriptError);
               signal.throwIfAborted();
@@ -313,6 +320,7 @@ export function renderDialog(
               ((performance.now() - started) / 1000).toFixed(1) +
               " s";
           },
+          viewport.tracingMaps(),
         );
       } else
         output = await image(viewport, w, h, file.value, Number(quality.value));

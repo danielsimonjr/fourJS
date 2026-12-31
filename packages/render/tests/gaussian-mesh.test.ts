@@ -1,3 +1,5 @@
+import { BufferGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
 import { Ray, Vector3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import { PerspectiveCamera } from "@fourjs/scene";
@@ -52,4 +54,30 @@ it("returns source indices and clipped world distances with no camera preparatio
   } finally {
     splats.dispose();
   }
+});
+
+it("releases only generated footprints and materials when callers provide replacements", () => {
+  const mesh = new GaussianSplatMesh({
+    positions: new Float32Array([0, 0, -2]),
+    covariances: new Float32Array(6).fill(0.02),
+    colors: new Uint8Array(4).fill(255),
+  });
+  const first = mesh.geometry;
+  const material = mesh.material;
+  const replacement = new BufferGeometry({ positions: new Float32Array() });
+  const surface = new UnlitMaterial();
+  mesh.material = surface;
+  mesh.geometry = replacement;
+  mesh.updateSplats(new PerspectiveCamera(), 40, 30);
+  expect(first.disposed).toBe(true);
+  expect(replacement.disposed).toBe(false);
+  const projected = mesh.geometry;
+  mesh.geometry = replacement;
+  mesh.dispose();
+  expect(projected.disposed).toBe(true);
+  expect(material.disposed).toBe(true);
+  expect(surface.disposed).toBe(false);
+  expect(replacement.disposed).toBe(false);
+  replacement.dispose();
+  surface.dispose();
 });

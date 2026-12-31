@@ -30,6 +30,8 @@ function kernel() {
 /** A transparent native mesh that draws depth-ordered, oriented Gaussian footprints on WebGL2 or WebGPU. */
 export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
   readonly #kernel: Texture;
+  readonly #material: UnlitMaterial;
+  #footprint: BufferGeometry;
   constructor(readonly splats: GaussianRasterSource) {
     const map = kernel();
     super(
@@ -42,6 +44,8 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
       }),
     );
     this.#kernel = map;
+    this.#material = this.material;
+    this.#footprint = this.geometry;
   }
   /** Refit and sort the quads after changing the camera, mesh transform, viewport, or source cloud. */
   updateSplats(
@@ -113,13 +117,14 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
       eye,
       world,
     );
-    const prev = this.geometry;
-    this.geometry = new BufferGeometry({
+    const prev = this.#footprint;
+    this.#footprint = new BufferGeometry({
       positions: positions.subarray(0, 12 * count),
       uvs: uvs.subarray(0, 8 * count),
       colors: colors.subarray(0, 16 * count),
       indices: indices.subarray(0, 6 * count),
     });
+    this.geometry = this.#footprint;
     prev.dispose();
   }
   /** Appends world-space hits on the source covariance ellipsoids, independently of a prepared camera footprint. */
@@ -155,8 +160,8 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
     });
   }
   override dispose(): void {
-    this.geometry.dispose();
-    this.material.dispose();
+    this.#footprint.dispose();
+    this.#material.dispose();
     this.#kernel.dispose();
     super.dispose();
   }

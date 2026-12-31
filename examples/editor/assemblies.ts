@@ -3,7 +3,6 @@ import {
   planeGeometry,
   wireframeGeometry,
   BufferGeometry,
-  CpuMorphing,
 } from "fourJS/geometry";
 import { createMeshPickable, createPrimitivePickable } from "fourJS/input";
 import {
@@ -32,6 +31,7 @@ import {
   type lighting,
 } from "./scene-nodes.ts";
 import { readNodeGraph, initialGraph } from "./node-graphs.js";
+import { morphPlayback } from "./morph-targets.js";
 import { pointDisplay } from "./point-display.ts";
 import { lineDisplay } from "./line-display.js";
 import { studioLighting } from "./studio.ts";
@@ -61,12 +61,18 @@ function normalOverlay(part: ReturnType<typeof surface>, effects: Group) {
   );
   effects.add(guide.mesh);
   let version = -1;
+  let geometryVersion = -1;
   function update(enabled: boolean) {
     guide.mesh.visible = enabled;
     if (!enabled) return;
     const matrix = resolveWorldTransform(part.mesh);
-    if (version === part.mesh.transform.worldVersion) return;
+    if (
+      version === part.mesh.transform.worldVersion &&
+      geometryVersion === part.source.version
+    )
+      return;
     version = part.mesh.transform.worldVersion;
+    geometryVersion = part.source.version;
     setNodeWorldMatrix(reference, matrix);
     guide.update();
   }
@@ -78,9 +84,9 @@ function normalOverlay(part: ReturnType<typeof surface>, effects: Group) {
   return { update, dispose };
 }
 
-// Preserve joint attributes for CPU skinning when replacing triangles by lines.
-function edgeGeometry(source: BufferGeometry) {
-  if (!source.joints || !source.weights) return wireframeGeometry(source);
+// Animated surfaces need live positions or the joint and target streams.
+function edgeGeometry(source: BufferGeometry, animated: boolean) {
+  if (!animated && !source.joints) return wireframeGeometry(source);
   const input = source.indices;
   const count = input?.length ?? source.vertexCount;
   const indices = new Uint32Array(count * 2);
@@ -96,23 +102,19 @@ function edgeGeometry(source: BufferGeometry) {
     indices,
     joints: source.joints,
     weights: source.weights,
+    positions1: source.positions1,
+    extraMorphTargets: source.extraMorphTargets,
   });
 }
 
 // Cache triangle data for picking and exports even while a wireframe is displayed.
 function surface(mesh: StudioMesh, material: StandardMaterial) {
   const bind = mesh.bindGeometry;
-  // Node shaders receive posed vertex streams. Skinned draws apply their own
-  // morphs in the CPU skinning pass; a separate pose handles unskinned meshes.
-  const morph =
-    mesh.morphTargetWeights && !bind.joints ? new CpuMorphing(bind) : undefined;
-  const source =
-    morph && mesh.morphTargetWeights
-      ? morph.update(mesh.morphTargetWeights)
-      : bind;
+  const morph = morphPlayback(mesh);
+  const source = morph?.source ?? bind;
   if (source !== bind) mesh.geometry = source;
   const points = source.mode === "points" ? pointDisplay(source) : undefined;
-  const pattern = source.mode === "lines" ? lineDisplay(source) : undefined;
+  let pattern = source.mode === "lines" ? lineDisplay(source) : undefined;
   const triangles = source.mode === "triangles";
   if (triangles && !source.normals) source.computeVertexNormals();
   const hit = triangles
@@ -127,15 +129,24 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
   let graph: ShaderGraph | undefined;
   let preview: NodeMaterial | undefined;
   let wire = false;
-  function display(authoring: boolean) {
+  function blend(next: Item) {
+    if (!morph?.update(next.sampledWeights)) return;
+    edges?.markDirty();
+    if (pattern && pattern.geometry !== source) {
+      pattern.dispose();
+      pattern = lineDisplay(source);
+    }
+  }
+  function display(authoring: boolean, restoreBindWeights = false) {
     points?.display(mesh, authoring);
+    morph?.useBindWeights(authoring && restoreBindWeights);
     if (authoring) {
       if (mesh.bindGeometry !== bind) mesh.geometry = bind;
       mesh.material = material;
     } else {
       const target =
         wire && triangles
-          ? (edges ??= edgeGeometry(source))
+          ? (edges ??= edgeGeometry(source, !!morph))
           : (pattern?.geometry ?? source);
       if (mesh.bindGeometry !== target) mesh.geometry = target;
       mesh.material = wire || !preview ? lines : preview;
@@ -264,7 +275,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
     bind.dispose();
     mesh.dispose();
   }
-  return { source, mesh, hit, display, update, dispose };
+  return { source, mesh, hit, blend, display, update, dispose };
 }
 
 function contactShadow(anchor: Node, body: boolean, map: Texture) {
@@ -343,6 +354,7 @@ export function createAssembly(item: Item, shadowMap: Texture) {
   }
   function pose(next: Item, settings: ViewSettings) {
     updateNode(root, next, settings);
+    if (next.mesh?.morphs) for (const part of surfaces) part.blend(next);
   }
   function draw(camera: Camera, showNormals = false, showSkeleton = false) {
     const rig = surfaces[0]?.mesh.skeleton;

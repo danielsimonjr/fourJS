@@ -1,3 +1,4 @@
+import { cameraLens } from "./camera-lens.js";
 import type { Item, Vec } from "./types.js";
 import frameSource from "./script-host.html?raw";
 import workerSource from "./playback-worker.js?raw";
@@ -30,7 +31,7 @@ const events = [
 ];
 
 // Only the isolated worker receives this text. Page and frame code stay static.
-function program(targets: readonly Item[]) {
+function program(targets: readonly Item[], api: string) {
   const handlers = events
     .map((name) => name + ":typeof " + name + '==="function"?' + name + ":null")
     .join(",");
@@ -41,7 +42,15 @@ function program(targets: readonly Item[]) {
     );
     return "[" + scripts.join(",") + "]";
   });
-  return workerSource + "\nconst behaviors=[" + groups.join(",") + "];";
+  return (
+    '"use strict";\n' +
+    api +
+    "\n" +
+    workerSource +
+    "\nconst behaviors=[" +
+    groups.join(",") +
+    "];"
+  );
 }
 
 // Expose only viewport input during playback, never keys typed into editor fields.
@@ -182,10 +191,33 @@ function compose(
   };
 }
 
+// Dynamic imports cannot be canceled. Stop waiting, and never attach their
+// eventual result to a playback request that was stopped or superseded.
+async function loadApi(signal?: AbortSignal) {
+  let timer = 0;
+  let cancel!: () => void;
+  const interrupted = new Promise<undefined>((resolve) => {
+    cancel = () => resolve(undefined);
+    signal?.addEventListener("abort", cancel, { once: true });
+    timer = window.setTimeout(cancel, 4000);
+  });
+  try {
+    return await Promise.race([
+      import("./playback-api.js?raw").then((module) => module.default),
+      interrupted,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
 /** Start one opt-in, isolated worker for this preview. Time is in seconds at the host boundary. */
 export async function startScripts(
   items: readonly Item[],
   report: (message: string) => void,
+  cameraId?: string | null,
+  { signal, aspect }: { signal?: AbortSignal; aspect?: number } = {},
 ): Promise<ScriptPlayback> {
   const idle: ScriptPlayback = {
     step: (_time, animated = items) => [...animated],
@@ -193,7 +225,7 @@ export async function startScripts(
     stop() {},
   };
   const scripts = items.flatMap((it) => it.scripts ?? []);
-  if (!scripts.length) return idle;
+  if (!scripts.length || signal?.aborted) return idle;
   if (
     scripts.length > 64 ||
     scripts.reduce((sum, s) => sum + s.source.length, 0) > 524288
@@ -209,17 +241,35 @@ export async function startScripts(
     return idle;
 
   const indices = new Map(items.map((it, i) => [it.id, i]));
+  let api: string | undefined;
+  try {
+    api = await loadApi(signal);
+  } catch {
+    if (!signal?.aborted)
+      report("Script playback could not load the fourJS runtime.");
+    return idle;
+  }
+  if (signal?.aborted) return idle;
+  if (api === undefined) {
+    report("Script playback timed out loading the fourJS runtime.");
+    return idle;
+  }
+  const viewport = document.querySelector("canvas");
+  // Offline renders keep their requested aspect, even if the editor is resized.
+  const viewAspect = () =>
+    aspect ?? (viewport?.width || 1) / (viewport?.height || 1);
+  if (viewport && !document.querySelector("dialog[open]")) {
+    if (viewport.tabIndex < 0) viewport.tabIndex = 0;
+    viewport.focus({ preventScroll: true });
+  }
+  // Focusing the canvas can commit a pending inspector edit and stop playback.
+  if (signal?.aborted) return idle;
   const frame = document.createElement("iframe");
   frame.sandbox.add("allow-scripts");
   frame.hidden = true;
   frame.title = "Script playback";
   const { port1: port, port2 } = new MessageChannel();
   const abort = new AbortController();
-  const viewport = document.querySelector("canvas");
-  if (viewport && !document.querySelector("dialog[open]")) {
-    if (viewport.tabIndex < 0) viewport.tabIndex = 0;
-    viewport.focus({ preventScroll: true });
-  }
   const queue = capture(abort.signal, viewport);
   let result: Float64Array | undefined;
   let previous: number | undefined;
@@ -268,7 +318,12 @@ export async function startScripts(
   function advance(time: number, elapsed: number) {
     const delta = Math.max(0, elapsed - (previous ?? elapsed)) * 1000;
     previous = elapsed;
-    request({ time: time * 1000, delta, input: queue.splice(0) });
+    request({
+      time: time * 1000,
+      delta,
+      input: queue.splice(0),
+      aspect: viewAspect(),
+    });
   }
   function output(animated: readonly Item[]) {
     if (stopped) return [...animated];
@@ -297,10 +352,27 @@ export async function startScripts(
   };
   frame.onload = () => {
     if (stopped) return;
-    frame.contentWindow?.postMessage(program(items), "*", [port2]);
+    frame.contentWindow?.postMessage(program(items, api), "*", [port2]);
+    const aspect = viewAspect();
     request({
+      cameraId,
+      aspect,
       objects: items.map(
-        ({ id, parentId, kind, name, position, rotation, scale, visible }) => ({
+        ({
+          id,
+          parentId,
+          kind,
+          name,
+          position,
+          rotation,
+          scale,
+          visible,
+          camera,
+        }) => ({
+          camera:
+            kind === "Perspective Camera" || kind === "Orthographic Camera"
+              ? cameraLens(camera, aspect)
+              : undefined,
           id,
           parentId,
           kind,
@@ -313,10 +385,16 @@ export async function startScripts(
       ),
     });
   };
+  function cancelStart() {
+    dispose();
+    ready();
+  }
+  signal?.addEventListener("abort", cancelStart, { once: true });
   deadline(4000);
   frame.srcdoc = frameSource;
   document.body.append(frame);
   await started;
+  signal?.removeEventListener("abort", cancelStart);
 
   return {
     step(time, animated = items, elapsed = time) {
