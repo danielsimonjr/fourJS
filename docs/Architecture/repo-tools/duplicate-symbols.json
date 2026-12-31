@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 71,
-    "totalSymbols": 7073,
-    "runtimeDuplicates": 60,
+    "duplicateCount": 73,
+    "totalSymbols": 7113,
+    "runtimeDuplicates": 62,
     "typeDuplicates": 7,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 60,
+      "TRUE_DUPLICATE": 62,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -89,6 +89,10 @@
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "List": [
+      "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+      "packages/ui/src/controls.ts"
     ],
     "MapControls": [
       "packages/fourjs/src/compat/addons/controls/MapControls.ts",
@@ -231,6 +235,10 @@
     "TextureSource": [
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/texture.ts"
+    ],
+    "Timeline": [
+      "packages/animation/src/timeline.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts"
     ],
     "TransformControls": [
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
@@ -939,6 +947,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "List",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/ui/src/controls.ts",
+          "package": "@fourjs/ui",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "MapControls",
       "category": "class",
       "definers": [
@@ -1371,6 +1399,26 @@
         {
           "file": "packages/render/src/texture.ts",
           "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Timeline",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/animation/src/timeline.ts",
+          "package": "@fourjs/animation",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+          "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }

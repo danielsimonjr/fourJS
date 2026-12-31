@@ -193,6 +193,82 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/inspector/Extension.js": {
+      "types": "./dist/compat/addons/inspector/Extension.d.ts",
+      "import": "./dist/compat/addons/inspector/Extension.js"
+    },
+    "./compat/addons/inspector/Inspector.js": {
+      "types": "./dist/compat/addons/inspector/Inspector.d.ts",
+      "import": "./dist/compat/addons/inspector/Inspector.js"
+    },
+    "./compat/addons/inspector/RendererInspector.js": {
+      "types": "./dist/compat/addons/inspector/RendererInspector.d.ts",
+      "import": "./dist/compat/addons/inspector/RendererInspector.js"
+    },
+    "./compat/addons/inspector/Storage.js": {
+      "types": "./dist/compat/addons/inspector/Storage.d.ts",
+      "import": "./dist/compat/addons/inspector/Storage.js"
+    },
+    "./compat/addons/inspector/tabs/Console.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Console.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Console.js"
+    },
+    "./compat/addons/inspector/tabs/Memory.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Memory.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Memory.js"
+    },
+    "./compat/addons/inspector/tabs/Parameters.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Parameters.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Parameters.js"
+    },
+    "./compat/addons/inspector/tabs/Performance.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Performance.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Performance.js"
+    },
+    "./compat/addons/inspector/tabs/Settings.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Settings.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Settings.js"
+    },
+    "./compat/addons/inspector/tabs/Timeline.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Timeline.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Timeline.js"
+    },
+    "./compat/addons/inspector/tabs/Viewer.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Viewer.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Viewer.js"
+    },
+    "./compat/addons/inspector/ui/Graph.js": {
+      "types": "./dist/compat/addons/inspector/ui/Graph.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Graph.js"
+    },
+    "./compat/addons/inspector/ui/Item.js": {
+      "types": "./dist/compat/addons/inspector/ui/Item.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Item.js"
+    },
+    "./compat/addons/inspector/ui/List.js": {
+      "types": "./dist/compat/addons/inspector/ui/List.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/List.js"
+    },
+    "./compat/addons/inspector/ui/Profiler.js": {
+      "types": "./dist/compat/addons/inspector/ui/Profiler.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Profiler.js"
+    },
+    "./compat/addons/inspector/ui/Style.js": {
+      "types": "./dist/compat/addons/inspector/ui/Style.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Style.js"
+    },
+    "./compat/addons/inspector/ui/Tab.js": {
+      "types": "./dist/compat/addons/inspector/ui/Tab.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Tab.js"
+    },
+    "./compat/addons/inspector/ui/Values.js": {
+      "types": "./dist/compat/addons/inspector/ui/Values.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Values.js"
+    },
+    "./compat/addons/inspector/ui/utils.js": {
+      "types": "./dist/compat/addons/inspector/ui/utils.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/utils.js"
     }
   },
   "files": [

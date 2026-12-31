@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 62
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -762,6 +762,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "List",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 inspector UI List manages inspector Item entries with grid/list modes, distinct from the retained-mode @fourjs/ui List control."
+        },
+        {
+          "file": "packages/ui/src/controls.ts",
+          "package": "@fourjs/ui",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 inspector UI List manages inspector Item entries with grid/list modes, distinct from the retained-mode @fourjs/ui List control."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "MapControls",
       "category": "class",
       "definers": [
@@ -1394,6 +1416,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Timeline",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/animation/src/timeline.ts",
+          "package": "@fourjs/animation",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 inspector Timeline tab visualizes recorded renderer frames via native groupTimelineCalls, distinct from @fourjs/animation Timeline."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 inspector Timeline tab visualizes recorded renderer frames via native groupTimelineCalls, distinct from @fourjs/animation Timeline."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

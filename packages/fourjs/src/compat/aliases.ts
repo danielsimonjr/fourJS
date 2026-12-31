@@ -23,6 +23,40 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/inspector/Extension.js":
+      prefix + "addons/inspector/Extension.js",
+    "three/addons/inspector/Inspector.js":
+      prefix + "addons/inspector/Inspector.js",
+    "three/addons/inspector/RendererInspector.js":
+      prefix + "addons/inspector/RendererInspector.js",
+    "three/addons/inspector/Storage.js": prefix + "addons/inspector/Storage.js",
+    "three/addons/inspector/tabs/Console.js":
+      prefix + "addons/inspector/tabs/Console.js",
+    "three/addons/inspector/tabs/Memory.js":
+      prefix + "addons/inspector/tabs/Memory.js",
+    "three/addons/inspector/tabs/Parameters.js":
+      prefix + "addons/inspector/tabs/Parameters.js",
+    "three/addons/inspector/tabs/Performance.js":
+      prefix + "addons/inspector/tabs/Performance.js",
+    "three/addons/inspector/tabs/Settings.js":
+      prefix + "addons/inspector/tabs/Settings.js",
+    "three/addons/inspector/tabs/Timeline.js":
+      prefix + "addons/inspector/tabs/Timeline.js",
+    "three/addons/inspector/tabs/Viewer.js":
+      prefix + "addons/inspector/tabs/Viewer.js",
+    "three/addons/inspector/ui/Graph.js":
+      prefix + "addons/inspector/ui/Graph.js",
+    "three/addons/inspector/ui/Item.js": prefix + "addons/inspector/ui/Item.js",
+    "three/addons/inspector/ui/List.js": prefix + "addons/inspector/ui/List.js",
+    "three/addons/inspector/ui/Profiler.js":
+      prefix + "addons/inspector/ui/Profiler.js",
+    "three/addons/inspector/ui/Style.js":
+      prefix + "addons/inspector/ui/Style.js",
+    "three/addons/inspector/ui/Tab.js": prefix + "addons/inspector/ui/Tab.js",
+    "three/addons/inspector/ui/Values.js":
+      prefix + "addons/inspector/ui/Values.js",
+    "three/addons/inspector/ui/utils.js":
+      prefix + "addons/inspector/ui/utils.js",
   });
 }
 

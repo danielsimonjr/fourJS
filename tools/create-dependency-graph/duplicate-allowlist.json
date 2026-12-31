@@ -38,6 +38,22 @@
       "reason": "The r187 add-on accepts a random provider and exposes the original add-on methods."
     },
     {
+      "names": ["List"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+        "packages/ui/src/controls.ts"
+      ],
+      "reason": "The r187 inspector UI List manages inspector Item entries with grid/list modes, distinct from the retained-mode @fourjs/ui List control."
+    },
+    {
+      "names": ["Timeline"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+        "packages/animation/src/timeline.ts"
+      ],
+      "reason": "The r187 inspector Timeline tab visualizes recorded renderer frames via native groupTimelineCalls, distinct from @fourjs/animation Timeline."
+    },
+    {
       "names": ["AnimationAction", "AnimationClip", "AnimationMixer"],
       "filesGlob": [
         "packages/fourjs/src/compat/animation.ts",

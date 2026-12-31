@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 174,
+    "unusedExportCount": 181,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 162,
+    "referencedInModuleCount": 169,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -161,6 +161,27 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/RendererInspector.ts": [
+      "InspectedPassEntry"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Console.ts": [
+      "ConsoleMessageEntry"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts": [
+      "PerformanceStatsInput"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts": [
+      "TimelineBlock"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts": [
+      "ViewerCanvasData"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts": [
+      "ProfilerWindowState"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Tab.ts": [
+      "InspectorTabOptions"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],

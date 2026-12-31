@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4453
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14647
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13377,6 +13377,104 @@ modules:
             - UnsignedByteType
             - NearestFilter
             - ClampToEdgeWrapping
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - getItem
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/Extension.ts
+          imports:
+            - Extension
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/RendererInspector.ts
+          imports:
+            - RendererInspector
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/Inspector.ts
+          imports:
+            - Inspector
+            - getItem
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - formatBytes
+            - getText
+            - info
+            - setText
+            - splitCamelCase
+            - splitPath
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Style.ts
+          imports:
+            - Style
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Item.ts
+          imports:
+            - Item
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/List.ts
+          imports:
+            - List
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Graph.ts
+          imports:
+            - Graph
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Values.ts
+          imports:
+            - Value
+            - ValueButton
+            - ValueCheckbox
+            - ValueColor
+            - ValueNumber
+            - ValueSelect
+            - ValueSlider
+            - ValueString
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts
+          imports:
+            - Profiler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Console.ts
+          imports:
+            - Console
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts
+          imports:
+            - Memory
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts
+          imports:
+            - Parameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts
+          imports:
+            - Performance
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts
+          imports:
+            - Settings
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts
+          imports:
+            - Timeline
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts
+          imports:
+            - Viewer
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-interpolants.test.mjs:
@@ -81686,6 +81784,341 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/inspector/Extension.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - getItem
+            - setItem
+          typeOnly: false
+      exports:
+        - Extension
+    packages/fourjs/src/compat/addons/inspector/Inspector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - getItem
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Console.ts
+          imports:
+            - Console
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts
+          imports:
+            - Memory
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts
+          imports:
+            - Parameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts
+          imports:
+            - Performance
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts
+          imports:
+            - Settings
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts
+          imports:
+            - Timeline
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts
+          imports:
+            - Viewer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/List.ts
+          imports:
+            - List
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts
+          imports:
+            - Profiler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - InspectorElementLike
+          typeOnly: true
+      exports:
+        - getItem
+        - setItem
+        - Inspector
+    packages/fourjs/src/compat/addons/inspector/RendererInspector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/inspector-timeline.ts
+          imports:
+            - TimelineCall
+            - TimelineFrame
+          typeOnly: true
+      exports:
+        - InspectedPassEntry
+        - RendererInspector
+    packages/fourjs/src/compat/addons/inspector/Storage.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - getItem
+        - setItem
+    packages/fourjs/src/compat/addons/inspector/tabs/Console.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - ConsoleMessageEntry
+        - Console
+    packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - geometryMemoryBytes
+            - liveGeometryCount
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - liveMaterialCount
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - liveRenderTargetCount
+            - liveTextureCount
+            - renderTargetMemoryBytes
+            - textureMemoryBytes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Graph.ts
+          imports:
+            - Graph
+            - GraphLine
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - formatBytes
+          typeOnly: false
+      exports:
+        - Memory
+    packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/List.ts
+          imports:
+            - List
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+      exports:
+        - Parameters
+    packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Graph.ts
+          imports:
+            - Graph
+            - GraphLine
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+      exports:
+        - PerformanceStatsInput
+        - Performance
+    packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+      exports:
+        - Settings
+    packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/inspector-timeline.ts
+          imports:
+            - groupTimelineCalls
+            - TimelineCall
+            - TimelineFrame
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - TimelineBlock
+        - Timeline
+    packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/List.ts
+          imports:
+            - List
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: false
+      exports:
+        - ViewerCanvasData
+        - Viewer
+    packages/fourjs/src/compat/addons/inspector/ui/Graph.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - GraphLine
+        - Graph
+    packages/fourjs/src/compat/addons/inspector/ui/Item.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - Item
+    packages/fourjs/src/compat/addons/inspector/ui/List.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Item.ts
+          imports:
+            - Item
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - List
+    packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/Storage.ts
+          imports:
+            - getItem
+            - setItem
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Style.ts
+          imports:
+            - Style
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+          imports:
+            - Tab
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - ProfilerWindowState
+        - Profiler
+    packages/fourjs/src/compat/addons/inspector/ui/Style.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - Style
+    packages/fourjs/src/compat/addons/inspector/ui/Tab.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - InspectorTabOptions
+        - Tab
+    packages/fourjs/src/compat/addons/inspector/ui/Values.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/inspector/ui/utils.ts
+          imports:
+            - createValueSpan
+            - InspectorElementLike
+          typeOnly: false
+      exports:
+        - Value
+        - ValueButton
+        - ValueCheckbox
+        - ValueColor
+        - ValueNumber
+        - ValueSelect
+        - ValueSlider
+        - ValueString
+    packages/fourjs/src/compat/addons/inspector/ui/utils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - InspectorElementLike
+        - createValueSpan
+        - formatBytes
+        - getText
+        - setText
+        - info
+        - splitCamelCase
+        - splitPath
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +130178,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,29 +130933,29 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4453
+  totalSourceFiles: 4453
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1153686
+  totalExports: 14647
+  entryRoots: 101
+  reachableFiles: 1526
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2214
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 181
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalClasses: 851
+  totalInterfaces: 1997
+  totalFunctions: 3750
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2083
@@ -130577,6 +131013,25 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/inspector/Extension.ts
+    - packages/fourjs/src/compat/addons/inspector/Inspector.ts
+    - packages/fourjs/src/compat/addons/inspector/RendererInspector.ts
+    - packages/fourjs/src/compat/addons/inspector/Storage.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Console.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts
+    - packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Graph.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Item.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/List.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Style.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Tab.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/Values.ts
+    - packages/fourjs/src/compat/addons/inspector/ui/utils.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +131063,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1526
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

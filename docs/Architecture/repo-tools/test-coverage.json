@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1521,
-    "totalTestFiles": 2010,
-    "testedCount": 1312,
+    "totalSourceFiles": 1540,
+    "totalTestFiles": 2011,
+    "testedCount": 1331,
     "untestedCount": 209,
-    "coveragePercent": "86.3",
+    "coveragePercent": "86.4",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1521,
-      "testedActive": 1312,
+      "activeFiles": 1540,
+      "testedActive": 1331,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.3",
+      "percent": "86.4",
       "breakdown": {
         "active_untested": 209
       }
@@ -498,6 +498,25 @@
     "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
     "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+    "packages/fourjs/src/compat/addons/inspector/Extension.ts",
+    "packages/fourjs/src/compat/addons/inspector/Inspector.ts",
+    "packages/fourjs/src/compat/addons/inspector/RendererInspector.ts",
+    "packages/fourjs/src/compat/addons/inspector/Storage.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Console.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+    "packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Graph.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Item.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Style.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Tab.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/Values.ts",
+    "packages/fourjs/src/compat/addons/inspector/ui/utils.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -32904,6 +32923,63 @@
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/Extension.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/Inspector.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/RendererInspector.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/Storage.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Console.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Graph.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Item.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/List.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Style.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Tab.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/Values.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/inspector/ui/utils.ts": [
+      "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": [
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
@@ -274347,6 +274423,27 @@
       "packages/fourjs/src/compat/loader-utils.ts",
       "packages/fourjs/src/compat/texture.ts",
       "packages/fourjs/src/compat/image-utils.ts"
+    ],
+    "packages/fourjs/tests/compat-inspector-core-and-ui.test.mjs": [
+      "packages/fourjs/src/compat/addons/inspector/Storage.ts",
+      "packages/fourjs/src/compat/addons/inspector/Extension.ts",
+      "packages/fourjs/src/compat/addons/inspector/RendererInspector.ts",
+      "packages/fourjs/src/compat/addons/inspector/Inspector.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/utils.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Style.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Item.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Graph.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Values.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Tab.ts",
+      "packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Console.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+      "packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts"
     ],
     "packages/fourjs/tests/compat-interpolants.test.mjs": [
       "packages/fourjs/src/compat/three.ts",

@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 174
+- **Potentially unused exports**: 181
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 162
+  - **Referenced in their own module**: 169
   - **Not classified**: 0
 
 ## Caveats
@@ -126,6 +126,13 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
+- `packages/fourjs/src/compat/addons/inspector/RendererInspector.ts`: `InspectedPassEntry`
+- `packages/fourjs/src/compat/addons/inspector/tabs/Console.ts`: `ConsoleMessageEntry`
+- `packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts`: `PerformanceStatsInput`
+- `packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts`: `TimelineBlock`
+- `packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts`: `ViewerCanvasData`
+- `packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts`: `ProfilerWindowState`
+- `packages/fourjs/src/compat/addons/inspector/ui/Tab.ts`: `InspectorTabOptions`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/inspector-texture-display.ts`: `PreviewImage`

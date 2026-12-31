@@ -6981,3 +6981,7 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+### 2026-12-31 — Inspector core, UI, and built-in tab compatibility routes
+
+Implemented the 19 `three/addons/inspector/*` core, `ui/*`, and `tabs/*` compatibility routes over live `@fourjs/geometry`/`@fourjs/materials`/`@fourjs/render` resource counters and native `groupTimelineCalls`, safe in both browser DOM and headless Node environments.

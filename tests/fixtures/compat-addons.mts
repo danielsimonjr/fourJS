@@ -19,6 +19,25 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { Extension } from "three/addons/inspector/Extension.js";
+import { Inspector } from "three/addons/inspector/Inspector.js";
+import { RendererInspector } from "three/addons/inspector/RendererInspector.js";
+import { getItem, setItem } from "three/addons/inspector/Storage.js";
+import { Console } from "three/addons/inspector/tabs/Console.js";
+import { Memory } from "three/addons/inspector/tabs/Memory.js";
+import { Parameters } from "three/addons/inspector/tabs/Parameters.js";
+import { Performance } from "three/addons/inspector/tabs/Performance.js";
+import { Settings } from "three/addons/inspector/tabs/Settings.js";
+import { Timeline } from "three/addons/inspector/tabs/Timeline.js";
+import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
+import { Graph } from "three/addons/inspector/ui/Graph.js";
+import { Item } from "three/addons/inspector/ui/Item.js";
+import { List } from "three/addons/inspector/ui/List.js";
+import { Profiler } from "three/addons/inspector/ui/Profiler.js";
+import { Style } from "three/addons/inspector/ui/Style.js";
+import { Tab } from "three/addons/inspector/ui/Tab.js";
+import { ValueSlider } from "three/addons/inspector/ui/Values.js";
+import { formatBytes } from "three/addons/inspector/ui/utils.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -80,6 +99,39 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.detach();
       transform.dispose();
       controls.dispose();
+    },
+  };
+}
+
+export function createCompatInspectorSession() {
+  Style.init();
+  setItem("compat-inspector", true);
+  const inspector = new Inspector();
+  const ri = new RendererInspector();
+  const ext = new Extension("sample");
+  ext.init(inspector);
+  return {
+    inspector,
+    ri,
+    ext,
+    stored: getItem("compat-inspector"),
+    tabs: [
+      new Console(),
+      new Memory(),
+      new Parameters(),
+      new Performance(),
+      new Settings(),
+      new Timeline(),
+      new Viewer(),
+      new Tab({ id: "extra" }),
+    ],
+    ui: {
+      graph: new Graph(),
+      item: new Item("label", "val"),
+      list: new List("group"),
+      profiler: new Profiler(),
+      slider: new ValueSlider(0.5, 0, 1, 0.1),
+      bytes: formatBytes(2048),
     },
   };
 }

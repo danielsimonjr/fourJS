@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 69 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 352            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10443,6 +10443,296 @@ graph LR
 
 - Classes: `GLTFExporter`
 - Interfaces: `GLTFExporterOptions`, `GLTFWriter`, `GLTFExporterPlugin`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/Extension.ts` - Extension module
+
+**Internal Dependencies:**
+
+| File           | Imports            | Type   |
+| -------------- | ------------------ | ------ |
+| `./Storage.js` | `getItem, setItem` | Import |
+
+**Exports:**
+
+- Classes: `Extension`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/Inspector.ts` - Full Three.js r187 runtime inspector coordinating built-in Console, Memory,
+
+**Internal Dependencies:**
+
+| File                    | Imports                | Type               |
+| ----------------------- | ---------------------- | ------------------ |
+| `./Storage.js`          | `getItem, setItem`     | Import             |
+| `./tabs/Console.js`     | `Console`              | Import             |
+| `./tabs/Memory.js`      | `Memory`               | Import             |
+| `./tabs/Parameters.js`  | `Parameters`           | Import             |
+| `./tabs/Performance.js` | `Performance`          | Import             |
+| `./tabs/Settings.js`    | `Settings`             | Import             |
+| `./tabs/Timeline.js`    | `Timeline`             | Import             |
+| `./tabs/Viewer.js`      | `Viewer`               | Import             |
+| `./ui/List.js`          | `List`                 | Import (type-only) |
+| `./ui/Profiler.js`      | `Profiler`             | Import             |
+| `./ui/Tab.js`           | `Tab`                  | Import (type-only) |
+| `./ui/utils.js`         | `InspectorElementLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Inspector`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/RendererInspector.ts` - Low-level renderer frame & pass profiler recording render/compute calls,
+
+**Internal Dependencies:**
+
+| File                             | Imports                       | Type               |
+| -------------------------------- | ----------------------------- | ------------------ |
+| `../../../inspector-timeline.js` | `TimelineCall, TimelineFrame` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `RendererInspector`
+- Interfaces: `InspectedPassEntry`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/Storage.ts` - Reads a JSON-serialized inspector setting from `localStorage` with an
+
+**Exports:**
+
+- Functions: `getItem`, `setItem`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Console.ts` - Console module
+
+**Internal Dependencies:**
+
+| File             | Imports                                 | Type   |
+| ---------------- | --------------------------------------- | ------ |
+| `../ui/Tab.js`   | `Tab`                                   | Import |
+| `../ui/utils.js` | `createValueSpan, InspectorElementLike` | Import |
+
+**Exports:**
+
+- Classes: `Console`
+- Interfaces: `ConsoleMessageEntry`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Memory.ts` - Memory module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `@fourjs/geometry`  | `geometryMemoryBytes, liveGeometryCount`                                               |
+| `@fourjs/materials` | `liveMaterialCount`                                                                    |
+| `@fourjs/render`    | `liveRenderTargetCount, liveTextureCount, renderTargetMemoryBytes, textureMemoryBytes` |
+
+**Internal Dependencies:**
+
+| File             | Imports            | Type   |
+| ---------------- | ------------------ | ------ |
+| `../ui/Graph.js` | `Graph, GraphLine` | Import |
+| `../ui/Tab.js`   | `Tab`              | Import |
+| `../ui/utils.js` | `formatBytes`      | Import |
+
+**Exports:**
+
+- Classes: `Memory`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Parameters.ts` - Parameters module
+
+**Internal Dependencies:**
+
+| File            | Imports | Type   |
+| --------------- | ------- | ------ |
+| `../ui/List.js` | `List`  | Import |
+| `../ui/Tab.js`  | `Tab`   | Import |
+
+**Exports:**
+
+- Classes: `Parameters`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Performance.ts` - Performance module
+
+**Internal Dependencies:**
+
+| File             | Imports            | Type   |
+| ---------------- | ------------------ | ------ |
+| `../ui/Graph.js` | `Graph, GraphLine` | Import |
+| `../ui/Tab.js`   | `Tab`              | Import |
+
+**Exports:**
+
+- Classes: `Performance`
+- Interfaces: `PerformanceStatsInput`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Settings.ts` - Settings module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../Storage.js` | `setItem` | Import |
+| `../ui/Tab.js`  | `Tab`     | Import |
+
+**Exports:**
+
+- Classes: `Settings`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts` - Timeline module
+
+**Internal Dependencies:**
+
+| File                                | Imports                                           | Type   |
+| ----------------------------------- | ------------------------------------------------- | ------ |
+| `../../../../inspector-timeline.js` | `groupTimelineCalls, TimelineCall, TimelineFrame` | Import |
+| `../ui/Tab.js`                      | `Tab`                                             | Import |
+| `../ui/utils.js`                    | `createValueSpan, InspectorElementLike`           | Import |
+
+**Exports:**
+
+- Classes: `Timeline`
+- Interfaces: `TimelineBlock`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/tabs/Viewer.ts` - Viewer module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../Storage.js` | `setItem` | Import |
+| `../ui/List.js` | `List`    | Import |
+| `../ui/Tab.js`  | `Tab`     | Import |
+
+**Exports:**
+
+- Classes: `Viewer`
+- Interfaces: `ViewerCanvasData`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Graph.ts` - Graph module
+
+**Internal Dependencies:**
+
+| File         | Imports                                 | Type   |
+| ------------ | --------------------------------------- | ------ |
+| `./utils.js` | `createValueSpan, InspectorElementLike` | Import |
+
+**Exports:**
+
+- Classes: `Graph`
+- Interfaces: `GraphLine`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Item.ts` - Item module
+
+**Internal Dependencies:**
+
+| File         | Imports                                 | Type   |
+| ------------ | --------------------------------------- | ------ |
+| `./utils.js` | `createValueSpan, InspectorElementLike` | Import |
+
+**Exports:**
+
+- Classes: `Item`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/List.ts` - List module
+
+**Internal Dependencies:**
+
+| File         | Imports                                 | Type               |
+| ------------ | --------------------------------------- | ------------------ |
+| `./Item.js`  | `Item`                                  | Import (type-only) |
+| `./utils.js` | `createValueSpan, InspectorElementLike` | Import             |
+
+**Exports:**
+
+- Classes: `List`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Profiler.ts` - Dockable, resizable inspector shell managing built-in and custom tabs,
+
+**Internal Dependencies:**
+
+| File            | Imports                                 | Type               |
+| --------------- | --------------------------------------- | ------------------ |
+| `../Storage.js` | `getItem, setItem`                      | Import             |
+| `./Style.js`    | `Style`                                 | Import             |
+| `./Tab.js`      | `Tab`                                   | Import (type-only) |
+| `./utils.js`    | `createValueSpan, InspectorElementLike` | Import             |
+
+**Exports:**
+
+- Classes: `Profiler`
+- Interfaces: `ProfilerWindowState`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Style.ts` - Style module
+
+**Exports:**
+
+- Classes: `Style`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Tab.ts` - Tab module
+
+**Internal Dependencies:**
+
+| File         | Imports                                 | Type   |
+| ------------ | --------------------------------------- | ------ |
+| `./utils.js` | `createValueSpan, InspectorElementLike` | Import |
+
+**Exports:**
+
+- Classes: `Tab`
+- Interfaces: `InspectorTabOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/utils.ts` - utils module
+
+**Exports:**
+
+- Interfaces: `InspectorElementLike`
+- Functions: `createValueSpan`, `formatBytes`, `getText`, `setText`, `info`, `splitCamelCase`, `splitPath`
+
+---
+
+### `packages/fourjs/src/compat/addons/inspector/ui/Values.ts` - Values module
+
+**Internal Dependencies:**
+
+| File         | Imports                                 | Type   |
+| ------------ | --------------------------------------- | ------ |
+| `./utils.js` | `createValueSpan, InspectorElementLike` | Import |
+
+**Exports:**
+
+- Classes: `Value`, `ValueButton`, `ValueCheckbox`, `ValueColor`, `ValueNumber`, `ValueSelect`, `ValueSlider`, `ValueString`
 
 ---
 
@@ -30750,13 +31040,13 @@ graph TD
         N56[OrbitControls]
         N57[TransformControls]
         N58[GLTFExporter]
-        N59[geometry-loader]
-        N60[gltf-scene]
-        N61[gltf-surface]
-        N62[GLTFLoader]
-        N63[PLYLoader]
-        N64[STLLoader]
-        N65[...40 more]
+        N59[Extension]
+        N60[Inspector]
+        N61[RendererInspector]
+        N62[Storage]
+        N63[Console]
+        N64[Memory]
+        N65[...59 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31103,10 +31393,10 @@ graph TD
     N42 --> N41
     N49 --> N48
     N55 --> N56
-    N60 --> N61
-    N62 --> N60
-    N63 --> N59
-    N64 --> N59
+    N59 --> N62
+    N60 --> N62
+    N60 --> N63
+    N60 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -31158,17 +31448,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1509   |
+| Total TypeScript Files  | 1528   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475853 |
-| Total Exports           | 9830   |
+| Total Lines of Code     | 477916 |
+| Total Exports           | 9865   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 804    |
-| Total Interfaces        | 1815   |
-| Total Functions         | 2631   |
+| Total Classes           | 828    |
+| Total Interfaces        | 1824   |
+| Total Functions         | 2640   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1445   |
+| Type-only Imports       | 1451   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 
