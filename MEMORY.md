@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`
@@ -6983,3 +6985,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
 
 - 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils (`agy/compat-csm-lights-and-geometry-utils`):** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
+
+- 2026-12-31 — **Compat GLSL/ShaderToy transpiler (`agy/compat-transpiler`):** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).
