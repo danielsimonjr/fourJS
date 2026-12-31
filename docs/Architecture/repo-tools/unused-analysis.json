@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 181,
+    "unusedExportCount": 194,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 169,
+    "referencedInModuleCount": 182,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -157,6 +157,13 @@
       "RhinoTables"
     ],
     "packages/assets/src/vtk-data.ts": ["VtkCells"],
+    "packages/fourjs/src/compat/addons/csm/CSM.ts": [
+      "CSMParameters",
+      "CSMSplitMode"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": [
+      "CSMFrustumParameters"
+    ],
     "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": [
       "CSMShadowNodeData",
       "CSMShadowSplitMode"
@@ -165,6 +172,16 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": [
+      "CubeFaceImage",
+      "CubePixelReader",
+      "CubeRenderTargetLike",
+      "CubeTextureLike"
+    ],
+    "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": [
+      "BreakableMesh",
+      "CutByPlaneOutput"
     ],
     "packages/fourjs/src/compat/addons/offscreen/jank.ts": [
       "JankHandle",
@@ -177,6 +194,14 @@
       "MeshPhysicsUserData",
       "PhysicsMesh"
     ],
+    "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
+      "NormalCompressionEncoding"
+    ],
+    "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts": [
+      "CreateMeshletsOptions",
+      "MeshletResult"
+    ],
+    "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": ["UVsDebugCanvas"],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],
     "packages/fourjs/src/inspector-texture-display.ts": ["PreviewImage"],

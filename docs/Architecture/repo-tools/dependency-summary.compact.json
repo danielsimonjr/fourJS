@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4444,
-    "e": 14620,
+    "f": 4454,
+    "e": 14647,
     "re": 5322
   },
   "s": {
-    "loc": 1152354,
-    "cls": 831,
-    "int": 1995,
-    "fn": 3745,
+    "loc": 1154319,
+    "cls": 837,
+    "int": 2005,
+    "fn": 3750,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2218
+    "co": 2086,
+    "toi": 2224
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,15 +355,19 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 60,
+      "f": 69,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "CSMShadowNode",
         "GLTFExporter",
+        "LightProbeGenerator",
         "SunLightNode",
         "SunShadowNode",
         "sunShadow",
@@ -372,11 +376,7 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
-        "geometryWithRgb",
-        "convertGltf",
-        "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise"
+        "geometryWithRgb"
       ],
       "cls": [
         "MapControls",
@@ -384,8 +384,12 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "CSMShadowNode",
         "GLTFExporter",
+        "LightProbeGenerator",
         "SunLightNode",
         "SunShadowNode",
         "GLTFLoader",
@@ -394,7 +398,9 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
         "Flow",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -531,16 +537,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "CSMShadowNodeData",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTF",
-        "JankOptions",
-        "JankHandle",
-        "OffscreenSceneOptions",
-        "OffscreenSceneHandle",
-        "MeshPhysicsUserData"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike"
       ]
     },
     "packages/fourjs/exports": {

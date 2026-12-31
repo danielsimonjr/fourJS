@@ -22185,6 +22185,98 @@
           "TransformControls"
         ]
       },
+      "packages/fourjs/src/compat/addons/csm/CSM.ts": {
+        "description": "CSM module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Box3", "Matrix4", "Vector3"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera", "OrthographicCamera", "PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["DirectionalLight"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "./CSMFrustum.js",
+            "imports": ["CSMFrustum"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CSM"],
+        "classes": ["CSM"],
+        "interfaces": ["CSMParameters"]
+      },
+      "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": {
+        "description": "CSMFrustum module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector3"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CSMFrustum"],
+        "classes": ["CSMFrustum"],
+        "interfaces": ["CSMFrustumParameters"]
+      },
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts": {
+        "description": "CSMHelper module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group", "Object3D"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["OrthographicCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "./CSM.js",
+            "imports": ["CSM"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["UnlitMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Mesh"]
+          }
+        ],
+        "exports": ["CSMHelper"],
+        "classes": ["CSMHelper"]
+      },
       "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": {
         "description": "CSMShadowNode module",
         "externalDependencies": [],
@@ -22271,6 +22363,38 @@
           "GLTFExporterOptions",
           "GLTFWriter",
           "GLTFExporterPlugin"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": {
+        "description": "LightProbeGenerator module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["SphericalHarmonics3", "Vector3"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["LightProbe"]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["SRGBColorSpace"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LightProbeGenerator"],
+        "classes": ["LightProbeGenerator"],
+        "interfaces": [
+          "CubeFaceImage",
+          "CubeTextureLike",
+          "CubePixelReader",
+          "CubeRenderTargetLike"
         ]
       },
       "packages/fourjs/src/compat/addons/lights/SunLightNode.ts": {
@@ -22659,6 +22783,48 @@
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": {
+        "description": "ConvexObjectBreaker module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Plane", "Vector3"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "ConvexHull",
+              "convexGeometry",
+              "fractureConvexHull",
+              "measureConvexHull",
+              "splitConvexHull",
+              "ConvexSolid",
+              "Point3D"
+            ]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["createMulberry32"]
+          }
+        ],
+        "exports": ["ConvexObjectBreaker"],
+        "classes": ["ConvexObjectBreaker"],
+        "interfaces": ["CutByPlaneOutput"]
+      },
       "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts": {
         "description": "CurveModifierGPU module",
         "externalDependencies": [],
@@ -22837,6 +23003,106 @@
         "exports": ["createNativePhysicsController"],
         "interfaces": ["MeshPhysicsUserData", "NativePhysicsController"],
         "functions": ["createNativePhysicsController"]
+      },
+      "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
+        "description": "FlakesTexture module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["createFlakeNormalMap", "FlakeSurface"]
+          }
+        ],
+        "exports": ["FlakesTexture"],
+        "classes": ["FlakesTexture"]
+      },
+      "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": {
+        "description": "GeometryCompressionUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": [
+              "Int8BufferAttribute",
+              "Int16BufferAttribute",
+              "Uint8BufferAttribute",
+              "Uint16BufferAttribute",
+              "BufferGeometry"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "dequantizeAttribute",
+              "packOctNormals",
+              "packUnsignedNormals",
+              "quantizeAttribute",
+              "quantizeUvs",
+              "unpackOctNormals",
+              "unpackUnsignedNormals",
+              "QuantizedAttribute"
+            ]
+          }
+        ],
+        "exports": ["compressNormals", "compressPositions", "compressUvs"],
+        "functions": ["compressNormals", "compressPositions", "compressUvs"]
+      },
+      "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts": {
+        "description": "MeshletGeometryUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "buildMeshletLODs",
+              "buildMeshlets",
+              "MeshletLevel",
+              "MeshletSet"
+            ]
+          }
+        ],
+        "exports": ["MAX_LODS", "MESHLET_SIZE", "ready", "createMeshlets"],
+        "interfaces": ["CreateMeshletsOptions", "MeshletResult"],
+        "functions": ["createMeshlets"],
+        "constants": ["MAX_LODS", "MESHLET_SIZE", "ready"]
+      },
+      "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": {
+        "description": "UVsDebug module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["uvLayoutSvg"]
+          }
+        ],
+        "exports": ["UVsDebug"],
+        "interfaces": ["UVsDebugCanvas"],
+        "functions": ["UVsDebug"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
@@ -79120,8 +79386,12 @@
         "packages/fourjs/src/compat/addons/controls/MapControls.ts",
         "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
         "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+        "packages/fourjs/src/compat/addons/csm/CSM.ts",
+        "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+        "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
         "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+        "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
         "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
         "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
@@ -79133,6 +79403,7 @@
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+        "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
         "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
         "packages/fourjs/src/compat/addons/offscreen/jank.ts",
         "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
@@ -79140,6 +79411,10 @@
         "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
         "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
         "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
+        "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+        "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
         "packages/fourjs/src/compat/aliases.ts",
         "packages/fourjs/src/compat/animation.ts",
         "packages/fourjs/src/compat/attributes.ts",
