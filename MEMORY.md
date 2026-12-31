@@ -24,6 +24,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **`@fourjs/ui/editor` built-in JSON language service**:
+  `packages/ui/src/editor/language/json-language-service.ts` exports `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` (zero external dependencies, deterministic, bounded nesting depth). Lives strictly under `@fourjs/ui/editor` with `sideEffects: false` so `examples/ui-demo` stays within its gzip budget.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

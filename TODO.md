@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Add pure-TypeScript built-in JSON language service (`analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`) in `@fourjs/ui/editor` with >=95% coverage and zero `ui-demo` bundle impact.
+
 - [x] Verify clearcoat, sheen, thin-film iridescence, and refractive transmission with Beer-Lambert attenuation in the editor CPU path tracer.
 
 - [x] Wire click-to-fold gutter chevrons, sticky-scroll click-to-jump, minimap/custom scrollbar dragging, and inline clickable lightbulb glyph in `@fourjs/ui/editor`.

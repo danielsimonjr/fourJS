@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Built-in JSON language service in `@fourjs/ui/editor`
+
+- Add `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JSON syntax/schema markers, duplicate-key warnings, outline symbols, formatting, hover documentation, and schema-aware completions without external workers.
+
 ### 2026-12-30 — Physical scattering layers in the editor CPU path tracer
 
 - Add clearcoat, sheen, thin-film iridescence, and dielectric transmission with Beer-Lambert volume attenuation (plus their factor maps) to `examples/editor/path-tracer.ts` and `trace-scene.ts`.

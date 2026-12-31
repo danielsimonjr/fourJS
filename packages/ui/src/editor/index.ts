@@ -592,6 +592,18 @@ export {
 
 export { DiffEditor, createDiffEditor } from "./diff-editor.js";
 
+export {
+  analyzeJsonText,
+  formatJsonText,
+  registerJsonLanguageFeatures,
+  type JsonAnalysisOptions,
+  type JsonFormatOptions,
+  type JsonLanguageServiceOptions,
+  type JsonSchemaNode,
+  type JsonValidationResult,
+  type JsonValueType,
+} from "./language/json-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";
