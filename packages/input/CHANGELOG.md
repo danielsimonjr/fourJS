@@ -1,5 +1,12 @@
 # @fourjs/input
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [5b7d2f5]
+  - @fourjs/geometry@0.5.2
+
 ## 0.3.3
 
 ### Patch Changes

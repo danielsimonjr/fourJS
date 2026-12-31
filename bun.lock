@@ -59,7 +59,7 @@
     },
     "packages/assets": {
       "name": "@fourjs/assets",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -83,7 +83,7 @@
     },
     "packages/fourjs": {
       "name": "fourJS",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "@fourjs/animation": "workspace:*",
         "@fourjs/assets": "workspace:*",
@@ -113,7 +113,7 @@
     },
     "packages/geometry": {
       "name": "@fourjs/geometry",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -122,7 +122,7 @@
     },
     "packages/input": {
       "name": "@fourjs/input",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -204,7 +204,7 @@
     },
     "packages/physics-soft": {
       "name": "@fourjs/physics-soft",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -216,7 +216,7 @@
     },
     "packages/render": {
       "name": "@fourjs/render",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -228,7 +228,7 @@
     },
     "packages/render-canvas": {
       "name": "@fourjs/render-canvas",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -237,7 +237,7 @@
     },
     "packages/render-svg": {
       "name": "@fourjs/render-svg",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -246,7 +246,7 @@
     },
     "packages/render-webgl": {
       "name": "@fourjs/render-webgl",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -255,7 +255,7 @@
     },
     "packages/render-webgpu": {
       "name": "@fourjs/render-webgpu",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -272,7 +272,7 @@
     },
     "packages/serialization": {
       "name": "@fourjs/serialization",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -281,7 +281,7 @@
     },
     "packages/text": {
       "name": "@fourjs/text",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -290,7 +290,7 @@
     },
     "packages/ui": {
       "name": "@fourjs/ui",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/input": "workspace:*",

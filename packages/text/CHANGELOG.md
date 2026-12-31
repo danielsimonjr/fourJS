@@ -1,5 +1,13 @@
 # @fourjs/text
 
+## 1.0.2
+
+### Patch Changes
+
+- 5b7d2f5: Speed up repeated-vertex splitting, dense path fills and ear clipping while preserving work limits and output order. Document how to choose a smaller font atlas budget for uploaded fonts.
+- Updated dependencies [5b7d2f5]
+  - @fourjs/geometry@0.5.2
+
 ## 1.0.1
 
 ### Patch Changes
