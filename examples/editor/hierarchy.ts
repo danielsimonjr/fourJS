@@ -1,3 +1,4 @@
+import { relinkLayerTargets } from "./clip-layers.js";
 import { checkCurves } from "./transform-curves.js";
 import { Euler, Matrix4, Quaternion, Vector3 } from "fourJS/math";
 import { checkCapacity, newId, object } from "./project.js";
@@ -513,7 +514,8 @@ export function hierarchy(session: Session, redraw: () => void) {
         };
       return next;
     });
-    const settings = session.settings;
+    const settings =
+      session.settings && relinkLayerTargets(session.settings, item.id, id);
     apply(
       items,
       id,

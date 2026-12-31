@@ -53,8 +53,44 @@ export function rotationQuaternion([x, y, z]: Vec) {
   });
 }
 
+/** Apply a weighted rotation delta in the current local frame. */
+export function addLocalRotation(
+  base: Vec,
+  reference: Vec,
+  sample: Vec,
+  weight: number,
+  frames?: readonly Keyframe[],
+  sourceStart = 0,
+): Vec {
+  if (reference.every((v, i) => v === sample[i]) || !weight) return base;
+  // Pick one convention for the entire source. Reducing an authored Euler turn
+  // to the shortest arc on each frame would reverse it halfway through.
+  const shortest =
+    !frames?.length ||
+    frames[segment(frames, sourceStart)].interpolation?.rotation ===
+      "spherical";
+  const target = shortest
+    ? sample
+    : (reference.map((a, i) => a + (sample[i] - a) * weight) as Vec);
+  const delta = rotationQuaternion(reference)
+    .invert()
+    .multiply(rotationQuaternion(target));
+  const result = rotationQuaternion(base).multiply(
+    shortest ? new Quaternion().slerp(delta, weight) : delta,
+  );
+  const { x, y, z } = new Euler().setFromQuaternion(result, "XYZ");
+  return [x, y, z].map((angle, i) => {
+    const degrees = angle / rad;
+    const guide = shortest
+      ? base[i]
+      : base[i] + (sample[i] - reference[i]) * weight;
+    const lifted = degrees + 360 * Math.round((guide - degrees) / 360);
+    return Math.abs(lifted) <= 36000 ? lifted : lifted % 360;
+  }) as Vec;
+}
+
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
-function spherical(a: Vec, b: Vec, u: number): Vec {
+export function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
   const q = rotationQuaternion(a).slerp(rotationQuaternion(b), u);
   const { x, y, z } = new Euler().setFromQuaternion(q, "XYZ");

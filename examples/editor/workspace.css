@@ -590,3 +590,73 @@ aside {
   outline: 2px solid #291965;
   outline-offset: 1px;
 }
+
+#properties {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.layer-bar {
+  border-bottom: 1px solid var(--stroke);
+  padding: 7px 12px;
+}
+.layer-bar button {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 6px;
+}
+.clip-layer {
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 4px 8px;
+}
+.clip-layer .inline {
+  flex-wrap: wrap;
+}
+.clip-layer legend {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-notice {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.layer-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.target-dialog input[type="search"] {
+  width: 100%;
+}
+.target-list {
+  overflow: auto;
+  max-height: min(42dvh, 340px);
+  margin-block: 10px;
+  border-block: 1px solid var(--stroke);
+}
+.target-list label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.target-list label:hover {
+  background: #f1f1f6;
+}
+.target-dialog .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.target-dialog output {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}

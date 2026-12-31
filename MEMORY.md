@@ -8,7 +8,58 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog:**
+  Wired `registerJsLanguageFeatures` from `@fourjs/ui/editor` into `examples/editor/script-intellisense.ts` so the script dialog surfaces live syntax diagnostics, symbols, folding, and highlights alongside `this`/`FOUR`/`THREE`/`scene`/`camera` IntelliSense. Added full RGB `cineon`, `agx`, and `neutral` tone-mapping curves matching native `@fourjs/render` (`filmicMatrices`) and secondary-bounce linear-space distance fog in `examples/editor/path-tracer.ts` while preserving primary-surface fog display compositing.
+
+- **2026-12-30 — `@fourjs/ui/editor` built-in HTML5 language service:**
+  Added pure-TS `analyzeHtmlText`, `formatHtmlText`, and
+  `registerHtmlLanguageFeatures` (`packages/ui/src/editor/language/html-language-service.ts`),
+  providing live syntax and duplicate-attribute diagnostics (`MAX_NESTING_DEPTH = 64`),
+  outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic
+  formatting, hover docs, and tag/closing-tag/attribute/value completions. Tree-shakes
+  completely out of `ui-demo`.
+
+- **2026-12-30 — Editor CPU path tracer sprites/lines/points & Object JSON CubeTexture conversion:**
+  `examples/editor/trace-scene.ts` now tessellates `CameraFacingSprite` (via `worldMatrixForView`), line meshes (`lines`/`line-strip`/`line-loop`), and `PointCloud` / point meshes into world-space camera-aligned quads/ribbons within the 500k triangle budget, converting sRGB sprite/point tints to linear RGB for the path tracer. `examples/editor/model-world.ts` now projects 6-face SDR (`rgba8unorm`) and HDR (`rgba16float`) Object JSON `CubeTexture` backgrounds/environments into equirectangular panoramas using the exact inverse of `equirectangularToCube`, with a pure-TS PNG fallback when `document` is absent.
+
+- **2026-12-30 — `@fourjs/ui/editor` built-in CSS language service:**
+  Added pure-TS `analyzeCssText`, `formatCssText`, and
+  `registerCssLanguageFeatures` (`packages/ui/src/editor/language/css-language-service.ts`),
+  providing live diagnostics, outline symbols, `DocumentColorProvider`
+  (hex/`rgb`/`rgba` detection + presentations), formatting, hover docs, and
+  property/value/`@`-rule completions. Tree-shakes completely out of `ui-demo`.
+
+- **2026-12-30 — Editor animated MD2 clips & OBJ + MTL export:**
+  `examples/editor/md2-import.ts` resolves local companion skin textures from
+  `Md2Asset.skins` and converts 2–5 frame MD2 files into named `MorphWeights`
+  targets plus 6 fps named `ClipRange` morph-weight keyframes (respecting
+  `MAX_MORPH_TARGETS = 4`, with static frame-0 fallback for >5 frames).
+  `examples/editor/obj-mtl.ts` adds `obj-mtl` export (`OBJ + MTL (.zip)`)
+  packaging `<scene>.obj` (`mtllib` + `usemtl`) and `<scene>.mtl` (`Kd` in sRGB
+  matching `instantiateObj`, `Ks`, `Ns`, `Pr`, `Pm`, `Ke`, `d`, `illum`) in a
+  local ZIP archive via `writeModelArchive`.
+
+- **2026-12-30 — Editor CPU path tracer physical layers:** `traceScene` only
+  serializes `clearcoat`, `sheenColor`, `transmission`, and `iridescence` fields
+  onto `TraceMesh` when active (`> 0`), keeping default standard surfaces on the
+  existing bit-for-bit deterministic sampling path. Transmissive surfaces refract
+  via Snell's law (with TIR fallback), attenuate by Beer-Lambert volume
+  absorption, and allow partial shadow transmission.
+
+- **2026-12-30 — `@fourjs/ui/editor` secondary DOM pointer polish:** Mounted
+  the inline quick-fix lightbulb on `rootEl` (aligned to `glyphMarginLeft + 2`)
+  rather than inside `gutterLayer` so pooled gutter row indexing remains
+  1-to-1 with `linesLayer`. Custom vertical/horizontal scrollbars and minimap
+  drags track pointer movement on `document` until `mouseup` so drags never
+  stall when leaving the 10 px track.
+
 ## Standing facts
+
+- 2026-12-30 — **Editor scripted lights, camera lens, and script IntelliSense**:
+  `examples/editor/playback-worker.js` and `script-runtime.ts` reuse columns 10–13 of the fixed 14-column `Float64Array` packet for lights (`color` RGB + `intensity`) and cameras (`fov`, `zoom`, `0`, `0`) because lights and cameras never have `paint`. This keeps `script-host.html` and its desktop CSP SHA-256 hash unchanged while preserving strict host bounds (`intensity` in `[0, 10000]`, `fov` in `[1, 179]`, `zoom` in `[0.01, 100]`, camera cols 12–13 strictly `0`). `examples/editor/script-intellisense.ts` wires `@fourjs/ui/editor` completions and hover docs for the script dialog.
+
+- 2026-12-30 — **`@fourjs/ui/editor` built-in JSON language service**:
+  `packages/ui/src/editor/language/json-language-service.ts` exports `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` (zero external dependencies, deterministic, bounded nesting depth). Lives strictly under `@fourjs/ui/editor` with `sideEffects: false` so `examples/ui-demo` stays within its gzip budget.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
@@ -6989,3 +7040,15 @@ A clip is a named window onto the project timeline. Editing or splitting a range
 ### 2026-12-30 — Opt-in preview paint
 
 Script approval pins the exact source strings sent to the isolated playback worker. Each result row contains 14 finite values. The last four are bounded linear RGB and opacity, all zero on ineligible items. A still samples a fresh simulation once at the selected time and does not replay input history.
+
+## 2026-12-30 — FBX animation in editor projects
+
+FBX animation addresses model nodes and progressive channels by index. Preserve the correspondence through scene conversion and split a channel wherever a target reaches full weight. The editor supports four animated targets per mesh and rejects larger animated sets before replacing the project.
+
+## 2026-12-31 — Editor 3-axis world rotations and CPU path tracer mip filtering
+
+`examples/editor` stores optional `backgroundRotationX`/`Z` and `environmentRotationX`/`Z` (omitted when zero so existing project snapshots remain identical), round-trips full XYZ Euler angles in Object JSON, passes all three axes to `setCubeBackground`, and transforms cube directions in `sampleTraceMap` via the transposed 3x3 Euler rotation matrix (`TraceMap.rotationMatrix`). The CPU path tracer lazily builds linear-space box-filtered mip pyramids in a `WeakMap` (`trace-material.ts`) and computes primary-ray UV footprint LOD via ray-plane differentials plus bounce roughness bias (`path-tracer.ts`).
+
+## 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+`packages/ui/src/editor/language/js-language-service.ts` completes the built-in pure-TypeScript web language service quartet (`JSON`, `CSS`, `HTML5`, `JS/TS`) in `@fourjs/ui/editor` with zero external workers and zero `ui-demo` bundle impact, providing live syntax diagnostics (including `MAX_NESTING_DEPTH = 64`), outline symbols, folding ranges, identifier highlights, go-to-definition, symbol rename, hover docs, and member/local/global/keyword completions.

@@ -15,10 +15,12 @@ const attributes = ["title", "aria-label", "placeholder"];
 const skip =
   '[translate="no"], #items, #toast, .revisions, .script-line, .script-code, [contenteditable], pre, code, svg, script, style';
 const labels =
-  'button, h2, h3, summary, .row > span:first-child, .shortcut, #hints > span, #stats > span, #status, #properties .empty, #tracks span, [role="tab"]';
+  'button, h2, h3, summary, .layer-notice, .row > span:first-child, .shortcut, #hints > span, #stats > span, #status, #properties .empty, #tracks span, [role="tab"]';
 // Only options with a fixed list of labels. Parent, resource and camera lists contain user names.
 const fixedOptions = new Set([
   "Clip",
+  "Layer target",
+  "Layer mode",
   "Space",
   "Environment",
   "Background type",
@@ -29,6 +31,11 @@ const fixedOptions = new Set([
   "Type",
   "Side",
   "Modifier",
+  "Mapped texture",
+  "Wrap U",
+  "Wrap V",
+  "Magnification",
+  "Minification",
   "Blending",
   "Position interpolation",
   "Scale interpolation",

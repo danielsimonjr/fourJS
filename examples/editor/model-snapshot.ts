@@ -10,6 +10,7 @@ import {
   type Material,
 } from "fourJS/materials";
 import { Euler, linearToSrgb, Matrix3 } from "fourJS/math";
+import { nativeSampling, type UvSlot } from "./texture-uv.js";
 import { CameraFacingSprite, Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
@@ -22,7 +23,7 @@ import {
   type Node,
   type Skeleton,
 } from "fourJS/scene";
-import type { MapSlot, SurfaceOptions } from "./material-options.js";
+import { factorMaps, type SurfaceOptions } from "./material-options.js";
 import { spriteBlending } from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
@@ -246,6 +247,16 @@ export class ModelSnapshot {
       if (Object.keys(surface).length) item.surface = surface;
       return;
     }
+    const remember = (slot: UvSlot, map: unknown) => {
+      if (
+        !(map instanceof Texture) ||
+        (item.mesh?.mode && item.mesh.mode !== "triangles")
+      )
+        return;
+      const binding = nativeSampling(material, slot, map);
+      if (binding) (surface.sampling ??= {})[slot] = binding;
+    };
+    if (image) remember("texture", material.map);
     item.metalness = material.metalness;
     item.roughness = material.roughness;
     if (material instanceof PointMaterial) {
@@ -296,10 +307,11 @@ export class ModelSnapshot {
         surface.sheenColor = swatch(material.sheenColor.map((c) => c / sheen));
       }
     }
-    const slots: [MapSlot, unknown][] = [
+    const factors = factorMaps(material);
+    const slots: [Exclude<UvSlot, "texture">, unknown][] = [
       [material.heightMapped ? "bump" : "normal", material.normalMap],
-      ["roughness", material.roughnessMap],
-      ["metalness", material.metalnessMap],
+      ["roughness", factors.roughness],
+      ["metalness", factors.metalness],
       ["emissive", material.emissiveMap],
       ["ao", material.occlusionMap],
       ["light", material.lightMap],
@@ -321,9 +333,14 @@ export class ModelSnapshot {
       if (Object.keys(surface.maps).length + Number(!!image) >= 8)
         throw new Error("A material can use up to eight texture maps.");
       surface.maps[key] = uri;
+      remember(key, tex);
     }
     const normal = Math.max(-10, Math.min(10, material.normalScale));
-    if (surface.maps?.normal) surface.normalScale = normal;
+    if (surface.maps?.normal) {
+      surface.normalScale = normal;
+      const y = material.normalScaleY * (material.normalMapFlipY ? -1 : 1);
+      if (y !== normal) surface.normalScaleY = Math.max(-10, Math.min(10, y));
+    }
     if (surface.maps?.bump) surface.bumpScale = normal;
     if (surface.maps?.ao) surface.aoIntensity = material.occlusionStrength;
     if (surface.maps?.light)
@@ -367,6 +384,7 @@ export class ModelSnapshot {
     if (normals) mesh.normals = Array.from(normals);
     if (tangents) mesh.tangents = Array.from(tangents);
     if (uvs) mesh.uvs = Array.from(uvs);
+    if (geometry.uvs1) mesh.uvs1 = Array.from(geometry.uvs1);
     if (colors) mesh.colors = Array.from(colors);
     item.kind = "Mesh";
     item.mesh = mesh;
@@ -491,7 +509,12 @@ export class ModelSnapshot {
           this.#append(item, name, parentId);
         }
       } else {
-        if (item.kind === "Group" && !item.bone && !node.children.length)
+        if (
+          item.kind === "Group" &&
+          !item.bone &&
+          !keys &&
+          !node.children.length
+        )
           return;
         this.#append(item, name, parentId);
       }
