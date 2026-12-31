@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 223,
+    "unusedExportCount": 231,
     "unreferencedAnywhereCount": 14,
-    "referencedInModuleCount": 209,
+    "referencedInModuleCount": 217,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -261,6 +261,26 @@
       "SplatAssetWithHarmonics"
     ],
     "packages/fourjs/src/compat/addons/objects/Sky.ts": ["SkyUniforms"],
+    "packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts": [
+      "BokehPassParams"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts": [
+      "GTAODenoiseParameters",
+      "GTAOMaterialParameters"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts": [
+      "HalftonePassParams"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts": [
+      "LUTPassOptions",
+      "LUTPassTexture"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts": [
+      "RenderPixelatedPassOptions"
+    ],
+    "packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts": [
+      "SSRPassOptions"
+    ],
     "packages/fourjs/src/compat/addons/utils/SortUtils.ts": [
       "ThreeRadixSortOptions"
     ],

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4814
+  totalFiles: 4832
   totalModules: 6
-  totalExports: 15818
+  totalExports: 15850
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -15098,6 +15098,103 @@ modules:
         - file: packages/fourjs/src/compat/addons/loaders/STLLoader.ts
           imports:
             - STLLoader
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-postprocessing-passes.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveRenderTargetCount
+            - renderTargetMemoryBytes
+            - validateEffectRenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/aliases.ts
+          imports:
+            - threeAliases
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/LUTCubeLoader.ts
+          imports:
+            - LUTCubeLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/EffectComposer.ts
+          imports:
+            - EffectComposer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts
+          imports:
+            - FilmPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts
+          imports:
+            - SMAAPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts
+          imports:
+            - GlitchPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts
+          imports:
+            - LUTPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts
+          imports:
+            - HalftonePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts
+          imports:
+            - BokehPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts
+          imports:
+            - OutlinePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts
+          imports:
+            - RenderPixelatedPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+          imports:
+            - SSAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts
+          imports:
+            - TAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts
+          imports:
+            - SSAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts
+          imports:
+            - GTAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts
+          imports:
+            - SAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts
+          imports:
+            - SSRPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts
+          imports:
+            - RenderTransitionPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts
+          imports:
+            - CubeTexturePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts
+          imports:
+            - MaskPass
+            - ClearMaskPass
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-primitives.test.mjs:
@@ -89181,6 +89278,43 @@ modules:
           typeOnly: true
       exports:
         - BloomPass
+    packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createOpticalBokehPasses
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - BokehPassParams
+        - BokehPass
     packages/fourjs/src/compat/addons/postprocessing/ClearPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89209,6 +89343,37 @@ modules:
           typeOnly: false
       exports:
         - ClearPass
+    packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - setCubeBackground
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - restoreAfter
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - CubeTexturePass
     packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89235,6 +89400,12 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - RenderTarget
+            - RenderTargetTexture
+          typeOnly: false
         - file: packages/fourjs/src/frame-timer.ts
           imports:
             - FrameTimer
@@ -89261,6 +89432,11 @@ modules:
             - restoreAfter
             - PassRenderer
             - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - compositeCoverageMask
+            - ensureLinearTarget
           typeOnly: false
       exports:
         - EffectComposer
@@ -89296,6 +89472,201 @@ modules:
           typeOnly: false
       exports:
         - FilmPass
+    packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - createGroundTruthAmbientOcclusionPasses
+            - GroundTruthAmbientOcclusionOptions
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - GTAOMaterialParameters
+        - GTAODenoiseParameters
+        - GTAOPass
+    packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - GlitchPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - GlitchPass
+    packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createRgbHalftonePasses
+            - HalftoneBlendMode
+            - HalftoneShape
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - submitPasses
+          typeOnly: false
+      exports:
+        - HalftonePassParams
+        - HalftonePass
+    packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - ColorLutEffect
+            - ColorLutSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Data3DTexture
+            - DataTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - LUTPassTexture
+        - LUTPassOptions
+        - LUTPass
+    packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+            - RenderTargetTexture
+          typeOnly: true
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+          typeOnly: false
+      exports:
+        - MaskPass
+        - ClearMaskPass
+    packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SelectiveOutlinePass
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - OutlinePass
     packages/fourjs/src/compat/addons/postprocessing/OutputPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89412,6 +89783,258 @@ modules:
           typeOnly: true
       exports:
         - RenderPass
+    packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderPixelatedPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - RenderPixelatedPassOptions
+        - RenderPixelatedPass
+    packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createSceneTransitionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - RenderTransitionPass
+    packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createScalableObscurancePasses
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - SAOPass
+    packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SmaaPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - submitPasses
+          typeOnly: false
+      exports:
+        - SMAAPass
+    packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SSAARenderPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - ColorRepresentation
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - SSAARenderPass
+    packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createAmbientOcclusionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+          typeOnly: false
+      exports:
+        - SSAOPass
+    packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - createScreenSpaceReflectionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+          typeOnly: false
+      exports:
+        - SSRPassOptions
+        - SSRPass
     packages/fourjs/src/compat/addons/postprocessing/SavePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89441,6 +90064,44 @@ modules:
           typeOnly: false
       exports:
         - SavePass
+    packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - TemporalAntialiasingPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - ColorRepresentation
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+            - PassTarget
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+          imports:
+            - SSAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - TAARenderPass
     packages/fourjs/src/compat/addons/postprocessing/TexturePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89539,6 +90200,46 @@ modules:
           typeOnly: false
       exports:
         - bloomSurface
+    packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+            - ShaderGraph
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - RenderTarget
+            - EffectRenderPass
+            - RenderTargetTexture
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Camera
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+            - PassTarget
+          typeOnly: true
+      exports:
+        - compositeCoverageMask
+        - ensureLinearTarget
+        - ensureScratchPair
+        - resolveDepthSource
+        - submitPasses
+        - toClearTuple
+        - presentToScreen
     packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -143487,29 +144188,29 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4814
-  totalSourceFiles: 4814
+  totalTypeScriptFiles: 4832
+  totalSourceFiles: 4832
   totalModules: 6
-  totalLinesOfCode: 1212370
-  totalExports: 15818
-  entryRoots: 219
-  reachableFiles: 1734
+  totalLinesOfCode: 1214892
+  totalExports: 15850
+  entryRoots: 235
+  reachableFiles: 1751
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 32
-  totalTypeOnlyImports: 2391
+  totalTypeOnlyImports: 2430
   noImporterFileCount: 12
-  unusedExportsCount: 223
+  unusedExportsCount: 231
   circularDepsTruncated: false
   runtimeCyclicComponents: 1
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 2
   typeOnlyFilesInCycles: 43
-  totalClasses: 1088
-  totalInterfaces: 2071
-  totalFunctions: 4084
+  totalClasses: 1105
+  totalInterfaces: 2078
+  totalFunctions: 4091
   totalTypeGuards: 79
   totalEnums: 25
   totalConstants: 2330
@@ -143597,6 +144298,22 @@ reachability:
     - packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts
     - packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts
     - packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts
     - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
     - packages/fourjs/src/compat/addons/lines/Line2.ts
     - packages/fourjs/src/compat/addons/lines/LineSegments2.ts
@@ -143735,7 +144452,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1734
+  reachableCount: 1751
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

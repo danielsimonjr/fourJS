@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4814,
+  "totalFiles": 4832,
   "byDisposition": {
-    "reachable": 1515,
-    "build-entry": 219,
+    "reachable": 1516,
+    "build-entry": 235,
     "test-only": 4,
     "orphan": 12,
-    "test": 2786,
+    "test": 2787,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2786,
-    "src": 1750,
+    "tests": 2787,
+    "src": 1767,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 1002,
+    "fourJS": 1020,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -6624,11 +6624,25 @@
       "loc": 87
     },
     {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 105
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/postprocessing/ClearPass.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 46
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 64
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
@@ -6642,7 +6656,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 287
+      "loc": 375
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/FXAAPass.ts",
@@ -6657,6 +6671,48 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 52
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 197
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 55
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 136
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 179
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 93
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/OutputPass.ts",
@@ -6680,11 +6736,67 @@
       "loc": 78
     },
     {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 119
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 123
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 73
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 98
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 94
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 130
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/postprocessing/SavePass.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 99
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 94
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/TexturePass.ts",
@@ -6706,6 +6818,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 69
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 159
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
@@ -6782,7 +6901,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 264
+      "loc": 296
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -10129,6 +10248,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 298
+    },
+    {
+      "file": "packages/fourjs/tests/compat-postprocessing-passes.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 480
     },
     {
       "file": "packages/fourjs/tests/compat-primitives.test.mjs",
