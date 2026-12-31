@@ -23,9 +23,10 @@ import {
   getNodeWorldPosition,
   type Node,
 } from "fourJS/scene";
-import { buildObject, linearColor } from "./objects.ts";
-import { buildImportedMesh } from "./imported-mesh.ts";
-import type { Item, ViewSettings, Vec } from "./types.ts";
+import { cameraLens } from "./camera-lens.js";
+import { buildObject, linearColor } from "./objects.js";
+import { buildImportedMesh } from "./imported-mesh.js";
+import type { Item, ViewSettings, Vec } from "./types.js";
 
 /** Construct native scene objects. Ambient contributions are accumulated on Scene. */
 export function buildSceneNode(item: Item): Node {
@@ -56,26 +57,19 @@ export function buildSceneNode(item: Item): Node {
 /** Refresh a lens for the live canvas or a differently proportioned export. */
 export function updateLens(node: Node, item: Item, aspect: number) {
   if (!(node instanceof Camera)) return;
-  const lens = item.camera;
-  node.near = Math.max(0.001, lens?.near ?? 0.1);
-  node.far = Math.max(node.near + 0.01, lens?.far ?? 1000);
+  const lens = cameraLens(item.camera, aspect);
+  node.near = lens.near;
+  node.far = lens.far;
   if (node instanceof PerspectiveCamera) {
-    node.zoom = lens?.zoom ?? 1;
+    node.zoom = lens.zoom;
     node.aspect = aspect;
-    node.fieldOfView = ((lens?.fov ?? 50) * Math.PI) / 180;
+    node.fieldOfView = (lens.fov * Math.PI) / 180;
   } else if (node instanceof OrthographicCamera) {
-    node.zoom = lens?.zoom ?? 1;
-    if (lens?.customFrustum) {
-      node.left = lens.left ?? -3;
-      node.right = lens.right ?? 3;
-      node.top = lens.top ?? 3;
-      node.bottom = lens.bottom ?? -3;
-    } else {
-      node.top = (lens?.size ?? 6) / 2;
-      node.bottom = -node.top;
-      node.right = node.top * aspect;
-      node.left = -node.right;
-    }
+    node.zoom = lens.zoom;
+    node.left = lens.left;
+    node.right = lens.right;
+    node.top = lens.top;
+    node.bottom = lens.bottom;
   }
   node.updateProjectionMatrix(node.projectionDepthRange);
 }

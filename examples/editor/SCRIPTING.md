@@ -20,6 +20,24 @@ function update(event) {
 
 Each script receives its object’s preview copy as `this`. Its `position`, `rotation` and `scale` have `x`, `y` and `z` components and support `set(x, y, z)`, `setScalar(s)` and `multiplyScalar(s)`. Angles use radians in scripts and degrees in the inspector. Read `this.name` and set `this.visible` to show or hide the object. Scripts on the same object share this copy. Playback adds position and rotation changes to the animated pose and multiplies scale changes into it. Stopping leaves the original project unchanged.
 
+Use `FOUR` for fourJS vectors, matrices, colors, quaternions, Euler angles, common geometric primitives and `MathUtils`. The worker also exposes `Object3D`, `Group`, `Scene`, `PerspectiveCamera` and `OrthographicCamera` through the same namespace. The legacy spelling `THREE` points to that same set of fourJS constructors. The editor does not download a second engine.
+
+The global `camera` is the preview copy of the selected scene camera. It is `null` when using the editor view. The worker copies the scene hierarchy and lens at startup. The camera tracks the viewport aspect ratio unless you choose a custom frustum. Video export uses the output dimensions. Use `this.quaternion`, `this.translateZ()` or `this.lookAt()` to move an object. Creating extra objects, editing the lens or reparenting copies in the worker does not change the project or the rendered hierarchy.
+
+For example, attach this script to a scene camera and choose that camera for playback. The camera turns toward the world origin and moves along its own viewing axis.
+
+```js
+const origin = new FOUR.Vector3();
+
+function start() {
+  if (this === camera) this.lookAt(origin);
+}
+
+function update(event) {
+  if (this === camera) this.translateZ(-event.delta / 1000);
+}
+```
+
 Declare any of these functions in the script.
 
 | Function                                                                               | When it runs                                                                                                                                                                               |
@@ -84,6 +102,6 @@ Each object can store eight scripts of up to 65,536 characters each. One preview
 
 Choose **Render → Image…** for a PNG or JPEG, or **Render → Video…** for a silent WebM clip. Choose the editor view or a scene camera, set the shading mode and output size, then press **Render**. The download omits editor overlays. Cancel during rendering to discard the result and return to the editor.
 
-Video starts at timeline zero and respects playback speed and looping. Choose a duration in seconds, frame rate from 1 to 60 fps and target bitrate from 2 to 12 Mbps. Frames are sampled at fixed intervals, so a slow render keeps its timing. The last frame rounds the clip up to a whole number of frames. Approve scripts at the prompt to include their animation in the video. Cancel the prompt for keyframes alone.
+Video uses the selected clip or the full timeline and respects playback speed, direction and looping. Choose a duration in seconds, frame rate from 1 to 60 fps and target bitrate from 2 to 12 Mbps. Frames are sampled at fixed intervals, so a slow render keeps its timing. The last frame rounds the clip up to a whole number of frames. Approve scripts at the prompt to include their animation in the video. Cancel the prompt for keyframes alone.
 
 Video export requires VP8 encoding through WebCodecs over HTTPS or localhost. Dimensions must be even, from 16 to 4,096 pixels per side. The editor limits a single video to 600 seconds, 18,000 frames and 128 MiB of compressed video. Reduce duration or bitrate if the estimate exceeds the limit.

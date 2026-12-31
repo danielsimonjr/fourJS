@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1579,
-    "totalTestFiles": 2053,
+    "totalTestFiles": 2058,
     "testedCount": 1360,
     "untestedCount": 219,
     "coveragePercent": "86.1",
@@ -31707,6 +31707,7 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-playback.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32237,7 +32238,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32344,7 +32347,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32453,7 +32458,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32669,7 +32676,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -32776,7 +32785,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -33390,7 +33401,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/hostile-side-files.test.ts"
+      "packages/fourjs/tests/hostile-side-files.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/arrow-helper.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33446,7 +33458,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/attribute-updates.ts": [],
     "packages/fourjs/src/compat/attributes.ts": [
@@ -33510,7 +33523,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/audio.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33567,7 +33581,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/basic.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33633,7 +33648,8 @@
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
-      "packages/fourjs/tests/three-observer-methods.test.mjs"
+      "packages/fourjs/tests/three-observer-methods.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/camera-helper.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33689,7 +33705,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/cameras.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33750,7 +33767,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/classic-lights.ts": [],
     "packages/fourjs/src/compat/classic-materials.ts": [
@@ -33807,7 +33825,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/color-management.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33863,7 +33882,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/compressed-loader.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33919,7 +33939,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/compressed-texture.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -33975,7 +33996,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/console.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34031,7 +34053,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/constants.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34088,7 +34111,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/controls.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34145,7 +34169,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/r187-controls-base.test.mjs"
+      "packages/fourjs/tests/r187-controls-base.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/curves.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34202,7 +34227,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/events.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34258,7 +34284,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/file-loader.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34317,7 +34344,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/fog.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34377,7 +34405,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/geometry.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34440,7 +34469,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/graph-material.ts": [],
     "packages/fourjs/src/compat/helper-parts.ts": [],
@@ -34498,7 +34528,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/image-loaders.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34555,7 +34586,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/image-utils.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34620,7 +34652,8 @@
       "packages/fourjs/tests/compat-wavefront.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
-      "packages/fourjs/tests/three-observer-methods.test.mjs"
+      "packages/fourjs/tests/three-observer-methods.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/instance-batching.ts": [
       "packages/fourjs/tests/compat-instanced-mesh.test.mjs"
@@ -34679,7 +34712,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/interleaved.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34742,7 +34776,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/interpolant.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34804,7 +34839,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/hostile-side-files.test.ts"
+      "packages/fourjs/tests/hostile-side-files.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/json-resources.ts": [],
     "packages/fourjs/src/compat/light-helpers.ts": [
@@ -34861,7 +34897,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/lights.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34921,7 +34958,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loader-utils.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -34979,7 +35017,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loaders.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35042,7 +35081,8 @@
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hierarchy-depth-limit.test.ts",
-      "packages/fourjs/tests/three-primitive-budget.test.ts"
+      "packages/fourjs/tests/three-primitive-budget.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loading-manager.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35102,7 +35142,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/lod.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35158,7 +35199,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/matcap.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35214,7 +35256,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/material-id.ts": [],
     "packages/fourjs/src/compat/material.ts": [
@@ -35281,7 +35324,8 @@
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
-      "packages/fourjs/tests/three-observer-methods.test.mjs"
+      "packages/fourjs/tests/three-observer-methods.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/math.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35344,7 +35388,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/mesh-geometry.ts": [],
     "packages/fourjs/src/compat/mesh.ts": [
@@ -35406,7 +35451,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/object3d.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35474,7 +35520,8 @@
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/pmrem.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35538,7 +35585,8 @@
       "packages/fourjs/tests/r187-tsl-effects.test.mjs",
       "packages/fourjs/tests/r187-tsl-functions.test.mjs",
       "packages/fourjs/tests/r187-tsl-scopes.test.mjs",
-      "packages/fourjs/tests/tsl-functions-types.test.ts"
+      "packages/fourjs/tests/tsl-functions-types.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/primitive-materials.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35594,7 +35642,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/primitives.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35650,7 +35699,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/property-binding.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35712,7 +35762,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/hostile-side-files.test.ts"
+      "packages/fourjs/tests/hostile-side-files.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/property-mixer.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35774,7 +35825,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/hostile-side-files.test.ts"
+      "packages/fourjs/tests/hostile-side-files.test.ts",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/raycaster.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35832,7 +35884,8 @@
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
-      "packages/fourjs/tests/scene-traversal-depth.test.mjs"
+      "packages/fourjs/tests/scene-traversal-depth.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/renderer.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35888,7 +35941,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/shadow-map.ts": [],
     "packages/fourjs/src/compat/shadow-material.ts": [
@@ -35945,7 +35999,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/shadows.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36005,7 +36060,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/shapes.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36063,7 +36119,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/skeleton.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36119,7 +36176,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/skinning.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36175,7 +36233,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/sprite.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36231,7 +36290,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/standard.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36291,7 +36351,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/surface-materials.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36347,7 +36408,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/texture-utils.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36403,7 +36465,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/texture.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36468,7 +36531,8 @@
       "packages/fourjs/tests/compat-wavefront.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
-      "packages/fourjs/tests/three-observer-methods.test.mjs"
+      "packages/fourjs/tests/three-observer-methods.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/three.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36524,7 +36588,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/time.ts": [
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -36581,7 +36646,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/tsl-attribute-bindings.ts": [],
     "packages/fourjs/src/compat/tsl-attributes.ts": [
@@ -36806,7 +36872,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/webgpu-lights.ts": [
       "packages/fourjs/tests/compat-block-textures.test.mjs",
@@ -36910,7 +36977,8 @@
       "packages/fourjs/tests/compat-tsl-values.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
       "packages/fourjs/tests/compat-uniforms.test.mjs",
-      "packages/fourjs/tests/compat-xr.test.mjs"
+      "packages/fourjs/tests/compat-xr.test.mjs",
+      "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/xr-manager.ts": [],
     "packages/fourjs/src/compat/xr-views.ts": [],
@@ -38283,7 +38351,9 @@
       "tests/integration/analytic-picking.test.ts",
       "tests/integration/bvh.test.ts",
       "tests/integration/camera-rigs.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/gltf-custom-attributes.test.ts",
       "tests/integration/gltf-scene.test.ts",
       "tests/integration/look-at.test.ts",
@@ -39682,7 +39752,9 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/geometry.ts": [
-      "tests/integration/editor-model-formats.test.ts"
+      "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-track-limits.test.ts"
     ],
     "packages/fourjs/src/glb-material-textures.ts": [
       "packages/fourjs/tests/export-mesh-scene.test.ts",
@@ -41837,8 +41909,10 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/materials.ts": [
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/scene-editor-renderer.test.ts",
       "tests/integration/starfall-pier.test.ts"
     ],
@@ -42056,6 +42130,8 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/math.ts": [
+      "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-trace-environment.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts",
@@ -44210,9 +44286,12 @@
     ],
     "packages/fourjs/src/render.ts": [
       "packages/fourjs/tests/shape-serializers.test.ts",
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-trace-environment.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/skyreef.test.ts",
       "tests/integration/starfall-pier.test.ts"
@@ -45100,8 +45179,11 @@
       "tools/reference/babylon/physics.test.mjs"
     ],
     "packages/fourjs/src/scene.ts": [
+      "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-model-formats.test.ts",
+      "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-tracing.test.ts",
+      "tests/integration/editor-track-limits.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/scene-editor-renderer.test.ts",
@@ -48478,6 +48560,7 @@
     ],
     "packages/fourjs/src/ui/editor.ts": [
       "tests/integration/editor-lines.test.ts",
+      "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-project.test.ts"
     ],
     "packages/fourjs/src/ui.ts": [
@@ -490237,6 +490320,20 @@
       "packages/render/src/depth-composite.ts"
     ],
     "tests/integration/dev-build-mode.test.ts": [],
+    "tests/integration/editor-clips.test.ts": [],
+    "tests/integration/editor-interpolation.test.ts": [
+      "packages/fourjs/src/math.ts",
+      "packages/fourjs/src/scene.ts",
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/materials.ts"
+    ],
     "tests/integration/editor-lines.test.ts": [
       "packages/fourjs/src/ui/editor.ts",
       "packages/fourjs/src/render.ts"
@@ -490257,14 +490354,92 @@
     ],
     "tests/integration/editor-morphs.test.ts": [
       "packages/fourjs/src/materials.ts",
-      "packages/fourjs/src/render.ts"
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts",
+      "packages/fourjs/src/ui/editor.ts"
     ],
     "tests/integration/editor-offline.test.ts": [],
+    "tests/integration/editor-playback.test.ts": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/console.ts",
+      "packages/fourjs/src/compat/material.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/uniforms.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/lod.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/shadow-material.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/instanced-mesh.ts",
+      "packages/fourjs/src/compat/primitives.ts",
+      "packages/fourjs/src/compat/sprite.ts",
+      "packages/fourjs/src/compat/skinning.ts",
+      "packages/fourjs/src/compat/helpers.ts",
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/compat/camera-helper.ts",
+      "packages/fourjs/src/compat/arrow-helper.ts",
+      "packages/fourjs/src/compat/primitive-materials.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/xr-controller.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/compressed-texture.ts",
+      "packages/fourjs/src/compat/compressed-loader.ts",
+      "packages/fourjs/src/compat/pmrem.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/color-management.ts",
+      "packages/fourjs/src/canvas-element.ts",
+      "packages/fourjs/src/compat/texture-utils.ts",
+      "packages/fourjs/src/compat/surface-materials.ts",
+      "packages/fourjs/src/compat/matcap.ts",
+      "packages/fourjs/src/compat/classic-materials.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/interleaved.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/shadows.ts",
+      "packages/fourjs/src/compat/skeleton.ts",
+      "packages/fourjs/src/compat/property-binding.ts",
+      "packages/fourjs/src/compat/property-mixer.ts",
+      "packages/fourjs/src/compat/interpolant.ts"
+    ],
     "tests/integration/editor-primitives.test.ts": [],
     "tests/integration/editor-project.test.ts": [
       "packages/fourjs/src/ui/editor.ts"
     ],
+    "tests/integration/editor-trace-environment.test.ts": [
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/math.ts"
+    ],
     "tests/integration/editor-tracing.test.ts": [
+      "packages/fourjs/src/scene.ts"
+    ],
+    "tests/integration/editor-track-limits.test.ts": [
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
       "packages/fourjs/src/scene.ts"
     ],
     "tests/integration/examples-build-coverage.test.ts": [],
