@@ -1080,7 +1080,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/tsl-attribute-bindings.ts`                  | fourJS                 | src        | reachable   |   136 |
 | `packages/fourjs/src/compat/tsl-attributes.ts`                          | fourJS                 | src        | reachable   |   364 |
 | `packages/fourjs/src/compat/tsl-color.ts`                               | fourJS                 | src        | reachable   |   272 |
-| `packages/fourjs/src/compat/tsl-control.ts`                             | fourJS                 | src        | reachable   |   297 |
+| `packages/fourjs/src/compat/tsl-control.ts`                             | fourJS                 | src        | reachable   |   305 |
 | `packages/fourjs/src/compat/tsl-core.ts`                                | fourJS                 | src        | reachable   |   955 |
 | `packages/fourjs/src/compat/tsl-extensions.ts`                          | fourJS                 | src        | reachable   |   682 |
 | `packages/fourjs/src/compat/tsl-filtering.ts`                           | fourJS                 | src        | reachable   |   118 |
@@ -1510,7 +1510,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-utils-modifiers.test.mjs`                 | fourJS                 | tests      | test        |   283 |
 | `packages/fourjs/tests/compat-voxel-frames.test.mjs`                    | fourJS                 | tests      | test        |   223 |
 | `packages/fourjs/tests/compat-wavefront.test.mjs`                       | fourJS                 | tests      | test        |   171 |
-| `packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs`                 | fourJS                 | tests      | test        |   679 |
+| `packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs`                 | fourJS                 | tests      | test        |   715 |
 | `packages/fourjs/tests/compat-wide-lines.test.mjs`                      | fourJS                 | tests      | test        |   313 |
 | `packages/fourjs/tests/compat-xr.test.mjs`                              | fourJS                 | tests      | test        |   542 |
 | `packages/fourjs/tests/composite-tube-reference.test.mjs`               | fourJS                 | tests      | test        |    69 |

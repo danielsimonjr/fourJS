@@ -7104,7 +7104,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 297
+      "loc": 305
     },
     {
       "file": "packages/fourjs/src/compat/tsl-core.ts",
@@ -10114,7 +10114,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 679
+      "loc": 715
     },
     {
       "file": "packages/fourjs/tests/compat-wide-lines.test.mjs",

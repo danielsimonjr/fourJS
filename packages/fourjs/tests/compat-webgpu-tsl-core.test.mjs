@@ -328,6 +328,42 @@ describe("three/tsl Color4, Loop, Break, Continue, Discard", () => {
     expect(sampleScreen(graph, 3)).toEqual([1, 2, 0, 1]);
     // stopAt = 0: break immediately -> total = 0, count = 0
     expect(sampleScreen(graph, 0)).toEqual([0, 0, 0, 1]);
+
+    // Writes BEFORE Break()/Continue() inside the same If() branch must be
+    // preserved, while writes AFTER Break()/Continue() must be skipped.
+    const preBreakWrite = Fn(([target]) => {
+      const found = float(-1).toVar();
+      const afterBreak = float(0).toVar();
+      const skipped = float(0).toVar();
+      const afterContinue = float(0).toVar();
+      Loop(5, ({ i }) => {
+        If(i.equal(1), () => {
+          skipped.addAssign(10);
+          Continue();
+          afterContinue.assign(99);
+        });
+        If(i.equal(target), () => {
+          found.assign(i.mul(2));
+          Break();
+          afterBreak.assign(99);
+        });
+      });
+      return vec4(found, afterBreak, skipped, afterContinue);
+    });
+    const preBreakGraph = compileScreen(preBreakWrite(uv().x));
+    expect(sampleScreen(preBreakGraph, 3)).toEqual([6, 0, 10, 0]);
+    expect(sampleScreen(preBreakGraph, 0)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("rejects multi-axis Loop when total unrolled iterations exceed the ceiling", () => {
+    expect(() =>
+      compileScreen(
+        Fn(() => {
+          Loop(32, 32, () => {});
+          return 1;
+        })(),
+      ),
+    ).toThrow(/ceiling/);
   });
 
   it("supports Loop config objects and nested multi-index loops", () => {
