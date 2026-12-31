@@ -127,7 +127,7 @@ export type ShaderTslFnLayout =
 /** Resolves one layout type spelling, refusing a name outside the graph types. */
 function layoutType(spelling: string, field: string): ShaderValueType {
   const type = LAYOUT_TYPES[spelling];
-  if (type === undefined)
+  if (!Object.hasOwn(LAYOUT_TYPES, spelling))
     throw new RangeError(
       `shaderTslFn: ${field} declares ${JSON.stringify(spelling)}, which is not a graph type.`,
     );
@@ -156,7 +156,9 @@ function isPlainRecord(
  * swapped-argument mistake r187 also cannot use, so it is named here instead of
  * failing later inside a body.
  */
-function normalizeLayout(layout: ShaderTslFnLayout): NormalizedLayout | null {
+export function normalizeShaderTslFnLayout(
+  layout: ShaderTslFnLayout,
+): NormalizedLayout | null {
   if (typeof layout === "function")
     throw new TypeError(
       "shaderTslFn: the first argument is the body and the second is the layout; " +
@@ -219,8 +221,8 @@ function normalizeLayout(layout: ShaderTslFnLayout): NormalizedLayout | null {
 
 /**
  * The argument binding one call sees, mirroring r187's `getProxyParameters`:
- * a single plain-record argument answers by key, and a name the record does not
- * hold (or with no record at all) yields the arguments in access order. Reading
+ * a single plain-record argument answers by key. For positional calls, declared
+ * names use their layout slots and other names consume values in access order. Reading
  * past the last argument yields `undefined`, as r187 does, which is what makes a
  * destructuring default in the body (`{ x = float(0.25) }`) take effect; a body
  * that builds from the missing value then fails the way r187's does.
@@ -230,6 +232,7 @@ class FnArguments {
   readonly #ordered: readonly ShaderExpression[];
   readonly #callArity: number;
   readonly #recordArgument: boolean;
+  readonly #omitted?: ReadonlySet<string>;
   #cursor = 0;
 
   constructor(
@@ -241,6 +244,13 @@ class FnArguments {
     if (layout !== null && layout.inputs.length > 0) {
       this.#named = bindDeclared(params, layout, builder);
       this.#recordArgument = params.length >= 1 && isPlainRecord(params[0]);
+      // A default for a missing declared parameter must not consume a previous
+      // positional argument a second time through the fallback cursor.
+      if (!this.#recordArgument && params.length < layout.inputs.length) {
+        this.#omitted = new Set(
+          layout.inputs.slice(params.length).map((input) => input.name),
+        );
+      }
       this.#ordered = layout.inputs.flatMap((input) => {
         const value = this.#named.get(input.name);
         return value === undefined ? [] : [value];
@@ -269,7 +279,7 @@ class FnArguments {
 
   /** Resolves one name the body destructured, or the next lane of the call. */
   read(property: string): ShaderExpression | undefined {
-    if (this.#recordArgument) {
+    if (this.#recordArgument || this.#omitted?.has(property)) {
       return this.#named.get(property);
     }
     const named = this.#named.get(property);
@@ -409,7 +419,7 @@ export function shaderTslFn(
     throw new TypeError(
       "shaderTslFn: the first argument is the body function (r187 calls this as Fn(jsFunc, layout)).",
     );
-  let current = normalizeLayout(layout);
+  let current = normalizeShaderTslFnLayout(layout);
   const factory = ((...params: readonly ShaderTslFnArgument[]) => {
     const call = new ShaderTslFnCallResult(
       builder,
@@ -462,7 +472,7 @@ export function shaderTslFn(
     layout: { get: () => current, enumerable: true },
     setLayout: {
       value: (next: ShaderTslFnLayout) => {
-        current = normalizeLayout(next);
+        current = normalizeShaderTslFnLayout(next);
         return factory;
       },
     },

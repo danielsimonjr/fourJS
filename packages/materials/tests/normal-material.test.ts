@@ -74,3 +74,21 @@ it("accepts working shader inputs and validates normal and opacity types", () =>
     createNormalMaterial({}, (b) => ({ opacity: b.constant([1, 1]) })),
   ).toThrow(/float/);
 });
+
+it("uses an authored position for both rasterization and facet normals", () => {
+  const material = createNormalMaterial(
+    { flatShading: true, displacementMap: {} as MaterialTexture },
+    (b) => ({
+      position: b.attribute("position").add(b.constant([0, 0, 1])),
+    }),
+  );
+  expect(material.graph.positionOffset).toBeDefined();
+  expect(material.reflection.textures).toHaveLength(0);
+  expect(material.graph.nodes.some((node) => node.kind === "interpolate")).toBe(
+    true,
+  );
+  expect(() =>
+    createNormalMaterial({}, (b) => ({ position: b.constant(1) })),
+  ).toThrow(/vec3/);
+  material.dispose();
+});

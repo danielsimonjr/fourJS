@@ -227,6 +227,7 @@ export {
   NurbsTrajectory,
   NurbsLattice,
   sampleNurbsBasis,
+  sampleNurbsBasisAtKnot,
   type NurbsAxis,
   type NurbsTrajectoryOptions,
 } from "./nurbs.js";
