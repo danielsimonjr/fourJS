@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — `@fourjs/ui` TimelineWidget, CommandPalette, and AccordionSection widgets
+
+- Add tree-shakeable `TimelineWidget` (multi-track keyframe scrubbing, playback, zoom/scroll, keyboard stepping), `CommandPalette` (fuzzy search, shortcut metadata, keyboard execution), and `AccordionSection` (collapsible inspector disclosure section) to `@fourjs/ui`.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

@@ -183,3 +183,15 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  AccordionSection,
+  CommandPalette,
+  TimelineWidget,
+  type AccordionSectionOptions,
+  type CommandItem,
+  type CommandPaletteOptions,
+  type TimelineKeyframe,
+  type TimelineTrack,
+  type TimelineTrackInit,
+  type TimelineWidgetOptions,
+} from "./editor-workspace-widgets.js";

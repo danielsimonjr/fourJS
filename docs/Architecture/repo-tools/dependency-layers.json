@@ -70442,6 +70442,39 @@
         "interfaces": ["ModalOptions", "ChoiceDialogOptions", "ChoicePromise"],
         "functions": ["choose"]
       },
+      "packages/ui/src/editor-workspace-widgets.ts": {
+        "description": "Workspace authoring widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite", "requireNonNegative", "resolveValue"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["TimelineWidget", "CommandPalette", "AccordionSection"],
+        "classes": ["TimelineWidget", "CommandPalette", "AccordionSection"],
+        "interfaces": [
+          "TimelineKeyframe",
+          "TimelineTrack",
+          "TimelineTrackInit",
+          "TimelineWidgetOptions",
+          "CommandItem",
+          "CommandPaletteOptions",
+          "AccordionSectionOptions"
+        ]
+      },
       "packages/ui/src/feedback.ts": {
         "description": "feedback module",
         "externalDependencies": [],
@@ -70876,6 +70909,22 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./editor-workspace-widgets.js",
+            "imports": [
+              "AccordionSection",
+              "CommandPalette",
+              "TimelineWidget",
+              "AccordionSectionOptions",
+              "CommandItem",
+              "CommandPaletteOptions",
+              "TimelineKeyframe",
+              "TimelineTrack",
+              "TimelineTrackInit",
+              "TimelineWidgetOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70996,7 +71045,17 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "AccordionSection",
+          "CommandPalette",
+          "TimelineWidget",
+          "AccordionSectionOptions",
+          "CommandItem",
+          "CommandPaletteOptions",
+          "TimelineKeyframe",
+          "TimelineTrack",
+          "TimelineTrackInit",
+          "TimelineWidgetOptions"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71114,7 +71173,17 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "AccordionSection",
+          "CommandPalette",
+          "TimelineWidget",
+          "AccordionSectionOptions",
+          "CommandItem",
+          "CommandPaletteOptions",
+          "TimelineKeyframe",
+          "TimelineTrack",
+          "TimelineTrackInit",
+          "TimelineWidgetOptions"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -79872,6 +79941,7 @@
         "packages/ui/src/control-registry.ts",
         "packages/ui/src/controls.ts",
         "packages/ui/src/dialogs.ts",
+        "packages/ui/src/editor-workspace-widgets.ts",
         "packages/ui/src/feedback.ts",
         "packages/ui/src/floating-window.ts",
         "packages/ui/src/gauge.ts",

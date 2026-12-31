@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4435
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14623
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43032,6 +43032,25 @@ modules:
             - IContentWidget
             - IOverlayWidget
             - IViewZone
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-workspace-widgets.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: false
+        - file: packages/ui/src/index.ts
+          imports:
+            - AccordionSection
+            - CommandPalette
+            - Panel
+            - TimelineWidget
+            - UIWidget
+            - CommandItem
           typeOnly: false
       exports: []
     packages/ui/tests/feedback.test.ts:
@@ -128282,6 +128301,36 @@ modules:
         - ManagedViewZone
         - ViewZoneManager
         - applyWorkspaceEdit
+    packages/ui/src/editor-workspace-widgets.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/ui/src/numbers.ts
+          imports:
+            - requireFinite
+            - requireNonNegative
+            - resolveValue
+          typeOnly: false
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - TimelineKeyframe
+        - TimelineTrack
+        - TimelineTrackInit
+        - TimelineWidgetOptions
+        - TimelineWidget
+        - CommandItem
+        - CommandPaletteOptions
+        - CommandPalette
+        - AccordionSectionOptions
+        - AccordionSection
     packages/ui/src/feedback.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -128633,6 +128682,19 @@ modules:
             - Gauge
             - GaugeOptions
           typeOnly: false
+        - file: packages/ui/src/editor-workspace-widgets.ts
+          imports:
+            - AccordionSection
+            - CommandPalette
+            - TimelineWidget
+            - AccordionSectionOptions
+            - CommandItem
+            - CommandPaletteOptions
+            - TimelineKeyframe
+            - TimelineTrack
+            - TimelineTrackInit
+            - TimelineWidgetOptions
+          typeOnly: false
       exports:
         - ChoiceDialog
         - Modal
@@ -128751,6 +128813,16 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - AccordionSection
+        - CommandPalette
+        - TimelineWidget
+        - AccordionSectionOptions
+        - CommandItem
+        - CommandPaletteOptions
+        - TimelineKeyframe
+        - TimelineTrack
+        - TimelineTrackInit
+        - TimelineWidgetOptions
     packages/ui/src/keyboard.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +129817,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,19 +130572,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4435
+  totalSourceFiles: 4435
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
+  totalLinesOfCode: 1152381
+  totalExports: 14623
   entryRoots: 82
-  reachableFiles: 1507
+  reachableFiles: 1508
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2209
   noImporterFileCount: 12
   unusedExportsCount: 174
   circularDepsTruncated: false
@@ -130517,13 +130592,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
+  totalClasses: 830
+  totalInterfaces: 1995
   totalFunctions: 3741
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2083
-  totalReExports: 5322
+  totalReExports: 5332
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130608,7 +130683,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1508
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

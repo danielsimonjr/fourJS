@@ -10,6 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **`@fourjs/ui` workspace authoring widgets:** Added tree-shakeable `TimelineWidget`, `CommandPalette`, and `AccordionSection` widgets directly on `main` (0 bytes added to `ui-demo`).
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

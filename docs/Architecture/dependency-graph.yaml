@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1510
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9843
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -10914,7 +10914,7 @@ modules:
       constants:
         - NO_RESOURCE_LEAKS
     packages/diagnostics/src/rollback.ts:
-      description: '`RollbackBuffer` (§33 *"rollback"*, §34; PH-20, 2026-08-21) — a bounded ring'
+      description: "`RollbackBuffer` (§33 *\"rollback\"*, §34; PH-20, 2026-08-21) — a bounded ring"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -16180,7 +16180,7 @@ modules:
       interfaces:
         - SculptSurface
     packages/fourjs/src/sdf-text-material.ts:
-      description: 'Which atlas channels carry the signed distance: `"alpha"` reads the'
+      description: "Which atlas channels carry the signed distance: `\"alpha\"` reads the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
@@ -27582,7 +27582,7 @@ modules:
         - readSvgStylesheet
         - applySvgStylesheet
     packages/geometry/src/svg-path.ts:
-      description: '§50''s *"SVG import/export compatibility"*, at the **path-data tier**: the'
+      description: "§50's *\"SVG import/export compatibility\"*, at the **path-data tier**: the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -28681,7 +28681,7 @@ modules:
         - KeySurface
         - KeyboardInputOptions
     packages/input/src/keyboard-state.ts:
-      description: '§72 — polled keyboard state: "is this key held right now?"'
+      description: "§72 — polled keyboard state: \"is this key held right now?\""
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -39240,7 +39240,7 @@ modules:
         - COMPOSITE_COLLISION_SHAPE_TYPES
         - MAXIMUM_SHAPE_POINTS
     packages/physics/src/solver-registry.ts:
-      description: 'The §37 solver registry — how `solver: "auto"` becomes an adapter without'
+      description: "The §37 solver registry — how `solver: \"auto\"` becomes an adapter without"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -57539,7 +57539,7 @@ modules:
         - resolveWebgpuNodeMaterialPipelineFactory
         - clearRegisteredWebgpuNodeMaterialPipeline
     packages/render-webgpu/src/wgpu-particle-simulation.ts:
-      description: '`WgpuParticleSimulation` — the device side of §36''s `simulation: "gpu"`'
+      description: "`WgpuParticleSimulation` — the device side of §36's `simulation: \"gpu\"`"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -62690,7 +62690,7 @@ modules:
       classes:
         - Button
     packages/ui/src/canvas-view.ts:
-      description: '`CanvasViewWidget` (§73''s "canvas view"; RFC 0004, accepted 2026-08-21) — a'
+      description: "`CanvasViewWidget` (§73's \"canvas view\"; RFC 0004, accepted 2026-08-21) — a"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -62911,6 +62911,41 @@ modules:
         - ChoicePromise
       functions:
         - choose
+    packages/ui/src/editor-workspace-widgets.ts:
+      description: "Workspace authoring widgets for `@fourjs/ui`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./numbers.js
+          imports:
+            - requireFinite
+            - requireNonNegative
+            - resolveValue
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/input"
+          directory: packages/input
+          imports:
+            - SceneKeyEvent
+      exports:
+        - TimelineWidget
+        - CommandPalette
+        - AccordionSection
+      classes:
+        - TimelineWidget
+        - CommandPalette
+        - AccordionSection
+      interfaces:
+        - TimelineKeyframe
+        - TimelineTrack
+        - TimelineTrackInit
+        - TimelineWidgetOptions
+        - CommandItem
+        - CommandPaletteOptions
+        - AccordionSectionOptions
     packages/ui/src/feedback.ts:
       description: feedback module
       externalDependencies: []
@@ -63018,7 +63053,7 @@ modules:
       interfaces:
         - GaugeOptions
     packages/ui/src/image.ts:
-      description: '`ImageWidget` (§73''s "image") — a box, a source key, and an intrinsic size'
+      description: "`ImageWidget` (§73's \"image\") — a box, a source key, and an intrinsic size"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -63286,6 +63321,19 @@ modules:
             - Gauge
             - GaugeOptions
           reExport: true
+        - file: ./editor-workspace-widgets.js
+          imports:
+            - AccordionSection
+            - CommandPalette
+            - TimelineWidget
+            - AccordionSectionOptions
+            - CommandItem
+            - CommandPaletteOptions
+            - TimelineKeyframe
+            - TimelineTrack
+            - TimelineTrackInit
+            - TimelineWidgetOptions
+          reExport: true
       workspaceDependencies: []
       exports:
         - ChoiceDialog
@@ -63404,6 +63452,16 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - AccordionSection
+        - CommandPalette
+        - TimelineWidget
+        - AccordionSectionOptions
+        - CommandItem
+        - CommandPaletteOptions
+        - TimelineKeyframe
+        - TimelineTrack
+        - TimelineTrackInit
+        - TimelineWidgetOptions
         - PACKAGE_NAME
       reExported:
         - ChoiceDialog
@@ -63522,6 +63580,16 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - AccordionSection
+        - CommandPalette
+        - TimelineWidget
+        - AccordionSectionOptions
+        - CommandItem
+        - CommandPaletteOptions
+        - TimelineKeyframe
+        - TimelineTrack
+        - TimelineTrackInit
+        - TimelineWidgetOptions
       constants:
         - PACKAGE_NAME
     packages/ui/src/keyboard.ts:
@@ -63648,7 +63716,7 @@ modules:
       interfaces:
         - ProgressIndicatorOptions
     packages/ui/src/radio.ts:
-      description: '`RadioButton` (§73''s "radio control") and its group mechanism (2026-08-07,'
+      description: "`RadioButton` (§73's \"radio control\") and its group mechanism (2026-08-07,"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -71352,6 +71420,7 @@ dependencyGraph:
         - packages/ui/src/control-registry.ts
         - packages/ui/src/controls.ts
         - packages/ui/src/dialogs.ts
+        - packages/ui/src/editor-workspace-widgets.ts
         - packages/ui/src/feedback.ts
         - packages/ui/src/floating-window.ts
         - packages/ui/src/gauge.ts
@@ -71459,17 +71528,17 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1510
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
+  totalLinesOfCode: 476640
+  totalExports: 9843
+  totalClasses: 807
+  totalInterfaces: 1822
   totalFunctions: 2631
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1174
-  totalReExports: 5243
+  totalReExports: 5253
   totalTypeOnlyImports: 1445
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
