@@ -6981,3 +6981,7 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+### 2026-12-31 — Application chrome widgets in `@fourjs/ui`
+
+Added tree-shakeable `MenuBar`, `StatusBar`, and `BreadcrumbBar` widgets in `packages/ui/src/chrome-widgets.ts` with full WAI-ARIA keyboard navigation and zero bundle impact on `ui-demo`.

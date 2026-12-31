@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Application chrome widgets in `@fourjs/ui`
+
+- Add tree-shakeable `MenuBar`, `StatusBar`, and `BreadcrumbBar` retained-mode widgets to `@fourjs/ui` with WAI-ARIA `menubar`/`status`/`navigation` roles, keyboard navigation, middle-ellipsis path collapsing, and aligned status slots.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

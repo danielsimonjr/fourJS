@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
-    "re": 5322
+    "f": 4435,
+    "e": 14639,
+    "re": 5340
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
+    "loc": 1152251,
+    "cls": 830,
+    "int": 2000,
     "fn": 3741,
     "tg": 75,
     "en": 25,
     "co": 2083,
-    "toi": 2208
+    "toi": 2210
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -1673,7 +1673,7 @@
       ]
     },
     "packages/ui": {
-      "f": 26,
+      "f": 27,
       "exp": [
         "prefersReducedMotion",
         "installAccessibilityMirror",
@@ -1686,15 +1686,15 @@
         "Chart",
         "Toggle",
         "Checkbox",
+        "MenuBar",
+        "StatusBar",
+        "BreadcrumbBar",
         "layoutDevicePixels",
         "ConstraintPanel",
         "GridPanel",
         "UIControlRegistry",
         "TextInput",
-        "ScrollView",
-        "VirtualList",
-        "List",
-        "Menu"
+        "ScrollView"
       ],
       "cls": [
         "Button",
@@ -1702,6 +1702,9 @@
         "Chart",
         "Toggle",
         "Checkbox",
+        "MenuBar",
+        "StatusBar",
+        "BreadcrumbBar",
         "ConstraintPanel",
         "GridPanel",
         "UIControlRegistry",

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4435,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14639
   },
   "modules": {
     "benchmarks": {
@@ -49551,6 +49551,28 @@
               "WidgetStateChangeEvent"
             ],
             "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/chrome-widgets.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "BreadcrumbBar",
+              "MenuBar",
+              "StatusBar",
+              "MenuBarActionEvent"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -145576,6 +145598,42 @@
           "Checkbox"
         ]
       },
+      "packages/ui/src/chrome-widgets.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "MenuBarItem",
+          "MenuBarItemInit",
+          "MenuBarMenu",
+          "MenuBarMenuInit",
+          "MenuBarActionEvent",
+          "MenuBarOptions",
+          "MenuBar",
+          "StatusBarAlignment",
+          "StatusBarTone",
+          "StatusBarItem",
+          "StatusBarItemInit",
+          "StatusBarItemPatch",
+          "StatusBarOptions",
+          "StatusBar",
+          "BreadcrumbSegment",
+          "BreadcrumbDisplayEntry",
+          "BreadcrumbBarOptions",
+          "BreadcrumbBar"
+        ]
+      },
       "packages/ui/src/constraints.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -151366,6 +151424,30 @@
             "file": "packages/ui/src/gauge.ts",
             "imports": ["Gauge", "GaugeOptions"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/chrome-widgets.ts",
+            "imports": [
+              "BreadcrumbBar",
+              "MenuBar",
+              "StatusBar",
+              "BreadcrumbBarOptions",
+              "BreadcrumbDisplayEntry",
+              "BreadcrumbSegment",
+              "MenuBarActionEvent",
+              "MenuBarItem",
+              "MenuBarItemInit",
+              "MenuBarMenu",
+              "MenuBarMenuInit",
+              "MenuBarOptions",
+              "StatusBarAlignment",
+              "StatusBarItem",
+              "StatusBarItemInit",
+              "StatusBarItemPatch",
+              "StatusBarOptions",
+              "StatusBarTone"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -151485,7 +151567,25 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "BreadcrumbBar",
+          "MenuBar",
+          "StatusBar",
+          "BreadcrumbBarOptions",
+          "BreadcrumbDisplayEntry",
+          "BreadcrumbSegment",
+          "MenuBarActionEvent",
+          "MenuBarItem",
+          "MenuBarItemInit",
+          "MenuBarMenu",
+          "MenuBarMenuInit",
+          "MenuBarOptions",
+          "StatusBarAlignment",
+          "StatusBarItem",
+          "StatusBarItemInit",
+          "StatusBarItemPatch",
+          "StatusBarOptions",
+          "StatusBarTone"
         ]
       },
       "packages/ui/src/keyboard.ts": {
@@ -152605,7 +152705,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,19 +153499,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4435,
+    "totalSourceFiles": 4435,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
+    "totalLinesOfCode": 1152251,
+    "totalExports": 14639,
     "entryRoots": 82,
-    "reachableFiles": 1507,
+    "reachableFiles": 1508,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2210,
     "noImporterFileCount": 12,
     "unusedExportsCount": 174,
     "circularDepsTruncated": false,
@@ -153414,13 +153519,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
+    "totalClasses": 830,
+    "totalInterfaces": 2000,
     "totalFunctions": 3741,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2083,
-    "totalReExports": 5322
+    "totalReExports": 5340
   },
   "reachability": {
     "roots": [
@@ -153507,7 +153612,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1508,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

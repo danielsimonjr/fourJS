@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1509,
+    "totalFiles": 1510,
     "totalModules": 33,
-    "totalExports": 9830
+    "totalExports": 9851
   },
   "entryPoints": [
     {
@@ -69655,6 +69655,40 @@
         "classes": ["Toggle", "Checkbox"],
         "interfaces": ["CheckableWidgetOptions", "ToggleOptions"]
       },
+      "packages/ui/src/chrome-widgets.ts": {
+        "description": "Application chrome widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["MenuBar", "StatusBar", "BreadcrumbBar"],
+        "classes": ["MenuBar", "StatusBar", "BreadcrumbBar"],
+        "interfaces": [
+          "MenuBarItem",
+          "MenuBarItemInit",
+          "MenuBarMenu",
+          "MenuBarMenuInit",
+          "MenuBarActionEvent",
+          "MenuBarOptions",
+          "StatusBarItem",
+          "StatusBarItemInit",
+          "StatusBarItemPatch",
+          "StatusBarOptions",
+          "BreadcrumbSegment",
+          "BreadcrumbBarOptions"
+        ]
+      },
       "packages/ui/src/constraints.ts": {
         "description": "constraints module",
         "externalDependencies": [],
@@ -70245,6 +70279,30 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./chrome-widgets.js",
+            "imports": [
+              "BreadcrumbBar",
+              "MenuBar",
+              "StatusBar",
+              "BreadcrumbBarOptions",
+              "BreadcrumbDisplayEntry",
+              "BreadcrumbSegment",
+              "MenuBarActionEvent",
+              "MenuBarItem",
+              "MenuBarItemInit",
+              "MenuBarMenu",
+              "MenuBarMenuInit",
+              "MenuBarOptions",
+              "StatusBarAlignment",
+              "StatusBarItem",
+              "StatusBarItemInit",
+              "StatusBarItemPatch",
+              "StatusBarOptions",
+              "StatusBarTone"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70365,6 +70423,24 @@
           "ChartOptions",
           "Gauge",
           "GaugeOptions",
+          "BreadcrumbBar",
+          "MenuBar",
+          "StatusBar",
+          "BreadcrumbBarOptions",
+          "BreadcrumbDisplayEntry",
+          "BreadcrumbSegment",
+          "MenuBarActionEvent",
+          "MenuBarItem",
+          "MenuBarItemInit",
+          "MenuBarMenu",
+          "MenuBarMenuInit",
+          "MenuBarOptions",
+          "StatusBarAlignment",
+          "StatusBarItem",
+          "StatusBarItemInit",
+          "StatusBarItemPatch",
+          "StatusBarOptions",
+          "StatusBarTone",
           "PACKAGE_NAME"
         ],
         "reExported": [
@@ -70483,7 +70559,25 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "BreadcrumbBar",
+          "MenuBar",
+          "StatusBar",
+          "BreadcrumbBarOptions",
+          "BreadcrumbDisplayEntry",
+          "BreadcrumbSegment",
+          "MenuBarActionEvent",
+          "MenuBarItem",
+          "MenuBarItemInit",
+          "MenuBarMenu",
+          "MenuBarMenuInit",
+          "MenuBarOptions",
+          "StatusBarAlignment",
+          "StatusBarItem",
+          "StatusBarItemInit",
+          "StatusBarItemPatch",
+          "StatusBarOptions",
+          "StatusBarTone"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -79172,6 +79266,7 @@
           "packages/ui/src/capabilities.ts",
           "packages/ui/src/chart.ts",
           "packages/ui/src/checkable.ts",
+          "packages/ui/src/chrome-widgets.ts",
           "packages/ui/src/constraints.ts",
           "packages/ui/src/control-registry.ts",
           "packages/ui/src/controls.ts",
@@ -79293,17 +79388,17 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1509,
+    "totalTypeScriptFiles": 1510,
     "totalModules": 33,
-    "totalLinesOfCode": 475853,
-    "totalExports": 9830,
-    "totalClasses": 804,
-    "totalInterfaces": 1815,
+    "totalLinesOfCode": 476564,
+    "totalExports": 9851,
+    "totalClasses": 807,
+    "totalInterfaces": 1827,
     "totalFunctions": 2631,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1174,
-    "totalReExports": 5243,
+    "totalReExports": 5261,
     "totalTypeOnlyImports": 1445,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,

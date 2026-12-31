@@ -183,3 +183,23 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  BreadcrumbBar,
+  MenuBar,
+  StatusBar,
+  type BreadcrumbBarOptions,
+  type BreadcrumbDisplayEntry,
+  type BreadcrumbSegment,
+  type MenuBarActionEvent,
+  type MenuBarItem,
+  type MenuBarItemInit,
+  type MenuBarMenu,
+  type MenuBarMenuInit,
+  type MenuBarOptions,
+  type StatusBarAlignment,
+  type StatusBarItem,
+  type StatusBarItemInit,
+  type StatusBarItemPatch,
+  type StatusBarOptions,
+  type StatusBarTone,
+} from "./chrome-widgets.js";
