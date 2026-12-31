@@ -153,6 +153,19 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     blendMesh.setAnimationDirectionForward("walk");
     blendMesh.stopAnimation("walk");
 
+    // Missing animation no-ops
+    animMesh.playAnimation("nonexistent", 10);
+    animMesh.updateAnimation(0.05);
+    blendMesh.playAnimation("nonexistent");
+    blendMesh.setAnimationWeight("nonexistent", 0.5);
+    blendMesh.setAnimationDuration("nonexistent", 2);
+    expect(blendMesh.getAnimationDuration("nonexistent")).toBe(0);
+    blendMesh.setAnimationTime("nonexistent", 0.5);
+    expect(blendMesh.getAnimationTime("nonexistent")).toBe(0);
+    blendMesh.setAnimationDirectionForward("nonexistent");
+    blendMesh.setAnimationDirectionBackward("nonexistent");
+    blendMesh.stopAnimation("nonexistent");
+
     blendMesh.createAnimation("custom", 3, 4, 10);
     blendMesh.playAnimation("custom");
     blendMesh.update(0.05);
@@ -197,6 +210,9 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
   });
 
   it("TileCreasedNormalsPlugin wraps native creased normal processing and disposal", async () => {
+    const defaultPlugin = new TileCreasedNormalsPlugin();
+    expect(defaultPlugin.creaseAngle).toBeGreaterThan(0);
+    defaultPlugin.dispose();
     const plugin = new TileCreasedNormalsPlugin({ creaseAngle: Math.PI / 4 });
     expect(plugin.creaseAngle).toBeCloseTo(Math.PI / 4, 6);
     plugin.creaseAngle = Math.PI / 6;
@@ -224,11 +240,40 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     expect(resized.image.width).toBe(1);
     expect(resized.image.height).toBe(1);
 
+    // Default maxTextureSize=Infinity, image.data fallback, and empty-image fallback
+    const defaultOut = decompressWebGL(src);
+    expect(defaultOut.image.width).toBe(2);
+    const fromImg = decompressWebGL({
+      image: { width: 1, height: 1, data: [10, 20, 30, 255] },
+      native: { width: 1, height: 1, data: null },
+      colorSpace: src.colorSpace,
+      wrapS: src.wrapS,
+      wrapT: src.wrapT,
+      minFilter: src.minFilter,
+      magFilter: src.magFilter,
+      flipY: src.flipY,
+    });
+    expect(fromImg.image.data[1]).toBe(20);
+    const fromEmpty = decompressWebGL({
+      image: null,
+      native: { width: 1, height: 1, data: null },
+      colorSpace: src.colorSpace,
+      wrapS: src.wrapS,
+      wrapT: src.wrapT,
+      minFilter: src.minFilter,
+      magFilter: src.magFilter,
+      flipY: src.flipY,
+    });
+    expect(fromEmpty.image.data.length).toBe(4);
+
     const gpuOut = await decompressWebGPU(src, 2);
     expect(gpuOut.image.width).toBe(2);
     expect(gpuOut.image.height).toBe(2);
     expect(gpuOut.image.data[10]).toBe(255);
 
+    defaultOut.dispose();
+    fromImg.dispose();
+    fromEmpty.dispose();
     glOut.dispose();
     resized.dispose();
     gpuOut.dispose();

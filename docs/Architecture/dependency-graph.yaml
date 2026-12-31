@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1536
+  totalFiles: 1538
   totalModules: 33
-  totalExports: 9891
+  totalExports: 9909
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -66005,6 +66005,25 @@ modules:
             - DiffEditor
             - createDiffEditor
           reExport: true
+        - file: ./language/markdown-language-service.js
+          imports:
+            - analyzeMarkdownText
+            - formatMarkdownText
+            - registerMarkdownLanguageFeatures
+            - MarkdownAnalysisResult
+            - MarkdownHeading
+            - MarkdownLanguageFeaturesHandle
+            - MarkdownLanguageFeaturesOptions
+          reExport: true
+        - file: ./language/python-language-service.js
+          imports:
+            - analyzePythonText
+            - registerPythonLanguageFeatures
+            - PythonAnalysisResult
+            - PythonDeclaration
+            - PythonLanguageFeaturesHandle
+            - PythonLanguageFeaturesOptions
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -66457,6 +66476,19 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
+        - MarkdownAnalysisResult
+        - MarkdownHeading
+        - MarkdownLanguageFeaturesHandle
+        - MarkdownLanguageFeaturesOptions
+        - analyzePythonText
+        - registerPythonLanguageFeatures
+        - PythonAnalysisResult
+        - PythonDeclaration
+        - PythonLanguageFeaturesHandle
+        - PythonLanguageFeaturesOptions
         - editor
       reExported:
         - SceneEditorSession
@@ -66909,6 +66941,19 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
+        - MarkdownAnalysisResult
+        - MarkdownHeading
+        - MarkdownLanguageFeaturesHandle
+        - MarkdownLanguageFeaturesOptions
+        - analyzePythonText
+        - registerPythonLanguageFeatures
+        - PythonAnalysisResult
+        - PythonDeclaration
+        - PythonLanguageFeaturesHandle
+        - PythonLanguageFeaturesOptions
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -68017,6 +68062,65 @@ modules:
         - getDefaultLanguageRegistry
       constants:
         - languages
+    packages/ui/src/editor/language/markdown-language-service.ts:
+      description: "Pure TypeScript built-in Markdown language service for `@fourjs/ui/editor`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-config.js
+          imports:
+            - TextEdit
+          typeOnly: true
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+            - ILink
+      workspaceDependencies: []
+      exports:
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
+      interfaces:
+        - MarkdownHeading
+        - MarkdownAnalysisResult
+        - MarkdownLanguageFeaturesOptions
+        - MarkdownLanguageFeaturesHandle
+      functions:
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
     packages/ui/src/editor/language/monarch-grammars.ts:
       description: Built-in Monarch language grammars (`plaintext`, `javascript`, `typescript`,
       externalDependencies: []
@@ -68171,6 +68275,59 @@ modules:
         - CodeActionTriggerType
       constants:
         - CodeActionKind
+    packages/ui/src/editor/language/python-language-service.ts:
+      description: "Pure TypeScript built-in Python language service for `@fourjs/ui/editor`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+      workspaceDependencies: []
+      exports:
+        - analyzePythonText
+        - registerPythonLanguageFeatures
+      interfaces:
+        - PythonDeclaration
+        - PythonAnalysisResult
+        - PythonLanguageFeaturesOptions
+        - PythonLanguageFeaturesHandle
+      functions:
+        - analyzePythonText
+        - registerPythonLanguageFeatures
     packages/ui/src/editor/language/semantic-tokens.ts:
       description: LSP/Monaco semantic tokens delta decoder and syntax token overlay controller
       externalDependencies: []
@@ -72154,9 +72311,11 @@ dependencyGraph:
         - packages/ui/src/editor/language/language-registry-store.ts
         - packages/ui/src/editor/language/language-registry.ts
         - packages/ui/src/editor/language/languages-facade.ts
+        - packages/ui/src/editor/language/markdown-language-service.ts
         - packages/ui/src/editor/language/monarch-grammars.ts
         - packages/ui/src/editor/language/monarch-tokenizer.ts
         - packages/ui/src/editor/language/provider-types.ts
+        - packages/ui/src/editor/language/python-language-service.ts
         - packages/ui/src/editor/language/semantic-tokens.ts
         - packages/ui/src/editor/language/snippets.ts
         - packages/ui/src/editor/language/themes.ts
@@ -72216,18 +72375,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1536
+  totalTypeScriptFiles: 1538
   totalModules: 33
-  totalLinesOfCode: 481173
-  totalExports: 9891
+  totalLinesOfCode: 482544
+  totalExports: 9909
   totalClasses: 847
-  totalInterfaces: 1830
-  totalFunctions: 2643
+  totalInterfaces: 1838
+  totalFunctions: 2648
   totalTypeGuards: 73
   totalEnums: 25
   totalConstants: 1179
-  totalReExports: 5244
-  totalTypeOnlyImports: 1457
+  totalReExports: 5257
+  totalTypeOnlyImports: 1462
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 18
   unusedFilesCount: 0

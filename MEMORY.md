@@ -11,6 +11,7 @@ readable; never delete the pointer itself.
 ## Standing facts
 
 - 2026-12-31 — **Compat Volume, Morph, WoodNodeMaterial, LDraw & TextureUtils add-ons:** Added 10 native-backed `three/addons/*` routes (`Volume`, `VolumeSlice`, `MorphAnimMesh`, `MorphBlendMesh`, `TileCreasedNormalsPlugin`, `WoodNodeMaterial`, `LDrawConditionalLineMaterial`, `LDrawConditionalLineNodeMaterial`, `WebGLTextureUtils`, `WebGPUTextureUtils`). `VolumeSlice` imports `Volume` as a type-only import to avoid runtime circular dependencies.
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
