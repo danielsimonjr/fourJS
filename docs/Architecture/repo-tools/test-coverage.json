@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1508,
-    "totalTestFiles": 2005,
+    "totalTestFiles": 2006,
     "testedCount": 1302,
     "untestedCount": 206,
     "coveragePercent": "86.3",
@@ -44807,7 +44807,8 @@
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-playback.test.ts",
-      "tests/integration/editor-project.test.ts"
+      "tests/integration/editor-project.test.ts",
+      "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts"
     ],
     "packages/fourjs/src/ui.ts": [
       "packages/fourjs/tests/ui-composition.test.ts"
@@ -469086,6 +469087,9 @@
     ],
     "tests/integration/editor-primitives.test.ts": [],
     "tests/integration/editor-project.test.ts": [
+      "packages/fourjs/src/ui/editor.ts"
+    ],
+    "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts": [
       "packages/fourjs/src/ui/editor.ts"
     ],
     "tests/integration/editor-sprites.test.ts": [
