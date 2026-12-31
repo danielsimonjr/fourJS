@@ -2,31 +2,35 @@ import { describe, expect, it } from "vitest";
 import { HTMLTexture } from "@fourjs/render";
 import {
   BoxGeometry,
+  CapsuleGeometry,
   Color,
+  ConeGeometry,
+  CylinderGeometry,
   DirectionalLight,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Scene,
   SphereGeometry,
   SphericalHarmonics3,
   Vector3,
-} from "../dist/compat/three.js";
-import { InteractionManager } from "../dist/compat/addons/interaction/InteractionManager.js";
-import { LightProbeGrid } from "../dist/compat/addons/lighting/LightProbeGrid.js";
-import { LightProbeGridWebGL } from "../dist/compat/addons/lighting/LightProbeGridWebGL.js";
+} from "../src/compat/three.js";
+import { InteractionManager } from "../src/compat/addons/interaction/InteractionManager.js";
+import { LightProbeGrid } from "../src/compat/addons/lighting/LightProbeGrid.js";
+import { LightProbeGridWebGL } from "../src/compat/addons/lighting/LightProbeGridWebGL.js";
 import {
   replaceSunLights,
   restoreSunLights,
-} from "../dist/compat/addons/lighting/LightProbeGridUtils.js";
-import { LightProbeGridHelper } from "../dist/compat/addons/helpers/LightProbeGridHelper.js";
-import { LightProbeGridHelperWebGL } from "../dist/compat/addons/helpers/LightProbeGridHelperWebGL.js";
-import { RectAreaLightUniformsLib } from "../dist/compat/addons/lights/RectAreaLightUniformsLib.js";
-import { RectAreaLightTexturesLib } from "../dist/compat/addons/lights/RectAreaLightTexturesLib.js";
-import { SunLight } from "../dist/compat/addons/lights/SunLight.js";
-import { SunLightShadow } from "../dist/compat/addons/lights/SunLightShadow.js";
-import { RapierPhysics } from "../dist/compat/addons/physics/RapierPhysics.js";
-import { RapierHelper } from "../dist/compat/addons/helpers/RapierHelper.js";
+} from "../src/compat/addons/lighting/LightProbeGridUtils.js";
+import { LightProbeGridHelper } from "../src/compat/addons/helpers/LightProbeGridHelper.js";
+import { LightProbeGridHelperWebGL } from "../src/compat/addons/helpers/LightProbeGridHelperWebGL.js";
+import { RectAreaLightUniformsLib } from "../src/compat/addons/lights/RectAreaLightUniformsLib.js";
+import { RectAreaLightTexturesLib } from "../src/compat/addons/lights/RectAreaLightTexturesLib.js";
+import { SunLight } from "../src/compat/addons/lights/SunLight.js";
+import { SunLightShadow } from "../src/compat/addons/lights/SunLightShadow.js";
+import { RapierPhysics } from "../src/compat/addons/physics/RapierPhysics.js";
+import { RapierHelper } from "../src/compat/addons/helpers/RapierHelper.js";
 
 describe("compat lighting, physics, and interaction add-ons", () => {
   it("projects HTMLTexture meshes onto CSS viewport via InteractionManager", () => {
@@ -80,13 +84,19 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     texture.dispose();
   });
 
-  it("creates LightProbeGrid, LightProbeGridWebGL, and helpers backed by native SH grids", () => {
+  it("creates LightProbeGrid, LightProbeGridWebGL, and helpers backed by native SH grids", async () => {
     const grid = new LightProbeGrid(4, 2, 6, 2, 2, 3);
     expect(grid.isLightProbeGrid).toBe(true);
     expect(grid.width).toBe(4);
     expect(grid.height).toBe(2);
     expect(grid.depth).toBe(6);
     expect(grid.resolution).toEqual({ x: 2, y: 2, z: 3 });
+    grid.intensity = 1.5;
+    expect(grid.intensity).toBe(1.5);
+    grid.priority = 2;
+    expect(grid.priority).toBe(2);
+    expect(grid.coefficients.length).toBe(2 * 2 * 3 * 27);
+    await grid.bake({}, new Scene(), { count: 0 });
 
     grid.position.set(10, 0, 0);
     grid.updateBoundingBox();
@@ -213,9 +223,40 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     expect(ball.position.x).toBeCloseTo(1, 1);
     expect(ball.position.z).toBeCloseTo(-2, 1);
 
+    const cyl = new Mesh(
+      new CylinderGeometry(0.4, 0.4, 1, 8),
+      new MeshBasicMaterial(),
+    );
+    const cap = new Mesh(
+      new CapsuleGeometry(0.3, 0.6, 4, 8),
+      new MeshBasicMaterial(),
+    );
+    const cone = new Mesh(new ConeGeometry(0.4, 1, 8), new MeshBasicMaterial());
+    const plane = new Mesh(new PlaneGeometry(2, 2), new MeshBasicMaterial());
+    const terrain = new Mesh(new PlaneGeometry(4, 4), new MeshBasicMaterial());
+    physics.addMesh(cyl, 1, 0.2);
+    physics.addMesh(cap, 1, 0.2);
+    physics.addMesh(cone, 1, 0.2);
+    physics.addMesh(plane, 0);
+    physics.addHeightfield(
+      terrain,
+      1,
+      1,
+      [0, 0.2, 0.1, 0.3],
+      new Vector3(4, 1, 4),
+    );
+    // Re-adding replaces previous body/collider cleanly.
+    physics.addMesh(ball, 1, 0.4);
+
+    const sceneHelper = new RapierHelper(scene);
+    sceneHelper.update();
+    expect(sceneHelper.native.geometry.positions.length).toBeGreaterThan(0);
+    sceneHelper.dispose();
+
     helper.update();
     expect(helper.native.geometry.positions.length).toBeGreaterThan(0);
     helper.dispose();
+    physics.dispose();
     physics.dispose();
   });
 });
