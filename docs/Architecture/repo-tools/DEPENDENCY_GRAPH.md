@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 311 files
+- **packages/fourjs/compat**: 329 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10988,6 +10988,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts` - AnaglyphEffect module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                       |
+| ---------------- | -------------------------------------------- |
+| `@fourjs/render` | `RenderTarget, createAnaglyphPass, Renderer` |
+| `@fourjs/scene`  | `createFullscreenViewport`                   |
+
+**Internal Dependencies:**
+
+| File                | Imports                           | Type               |
+| ------------------- | --------------------------------- | ------------------ |
+| `../../cameras.js`  | `StereoCamera, PerspectiveCamera` | Import             |
+| `../../math.js`     | `Matrix3`                         | Import             |
+| `../../object3d.js` | `Object3D`                        | Import (type-only) |
+
+**Exports:**
+
+- Classes: `AnaglyphEffect`
+
+---
+
 ### `packages/fourjs/src/compat/addons/effects/AsciiEffect.ts` - AsciiEffect module
 
 **Workspace Dependencies:**
@@ -11010,6 +11033,68 @@ The codebase is organized into the following modules:
 
 - Classes: `AsciiEffect`
 - Interfaces: `AsciiDomElement`, `CompatAsciiEffectOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/effects/OutlineEffect.ts` - OutlineEffect module
+
+**Workspace Dependencies:**
+
+| Package             | Import                |
+| ------------------- | --------------------- |
+| `@fourjs/materials` | `HullOutlineMaterial` |
+| `@fourjs/render`    | `Mesh, MeshOutline`   |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../cameras.js`  | `Camera`   | Import (type-only) |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `OutlineEffect`
+- Interfaces: `OutlineEffectParameters`
+
+---
+
+### `packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts` - ParallaxBarrierEffect module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                              |
+| ---------------- | --------------------------------------------------- |
+| `@fourjs/render` | `RenderTarget, createParallaxBarrierPass, Renderer` |
+| `@fourjs/scene`  | `createFullscreenViewport`                          |
+
+**Internal Dependencies:**
+
+| File                | Imports                           | Type               |
+| ------------------- | --------------------------------- | ------------------ |
+| `../../cameras.js`  | `StereoCamera, PerspectiveCamera` | Import             |
+| `../../object3d.js` | `Object3D`                        | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ParallaxBarrierEffect`
+
+---
+
+### `packages/fourjs/src/compat/addons/effects/StereoEffect.ts` - StereoEffect module
+
+**Internal Dependencies:**
+
+| File                | Imports             | Type               |
+| ------------------- | ------------------- | ------------------ |
+| `../../cameras.js`  | `StereoCamera`      | Import             |
+| `../../cameras.js`  | `PerspectiveCamera` | Import (type-only) |
+| `../../math.js`     | `Vector2`           | Import             |
+| `../../object3d.js` | `Object3D`          | Import (type-only) |
+
+**Exports:**
+
+- Classes: `StereoEffect`
 
 ---
 
@@ -11569,6 +11654,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts` - LightProbeHelperGPU module
+
+**Internal Dependencies:**
+
+| File                    | Imports            | Type      |
+| ----------------------- | ------------------ | --------- |
+| `./LightProbeHelper.js` | `LightProbeHelper` | Re-export |
+
+**Exports:**
+
+- Re-exports: `LightProbeHelper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts` - OctreeHelper module
 
 **Internal Dependencies:**
@@ -11650,6 +11749,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts` - TextureHelperGPU module
+
+**Internal Dependencies:**
+
+| File                 | Imports         | Type      |
+| -------------------- | --------------- | --------- |
+| `./TextureHelper.js` | `TextureHelper` | Re-export |
+
+**Exports:**
+
+- Re-exports: `TextureHelper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts` - VertexNormalsHelper module
 
 **Internal Dependencies:**
@@ -11727,6 +11840,67 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Types: `VertexSource`
+
+---
+
+### `packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts` - HTMLMesh module
+
+**Internal Dependencies:**
+
+| File                    | Imports    | Type   |
+| ----------------------- | ---------- | ------ |
+| `../../../html-mesh.js` | `HTMLMesh` | Import |
+| `../../object3d.js`     | `Object3D` | Import |
+
+**Exports:**
+
+---
+
+### `packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts` - InteractiveGroup module
+
+**Internal Dependencies:**
+
+| File                            | Imports            | Type               |
+| ------------------------------- | ------------------ | ------------------ |
+| `../../../interactive-group.js` | `InteractiveGroup` | Import             |
+| `../../../webxr-input.js`       | `WebXRController`  | Import (type-only) |
+| `../../cameras.js`              | `Camera`           | Import (type-only) |
+| `../../object3d.js`             | `Group`            | Import             |
+
+**Exports:**
+
+---
+
+### `packages/fourjs/src/compat/addons/interactive/SelectionBox.ts` - SelectionBox module
+
+**Workspace Dependencies:**
+
+| Package         | Import |
+| --------------- | ------ |
+| `@fourjs/scene` | `Node` |
+
+**Internal Dependencies:**
+
+| File                        | Imports        | Type               |
+| --------------------------- | -------------- | ------------------ |
+| `../../../selection-box.js` | `SelectionBox` | Import             |
+| `../../cameras.js`          | `Camera`       | Import (type-only) |
+| `../../math.js`             | `Vector3`      | Import             |
+| `../../object3d.js`         | `Object3D`     | Import (type-only) |
+
+**Exports:**
+
+---
+
+### `packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts` - SelectionHelper module
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector2` | Import |
+
+**Exports:**
 
 ---
 
@@ -13483,6 +13657,48 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/misc/Gyroscope.ts` - Gyroscope module
+
+**Workspace Dependencies:**
+
+| Package         | Import      |
+| --------------- | ----------- |
+| `@fourjs/scene` | `Gyroscope` |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type   |
+| ------------------- | ---------- | ------ |
+| `../../object3d.js` | `Object3D` | Import |
+
+**Exports:**
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/TubePainter.ts` - TubePainter module
+
+**Workspace Dependencies:**
+
+| Package            | Import      |
+| ------------------ | ----------- |
+| `@fourjs/geometry` | `TubeBrush` |
+
+**Internal Dependencies:**
+
+| File                  | Imports                | Type               |
+| --------------------- | ---------------------- | ------------------ |
+| `../../attributes.js` | `BufferAttribute`      | Import             |
+| `../../geometry.js`   | `BufferGeometry`       | Import             |
+| `../../mesh.js`       | `Mesh`                 | Import             |
+| `../../math.js`       | `Vector3`              | Import (type-only) |
+| `../../standard.js`   | `MeshStandardMaterial` | Import             |
+
+**Exports:**
+
+- Classes: `TubePainter`
+
+---
+
 ### `packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts` - CurveModifier module
 
 **Workspace Dependencies:**
@@ -13607,6 +13823,20 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `LensflareElement`, `Lensflare`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/LensflareMesh.ts` - LensflareMesh module
+
+**Internal Dependencies:**
+
+| File             | Imports                       | Type      |
+| ---------------- | ----------------------------- | --------- |
+| `./Lensflare.js` | `Lensflare, LensflareElement` | Re-export |
+
+**Exports:**
+
+- Re-exports: `LensflareMesh`, `LensflareElement`
 
 ---
 
@@ -13755,6 +13985,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/objects/SkyMesh.ts` - SkyMesh module
+
+**Internal Dependencies:**
+
+| File       | Imports | Type      |
+| ---------- | ------- | --------- |
+| `./Sky.js` | `Sky`   | Re-export |
+
+**Exports:**
+
+- Re-exports: `SkyMesh`
+
+---
+
 ### `packages/fourjs/src/compat/addons/objects/Water.ts` - Water module
 
 **Workspace Dependencies:**
@@ -13808,6 +14052,34 @@ The codebase is organized into the following modules:
 
 - Classes: `Water`
 - Interfaces: `Water2Options`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Water2Mesh.ts` - Water2Mesh module
+
+**Internal Dependencies:**
+
+| File          | Imports                | Type      |
+| ------------- | ---------------------- | --------- |
+| `./Water2.js` | `Water, Water2Options` | Re-export |
+
+**Exports:**
+
+- Re-exports: `WaterMesh`, `Water2Options`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/WaterMesh.ts` - WaterMesh module
+
+**Internal Dependencies:**
+
+| File         | Imports               | Type      |
+| ------------ | --------------------- | --------- |
+| `./Water.js` | `Water, WaterOptions` | Re-export |
+
+**Exports:**
+
+- Re-exports: `WaterMesh`, `WaterOptions`
 
 ---
 
@@ -14634,6 +14906,24 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/LDrawUtils.ts` - LDrawUtils module
+
+**Internal Dependencies:**
+
+| File                       | Imports           | Type               |
+| -------------------------- | ----------------- | ------------------ |
+| `../../geometry.js`        | `BufferGeometry`  | Import (type-only) |
+| `../../material.js`        | `Material`        | Import (type-only) |
+| `../../mesh.js`            | `Mesh`            | Import             |
+| `../../object3d.js`        | `Group, Object3D` | Import             |
+| `./BufferGeometryUtils.js` | `mergeGeometries` | Import             |
+
+**Exports:**
+
+- Classes: `LDrawUtils`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts` - SceneOptimizer module
 
 **Workspace Dependencies:**
@@ -14699,6 +14989,20 @@ The codebase is organized into the following modules:
 
 - Classes: `ShadowMapViewer`
 - Interfaces: `ShadowMapViewerRectPair`, `ShadowMapViewerSizePair`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts` - ShadowMapViewerGPU module
+
+**Internal Dependencies:**
+
+| File                   | Imports           | Type      |
+| ---------------------- | ----------------- | --------- |
+| `./ShadowMapViewer.js` | `ShadowMapViewer` | Re-export |
+
+**Exports:**
+
+- Re-exports: `ShadowMapViewer`
 
 ---
 
@@ -38960,11 +39264,11 @@ The codebase is organized into the following modules:
 | File                                                        | Imports From | Exports To |
 | ----------------------------------------------------------- | ------------ | ---------- |
 | `packages/render/src/index`                                 | 175 files    | 0 files    |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 99 files   |
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
 | `packages/geometry/src/index`                               | 98 files     | 0 files    |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 90 files   |
-| `packages/fourjs/src/compat/geometry`                       | 10 files     | 77 files   |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 83 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 88 files   |
+| `packages/fourjs/src/compat/geometry`                       | 10 files     | 79 files   |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
 | `packages/fourjs/src/compat/basic`                          | 5 files      | 73 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
@@ -38974,16 +39278,16 @@ The codebase is organized into the following modules:
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
 | `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
+| `packages/fourjs/src/compat/cameras`                        | 2 files      | 54 files   |
 | `packages/render/src/texture`                               | 3 files      | 53 files   |
 | `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
 | `packages/assets/src/model-package`                         | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
-| `packages/fourjs/src/compat/cameras`                        | 2 files      | 48 files   |
 | `packages/render/src/effect-pass`                           | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`                          | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`                | 37 files     | 12 files   |
+| `packages/fourjs/src/compat/mesh`                           | 7 files      | 41 files   |
 | `packages/render-webgpu/src/webgpu-device`                  | 0 files      | 48 files   |
-| `packages/fourjs/src/compat/mesh`                           | 7 files      | 39 files   |
 | `packages/assets/src/bounded-body`                          | 0 files      | 44 files   |
 | `packages/fourjs/src/compat/addons/postprocessing/Pass`     | 7 files      | 37 files   |
 | `packages/math/src/index`                                   | 44 files     | 0 files    |
@@ -39133,7 +39437,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...301 more]
+        N65[...319 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -39544,17 +39848,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4852    |
+| Total Source Files          | 4871    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1218356 |
-| Total Exports               | 16007   |
-| Total Re-exports            | 5618    |
-| Total Classes               | 1126    |
-| Total Interfaces            | 2092    |
+| Total Lines of Code         | 1219313 |
+| Total Exports               | 16029   |
+| Total Re-exports            | 5628    |
+| Total Classes               | 1132    |
+| Total Interfaces            | 2093    |
 | Total Functions             | 4130    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2478    |
+| Type-only Imports           | 2492    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |

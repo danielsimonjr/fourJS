@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4852,
-    "e": 16007,
-    "re": 5618
+    "f": 4871,
+    "e": 16029,
+    "re": 5628
   },
   "s": {
-    "loc": 1218356,
-    "cls": 1126,
-    "int": 2092,
+    "loc": 1219313,
+    "cls": 1132,
+    "int": 2093,
     "fn": 4130,
     "tg": 79,
     "en": 25,
     "co": 2365,
-    "toi": 2478
+    "toi": 2492
   },
   "c": {
     "rtc": 1,
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 311,
+      "f": 329,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -418,7 +418,11 @@
         "NURBSCurve",
         "NURBSSurface",
         "NURBSVolume",
+        "AnaglyphEffect",
         "AsciiEffect",
+        "OutlineEffect",
+        "ParallaxBarrierEffect",
+        "StereoEffect",
         "ColorEnvironment",
         "DebugEnvironment",
         "RoomEnvironment",
@@ -521,6 +525,7 @@
         "MeshSurfaceSampler",
         "Octree",
         "SimplexNoise",
+        "TubePainter",
         "Flow",
         "InstancedFlow",
         "EdgeSplitModifier",
@@ -572,6 +577,7 @@
         "CSS3DObject",
         "CSS3DSprite",
         "CSS3DRenderer",
+        "LDrawUtils",
         "SceneOptimizer",
         "ShadowMapViewer",
         "WorkerPool",
@@ -835,11 +841,11 @@
         "GestureElement",
         "AsciiDomElement",
         "CompatAsciiEffectOptions",
+        "OutlineEffectParameters",
         "DRACOExporterOptions",
         "GLTFExporterOptions",
         "GLTFWriter",
-        "GLTFExporterPlugin",
-        "PLYExporterOptions"
+        "GLTFExporterPlugin"
       ]
     },
     "packages/fourjs/exports": {
@@ -2199,10 +2205,10 @@
     { "p": "src/index.ts", "i": 209, "o": 0 },
     { "p": "src/index.ts", "i": 124, "o": 0 },
     { "p": "src/index.ts", "i": 108, "o": 0 },
+    { "p": "compat/object3d.ts", "i": 6, "o": 99 },
     { "p": "src/index.ts", "i": 104, "o": 0 },
-    { "p": "compat/object3d.ts", "i": 6, "o": 90 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 77 },
-    { "p": "compat/math.ts", "i": 2, "o": 83 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 79 },
+    { "p": "compat/math.ts", "i": 2, "o": 88 },
     { "p": "compat/basic.ts", "i": 6, "o": 73 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },

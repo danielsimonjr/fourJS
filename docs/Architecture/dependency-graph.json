@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1771,
+    "totalFiles": 1789,
     "totalModules": 33,
-    "totalExports": 11104
+    "totalExports": 11125
   },
   "entryPoints": [
     {
@@ -22741,6 +22741,40 @@
         "exports": ["NURBSVolume"],
         "classes": ["NURBSVolume"]
       },
+      "packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts": {
+        "description": "AnaglyphEffect module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["StereoCamera", "PerspectiveCamera"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["RenderTarget", "createAnaglyphPass", "Renderer"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["createFullscreenViewport"]
+          }
+        ],
+        "exports": ["AnaglyphEffect"],
+        "classes": ["AnaglyphEffect"]
+      },
       "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts": {
         "description": "AsciiEffect module",
         "externalDependencies": [],
@@ -22781,6 +22815,96 @@
         "exports": ["AsciiEffect"],
         "classes": ["AsciiEffect"],
         "interfaces": ["AsciiDomElement", "CompatAsciiEffectOptions"]
+      },
+      "packages/fourjs/src/compat/addons/effects/OutlineEffect.ts": {
+        "description": "OutlineEffect module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["HullOutlineMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Mesh", "MeshOutline"]
+          }
+        ],
+        "exports": ["OutlineEffect"],
+        "classes": ["OutlineEffect"],
+        "interfaces": ["OutlineEffectParameters"]
+      },
+      "packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts": {
+        "description": "ParallaxBarrierEffect module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["StereoCamera", "PerspectiveCamera"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["RenderTarget", "createParallaxBarrierPass", "Renderer"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["createFullscreenViewport"]
+          }
+        ],
+        "exports": ["ParallaxBarrierEffect"],
+        "classes": ["ParallaxBarrierEffect"]
+      },
+      "packages/fourjs/src/compat/addons/effects/StereoEffect.ts": {
+        "description": "StereoEffect module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["StereoCamera"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["StereoEffect"],
+        "classes": ["StereoEffect"]
       },
       "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts": {
         "description": "ColorEnvironment module",
@@ -23635,6 +23759,21 @@
         "exports": ["LightProbeHelper"],
         "classes": ["LightProbeHelper"]
       },
+      "packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts": {
+        "description": "LightProbeHelperGPU module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./LightProbeHelper.js",
+            "imports": ["LightProbeHelper"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LightProbeHelper"],
+        "reExported": ["LightProbeHelper"]
+      },
       "packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts": {
         "description": "OctreeHelper module",
         "externalDependencies": [],
@@ -23780,6 +23919,21 @@
         "exports": ["TextureHelper"],
         "classes": ["TextureHelper"]
       },
+      "packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts": {
+        "description": "TextureHelperGPU module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./TextureHelper.js",
+            "imports": ["TextureHelper"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["TextureHelper"],
+        "reExported": ["TextureHelper"]
+      },
       "packages/fourjs/src/compat/addons/helpers/vertex-guide.ts": {
         "description": "Type definitions (0 interfaces, 1 type aliases)",
         "externalDependencies": [],
@@ -23896,6 +24050,96 @@
         "exports": ["ViewHelper"],
         "classes": ["ViewHelper"],
         "interfaces": ["ViewHelperSurface"]
+      },
+      "packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts": {
+        "description": "HTMLMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../html-mesh.js",
+            "imports": ["HTMLMesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["HTMLMesh"]
+      },
+      "packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts": {
+        "description": "InteractiveGroup module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../interactive-group.js",
+            "imports": ["InteractiveGroup"]
+          },
+          {
+            "file": "../../../webxr-input.js",
+            "imports": ["WebXRController"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["InteractiveGroup"]
+      },
+      "packages/fourjs/src/compat/addons/interactive/SelectionBox.ts": {
+        "description": "SelectionBox module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../selection-box.js",
+            "imports": ["SelectionBox"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["Node"]
+          }
+        ],
+        "exports": ["SelectionBox"]
+      },
+      "packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts": {
+        "description": "SelectionHelper module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SelectionHelper"]
       },
       "packages/fourjs/src/compat/addons/lines/line-data.ts": {
         "description": "line-data module",
@@ -26780,6 +27024,62 @@
         "exports": ["worldPoints"],
         "functions": ["worldPoints"]
       },
+      "packages/fourjs/src/compat/addons/misc/Gyroscope.ts": {
+        "description": "Gyroscope module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["Gyroscope"]
+          }
+        ],
+        "exports": ["Gyroscope"]
+      },
+      "packages/fourjs/src/compat/addons/misc/TubePainter.ts": {
+        "description": "TubePainter module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../attributes.js",
+            "imports": ["BufferAttribute"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["TubeBrush"]
+          }
+        ],
+        "exports": ["TubePainter"],
+        "classes": ["TubePainter"]
+      },
       "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts": {
         "description": "CurveModifier module",
         "externalDependencies": [],
@@ -26951,6 +27251,21 @@
         ],
         "exports": ["LensflareElement", "Lensflare"],
         "classes": ["LensflareElement", "Lensflare"]
+      },
+      "packages/fourjs/src/compat/addons/objects/LensflareMesh.ts": {
+        "description": "LensflareMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Lensflare.js",
+            "imports": ["Lensflare", "LensflareElement"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LensflareMesh", "LensflareElement"],
+        "reExported": ["LensflareMesh", "LensflareElement"]
       },
       "packages/fourjs/src/compat/addons/objects/MarchingCubes.ts": {
         "description": "MarchingCubes module",
@@ -27187,6 +27502,21 @@
         "classes": ["Sky"],
         "interfaces": ["SkyUniforms"]
       },
+      "packages/fourjs/src/compat/addons/objects/SkyMesh.ts": {
+        "description": "SkyMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Sky.js",
+            "imports": ["Sky"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SkyMesh"],
+        "reExported": ["SkyMesh"]
+      },
       "packages/fourjs/src/compat/addons/objects/Water.ts": {
         "description": "Water module",
         "externalDependencies": [],
@@ -27293,6 +27623,36 @@
         "exports": ["Water"],
         "classes": ["Water"],
         "interfaces": ["Water2Options"]
+      },
+      "packages/fourjs/src/compat/addons/objects/Water2Mesh.ts": {
+        "description": "Water2Mesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Water2.js",
+            "imports": ["Water", "Water2Options"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["WaterMesh", "Water2Options"],
+        "reExported": ["WaterMesh", "Water2Options"]
+      },
+      "packages/fourjs/src/compat/addons/objects/WaterMesh.ts": {
+        "description": "WaterMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./Water.js",
+            "imports": ["Water", "WaterOptions"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["WaterMesh", "WaterOptions"],
+        "reExported": ["WaterMesh", "WaterOptions"]
       },
       "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts": {
         "description": "AfterimagePass module",
@@ -28838,6 +29198,38 @@
         "exports": ["hilbert2D", "hilbert3D", "gosper"],
         "functions": ["hilbert2D", "hilbert3D", "gosper"]
       },
+      "packages/fourjs/src/compat/addons/utils/LDrawUtils.ts": {
+        "description": "LDrawUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../material.js",
+            "imports": ["Material"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group", "Object3D"]
+          },
+          {
+            "file": "./BufferGeometryUtils.js",
+            "imports": ["mergeGeometries"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LDrawUtils"],
+        "classes": ["LDrawUtils"]
+      },
       "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts": {
         "description": "SceneOptimizer module",
         "externalDependencies": [],
@@ -28940,6 +29332,21 @@
         "exports": ["ShadowMapViewer"],
         "classes": ["ShadowMapViewer"],
         "interfaces": ["ShadowMapViewerRectPair", "ShadowMapViewerSizePair"]
+      },
+      "packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts": {
+        "description": "ShadowMapViewerGPU module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ShadowMapViewer.js",
+            "imports": ["ShadowMapViewer"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ShadowMapViewer"],
+        "reExported": ["ShadowMapViewer"]
       },
       "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts": {
         "description": "Clones an object hierarchy and rebinds every cloned {@link SkinnedMesh} to its",
@@ -91513,7 +91920,11 @@
           "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts",
           "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
           "packages/fourjs/src/compat/addons/curves/NURBSVolume.ts",
+          "packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts",
           "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts",
+          "packages/fourjs/src/compat/addons/effects/OutlineEffect.ts",
+          "packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts",
+          "packages/fourjs/src/compat/addons/effects/StereoEffect.ts",
           "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
           "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
           "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
@@ -91539,14 +91950,20 @@
           "packages/fourjs/src/compat/addons/geometries/TextGeometry.ts",
           "packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts",
+          "packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts",
           "packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+          "packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts",
           "packages/fourjs/src/compat/addons/helpers/vertex-guide.ts",
           "packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/VertexTangentsHelper.ts",
           "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+          "packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts",
+          "packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts",
+          "packages/fourjs/src/compat/addons/interactive/SelectionBox.ts",
+          "packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts",
           "packages/fourjs/src/compat/addons/lines/line-data.ts",
           "packages/fourjs/src/compat/addons/lines/Line2.ts",
           "packages/fourjs/src/compat/addons/lines/LineGeometry.ts",
@@ -91627,20 +92044,26 @@
           "packages/fourjs/src/compat/addons/math/Octree.ts",
           "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
           "packages/fourjs/src/compat/addons/math/spatial-geometry.ts",
+          "packages/fourjs/src/compat/addons/misc/Gyroscope.ts",
+          "packages/fourjs/src/compat/addons/misc/TubePainter.ts",
           "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
           "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
           "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
           "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
           "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts",
           "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "packages/fourjs/src/compat/addons/objects/LensflareMesh.ts",
           "packages/fourjs/src/compat/addons/objects/MarchingCubes.ts",
           "packages/fourjs/src/compat/addons/objects/Reflector.ts",
           "packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts",
           "packages/fourjs/src/compat/addons/objects/Refractor.ts",
           "packages/fourjs/src/compat/addons/objects/ShadowMesh.ts",
           "packages/fourjs/src/compat/addons/objects/Sky.ts",
+          "packages/fourjs/src/compat/addons/objects/SkyMesh.ts",
           "packages/fourjs/src/compat/addons/objects/Water.ts",
           "packages/fourjs/src/compat/addons/objects/Water2.ts",
+          "packages/fourjs/src/compat/addons/objects/Water2Mesh.ts",
+          "packages/fourjs/src/compat/addons/objects/WaterMesh.ts",
           "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
           "packages/fourjs/src/compat/addons/postprocessing/bloom-base.ts",
           "packages/fourjs/src/compat/addons/postprocessing/BloomPass.ts",
@@ -91679,9 +92102,11 @@
           "packages/fourjs/src/compat/addons/utils/CameraUtils.ts",
           "packages/fourjs/src/compat/addons/utils/ColorUtils.ts",
           "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts",
+          "packages/fourjs/src/compat/addons/utils/LDrawUtils.ts",
           "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
           "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
           "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+          "packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts",
           "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts",
           "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
           "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
@@ -92867,18 +93292,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1771,
+    "totalTypeScriptFiles": 1789,
     "totalModules": 33,
-    "totalLinesOfCode": 516785,
-    "totalExports": 11104,
-    "totalClasses": 1103,
-    "totalInterfaces": 1924,
+    "totalLinesOfCode": 517514,
+    "totalExports": 11125,
+    "totalClasses": 1109,
+    "totalInterfaces": 1925,
     "totalFunctions": 3020,
     "totalTypeGuards": 74,
     "totalEnums": 25,
     "totalConstants": 1452,
-    "totalReExports": 5559,
-    "totalTypeOnlyImports": 1658,
+    "totalReExports": 5569,
+    "totalTypeOnlyImports": 1671,
     "runtimeCircularDeps": 1,
     "typeOnlyCircularDeps": 25,
     "unusedFilesCount": 0,

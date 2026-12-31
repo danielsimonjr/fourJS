@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat interactive, effects, WebGPU object/helper aliases, LDrawUtils, Gyroscope & TubePainter**:
+  Added 18 native-backed `three/addons/*` routes (`interactive/*` 4/4, `effects/*` 5/5, `SkyMesh`, `WaterMesh`, `Water2Mesh`, `LensflareMesh`, `LightProbeHelperGPU`, `TextureHelperGPU`, `ShadowMapViewerGPU`, `LDrawUtils`, `Gyroscope`, `TubePainter`), lifting live compat routes to 196 (`three/addons` 193/483, 0 `missingNames`, 0 `typeDifferences`).
+
 - 2026-12-31 — **Compat WebGPU & TSL pipeline, storage, and physical accessor expansion**:
   Expanded `three/webgpu` to 485/637 (+18) and `three/tsl` to 574/819 (+82), with 0 `typeDifferences` across all 178 live routes (`three` 439/443, `three/addons` 175/483). `storage()`/`attributeArray()`/`instancedArray()` bind native `@fourjs/materials` `ShaderStorageBuffer` (WebGPU-only per §82; WebGL2 refuses storage graphs). `uv(0)` and `uv(1)` return memoized singletons so `replaceDefaultUV` and `overrideNode(uv(), ...)` replace default UV reads reliably.
 

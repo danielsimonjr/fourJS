@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4852
+  totalFiles: 4871
   totalModules: 6
-  totalExports: 16007
+  totalExports: 16029
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14164,6 +14164,101 @@ modules:
         - file: packages/fourjs/src/compat/webgpu.ts
           imports:
             - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-interactive-effects-misc.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - Group
+            - LightProbe
+            - Mesh
+            - MeshBasicMaterial
+            - MeshStandardMaterial
+            - MeshToonMaterial
+            - OrthographicCamera
+            - PerspectiveCamera
+            - PlaneGeometry
+            - Scene
+            - Texture
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/interactive/SelectionBox.ts
+          imports:
+            - SelectionBox
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts
+          imports:
+            - SelectionHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts
+          imports:
+            - InteractiveGroup
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts
+          imports:
+            - HTMLMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/effects/StereoEffect.ts
+          imports:
+            - StereoEffect
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts
+          imports:
+            - AnaglyphEffect
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts
+          imports:
+            - ParallaxBarrierEffect
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/effects/OutlineEffect.ts
+          imports:
+            - OutlineEffect
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/SkyMesh.ts
+          imports:
+            - SkyMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/WaterMesh.ts
+          imports:
+            - WaterMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/Water2Mesh.ts
+          imports:
+            - WaterMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/LensflareMesh.ts
+          imports:
+            - LensflareElement
+            - LensflareMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts
+          imports:
+            - LightProbeHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts
+          imports:
+            - TextureHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts
+          imports:
+            - ShadowMapViewer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/LDrawUtils.ts
+          imports:
+            - LDrawUtils
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/misc/Gyroscope.ts
+          imports:
+            - Gyroscope
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/misc/TubePainter.ts
+          imports:
+            - TubePainter
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-interleaved.test.mjs:
@@ -85978,6 +86073,35 @@ modules:
         - checkDimension
         - accumulate
         - checkResult
+    packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+            - createAnaglyphPass
+            - Renderer
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - StereoCamera
+            - PerspectiveCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - AnaglyphEffect
     packages/fourjs/src/compat/addons/effects/AsciiEffect.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86011,6 +86135,77 @@ modules:
         - AsciiDomElement
         - CompatAsciiEffectOptions
         - AsciiEffect
+    packages/fourjs/src/compat/addons/effects/OutlineEffect.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - HullOutlineMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Mesh
+            - MeshOutline
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - OutlineEffectParameters
+        - OutlineEffect
+    packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+            - createParallaxBarrierPass
+            - Renderer
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - StereoCamera
+            - PerspectiveCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - ParallaxBarrierEffect
+    packages/fourjs/src/compat/addons/effects/StereoEffect.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - StereoCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - StereoEffect
     packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86726,6 +86921,16 @@ modules:
           typeOnly: false
       exports:
         - LightProbeHelper
+    packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts
+          imports:
+            - LightProbeHelper
+          typeOnly: false
+      exports:
+        - LightProbeHelper
     packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86850,6 +87055,16 @@ modules:
           typeOnly: true
       exports:
         - TextureHelper
+    packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/helpers/TextureHelper.ts
+          imports:
+            - TextureHelper
+          typeOnly: false
+      exports:
+        - TextureHelper
     packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86947,6 +87162,78 @@ modules:
           typeOnly: false
       exports:
         - VertexSource
+    packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/html-mesh.ts
+          imports:
+            - HTMLMesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - HTMLMesh
+    packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/interactive-group.ts
+          imports:
+            - InteractiveGroup
+          typeOnly: false
+        - file: packages/fourjs/src/webxr-input.ts
+          imports:
+            - WebXRController
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+      exports:
+        - InteractiveGroup
+    packages/fourjs/src/compat/addons/interactive/SelectionBox.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: true
+        - file: packages/fourjs/src/selection-box.ts
+          imports:
+            - SelectionBox
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - SelectionBox
+    packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+      exports:
+        - SelectionHelper
     packages/fourjs/src/compat/addons/lines/Line2.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89339,6 +89626,50 @@ modules:
           typeOnly: true
       exports:
         - worldPoints
+    packages/fourjs/src/compat/addons/misc/Gyroscope.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/scene/src/index.ts
+          imports:
+            - Gyroscope
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - Gyroscope
+    packages/fourjs/src/compat/addons/misc/TubePainter.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - TubeBrush
+          typeOnly: false
+        - file: packages/fourjs/src/compat/attributes.ts
+          imports:
+            - BufferAttribute
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+      exports:
+        - TubePainter
     packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89475,6 +89806,18 @@ modules:
       exports:
         - LensflareElement
         - Lensflare
+    packages/fourjs/src/compat/addons/objects/LensflareMesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/objects/Lensflare.ts
+          imports:
+            - Lensflare
+            - LensflareElement
+          typeOnly: false
+      exports:
+        - LensflareMesh
+        - LensflareElement
     packages/fourjs/src/compat/addons/objects/MarchingCubes.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89675,6 +90018,16 @@ modules:
       exports:
         - SkyUniforms
         - Sky
+    packages/fourjs/src/compat/addons/objects/SkyMesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/objects/Sky.ts
+          imports:
+            - Sky
+          typeOnly: false
+      exports:
+        - SkyMesh
     packages/fourjs/src/compat/addons/objects/Water.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89763,6 +90116,30 @@ modules:
       exports:
         - Water2Options
         - Water
+    packages/fourjs/src/compat/addons/objects/Water2Mesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/objects/Water2.ts
+          imports:
+            - Water
+            - Water2Options
+          typeOnly: false
+      exports:
+        - WaterMesh
+        - Water2Options
+    packages/fourjs/src/compat/addons/objects/WaterMesh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/objects/Water.ts
+          imports:
+            - Water
+            - WaterOptions
+          typeOnly: false
+      exports:
+        - WaterMesh
+        - WaterOptions
     packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -90944,6 +91321,33 @@ modules:
         - hilbert2D
         - hilbert3D
         - gosper
+    packages/fourjs/src/compat/addons/utils/LDrawUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts
+          imports:
+            - mergeGeometries
+          typeOnly: false
+      exports:
+        - LDrawUtils
     packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -91019,6 +91423,16 @@ modules:
       exports:
         - ShadowMapViewerRectPair
         - ShadowMapViewerSizePair
+        - ShadowMapViewer
+    packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts
+          imports:
+            - ShadowMapViewer
+          typeOnly: false
+      exports:
         - ShadowMapViewer
     packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts:
       externalDependencies: []
@@ -145885,33 +146299,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4852
-  totalSourceFiles: 4852
+  totalTypeScriptFiles: 4871
+  totalSourceFiles: 4871
   totalModules: 6
-  totalLinesOfCode: 1218356
-  totalExports: 16007
-  entryRoots: 248
-  reachableFiles: 1769
+  totalLinesOfCode: 1219313
+  totalExports: 16029
+  entryRoots: 266
+  reachableFiles: 1787
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 32
-  totalTypeOnlyImports: 2478
+  totalTypeOnlyImports: 2492
   noImporterFileCount: 12
-  unusedExportsCount: 241
+  unusedExportsCount: 240
   circularDepsTruncated: false
   runtimeCyclicComponents: 1
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 2
   typeOnlyFilesInCycles: 44
-  totalClasses: 1126
-  totalInterfaces: 2092
+  totalClasses: 1132
+  totalInterfaces: 2093
   totalFunctions: 4130
   totalTypeGuards: 79
   totalEnums: 25
   totalConstants: 2365
-  totalReExports: 5618
+  totalReExports: 5628
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -146130,6 +146544,24 @@ reachability:
     - packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts
     - packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts
     - packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts
+    - packages/fourjs/src/compat/addons/interactive/SelectionBox.ts
+    - packages/fourjs/src/compat/addons/interactive/SelectionHelper.ts
+    - packages/fourjs/src/compat/addons/interactive/InteractiveGroup.ts
+    - packages/fourjs/src/compat/addons/interactive/HTMLMesh.ts
+    - packages/fourjs/src/compat/addons/effects/StereoEffect.ts
+    - packages/fourjs/src/compat/addons/effects/AnaglyphEffect.ts
+    - packages/fourjs/src/compat/addons/effects/ParallaxBarrierEffect.ts
+    - packages/fourjs/src/compat/addons/effects/OutlineEffect.ts
+    - packages/fourjs/src/compat/addons/objects/SkyMesh.ts
+    - packages/fourjs/src/compat/addons/objects/WaterMesh.ts
+    - packages/fourjs/src/compat/addons/objects/Water2Mesh.ts
+    - packages/fourjs/src/compat/addons/objects/LensflareMesh.ts
+    - packages/fourjs/src/compat/addons/helpers/LightProbeHelperGPU.ts
+    - packages/fourjs/src/compat/addons/helpers/TextureHelperGPU.ts
+    - packages/fourjs/src/compat/addons/utils/ShadowMapViewerGPU.ts
+    - packages/fourjs/src/compat/addons/utils/LDrawUtils.ts
+    - packages/fourjs/src/compat/addons/misc/Gyroscope.ts
+    - packages/fourjs/src/compat/addons/misc/TubePainter.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -146162,7 +146594,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1769
+  reachableCount: 1787
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
