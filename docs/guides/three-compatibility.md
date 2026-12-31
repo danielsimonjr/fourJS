@@ -72,8 +72,17 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/generators/city/StreetlightGenerator.js`   | `./compat/addons/generators/city/StreetlightGenerator.js`   |
 | `three/addons/generators/city/TrafficlightGenerator.js`  | `./compat/addons/generators/city/TrafficlightGenerator.js`  |
 | `three/addons/generators/city/TrashcanGenerator.js`      | `./compat/addons/generators/city/TrashcanGenerator.js`      |
+| `three/addons/loaders/TTFLoader.js`                      | `./compat/addons/loaders/TTFLoader.js`                      |
+| `three/addons/objects/GaussianSplat.js`                  | `./compat/addons/objects/GaussianSplat.js`                  |
+| `three/addons/utils/GaussianSplatUtils.js`               | `./compat/addons/utils/GaussianSplatUtils.js`               |
+| `three/addons/renderers/Projector.js`                    | `./compat/addons/renderers/Projector.js`                    |
+| `three/addons/renderers/SVGRenderer.js`                  | `./compat/addons/renderers/SVGRenderer.js`                  |
+| `three/addons/webxr/VRButton.js`                         | `./compat/addons/webxr/VRButton.js`                         |
+| `three/addons/webxr/ARButton.js`                         | `./compat/addons/webxr/ARButton.js`                         |
+| `three/addons/webxr/XRButton.js`                         | `./compat/addons/webxr/XRButton.js`                         |
+| `three/addons/webxr/Text2D.js`                           | `./compat/addons/webxr/Text2D.js`                           |
 
-On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 43 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 52 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
