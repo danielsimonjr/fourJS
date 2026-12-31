@@ -9,8 +9,8 @@ interface SceneDocument {
   textures?: readonly Fields[];
 }
 
-function rotation(value: number) {
-  return [0, (value * Math.PI) / 180, 0, "XYZ"];
+function rotation(y: number, x = 0, z = 0) {
+  return [(x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, "XYZ"];
 }
 function packed(hex: string) {
   return Number.parseInt(hex.slice(1), 16);
@@ -104,7 +104,11 @@ export function writeWorld<T extends SceneDocument>(
       )
     : packed(settings.background);
   if (backdrop && settings.backgroundMode === "equirectangular")
-    object.backgroundRotation = rotation(settings.backgroundRotation);
+    object.backgroundRotation = rotation(
+      settings.backgroundRotation,
+      settings.backgroundRotationX ?? 0,
+      settings.backgroundRotationZ ?? 0,
+    );
   const linked = settings.environment === "background";
   const environment = linked
     ? backdrop
@@ -126,6 +130,10 @@ export function writeWorld<T extends SceneDocument>(
         : texture(environment, true, space);
     object.environmentRotation = rotation(
       settings.environmentRotation + (linked ? settings.backgroundRotation : 0),
+      (settings.environmentRotationX ?? 0) +
+        (linked ? (settings.backgroundRotationX ?? 0) : 0),
+      (settings.environmentRotationZ ?? 0) +
+        (linked ? (settings.backgroundRotationZ ?? 0) : 0),
     );
   }
   if (settings.fog !== "none") {
