@@ -10,6 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **`@fourjs/ui` scene-authoring widgets:** Added tree-shakeable `VectorInput`, `CurveEditorWidget`, and `SplitPane` in `packages/ui/src/scene-authoring-widgets.ts` with 0 bytes added to `ui-demo` and >=95% package coverage.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

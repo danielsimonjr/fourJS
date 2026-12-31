@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4435
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14629
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43259,6 +43259,29 @@ modules:
         - file: packages/ui/src/widget.ts
           imports:
             - focusedWidget
+          typeOnly: false
+      exports: []
+    packages/ui/tests/scene-authoring-widgets.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+            - buildPropagationPath
+            - dispatchKeyEvent
+            - KeyModifiers
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: true
+        - file: packages/ui/src/scene-authoring-widgets.ts
+          imports:
+            - CurveEditorWidget
+            - SplitPane
+            - VectorInput
           typeOnly: false
       exports: []
     packages/ui/tests/scene-editor.test.ts:
@@ -128633,6 +128656,22 @@ modules:
             - Gauge
             - GaugeOptions
           typeOnly: false
+        - file: packages/ui/src/scene-authoring-widgets.ts
+          imports:
+            - CurveEditorWidget
+            - SplitPane
+            - VectorInput
+            - CurveControlPoint
+            - CurveControlPointInit
+            - CurveEditorWidgetOptions
+            - CurvePointMode
+            - SplitCollapseState
+            - SplitOrientation
+            - SplitPaneLayout
+            - SplitPaneOptions
+            - SplitPaneRect
+            - VectorInputOptions
+          typeOnly: false
       exports:
         - ChoiceDialog
         - Modal
@@ -128751,6 +128790,19 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - CurveEditorWidget
+        - SplitPane
+        - VectorInput
+        - CurveControlPoint
+        - CurveControlPointInit
+        - CurveEditorWidgetOptions
+        - CurvePointMode
+        - SplitCollapseState
+        - SplitOrientation
+        - SplitPaneLayout
+        - SplitPaneOptions
+        - SplitPaneRect
+        - VectorInputOptions
     packages/ui/src/keyboard.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -128876,6 +128928,39 @@ modules:
         - collectRadioGroup
         - checkedRadio
         - RadioButton
+    packages/ui/src/scene-authoring-widgets.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/ui/src/numbers.ts
+          imports:
+            - requireFinite
+            - requireNonNegative
+            - resolveValue
+          typeOnly: false
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - VectorInputOptions
+        - VectorInput
+        - CurvePointMode
+        - CurveControlPoint
+        - CurveControlPointInit
+        - CurveEditorWidgetOptions
+        - CurveEditorWidget
+        - SplitOrientation
+        - SplitCollapseState
+        - SplitPaneRect
+        - SplitPaneLayout
+        - SplitPaneOptions
+        - SplitPane
     packages/ui/src/selection.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +129830,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,19 +130585,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4435
+  totalSourceFiles: 4435
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
+  totalLinesOfCode: 1152402
+  totalExports: 14629
   entryRoots: 82
-  reachableFiles: 1507
+  reachableFiles: 1508
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2210
   noImporterFileCount: 12
   unusedExportsCount: 174
   circularDepsTruncated: false
@@ -130517,13 +130605,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
+  totalClasses: 830
+  totalInterfaces: 1995
   totalFunctions: 3741
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2083
-  totalReExports: 5322
+  totalReExports: 5335
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130608,7 +130696,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1508
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

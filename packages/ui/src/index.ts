@@ -183,3 +183,18 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  CurveEditorWidget,
+  SplitPane,
+  VectorInput,
+  type CurveControlPoint,
+  type CurveControlPointInit,
+  type CurveEditorWidgetOptions,
+  type CurvePointMode,
+  type SplitCollapseState,
+  type SplitOrientation,
+  type SplitPaneLayout,
+  type SplitPaneOptions,
+  type SplitPaneRect,
+  type VectorInputOptions,
+} from "./scene-authoring-widgets.js";

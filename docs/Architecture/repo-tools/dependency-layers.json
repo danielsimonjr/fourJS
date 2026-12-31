@@ -70876,6 +70876,25 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./scene-authoring-widgets.js",
+            "imports": [
+              "CurveEditorWidget",
+              "SplitPane",
+              "VectorInput",
+              "CurveControlPoint",
+              "CurveControlPointInit",
+              "CurveEditorWidgetOptions",
+              "CurvePointMode",
+              "SplitCollapseState",
+              "SplitOrientation",
+              "SplitPaneLayout",
+              "SplitPaneOptions",
+              "SplitPaneRect",
+              "VectorInputOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70996,7 +71015,20 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "CurveEditorWidget",
+          "SplitPane",
+          "VectorInput",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "CurvePointMode",
+          "SplitCollapseState",
+          "SplitOrientation",
+          "SplitPaneLayout",
+          "SplitPaneOptions",
+          "SplitPaneRect",
+          "VectorInputOptions"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71114,7 +71146,20 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "CurveEditorWidget",
+          "SplitPane",
+          "VectorInput",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "CurvePointMode",
+          "SplitCollapseState",
+          "SplitOrientation",
+          "SplitPaneLayout",
+          "SplitPaneOptions",
+          "SplitPaneRect",
+          "VectorInputOptions"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -71283,6 +71328,39 @@
         "classes": ["RadioButton"],
         "interfaces": ["RadioButtonOptions"],
         "functions": ["collectRadioGroup", "checkedRadio"]
+      },
+      "packages/ui/src/scene-authoring-widgets.ts": {
+        "description": "Scene-authoring and layout widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite", "requireNonNegative", "resolveValue"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["VectorInput", "CurveEditorWidget", "SplitPane"],
+        "classes": ["VectorInput", "CurveEditorWidget", "SplitPane"],
+        "interfaces": [
+          "VectorInputOptions",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "SplitPaneRect",
+          "SplitPaneLayout",
+          "SplitPaneOptions"
+        ]
       },
       "packages/ui/src/selection.ts": {
         "description": "selection module",
@@ -79883,6 +79961,7 @@
         "packages/ui/src/panel.ts",
         "packages/ui/src/progress.ts",
         "packages/ui/src/radio.ts",
+        "packages/ui/src/scene-authoring-widgets.ts",
         "packages/ui/src/selection.ts",
         "packages/ui/src/slider.ts",
         "packages/ui/src/theme.ts",

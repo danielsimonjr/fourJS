@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4433,
+  "totalFiles": 4435,
   "byDisposition": {
-    "reachable": 1424,
+    "reachable": 1425,
     "build-entry": 83,
     "test-only": 4,
     "orphan": 12,
-    "test": 2627,
+    "test": 2628,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2627,
-    "src": 1523,
+    "tests": 2628,
+    "src": 1524,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 141,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -22854,7 +22854,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 185
+      "loc": 200
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -22897,6 +22897,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 246
+    },
+    {
+      "file": "packages/ui/src/scene-authoring-widgets.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 806
     },
     {
       "file": "packages/ui/src/selection.ts",
@@ -23226,6 +23233,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 301
+    },
+    {
+      "file": "packages/ui/tests/scene-authoring-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 327
     },
     {
       "file": "packages/ui/tests/scene-editor.test.ts",
@@ -30442,14 +30456,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -30946,7 +30960,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -30981,7 +30995,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -31044,7 +31058,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

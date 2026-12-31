@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1509,
+    "totalFiles": 1510,
     "totalModules": 33,
-    "totalExports": 9830
+    "totalExports": 9846
   },
   "entryPoints": [
     {
@@ -70245,6 +70245,25 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./scene-authoring-widgets.js",
+            "imports": [
+              "CurveEditorWidget",
+              "SplitPane",
+              "VectorInput",
+              "CurveControlPoint",
+              "CurveControlPointInit",
+              "CurveEditorWidgetOptions",
+              "CurvePointMode",
+              "SplitCollapseState",
+              "SplitOrientation",
+              "SplitPaneLayout",
+              "SplitPaneOptions",
+              "SplitPaneRect",
+              "VectorInputOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70365,6 +70384,19 @@
           "ChartOptions",
           "Gauge",
           "GaugeOptions",
+          "CurveEditorWidget",
+          "SplitPane",
+          "VectorInput",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "CurvePointMode",
+          "SplitCollapseState",
+          "SplitOrientation",
+          "SplitPaneLayout",
+          "SplitPaneOptions",
+          "SplitPaneRect",
+          "VectorInputOptions",
           "PACKAGE_NAME"
         ],
         "reExported": [
@@ -70483,7 +70515,20 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "CurveEditorWidget",
+          "SplitPane",
+          "VectorInput",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "CurvePointMode",
+          "SplitCollapseState",
+          "SplitOrientation",
+          "SplitPaneLayout",
+          "SplitPaneOptions",
+          "SplitPaneRect",
+          "VectorInputOptions"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -70652,6 +70697,39 @@
         "classes": ["RadioButton"],
         "interfaces": ["RadioButtonOptions"],
         "functions": ["collectRadioGroup", "checkedRadio"]
+      },
+      "packages/ui/src/scene-authoring-widgets.ts": {
+        "description": "Scene-authoring and layout widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite", "requireNonNegative", "resolveValue"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["VectorInput", "CurveEditorWidget", "SplitPane"],
+        "classes": ["VectorInput", "CurveEditorWidget", "SplitPane"],
+        "interfaces": [
+          "VectorInputOptions",
+          "CurveControlPoint",
+          "CurveControlPointInit",
+          "CurveEditorWidgetOptions",
+          "SplitPaneRect",
+          "SplitPaneLayout",
+          "SplitPaneOptions"
+        ]
       },
       "packages/ui/src/selection.ts": {
         "description": "selection module",
@@ -79187,6 +79265,7 @@
           "packages/ui/src/panel.ts",
           "packages/ui/src/progress.ts",
           "packages/ui/src/radio.ts",
+          "packages/ui/src/scene-authoring-widgets.ts",
           "packages/ui/src/selection.ts",
           "packages/ui/src/slider.ts",
           "packages/ui/src/theme.ts",
@@ -79293,17 +79372,17 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1509,
+    "totalTypeScriptFiles": 1510,
     "totalModules": 33,
-    "totalLinesOfCode": 475853,
-    "totalExports": 9830,
-    "totalClasses": 804,
-    "totalInterfaces": 1815,
+    "totalLinesOfCode": 476675,
+    "totalExports": 9846,
+    "totalClasses": 807,
+    "totalInterfaces": 1822,
     "totalFunctions": 2631,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1174,
-    "totalReExports": 5243,
+    "totalReExports": 5256,
     "totalTypeOnlyImports": 1445,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
