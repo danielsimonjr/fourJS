@@ -55,8 +55,8 @@ export class ShaderTslFnCallResult {
         "shaderTslFn: recursive Fn invocation while building the graph.",
       );
     }
-    this.#evaluating = true;
     this.builder.enterTslFnMaterialize();
+    this.#evaluating = true;
     try {
       this.#resolved = this.evaluate();
       return this.#resolved;

@@ -1,4 +1,5 @@
 import { BufferGeometry } from "@fourjs/geometry";
+import type { Box3 } from "@fourjs/math";
 import type { StaticTriangleIndex } from "@fourjs/input";
 import { UnlitMaterial, type UnlitMaterialOptions } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -9,7 +10,11 @@ const edges = [
   7, 6, 6, 4, 4, 5, 5, 7, 3, 2, 2, 0, 0, 1, 1, 3, 7, 3, 6, 2, 4, 0, 5, 1,
 ];
 
-function hierarchyLines(index: StaticTriangleIndex): BufferGeometry {
+/** Generate indexed bounds for a depth-first walk over a spatial hierarchy. */
+export function hierarchyLines(index: {
+  nodeCount: number;
+  forEachBounds(visit: (box: Box3) => void): void;
+}): BufferGeometry {
   const vertices = index.nodeCount * 8;
   const positions = new Float32Array(vertices * 3);
   const Index = vertices <= 65536 ? Uint16Array : Uint32Array;

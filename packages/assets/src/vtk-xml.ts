@@ -1,6 +1,7 @@
 import type { TextDecodeLike } from "./content-hash.js";
 import { latin1 } from "./latin1.js";
 import { linearMeshChannel } from "./mesh-loader-support.js";
+import { inflateRhinoBuffer } from "./rhino-inflate.js";
 import { vtkGrid } from "./vtk-grid.js";
 import {
   invalidVtk,
@@ -192,11 +193,17 @@ async function inflate(
   if (at !== out.length) invalidVtk("Truncated VTP inflated block.");
 }
 
-async function payload(
+// Both front ends share all XML and allocation checks. Only the expansion
+// of a validated zlib block differs between synchronous and streamed input.
+type Block = {
+  source: Uint8Array<ArrayBuffer>;
+  target: Uint8Array<ArrayBuffer>;
+};
+function* payload(
   content: string | Uint8Array<ArrayBuffer>,
   root: Element,
   budget: VtkBudget,
-): Promise<DataView> {
+): Generator<Block, DataView> {
   const bytes = typeof content === "string" ? base64(content, budget) : content;
   const complete = (length: number) =>
     length === bytes.length ||
@@ -237,10 +244,10 @@ async function payload(
     const n = word(i + 3);
     if (n === 0 || n > bytes.length - offset)
       invalidVtk("Truncated VTP compressed block.");
-    await inflate(
-      bytes.subarray(offset, offset + n),
-      out.subarray(i * full, Math.min(length, (i + 1) * full)),
-    );
+    yield {
+      source: bytes.subarray(offset, offset + n),
+      target: out.subarray(i * full, Math.min(length, (i + 1) * full)),
+    };
     offset += n;
   }
   if (!complete(offset)) invalidVtk("Trailing VTP block data.");
@@ -253,6 +260,41 @@ export async function readVtp(
   budget: VtkBudget,
   raw?: Uint8Array<ArrayBuffer>,
 ): Promise<VtkAsset> {
+  const parser = readArrays(text, budget, raw);
+  for (;;) {
+    const step = parser.next();
+    if (step.done) return step.value;
+    await inflate(step.value.source, step.value.target);
+  }
+}
+
+/** Decode in-memory XML synchronously with the native size-checked RFC 1950 decoder. */
+export function readVtpSync(
+  text: string,
+  budget: VtkBudget,
+  raw?: Uint8Array<ArrayBuffer>,
+): VtkAsset {
+  const parser = readArrays(text, budget, raw);
+  let blocks = 0;
+  for (;;) {
+    const step = parser.next();
+    if (step.done) return step.value;
+    if (++blocks > 65536) invalidVtk("VTP exceeds synchronous block limit.");
+    const { source, target } = step.value;
+    budget.reserve(target.length);
+    try {
+      target.set(inflateRhinoBuffer(source, target.length));
+    } catch {
+      invalidVtk("Invalid or oversized VTP zlib block.");
+    }
+  }
+}
+
+function* readArrays(
+  text: string,
+  budget: VtkBudget,
+  raw?: Uint8Array<ArrayBuffer>,
+): Generator<Block, VtkAsset> {
   const root = xml(text);
   const grid = root.attrs.type === "UnstructuredGrid";
   if (root.name !== "VTKFile" || (!grid && root.attrs.type !== "PolyData"))
@@ -295,11 +337,11 @@ export async function readVtp(
   const ends = new Map(
     offsets.map((offset, i) => [offset, offsets[i + 1] ?? appendedLength]),
   );
-  async function array(
+  function* array(
     node: Element | undefined,
     integer: boolean,
     expected?: number,
-  ): Promise<Float32Array | Uint32Array> {
+  ): Generator<Block, Float32Array | Uint32Array> {
     if (!node || node.name !== "DataArray")
       invalidVtk("Missing VTP DataArray.");
     const type = node.attrs.type;
@@ -332,7 +374,7 @@ export async function readVtp(
           : appendedText.slice(offset, end);
       } else if (format !== "binary")
         invalidVtk("Unsupported VTP array format.");
-      values = await payload(content, root, budget);
+      values = yield* payload(content, root, budget);
       count =
         values.byteLength /
         (type === "UInt8" ? 1 : type.endsWith("64") ? 8 : 4);
@@ -395,7 +437,7 @@ export async function readVtp(
   if (pointsNode?.attrs.NumberOfComponents !== "3")
     invalidVtk("Expected three-component VTP positions.");
   const geometry: VtkPiece = {
-    positions: (await array(pointsNode, false, points * 3)) as Float32Array,
+    positions: (yield* array(pointsNode, false, points * 3)) as Float32Array,
     cells: [],
   };
   const pointData = piece.children.find((c) => c.name === "PointData");
@@ -410,7 +452,7 @@ export async function readVtp(
     );
     if (node?.attrs.NumberOfComponents !== String(components))
       invalidVtk("Invalid VTP point attribute components.");
-    const values = (await array(
+    const values = (yield* array(
       node,
       false,
       points * components,
@@ -424,13 +466,13 @@ export async function readVtp(
     if (!cells) invalidVtk("Missing VTK grid Cells.");
     const named = (name: string) =>
       cells.children.find((c) => c.attrs.Name === name);
-    const offsets = (await array(named("offsets"), true, n)) as Uint32Array;
-    const connectivity = (await array(
+    const offsets = (yield* array(named("offsets"), true, n)) as Uint32Array;
+    const connectivity = (yield* array(
       named("connectivity"),
       true,
       n ? offsets[n - 1] : 0,
     )) as Uint32Array;
-    const types = (await array(named("types"), true, n)) as Uint32Array;
+    const types = (yield* array(named("types"), true, n)) as Uint32Array;
     const cellData = piece.children.find((c) => c.name === "CellData");
     if (cellData?.attrs.Normals) {
       const normal = cellData.children.find(
@@ -438,7 +480,7 @@ export async function readVtp(
       );
       if (normal?.attrs.NumberOfComponents !== "3")
         invalidVtk("Invalid VTK cell normals.");
-      geometry.cellNormals = (await array(
+      geometry.cellNormals = (yield* array(
         normal,
         false,
         n * 3,
@@ -457,7 +499,7 @@ export async function readVtp(
         continue;
       const isByte = node.attrs.type === "UInt8",
         tuples = section === pointData ? points : n;
-      const values = await array(node, isByte, tuples * components);
+      const values = yield* array(node, isByte, tuples * components);
       budget.reserve(tuples * 16);
       const colors = new Float32Array(tuples * 4);
       for (let i = 0; i < tuples; i++)
@@ -482,8 +524,8 @@ export async function readVtp(
     if (!section) invalidVtk("Missing declared VTP cell section.");
     const named = (name: string) =>
       section.children.find((c) => c.attrs.Name === name);
-    const offsets = (await array(named("offsets"), true, n)) as Uint32Array;
-    const connectivity = (await array(
+    const offsets = (yield* array(named("offsets"), true, n)) as Uint32Array;
+    const connectivity = (yield* array(
       named("connectivity"),
       true,
       offsets[n - 1],

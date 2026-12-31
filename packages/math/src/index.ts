@@ -18,6 +18,7 @@ export { hsvToRGB, rgbToHSV, type ColorHSV } from "./hsv.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
   type ColorHSL,
+  CSS_COLOR_NAMES,
   hslToRGB,
   rgbToHSL,
   linearToSrgb,
