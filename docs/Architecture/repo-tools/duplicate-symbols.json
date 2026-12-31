@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 125,
-    "totalSymbols": 7849,
-    "runtimeDuplicates": 106,
+    "duplicateCount": 132,
+    "totalSymbols": 7925,
+    "runtimeDuplicates": 112,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 106,
+      "TRUE_DUPLICATE": 112,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -57,6 +57,10 @@
       "packages/fourjs/src/compat/geometry.ts",
       "packages/geometry/src/buffer-geometry.ts"
     ],
+    "BundleGroup": [
+      "packages/fourjs/src/compat/webgpu-core.ts",
+      "packages/scene/src/group.ts"
+    ],
     "CacheableGeometry": [
       "packages/render-webgl/src/gl-geometry.ts",
       "packages/render-webgpu/src/wgpu-geometry.ts"
@@ -74,9 +78,17 @@
       "packages/math/src/capsule.ts"
     ],
     "Chart": ["packages/geometry/src/uv-charts.ts", "packages/ui/src/chart.ts"],
+    "ClippingGroup": [
+      "packages/fourjs/src/compat/webgpu-core.ts",
+      "packages/render/src/clipping-group.ts"
+    ],
     "Clock": [
       "packages/fourjs/src/compat/time.ts",
       "packages/motion/src/clock.ts"
+    ],
+    "Color4": [
+      "packages/fourjs/src/compat/tsl-utils.ts",
+      "packages/render/src/renderer-common-host.ts"
     ],
     "ColorManagement": [
       "packages/fourjs/src/compat/color-management.ts",
@@ -91,6 +103,7 @@
       "packages/render/src/cube-camera.ts"
     ],
     "CubeRenderTarget": [
+      "packages/fourjs/src/compat/tsl.ts",
       "packages/fourjs/src/compat/webgpu.ts",
       "packages/render/src/shader-quad-cube.ts"
     ],
@@ -293,6 +306,10 @@
       "packages/animation/src/binding.ts",
       "packages/fourjs/src/compat/property-binding.ts"
     ],
+    "QuadMesh": [
+      "packages/fourjs/src/compat/webgpu-core.ts",
+      "packages/render/src/shader-quad-cube.ts"
+    ],
     "Quaternion": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/quaternion.ts"
@@ -368,6 +385,14 @@
     "StereoCamera": [
       "packages/fourjs/src/compat/cameras.ts",
       "packages/scene/src/stereo-camera.ts"
+    ],
+    "StorageBufferAttribute": [
+      "packages/fourjs/src/compat/webgpu-core.ts",
+      "packages/geometry/src/storage-buffer-attribute.ts"
+    ],
+    "StorageInstancedBufferAttribute": [
+      "packages/fourjs/src/compat/webgpu-core.ts",
+      "packages/geometry/src/storage-buffer-attribute.ts"
     ],
     "TRAIL_VERTEX_FLOATS": [
       "packages/particles/src/trail.ts",
@@ -512,6 +537,10 @@
     "queryBoundsVisibility": [
       "packages/render-webgl/src/index.ts",
       "packages/render-webgpu/src/index.ts"
+    ],
+    "reference": [
+      "packages/fourjs/src/compat/json-resources.ts",
+      "packages/fourjs/src/compat/tsl-extensions.ts"
     ],
     "registerPickingPipeline": [
       "packages/render-webgl/src/gl-picking.ts",
@@ -1032,6 +1061,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "BundleGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/group.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "CameraHelper",
       "category": "class",
       "definers": [
@@ -1084,6 +1133,46 @@
         {
           "file": "packages/math/src/capsule.ts",
           "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "ClippingGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/clipping-group.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Color4",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/renderer-common-host.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1912,6 +2001,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "QuadMesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/shader-quad-cube.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -2184,6 +2293,46 @@
         {
           "file": "packages/scene/src/stereo-camera.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "StorageBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "StorageInstancedBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
           "public": true,
           "tag": "PLAIN"
         }

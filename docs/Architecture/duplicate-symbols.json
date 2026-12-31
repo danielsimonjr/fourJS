@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 106
+      "ALLOWLISTED": 112
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -564,6 +564,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "BundleGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/scene/src/group.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "CameraHelper",
       "category": "class",
       "definers": [
@@ -690,6 +712,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "ClippingGroup",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/render/src/clipping-group.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Color4",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-utils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
+        },
+        {
+          "file": "packages/render/src/renderer-common-host.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1862,6 +1928,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "QuadMesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/render/src/shader-quad-cube.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Quaternion",
       "category": "class",
       "definers": [
@@ -2318,6 +2406,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 stereo rig publishes two persistent perspective camera views with layer masks, viewport rectangles and stereo lens shifts."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "StorageBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "StorageInstancedBufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/webgpu-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+        },
+        {
+          "file": "packages/geometry/src/storage-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

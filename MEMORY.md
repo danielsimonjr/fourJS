@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Compat WebGPU & TSL core parity**:
+  Expanded `three/webgpu` to 467/637 (+13: `TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, storage buffer attributes/textures, `NodeMaterialObserver`, `NodeUtils`) and `three/tsl` to 492/819 (+68: `Color4`, bounded `Loop`/`Break`/`Continue` up to 256 iterations per axis, `Discard` via native coverage, 22 live `material*` accessors via a leaf compilation context, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters, `sample`, `defined`, uniform groups, builtin lighting contexts, `NodeUtils`), with 0 `typeDifferences`.
+
 - 2026-12-30 — **Compat utils, modifiers & RectAreaLightHelper**:
   Added `three/addons/utils/SkeletonUtils.js`, `SceneUtils.js`, `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js`, and `helpers/RectAreaLightHelper.js` (total live compat routes: 112; `three/addons` 109/483, 0 `typeDifferences`). Modifiers and `sortInstancedMesh` delegate directly to native `@fourjs/geometry` (`simplifyGeometry`, `tessellateMesh`, `splitMeshEdges`, `sortInstanceAttributes`).
 

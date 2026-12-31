@@ -1209,3 +1209,95 @@ export function utilsAndModifiers(
     helper,
   };
 }
+
+import {
+  BundleGroup,
+  ClippingGroup,
+  IndirectStorageBufferAttribute,
+  NodeMaterialObserver,
+  NodeUtils,
+  PostProcessing,
+  QuadMesh,
+  Storage3DTexture,
+  StorageArrayTexture,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  StorageTexture,
+  TSL,
+} from "three/webgpu";
+import {
+  Break,
+  Color4,
+  Continue,
+  Discard,
+  Loop,
+  billboarding,
+  fog,
+  materialColor,
+  materialRoughness,
+  range,
+  reference,
+  refractView,
+  uniformGroup,
+  vec4,
+  viewportLinearDepth,
+} from "three/tsl";
+
+export function webgpuAndTslCore(renderer: WebGPURenderer) {
+  const tint = new Color4(0.2, 0.4, 0.6, 0.8);
+  const quad = new QuadMesh();
+  const pp = new PostProcessing(
+    renderer,
+    Fn(() => {
+      const acc = TSL.float(0).toVar();
+      Loop(4, ({ i }) => {
+        If(i.equal(2), () => {
+          Continue();
+        });
+        If(i.equal(3), () => {
+          Break();
+        });
+        acc.addAssign(i);
+      });
+      Discard(acc.lessThan(0));
+      return vec4(materialColor, materialRoughness.add(acc));
+    })(),
+  );
+  const clip = new ClippingGroup();
+  const bundle = new BundleGroup();
+  const storage = new StorageBufferAttribute(4, 3);
+  const instStorage = new StorageInstancedBufferAttribute(4, 4);
+  const indirect = new IndirectStorageBufferAttribute(4, 1);
+  const tex2d = new StorageTexture(8, 8);
+  const tex3d = new Storage3DTexture(4, 4, 4);
+  const texArr = new StorageArrayTexture(4, 4, 2);
+  const observer = new NodeMaterialObserver();
+  const f = fog(tint, 0.5);
+  const bill = billboarding();
+  const grp = uniformGroup("custom");
+  const ref = reference("opacity", "float", quad.material);
+  const rng = range(0, 1);
+  const hash = NodeUtils.hashString("fourjs");
+  return {
+    tint,
+    quad,
+    pp,
+    clip,
+    bundle,
+    storage,
+    instStorage,
+    indirect,
+    tex2d,
+    tex3d,
+    texArr,
+    observer,
+    f,
+    bill,
+    grp,
+    ref,
+    rng,
+    refractView,
+    viewportLinearDepth,
+    hash,
+  };
+}

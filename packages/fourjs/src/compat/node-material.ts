@@ -18,6 +18,7 @@ import type { MaterialParameters } from "./material.js";
 import { alphaThreshold, flag, TextureBinding } from "./surface-materials.js";
 import type { Texture } from "./texture.js";
 import { snapshot, type TslNode } from "./tsl-core.js";
+import { withMaterialContext } from "./tsl-material-context.js";
 import { bindTslTextures, tslTextureChannelsChanged } from "./tsl-textures.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
@@ -217,7 +218,9 @@ export class NodeMaterial extends GraphMaterial {
         builder,
         graph: next,
         lit,
-      } = this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface();
+      } = withMaterialContext(this, () =>
+        this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface(),
+      );
       let lookup: NativeTexture | undefined;
       try {
         bindTslUniforms(builder, next, lit ? hemisphereHook(next) : undefined);

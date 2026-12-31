@@ -2,25 +2,25 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4767,
-    "e": 15640,
-    "re": 5555
+    "f": 4772,
+    "e": 15743,
+    "re": 5577
   },
   "s": {
-    "loc": 1205992,
-    "cls": 1031,
-    "int": 2053,
-    "fn": 4036,
-    "tg": 78,
+    "loc": 1208157,
+    "cls": 1042,
+    "int": 2056,
+    "fn": 4073,
+    "tg": 79,
     "en": 25,
-    "co": 2299,
-    "toi": 2347
+    "co": 2328,
+    "toi": 2352
   },
   "c": {
     "rtc": 1,
     "toc": 18,
     "rtf": 2,
-    "tof": 42,
+    "tof": 43,
     "rtp": ["constants→texture→constants"]
   },
   "mod": {
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 233,
+      "f": 237,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -723,8 +723,19 @@
         "Timer",
         "Clock",
         "Local",
+        "Color4",
         "Uniform",
         "UniformsGroup",
+        "QuadMesh",
+        "PostProcessing",
+        "ClippingGroup",
+        "BundleGroup",
+        "StorageBufferAttribute",
+        "StorageInstancedBufferAttribute",
+        "IndirectStorageBufferAttribute",
+        "StorageTexture",
+        "Storage3DTexture",
+        "StorageArrayTexture",
         "IESSpotLight",
         "ProjectorLight",
         "WebGPURenderer",
@@ -2107,15 +2118,15 @@
     { "p": "src/index.ts", "i": 107, "o": 0 },
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 58 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 57 },
-    { "p": "compat/math.ts", "i": 2, "o": 66 },
+    { "p": "compat/math.ts", "i": 2, "o": 67 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "editor/index.ts", "i": 63, "o": 0 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
-    { "p": "src/gl-program.ts", "i": 7, "o": 52 },
-    { "p": "compat/basic.ts", "i": 6, "o": 51 }
+    { "p": "compat/basic.ts", "i": 6, "o": 53 },
+    { "p": "src/gl-program.ts", "i": 7, "o": 52 }
   ]
 }

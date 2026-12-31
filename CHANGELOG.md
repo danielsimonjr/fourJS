@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility WebGPU and TSL core parity
+
+- Add `three/webgpu` exports: `TSL` namespace, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, and `NodeUtils`.
+- Add `three/tsl` exports: `Color4`, `CubeRenderTarget`, `NodeMaterial`, `QuadMesh`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `NodeMaterialObserver`, bounded `Loop`/`Break`/`Continue` and `Discard`, 22 live `material*` accessors, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters (`Basic*`, `PCF*`, `Point*`, `VSM*`), `sample`, `defined`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`, and `NodeUtils` helpers.
+
 ### 2026-12-30 — Compatibility SkeletonUtils, SceneUtils, geometry modifiers and RectAreaLightHelper
 
 - Add `three/addons/utils/SkeletonUtils.js` (`clone`, `retarget`, `retargetClip`), `SceneUtils.js` (8 scene/instancing/traversal helpers), `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js` (backed by native `@fourjs/geometry`), and `helpers/RectAreaLightHelper.js`.

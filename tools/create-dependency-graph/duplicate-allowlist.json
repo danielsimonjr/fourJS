@@ -30,6 +30,31 @@
       "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
     },
     {
+      "names": [
+        "BundleGroup",
+        "ClippingGroup",
+        "QuadMesh",
+        "StorageBufferAttribute",
+        "StorageInstancedBufferAttribute"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/webgpu-core.ts",
+        "packages/geometry/src/storage-buffer-attribute.ts",
+        "packages/render/src/clipping-group.ts",
+        "packages/render/src/shader-quad-cube.ts",
+        "packages/scene/src/group.ts"
+      ],
+      "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+    },
+    {
+      "names": ["Color4"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/tsl-utils.ts",
+        "packages/render/src/renderer-common-host.ts"
+      ],
+      "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
+    },
+    {
       "names": ["OrbitControls"],
       "filesGlob": [
         "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",

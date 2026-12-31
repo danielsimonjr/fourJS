@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4767
+  totalFiles: 4772
   totalModules: 6
-  totalExports: 15640
+  totalExports: 15743
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -16222,6 +16222,137 @@ modules:
         - file: packages/fourjs/src/compat/texture.ts
           imports:
             - DataTexture
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialBuilder
+            - ShaderGraphBuilder
+            - SHADER_VIEWPORT_DEPTH_SAMPLER
+            - analyzeShaderGraph
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/render/tests/support/evaluate-screen-graph.mjs
+          imports:
+            - evaluateScreenGraph
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - BundleGroup
+            - ClippingGroup
+            - CubeTexture
+            - DataTexture
+            - DepthTexture
+            - IndirectStorageBufferAttribute
+            - LineDashedNodeMaterial
+            - Matrix3
+            - MeshBasicNodeMaterial
+            - MeshPhongNodeMaterial
+            - MeshPhysicalNodeMaterial
+            - MeshStandardNodeMaterial
+            - NodeMaterial
+            - NodeMaterialObserver
+            - NodeUtils
+            - OrthographicCamera
+            - Plane
+            - PostProcessing
+            - QuadMesh
+            - Storage3DTexture
+            - StorageArrayTexture
+            - StorageBufferAttribute
+            - StorageInstancedBufferAttribute
+            - StorageTexture
+            - TSL
+            - UnsignedByteType
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - BasicPointShadowFilter
+            - BasicShadowFilter
+            - Break
+            - Color4
+            - Continue
+            - CubeRenderTarget
+            - Discard
+            - Fn
+            - If
+            - LTC_Evaluate
+            - LTC_Evaluate_Volume
+            - LTC_Uv
+            - Loop
+            - PCFShadowFilter
+            - PointShadowFilter
+            - VSMShadowFilter
+            - billboarding
+            - builtinAOContext
+            - builtinGIContext
+            - builtinShadowContext
+            - color
+            - cubeTexture
+            - debug
+            - defined
+            - float
+            - fog
+            - frameGroup
+            - getConstNodeType
+            - getTextureIndex
+            - getTextureType
+            - getTypeFromLength
+            - hashArray
+            - hashString
+            - isArrayAsParameter
+            - materialAlphaTest
+            - materialClearcoat
+            - materialClearcoatRoughness
+            - materialColor
+            - materialEmissive
+            - materialEnvIntensity
+            - materialIOR
+            - materialLineDashOffset
+            - materialLineDashSize
+            - materialLineGapSize
+            - materialLineScale
+            - materialLineWidth
+            - materialMetalness
+            - materialNormal
+            - materialOpacity
+            - materialPointSize
+            - materialReference
+            - materialRotation
+            - materialRoughness
+            - materialShininess
+            - materialSpecular
+            - materialSpecularColor
+            - materialSpecularIntensity
+            - objectGroup
+            - pmremTexture
+            - range
+            - reference
+            - refractVector
+            - refractView
+            - renderGroup
+            - sample
+            - sharedUniformGroup
+            - texture
+            - uniformGroup
+            - uv
+            - vec2
+            - vec3
+            - vec4
+            - viewportLinearDepth
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-wide-lines.test.mjs:
@@ -90939,6 +91070,10 @@ modules:
             - snapshot
             - TslNode
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-material-context.ts
+          imports:
+            - withMaterialContext
+          typeOnly: false
         - file: packages/fourjs/src/compat/tsl-textures.ts
           imports:
             - bindTslTextures
@@ -93216,16 +93351,22 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/compat/tsl-core.ts
           imports:
+            - float
             - fromExpression
+            - int
             - node
             - snapshot
+            - uint
             - TslInput
             - TslNode
           typeOnly: false
         - file: packages/fourjs/src/compat/tsl-scope.ts
           imports:
+            - activeCondition
             - branch
             - current
+            - enterLoop
+            - signalLoop
           typeOnly: false
       exports:
         - TslIf
@@ -93233,6 +93374,11 @@ modules:
         - If
         - Switch
         - Stack
+        - TslLoopParam
+        - Loop
+        - Break
+        - Continue
+        - Discard
     packages/fourjs/src/compat/tsl-core.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -93382,6 +93528,136 @@ modules:
         - transformDirection
         - node
         - snapshot
+    packages/fourjs/src/compat/tsl-extensions.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - MaterialUniformGroup
+            - ShaderReferenceNode
+            - shaderBasicPointShadowFilter
+            - shaderBasicShadowFilter
+            - shaderBillboard
+            - shaderBuiltinAOContext
+            - shaderBuiltinGIContext
+            - shaderBuiltinShadowContext
+            - shaderDefined
+            - shaderFog
+            - shaderLtcEvaluate
+            - shaderLtcEvaluateVolume
+            - shaderLtcUv
+            - shaderPcfShadowFilter
+            - shaderPmremTexture
+            - shaderPointShadowFilter
+            - shaderRange
+            - shaderSampleNode
+            - shaderVSMShadowFilter
+            - shaderViewportDepthTexture
+            - shaderViewportLinearDepth
+            - ShaderExpression
+            - ShaderFloatType
+            - ShaderGraphBuilder
+            - ShaderReferenceTarget
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - Matrix3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - cameraFar
+            - cameraNear
+            - normalView
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - fromExpression
+            - node
+            - snapshot
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-material-context.ts
+          imports:
+            - currentCompilingMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - textureBindingSlot
+            - TslTextureNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - materialValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - viewportDepthTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/uniform-value.ts
+          imports:
+            - UniformInput
+          typeOnly: true
+      exports:
+        - TslFogNode
+        - fog
+        - billboarding
+        - pmremTexture
+        - viewportLinearDepth
+        - LTC_Uv
+        - LTC_Evaluate
+        - LTC_Evaluate_Volume
+        - BasicShadowFilter
+        - BasicPointShadowFilter
+        - VSMShadowFilter
+        - PCFShadowFilter
+        - PointShadowFilter
+        - sample
+        - defined
+        - refractVector
+        - refractView
+        - range
+        - reference
+        - materialReference
+        - materialColor
+        - materialOpacity
+        - materialEmissive
+        - materialNormal
+        - materialRoughness
+        - materialMetalness
+        - materialShininess
+        - materialSpecular
+        - materialAlphaTest
+        - materialClearcoat
+        - materialClearcoatRoughness
+        - materialIOR
+        - materialSpecularColor
+        - materialSpecularIntensity
+        - materialEnvIntensity
+        - materialLineWidth
+        - materialLineScale
+        - materialLineDashSize
+        - materialLineGapSize
+        - materialLineDashOffset
+        - materialPointSize
+        - materialRotation
+        - TslUniformGroup
+        - uniformGroup
+        - sharedUniformGroup
+        - frameGroup
+        - renderGroup
+        - objectGroup
+        - builtinAOContext
+        - builtinGIContext
+        - builtinShadowContext
+        - TslTextureNode
     packages/fourjs/src/compat/tsl-filtering.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -93581,6 +93857,13 @@ modules:
         - getShIrradianceAt
         - DFGLUT
         - EnvironmentBRDF
+    packages/fourjs/src/compat/tsl-material-context.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - withMaterialContext
+        - currentCompilingMaterial
     packages/fourjs/src/compat/tsl-materialx.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -93761,9 +94044,12 @@ modules:
           typeOnly: false
       exports:
         - checkUniformWrite
+        - activeCondition
         - Local
         - author
         - current
+        - enterLoop
+        - signalLoop
         - branch
     packages/fourjs/src/compat/tsl-textures.ts:
       externalDependencies: []
@@ -93823,6 +94109,7 @@ modules:
         - textureSize
         - maxMipLevel
         - filteredSource
+        - textureBindingSlot
     packages/fourjs/src/compat/tsl-uniforms.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -93885,6 +94172,34 @@ modules:
         - oscTriangle
         - mx_timer
         - bindTslUniforms
+    packages/fourjs/src/compat/tsl-utils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderGetConstNodeType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - IntType
+            - UnsignedIntType
+          typeOnly: false
+      exports:
+        - Color4
+        - hashString
+        - hashArray
+        - getTypeFromLength
+        - getConstNodeType
+        - getTextureType
+        - getTextureIndex
+        - isArrayAsParameter
+        - NodeUtils
     packages/fourjs/src/compat/tsl-uv.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -94156,10 +94471,15 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/compat/tsl-control.ts
           imports:
+            - Break
+            - Continue
+            - Discard
             - If
+            - Loop
             - Stack
             - Switch
             - TslIf
+            - TslLoopParam
             - TslSwitch
           typeOnly: false
         - file: packages/fourjs/src/compat/tsl-math.ts
@@ -94520,6 +94840,91 @@ modules:
             - triplanarTexture
             - triplanarTextures
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-utils.ts
+          imports:
+            - Color4
+            - NodeUtils
+            - getConstNodeType
+            - getTextureIndex
+            - getTextureType
+            - getTypeFromLength
+            - hashArray
+            - hashString
+            - isArrayAsParameter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-extensions.ts
+          imports:
+            - BasicPointShadowFilter
+            - BasicShadowFilter
+            - LTC_Evaluate
+            - LTC_Evaluate_Volume
+            - LTC_Uv
+            - PCFShadowFilter
+            - PointShadowFilter
+            - TslFogNode
+            - TslTextureNode
+            - TslUniformGroup
+            - VSMShadowFilter
+            - billboarding
+            - builtinAOContext
+            - builtinGIContext
+            - builtinShadowContext
+            - defined
+            - fog
+            - frameGroup
+            - materialAlphaTest
+            - materialClearcoat
+            - materialClearcoatRoughness
+            - materialColor
+            - materialEmissive
+            - materialEnvIntensity
+            - materialIOR
+            - materialLineDashOffset
+            - materialLineDashSize
+            - materialLineGapSize
+            - materialLineScale
+            - materialLineWidth
+            - materialMetalness
+            - materialNormal
+            - materialOpacity
+            - materialPointSize
+            - materialReference
+            - materialRotation
+            - materialRoughness
+            - materialShininess
+            - materialSpecular
+            - materialSpecularColor
+            - materialSpecularIntensity
+            - objectGroup
+            - pmremTexture
+            - range
+            - reference
+            - refractVector
+            - refractView
+            - renderGroup
+            - sample
+            - sharedUniformGroup
+            - uniformGroup
+            - viewportLinearDepth
+          typeOnly: false
+        - file: packages/fourjs/src/compat/render-target.ts
+          imports:
+            - WebGLCubeRenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/node-material.ts
+          imports:
+            - NodeMaterial
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialObserver
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu-core.ts
+          imports:
+            - QuadMesh
+            - StorageBufferAttribute
+            - StorageInstancedBufferAttribute
+          typeOnly: false
       exports:
         - TslInput
         - TslNode
@@ -94649,6 +95054,12 @@ modules:
         - textureSize
         - maxMipLevel
         - cubeTexture
+        - CubeRenderTarget
+        - NodeMaterial
+        - NodeMaterialObserver
+        - QuadMesh
+        - StorageBufferAttribute
+        - StorageInstancedBufferAttribute
     packages/fourjs/src/compat/uniform-value.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -94746,6 +95157,96 @@ modules:
           typeOnly: false
       exports:
         - WebGLUtils
+    packages/fourjs/src/compat/webgpu-core.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - AttributeArray
+            - AttributeSize
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - ClippingGroup
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - BundleGroup
+          typeOnly: false
+        - file: packages/fourjs/src/compat/attributes.ts
+          imports:
+            - BufferAttribute
+            - Float32BufferAttribute
+            - InstancedBufferAttribute
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - OrthographicCamera
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - ACESFilmicToneMapping
+            - AgXToneMapping
+            - CineonToneMapping
+            - LinearToneMapping
+            - NeutralToneMapping
+            - ReinhardToneMapping
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Plane
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/node-material.ts
+          imports:
+            - NodeMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Data3DTexture
+            - DataArrayTexture
+            - LinearFilter
+            - SRGBColorSpace
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-color.ts
+          imports:
+            - toneMapping
+            - workingToColorSpace
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - vec4
+            - TslNode
+          typeOnly: false
+      exports:
+        - QuadRenderHost
+        - QuadMesh
+        - PostProcessing
+        - ClippingGroup
+        - BundleGroup
+        - StorageBufferAttribute
+        - StorageInstancedBufferAttribute
+        - IndirectStorageBufferAttribute
+        - StorageTexture
+        - Storage3DTexture
+        - StorageArrayTexture
     packages/fourjs/src/compat/webgpu-lights.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -95337,6 +95838,32 @@ modules:
             - Line2NodeMaterial
             - Line2NodeMaterialParameters
           typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialObserver
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-utils.ts
+          imports:
+            - NodeUtils
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu-core.ts
+          imports:
+            - QuadMesh
+            - PostProcessing
+            - ClippingGroup
+            - BundleGroup
+            - StorageBufferAttribute
+            - StorageInstancedBufferAttribute
+            - IndirectStorageBufferAttribute
+            - StorageTexture
+            - Storage3DTexture
+            - StorageArrayTexture
+            - QuadRenderHost
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - "*"
+          typeOnly: false
       exports:
         - CubeRenderTarget
         - PMREMGenerator
@@ -95353,6 +95880,20 @@ modules:
         - MeshMatcapNodeMaterialParameters
         - Line2NodeMaterial
         - Line2NodeMaterialParameters
+        - NodeMaterialObserver
+        - NodeUtils
+        - QuadMesh
+        - PostProcessing
+        - ClippingGroup
+        - BundleGroup
+        - StorageBufferAttribute
+        - StorageInstancedBufferAttribute
+        - IndirectStorageBufferAttribute
+        - StorageTexture
+        - Storage3DTexture
+        - StorageArrayTexture
+        - QuadRenderHost
+        - TSL
     packages/fourjs/src/compat/wide-line-material.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -141597,33 +142138,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4767
-  totalSourceFiles: 4767
+  totalTypeScriptFiles: 4772
+  totalSourceFiles: 4772
   totalModules: 6
-  totalLinesOfCode: 1205992
-  totalExports: 15640
+  totalLinesOfCode: 1208157
+  totalExports: 15743
   entryRoots: 182
-  reachableFiles: 1691
+  reachableFiles: 1695
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
-  typeOnlyCircularDeps: 31
-  totalTypeOnlyImports: 2347
+  typeOnlyCircularDeps: 32
+  totalTypeOnlyImports: 2352
   noImporterFileCount: 12
   unusedExportsCount: 208
   circularDepsTruncated: false
   runtimeCyclicComponents: 1
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 2
-  typeOnlyFilesInCycles: 42
-  totalClasses: 1031
-  totalInterfaces: 2053
-  totalFunctions: 4036
-  totalTypeGuards: 78
+  typeOnlyFilesInCycles: 43
+  totalClasses: 1042
+  totalInterfaces: 2056
+  totalFunctions: 4073
+  totalTypeGuards: 79
   totalEnums: 25
-  totalConstants: 2299
-  totalReExports: 5555
+  totalConstants: 2328
+  totalReExports: 5577
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -141808,7 +142349,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1691
+  reachableCount: 1695
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

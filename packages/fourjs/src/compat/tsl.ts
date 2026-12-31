@@ -146,3 +146,13 @@ export {
 export * from "./tsl-materialx.js";
 export * from "./tsl-scene.js";
 export * from "./tsl-filtering.js";
+export * from "./tsl-utils.js";
+export * from "./tsl-extensions.js";
+export { WebGLCubeRenderTarget as CubeRenderTarget } from "./render-target.js";
+export { NodeMaterial } from "./node-material.js";
+export { NodeMaterialObserver } from "@fourjs/materials";
+export {
+  QuadMesh,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+} from "./webgpu-core.js";

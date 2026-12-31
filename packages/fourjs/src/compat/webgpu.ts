@@ -66,3 +66,19 @@ export {
   Line2NodeMaterial,
   type Line2NodeMaterialParameters,
 } from "./wide-line-material.js";
+export { NodeMaterialObserver } from "@fourjs/materials";
+export { NodeUtils } from "./tsl-utils.js";
+export {
+  QuadMesh,
+  PostProcessing,
+  ClippingGroup,
+  BundleGroup,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  IndirectStorageBufferAttribute,
+  StorageTexture,
+  Storage3DTexture,
+  StorageArrayTexture,
+  type QuadRenderHost,
+} from "./webgpu-core.js";
+export * as TSL from "./tsl.js";
