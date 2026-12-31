@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4443,
+    "totalFiles": 4455,
     "totalModules": 6,
-    "totalExports": 14630
+    "totalExports": 14693
   },
   "modules": {
     "benchmarks": {
@@ -15232,6 +15232,7 @@
             "file": "packages/fourjs/src/compat/three.ts",
             "imports": [
               "BoxGeometry",
+              "BufferGeometry",
               "Mesh",
               "MeshStandardMaterial",
               "PerspectiveCamera",
@@ -16462,6 +16463,89 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-transpiler.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "FunctionParameter",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "StructMember",
+              "Switch",
+              "SwitchCase",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": [
+              "isBuiltinType",
+              "isExpression",
+              "isPrimitive",
+              "toFloatType"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
+            "imports": ["default"],
             "typeOnly": false
           }
         ],
@@ -50355,6 +50439,35 @@
               "Selection",
               "Uri"
             ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-markdown-python-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CompletionTriggerKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "Position",
+              "TextModel",
+              "analyzeMarkdownText",
+              "analyzePythonText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "registerPythonLanguageFeatures"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["CancellationTokenSource"],
             "typeOnly": false
           }
         ],
@@ -97122,6 +97235,263 @@
         ],
         "exports": ["FlakesTexture"]
       },
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType", "toFloatType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ASTNode",
+          "Program",
+          "Comment",
+          "Expression",
+          "Number",
+          "String",
+          "Accessor",
+          "StaticElement",
+          "DynamicElement",
+          "AccessorElements",
+          "Unary",
+          "Operator",
+          "Ternary",
+          "VariableDeclaration",
+          "Uniform",
+          "Varying",
+          "StructMember",
+          "StructDefinition",
+          "FunctionParameter",
+          "FunctionDeclaration",
+          "FunctionCall",
+          "Return",
+          "Conditional",
+          "SwitchCase",
+          "Switch",
+          "For",
+          "While",
+          "Break",
+          "Continue",
+          "Discard"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "FunctionParameter",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "StructMember",
+              "Switch",
+              "SwitchCase",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["GLSLToken"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Conditional",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Operator",
+              "Program",
+              "Return",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "Accessor",
+              "FunctionDeclaration",
+              "Return",
+              "VariableDeclaration"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": ["Program"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TranspilerDecoder", "TranspilerEncoder"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "isPrimitive",
+          "isBuiltinType",
+          "toFloatType",
+          "isExpression"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -97169,7 +97539,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ],
             "typeOnly": false
@@ -147766,6 +148135,31 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/markdown-language-service.ts",
+            "imports": [
+              "analyzeMarkdownText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "MarkdownAnalysisResult",
+              "MarkdownHeading",
+              "MarkdownLanguageFeaturesHandle",
+              "MarkdownLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/python-language-service.ts",
+            "imports": [
+              "analyzePythonText",
+              "registerPythonLanguageFeatures",
+              "PythonAnalysisResult",
+              "PythonDeclaration",
+              "PythonLanguageFeaturesHandle",
+              "PythonLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -148295,6 +148689,19 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions",
           "editor"
         ]
       },
@@ -149400,6 +149807,77 @@
         ],
         "exports": ["getDefaultLanguageRegistry", "languages"]
       },
+      "packages/ui/src/editor/language/markdown-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-config.ts",
+            "imports": ["TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol",
+              "ILink"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "MarkdownHeading",
+          "MarkdownAnalysisResult",
+          "MarkdownLanguageFeaturesOptions",
+          "MarkdownLanguageFeaturesHandle",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ]
+      },
       "packages/ui/src/editor/language/monarch-grammars.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -149548,6 +150026,71 @@
           "LinkProvider",
           "DocumentSemanticTokensProvider",
           "DocumentRangeSemanticTokensProvider"
+        ]
+      },
+      "packages/ui/src/editor/language/python-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "PythonDeclaration",
+          "PythonAnalysisResult",
+          "PythonLanguageFeaturesOptions",
+          "PythonLanguageFeaturesHandle",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/language/semantic-tokens.ts": {
@@ -152928,7 +153471,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153717,33 +154265,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4443,
-    "totalSourceFiles": 4443,
+    "totalTypeScriptFiles": 4455,
+    "totalSourceFiles": 4455,
     "totalModules": 6,
-    "totalLinesOfCode": 1152838,
-    "totalExports": 14630,
-    "entryRoots": 91,
-    "reachableFiles": 1516,
+    "totalLinesOfCode": 1158490,
+    "totalExports": 14693,
+    "entryRoots": 99,
+    "reachableFiles": 1526,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2214,
+    "totalTypeOnlyImports": 2220,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 187,
+    "unusedExportsCount": 190,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 833,
-    "totalInterfaces": 1998,
-    "totalFunctions": 3746,
-    "totalTypeGuards": 75,
+    "totalClasses": 863,
+    "totalInterfaces": 2009,
+    "totalFunctions": 3755,
+    "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2086,
-    "totalReExports": 5322
+    "totalReExports": 5335
   },
   "reachability": {
     "roots": [
@@ -153807,6 +154355,14 @@
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153839,7 +154395,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1516,
+    "reachableCount": 1526,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
