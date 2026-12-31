@@ -69,6 +69,19 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/misc/SculptorTools.js",
     "three/addons/misc/SculptorUtils.js":
       prefix + "addons/misc/SculptorUtils.js",
+    "three/addons/loaders/TTFLoader.js": prefix + "addons/loaders/TTFLoader.js",
+    "three/addons/objects/GaussianSplat.js":
+      prefix + "addons/objects/GaussianSplat.js",
+    "three/addons/utils/GaussianSplatUtils.js":
+      prefix + "addons/utils/GaussianSplatUtils.js",
+    "three/addons/renderers/Projector.js":
+      prefix + "addons/renderers/Projector.js",
+    "three/addons/renderers/SVGRenderer.js":
+      prefix + "addons/renderers/SVGRenderer.js",
+    "three/addons/webxr/VRButton.js": prefix + "addons/webxr/VRButton.js",
+    "three/addons/webxr/ARButton.js": prefix + "addons/webxr/ARButton.js",
+    "three/addons/webxr/XRButton.js": prefix + "addons/webxr/XRButton.js",
+    "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
   });
 }
 

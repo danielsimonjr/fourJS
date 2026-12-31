@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1550,
-    "totalTestFiles": 2014,
-    "testedCount": 1341,
+    "totalSourceFiles": 1559,
+    "totalTestFiles": 2015,
+    "testedCount": 1350,
     "untestedCount": 209,
-    "coveragePercent": "86.5",
+    "coveragePercent": "86.6",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1550,
-      "testedActive": 1341,
+      "activeFiles": 1559,
+      "testedActive": 1350,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.5",
+      "percent": "86.6",
       "breakdown": {
         "active_untested": 209
       }
@@ -505,6 +505,7 @@
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
+    "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
     "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
@@ -520,6 +521,9 @@
     "packages/fourjs/src/compat/addons/misc/SculptorMesh.ts",
     "packages/fourjs/src/compat/addons/misc/SculptorTools.ts",
     "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts",
+    "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+    "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+    "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
     "packages/fourjs/src/compat/addons/transpiler/AST.ts",
     "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
@@ -529,9 +533,14 @@
     "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
     "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
     "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
+    "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
     "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
     "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+    "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+    "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+    "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+    "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
     "packages/fourjs/src/compat/aliases.ts",
     "packages/fourjs/src/compat/animation.ts",
     "packages/fourjs/src/compat/attributes.ts",
@@ -32956,6 +32965,9 @@
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts": [
       "packages/fourjs/tests/compat-geometry-loaders.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts": [
       "packages/fourjs/tests/compat-geometry-loaders.test.mjs",
       "packages/fourjs/tests/compat-loading.test.mjs",
@@ -33005,6 +33017,15 @@
     "packages/fourjs/src/compat/addons/misc/SculptorUtils.ts": [
       "packages/fourjs/tests/compat-misc-sculpt-md2-lightmap.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/renderers/Projector.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
@@ -33032,6 +33053,9 @@
     "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": [
       "packages/fourjs/tests/compat-transpiler.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
@@ -33040,6 +33064,18 @@
     ],
     "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/ARButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/Text2D.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/VRButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/XRButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
     ],
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
@@ -33070,6 +33106,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33099,6 +33136,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33122,6 +33160,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/basic.ts": [
@@ -33151,6 +33190,7 @@
       "packages/fourjs/tests/compat-standard.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33180,6 +33220,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/constants.ts": [
@@ -33203,6 +33244,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/controls.ts": [
@@ -33224,6 +33266,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/r187-controls-base.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33247,6 +33290,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/events.ts": [
@@ -33268,6 +33312,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/file-loader.ts": [
@@ -33292,6 +33337,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/fog.ts": [
@@ -33318,6 +33364,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/geometry.ts": [
@@ -33346,6 +33393,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33369,6 +33417,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/image-utils.ts": [
@@ -33397,6 +33446,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33425,6 +33475,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33453,6 +33504,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loader-utils.ts": [
@@ -33476,6 +33528,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loaders.ts": [
@@ -33502,6 +33555,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-shape-loaders.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hierarchy-depth-limit.test.ts",
       "packages/fourjs/tests/three-primitive-budget.test.ts",
       "tests/integration/editor-playback.test.ts"
@@ -33529,6 +33583,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/material-id.ts": [],
@@ -33558,6 +33613,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33585,6 +33641,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33618,6 +33675,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33642,6 +33700,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33664,6 +33723,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/shadow-map.ts": [],
@@ -33689,6 +33749,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-shape-loaders.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/standard.ts": [
@@ -33715,6 +33776,7 @@
       "packages/fourjs/tests/compat-standard.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/texture.ts": [
@@ -33743,6 +33805,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33766,6 +33829,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/time.ts": [
@@ -33788,6 +33852,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-time.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/tsl.ts": [
@@ -276550,6 +276615,46 @@
     ],
     "packages/fourjs/tests/compat-types.test.mjs": [
       "packages/fourjs/src/compat/aliases.ts"
+    ],
+    "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts"
     ],
     "packages/fourjs/tests/composite-tube-reference.test.mjs": [
       "packages/fourjs/src/three-tube.ts",

@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 194
+- **Potentially unused exports**: 197
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 182
+  - **Referenced in their own module**: 185
   - **Not classified**: 0
 
 ## Caveats
@@ -132,8 +132,11 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/misc/GPUComputationRenderer.ts`: `ComputationKernel`, `GPUComputationTexture`, `GPUComputationVariable`
 - `packages/fourjs/src/compat/addons/misc/RollerCoaster.ts`: `RollerCoasterCurve`
+- `packages/fourjs/src/compat/addons/renderers/Projector.ts`: `ProjectedRenderData`
+- `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`: `SvgElementLike`
 - `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`: `GLSLToken`
 - `packages/fourjs/src/compat/addons/transpiler/Transpiler.ts`: `TranspilerDecoder`, `TranspilerEncoder`
+- `packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts`: `GaussianSplatGeometryInput`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
 - `packages/fourjs/src/compat/addons/utils/UVsDebug.ts`: `UVsDebugCanvas`
