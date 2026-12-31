@@ -590,6 +590,7 @@ export {
 
 export {
   SHADER_TIME_UNIFORM,
+  normalizeShaderTslFnLayout,
   shaderTslFn,
   shaderTime,
   type ShaderTslFn,

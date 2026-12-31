@@ -104,6 +104,7 @@ export function raycastMesh(
   raycaster: Raycaster,
   intersections: Intersection[],
   instances?: Node,
+  source: BufferGeometry = mesh.geometry.native,
 ): void {
   const picker = raycaster.native;
   picker.ray.copy(raycaster.ray);
@@ -115,7 +116,7 @@ export function raycastMesh(
   picker.lineThreshold = raycaster.params.Line.threshold;
   const node = mesh.native;
   const previous = node.bindGeometry;
-  const source = mesh.geometry.native;
+
   if (!instances && previous !== source) node.geometry = source;
   node.material = mesh.material.native;
   let hits: SceneRayHit[];

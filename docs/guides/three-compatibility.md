@@ -24,81 +24,190 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                               | Umbrella package subpath                            |
-| ------------------------------------------------ | --------------------------------------------------- |
-| `three`                                          | `./compat/three`                                    |
-| `three/webgpu`                                   | `./compat/webgpu`                                   |
-| `three/tsl`                                      | `./compat/tsl`                                      |
-| `three/addons/controls/ArcballControls.js`       | `./compat/addons/controls/ArcballControls.js`       |
-| `three/addons/controls/DragControls.js`          | `./compat/addons/controls/DragControls.js`          |
-| `three/addons/controls/FirstPersonControls.js`   | `./compat/addons/controls/FirstPersonControls.js`   |
-| `three/addons/controls/FlyControls.js`           | `./compat/addons/controls/FlyControls.js`           |
-| `three/addons/controls/MapControls.js`           | `./compat/addons/controls/MapControls.js`           |
-| `three/addons/controls/OrbitControls.js`         | `./compat/addons/controls/OrbitControls.js`         |
-| `three/addons/controls/PointerLockControls.js`   | `./compat/addons/controls/PointerLockControls.js`   |
-| `three/addons/controls/TrackballControls.js`     | `./compat/addons/controls/TrackballControls.js`     |
-| `three/addons/controls/TransformControls.js`     | `./compat/addons/controls/TransformControls.js`     |
-| `three/addons/curves/NURBSCurve.js`              | `./compat/addons/curves/NURBSCurve.js`              |
-| `three/addons/curves/NURBSSurface.js`            | `./compat/addons/curves/NURBSSurface.js`            |
-| `three/addons/curves/NURBSUtils.js`              | `./compat/addons/curves/NURBSUtils.js`              |
-| `three/addons/curves/NURBSVolume.js`             | `./compat/addons/curves/NURBSVolume.js`             |
-| `three/addons/exporters/EXRExporter.js`          | `./compat/addons/exporters/EXRExporter.js`          |
-| `three/addons/exporters/GLTFExporter.js`         | `./compat/addons/exporters/GLTFExporter.js`         |
-| `three/addons/exporters/KTX2Exporter.js`         | `./compat/addons/exporters/KTX2Exporter.js`         |
-| `three/addons/exporters/OBJExporter.js`          | `./compat/addons/exporters/OBJExporter.js`          |
-| `three/addons/exporters/PLYExporter.js`          | `./compat/addons/exporters/PLYExporter.js`          |
-| `three/addons/exporters/STLExporter.js`          | `./compat/addons/exporters/STLExporter.js`          |
-| `three/addons/geometries/BoxLineGeometry.js`     | `./compat/addons/geometries/BoxLineGeometry.js`     |
-| `three/addons/geometries/ConvexGeometry.js`      | `./compat/addons/geometries/ConvexGeometry.js`      |
-| `three/addons/geometries/DecalGeometry.js`       | `./compat/addons/geometries/DecalGeometry.js`       |
-| `three/addons/geometries/LoftGeometry.js`        | `./compat/addons/geometries/LoftGeometry.js`        |
-| `three/addons/geometries/ParametricFunctions.js` | `./compat/addons/geometries/ParametricFunctions.js` |
-| `three/addons/geometries/ParametricGeometry.js`  | `./compat/addons/geometries/ParametricGeometry.js`  |
-| `three/addons/geometries/RoundedBoxGeometry.js`  | `./compat/addons/geometries/RoundedBoxGeometry.js`  |
-| `three/addons/geometries/TeapotGeometry.js`      | `./compat/addons/geometries/TeapotGeometry.js`      |
-| `three/addons/geometries/TextGeometry.js`        | `./compat/addons/geometries/TextGeometry.js`        |
-| `three/addons/lines/Line2.js`                    | `./compat/addons/lines/Line2.js`                    |
-| `three/addons/lines/LineGeometry.js`             | `./compat/addons/lines/LineGeometry.js`             |
-| `three/addons/lines/LineMaterial.js`             | `./compat/addons/lines/LineMaterial.js`             |
-| `three/addons/lines/LineSegments2.js`            | `./compat/addons/lines/LineSegments2.js`            |
-| `three/addons/lines/LineSegmentsGeometry.js`     | `./compat/addons/lines/LineSegmentsGeometry.js`     |
-| `three/addons/lines/Wireframe.js`                | `./compat/addons/lines/Wireframe.js`                |
-| `three/addons/lines/WireframeGeometry2.js`       | `./compat/addons/lines/WireframeGeometry2.js`       |
-| `three/addons/lines/webgpu/Line2.js`             | `./compat/addons/lines/webgpu/Line2.js`             |
-| `three/addons/lines/webgpu/LineSegments2.js`     | `./compat/addons/lines/webgpu/LineSegments2.js`     |
-| `three/addons/lines/webgpu/Wireframe.js`         | `./compat/addons/lines/webgpu/Wireframe.js`         |
-| `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
-| `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
-| `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
-| `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
-| `three/addons/loaders/HDRCubeTextureLoader.js`   | `./compat/addons/loaders/HDRCubeTextureLoader.js`   |
-| `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
-| `three/addons/loaders/IESLoader.js`              | `./compat/addons/loaders/IESLoader.js`              |
-| `three/addons/loaders/KTXLoader.js`              | `./compat/addons/loaders/KTXLoader.js`              |
-| `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
-| `three/addons/loaders/LUTCubeLoader.js`          | `./compat/addons/loaders/LUTCubeLoader.js`          |
-| `three/addons/loaders/LUTImageLoader.js`         | `./compat/addons/loaders/LUTImageLoader.js`         |
-| `three/addons/loaders/MTLLoader.js`              | `./compat/addons/loaders/MTLLoader.js`              |
-| `three/addons/loaders/OBJLoader.js`              | `./compat/addons/loaders/OBJLoader.js`              |
-| `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
-| `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
-| `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
-| `three/addons/loaders/TGALoader.js`              | `./compat/addons/loaders/TGALoader.js`              |
-| `three/addons/loaders/TIFFLoader.js`             | `./compat/addons/loaders/TIFFLoader.js`             |
-| `three/addons/loaders/XYZLoader.js`              | `./compat/addons/loaders/XYZLoader.js`              |
-| `three/addons/math/Capsule.js`                   | `./compat/addons/math/Capsule.js`                   |
-| `three/addons/math/ColorConverter.js`            | `./compat/addons/math/ColorConverter.js`            |
-| `three/addons/math/ColorSpaces.js`               | `./compat/addons/math/ColorSpaces.js`               |
-| `three/addons/math/ConvexHull.js`                | `./compat/addons/math/ConvexHull.js`                |
-| `three/addons/math/ImprovedNoise.js`             | `./compat/addons/math/ImprovedNoise.js`             |
-| `three/addons/math/Lut.js`                       | `./compat/addons/math/Lut.js`                       |
-| `three/addons/math/MeshSurfaceSampler.js`        | `./compat/addons/math/MeshSurfaceSampler.js`        |
-| `three/addons/math/OBB.js`                       | `./compat/addons/math/OBB.js`                       |
-| `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
-| `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
-| `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
+| Application import                                    | Umbrella package subpath                                 |
+| ----------------------------------------------------- | -------------------------------------------------------- |
+| `three`                                               | `./compat/three`                                         |
+| `three/webgpu`                                        | `./compat/webgpu`                                        |
+| `three/tsl`                                           | `./compat/tsl`                                           |
+| `three/addons/animation/AnimationClipCreator.js`      | `./compat/addons/animation/AnimationClipCreator.js`      |
+| `three/addons/animation/CCDIKSolver.js`               | `./compat/addons/animation/CCDIKSolver.js`               |
+| `three/addons/capabilities/WebGL.js`                  | `./compat/addons/capabilities/WebGL.js`                  |
+| `three/addons/capabilities/WebGPU.js`                 | `./compat/addons/capabilities/WebGPU.js`                 |
+| `three/addons/controls/ArcballControls.js`            | `./compat/addons/controls/ArcballControls.js`            |
+| `three/addons/controls/DragControls.js`               | `./compat/addons/controls/DragControls.js`               |
+| `three/addons/controls/FirstPersonControls.js`        | `./compat/addons/controls/FirstPersonControls.js`        |
+| `three/addons/controls/FlyControls.js`                | `./compat/addons/controls/FlyControls.js`                |
+| `three/addons/controls/MapControls.js`                | `./compat/addons/controls/MapControls.js`                |
+| `three/addons/controls/OrbitControls.js`              | `./compat/addons/controls/OrbitControls.js`              |
+| `three/addons/controls/PointerLockControls.js`        | `./compat/addons/controls/PointerLockControls.js`        |
+| `three/addons/controls/TrackballControls.js`          | `./compat/addons/controls/TrackballControls.js`          |
+| `three/addons/controls/TransformControls.js`          | `./compat/addons/controls/TransformControls.js`          |
+| `three/addons/curves/CurveExtras.js`                  | `./compat/addons/curves/CurveExtras.js`                  |
+| `three/addons/curves/NURBSCurve.js`                   | `./compat/addons/curves/NURBSCurve.js`                   |
+| `three/addons/curves/NURBSSurface.js`                 | `./compat/addons/curves/NURBSSurface.js`                 |
+| `three/addons/curves/NURBSUtils.js`                   | `./compat/addons/curves/NURBSUtils.js`                   |
+| `three/addons/curves/NURBSVolume.js`                  | `./compat/addons/curves/NURBSVolume.js`                  |
+| `three/addons/environments/ColorEnvironment.js`       | `./compat/addons/environments/ColorEnvironment.js`       |
+| `three/addons/environments/DebugEnvironment.js`       | `./compat/addons/environments/DebugEnvironment.js`       |
+| `three/addons/environments/RoomEnvironment.js`        | `./compat/addons/environments/RoomEnvironment.js`        |
+| `three/addons/exporters/DRACOExporter.js`             | `./compat/addons/exporters/DRACOExporter.js`             |
+| `three/addons/exporters/EXRExporter.js`               | `./compat/addons/exporters/EXRExporter.js`               |
+| `three/addons/exporters/GLTFExporter.js`              | `./compat/addons/exporters/GLTFExporter.js`              |
+| `three/addons/exporters/KTX2Exporter.js`              | `./compat/addons/exporters/KTX2Exporter.js`              |
+| `three/addons/exporters/OBJExporter.js`               | `./compat/addons/exporters/OBJExporter.js`               |
+| `three/addons/exporters/PLYExporter.js`               | `./compat/addons/exporters/PLYExporter.js`               |
+| `three/addons/exporters/STLExporter.js`               | `./compat/addons/exporters/STLExporter.js`               |
+| `three/addons/exporters/USDZExporter.js`              | `./compat/addons/exporters/USDZExporter.js`              |
+| `three/addons/geometries/BoxLineGeometry.js`          | `./compat/addons/geometries/BoxLineGeometry.js`          |
+| `three/addons/geometries/ConvexGeometry.js`           | `./compat/addons/geometries/ConvexGeometry.js`           |
+| `three/addons/geometries/DecalGeometry.js`            | `./compat/addons/geometries/DecalGeometry.js`            |
+| `three/addons/geometries/LoftGeometry.js`             | `./compat/addons/geometries/LoftGeometry.js`             |
+| `three/addons/geometries/ParametricFunctions.js`      | `./compat/addons/geometries/ParametricFunctions.js`      |
+| `three/addons/geometries/ParametricGeometry.js`       | `./compat/addons/geometries/ParametricGeometry.js`       |
+| `three/addons/geometries/RoundedBoxGeometry.js`       | `./compat/addons/geometries/RoundedBoxGeometry.js`       |
+| `three/addons/geometries/TeapotGeometry.js`           | `./compat/addons/geometries/TeapotGeometry.js`           |
+| `three/addons/geometries/TextGeometry.js`             | `./compat/addons/geometries/TextGeometry.js`             |
+| `three/addons/lines/Line2.js`                         | `./compat/addons/lines/Line2.js`                         |
+| `three/addons/lines/LineGeometry.js`                  | `./compat/addons/lines/LineGeometry.js`                  |
+| `three/addons/lines/LineMaterial.js`                  | `./compat/addons/lines/LineMaterial.js`                  |
+| `three/addons/lines/LineSegments2.js`                 | `./compat/addons/lines/LineSegments2.js`                 |
+| `three/addons/lines/LineSegmentsGeometry.js`          | `./compat/addons/lines/LineSegmentsGeometry.js`          |
+| `three/addons/lines/Wireframe.js`                     | `./compat/addons/lines/Wireframe.js`                     |
+| `three/addons/lines/WireframeGeometry2.js`            | `./compat/addons/lines/WireframeGeometry2.js`            |
+| `three/addons/lines/webgpu/Line2.js`                  | `./compat/addons/lines/webgpu/Line2.js`                  |
+| `three/addons/lines/webgpu/LineSegments2.js`          | `./compat/addons/lines/webgpu/LineSegments2.js`          |
+| `three/addons/lines/webgpu/Wireframe.js`              | `./compat/addons/lines/webgpu/Wireframe.js`              |
+| `three/addons/loaders/3DMLoader.js`                   | `./compat/addons/loaders/3DMLoader.js`                   |
+| `three/addons/loaders/3MFLoader.js`                   | `./compat/addons/loaders/3MFLoader.js`                   |
+| `three/addons/loaders/AMFLoader.js`                   | `./compat/addons/loaders/AMFLoader.js`                   |
+| `three/addons/loaders/BVHLoader.js`                   | `./compat/addons/loaders/BVHLoader.js`                   |
+| `three/addons/loaders/ColladaLoader.js`               | `./compat/addons/loaders/ColladaLoader.js`               |
+| `three/addons/loaders/DDSLoader.js`                   | `./compat/addons/loaders/DDSLoader.js`                   |
+| `three/addons/loaders/DRACOLoader.js`                 | `./compat/addons/loaders/DRACOLoader.js`                 |
+| `three/addons/loaders/EXRLoader.js`                   | `./compat/addons/loaders/EXRLoader.js`                   |
+| `three/addons/loaders/FBXLoader.js`                   | `./compat/addons/loaders/FBXLoader.js`                   |
+| `three/addons/loaders/FontLoader.js`                  | `./compat/addons/loaders/FontLoader.js`                  |
+| `three/addons/loaders/GaussianSplatPLYLoader.js`      | `./compat/addons/loaders/GaussianSplatPLYLoader.js`      |
+| `three/addons/loaders/GCodeLoader.js`                 | `./compat/addons/loaders/GCodeLoader.js`                 |
+| `three/addons/loaders/GLTFLoader.js`                  | `./compat/addons/loaders/GLTFLoader.js`                  |
+| `three/addons/loaders/HDRCubeTextureLoader.js`        | `./compat/addons/loaders/HDRCubeTextureLoader.js`        |
+| `three/addons/loaders/HDRLoader.js`                   | `./compat/addons/loaders/HDRLoader.js`                   |
+| `three/addons/loaders/IESLoader.js`                   | `./compat/addons/loaders/IESLoader.js`                   |
+| `three/addons/loaders/JXLLoader.js`                   | `./compat/addons/loaders/JXLLoader.js`                   |
+| `three/addons/loaders/KMZLoader.js`                   | `./compat/addons/loaders/KMZLoader.js`                   |
+| `three/addons/loaders/KSPLATLoader.js`                | `./compat/addons/loaders/KSPLATLoader.js`                |
+| `three/addons/loaders/KTXLoader.js`                   | `./compat/addons/loaders/KTXLoader.js`                   |
+| `three/addons/loaders/KTX2Loader.js`                  | `./compat/addons/loaders/KTX2Loader.js`                  |
+| `three/addons/loaders/LDrawLoader.js`                 | `./compat/addons/loaders/LDrawLoader.js`                 |
+| `three/addons/loaders/LUT3dlLoader.js`                | `./compat/addons/loaders/LUT3dlLoader.js`                |
+| `three/addons/loaders/LUTCubeLoader.js`               | `./compat/addons/loaders/LUTCubeLoader.js`               |
+| `three/addons/loaders/LUTImageLoader.js`              | `./compat/addons/loaders/LUTImageLoader.js`              |
+| `three/addons/loaders/LWOLoader.js`                   | `./compat/addons/loaders/LWOLoader.js`                   |
+| `three/addons/loaders/MaterialXLoader.js`             | `./compat/addons/loaders/MaterialXLoader.js`             |
+| `three/addons/loaders/MD2Loader.js`                   | `./compat/addons/loaders/MD2Loader.js`                   |
+| `three/addons/loaders/VOXLoader.js`                   | `./compat/addons/loaders/VOXLoader.js`                   |
+| `three/addons/loaders/MDDLoader.js`                   | `./compat/addons/loaders/MDDLoader.js`                   |
+| `three/addons/loaders/MTLLoader.js`                   | `./compat/addons/loaders/MTLLoader.js`                   |
+| `three/addons/loaders/NRRDLoader.js`                  | `./compat/addons/loaders/NRRDLoader.js`                  |
+| `three/addons/loaders/OBJLoader.js`                   | `./compat/addons/loaders/OBJLoader.js`                   |
+| `three/addons/loaders/PCDLoader.js`                   | `./compat/addons/loaders/PCDLoader.js`                   |
+| `three/addons/loaders/PDBLoader.js`                   | `./compat/addons/loaders/PDBLoader.js`                   |
+| `three/addons/loaders/PLYLoader.js`                   | `./compat/addons/loaders/PLYLoader.js`                   |
+| `three/addons/loaders/PVRLoader.js`                   | `./compat/addons/loaders/PVRLoader.js`                   |
+| `three/addons/loaders/TDSLoader.js`                   | `./compat/addons/loaders/TDSLoader.js`                   |
+| `three/addons/loaders/USDLoader.js`                   | `./compat/addons/loaders/USDLoader.js`                   |
+| `three/addons/loaders/USDZLoader.js`                  | `./compat/addons/loaders/USDZLoader.js`                  |
+| `three/addons/loaders/VRMLLoader.js`                  | `./compat/addons/loaders/VRMLLoader.js`                  |
+| `three/addons/loaders/RGBELoader.js`                  | `./compat/addons/loaders/RGBELoader.js`                  |
+| `three/addons/loaders/SPLATLoader.js`                 | `./compat/addons/loaders/SPLATLoader.js`                 |
+| `three/addons/loaders/SPZLoader.js`                   | `./compat/addons/loaders/SPZLoader.js`                   |
+| `three/addons/loaders/STLLoader.js`                   | `./compat/addons/loaders/STLLoader.js`                   |
+| `three/addons/loaders/SVGLoader.js`                   | `./compat/addons/loaders/SVGLoader.js`                   |
+| `three/addons/loaders/TGALoader.js`                   | `./compat/addons/loaders/TGALoader.js`                   |
+| `three/addons/loaders/TIFFLoader.js`                  | `./compat/addons/loaders/TIFFLoader.js`                  |
+| `three/addons/loaders/UltraHDRLoader.js`              | `./compat/addons/loaders/UltraHDRLoader.js`              |
+| `three/addons/loaders/VTKLoader.js`                   | `./compat/addons/loaders/VTKLoader.js`                   |
+| `three/addons/loaders/XYZLoader.js`                   | `./compat/addons/loaders/XYZLoader.js`                   |
+| `three/addons/math/Capsule.js`                        | `./compat/addons/math/Capsule.js`                        |
+| `three/addons/math/ColorConverter.js`                 | `./compat/addons/math/ColorConverter.js`                 |
+| `three/addons/math/ColorSpaces.js`                    | `./compat/addons/math/ColorSpaces.js`                    |
+| `three/addons/math/ConvexHull.js`                     | `./compat/addons/math/ConvexHull.js`                     |
+| `three/addons/math/ImprovedNoise.js`                  | `./compat/addons/math/ImprovedNoise.js`                  |
+| `three/addons/math/Lut.js`                            | `./compat/addons/math/Lut.js`                            |
+| `three/addons/math/MeshSurfaceSampler.js`             | `./compat/addons/math/MeshSurfaceSampler.js`             |
+| `three/addons/math/OBB.js`                            | `./compat/addons/math/OBB.js`                            |
+| `three/addons/helpers/AnimationPathHelper.js`         | `./compat/addons/helpers/AnimationPathHelper.js`         |
+| `three/addons/helpers/OctreeHelper.js`                | `./compat/addons/helpers/OctreeHelper.js`                |
+| `three/addons/helpers/PositionalAudioHelper.js`       | `./compat/addons/helpers/PositionalAudioHelper.js`       |
+| `three/addons/helpers/RectAreaLightHelper.js`         | `./compat/addons/helpers/RectAreaLightHelper.js`         |
+| `three/addons/helpers/VertexNormalsHelper.js`         | `./compat/addons/helpers/VertexNormalsHelper.js`         |
+| `three/addons/helpers/VertexTangentsHelper.js`        | `./compat/addons/helpers/VertexTangentsHelper.js`        |
+| `three/addons/helpers/ViewHelper.js`                  | `./compat/addons/helpers/ViewHelper.js`                  |
+| `three/addons/modifiers/EdgeSplitModifier.js`         | `./compat/addons/modifiers/EdgeSplitModifier.js`         |
+| `three/addons/modifiers/SimplifyModifier.js`          | `./compat/addons/modifiers/SimplifyModifier.js`          |
+| `three/addons/modifiers/TessellateModifier.js`        | `./compat/addons/modifiers/TessellateModifier.js`        |
+| `three/addons/objects/GroundedSkybox.js`              | `./compat/addons/objects/GroundedSkybox.js`              |
+| `three/addons/objects/Lensflare.js`                   | `./compat/addons/objects/Lensflare.js`                   |
+| `three/addons/objects/MarchingCubes.js`               | `./compat/addons/objects/MarchingCubes.js`               |
+| `three/addons/objects/ShadowMesh.js`                  | `./compat/addons/objects/ShadowMesh.js`                  |
+| `three/addons/objects/Sky.js`                         | `./compat/addons/objects/Sky.js`                         |
+| `three/addons/utils/CameraUtils.js`                   | `./compat/addons/utils/CameraUtils.js`                   |
+| `three/addons/utils/ColorUtils.js`                    | `./compat/addons/utils/ColorUtils.js`                    |
+| `three/addons/utils/GeometryUtils.js`                 | `./compat/addons/utils/GeometryUtils.js`                 |
+| `three/addons/utils/SceneUtils.js`                    | `./compat/addons/utils/SceneUtils.js`                    |
+| `three/addons/utils/SkeletonUtils.js`                 | `./compat/addons/utils/SkeletonUtils.js`                 |
+| `three/addons/utils/SortUtils.js`                     | `./compat/addons/utils/SortUtils.js`                     |
+| `three/addons/utils/WorkerPool.js`                    | `./compat/addons/utils/WorkerPool.js`                    |
+| `three/addons/utils/unwrapUVs.js`                     | `./compat/addons/utils/unwrapUVs.js`                     |
+| `three/addons/math/Octree.js`                         | `./compat/addons/math/Octree.js`                         |
+| `three/addons/math/SimplexNoise.js`                   | `./compat/addons/math/SimplexNoise.js`                   |
+| `three/addons/postprocessing/AfterimagePass.js`       | `./compat/addons/postprocessing/AfterimagePass.js`       |
+| `three/addons/postprocessing/BloomPass.js`            | `./compat/addons/postprocessing/BloomPass.js`            |
+| `three/addons/postprocessing/BokehPass.js`            | `./compat/addons/postprocessing/BokehPass.js`            |
+| `three/addons/postprocessing/ClearPass.js`            | `./compat/addons/postprocessing/ClearPass.js`            |
+| `three/addons/postprocessing/CubeTexturePass.js`      | `./compat/addons/postprocessing/CubeTexturePass.js`      |
+| `three/addons/postprocessing/DotScreenPass.js`        | `./compat/addons/postprocessing/DotScreenPass.js`        |
+| `three/addons/postprocessing/EffectComposer.js`       | `./compat/addons/postprocessing/EffectComposer.js`       |
+| `three/addons/postprocessing/FXAAPass.js`             | `./compat/addons/postprocessing/FXAAPass.js`             |
+| `three/addons/postprocessing/FilmPass.js`             | `./compat/addons/postprocessing/FilmPass.js`             |
+| `three/addons/postprocessing/GTAOPass.js`             | `./compat/addons/postprocessing/GTAOPass.js`             |
+| `three/addons/postprocessing/GlitchPass.js`           | `./compat/addons/postprocessing/GlitchPass.js`           |
+| `three/addons/postprocessing/HalftonePass.js`         | `./compat/addons/postprocessing/HalftonePass.js`         |
+| `three/addons/postprocessing/LUTPass.js`              | `./compat/addons/postprocessing/LUTPass.js`              |
+| `three/addons/postprocessing/MaskPass.js`             | `./compat/addons/postprocessing/MaskPass.js`             |
+| `three/addons/postprocessing/OutlinePass.js`          | `./compat/addons/postprocessing/OutlinePass.js`          |
+| `three/addons/postprocessing/OutputPass.js`           | `./compat/addons/postprocessing/OutputPass.js`           |
+| `three/addons/postprocessing/Pass.js`                 | `./compat/addons/postprocessing/Pass.js`                 |
+| `three/addons/postprocessing/RenderPass.js`           | `./compat/addons/postprocessing/RenderPass.js`           |
+| `three/addons/postprocessing/RenderPixelatedPass.js`  | `./compat/addons/postprocessing/RenderPixelatedPass.js`  |
+| `three/addons/postprocessing/RenderTransitionPass.js` | `./compat/addons/postprocessing/RenderTransitionPass.js` |
+| `three/addons/postprocessing/SAOPass.js`              | `./compat/addons/postprocessing/SAOPass.js`              |
+| `three/addons/postprocessing/SMAAPass.js`             | `./compat/addons/postprocessing/SMAAPass.js`             |
+| `three/addons/postprocessing/SSAARenderPass.js`       | `./compat/addons/postprocessing/SSAARenderPass.js`       |
+| `three/addons/postprocessing/SSAOPass.js`             | `./compat/addons/postprocessing/SSAOPass.js`             |
+| `three/addons/postprocessing/SSRPass.js`              | `./compat/addons/postprocessing/SSRPass.js`              |
+| `three/addons/postprocessing/SavePass.js`             | `./compat/addons/postprocessing/SavePass.js`             |
+| `three/addons/postprocessing/TAARenderPass.js`        | `./compat/addons/postprocessing/TAARenderPass.js`        |
+| `three/addons/postprocessing/TexturePass.js`          | `./compat/addons/postprocessing/TexturePass.js`          |
+| `three/addons/postprocessing/UnrealBloomPass.js`      | `./compat/addons/postprocessing/UnrealBloomPass.js`      |
+| `three/addons/utils/BufferGeometryUtils.js`           | `./compat/addons/utils/BufferGeometryUtils.js`           |
+| `three/addons/objects/Reflector.js`                   | `./compat/addons/objects/Reflector.js`                   |
+| `three/addons/objects/Refractor.js`                   | `./compat/addons/objects/Refractor.js`                   |
+| `three/addons/objects/Water.js`                       | `./compat/addons/objects/Water.js`                       |
+| `three/addons/objects/Water2.js`                      | `./compat/addons/objects/Water2.js`                      |
+| `three/addons/objects/ReflectorForSSRPass.js`         | `./compat/addons/objects/ReflectorForSSRPass.js`         |
+| `three/addons/renderers/CSS2DRenderer.js`             | `./compat/addons/renderers/CSS2DRenderer.js`             |
+| `three/addons/renderers/CSS3DRenderer.js`             | `./compat/addons/renderers/CSS3DRenderer.js`             |
+| `three/addons/effects/AsciiEffect.js`                 | `./compat/addons/effects/AsciiEffect.js`                 |
+| `three/addons/helpers/TextureHelper.js`               | `./compat/addons/helpers/TextureHelper.js`               |
+| `three/addons/helpers/LightProbeHelper.js`            | `./compat/addons/helpers/LightProbeHelper.js`            |
+| `three/addons/utils/ShadowMapViewer.js`               | `./compat/addons/utils/ShadowMapViewer.js`               |
+| `three/addons/utils/SceneOptimizer.js`                | `./compat/addons/utils/SceneOptimizer.js`                |
+| `three/addons/modifiers/CurveModifier.js`             | `./compat/addons/modifiers/CurveModifier.js`             |
 
-On 2026-12-30 the runtime name inventory found 418 of 443 exports on `three`, 419 of 637 on `three/webgpu` and 374 of 819 on `three/tsl`. The eighteen listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-31 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 485 of 637 on `three/webgpu` and 574 of 819 on `three/tsl`. All 175 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+
+`three/webgpu` also exports `TSL`, `PostProcessing`, `RenderPipeline`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `PassNode`, `ToonOutlinePassNode`, `ReflectorNode`, `RTTNode`, `RenderOutputNode`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, `NodeUtils`, `InspectorBase`, `NodeError`, `StackTrace`, `RendererUtils`, and the r187 node enums/constants (`NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`). `three/tsl` includes bounded `Loop`/`Break`/`Continue` (unrolled up to 256 total iterations inside `Fn`), `Discard` (via native fragment coverage), live `material*` property accessors (including physical sheen, iridescence, anisotropy, transmission, thickness, attenuation, dispersion, clearcoat normal, AO, lightmap, and environment rotation), `pass`/`depthPass`/`passTexture`/`toonOutlinePass`, `reflector`, `rtt`/`convertToTexture`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray` (WebGPU-only per §82; WebGL2 refuses storage graphs), `storageTexture`/`storageTexture3D`, `buffer`, `bufferAttribute`/`dynamicBufferAttribute`/`instancedBufferAttribute`/`instancedDynamicBufferAttribute`, `uniformTexture`/`uniformCubeTexture`, `userData`/`rendererReference`/`referenceBuffer`, `backgroundIntensity`/`backgroundBlurriness`/`backgroundRotation`, `velocity`/`positionPrevious`, `clipping`/`clippingAlpha`/`hardwareClipping`, `subBuild`, `vertexStage`, `property`/`varyingProperty`/`parameter`/`label`/`setName`/`inspect`/`uniformFlow`/`mergeContext`/`stack`/`replaceDefaultUV`, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_Uv`/`LTC_Evaluate`/`LTC_Evaluate_Volume`, planar and point shadow filters (`BasicShadowFilter`, `BasicPointShadowFilter`, `PCFShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`), `sample`, `defined`, `Color4`, `ChainMap`, `Three_TSL`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, and `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`.
 
 ## Draw a scene
 
@@ -131,6 +240,81 @@ renderer.setAnimationLoop((time) => {
 On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and material after their last use, then dispose the renderer. Cloned meshes can share resources. Dispose controls to release their DOM listeners.
 
 For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. Calling `await renderer.setAnimationLoop(callback)` also initializes the WebGPU adapter. `getAnimationLoop()` returns its current callback or `null`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
+
+## Compose screen effects
+
+Use the exact postprocessing imports below. Each resolves to the corresponding `./compat/addons/postprocessing/` module. Both compatibility backends use the same synchronous passes. Await `renderer.init()` before building the chain so the composer can choose half-float buffers when the backend supports them.
+
+```js
+import { ReinhardToneMapping } from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+await renderer.init();
+renderer.toneMapping = ReinhardToneMapping;
+renderer.toneMappingExposure = 1.25;
+
+const composer = new EffectComposer(renderer);
+const passes = [
+  new RenderPass(scene, camera),
+  new FXAAPass(),
+  new OutputPass(),
+];
+for (const pass of passes) composer.addPass(pass);
+
+function resize(width, height, ratio) {
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(width, height);
+  composer.setPixelRatio(ratio);
+  composer.setSize(width, height);
+}
+
+function draw(deltaSeconds) {
+  composer.render(deltaSeconds);
+}
+
+function releaseEffects() {
+  composer.dispose();
+  for (const pass of passes) pass.dispose();
+}
+```
+
+The composer renders enabled passes in order. A scene pass writes into the current read buffer. A swapping pass reads that buffer and writes into the other one. Only the last enabled pass presents to the screen. Keep `OutputPass` last for sRGB display. Direct scene rendering and composed output support linear, Reinhard, Cineon, ACES Filmic, AgX and Neutral tone mapping. With tone mapping disabled, changing exposure has no effect. Set `composer.renderToScreen = false` to sample `composer.readBuffer.texture` after rendering. Offscreen output retains linear RGB, including after tone mapping.
+
+The default buffers use RGBA16F when available and RGBA8 otherwise. A supplied `WebGLRenderTarget` must be a live 2D target without a sampled depth attachment. Use one sample or, where supported, four samples per pixel. Its initial dimensions are physical pixels at ratio 1. The composer resizes that borrowed target along with its own scratch surface. `reset()` returns to the renderer’s current size and pixel ratio. The composer releases the targets it allocates. The application owns supplied targets and passes. A zero logical dimension pauses draws. Each color surface must fit the backend texture limits and the 64 MiB raster limit, including multisample storage.
+
+Import `Pass` and `FullScreenQuad` from `three/addons/postprocessing/Pass.js` to build a custom step with a compatibility material. Keep the sampled texture separate from the write target. Dispose the quad and its borrowed material separately. `RenderPass` supports mesh overrides that respect `allowOverride`. The native scene draw starts with fresh depth even when `clear = false` retains color. `MaskPass` and `ClearMaskPass` scope subsequent swapping passes inside `EffectComposer` using native coverage-texture masking (`red >= 0.5`). `SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass` and `CubeTexturePass` delegate directly to native `@fourjs/render` passes; depth-backed passes reuse a depth attachment when present or lazily capture scene depth. Custom tone mapping and raw GLSL `ShaderPass` strings remain unsupported under RFC 0012.
+
+### Hold a frame and blend it with later frames
+
+Insert the following steps after `RenderPass` and before `OutputPass`. The first draw captures the scene. Later draws mix that frozen image with the live scene and its motion trails.
+
+```js
+import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
+import { SavePass } from "three/addons/postprocessing/SavePass.js";
+import { TexturePass } from "three/addons/postprocessing/TexturePass.js";
+
+const trails = new AfterimagePass(0.85);
+const snapshot = new SavePass();
+const overlay = new TexturePass(snapshot.renderTarget.texture, 0.35);
+overlay.enabled = false;
+for (const pass of [trails, snapshot, overlay]) {
+  composer.insertPass(pass, composer.passes.length - 1);
+  passes.push(pass); // releaseEffects disposes these too
+}
+
+composer.render(0);
+snapshot.enabled = false;
+overlay.enabled = true;
+```
+
+`AfterimagePass` uses two half-float history surfaces. Each frame retains a fraction of the previous value for each channel above 0.1, then takes the maximum of that result and the current input. Set `trails.uniforms.damp.value` between 0 and 1 or call `trails.reset()` on a camera cut. A change of renderer or input dimensions starts fresh history.
+
+`SavePass` copies the current read buffer to its own half-float target without swapping or presenting. Keep the snapshot separate from both composer buffers. To save bytes instead, supply a separate unsigned-byte `WebGLRenderTarget`. The composer resizes the save target even when capture is disabled. Capture again after a resize. Dispose a supplied target yourself.
+
+`TexturePass` borrows a live 2D texture or a saved color attachment. WebGPU requires `float32-filterable` for 32-bit float overlays. At unit opacity it replaces the input. Below one it blends premultiplied RGBA over the current image, or over the renderer's clear color and alpha when `overlay.clear = true`. To fill the current buffer explicitly, import `ClearPass` from `three/addons/postprocessing/ClearPass.js` and add `new ClearPass(0x102030, 1)` before the overlay. Both passes keep the current read buffer.
 
 ## Draw two views
 
@@ -178,9 +362,9 @@ const bytes = await new GLTFExporter().parseAsync(model.scene, {
 ```
 
 - Use `MapControls` to pan with the primary mouse button and rotate with the secondary button. `TransformControls` uses fourJS handles and picking. Reset cancels an active drag. Export the model subtree or hide the helper to keep its handles out of the model. Detach before removing the selected object and dispose controls when closing the view.
-- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. For morph targets and cubic tracks, use the native glTF APIs in [fourJS](../../packages/fourjs/README.md). The adapter does not import Gaussian splats.
+- The glTF adapter imports triangle meshes, points, independent line segments, strips and loops, supported PBR and unlit surfaces, cameras, punctual lights and linear or stepped transform and triangle morph animation. Call `model.dispose()` when finished with its resources. Supply a texture decoder if browser image decoding is unavailable. Use the native glTF APIs in [fourJS](../../packages/fourjs/README.md) for cubic tracks. The adapter does not import Gaussian splats.
 - glTF and GLB preserve the logical point and line topology, index order, vertex colors, tint and alpha. Core glTF has no portable fields for dash patterns, stroke widths or sprite size. Dashes reload as continuous lines and points as one-pixel sprites.
-- The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
+- The exporter emits GLB when `binary` is true and a JSON object with an embedded buffer otherwise. It groups loose objects in a scene and omits invisible subtrees by default. Supply complete position, scale and quaternion tracks or matching morph weights in `animations`. A custom plugin can edit nodes, meshes, materials and document metadata. Low-level writer internals and third-party decoder interfaces differ from the reference. The native texture hook returns RGBA8 bytes. The exporter snapshots target directions on spot and directional lights. Independently animated targets require additional rotation keys.
 
 ### Navigate the scene
 
@@ -191,6 +375,49 @@ Use `FirstPersonControls` to look and move or `FlyControls` to fly and roll. Pas
 Use `Bone`, `Skeleton` and `SkinnedMesh` for triangles with one material, four joint influences per vertex and unsigned 16-bit joint indices. Call `bind()` after updating the world matrices. The adapter computes vertex poses on the CPU, including for bounds and ray hits. The optional bone palette is a native RGBA32F texture. Its layout differs from a byte-backed `DataTexture`.
 
 Object JSON preserves attached and detached binds. glTF accepts attached binds, including explicit bind matrices. The glTF reader imports `JOINTS_0` and `WEIGHTS_0` and uses identity inverse matrices when the file omits them. Keep joints in the scene that uses them. Each copy gets an independent pose. Bind UUID tracks to the original scene. Skinned lines and points and detached glTF export are unsupported.
+
+### Generate motion and aim a chain
+
+`AnimationClipCreator` generates editable clips for the compatibility mixer. Use seconds for the duration and `"x"`, `"y"` or `"z"` for an axis. The rotation track uses an Euler component so it can complete a full turn. The scale track grows one axis from zero to one. Visibility switches off halfway through the period and returns at the end. Color clips animate `.material.color` on meshes with a single material.
+
+```js
+import { AnimationMixer, Vector3 } from "three";
+import { AnimationClipCreator } from "three/addons/animation/AnimationClipCreator.js";
+import { CCDIKSolver } from "three/addons/animation/CCDIKSolver.js";
+
+// The mesh has bones in shoulder, elbow, hand, target order.
+// Attach the target outside the moving arm.
+const ik = {
+  target: 3,
+  effector: 2,
+  links: [{ index: 1, limitation: new Vector3(0, 0, 1) }, { index: 0 }],
+  iteration: 12,
+  maxAngle: Math.PI / 4,
+};
+const solver = new CCDIKSolver(mesh, [ik]);
+const guide = solver.createHelper(0.05);
+scene.add(guide);
+
+const mixer = new AnimationMixer(mesh);
+mixer.clipAction(AnimationClipCreator.CreateRotationAnimation(4, "y")).play();
+
+function pose(deltaSeconds) {
+  mixer.update(deltaSeconds);
+  solver.update();
+}
+
+function release() {
+  scene.remove(guide);
+  guide.dispose();
+  mixer.uncacheRoot(mesh);
+}
+```
+
+`CreateShakeAnimation(seconds, scaleVector)` and `CreatePulsationAnimation(seconds, amplitude)` sample at 10 Hz and hold the final sample. Both accept an optional third argument returning uniform values in [0, 1). The default is the fourJS deterministic random stream. A generated clip can contain up to 100,000 keys.
+
+Call `updateOne(ik, blend)` to solve just one chain. `update(blend)` solves all chains in order. Each chain's `blendFactor` overrides that blend, which defaults to 1. List links from the effector's parent outward. A disabled link stops traversal. Use a unit vector for a hinge and local XYZ radians for `rotationMin` and `rotationMax`. `minAngle` and `maxAngle` bound each angular step. Reach depends on the lengths, limits and iteration count.
+
+The solver temporarily takes constraint authority over manual, animated or constraint-driven joints. Keep their local and world matrices automatic. At most 128 chains, 512 links total, 256 iterations per chain and 32,768 link steps per update are supported. The guide follows the pose on each world-matrix update. Recreate it after changing the number or lengths of chains.
 
 ### Animate related objects
 
@@ -208,7 +435,7 @@ mixer.update(0.25);
 mixer.uncacheRoot(group);
 ```
 
-`PropertyBinding` accepts supported transform components, quaternions, names, visibility, light and material colors and material opacity. Use a bone’s name or UUID directly. Nested property traversal and indexed material, bone and morph-target paths are unsupported. Groups allow up to 100,000 cached binding slots. For manual `PropertyMixer` updates, alternate the accumulation index after each apply.
+`PropertyBinding` accepts supported transform components, quaternions, names, visibility, light and material colors and material opacity. Use a bone’s name or UUID directly, or address its transform on a skinned mesh with `.bones[Hand].quaternion` or `.bones[0].position`. Use `.morphTargetInfluences` for a packed weight track on a mesh and `.morphTargetInfluences[Smile]` or `.morphTargetInfluences[0]` for a single scalar on a mesh or group. See the [morph and joint playback limits](../../packages/fourjs/README.md#morph-and-joint-playback). Nested property traversal and indexed material paths remain unsupported. Groups allow up to 100,000 cached binding slots. For manual `PropertyMixer` updates, alternate the accumulation index after each apply.
 
 ### Load Wavefront files
 
@@ -478,9 +705,11 @@ Use `MeshDepthMaterial` for depth packing into one to four channels or `MeshNorm
 
 ### Filter a scene environment
 
-Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`. Assign the returned target’s texture to `scene.environment`. The WebGPU and TSL entry points also expose asynchronous generation methods. Generation filters local pixels on the CPU and builds linear half-float cube mip levels. Reuse a target of the same size to replace the image. The generator limits decoded input to 64 MiB and produces faces of 256 to 512 pixels.
+Pass readable pixels to `PMREMGenerator.fromEquirectangular` or `fromCubemap`, or capture a scene directly with `PMREMGenerator.fromScene(scene, sigma, near, far, options)` on `WebGLRenderer` (for example with `RoomEnvironment`, `DebugEnvironment` or `ColorEnvironment`). Assign the returned target’s texture to `scene.environment`. The WebGPU and TSL entry points expose `fromEquirectangularAsync`, `fromCubemapAsync` and `fromSceneAsync` because WebGPU cube readback is asynchronous. Generation filters pixels on the CPU and builds linear half-float cube mip levels. Reuse a target of the same size to replace the image. The generator limits decoded input to 64 MiB and produces power-of-two faces up to 512 pixels (256 by default for scene capture).
 
-The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. Scene capture, shader precompilation and serialization of generated mip levels are unsupported.
+The scene borrows the target’s texture. Dispose the target after removing it from all scenes. Disposing the generator leaves existing results available. `compileCubemapShader` and `compileEquirectangularShader` verify generator liveness (CPU prefiltering compiles no shader program). Serialization of generated mip levels remains unsupported.
+
+Use `three/addons/capabilities/WebGL.js` and `three/addons/capabilities/WebGPU.js` for browser feature checks (`isWebGL2Available`, `isColorSpaceAvailable`, `isAvailable`) and fallback notice elements.
 
 ### Light individual surfaces
 
@@ -628,6 +857,14 @@ Use `Capsule` or `OBB` to test local bounds and `MeshSurfaceSampler` to sample t
 
 ### Test a model for collisions
 
+Use `MD2Loader` to read MD2 version 8 meshes. Named suffixes such as `walk01` and `walk02` produce looping 10 fps morph clips in `geometry.animations`. Play them with an `AnimationMixer` on a mesh built from that geometry. The indexed mesh preserves UV seams. Skin filenames are available in `geometry.userData.skins`. No skin images are fetched. The absolute morph palette has a 2,048-frame and 64 MiB limit. For larger animations use the packed native `createMd2Loader` sampler.
+
+`VOXLoader` reads MagicaVoxel 150 and 200 data. Add `result.scene` to the scene or use `buildMesh(result.chunks[0])` and `buildData3DTexture(result.chunks[0])` to make independent assets. The native mesher merges adjacent solid faces and converts coordinates to Y-up. Occupancy textures preserve the file axes and enclosed cells. Each chunk has packed XYZI bytes and a shared 256-entry RGBA palette. Rebuild after changing a chunk. The loader limits scene expansion to 65,536 objects. Call `result.dispose()` when done with its shared surfaces. Dispose of independent assets separately.
+
+Use `VertexNormalsHelper` or `VertexTangentsHelper` to inspect CPU-readable geometry. Add each helper at the scene root and call `update()` after editing attributes or moving the mesh. The helpers draw one segment per vertex from the base geometry. Skinned poses and morph deformation are outside this view. Non-uniform scaling affects the normal and tangent directions independently. The length stays in world units.
+
+`OctreeHelper` draws twelve edges for each nonempty box. Call `update()` after rebuilding the tree. Disposing a helper releases its own rendering resources and leaves the observed object or tree intact.
+
 Build a static world-space snapshot with `new ConvexHull().setFromObject(object)` or `new Octree().fromGraphNode(object)`. Rebuild after editing transforms or geometry. A hull requires a noncoplanar volume and up to 16,384 finite points. Walk its faces using their connected half-edges. Face order depends on the native hull solver.
 
 The octree accepts up to 131,072 triangles and a subdivision depth from 0 to 16. When further subdivision would exceed its budget, the remaining triangles stay in a leaf for exact testing. Rays hit front-facing triangles. A box, sphere or capsule query computes one correction pass. Recheck after applying a correction when multiple surfaces overlap.
@@ -699,3 +936,20 @@ const intensity = await new IESLoader().loadAsync("lamp.ies");
 Read the volume from `grade.texture3D`. Normalize the input color with `domainMin` and `domainMax` before sampling. The default byte format clamps outputs to the unit interval. Float tables retain the original samples on the CPU and upload as RGBA16F. `LUT3dlLoader` reads 3DL data and `LUTImageLoader` accepts an RGBA strip of square slices in either direction. Its `flip` option reverses the rows inside each slice.
 
 An IES texture stores peak-normalized intensity. The horizontal axis measures polar angle and the vertical axis measures azimuth. Axially symmetric lights only require one row. Assigning a color table or light profile to a shader is a separate step.
+
+### Decode Draco meshes, KTX2/PVR textures and SVG paths
+
+`DRACOLoader` decodes standalone `.drc` meshes and point clouds and attaches to `GLTFLoader.setDRACOLoader()` for `KHR_draco_mesh_compression`. In line with fourJS's untrusted-content policy, `DRACOLoader` does not fetch or execute remote decoder scripts from `setDecoderPath()`; pass an application-owned Google Draco decoder module through `setDecoderConfig({ module })` or `setDecoderConfig({ createModule })`.
+
+`KTX2Loader` reads raw Vulkan-format 2D and 3D images (round-tripping `KTX2Exporter` output) and precompressed BC, ETC2 and ASTC mip chains directly without an external transcoder. For BasisLZ or UASTC payloads and `GLTFLoader.setKTX2Loader()` (`KHR_texture_basisu`), supply a native transcoder via `setBasisTranscoder()` or `setTranscoderConfig({ wasmBinary })` and call `detectSupport(renderer)` or `detectSupportAsync(renderer)`.
+
+`PVRLoader` parses PVRTC1 v2 and v3 2D textures and cubemaps into `CompressedTexture` mip chains. Uploading PVRTC blocks still requires a backend format table that supports PVRTC.
+
+`SVGLoader` uses the native bounded SVG parser and stroke expander to build `ShapePath` arrays, `Shape` contours via `SVGLoader.createShapes()`, stroke meshes via `SVGLoader.pointsToStroke()` and `pointsToStrokeWithBuffers()`, and fill or stroke materials. Hostile `<!DOCTYPE` and `<!ENTITY` declarations are rejected before parsing.
+
+### Clone rigs, transform scenes and modify meshes
+
+- `SkeletonUtils.clone()` deep-clones hierarchies while rebinding every `SkinnedMesh` to its cloned bones and independent `Skeleton`. `retarget()` and `retargetClip()` align bind-pose orientations and optional hip translations across different rig proportions.
+- `SceneUtils` exposes `createMeshesFromInstancedMesh`, `createMeshesFromMultiMaterialMesh`, `createMultiMaterialObject`, `reduceVertices`, `sortInstancedMesh` (backed by native `sortInstanceAttributes`), and the three traversal generators.
+- `SimplifyModifier`, `TessellateModifier` and `EdgeSplitModifier` delegate directly to native `@fourjs/geometry` `simplifyGeometry`, `tessellateMesh` and `splitMeshEdges`.
+- `RectAreaLightHelper` draws an outline and back-face quad tracking a `RectAreaLight`'s world transform, dimensions and color.
