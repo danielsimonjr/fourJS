@@ -3,6 +3,7 @@ import {
   CancellationTokenSource,
   LanguageRegistry,
   MarkerService,
+  MarkerSeverity,
   ModelRegistry,
   Uri,
 } from "fourJS/ui/editor";
@@ -90,7 +91,9 @@ describe("examples/editor script language service integration", () => {
     );
     try {
       const brokenMarkers = markers.getModelMarkers({ resource: broken.uri });
-      expect(brokenMarkers.some((m) => m.severity === 8)).toBe(true);
+      expect(
+        brokenMarkers.some((m) => m.severity === MarkerSeverity.Error),
+      ).toBe(true);
       expect(markers.getModelMarkers({ resource: valid.uri })).toHaveLength(0);
 
       const token = new CancellationTokenSource().token;
