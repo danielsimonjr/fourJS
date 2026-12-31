@@ -92,6 +92,7 @@ import {
 } from "@fourjs/materials";
 import { assertLayerMask, layersMatch, type LayerMask } from "@fourjs/scene";
 
+import { assertPixelScissor, type ScissorRect } from "./scissor.js";
 import { validateColorAttachments } from "./color-attachments.js";
 import type { Texture } from "./texture.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
@@ -416,8 +417,8 @@ export function writeEffectViewport(
  * The whole of the destination surface — the target's full size, or the
  * drawing buffer's — with no depth test, no blending, and no clear: an effect
  * *replaces* what the destination held rather than compositing over it, which
- * is what makes a chain of them predictable. Viewport rectangles do not appear
- * here; see the module header's note on §70's "composable per viewport".
+ * is what makes a chain of them predictable. Use a destination rectangle to
+ * scale the effect, or a scissor to clip writes without rescaling the input.
  *
  * ## What it refuses
  *
@@ -463,6 +464,9 @@ export interface EffectRenderPass {
    * {@link EffectDestinationRect}.
    */
   readonly rect?: EffectDestinationRect;
+
+  /** Clip writes in bottom-left destination pixels while preserving the effect's UV mapping. */
+  readonly scissor?: ScissorRect;
 
   /**
    * §46 post-processing inclusion (§70): when set, {@link RenderGraph.execute}
@@ -829,6 +833,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
   }
   effectColorAttachments(pass);
   validateDestinationRect(pass.rect);
+  if (pass.scissor) assertPixelScissor(pass.scissor);
   if (pass.inclusionMask !== undefined) {
     assertLayerMask(pass.inclusionMask, "EffectRenderPass.inclusionMask");
   }

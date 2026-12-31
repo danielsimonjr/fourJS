@@ -52,6 +52,40 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Canvas viewports and scissors
+
+`WebGLRenderer` and `WebGPURenderer` accept logical pixels measured from the lower left.
+Use a viewport to place the camera image. Enable a scissor to limit both the draw and the automatic clear.
+
+```ts
+renderer.setDrawingBufferSize(800, 600, 2);
+renderer.setViewport(100, 80, 480, 320);
+renderer.setScissor(100, 80, 240, 320);
+renderer.setScissorTest(true);
+renderer.render(scene, camera);
+renderer.setScissorTest(false);
+```
+
+This draws the left half of the camera image at full scale. Without a scissor,
+the automatic clear spans the entire canvas even for an inset viewport.
+Both rectangle setters also accept a `Vector4`. Use `getViewport(out)` and
+`getScissor(out)` to read logical values. `getCurrentViewport(out)` reports
+physical pixels for the active target or the canvas.
+
+Changing the size or pixel ratio resets the viewport and keeps an explicit
+scissor. `setDrawingBufferSize` leaves CSS dimensions alone. Coordinates and
+extents round down after scaling, and each drawing-buffer edge supports up
+to 16,384 pixels. Keep WebGPU viewports inside the drawing buffer. Scissors
+may extend outside it. Array cameras, XR views and offscreen targets use
+their own rectangles. Array camera viewports are physical pixels. With
+`autoClear = false`, only nonempty eyes receive the output transform, which
+keeps the gaps between them unchanged even if exposure changes.
+At the native WebGL2 and WebGPU layer, supply
+`Viewport.scissor` in integer drawing-buffer pixels to clip a specific view.
+For a native screen effect, `rect` scales the source to the destination
+rectangle and `scissor` limits writes while preserving the source mapping.
+On WebGPU, effect rectangles outside the destination write no pixels.
+
 ## Compose screen effects
 
 The [compatibility guide](../../docs/guides/three-compatibility.md#compose-screen-effects) shows how to chain `RenderPass`, `FXAAPass` and `OutputPass` on WebGL2 and WebGPU. The exact `./compat/addons/postprocessing/Pass.js` entry exports `Pass` and `FullScreenQuad` for your own typed steps. The composer keeps offscreen targets linear and transfers to sRGB on presentation through `OutputPass`.
@@ -86,6 +120,13 @@ subsequent color operations. It does not retag existing values or reconfigure
 shaders. Convert other working primaries to linear sRGB before supplying them
 to native lights and materials. `ColorManagement.define()` accepts linear and
 sRGB transfer functions.
+
+Use `color.lerp(other, t)` to blend working RGB components or
+`color.lerpHSL(other, t)` to interpolate hue, saturation and lightness.
+Hue is measured in turns and interpolates along the numeric interval.
+`Color.NAMES` shares the native parser’s read-only CSS name table.
+`fromBufferAttribute(attribute, index)` reads decoded vertex colors, and
+`color.toArray(destination, offset)` writes working RGB into an array or typed array.
 
 `getByteLength()` measures one tightly packed mip level of one face. It includes
 whole compression blocks and excludes row padding, other levels and GPU overhead.
@@ -770,6 +811,37 @@ Use a JavaScript `return` or an arrow expression to return a scalar, vector or m
 
 Use numeric or Boolean literals and typed nodes as arguments. Read a texture in a closure or pass its sampled value. Calls inline into the closed graph. Function bodies are trusted application code and stay out of serialized graphs. Statement blocks with output parameters, shader source strings and runtime expression text are unsupported. Recursive builds fail at the native depth limit.
 
+### Conditional shader values
+
+Inside an `Fn` body, `If` and `Switch` can update several `toVar()` locals or return a value. This material assigns a base color by stripe, then highlights one stripe. Changing the uniform moves the highlight without rebuilding the graph.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { Fn, If, Stack, Switch, uniform, uv, vec3 } from "fourJS/compat/tsl";
+
+const highlight = uniform(2);
+const stripe = Fn(([index]) => {
+  const tint = vec3(0.1, 0.3, 0.8).toVar();
+  If(index.lessThan(1), () => {
+    tint.assign(vec3(0.9, 0.2, 0.1));
+  }).ElseIf(index.lessThan(2), () => {
+    tint.assign(vec3(0.8, 0.6, 0.1));
+  });
+  const base = Stack(tint);
+  return Switch(index)
+    .Case(highlight, () => base.add(0.2))
+    .Case(0, 3, () => base.mul(0.8))
+    .Default(() => base);
+});
+const material = new MeshBasicNodeMaterial({
+  colorNode: stripe(uv().x.mul(4).floor()),
+});
+```
+
+The first matching condition or case wins. A missing `Else` or `Default` preserves unmatched locals. `Stack(local)` captures a read before later writes. To use the chain as an expression, return matching scalar or vector types from every arm, including the fallback. A switch accepts fractional and live scalar labels. Signed and unsigned integer selectors compare all 32 bits and require matching integer labels or in-range integer literals.
+
+All callbacks run synchronously during graph construction. The graph selects between their results per shader invocation, so both alternatives must be safe to evaluate. Assign to a `toVar()` binding only in its declaring scope. Nested functions can read outer variables. To edit a value inside an `Fn`, create a fresh local with `toVar()` in that call. Keep JavaScript side effects, uniform edits and asynchronous work outside the callbacks. Branches can nest up to 64 levels within the native 1,024-node graph budget.
+
 ### Typed surface helpers
 
 Use the functions from `fourJS/compat/tsl` with a `MeshBasicNodeMaterial` from `fourJS/compat/webgpu`. This example projects a texture onto a mesh and blends it toward a haze color with increasing view depth.
@@ -1017,6 +1089,19 @@ The compatibility renderer draws directly to the WebGL base layer with each eye'
 
 ### Buffer geometry utilities
 
+`BufferGeometry` supports in-place `applyMatrix4`, `applyQuaternion`, `translate`,
+`scale`, `rotateX`, `rotateY`, `rotateZ`, `lookAt` and `center`. These methods
+edit base positions, normals and tangent directions and refresh any computed
+bounds. They preserve interleaved storage, tangent handedness and authored
+morph streams. A transformed primitive exports its actual vertex streams
+in Object JSON. Use a model format with morph targets to save a morph palette.
+
+`computeBoundingBox()` includes absolute poses or accumulates the negative and
+positive extents of each relative offset. `computeBoundingSphere()` measures
+the furthest base or individual pose vertex from that box's center. Recompute
+these bounds after editing attributes directly. `computeTangents()` uses triangle
+groups, positions, normals and UVs. It also accepts unindexed triangles.
+
 Use `fourJS/compat/addons/utils/BufferGeometryUtils.js` directly or map
 `three/addons/utils/BufferGeometryUtils.js` with the exact aliases. The add-on
 accepts compatibility geometries and attributes.
@@ -1124,6 +1209,8 @@ scene.add(new Mesh(ribbon, material), caption);
 - `DecalGeometry(mesh, position, orientation, size)` clips the mesh's base
   triangles in world space. Recreate the decal after moving the mesh.
   Projection uses the base pose and excludes per-instance transforms.
+  The same module exports `DecalVertex(position, normal)`. Its `clone()` copies
+  the position and the optional normal independently.
 - `FontLoader` reads typeface JSON. Use `font.generateShapes(text, size)` for
   editable contours. `TextGeometry` uses the native extruder and returns a
   buffer geometry with separate cap and wall groups. The default size is 100
@@ -1141,6 +1228,8 @@ objects.
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.
 
 ### Morph and joint playback
+
+The [procedural clip and IK example](../../docs/guides/three-compatibility.md#generate-motion-and-aim-a-chain) combines the optional `AnimationClipCreator` and `CCDIKSolver` animation modules. Run the mixer before solving for the final bone pose. Add the optional `CCDIKHelper` to visualize the target, effector and links.
 
 `GLTFLoader` exposes animated triangle morphs as packed `NumberKeyframeTrack` values. Play the returned clips on their scene, or animate individual target names from the mesh's `morphTargetDictionary`.
 

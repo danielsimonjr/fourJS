@@ -10,11 +10,17 @@ import {
   CompressedTexture,
   CompressedCubeTexture,
 } from "./compressed-texture.js";
+import {
+  RGB_PVRTC_4BPPV1_Format,
+  RGBA_PVRTC_2BPPV1_Format,
+} from "./constants.js";
 import { reportLoadFailure } from "./console.js";
 import { Loader } from "./file-loader.js";
+import { TextureUtils } from "./texture-utils.js";
 import {
   LinearFilter,
   SRGBColorSpace,
+  UnsignedByteType,
   type BlockFace,
   type BlockMip,
 } from "./texture.js";
@@ -111,7 +117,31 @@ function assemble(decoded: DecodedBlocks[]) {
     candidate.repeat.set(...uvTransform.repeat);
     candidate.offset.set(...uvTransform.offset);
   }
-  candidate.validate();
+  if (format >= RGB_PVRTC_4BPPV1_Format && format <= RGBA_PVRTC_2BPPV1_Format) {
+    const chains = cube ? faces.map((f) => f.mipmaps) : [decoded[0].mipmaps];
+    for (const chain of chains) {
+      for (let i = 0; i < mipmapCount; i++) {
+        const w = Math.max(1, Math.floor(width / 2 ** i));
+        const h = Math.max(1, Math.floor(height / 2 ** i));
+        const expected = TextureUtils.getByteLength(
+          w,
+          h,
+          format,
+          UnsignedByteType,
+        );
+        const entry = chain[i];
+        if (
+          entry?.width !== w ||
+          entry.height !== h ||
+          !(entry.data instanceof Uint8Array) ||
+          entry.data.byteLength !== expected
+        )
+          throw new RangeError(`Malformed PVRTC mip level ${i}.`);
+      }
+    }
+  } else {
+    candidate.validate();
+  }
   return candidate;
 }
 
