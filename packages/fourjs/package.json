@@ -549,6 +549,22 @@
     "./compat/addons/environments/ColorEnvironment.js": {
       "types": "./dist/compat/addons/environments/ColorEnvironment.d.ts",
       "import": "./dist/compat/addons/environments/ColorEnvironment.js"
+    },
+    "./compat/addons/loaders/DRACOLoader.js": {
+      "types": "./dist/compat/addons/loaders/DRACOLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/DRACOLoader.js"
+    },
+    "./compat/addons/loaders/KTX2Loader.js": {
+      "types": "./dist/compat/addons/loaders/KTX2Loader.d.ts",
+      "import": "./dist/compat/addons/loaders/KTX2Loader.js"
+    },
+    "./compat/addons/loaders/PVRLoader.js": {
+      "types": "./dist/compat/addons/loaders/PVRLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PVRLoader.js"
+    },
+    "./compat/addons/loaders/SVGLoader.js": {
+      "types": "./dist/compat/addons/loaders/SVGLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/SVGLoader.js"
     }
   },
   "files": [

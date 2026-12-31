@@ -76,6 +76,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/lines/webgpu/Wireframe.js`         | `./compat/addons/lines/webgpu/Wireframe.js`         |
 | `three/addons/loaders/BVHLoader.js`              | `./compat/addons/loaders/BVHLoader.js`              |
 | `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
+| `three/addons/loaders/DRACOLoader.js`            | `./compat/addons/loaders/DRACOLoader.js`            |
 | `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
 | `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
 | `three/addons/loaders/GCodeLoader.js`            | `./compat/addons/loaders/GCodeLoader.js`            |
@@ -84,6 +85,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
 | `three/addons/loaders/IESLoader.js`              | `./compat/addons/loaders/IESLoader.js`              |
 | `three/addons/loaders/KTXLoader.js`              | `./compat/addons/loaders/KTXLoader.js`              |
+| `three/addons/loaders/KTX2Loader.js`             | `./compat/addons/loaders/KTX2Loader.js`             |
 | `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
 | `three/addons/loaders/LUTCubeLoader.js`          | `./compat/addons/loaders/LUTCubeLoader.js`          |
 | `three/addons/loaders/LUTImageLoader.js`         | `./compat/addons/loaders/LUTImageLoader.js`         |
@@ -95,8 +97,10 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/PCDLoader.js`              | `./compat/addons/loaders/PCDLoader.js`              |
 | `three/addons/loaders/PDBLoader.js`              | `./compat/addons/loaders/PDBLoader.js`              |
 | `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
+| `three/addons/loaders/PVRLoader.js`              | `./compat/addons/loaders/PVRLoader.js`              |
 | `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
 | `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
+| `three/addons/loaders/SVGLoader.js`              | `./compat/addons/loaders/SVGLoader.js`              |
 | `three/addons/loaders/TGALoader.js`              | `./compat/addons/loaders/TGALoader.js`              |
 | `three/addons/loaders/TIFFLoader.js`             | `./compat/addons/loaders/TIFFLoader.js`             |
 | `three/addons/loaders/VTKLoader.js`              | `./compat/addons/loaders/VTKLoader.js`              |
@@ -858,3 +862,13 @@ const intensity = await new IESLoader().loadAsync("lamp.ies");
 Read the volume from `grade.texture3D`. Normalize the input color with `domainMin` and `domainMax` before sampling. The default byte format clamps outputs to the unit interval. Float tables retain the original samples on the CPU and upload as RGBA16F. `LUT3dlLoader` reads 3DL data and `LUTImageLoader` accepts an RGBA strip of square slices in either direction. Its `flip` option reverses the rows inside each slice.
 
 An IES texture stores peak-normalized intensity. The horizontal axis measures polar angle and the vertical axis measures azimuth. Axially symmetric lights only require one row. Assigning a color table or light profile to a shader is a separate step.
+
+### Decode Draco meshes, KTX2/PVR textures and SVG paths
+
+`DRACOLoader` decodes standalone `.drc` meshes and point clouds and attaches to `GLTFLoader.setDRACOLoader()` for `KHR_draco_mesh_compression`. In line with fourJS's untrusted-content policy, `DRACOLoader` does not fetch or execute remote decoder scripts from `setDecoderPath()`; pass an application-owned Google Draco decoder module through `setDecoderConfig({ module })` or `setDecoderConfig({ createModule })`.
+
+`KTX2Loader` reads raw Vulkan-format 2D and 3D images (round-tripping `KTX2Exporter` output) and precompressed BC, ETC2 and ASTC mip chains directly without an external transcoder. For BasisLZ or UASTC payloads and `GLTFLoader.setKTX2Loader()` (`KHR_texture_basisu`), supply a native transcoder via `setBasisTranscoder()` or `setTranscoderConfig({ wasmBinary })` and call `detectSupport(renderer)` or `detectSupportAsync(renderer)`.
+
+`PVRLoader` parses PVRTC1 v2 and v3 2D textures and cubemaps into `CompressedTexture` mip chains. Uploading PVRTC blocks still requires a backend format table that supports PVRTC.
+
+`SVGLoader` uses the native bounded SVG parser and stroke expander to build `ShapePath` arrays, `Shape` contours via `SVGLoader.createShapes()`, stroke meshes via `SVGLoader.pointsToStroke()` and `pointsToStrokeWithBuffers()`, and fill or stroke materials. Hostile `<!DOCTYPE` and `<!ENTITY` declarations are rejected before parsing.

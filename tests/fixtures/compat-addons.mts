@@ -1108,3 +1108,41 @@ export async function studioEnvironment(
     gpuTarget,
   };
 }
+
+import {
+  DRACOLoader,
+  DRACO_GLTF_CONFIG,
+} from "three/addons/loaders/DRACOLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { PVRLoader } from "three/addons/loaders/PVRLoader.js";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+
+export async function loadAssetCodecs(
+  renderer: WebGLRenderer,
+  url: string,
+  svg: string,
+) {
+  const draco = new DRACOLoader().setDecoderPath("/draco/").preload();
+  const ktx2 = new KTX2Loader()
+    .setTranscoderPath("/basis/")
+    .detectSupport(renderer);
+  const gltf = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2);
+  const pvr = new PVRLoader();
+  const svgResult = new SVGLoader().parse(svg);
+  const shapes = SVGLoader.createShapes(svgResult.paths[0]);
+  const style = SVGLoader.getStrokeStyle(2, "#ffffff");
+  const stroke = SVGLoader.pointsToStroke(
+    [new Vector2(0, 0), new Vector2(1, 0)],
+    style,
+  );
+  return {
+    config: DRACO_GLTF_CONFIG,
+    gltf: await gltf.loadAsync(url),
+    pvr: await pvr.loadAsync(url),
+    ktx2: await ktx2.loadAsync(url),
+    shapes,
+    stroke,
+    fillMat: SVGLoader.createFillMaterial(style),
+    strokeMat: SVGLoader.createStrokeMaterial(style),
+  };
+}

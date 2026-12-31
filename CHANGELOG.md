@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility DRACOLoader, KTX2Loader, PVRLoader, SVGLoader and glTF codec wiring
+
+- Add `three/addons/loaders/DRACOLoader.js`, `KTX2Loader.js`, `PVRLoader.js` and `SVGLoader.js` backed by native `@fourjs/assets` and `@fourjs/geometry` decoders, plus synchronous `parsePvr` in `@fourjs/assets`.
+- Wire `GLTFLoader.setDRACOLoader()` (`KHR_draco_mesh_compression`) and `GLTFLoader.setKTX2Loader()` (`KHR_texture_basisu`, including compressed texture slots).
+
 ### 2026-12-30 — Compatibility environment scenes, scene PMREM capture and capability checks
 
 - Add `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` compatibility scenes plus `PMREMGenerator.fromScene` (WebGL) and `fromSceneAsync` (WebGPU) HDR scene capture.

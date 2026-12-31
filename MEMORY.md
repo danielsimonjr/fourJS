@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Compat asset codecs (`DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader`)**:
+  All four route through native `@fourjs/assets` (`createDracoLoader`, `createDracoPrimitiveDecoder`, `parseKtx2`, `createKtx2BlockLoader`, `createKtx2ImageLoader`, `createBoundedBasisTranscoder`, synchronous `parsePvr`) and `@fourjs/geometry` (`parseSvgDocument`, `expandStroke`). Per §96, `DRACOLoader` and `KTX2Loader` do not download/eval remote decoder scripts from path strings; applications pass a Draco module or Basis transcoder/Wasm explicitly. Raw Vulkan and BC/ETC2/ASTC KTX2 files work without an external transcoder. `GLTFLoader.setDRACOLoader()` and `setKTX2Loader()` wire directly into `createGltfLoader` and preserve compressed `KHR_texture_basisu` slots as `CompressedTexture`.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`
