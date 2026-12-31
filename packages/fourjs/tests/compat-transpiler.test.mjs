@@ -30,19 +30,19 @@ import {
   VariableDeclaration,
   Varying,
   While,
-} from "../dist/compat/addons/transpiler/AST.js";
-import GLSLDecoder from "../dist/compat/addons/transpiler/GLSLDecoder.js";
-import Linker from "../dist/compat/addons/transpiler/Linker.js";
-import ShaderToyDecoder from "../dist/compat/addons/transpiler/ShaderToyDecoder.js";
-import TSLEncoder from "../dist/compat/addons/transpiler/TSLEncoder.js";
-import Transpiler from "../dist/compat/addons/transpiler/Transpiler.js";
+} from "../src/compat/addons/transpiler/AST.js";
+import GLSLDecoder from "../src/compat/addons/transpiler/GLSLDecoder.js";
+import Linker from "../src/compat/addons/transpiler/Linker.js";
+import ShaderToyDecoder from "../src/compat/addons/transpiler/ShaderToyDecoder.js";
+import TSLEncoder from "../src/compat/addons/transpiler/TSLEncoder.js";
+import Transpiler from "../src/compat/addons/transpiler/Transpiler.js";
 import {
   isBuiltinType,
   isExpression,
   isPrimitive,
   toFloatType,
-} from "../dist/compat/addons/transpiler/TranspilerUtils.js";
-import WGSLEncoder from "../dist/compat/addons/transpiler/WGSLEncoder.js";
+} from "../src/compat/addons/transpiler/TranspilerUtils.js";
+import WGSLEncoder from "../src/compat/addons/transpiler/WGSLEncoder.js";
 
 describe("three/addons/transpiler/* compatibility modules", () => {
   it("classifies GLSL primitive/builtin types and float promotions in TranspilerUtils", () => {
@@ -143,7 +143,35 @@ describe("three/addons/transpiler/* compatibility modules", () => {
     expect(tern.cond).toBeDefined();
     expect(fnDecl.params).toHaveLength(1);
     expect(new FunctionCall("vec3", [num]).getType()).toBe("vec3");
+    expect(new FunctionCall("dot", [acc, acc]).getType()).toBe("float");
+    expect(new FunctionCall("unknownFn", [num]).getType()).toBe("float");
+    expect(new FunctionCall("emptyFn", []).getType()).toBeNull();
     expect(acc.getType()).toBeNull();
+    expect(new ASTNode().getType()).toBeNull();
+    expect(new ASTNode().hasAssignment()).toBe(false);
+    expect(new ASTNode().isNumericExpression()).toBe(false);
+    expect(expr.getType()).toBe("float");
+    expect(expr.hasAssignment()).toBe(true);
+    expect(unary.getType()).toBe("float");
+    expect(new Unary("!", acc).getType()).toBe("bool");
+    expect(unary.hasAssignment()).toBe(false);
+    expect(assign.hasAssignment()).toBe(true);
+    expect(new Operator("==", acc, num).getType()).toBe("bool");
+    expect(elem.getType()).toBeNull();
+    expect(new AccessorElements(acc, [new StaticElement("x")]).getType()).toBe(
+      "float",
+    );
+    expect(new AccessorElements(acc, [new StaticElement("xy")]).getType()).toBe(
+      "vec2",
+    );
+    expect(tern.getType()).toBe("float");
+    expect(decl.getType()).toBe("float");
+    expect(decl.hasAssignment()).toBe(true);
+    expect(uniform.getType()).toBe("float");
+    expect(varying.getType()).toBe("vec2");
+    expect(structDef.members[0].getType()).toBe("vec3");
+    expect(fnDecl.params[0].getType()).toBe("vec3");
+    expect(fnDecl.getType()).toBe("vec3");
   });
 
   it("parses GLSL with preprocessor macros, structs, uniforms, control flow, and functions, and links scopes", () => {
