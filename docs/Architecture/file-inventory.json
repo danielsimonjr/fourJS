@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3577,
+  "totalFiles": 3580,
   "byDisposition": {
-    "reachable": 1421,
+    "reachable": 1423,
     "build-entry": 105,
     "test-only": 4,
     "orphan": 0,
-    "test": 1878,
+    "test": 1879,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1530,
-    "tests": 1878
+    "src": 1532,
+    "tests": 1879
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 142,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 246
+      "loc": 247
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -5128,14 +5128,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 585
+      "loc": 586
     },
     {
       "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1113
+      "loc": 1134
     },
     {
       "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
@@ -5170,14 +5170,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 503
+      "loc": 512
     },
     {
       "file": "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 290
+      "loc": 294
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
@@ -19086,7 +19086,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 668
+      "loc": 687
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -19229,6 +19229,13 @@
       "loc": 378
     },
     {
+      "file": "packages/ui/src/editor/language/markdown-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 625
+    },
+    {
       "file": "packages/ui/src/editor/language/monarch-grammars.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19248,6 +19255,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 1044
+    },
+    {
+      "file": "packages/ui/src/editor/language/python-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 727
     },
     {
       "file": "packages/ui/src/editor/language/semantic-tokens.ts",
@@ -19752,6 +19766,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1956
+    },
+    {
+      "file": "packages/ui/tests/editor-markdown-python-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 400
     },
     {
       "file": "packages/ui/tests/editor-markers.test.ts",

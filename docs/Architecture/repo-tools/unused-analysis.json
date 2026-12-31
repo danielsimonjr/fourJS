@@ -7,18 +7,15 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 192,
-    "unreferencedAnywhereCount": 13,
-    "referencedInModuleCount": 179,
+    "unusedExportCount": 190,
+    "unreferencedAnywhereCount": 12,
+    "referencedInModuleCount": 178,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
   "unreferencedAnywhere": {
     "packages/assets/src/jxl-vardct-dequant.ts": ["JXL_DEFAULT_M_LF"],
     "packages/assets/src/jxl-vardct-transforms.ts": ["JxlAcStrategyId"],
-    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": [
-      "isPrimitive"
-    ],
     "packages/render-webgl/src/gl-program.ts": [
       "JOINTS1_ATTRIBUTE_LOCATION",
       "WEIGHTS1_ATTRIBUTE_LOCATION"
@@ -50,9 +47,6 @@
     },
     "packages/assets/src/jxl-vardct-transforms.ts": {
       "JxlAcStrategyId": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": {
-      "isPrimitive": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'isPrimitive' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
     },
     "packages/render-webgl/src/gl-program.ts": {
       "JOINTS1_ATTRIBUTE_LOCATION": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
@@ -191,9 +185,6 @@
     "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": [
       "TranspilerDecoder",
       "TranspilerEncoder"
-    ],
-    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": [
-      "isExpression"
     ],
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
       "NormalCompressionEncoding"
