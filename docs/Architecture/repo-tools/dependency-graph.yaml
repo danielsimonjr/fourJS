@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4421
+  totalFiles: 4423
   totalModules: 6
-  totalExports: 14613
+  totalExports: 14625
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42554,6 +42554,26 @@ modules:
           imports:
             - WidgetSkin
           typeOnly: true
+      exports: []
+    packages/ui/tests/editor-css-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - Uri
+            - analyzeCssText
+            - formatCssText
+            - registerCssLanguageFeatures
+          typeOnly: false
       exports: []
     packages/ui/tests/editor-cursor.test.ts:
       externalDependencies:
@@ -125030,6 +125050,15 @@ modules:
             - JsonValidationResult
             - JsonValueType
           typeOnly: false
+        - file: packages/ui/src/editor/language/css-language-service.ts
+          imports:
+            - analyzeCssText
+            - formatCssText
+            - registerCssLanguageFeatures
+            - CssAnalysisResult
+            - CssFormatOptions
+            - CssLanguageServiceOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -125548,6 +125577,12 @@ modules:
         - JsonSchemaNode
         - JsonValidationResult
         - JsonValueType
+        - analyzeCssText
+        - formatCssText
+        - registerCssLanguageFeatures
+        - CssAnalysisResult
+        - CssFormatOptions
+        - CssLanguageServiceOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -126162,6 +126197,59 @@ modules:
           typeOnly: false
       exports:
         - BracketController
+    packages/ui/src/editor/language/css-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - SymbolKind
+            - ColorInformation
+            - ColorPresentation
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - CssFormatOptions
+        - CssAnalysisResult
+        - CssLanguageServiceOptions
+        - analyzeCssText
+        - formatCssText
+        - registerCssLanguageFeatures
     packages/ui/src/editor/language/folding-indent.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130338,19 +130426,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4421
-  totalSourceFiles: 4421
+  totalTypeScriptFiles: 4423
+  totalSourceFiles: 4423
   totalModules: 6
-  totalLinesOfCode: 1155922
-  totalExports: 14613
+  totalLinesOfCode: 1157457
+  totalExports: 14625
   entryRoots: 78
-  reachableFiles: 1491
+  reachableFiles: 1492
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2216
+  totalTypeOnlyImports: 2218
   noImporterFileCount: 12
   unusedExportsCount: 172
   circularDepsTruncated: false
@@ -130359,12 +130447,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 771
-  totalInterfaces: 1988
-  totalFunctions: 3802
+  totalInterfaces: 1991
+  totalFunctions: 3805
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5313
+  totalReExports: 5319
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130445,7 +130533,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1491
+  reachableCount: 1492
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

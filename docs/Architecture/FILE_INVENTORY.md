@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3564
+**Total files**: 3566
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 1409 | A `src/` file in the module graph, reachable from a root. |
+| `reachable` | 1410 | A `src/` file in the module graph, reachable from a root. |
 | `build-entry` | 84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only` | 4 | A `src/` file not reachable from src roots but imported by a test. |
 | `orphan` | 0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate). |
-| `test` | 1883 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`). |
+| `test` | 1884 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`). |
 | `tool` | 6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements. |
 | `config` | 19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root). |
 | `example` | 159 | An `examples/` or `docs/` reference/illustration source. |
-| **Total** | **3564** | |
+| **Total** | **3566** | |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | --- | --: |
 | `config` | 19 |
 | `examples` | 159 |
-| `src` | 1497 |
-| `tests` | 1883 |
+| `src` | 1498 |
+| `tests` | 1884 |
 | `tools` | 6 |
 
 ## Per-package counts
@@ -64,7 +64,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/scene` | 76 |
 | `@fourjs/serialization` | 25 |
 | `@fourjs/text` | 74 |
-| `@fourjs/ui` | 142 |
+| `@fourjs/ui` | 144 |
 | `@fourjs/wasm-kernels` | 24 |
 | `fourJS` | 476 |
 
@@ -2786,6 +2786,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/editor/interaction/options.ts` | @fourjs/ui | src | reachable |
 | `packages/ui/src/editor/language/auto-edit.ts` | @fourjs/ui | src | reachable |
 | `packages/ui/src/editor/language/brackets.ts` | @fourjs/ui | src | reachable |
+| `packages/ui/src/editor/language/css-language-service.ts` | @fourjs/ui | src | reachable |
 | `packages/ui/src/editor/language/folding-indent.ts` | @fourjs/ui | src | reachable |
 | `packages/ui/src/editor/language/folding.ts` | @fourjs/ui | src | reachable |
 | `packages/ui/src/editor/language/json-language-service.ts` | @fourjs/ui | src | reachable |
@@ -2859,6 +2860,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/editor-brackets-indent.test.ts` | @fourjs/ui | tests | test |
 | `packages/ui/tests/editor-clipboard-ime.test.ts` | @fourjs/ui | tests | test |
 | `packages/ui/tests/editor-code-editor.test.ts` | @fourjs/ui | tests | test |
+| `packages/ui/tests/editor-css-service.test.ts` | @fourjs/ui | tests | test |
 | `packages/ui/tests/editor-cursor.test.ts` | @fourjs/ui | tests | test |
 | `packages/ui/tests/editor-decorations.test.ts` | @fourjs/ui | tests | test |
 | `packages/ui/tests/editor-diff-algorithm.test.ts` | @fourjs/ui | tests | test |

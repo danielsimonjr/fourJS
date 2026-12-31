@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1493,
+    "totalFiles": 1494,
     "totalModules": 33,
-    "totalExports": 9760
+    "totalExports": 9769
   },
   "entryPoints": [
     {
@@ -90335,6 +90335,18 @@
               "JsonValueType"
             ],
             "reExport": true
+          },
+          {
+            "file": "./language/css-language-service.js",
+            "imports": [
+              "analyzeCssText",
+              "formatCssText",
+              "registerCssLanguageFeatures",
+              "CssAnalysisResult",
+              "CssFormatOptions",
+              "CssLanguageServiceOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -90798,6 +90810,12 @@
           "JsonSchemaNode",
           "JsonValidationResult",
           "JsonValueType",
+          "analyzeCssText",
+          "formatCssText",
+          "registerCssLanguageFeatures",
+          "CssAnalysisResult",
+          "CssFormatOptions",
+          "CssLanguageServiceOptions",
           "editor"
         ],
         "reExported": [
@@ -91259,7 +91277,13 @@
           "JsonLanguageServiceOptions",
           "JsonSchemaNode",
           "JsonValidationResult",
-          "JsonValueType"
+          "JsonValueType",
+          "analyzeCssText",
+          "formatCssText",
+          "registerCssLanguageFeatures",
+          "CssAnalysisResult",
+          "CssFormatOptions",
+          "CssLanguageServiceOptions"
         ],
         "constants": [
           "editor"
@@ -92205,6 +92229,89 @@
         ],
         "classes": [
           "BracketController"
+        ]
+      },
+      "packages/ui/src/editor/language/css-language-service.ts": {
+        "description": "Built-in pure-TypeScript CSS language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": [
+              "getDefaultModelRegistry",
+              "ModelRegistry"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": [
+              "Range",
+              "IRange"
+            ]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": [
+              "ITextModel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": [
+              "MarkerSeverity",
+              "EditorDisposable"
+            ]
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": [
+              "getDefaultLanguageRegistry"
+            ]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": [
+              "LanguageRegistry"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "SymbolKind",
+              "ColorInformation",
+              "ColorPresentation",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeCssText",
+          "formatCssText",
+          "registerCssLanguageFeatures"
+        ],
+        "interfaces": [
+          "CssFormatOptions",
+          "CssAnalysisResult",
+          "CssLanguageServiceOptions"
+        ],
+        "functions": [
+          "analyzeCssText",
+          "formatCssText",
+          "registerCssLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/language/folding-indent.ts": {
@@ -97877,6 +97984,7 @@
           "packages/ui/src/editor/interaction/options.ts",
           "packages/ui/src/editor/language/auto-edit.ts",
           "packages/ui/src/editor/language/brackets.ts",
+          "packages/ui/src/editor/language/css-language-service.ts",
           "packages/ui/src/editor/language/folding-indent.ts",
           "packages/ui/src/editor/language/folding.ts",
           "packages/ui/src/editor/language/json-language-service.ts",
@@ -97953,18 +98061,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1493,
+    "totalTypeScriptFiles": 1494,
     "totalModules": 33,
-    "totalLinesOfCode": 472143,
-    "totalExports": 9760,
+    "totalLinesOfCode": 473344,
+    "totalExports": 9769,
     "totalClasses": 747,
-    "totalInterfaces": 1811,
-    "totalFunctions": 2623,
+    "totalInterfaces": 1814,
+    "totalFunctions": 2626,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1172,
-    "totalReExports": 5234,
-    "totalTypeOnlyImports": 1439,
+    "totalReExports": 5240,
+    "totalTypeOnlyImports": 1441,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,

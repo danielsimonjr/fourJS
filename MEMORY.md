@@ -8,6 +8,13 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-30 — `@fourjs/ui/editor` built-in CSS language service:**
+  Added pure-TS `analyzeCssText`, `formatCssText`, and
+  `registerCssLanguageFeatures` (`packages/ui/src/editor/language/css-language-service.ts`),
+  providing live diagnostics, outline symbols, `DocumentColorProvider`
+  (hex/`rgb`/`rgba` detection + presentations), formatting, hover docs, and
+  property/value/`@`-rule completions. Tree-shakes completely out of `ui-demo`.
+
 - **2026-12-30 — Editor animated MD2 clips & OBJ + MTL export:**
   `examples/editor/md2-import.ts` resolves local companion skin textures from
   `Md2Asset.skins` and converts 2–5 frame MD2 files into named `MorphWeights`

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Built-in CSS language service in `@fourjs/ui/editor`
+
+- Add `analyzeCssText`, `formatCssText`, and `registerCssLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live CSS syntax/duplicate/unknown-property diagnostics, outline symbols, document color detection and hex/`rgb()`/`rgba()` presentations, deterministic formatting, hover docs, and property/value/at-rule completions without external workers.
+
 ### 2026-12-30 — Editor animated MD2 clips, companion skins and OBJ + MTL export
 
 - Upgrade `examples/editor` MD2 import (`examples/editor/md2-import.ts`) to resolve local companion skin textures and convert 2–5 frame MD2 files into editable morph targets and named 6 fps animation clips on the timeline (falling back cleanly to frame 0 for models exceeding the 4-morph-target budget).

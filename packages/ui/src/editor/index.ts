@@ -604,6 +604,15 @@ export {
   type JsonValueType,
 } from "./language/json-language-service.js";
 
+export {
+  analyzeCssText,
+  formatCssText,
+  registerCssLanguageFeatures,
+  type CssAnalysisResult,
+  type CssFormatOptions,
+  type CssLanguageServiceOptions,
+} from "./language/css-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";
