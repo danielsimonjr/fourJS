@@ -37,6 +37,14 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
+import { Program } from "three/addons/transpiler/AST.js";
+import GLSLDecoder from "three/addons/transpiler/GLSLDecoder.js";
+import Linker from "three/addons/transpiler/Linker.js";
+import ShaderToyDecoder from "three/addons/transpiler/ShaderToyDecoder.js";
+import TSLEncoder from "three/addons/transpiler/TSLEncoder.js";
+import Transpiler from "three/addons/transpiler/Transpiler.js";
+import { isBuiltinType } from "three/addons/transpiler/TranspilerUtils.js";
+import WGSLEncoder from "three/addons/transpiler/WGSLEncoder.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -123,5 +131,21 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function checkTranspilerAddons(source: string): {
+  tsl: string;
+  wgsl: string;
+  builtin: boolean;
+  program: Program;
+} {
+  const decoder = new GLSLDecoder();
+  const program = new Linker().process(decoder.parse(source));
+  return {
+    tsl: new Transpiler(new ShaderToyDecoder(), new TSLEncoder()).parse(source),
+    wgsl: new Transpiler(decoder, new WGSLEncoder()).parse(source),
+    builtin: isBuiltinType("vec3"),
+    program,
   };
 }

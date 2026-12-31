@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 187
-  - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 175
+- **Potentially unused exports**: 192
+  - **Unreferenced anywhere**: 13
+  - **Referenced in their own module**: 179
   - **Not classified**: 0
 
 ## Caveats
@@ -72,6 +72,7 @@ No other file imports these names, and their own module does not use them.
 
 - `packages/assets/src/jxl-vardct-dequant.ts`: `JXL_DEFAULT_M_LF`
 - `packages/assets/src/jxl-vardct-transforms.ts`: `JxlAcStrategyId`
+- `packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts`: `isPrimitive`
 - `packages/render-webgl/src/gl-program.ts`: `JOINTS1_ATTRIBUTE_LOCATION`, `WEIGHTS1_ATTRIBUTE_LOCATION`
 - `packages/wasm-kernels/assembly/geometry-normals.ts`: `computeVertexNormalsF64Acc`
 - `packages/wasm-kernels/assembly/geometry-skinning.ts`: `batchVertexSkinningF32`
@@ -84,6 +85,7 @@ No other file imports these names, and their own module does not use them.
 
 - `packages/assets/src/jxl-vardct-dequant.ts` `JXL_DEFAULT_M_LF`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-dequant.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JXL_DEFAULT_M_LF' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/assets/src/jxl-vardct-transforms.ts` `JxlAcStrategyId`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
+- `packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts` `isPrimitive`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'isPrimitive' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/render-webgl/src/gl-program.ts` `JOINTS1_ATTRIBUTE_LOCATION`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/render-webgl/src/gl-program.ts` `WEIGHTS1_ATTRIBUTE_LOCATION`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'WEIGHTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/wasm-kernels/assembly/geometry-normals.ts` `computeVertexNormalsF64Acc`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/wasm-kernels/assembly/geometry-normals.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'computeVertexNormalsF64Acc' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
@@ -130,6 +132,9 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
+- `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`: `GLSLToken`
+- `packages/fourjs/src/compat/addons/transpiler/Transpiler.ts`: `TranspilerDecoder`, `TranspilerEncoder`
+- `packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts`: `isExpression`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
 - `packages/fourjs/src/compat/addons/utils/UVsDebug.ts`: `UVsDebugCanvas`
