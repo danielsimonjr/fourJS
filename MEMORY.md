@@ -6981,3 +6981,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+- 2026-12-31 — **Inspector widgets in `@fourjs/ui` (`NumberInput`, `ColorPicker`, `TreeView`):** Added three tree-shakeable retained-mode widgets in `packages/ui/src/inspector-widgets.ts` respecting `@fourjs/ui`'s frozen dependency matrix (`core`, `math`, `scene`, `input`, `text` only). `ColorPicker` emits packed 24-bit hex integers via `uivaluechange` matching `WidgetValueChangeEvent`.

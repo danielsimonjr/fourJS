@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1510
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9841
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -63286,6 +63286,17 @@ modules:
             - Gauge
             - GaugeOptions
           reExport: true
+        - file: ./inspector-widgets.js
+          imports:
+            - ColorPicker
+            - NumberInput
+            - TreeView
+            - ColorPickerOptions
+            - NumberInputOptions
+            - TreeNodeItem
+            - TreeViewOptions
+            - TreeVisibleRow
+          reExport: true
       workspaceDependencies: []
       exports:
         - ChoiceDialog
@@ -63404,6 +63415,14 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - ColorPicker
+        - NumberInput
+        - TreeView
+        - ColorPickerOptions
+        - NumberInputOptions
+        - TreeNodeItem
+        - TreeViewOptions
+        - TreeVisibleRow
         - PACKAGE_NAME
       reExported:
         - ChoiceDialog
@@ -63522,8 +63541,58 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - ColorPicker
+        - NumberInput
+        - TreeView
+        - ColorPickerOptions
+        - NumberInputOptions
+        - TreeNodeItem
+        - TreeViewOptions
+        - TreeVisibleRow
       constants:
         - PACKAGE_NAME
+    packages/ui/src/inspector-widgets.ts:
+      description: "Reusable inspector and scene-authoring controls for `@fourjs/ui`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./numbers.js
+          imports:
+            - requireFinite
+            - requireNonNegative
+            - resolveValue
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/input"
+          directory: packages/input
+          imports:
+            - SceneKeyEvent
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - hsvToRGB
+            - parseColorRGB
+            - rgbToHSV
+            - srgbToLinearRGB
+            - ColorHSV
+            - ColorRGB
+      exports:
+        - NumberInput
+        - ColorPicker
+        - TreeView
+      classes:
+        - NumberInput
+        - ColorPicker
+        - TreeView
+      interfaces:
+        - NumberInputOptions
+        - ColorPickerOptions
+        - TreeNodeItem
+        - TreeVisibleRow
+        - TreeViewOptions
     packages/ui/src/keyboard.ts:
       description: "§75's keyboard navigation: Tab traversal over a widget tree (2026-08-07,"
       externalDependencies: []
@@ -71357,6 +71426,7 @@ dependencyGraph:
         - packages/ui/src/gauge.ts
         - packages/ui/src/image.ts
         - packages/ui/src/index.ts
+        - packages/ui/src/inspector-widgets.ts
         - packages/ui/src/keyboard.ts
         - packages/ui/src/label.ts
         - packages/ui/src/numbers.ts
@@ -71459,17 +71529,17 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1510
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
+  totalLinesOfCode: 476575
+  totalExports: 9841
+  totalClasses: 807
+  totalInterfaces: 1820
   totalFunctions: 2631
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1174
-  totalReExports: 5243
+  totalReExports: 5251
   totalTypeOnlyImports: 1445
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17

@@ -70876,6 +70876,20 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./inspector-widgets.js",
+            "imports": [
+              "ColorPicker",
+              "NumberInput",
+              "TreeView",
+              "ColorPickerOptions",
+              "NumberInputOptions",
+              "TreeNodeItem",
+              "TreeViewOptions",
+              "TreeVisibleRow"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70996,7 +71010,15 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "ColorPicker",
+          "NumberInput",
+          "TreeView",
+          "ColorPickerOptions",
+          "NumberInputOptions",
+          "TreeNodeItem",
+          "TreeViewOptions",
+          "TreeVisibleRow"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71114,9 +71136,60 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "ColorPicker",
+          "NumberInput",
+          "TreeView",
+          "ColorPickerOptions",
+          "NumberInputOptions",
+          "TreeNodeItem",
+          "TreeViewOptions",
+          "TreeVisibleRow"
         ],
         "constants": ["PACKAGE_NAME"]
+      },
+      "packages/ui/src/inspector-widgets.ts": {
+        "description": "Reusable inspector and scene-authoring controls for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite", "requireNonNegative", "resolveValue"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": [
+              "hsvToRGB",
+              "parseColorRGB",
+              "rgbToHSV",
+              "srgbToLinearRGB",
+              "ColorHSV",
+              "ColorRGB"
+            ]
+          }
+        ],
+        "exports": ["NumberInput", "ColorPicker", "TreeView"],
+        "classes": ["NumberInput", "ColorPicker", "TreeView"],
+        "interfaces": [
+          "NumberInputOptions",
+          "ColorPickerOptions",
+          "TreeNodeItem",
+          "TreeVisibleRow",
+          "TreeViewOptions"
+        ]
       },
       "packages/ui/src/keyboard.ts": {
         "description": "\u00a775's keyboard navigation: Tab traversal over a widget tree (2026-08-07,",
@@ -79877,6 +79950,7 @@
         "packages/ui/src/gauge.ts",
         "packages/ui/src/image.ts",
         "packages/ui/src/index.ts",
+        "packages/ui/src/inspector-widgets.ts",
         "packages/ui/src/keyboard.ts",
         "packages/ui/src/label.ts",
         "packages/ui/src/numbers.ts",

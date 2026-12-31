@@ -1,0 +1,464 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  ColorPicker,
+  NumberInput,
+  TreeView,
+  type TreeNodeItem,
+} from "../src/index.js";
+
+function keyEvent(
+  target: object,
+  key: string,
+  modifiers: {
+    alt?: boolean;
+    ctrl?: boolean;
+    meta?: boolean;
+    shift?: boolean;
+  } = {},
+) {
+  let prevented = false;
+  return {
+    target,
+    key,
+    modifiers: {
+      alt: modifiers.alt ?? false,
+      ctrl: modifiers.ctrl ?? false,
+      meta: modifiers.meta ?? false,
+      shift: modifiers.shift ?? false,
+    },
+    preventDefault() {
+      prevented = true;
+    },
+    get defaultPrevented() {
+      return prevented;
+    },
+  };
+}
+
+describe("NumberInput", () => {
+  it("validates options, formats values with precision and unit, and clamps/snaps", () => {
+    const input = new NumberInput({
+      value: 1.25,
+      min: -10,
+      max: 10,
+      step: 0.25,
+      precision: 2,
+      unit: "m",
+      scrubSensitivity: 0.5,
+    });
+    expect(input.value).toBe(1.25);
+    expect(input.formattedValue).toBe("1.25m");
+    expect(input.min).toBe(-10);
+    expect(input.max).toBe(10);
+    expect(input.step).toBe(0.25);
+    expect(input.precision).toBe(2);
+    expect(input.unit).toBe("m");
+
+    const changes: Array<{ previous: number; current: number }> = [];
+    input.on("uivaluechange", (e) =>
+      changes.push({ previous: e.previous, current: e.current }),
+    );
+
+    input.value = 12;
+    expect(input.value).toBe(10);
+    expect(changes).toEqual([{ previous: 1.25, current: 10 }]);
+
+    // Assigning same resolved value does not emit
+    input.value = 10;
+    expect(changes).toHaveLength(1);
+
+    // Unbounded & half-bounded input defaults
+    const free = new NumberInput();
+    expect(free.value).toBe(0);
+    expect(free.formattedValue).toBe("0.00");
+    free.value = 42.126;
+    expect(free.formattedValue).toBe("42.13");
+    const halfLow = new NumberInput({ min: 0, step: 2, value: -3 });
+    expect(halfLow.value).toBe(0);
+    halfLow.value = 3;
+    expect(halfLow.value).toBe(4);
+    const halfHigh = new NumberInput({ max: 5, step: 2, value: 9 });
+    expect(halfHigh.value).toBe(4);
+    halfHigh.value = -1.5;
+    expect(halfHigh.value).toBe(-2);
+
+    // Validation errors
+    expect(() => new NumberInput({ min: 5, max: 1 })).toThrow(RangeError);
+    expect(() => new NumberInput({ step: -1 })).toThrow(RangeError);
+    expect(() => new NumberInput({ precision: -1 })).toThrow(RangeError);
+    expect(() => new NumberInput({ scrubSensitivity: 0 })).toThrow(RangeError);
+    expect(() => new NumberInput({ value: Number.NaN })).toThrow(RangeError);
+  });
+
+  it("supports keyboard stepping, modifier multipliers, Home/End, scrubbing, and text parsing", () => {
+    const input = new NumberInput({
+      value: 2,
+      min: 0,
+      max: 20,
+      step: 0.5,
+      precision: 1,
+      scrubSensitivity: 1,
+    });
+
+    const up = keyEvent(input, "ArrowUp");
+    input.emit("keydown", up as never);
+    expect(input.value).toBe(2.5);
+    expect(up.defaultPrevented).toBe(true);
+
+    const shiftUp = keyEvent(input, "ArrowUp", { shift: true });
+    input.emit("keydown", shiftUp as never);
+    expect(input.value).toBe(7.5); // + 0.5 * 10
+
+    const altDown = keyEvent(input, "ArrowDown", { alt: true });
+    input.emit("keydown", altDown as never);
+    expect(input.value).toBe(7.5); // step 0.5 snaps 7.45 back to 7.5
+
+    const continuous = new NumberInput({ value: 5, step: 0, precision: 3 });
+    continuous.emit(
+      "keydown",
+      keyEvent(continuous, "ArrowDown", { alt: true }) as never,
+    );
+    expect(continuous.value).toBeCloseTo(4.9, 6);
+    continuous.emit("keydown", keyEvent(continuous, "ArrowUp") as never);
+    expect(continuous.value).toBeCloseTo(5.9, 6);
+    continuous.emit("keydown", keyEvent(continuous, "Home") as never);
+    expect(continuous.value).toBeCloseTo(5.9, 6); // unbounded Home is a no-op
+    continuous.emit("keydown", keyEvent(continuous, "End") as never);
+    expect(continuous.value).toBeCloseTo(5.9, 6); // unbounded End is a no-op
+
+    input.emit("keydown", keyEvent(input, "Home") as never);
+    expect(input.value).toBe(0);
+    input.emit("keydown", keyEvent(input, "End") as never);
+    expect(input.value).toBe(20);
+
+    // Unhandled keys & modifiers do not preventDefault
+    const ignoredCtrl = keyEvent(input, "ArrowUp", { ctrl: true });
+    input.emit("keydown", ignoredCtrl as never);
+    expect(ignoredCtrl.defaultPrevented).toBe(false);
+    const ignoredOther = keyEvent(input, "KeyA");
+    input.emit("keydown", ignoredOther as never);
+    expect(ignoredOther.defaultPrevented).toBe(false);
+
+    // Pointer scrub
+    input.value = 4;
+    input.scrubBy(3);
+    expect(input.value).toBe(5.5); // 4 + 3 * 0.5 * 1
+    expect(() => input.scrubBy(Number.NaN)).toThrow(RangeError);
+
+    // Text commit (with and without unit suffix)
+    const metered = new NumberInput({ value: 0, min: 0, max: 20, unit: "m" });
+    expect(metered.commitText(" 12.5 m ")).toBe(true);
+    expect(metered.value).toBe(12.5);
+    expect(metered.commitText("   ")).toBe(false);
+    expect(input.commitText(" 12.5 ")).toBe(true);
+    expect(input.value).toBe(12.5);
+    expect(input.commitText("not-a-number")).toBe(false);
+    expect(input.value).toBe(12.5);
+
+    // Disabled guard
+    input.disabled = true;
+    input.scrubBy(10);
+    expect(input.value).toBe(12.5);
+    expect(input.commitText("1")).toBe(false);
+    input.emit("keydown", keyEvent(input, "ArrowDown") as never);
+    expect(input.value).toBe(12.5);
+  });
+});
+
+describe("ColorPicker", () => {
+  it("converts between HSV, RGB, CSS/hex strings, and packed hex using @fourjs/math", () => {
+    const picker = new ColorPicker({ hex: "#ff8000", alpha: 0.5 });
+    expect(picker.hex).toBe("#ff8000");
+    expect(picker.packedHex).toBe(0xff8000);
+    expect(picker.alpha).toBeCloseTo(0.5, 6);
+    expect(picker.rgb[0]).toBeCloseTo(1, 3);
+    expect(picker.rgb[1]).toBeCloseTo(128 / 255, 3);
+    expect(picker.rgb[2]).toBeCloseTo(0, 3);
+    expect(picker.linearRgb[0]).toBeCloseTo(1, 3);
+    expect(picker.linearRgb[1]).toBeLessThan(0.25);
+    expect(picker.linearRgb[2]).toBeCloseTo(0, 3);
+    expect(picker.hue).toBeCloseTo(30.117, 1);
+    expect(picker.saturation).toBeCloseTo(1, 3);
+    expect(picker.value).toBeCloseTo(1, 3);
+
+    const onChange = vi.fn();
+    picker.on("uivaluechange", onChange);
+
+    picker.setHsv(240, 1, 1, 1);
+    expect(picker.hex).toBe("#0000ff");
+    expect(picker.alpha).toBe(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // Duplicate assignment is silent
+    picker.setHsv(240, 1, 1, 1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    picker.setRgb(0, 1, 0, 0.75);
+    expect(picker.hex).toBe("#00ff00");
+    expect(picker.alpha).toBe(0.75);
+
+    picker.setHex(0x336699);
+    expect(picker.hex).toBe("#336699");
+    picker.setHex("#abcdef");
+    expect(picker.hex).toBe("#abcdef");
+
+    const defaultPicker = new ColorPicker();
+    expect(defaultPicker.hex).toBe("#ffffff");
+    expect(defaultPicker.alpha).toBe(1);
+
+    expect(() => picker.setHsv(Number.NaN, 1, 1)).toThrow(RangeError);
+    expect(() => picker.setRgb(0, Number.POSITIVE_INFINITY, 0)).toThrow(
+      RangeError,
+    );
+    expect(() => picker.setHex("not-a-color")).toThrow();
+  });
+
+  it("maps wheel points, SV square points, and keyboard nudges", () => {
+    const picker = new ColorPicker({
+      width: 100,
+      height: 100,
+      hex: "#ff0000",
+    });
+    picker.layout();
+
+    // Right edge of wheel => angle 0 deg, radius 1 => pure red
+    picker.setFromWheelPoint(100, -50);
+    expect(picker.hue).toBeCloseTo(0, 2);
+    expect(picker.saturation).toBeCloseTo(1, 2);
+
+    // Center of wheel => saturation 0
+    picker.setFromWheelPoint(50, -50);
+    expect(picker.saturation).toBeCloseTo(0, 2);
+
+    // SV square: x=100 (S=1), y=-100 (V=0 bottom)
+    picker.setFromSquarePoint(100, -100);
+    expect(picker.saturation).toBeCloseTo(1, 2);
+    expect(picker.value).toBeCloseTo(0, 2);
+
+    // SV square: x=50 (S=0.5), y=0 (V=1 top)
+    picker.setFromSquarePoint(50, 0);
+    expect(picker.saturation).toBeCloseTo(0.5, 2);
+    expect(picker.value).toBeCloseTo(1, 2);
+
+    // Zero-size box is safely ignored
+    const zero = new ColorPicker({ width: 0, height: 0 });
+    zero.setFromWheelPoint(10, -10);
+    zero.setFromSquarePoint(10, -10);
+    expect(zero.hex).toBe("#ffffff");
+
+    // Keyboard adjustments: Left/Right adjust hue, Up/Down adjust value, Shift+Left/Right adjust saturation
+    picker.setHsv(10, 0.5, 0.5);
+    picker.emit("keydown", keyEvent(picker, "ArrowRight") as never);
+    expect(picker.hue).toBeCloseTo(15, 3);
+    picker.emit("keydown", keyEvent(picker, "ArrowLeft") as never);
+    expect(picker.hue).toBeCloseTo(10, 3);
+    picker.emit("keydown", keyEvent(picker, "ArrowUp") as never);
+    expect(picker.value).toBeCloseTo(0.55, 3);
+    picker.emit("keydown", keyEvent(picker, "ArrowDown") as never);
+    expect(picker.value).toBeCloseTo(0.5, 3);
+    picker.emit(
+      "keydown",
+      keyEvent(picker, "ArrowRight", { shift: true }) as never,
+    );
+    expect(picker.saturation).toBeCloseTo(0.55, 3);
+    picker.emit(
+      "keydown",
+      keyEvent(picker, "ArrowLeft", { shift: true }) as never,
+    );
+    expect(picker.saturation).toBeCloseTo(0.5, 3);
+
+    const ignored = keyEvent(picker, "Tab");
+    picker.emit("keydown", ignored as never);
+    expect(ignored.defaultPrevented).toBe(false);
+
+    picker.disabled = true;
+    picker.emit("keydown", keyEvent(picker, "ArrowRight") as never);
+    expect(picker.hue).toBeCloseTo(10, 3);
+  });
+});
+
+describe("TreeView", () => {
+  const sampleTree: TreeNodeItem<{ kind: string }>[] = [
+    {
+      id: "scene",
+      label: "Scene",
+      expanded: true,
+      data: { kind: "scene" },
+      children: [
+        {
+          id: "rig",
+          label: "CameraRig",
+          expanded: false,
+          data: { kind: "group" },
+          children: [
+            { id: "main-cam", label: "MainCamera", data: { kind: "camera" } },
+          ],
+        },
+        { id: "sun", label: "SunLight", data: { kind: "light" } },
+        {
+          id: "locked",
+          label: "LockedMesh",
+          disabled: true,
+          data: { kind: "mesh" },
+        },
+      ],
+    },
+  ];
+
+  it("flattens visible rows, expands/collapses, filters with ancestors, and selects", () => {
+    const onSelect = vi.fn();
+    const onActivate = vi.fn();
+    const tree = new TreeView({
+      items: sampleTree,
+      onSelect,
+      onActivate,
+    });
+
+    expect(
+      tree.visibleRows.map((r) => [r.item.id, r.depth, r.expanded]),
+    ).toEqual([
+      ["scene", 0, true],
+      ["rig", 1, false],
+      ["sun", 1, false],
+      ["locked", 1, false],
+    ]);
+
+    tree.expand("rig");
+    expect(tree.visibleRows.map((r) => r.item.id)).toEqual([
+      "scene",
+      "rig",
+      "main-cam",
+      "sun",
+      "locked",
+    ]);
+
+    tree.toggle("rig");
+    expect(tree.visibleRows.map((r) => r.item.id)).toEqual([
+      "scene",
+      "rig",
+      "sun",
+      "locked",
+    ]);
+
+    tree.expandAll();
+    expect(tree.isExpanded("rig")).toBe(true);
+    tree.collapseAll();
+    expect(tree.visibleRows.map((r) => r.item.id)).toEqual(["scene"]);
+
+    // Filtering auto-reveals matching descendants with their ancestor chain
+    tree.setFilter("maincam");
+    expect(tree.filterText).toBe("maincam");
+    expect(tree.visibleRows.map((r) => r.item.id)).toEqual([
+      "scene",
+      "rig",
+      "main-cam",
+    ]);
+
+    tree.setFilter("");
+    tree.expand("scene");
+    tree.select("sun");
+    expect(tree.selectedId).toBe("sun");
+    expect(tree.selectedItem?.label).toBe("SunLight");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+
+    // Selecting disabled or unknown item is ignored
+    tree.select("locked");
+    expect(tree.selectedId).toBe("sun");
+    tree.select("nonexistent");
+    expect(tree.selectedId).toBe("sun");
+    tree.select(null);
+    expect(tree.selectedId).toBeNull();
+    tree.select(null); // already null
+    tree.collapse("nonexistent");
+    tree.expand("scene"); // already expanded
+    tree.select("sun");
+    tree.select("sun"); // duplicate selection
+    tree.setFilter(""); // unchanged filter
+
+    // Replacing items clears stale selection
+    tree.select("sun");
+    tree.setItems([{ id: "only", label: "Only" }]);
+    expect(tree.selectedId).toBeNull();
+    expect(tree.visibleRows).toHaveLength(1);
+
+    // Duplicate IDs throw
+    expect(
+      () =>
+        new TreeView({
+          items: [
+            { id: "dup", label: "A" },
+            { id: "dup", label: "B" },
+          ],
+        }),
+    ).toThrow(Error);
+    expect(
+      () => new TreeView({ items: [{ id: "   ", label: "Blank" }] }),
+    ).toThrow(TypeError);
+  });
+
+  it("supports full WAI-ARIA keyboard navigation and activation", () => {
+    const onActivate = vi.fn();
+    const tree = new TreeView({ items: sampleTree, onActivate });
+    const uiActivate = vi.fn();
+    tree.on("uiactivate", uiActivate);
+
+    // ArrowUp from null selects last enabled row
+    tree.emit("keydown", keyEvent(tree, "ArrowUp") as never);
+    expect(tree.selectedId).toBe("sun");
+    tree.select(null);
+
+    // ArrowDown from null selects first row
+    tree.emit("keydown", keyEvent(tree, "ArrowDown") as never);
+    expect(tree.selectedId).toBe("scene");
+
+    // ArrowDown moves to rig
+    tree.emit("keydown", keyEvent(tree, "ArrowDown") as never);
+    expect(tree.selectedId).toBe("rig");
+
+    // ArrowRight expands collapsed rig
+    tree.emit("keydown", keyEvent(tree, "ArrowRight") as never);
+    expect(tree.isExpanded("rig")).toBe(true);
+
+    // Second ArrowRight moves into first child main-cam
+    tree.emit("keydown", keyEvent(tree, "ArrowRight") as never);
+    expect(tree.selectedId).toBe("main-cam");
+
+    // ArrowLeft on leaf moves to parent rig
+    tree.emit("keydown", keyEvent(tree, "ArrowLeft") as never);
+    expect(tree.selectedId).toBe("rig");
+
+    // ArrowLeft on expanded parent collapses it
+    tree.emit("keydown", keyEvent(tree, "ArrowLeft") as never);
+    expect(tree.isExpanded("rig")).toBe(false);
+
+    // End skips disabled last row and selects sun
+    tree.emit("keydown", keyEvent(tree, "End") as never);
+    expect(tree.selectedId).toBe("sun");
+
+    // ArrowUp moves back to rig
+    tree.emit("keydown", keyEvent(tree, "ArrowUp") as never);
+    expect(tree.selectedId).toBe("rig");
+
+    // Home jumps to scene
+    tree.emit("keydown", keyEvent(tree, "Home") as never);
+    expect(tree.selectedId).toBe("scene");
+
+    // Enter & Space activate selected item
+    tree.emit("keydown", keyEvent(tree, "Enter") as never);
+    tree.emit("keydown", keyEvent(tree, " ") as never);
+    expect(onActivate).toHaveBeenCalledTimes(2);
+    expect(uiActivate).toHaveBeenCalledTimes(2);
+
+    // Unhandled key does not preventDefault
+    const other = keyEvent(tree, "Escape");
+    tree.emit("keydown", other as never);
+    expect(other.defaultPrevented).toBe(false);
+
+    // Disabled tree ignores keys and activation
+    tree.disabled = true;
+    tree.emit("keydown", keyEvent(tree, "ArrowDown") as never);
+    expect(tree.selectedId).toBe("scene");
+    tree.activate("scene");
+    expect(onActivate).toHaveBeenCalledTimes(2);
+  });
+});

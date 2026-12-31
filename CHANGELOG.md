@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Reusable scene-inspector widgets in `@fourjs/ui`
+
+- Add `NumberInput`, `ColorPicker`, and `TreeView` widgets to `@fourjs/ui` with numeric scrubbing/stepping, `@fourjs/math`-backed HSV/RGB/Hex conversion, polar wheel & SV square local-coordinate mapping, ancestor-preserving tree filtering, and WAI-ARIA keyboard navigation.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

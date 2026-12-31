@@ -183,3 +183,13 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  ColorPicker,
+  NumberInput,
+  TreeView,
+  type ColorPickerOptions,
+  type NumberInputOptions,
+  type TreeNodeItem,
+  type TreeViewOptions,
+  type TreeVisibleRow,
+} from "./inspector-widgets.js";

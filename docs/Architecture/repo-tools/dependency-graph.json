@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4435,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14619
   },
   "modules": {
     "benchmarks": {
@@ -50844,6 +50844,23 @@
             "file": "packages/ui/src/widget.ts",
             "imports": ["WidgetSkin"],
             "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/inspector-widgets.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "ColorPicker",
+              "NumberInput",
+              "TreeView",
+              "TreeNodeItem"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -151366,6 +151383,20 @@
             "file": "packages/ui/src/gauge.ts",
             "imports": ["Gauge", "GaugeOptions"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/inspector-widgets.ts",
+            "imports": [
+              "ColorPicker",
+              "NumberInput",
+              "TreeView",
+              "ColorPickerOptions",
+              "NumberInputOptions",
+              "TreeNodeItem",
+              "TreeViewOptions",
+              "TreeVisibleRow"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -151485,7 +151516,58 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "ColorPicker",
+          "NumberInput",
+          "TreeView",
+          "ColorPickerOptions",
+          "NumberInputOptions",
+          "TreeNodeItem",
+          "TreeViewOptions",
+          "TreeVisibleRow"
+        ]
+      },
+      "packages/ui/src/inspector-widgets.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": [
+              "hsvToRGB",
+              "parseColorRGB",
+              "rgbToHSV",
+              "srgbToLinearRGB",
+              "ColorHSV",
+              "ColorRGB"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/numbers.ts",
+            "imports": ["requireFinite", "requireNonNegative", "resolveValue"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "NumberInputOptions",
+          "NumberInput",
+          "ColorPickerOptions",
+          "ColorPicker",
+          "TreeNodeItem",
+          "TreeVisibleRow",
+          "TreeViewOptions",
+          "TreeView"
         ]
       },
       "packages/ui/src/keyboard.ts": {
@@ -152605,7 +152687,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,19 +153481,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4435,
+    "totalSourceFiles": 4435,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
+    "totalLinesOfCode": 1152439,
+    "totalExports": 14619,
     "entryRoots": 82,
-    "reachableFiles": 1507,
+    "reachableFiles": 1508,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2209,
     "noImporterFileCount": 12,
     "unusedExportsCount": 174,
     "circularDepsTruncated": false,
@@ -153414,13 +153501,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
+    "totalClasses": 830,
+    "totalInterfaces": 1993,
     "totalFunctions": 3741,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2083,
-    "totalReExports": 5322
+    "totalReExports": 5330
   },
   "reachability": {
     "roots": [
@@ -153507,7 +153594,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1508,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
