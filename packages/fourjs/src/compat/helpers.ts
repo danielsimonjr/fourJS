@@ -6,14 +6,16 @@ import {
   setAxesColors,
 } from "@fourjs/geometry";
 import { placePlaneGuide, planeGuideGeometry } from "../plane-guide.js";
+import { resolveWorldTransform } from "@fourjs/scene";
 import { Color, type ColorRepresentation, MeshBasicMaterial } from "./basic.js";
 import { BufferAttribute, BufferGeometry } from "./geometry.js";
-import { Box3, Matrix4, Plane } from "./math.js";
+import { Box3, Matrix4, Plane, Vector3 } from "./math.js";
+import { Bone } from "./skeleton.js";
 import { Mesh } from "./mesh.js";
 import { Object3D } from "./object3d.js";
 import { LineBasicMaterial } from "./primitive-materials.js";
 import { Line, LineSegments, Points } from "./primitives.js";
-import { copyPart } from "./helper-parts.js";
+import { copyPart, follow } from "./helper-parts.js";
 
 abstract class Outline extends LineSegments {
   constructor(geometry: BufferGeometry, material: LineBasicMaterial) {
@@ -53,6 +55,138 @@ function colored(source: NativeGeometry) {
     "color",
     new BufferAttribute(values, 3),
   );
+}
+
+function descendants(root: Object3D) {
+  const bones: Bone[] = [];
+  root.traverse((node) => {
+    if (node instanceof Bone) bones.push(node);
+  });
+  return bones;
+}
+
+/** Draw direct bone-to-bone links in the observed root's frame, child first. */
+export class SkeletonHelper extends Outline {
+  override type = "SkeletonHelper";
+  readonly isSkeletonHelper = true;
+  bones: Bone[];
+  readonly #inverse = new Matrix4();
+  readonly #point = new Vector3();
+  readonly #child = new Color(0, 0, 1);
+  readonly #parent = new Color(0, 1, 0);
+
+  constructor(public root: Object3D) {
+    super(
+      new BufferGeometry(),
+      new LineBasicMaterial({
+        vertexColors: true,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+      }),
+    );
+    this.bones = descendants(root);
+    try {
+      this.updateMatrixWorld();
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+
+  /** Keep the endpoint tints separate even when adjacent links share a joint. */
+  setColors(child: ColorRepresentation, parent: ColorRepresentation): this {
+    const a = rgb(child),
+      b = rgb(parent);
+    if (![...a, ...b].every((c) => Number.isFinite(Math.fround(c))))
+      throw new RangeError("Expected finite skeleton endpoint colors.");
+    this.#child.setRGB(...a);
+    this.#parent.setRGB(...b);
+    this.#paint();
+    return this;
+  }
+  #paint() {
+    const color = this.geometry.getAttribute("color");
+    for (let i = 0; i < color.count; i += 2) {
+      color.setXYZ(i, ...this.#child.native);
+      color.setXYZ(i + 1, ...this.#parent.native);
+    }
+    color.needsUpdate = true;
+  }
+  /** Re-read the hierarchy after adding or removing bones. Poses refresh every frame. */
+  update(): void {
+    this.bones = descendants(this.root);
+    this.updateMatrixWorld();
+  }
+  override updateWorldMatrix(
+    parents: boolean,
+    children: boolean,
+    force = false,
+  ): void {
+    const inverse = resolveWorldTransform(this.root.native, this.#inverse);
+    if (inverse.determinant() === 0)
+      throw new RangeError("Expected an invertible skeleton root.");
+    inverse.invert();
+    let count = 0;
+    for (const bone of this.bones) if (bone.parent instanceof Bone) count += 2;
+    const resized = this.geometry.getAttribute("color")?.count !== count;
+    if (resized) {
+      this.geometry.setAttribute(
+        "position",
+        new BufferAttribute(new Float32Array(count * 3), 3),
+      );
+      this.geometry.setAttribute(
+        "color",
+        new BufferAttribute(new Float32Array(count * 3), 3),
+      );
+      this.#paint();
+    }
+    const position = this.geometry.getAttribute("position");
+    const buffer = position.array;
+    let index = 0,
+      changed = resized;
+    for (const bone of this.bones) {
+      if (!(bone.parent instanceof Bone)) continue;
+      for (let endpoint = 0; endpoint < 2; endpoint++) {
+        const joint = endpoint === 0 ? bone : bone.parent;
+        this.#point
+          .setFromMatrixPosition(resolveWorldTransform(joint.native))
+          .applyMatrix4(inverse);
+        const x = Math.fround(this.#point.x),
+          y = Math.fround(this.#point.y),
+          z = Math.fround(this.#point.z);
+        if (!Number.isFinite(x + y + z))
+          throw new RangeError("Expected finite skeleton positions.");
+        if (
+          buffer[index] !== x ||
+          buffer[index + 1] !== y ||
+          buffer[index + 2] !== z
+        ) {
+          buffer[index] = x;
+          buffer[index + 1] = y;
+          buffer[index + 2] = z;
+          changed = true;
+        }
+        index += 3;
+      }
+    }
+    if (changed) position.needsUpdate = true;
+    if (changed || !this.geometry.boundingSphere)
+      this.geometry.computeBoundingSphere();
+    this.syncResources();
+    follow(this, this.root);
+    super.updateWorldMatrix(parents, children, force);
+  }
+  override copy(source: SkeletonHelper, recursive = true): this {
+    this.root = source.root;
+    this.bones = source.bones.slice();
+    this.#child.copy(source.#child);
+    this.#parent.copy(source.#parent);
+    return super.copy(source, recursive);
+  }
+  override clone(recursive = true): this {
+    return new SkeletonHelper(this.root).copy(this, recursive) as this;
+  }
 }
 
 /** Positive local axes with a separate gradient on each line. */

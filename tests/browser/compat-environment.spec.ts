@@ -25,3 +25,6 @@ test("renders independent cube and panorama backgrounds and reflected lighting",
   expect(colors.green[1]).toBeGreaterThan(100);
   expect(colors.green[2]).toBeLessThan(10);
 });
+
+import { registerPmremProbe } from "./fixtures/compat-pmrem-check.js";
+registerPmremProbe(false);

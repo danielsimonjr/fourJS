@@ -85,6 +85,10 @@ it.each([
     expect(a.shadowMap.type).toBe(PCFSoftShadowMap);
     a.render(scene, camera);
     expect(packets[0].shadowTileCount).toBe(8);
+    expect(sun.shadow.camera.position.toArray()).toEqual(
+      sun.position.toArray(),
+    );
+    expect(spot.shadow.camera.fov).toBeCloseTo((360 * spot.angle) / Math.PI);
     expect(packets[0].shadowBias).toBe(-0.002);
     expect(packets[0].shadowPunctualParams[1]).toBeCloseTo(-0.002);
     expect(packets[0].shadowPunctualParams[5]).toBeCloseTo(-0.002);
@@ -120,7 +124,7 @@ it("freezes populated tiles and consumes a manual refresh only on a successful a
   const sun = new DirectionalLight(),
     spot = new SpotLight();
   sun.castShadow = spot.castShadow = true;
-  spot.native.shadow.autoUpdate = false;
+  spot.shadow.autoUpdate = false;
   const atlas = new ShadowAtlasRefresh();
   const storage = {},
     retained = [];
@@ -148,7 +152,7 @@ it("freezes populated tiles and consumes a manual refresh only on a successful a
   draw();
   expect(retained).toEqual([0, 2]);
   a.shadowMap.autoUpdate = false;
-  sun.native.shadow.needsUpdate = true;
+  sun.shadow.needsUpdate = true;
   draw();
   expect(retained.at(-1)).toBe(3);
   expect(sun.native.shadow.needsUpdate).toBe(true);
@@ -158,6 +162,7 @@ it("freezes populated tiles and consumes a manual refresh only on a successful a
   draw();
   expect(retained.at(-1)).toBe(2);
   expect(sun.native.shadow.needsUpdate).toBe(false);
+  expect(sun.shadow.needsUpdate).toBe(false);
   expect(a.shadowMap.needsUpdate).toBe(false);
   draw();
   expect(retained.at(-1)).toBe(3);
@@ -177,7 +182,7 @@ it("restores pending requests and authored light state when the backend throws",
   scene.add(sun);
   sun.castShadow = true;
   sun.shadow.bias = 0.002;
-  sun.native.shadow.needsUpdate = true;
+  sun.shadow.needsUpdate = true;
   a.shadowMap.autoUpdate = false;
   render.mockImplementation(() => {
     expect(sun.native.castShadow).toBe(a.shadowMap.enabled);

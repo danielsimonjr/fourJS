@@ -1489,8 +1489,8 @@ export class StandardProgram implements Disposable {
     camera: Camera,
     root: Node,
     textures: TextureCache,
+    environment = getEnvironmentLight(root),
   ): boolean {
-    const environment = getEnvironmentLight(root);
     let intensity = 0;
     if (environment) {
       this.#gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);

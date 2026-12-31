@@ -1,7 +1,8 @@
+import { canvasTest } from "../fixtures/compat-canvas-check.js";
 import { registerMrtTest } from "../fixtures/mrt-check.js";
 registerMrtTest("webgpu");
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { loadProbe } from "../fixtures/cube-background-check.js";
 test("copies a resolved native framebuffer rectangle like r187 WebGPU", async ({
   page,
@@ -22,39 +23,6 @@ test("copies a resolved native framebuffer rectangle like r187 WebGPU", async ({
     [0.3125, 0.1875, 2.5, 1],
   ]);
 });
-function canvasTest(name: string, check: (page: Page) => Promise<void>) {
-  test(name, async ({ browser, playwright }, info) => {
-    // Headless Linux needs a Vulkan swap-chain backing to present a real canvas.
-    // Limit this compositor mode to the canvas probe; the other GPU tests render offscreen.
-    const dedicated =
-      process.platform === "linux"
-        ? await playwright.chromium.launch({
-            ...info.project.use.launchOptions,
-            args: [
-              // Keep localhost routed to this runner when replacing ANGLE with Vulkan.
-              ...(info.project.use.launchOptions?.args ?? []).filter((flag) =>
-                flag.startsWith("--host-resolver-rules="),
-              ),
-              "--enable-unsafe-webgpu",
-              "--use-webgpu-adapter=swiftshader",
-              "--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE",
-              "--enable-vulkan",
-              "--disable-vulkan-surface",
-              "--use-vulkan=swiftshader",
-              "--use-angle=swiftshader",
-            ],
-          })
-        : undefined;
-    const page = await (dedicated ?? browser).newPage();
-    try {
-      await check(page);
-    } finally {
-      await page.close();
-      await dedicated?.close();
-    }
-  });
-}
-
 canvasTest(
   "copies WebGPU canvas colors before presentation and after resize",
   async (page) => {
@@ -108,3 +76,6 @@ canvasTest(
 
 import { registerViewClearsTest } from "../fixtures/compat-view-clears-check.js";
 registerViewClearsTest(true);
+
+import { registerSurfaceTest } from "../fixtures/compat-surface-check.js";
+registerSurfaceTest(true);

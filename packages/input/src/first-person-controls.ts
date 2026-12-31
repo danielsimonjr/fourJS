@@ -14,6 +14,7 @@ export interface FirstPersonSurface extends EventTarget {
   style: { touchAction: string };
   focus?(): void;
   setPointerCapture?(id: number): void;
+  hasPointerCapture?(id: number): boolean;
   releasePointerCapture?(id: number): void;
 }
 const radians = Math.PI / 180;
@@ -122,6 +123,9 @@ export class FirstPersonControls {
   }
   #reset = () => {
     this.#keys.clear();
+    const surface = this.#surface;
+    for (const id of this.#pointers)
+      if (surface?.hasPointerCapture?.(id)) surface.releasePointerCapture?.(id);
     this.#pointers.clear();
     this.#forward = this.#back = false;
     this.#x = this.#y = this.#yawSpeed = this.#pitchSpeed = 0;

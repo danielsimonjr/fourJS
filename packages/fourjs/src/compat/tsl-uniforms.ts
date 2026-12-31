@@ -1,11 +1,9 @@
 import {
-  Matrix2,
-  Matrix3,
-  Matrix4,
-  Vector2,
-  Vector3,
-  Vector4,
-} from "@fourjs/math";
+  type UniformInput,
+  uniformType,
+  uniformComponents,
+} from "./uniform-value.js";
+export type { UniformInput } from "./uniform-value.js";
 import {
   type NodeMaterial,
   type ShaderGraphBuilder,
@@ -24,8 +22,8 @@ import {
   updateShaderToneMappingExposure,
   type ShaderDrawContext,
 } from "@fourjs/render";
-import { Color } from "./basic.js";
 import { tslAttributeHooks } from "./tsl-attribute-bindings.js";
+import { syncTslStorage } from "./tsl-storage-registry.js";
 import {
   node,
   snapshot,
@@ -35,25 +33,12 @@ import {
   type TslNode,
 } from "./tsl-core.js";
 
-/** Floating-point uniforms supported by the native typed transport. */
-export type UniformInput =
-  number | Vector2 | Vector3 | Vector4 | Matrix2 | Matrix3 | Matrix4 | Color;
 /** A deferred value that can be updated between draws without rebuilding the shader. */
 export type TslUniform<T extends UniformInput> = TslNode & {
   value: T;
   readonly isUniformNode: true;
 };
 
-function typeFor(value: UniformInput): ShaderFloatType {
-  if (typeof value === "number") return "float";
-  if (value instanceof Vector2) return "vec2";
-  if (value instanceof Vector3 || value instanceof Color) return "vec3";
-  if (value instanceof Vector4) return "vec4";
-  if (value instanceof Matrix2) return "mat2";
-  if (value instanceof Matrix3) return "mat3";
-  if (value instanceof Matrix4) return "mat4";
-  throw new TypeError("Expected a numeric, vector, matrix or color uniform.");
-}
 type Slot = { type: ShaderFloatType; read: () => UniformInput };
 const slots = /* @__PURE__ */ new WeakMap<
   ShaderGraphBuilder,
@@ -67,13 +52,21 @@ function register(builder: ShaderGraphBuilder, slot: Slot) {
   return builder.uniform(name, slot.type);
 }
 function checked(value: UniformInput, expected?: ShaderFloatType | "color") {
-  const type = typeFor(value);
+  const type = uniformType(value);
   if (
     expected !== undefined &&
     type !== (expected === "color" ? "vec3" : expected)
   )
     throw new TypeError("Mismatched uniform type.");
   return type;
+}
+
+/** Keep a built-in material property live through the same typed draw hook as authored uniforms. */
+export function materialValue(
+  builder: ShaderGraphBuilder,
+  read: () => UniformInput,
+) {
+  return register(builder, { type: checked(read()), read });
 }
 
 /** Give a mutable CPU value a stable slot in each graph that reads it. */
@@ -150,20 +143,14 @@ function frame({ renderer, frameNumber }: ShaderDrawContext) {
 function apply(material: NodeMaterial, name: string, slot: Slot) {
   const value = slot.read();
   checked(value, slot.type);
-  material.setUniform(
-    name,
-    typeof value === "number"
-      ? value
-      : "elements" in value
-        ? value.elements
-        : value.toArray(),
-  );
+  material.setUniform(name, uniformComponents(value));
 }
 
 /** Connect only the reachable uniforms from this graph to its native draw callback. */
 export function bindTslUniforms(
   builder: ShaderGraphBuilder,
   material: NodeMaterial,
+  onMaterial?: (context: ShaderDrawContext) => void,
 ) {
   const names = new Set(material.reflection.uniforms.map((u) => u.name));
   const active = Array.from(slots.get(builder) ?? []).filter(([name]) =>
@@ -173,13 +160,31 @@ export function bindTslUniforms(
     delta = names.has(SHADER_DELTA_TIME_UNIFORM),
     index = names.has(SHADER_FRAME_ID_UNIFORM);
   const exposure = names.has("fourToneMappingExposure");
+  const hasStorage = material.reflection.storage.length > 0;
   const hooks = tslAttributeHooks(builder, material);
-  if (!active.length && !seconds && !delta && !index && !exposure && !hooks)
+  if (
+    !active.length &&
+    !seconds &&
+    !delta &&
+    !index &&
+    !exposure &&
+    !hasStorage &&
+    !hooks &&
+    !onMaterial
+  )
     return;
   for (const [name, slot] of active) apply(material, name, slot);
   setShaderDrawHooks(material, {
     ...hooks,
+    material:
+      onMaterial && hooks?.material
+        ? (context) => {
+            hooks.material?.(context);
+            onMaterial(context);
+          }
+        : (onMaterial ?? hooks?.material),
     frame(context) {
+      if (hasStorage) syncTslStorage(material);
       for (const [name, slot] of active) apply(material, name, slot);
       if (exposure) updateShaderToneMappingExposure(context);
       if (index)

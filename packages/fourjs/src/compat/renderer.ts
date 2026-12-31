@@ -1,19 +1,34 @@
+import { assertViewportFits, pixels } from "./canvas-pixels.js";
+import { outputEffect } from "./output-effect.js";
+import { NoToneMapping } from "./constants.js";
 import { Rectangle2 } from "@fourjs/math";
+import { copyWebglFramebufferToTexture } from "@fourjs/render-webgl";
+import { copyWebgpuFramebufferToTexture } from "@fourjs/render-webgpu";
+import type { FramebufferTexture } from "./framebuffer-texture.js";
 import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import {
   RenderTarget as NativeTarget,
+  MAXIMUM_SURFACE_DIMENSION,
+  intersectScissor,
+  encodeFloat16,
+  textureSliceSize,
+  type TextureSlice,
   setSceneFog,
   setCubeBackground,
   setEnvironmentLight,
   setSceneTextureBackground,
-  OUTPUT_TRANSFORM_EFFECT,
 } from "@fourjs/render";
 import {
   GlBatching,
+  copyWebglTextureSlice,
+  readWebglTextureSlice,
+  bindWebglBufferAttribute,
+  type WebglBufferAttributeContext,
   registerEffectPipeline,
+  registerGlMorphTargets,
   registerGlShadowAtlas,
   registerShadowPipeline,
   registerStandardPipeline,
@@ -21,11 +36,17 @@ import {
   WebglRenderer,
 } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
+import { WebXRManager } from "./xr-manager.js";
+import type { WebXRFrame } from "../webxr-types.js";
 import { Color, type ColorRepresentation } from "./basic.js";
+import { glFields } from "./gl-buffer-attribute.js";
+import type { BufferGeometry } from "./geometry.js";
 import { Mesh, type MeshSurface } from "./mesh.js";
 import { InstancedMesh } from "./instanced-mesh.js";
 import { instanceBatching } from "./instance-batching.js";
 import { Line, Points } from "./primitives.js";
+import { Sprite } from "./sprite.js";
+import { CubeDepthTexture, resolveDepth } from "./depth-texture.js";
 import { UVMapping, VideoTexture } from "./texture.js";
 import {
   ShadowMap,
@@ -36,7 +57,7 @@ import {
 import { Scene, type Object3D } from "./object3d.js";
 import { ArrayCamera, type Camera } from "./cameras.js";
 import { LOD } from "./lod.js";
-import type { Vector2 } from "./math.js";
+import { type Vector2, Vector4 } from "./math.js";
 
 interface Surface {
   width: number;
@@ -44,6 +65,12 @@ interface Surface {
   style?: { width: string; height: string };
   getContext(id: "webgl2"): unknown;
 }
+type Loop = (time: number, frame?: WebXRFrame) => void;
+type BrowserGL = typeof globalThis extends {
+  WebGL2RenderingContext: { prototype: infer T };
+}
+  ? T
+  : WebglBufferAttributeContext;
 type BrowserCanvas = typeof globalThis extends {
   HTMLCanvasElement: { prototype: infer T };
 }
@@ -68,36 +95,44 @@ export interface RendererOptions {
 }
 import { SRGBColorSpace, LinearSRGBColorSpace } from "./texture.js";
 
-/** Resizable linear RGBA8 target, with optional depth attachment. */
-export class RenderTarget {
-  readonly isRenderTarget = true;
-  readonly native: NativeTarget;
-  constructor(width = 1, height = 1, options: { depthBuffer?: boolean } = {}) {
-    this.native = new NativeTarget({
-      width,
-      height,
-      depth: options.depthBuffer ?? true,
-    });
-  }
-  get width() {
-    return this.native.width;
-  }
-  get height() {
-    return this.native.height;
-  }
-  get texture() {
-    return this.native.colorTexture;
-  }
-  setSize(width: number, height: number) {
-    this.native.resize(width, height);
-  }
-  dispose() {
-    this.native.dispose();
-  }
+import {
+  type Target,
+  type PixelBuffer,
+  cubeDraw,
+  WebGLCubeRenderTarget,
+} from "./render-target.js";
+export {
+  RenderTarget,
+  WebGLRenderTarget,
+  WebGLCubeRenderTarget,
+} from "./render-target.js";
+
+function readColor(target: Target, data: ArrayBuffer, buffer?: PixelBuffer) {
+  const half = target.native.format === "rgba16float";
+  const pixels = half
+    ? Uint16Array.from(new Float32Array(data), encodeFloat16)
+    : new Uint8Array(data);
+  if (!buffer) return pixels;
+  if (
+    !(buffer instanceof (half ? Uint16Array : Uint8Array)) ||
+    buffer.length < pixels.length
+  )
+    throw new RangeError("Invalid render target readback buffer.");
+  buffer.set(pixels);
+  return buffer;
 }
-/** Resizable color attachment for WebGL rendering and readback. */
-export class WebGLRenderTarget extends RenderTarget {
-  readonly isWebGLRenderTarget = true;
+
+type RectangleArgs =
+  [value: Vector4] | [x: number, y: number, width: number, height: number];
+
+function region(previous: Vector4 | undefined, args: RectangleArgs): Vector4 {
+  const [x, y, width, height] =
+    args.length === 1 ? [args[0].x, args[0].y, args[0].z, args[0].w] : args;
+  if (![x, y, width, height].every(Number.isFinite) || width < 0 || height < 0)
+    throw new RangeError(
+      "Expected a finite rectangle with nonnegative width and height.",
+    );
+  return (previous ?? new Vector4()).set(x, y, width, height);
 }
 
 /** Shared scene, canvas and render target behavior for the compatibility backends. */
@@ -106,17 +141,29 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #width: number;
   #height: number;
   #pixelRatio = 1;
+  #viewport?: Vector4;
+  #scissor?: Vector4;
+  #scissorTest = false;
   #alpha: number;
   readonly #clear = new Color(0);
-  #target: RenderTarget | null = null;
+  #target: Target | null = null;
+  #face = 0;
+  #level = 0;
   #output?: NativeTarget;
   #frame?: number;
-  #loop: ((time: number) => void) | null = null;
+  #loop: Loop | null = null;
   #generation = 0;
   #ready = false;
   #disposed = false;
   #initializing?: Promise<void>;
   autoClear = true;
+  toneMapping: number = NoToneMapping;
+  get toneMappingExposure() {
+    return this.native.toneMappingExposure ?? 1;
+  }
+  set toneMappingExposure(value: number) {
+    this.native.toneMappingExposure = value;
+  }
   readonly shadowMap = new ShadowMap();
   outputColorSpace: typeof SRGBColorSpace | typeof LinearSRGBColorSpace =
     SRGBColorSpace;
@@ -158,16 +205,66 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     return this.#pixelRatio;
   }
   setPixelRatio(value: number) {
-    if (!Number.isFinite(value) || value <= 0)
-      throw new RangeError("Invalid pixel ratio.");
-    this.#pixelRatio = value;
-    this.setSize(this.#width, this.#height, false);
+    this.setDrawingBufferSize(this.#width, this.#height, value);
   }
   getSize(target: Vector2) {
     return target.set(this.#width, this.#height);
   }
   getDrawingBufferSize(target: Vector2) {
-    return target.set(this.domElement.width, this.domElement.height);
+    // WebGPU keeps an internal one-pixel attachment for a collapsed canvas.
+    return target.set(
+      this.#width * this.#pixelRatio < 1 ? 0 : this.domElement.width,
+      this.#height * this.#pixelRatio < 1 ? 0 : this.domElement.height,
+    );
+  }
+  /** Set logical size and resolution together, keeping CSS layout unchanged. */
+  setDrawingBufferSize(width: number, height: number, pixelRatio: number) {
+    this.#setSize(width, height, pixelRatio, false);
+  }
+  /** Set the canvas viewport in logical pixels, relative to the lower left. */
+  setViewport(...args: RectangleArgs): void {
+    this.#viewport = region(this.#viewport, args);
+  }
+  /** Read the requested canvas viewport in logical pixels. */
+  getViewport(target: Vector4): Vector4 {
+    return this.#viewport
+      ? target.copy(this.#viewport)
+      : target.set(0, 0, this.#width, this.#height);
+  }
+  /** Read the active target or canvas viewport in device pixels. */
+  getCurrentViewport(target: Vector4): Vector4 {
+    if (this.#target) {
+      const divisor = 2 ** this.#level;
+      return target.set(
+        0,
+        0,
+        Math.max(1, Math.floor(this.#target.width / divisor)),
+        Math.max(1, Math.floor(this.#target.height / divisor)),
+      );
+    }
+    const { x, y, width, height } = pixels(
+      this.getViewport(target),
+      this.#pixelRatio,
+    );
+    return target.set(x, y, width, height);
+  }
+  /** Limit drawing and clearing to this logical canvas rectangle when enabled. */
+  setScissor(...args: RectangleArgs): void {
+    this.#scissor = region(this.#scissor, args);
+  }
+  /** Read the logical canvas scissor, even when clipping is disabled. */
+  getScissor(target: Vector4): Vector4 {
+    return this.#scissor
+      ? target.copy(this.#scissor)
+      : target.set(0, 0, this.#width, this.#height);
+  }
+  /** Enable or disable clipping without changing the stored rectangle. */
+  setScissorTest(enabled: boolean): void {
+    this.#scissorTest = enabled;
+  }
+  /** Whether the canvas scissor applies to single-camera draws. */
+  getScissorTest(): boolean {
+    return this.#scissorTest;
   }
   #resize() {
     // Compatibility sizes truncate fractional device pixels. Supply the
@@ -181,13 +278,22 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     );
   }
   setSize(width: number, height: number, updateStyle = true) {
+    this.#setSize(width, height, this.#pixelRatio, updateStyle);
+  }
+  #setSize(width: number, height: number, ratio: number, updateStyle: boolean) {
+    if (!Number.isFinite(ratio) || ratio <= 0)
+      throw new RangeError("Invalid pixel ratio.");
     if (
       !Number.isFinite(width) ||
       !Number.isFinite(height) ||
       width < 0 ||
-      height < 0
+      height < 0 ||
+      Math.floor(width * ratio) > MAXIMUM_SURFACE_DIMENSION ||
+      Math.floor(height * ratio) > MAXIMUM_SURFACE_DIMENSION
     )
       throw new RangeError("Invalid renderer size.");
+    this.#viewport = undefined;
+    this.#pixelRatio = ratio;
     this.#width = width;
     this.#height = height;
     if (this.#ready) this.#resize();
@@ -214,23 +320,139 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getClearAlpha() {
     return this.#alpha;
   }
-  setRenderTarget(target: RenderTarget | null) {
+  setRenderTarget(
+    target: Target | null,
+    activeCubeFace = 0,
+    activeMipmapLevel = 0,
+  ) {
+    if (target instanceof WebGLCubeRenderTarget)
+      target.edge(activeMipmapLevel, activeCubeFace);
+    else if (target?.layers)
+      target.layers.address(activeCubeFace, activeMipmapLevel);
+    else if (activeCubeFace !== 0 || activeMipmapLevel !== 0)
+      throw new RangeError("Face and mip selection requires a cube target.");
+    this.#face = activeCubeFace;
+    this.#level = activeMipmapLevel;
     this.#target = target;
+  }
+  getActiveCubeFace() {
+    return this.#face;
+  }
+  getActiveMipmapLevel() {
+    return this.#level;
   }
   getRenderTarget() {
     return this.#target;
   }
+  /** Copy a bottom-left rectangle from a 2D target or capture-enabled canvas into a device texture. */
+  copyFramebufferToTexture(
+    texture: FramebufferTexture,
+    position: Pick<Vector2, "x" | "y"> | null = null,
+    level = 0,
+  ): void {
+    if (this.#disposed || !this.#ready)
+      throw new Error("A live initialized renderer is required.");
+    const target = this.#target;
+    if (
+      target instanceof WebGLCubeRenderTarget ||
+      target?.layers ||
+      (!target && this.presentation?.isPresenting)
+    )
+      throw new RangeError(
+        "Select an ordinary 2D target or the presentation canvas for a framebuffer copy.",
+      );
+    const source = target?.native ?? null;
+    const destination = texture.native;
+    const region = new Rectangle2(
+      position?.x ?? 0,
+      position?.y ?? 0,
+      Math.max(1, Math.floor(destination.width / 2 ** level)),
+      Math.max(1, Math.floor(destination.height / 2 ** level)),
+    );
+    const options = { region, mipLevel: level };
+    if (this.native instanceof WebglRenderer)
+      copyWebglFramebufferToTexture(this.native, destination, {
+        ...options,
+        source,
+      });
+    else
+      copyWebgpuFramebufferToTexture(this.native, source, destination, options);
+  }
   protected abstract enableInstances(): void;
-  render(scene: Object3D, camera: Camera): void {
+  protected abstract layerLimits(volume: boolean): {
+    edge: number;
+    layers: number;
+  };
+  protected abstract copyLayer(
+    surface: NativeTarget,
+    slice: TextureSlice,
+  ): void;
+  protected abstract readLayer(
+    slice: TextureSlice,
+    region: Rectangle2,
+  ): ArrayBuffer | Promise<ArrayBuffer>;
+  protected layerAddress(
+    target: Target,
+    layer: number,
+    mipLevel: number,
+    region?: Rectangle2,
+  ) {
+    if (!target.layers || target.native.disposed)
+      throw new Error("Expected a live layered render target.");
+    const limits = this.layerLimits(
+      target.layers.texture.native.dimension === "3d",
+    );
+    return target.layers.checked(
+      layer,
+      mipLevel,
+      { ...limits, float: !!this.capabilities.floatRenderTargets },
+      region,
+    );
+  }
+  protected get presentation(): WebXRManager | undefined {
+    return undefined;
+  }
+  render(scene: Object3D, source: Camera): void {
+    if (this.#target instanceof WebGLCubeRenderTarget) {
+      if (!(this.native instanceof WebglRenderer))
+        throw new Error("Use renderAsync to publish a WebGPU cube face.");
+      void this.#target[cubeDraw](this.native, this.#level, this.#face, () =>
+        this.#draw(scene, source),
+      );
+      return;
+    }
+    this.#draw(scene, source);
+  }
+  #draw(scene: Object3D, source: Camera) {
     if (this.#disposed || !this.#ready)
       throw new Error(
         "Expected a live initialized renderer. Await init() before rendering.",
       );
+    const manager = this.presentation;
+    const xr =
+      !this.#target && manager?.enabled && manager.isPresenting
+        ? manager
+        : undefined;
+    if (xr) {
+      if (!xr.getFrame()) return;
+      if (xr.cameraAutoUpdate) xr.updateCamera(source);
+    }
+    const camera = xr?.getCamera() ?? source;
     const { width, height } = this.domElement;
-    if (!this.#target && (!width || !height)) return;
+    if (
+      !this.#target &&
+      !xr &&
+      (!width ||
+        !height ||
+        this.#width * this.#pixelRatio < 1 ||
+        this.#height * this.#pixelRatio < 1)
+    )
+      return;
     const array = camera instanceof ArrayCamera;
     if (array && camera.cameras.length === 0) return;
     const background = scene instanceof Scene ? scene.background : null;
+    const blendMode = xr?.getEnvironmentBlendMode();
+    const passthrough = blendMode === "alpha-blend" || blendMode === "additive";
     let videos: Set<VideoTexture> | undefined;
     function refresh(map: unknown) {
       if (map instanceof VideoTexture && !map.disposed && !videos?.has(map)) {
@@ -279,36 +501,79 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       if (array) {
         view.cameraIndex = index;
         if (eye.viewport) {
-          const { x, y, z: width, w: height } = eye.viewport;
-          if (
-            ![x, y, width, height].every(Number.isFinite) ||
-            width < 0 ||
-            height < 0
-          )
+          if (eye.viewport.z < 0 || eye.viewport.w < 0)
             throw new RangeError("Invalid ArrayCamera viewport.");
-          Object.assign(view, { x, y, width, height, normalized: false });
-          if (index === 0 && this.autoClear) view.clearSurface = true;
+          // Eye viewports already use physical pixels. Match the native
+          // absolute rectangle rounding for both draw and output passes.
+          Object.assign(view, pixels(eye.viewport, 1, Math.round), {
+            normalized: false,
+          });
+          if (!xr && index === 0 && this.autoClear) view.clearSurface = true;
         }
+      } else if (!this.#target && !xr) {
+        if (this.#viewport) {
+          Object.assign(view, pixels(this.#viewport, this.#pixelRatio), {
+            normalized: false,
+          });
+          // An automatic clear spans the canvas, independent of viewport.
+          if (this.autoClear || background) view.clearSurface = true;
+        }
+        if (this.#scissorTest && this.#scissor)
+          view.scissor = pixels(this.#scissor, this.#pixelRatio);
+      }
+      if (!view.normalized && !(this.native instanceof WebglRenderer)) {
+        const divisor = 2 ** this.#level;
+        const w = this.#target
+          ? Math.max(1, Math.floor(this.#target.width / divisor))
+          : width;
+        const h = this.#target
+          ? Math.max(1, Math.floor(this.#target.height / divisor))
+          : height;
+        assertViewportFits(view, w, h);
       }
       if (background || this.autoClear)
         view.clearColor =
           background && "isColor" in background
             ? [...background.native, 1]
-            : [...this.#clear.native, this.#alpha];
+            : passthrough && !background
+              ? [0, 0, 0, 0]
+              : [...this.#clear.native, this.#alpha];
       return view;
     });
     const lights: ShadowLight[] = [];
+    let borrowed: Set<BufferGeometry> | undefined;
     scene.traverseVisible((node) => {
       if (node instanceof LOD && node.autoUpdate) node.update(camera);
       if (
         node instanceof Mesh ||
         node instanceof Line ||
-        node instanceof Points
+        node instanceof Points ||
+        node instanceof Sprite
       ) {
-        const material: MeshSurface & { map?: unknown } =
+        const material: MeshSurface & { map?: unknown; envMap?: unknown } =
           node.material as MeshSurface;
         refresh(material.map);
+        refresh(material.envMap);
+        if ("isLineSegments2" in node) node.onBeforeRender(this, scene, camera);
         node.syncResources();
+        const geometry =
+          node instanceof Sprite
+            ? undefined
+            : (node.geometry as BufferGeometry);
+        if (geometry && glFields.has(geometry)) {
+          if (!(this.native instanceof WebglRenderer))
+            throw new TypeError("GLBufferAttribute requires a WebGL renderer.");
+          if (
+            !(node instanceof Mesh) ||
+            node instanceof InstancedMesh ||
+            "isSkinnedMesh" in node ||
+            node.native.bindGeometry !== geometry.native
+          )
+            throw new TypeError(
+              "GLBufferAttribute requires a mesh with its original vertex layout.",
+            );
+          (borrowed ??= new Set()).add(geometry);
+        }
         if (node instanceof InstancedMesh && node.count > 1)
           this.enableInstances();
       } else if (castsShadow(node)) lights.push(node);
@@ -317,7 +582,11 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     // Render transparencies in linear light and perform the transfer once,
     // after blending. Off-screen targets stay in linear working space.
     let target = this.#target?.native;
-    const convert = !target && this.outputColorSpace === SRGBColorSpace;
+    const srgb = this.outputColorSpace === SRGBColorSpace;
+    const convert =
+      !xr && !target && (srgb || this.toneMapping !== NoToneMapping)
+        ? outputEffect(this.toneMapping, this.toneMappingExposure, srgb)
+        : null;
     if (convert) {
       this.#output ??= new NativeTarget({
         width,
@@ -329,38 +598,115 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
         this.#output.resize(width, height);
       target = this.#output;
     }
-    drawWithShadows(this.shadowMap, lights, () =>
-      this.native.render(scene.native, views, undefined, target),
-    );
-    if (convert && target) {
-      this.native.renderEffect({
-        kind: "effect",
-        source: target.colorTexture,
-        effect: OUTPUT_TRANSFORM_EFFECT,
+    const depth = this.#target?.depthTexture;
+    if (depth) {
+      depth.validate();
+      if (!this.native.capabilities.floatRenderTargets)
+        throw new Error("Sampling depth requires half-float render targets.");
+    }
+    const slice = this.#target?.layers
+      ? this.layerAddress(this.#target, this.#face, this.#level)
+      : undefined;
+    if (slice && target) {
+      const { width, height } = textureSliceSize(slice);
+      if (target.width !== width || target.height !== height)
+        target.resize(width, height);
+    }
+    const draw = () =>
+      drawWithShadows(this.shadowMap, lights, () => {
+        if (xr && this.native instanceof WebglRenderer)
+          this.native.render(scene.native, views, undefined, xr.surface());
+        else this.native.render(scene.native, views, undefined, target);
       });
+    if (borrowed) {
+      // Check allocation and context ownership every submission, even if a
+      // caller resized the same buffer without changing the descriptor.
+      const gl = this.domElement.getContext(
+        "webgl2",
+      ) as WebglBufferAttributeContext | null;
+      if (!gl) throw new Error("Missing WebGL context for GLBufferAttribute.");
+      const release: (() => void)[] = [];
+      try {
+        for (const geometry of borrowed) {
+          const native = geometry.native;
+          for (const [name, field] of glFields.get(geometry)!)
+            release.push(bindWebglBufferAttribute(gl, native, name, field));
+        }
+        draw();
+      } finally {
+        for (const detach of release) detach();
+      }
+    } else draw();
+    if (depth && !(depth instanceof CubeDepthTexture) && target)
+      depth[resolveDepth](this.native, target);
+    if (slice && target) this.copyLayer(target, slice);
+    if (convert && target) {
+      // A change of tone mapping between panes must not recolor an earlier
+      // pane. Keep the output UV domain full-size and clip writes only.
+      const pass = {
+        kind: "effect" as const,
+        source: target.colorTexture,
+        effect: convert,
+      };
+      const whole = views.find((view) => view.normalized || view.clearSurface);
+      if (whole) {
+        this.native.renderEffect(
+          whole.scissor ? { ...pass, scissor: whole.scissor } : pass,
+        );
+      } else {
+        // Resolve only the union of partial eyes. Every effect reads the
+        // same linear target, so overlaps cannot apply exposure twice.
+        for (const view of views) {
+          const { x, y, width, height } = view;
+          const scissor = view.scissor
+            ? intersectScissor(view, view.scissor)
+            : { x, y, width, height };
+          if (scissor.width && scissor.height)
+            this.native.renderEffect({ ...pass, scissor });
+        }
+      }
     }
   }
   async renderAsync(scene: Object3D, camera: Camera) {
     await this.init();
-    this.render(scene, camera);
+    if (this.#target instanceof WebGLCubeRenderTarget)
+      await this.#target[cubeDraw](this.native, this.#level, this.#face, () =>
+        this.#draw(scene, camera),
+      );
+    else this.render(scene, camera);
   }
   async readRenderTargetPixelsAsync(
-    target: RenderTarget,
+    target: Target,
     x: number,
     y: number,
     width: number,
     height: number,
-    buffer?: Uint8Array,
+    buffer?: PixelBuffer,
+    activeCubeFaceIndex = 0,
+    mipLevel = 0,
   ) {
-    const pixels = new Uint8Array(
+    if (target.layers) {
+      const region = new Rectangle2(x, y, width, height);
+      const slice = this.layerAddress(
+        target,
+        activeCubeFaceIndex,
+        mipLevel,
+        region,
+      );
+      return readColor(target, await this.readLayer(slice, region), buffer);
+    }
+    if (mipLevel !== 0)
+      throw new RangeError("Mip readback requires a layered target.");
+    if (target instanceof WebGLCubeRenderTarget)
+      return target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
+    return readColor(
+      target,
       await this.native.readPixels(
         target.native,
         new Rectangle2(x, y, width, height),
       ),
+      buffer,
     );
-    if (!buffer) return pixels;
-    buffer.set(pixels);
-    return buffer;
   }
   protected get ready() {
     return this.#ready;
@@ -369,12 +715,16 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getAnimationLoop() {
     return this.#loop;
   }
-  protected scheduleLoop(callback: ((time: number) => void) | null) {
+  protected scheduleLoop(callback: Loop | null) {
     const generation = ++this.#generation;
     if (this.#frame !== undefined) host.cancelAnimationFrame?.(this.#frame);
     this.#frame = undefined;
     this.#loop = null;
     if (!callback) return;
+    if (!this.#disposed && this.presentation?.isPresenting) {
+      this.#loop = callback;
+      return;
+    }
     if (!host.requestAnimationFrame || this.#disposed)
       throw new Error(
         "A live renderer and animation frame scheduler are required.",
@@ -387,13 +737,12 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     this.#frame = host.requestAnimationFrame(tick);
     this.#loop = callback;
   }
-  abstract setAnimationLoop(
-    callback: ((time: number) => void) | null,
-  ): void | Promise<void>;
+  abstract setAnimationLoop(callback: Loop | null): void | Promise<void>;
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
     void this.setAnimationLoop(null);
+    this.presentation?.dispose();
     this.#output?.dispose();
     this.native.dispose();
   }
@@ -402,26 +751,93 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
 /** Synchronous WebGL2 initialization, with explicit failure on unsupported canvases. */
 export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   readonly isWebGLRenderer = true;
+  protected override layerLimits(volume: boolean) {
+    const gl = this.getContext() as {
+      getParameter(token: number): number;
+    } | null;
+    // MAX_3D_TEXTURE_SIZE or MAX_ARRAY_TEXTURE_LAYERS.
+    const layers = gl?.getParameter(volume ? 0x8073 : 0x88ff) ?? 0;
+    return { edge: volume ? layers : this.capabilities.maxTextureSize, layers };
+  }
+  protected override copyLayer(surface: NativeTarget, slice: TextureSlice) {
+    copyWebglTextureSlice(this.native, surface, slice);
+  }
+  protected override readLayer(slice: TextureSlice, region: Rectangle2) {
+    return readWebglTextureSlice(this.native, slice, region);
+  }
+  readonly xr: WebXRManager;
+  protected override get presentation() {
+    return this.xr;
+  }
   protected override enableInstances(): void {
     this.native.batching ??= instanceBatching(new GlBatching());
   }
   constructor(options: RendererOptions = {}) {
     registerEffectPipeline();
+    registerGlMorphTargets();
     registerStandardPipeline();
     registerShadowPipeline();
     registerGlShadowAtlas();
     registerNodeMaterialPipeline();
     super(new WebglRenderer(), options);
+    this.xr = new WebXRManager(
+      this.native,
+      () =>
+        this.scheduleLoop(
+          this.xr.isPresenting || host.requestAnimationFrame
+            ? this.getAnimationLoop()
+            : null,
+        ),
+      (time, frame) => this.getAnimationLoop()?.(time, frame),
+      options,
+    );
     const ready = this.init();
     if (!this.native.initialized) {
       void ready.catch(() => undefined);
       throw new Error("WebGL2 initialization failed.");
     }
   }
-  setAnimationLoop(callback: ((time: number) => void) | null) {
+  setAnimationLoop(callback: Loop | null) {
     this.scheduleLoop(callback);
   }
+  /** Read one color rectangle immediately, selecting a published cube face if applicable. */
+  readRenderTargetPixels(
+    target: Target,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    buffer: PixelBuffer,
+    activeCubeFaceIndex = 0,
+    mipLevel = 0,
+  ) {
+    if (target.layers) {
+      const region = new Rectangle2(x, y, width, height);
+      const slice = this.layerAddress(
+        target,
+        activeCubeFaceIndex,
+        mipLevel,
+        region,
+      );
+      readColor(target, this.readLayer(slice, region), buffer);
+      return;
+    }
+    if (mipLevel !== 0)
+      throw new RangeError("Mip readback requires a layered target.");
+    if (target instanceof WebGLCubeRenderTarget) {
+      target.readFace(x, y, width, height, buffer, activeCubeFaceIndex);
+      return;
+    }
+    readColor(
+      target,
+      this.native.readPixelsSync(
+        target.native,
+        new Rectangle2(x, y, width, height),
+      ),
+      buffer,
+    );
+  }
   getContext() {
-    return this.domElement.getContext("webgl2");
+    return this.domElement.getContext("webgl2") as BrowserGL | null;
   }
 }

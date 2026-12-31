@@ -1,3 +1,4 @@
+import { reportLoadFailure } from "../../console.js";
 import {
   AssetManager,
   binaryLoader,
@@ -6,10 +7,14 @@ import {
   probeImage,
   type AssetLoadOptions,
   type AssetRequestOptions,
+  type BasisTranscoder,
+  type DracoDecoder,
   type GltfMeshoptDecoder,
   type TexelDecodeLike,
 } from "@fourjs/assets";
 import { Loader } from "../../file-loader.js";
+import type { DRACOLoader } from "./DRACOLoader.js";
+import type { KTX2Loader } from "./KTX2Loader.js";
 import { convertGltf, type GLTF } from "./gltf-scene.js";
 export type { GLTF } from "./gltf-scene.js";
 
@@ -63,8 +68,22 @@ async function bitmapPixels(data: ArrayBuffer) {
 /** Loads triangles, line primitives and points through the bounded fourJS glTF 2.0 and GLB decoder. */
 export class GLTFLoader extends Loader<GLTF> {
   #meshopt?: GltfMeshoptDecoder;
+  #dracoLoader: DRACOLoader | null = null;
+  #ktx2Loader: KTX2Loader | null = null;
   #pixels: TexelDecodeLike = bitmapPixels;
   #parses = new Set<AbortController>();
+
+  /** Attach a compatibility {@link DRACOLoader} for `KHR_draco_mesh_compression`. */
+  setDRACOLoader(dracoLoader: DRACOLoader | null) {
+    this.#dracoLoader = dracoLoader;
+    return this;
+  }
+
+  /** Attach a compatibility {@link KTX2Loader} for `KHR_texture_basisu`. */
+  setKTX2Loader(ktx2Loader: KTX2Loader | null) {
+    this.#ktx2Loader = ktx2Loader;
+    return this;
+  }
 
   /** Supply a trusted decoder for EXT_meshopt_compression or KHR_meshopt_compression. */
   setMeshoptDecoder(decoder: GltfMeshoptDecoder) {
@@ -83,11 +102,27 @@ export class GLTFLoader extends Loader<GLTF> {
     return super.abort();
   }
 
-  #decoder(assets: AssetManager<AbortSignal>, path?: string) {
+  async #decoder(assets: AssetManager<AbortSignal>, path?: string) {
     const manager = this.manager;
+    let dracoDecoder: DracoDecoder | undefined;
+    if (this.#dracoLoader) {
+      dracoDecoder = await this.#dracoLoader.createPrimitiveDecoder();
+    }
+    let basisTranscoder: BasisTranscoder | undefined;
+    let supportedFormats: readonly string[] | undefined;
+    let basisOrientation: "trust" | undefined;
+    if (this.#ktx2Loader) {
+      basisTranscoder = await this.#ktx2Loader.getBasisTranscoder();
+      supportedFormats = this.#ktx2Loader.getSupportedFormats();
+      basisOrientation = this.#ktx2Loader.getBasisOrientation();
+    }
     return createGltfLoader({
       resourcePath: this.resourcePath || path,
       meshoptDecoder: this.#meshopt,
+      dracoDecoder,
+      basisTranscoder,
+      supportedFormats,
+      basisOrientation,
       decodeTexture: this.#pixels,
       decodeWebp: this.#pixels,
       decodeAvif: this.#pixels,
@@ -125,7 +160,7 @@ export class GLTFLoader extends Loader<GLTF> {
       url,
       onLoad,
       onProgress,
-      onError ?? console.error,
+      onError ?? reportLoadFailure,
       undefined,
       (scene) => scene.dispose(),
     );
@@ -137,7 +172,7 @@ export class GLTFLoader extends Loader<GLTF> {
     options: AssetLoadOptions,
     sourcePath: string,
   ) {
-    const decoder = this.#decoder(assets);
+    const decoder = await this.#decoder(assets);
     // The transport URL can name a blob. Resolve companions relative to the
     // original document path before passing each one to the URL modifier.
     const asset = await assets.load(
@@ -190,7 +225,7 @@ export class GLTFLoader extends Loader<GLTF> {
     ]);
     this.#parses.add(controller);
     try {
-      const loader = this.#decoder(assets, path || this.path);
+      const loader = await this.#decoder(assets, path || this.path);
       const asset = await loader.load(new Response(bytes), "model.gltf", {
         signal,
       });
@@ -211,7 +246,7 @@ export class GLTFLoader extends Loader<GLTF> {
     data: Input,
     path: string,
     onLoad: (gltf: GLTF) => void,
-    onError: (error: unknown) => void = console.error,
+    onError: (error: unknown) => void = reportLoadFailure,
   ): void {
     void this.parseAsync(data, path).then(onLoad, onError);
   }

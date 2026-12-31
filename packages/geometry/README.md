@@ -255,6 +255,10 @@ Use `orientGeometry(mesh, target, up?)` to aim its local positive Z axis at a ta
 attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
+By default, values round to the nearest cell. Pass a third argument of
+`true` to use r187 welding, which truncates `value / tolerance + 0.5` toward
+zero and quantizes normalized custom fields after decoding. With a step of
+one, this places −0.75 and zero in the same cell.
 
 Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `color` before each `lineTo(point)`, and lift the pen with `moveTo(point)`. `buildGeometry()` creates an independent indexed mesh with hemispherical tips. Render it with vertex colors enabled.
 
