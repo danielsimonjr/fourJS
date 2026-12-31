@@ -168,3 +168,10 @@ it("checks format, exclusivity and dimensions of authored cube levels", async ()
   ])
     expect(() => new Texture({ ...cube, ...override })).toThrow(/mip chain/);
 });
+
+it("checks native cube atlas dimensions before unpacking", async () => {
+  const { unpackCubeAtlas } = await import("../src/index.js");
+  for (const edge of [0, -1, 1.5, Infinity])
+    expect(() => unpackCubeAtlas(new Uint8Array(0), edge)).toThrow(/edge/);
+  expect(() => unpackCubeAtlas(new Uint8Array(24), 2)).toThrow(/Incomplete/);
+});

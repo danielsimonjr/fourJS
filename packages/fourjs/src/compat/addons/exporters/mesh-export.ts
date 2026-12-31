@@ -1,3 +1,4 @@
+import { requireReadableFields } from "../../gl-buffer-attribute.js";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import { drawGeometry } from "../../mesh-geometry.js";
 import {
@@ -24,11 +25,18 @@ export function visitMeshes(
 ): void {
   root.updateWorldMatrix(true, true, true);
   root.traverse((object) => {
+    if ("isLineSegments2" in object)
+      throw new TypeError(
+        "Export centerlines as LineSegments before exporting a wide line.",
+      );
     if (object instanceof BatchedMesh)
       throw new TypeError("Expand BatchedMesh before exporting this format.");
     if (object instanceof InstancedMesh)
       throw new TypeError("Expand InstancedMesh before exporting this format.");
-    if (object instanceof Mesh) visit(object);
+    if (object instanceof Mesh) {
+      requireReadableFields((object as ExportMesh).geometry);
+      visit(object);
+    }
   });
 }
 
@@ -36,6 +44,7 @@ type Draw = { object: ExportMesh | Line | Points; geometry: NativeGeometry };
 
 function authoredGeometry(object: Draw["object"]) {
   const geometry = object.geometry;
+  requireReadableFields(geometry);
   return object instanceof Mesh ? drawGeometry(geometry) : geometry.native;
 }
 
@@ -51,6 +60,10 @@ export function withDraws<T>(
   root.updateWorldMatrix(true, true, true);
   try {
     root.traverse((object) => {
+      if ("isLineSegments2" in object)
+        throw new TypeError(
+          "Export centerlines as LineSegments before exporting a wide line.",
+        );
       if (object instanceof BatchedMesh)
         throw new TypeError("Expand BatchedMesh before exporting this format.");
       if (object instanceof InstancedMesh)

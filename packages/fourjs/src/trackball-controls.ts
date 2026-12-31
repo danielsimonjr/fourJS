@@ -14,6 +14,13 @@ type Pointer = Event & {
 /** Mouse-driven camera trackball with a freely rotating up axis. Call update once per frame. */
 export class TrackballControls {
   enabled = true;
+  noRotate = false;
+  noZoom = false;
+  noPan = false;
+  /** Current mouse action, including a held keyboard override. */
+  get action() {
+    return this.#action;
+  }
   staticMoving = false;
   dynamicDampingFactor = 0.2;
   rotateSpeed = 1;
@@ -155,7 +162,13 @@ export class TrackballControls {
     }
     if (this.#touches.size) return;
     const action = this.#keyMode ?? this.mouseButtons[e.button];
-    if (!action) return;
+    if (
+      !action ||
+      (action === "rotate" && this.noRotate) ||
+      (action === "zoom" && this.noZoom) ||
+      (action === "pan" && this.noPan)
+    )
+      return;
     this.#action = action;
     this.#pointer = e.pointerId;
     this.#x = e.clientX;
@@ -223,7 +236,7 @@ export class TrackballControls {
     else this.#pan.set(this.#pan.x + dx / width, this.#pan.y + dy / height);
   };
   #wheel = (event: Event) => {
-    if (!this.enabled) return;
+    if (!this.enabled || this.noZoom) return;
     const e = event as Event & { deltaMode: number; deltaY: number };
     e.preventDefault();
     this.#zoom +=
@@ -234,6 +247,15 @@ export class TrackballControls {
   update(): void {
     const eye = this.#eye.subVectors(this.camera.position, this.target),
       work = this.#work;
+    if (this.noRotate) {
+      this.#angle = this.#roll = 0;
+      this.#rotate.set(0, 0);
+    }
+    if (this.noPan) this.#pan.set(0, 0);
+    if (this.noZoom) {
+      this.#zoom = 0;
+      this.#pinch = 1;
+    }
     const { x, y } = this.#rotate;
     if (x || y) {
       work
@@ -255,7 +277,7 @@ export class TrackballControls {
     const c = this.camera,
       ortho = c instanceof OrthographicCamera;
     const pinching = this.#touches.size >= 2;
-    if (this.multiTouchRoll) {
+    if (this.multiTouchRoll && !this.noRotate) {
       let angle = 0;
       if (pinching) {
         const [a, b] = this.#touches.values();

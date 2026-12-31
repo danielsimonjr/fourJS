@@ -10,6 +10,27 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat WebGPU & TSL pipeline, storage, and physical accessor expansion**:
+  Expanded `three/webgpu` to 485/637 (+18) and `three/tsl` to 574/819 (+82), with 0 `typeDifferences` across all 178 live routes (`three` 439/443, `three/addons` 175/483). `storage()`/`attributeArray()`/`instancedArray()` bind native `@fourjs/materials` `ShaderStorageBuffer` (WebGPU-only per §82; WebGL2 refuses storage graphs). `uv(0)` and `uv(1)` return memoized singletons so `replaceDefaultUV` and `overrideNode(uv(), ...)` replace default UV reads reliably.
+
+- 2026-12-30 — **Compat scene objects, helpers & core utilities**:
+  Exported `marchingCubesCases` from `@fourjs/geometry` and added 14 `three/addons/*` routes (`Sky`, `GroundedSkybox`, `ShadowMesh`, `Lensflare`, `MarchingCubes`, `PositionalAudioHelper`, `AnimationPathHelper`, `ViewHelper`, `ColorUtils`, `GeometryUtils`, `CameraUtils`, `SortUtils`, `WorkerPool`, `unwrapUVs`), lifting live compat routes to 149 (`three/addons` 146/483, 0 `missingNames`, 0 `typeDifferences`).
+
+- 2026-12-30 — **Compat DRACOExporter & remaining native-backed loaders**:
+  Added 12 `three/addons/*` routes (`DRACOExporter` completing `exporters/` 8/8, plus `3DMLoader`, `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, `GaussianSplatPLYLoader`), lifting live compat routes to 135 (`three/addons` 132/483, 0 `missingNames`, 0 `typeDifferences`). Gaussian splat loaders emit GPU-valid `position`/`color`/`covA`/`covB` vertex attributes plus packed `covariance`, `sphericalHarmonics1..3`, and raw `splatAsset` in `geometry.userData`.
+
+- 2026-12-30 — **Compat scene loaders, USDZExporter & CurveExtras**:
+  Added 11 `three/addons/*` routes (`FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, `CurveExtras` with all 14 curves), lifting live compat routes to 123 (`three/addons` 120/483, 0 `missingNames`, 0 `typeDifferences`). Scene loaders share `packages/fourjs/src/compat/addons/loaders/native-scene.ts` to convert instantiated native `@fourjs/scene` hierarchies into editable compat `Group`/`Mesh`/`LineSegments`/`Points` trees without external dependencies.
+
+- 2026-12-30 — **Compat WebGPU & TSL core parity**:
+  Expanded `three/webgpu` to 467/637 (+13: `TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, storage buffer attributes/textures, `NodeMaterialObserver`, `NodeUtils`) and `three/tsl` to 492/819 (+68: `Color4`, bounded `Loop`/`Break`/`Continue` up to 256 iterations per axis, `Discard` via native coverage, 22 live `material*` accessors via a leaf compilation context, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters, `sample`, `defined`, uniform groups, builtin lighting contexts, `NodeUtils`), with 0 `typeDifferences`.
+
+- 2026-12-30 — **Compat utils, modifiers & RectAreaLightHelper**:
+  Added `three/addons/utils/SkeletonUtils.js`, `SceneUtils.js`, `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js`, and `helpers/RectAreaLightHelper.js` (total live compat routes: 112; `three/addons` 109/483, 0 `typeDifferences`). Modifiers and `sortInstancedMesh` delegate directly to native `@fourjs/geometry` (`simplifyGeometry`, `tessellateMesh`, `splitMeshEdges`, `sortInstanceAttributes`).
+
+- 2026-12-30 — **Compat asset codecs (`DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader`)**:
+  All four route through native `@fourjs/assets` (`createDracoLoader`, `createDracoPrimitiveDecoder`, `parseKtx2`, `createKtx2BlockLoader`, `createKtx2ImageLoader`, `createBoundedBasisTranscoder`, synchronous `parsePvr`) and `@fourjs/geometry` (`parseSvgDocument`, `expandStroke`). Per §96, `DRACOLoader` and `KTX2Loader` do not download/eval remote decoder scripts from path strings; applications pass a Draco module or Basis transcoder/Wasm explicitly. Raw Vulkan and BC/ETC2/ASTC KTX2 files work without an external transcoder. `GLTFLoader.setDRACOLoader()` and `setKTX2Loader()` wire directly into `createGltfLoader` and preserve compressed `KHR_texture_basisu` slots as `CompressedTexture`.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`
@@ -7063,3 +7084,31 @@ Compatibility batches reuse vacant IDs in ascending order. Native allocation kee
 ### 2026-12-30 — Host drawable ownership
 
 A compatibility HTML texture borrows the DOM child and owns its native paint capture. Cloning shares the child but creates new subscriptions. Disposing a clone releases its listener and native image without removing the caller's canvas elements.
+
+### 2026-12-30 — Cube render targets
+
+Cube targets publish into a stable sampleable texture. The six-face atlas uses bounded CPU readback of at most 64 MiB per capture. WebGL has synchronous readback. WebGPU callers await initialization and capture before sampling.
+
+## 2026-12-30 — Working color operations
+
+The native CSS_COLOR_NAMES lookup is frozen. Color.NAMES reads that same object. Color arithmetic uses working RGB values and publishes one update per operation. Keep the finite component limits and test color space conversion separately from the accepted CSS syntax.
+
+## 2026-12-30 — Editable geometry transforms
+
+Base transforms update the existing attributes and leave authored morph streams in their original coordinates. Recompute bounds after direct edits. Bounding spheres enclose each individual pose. Export a transformed primitive as buffered geometry to retain its edited vertices.
+
+## 2026-12-30 — Canvas viewports and clipping
+
+Compatibility canvas regions are logical pixels with a lower-left origin. Native view and effect clipping uses drawing-buffer pixels. Keep projection and output UVs independent from scissor limits. WebGPU scene viewports must fit the active target or mip. Selective manual clear operations remain open.
+
+## 2026-12-30 — Compatibility scene PMREM and capability add-ons
+
+`PMREMGenerator.fromScene` captures linear half-float cube faces synchronously through `CubeCamera` on `WebGLRenderer`, restores clear color/alpha/autoClear/shadow state, and prefilters on CPU with optional `sigma` blur and target reuse. `WebGPUPMREMGenerator.fromSceneAsync` awaits initialization and cube readback because WebGPU readback is asynchronous. `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` own their shared geometry and materials independently of caller-added children. `WebGL` and `WebGPU` capability helpers use DOM text nodes without `innerHTML`.
+
+## 2026-12-31 — Compatibility postprocessing passes
+
+Sixteen additional `three/addons/postprocessing/*` passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) delegate directly to native `@fourjs/render` passes. Depth-backed passes reuse `readBuffer.native` when it already carries a depth texture and lazily capture `(scene, camera)` otherwise. `EffectComposer` scopes swapping passes between `MaskPass` and `ClearMaskPass` using native coverage-texture compositing so masking works identically on WebGL2 and WebGPU. Raw GLSL `ShaderPass` strings remain an RFC 0012 non-goal.
+
+## 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers and CurveModifier
+
+Thirteen additional `three/addons/*` routes (`Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveModifier`) wrap existing native implementations (`PlanarSurface`, `WaterSurface`, `SsrGroundReflector`, `css-renderer.ts`, `renderTargetToAscii`, `TextureHelper`, `LightProbeGridHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveFlow`), raising live runtime add-on coverage to 175 of 483 routes with zero missing names or type differences.

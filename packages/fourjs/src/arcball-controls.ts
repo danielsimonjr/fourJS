@@ -74,9 +74,15 @@ export class ArcballControls {
   readonly rig: TrackballRig;
   enabled = true;
   enableFocus = true;
+  /** Override native candidate picking for applications with their own scene raycaster. */
+  focusPointAt?: (clientX: number, clientY: number) => Vector3 | null;
+  /** Optional radius as a fraction of the viewport's smaller half dimension. */
+  radiusFactor?: number;
   enableRotate = true;
   enablePan = true;
   enableZoom = true;
+  /** Keep the point under the cursor fixed during wheel zoom. */
+  cursorZoom = false;
   rotateSpeed = 1;
   scaleFactor = 1.1;
   /** Perspective camera distance limits, measured from the orbit pivot. */
@@ -187,11 +193,30 @@ export class ArcballControls {
   unsetMouseAction(input: MouseInput, key: Modifier = null): boolean {
     return this.#actions.delete(String(input) + (key ?? ""));
   }
-  #mouseAction(input: number | "WHEEL", e: Pointer): MouseAction | undefined {
+  #mouseAction(
+    input: number | "WHEEL",
+    e: Pick<Pointer, "ctrlKey" | "metaKey" | "shiftKey">,
+  ): MouseAction | undefined {
     return (
       this.#actions.get(String(input) + (modifier(e) ?? "")) ??
       this.#actions.get(String(input))
     );
+  }
+  /** Resolve a live pointer or wheel binding, including modifier fallback. */
+  actionFor(
+    input: number | "WHEEL",
+    event: Pick<Pointer, "ctrlKey" | "metaKey" | "shiftKey">,
+  ) {
+    return this.#mouseAction(input, event);
+  }
+  /** Parent-space point on the virtual ball or its central plane, in camera axes. */
+  projectCursor(
+    clientX: number,
+    clientY: number,
+    out: Vector3,
+    plane = false,
+  ): boolean {
+    return !!this.#surface && this.#project({ clientX, clientY }, out, plane);
   }
   readonly #startTarget = new Vector3();
   #press?: Click;
@@ -309,24 +334,26 @@ export class ArcballControls {
     const rect = this.#surface?.getBoundingClientRect();
     if (!rect?.width || !rect.height || !this.enabled || !this.enableFocus)
       return false;
-    const hit = pick(
-      this.camera,
-      ((clientX - rect.left) * 2) / rect.width - 1,
-      1 - ((clientY - rect.top) * 2) / rect.height,
-      this.candidates(),
-      this.#hits,
-      this.camera.projectionDepthRange,
-    )[0];
-    if (!hit) return false;
+    const point = this.focusPointAt
+      ? this.focusPointAt(clientX, clientY)
+      : pick(
+          this.camera,
+          ((clientX - rect.left) * 2) / rect.width - 1,
+          1 - ((clientY - rect.top) * 2) / rect.height,
+          this.candidates(),
+          this.#hits,
+          this.camera.projectionDepthRange,
+        )[0]?.point;
+    if (!point) return false;
     if (!this.enableAnimations || !this.clock || this.focusAnimationTime <= 0)
-      this.focus(hit.point);
+      this.focus(point);
     else {
       this.#stop();
       const c = this.camera,
         from = this.rig.target.clone(),
         to = c.parent
-          ? worldToLocal(c.parent, hit.point, new Vector3())
-          : hit.point.clone();
+          ? worldToLocal(c.parent, point, new Vector3())
+          : point.clone();
       const zoom = c.zoom,
         distance = this.rig.distance;
       this.#animate((elapsed) => {
@@ -413,7 +440,24 @@ export class ArcballControls {
       if (action === "FOV") {
         const delta = wheel.deltaX || Math.sign(wheel.deltaY) * 125;
         this.#lens(this.scaleFactor ** (-delta / 125));
-      } else this.#zoom(this.scaleFactor ** (-wheel.deltaY / 125));
+      } else {
+        const pointer = event as Pointer;
+        const anchored =
+          this.cursorZoom &&
+          this.enablePan &&
+          Number.isFinite(pointer.clientX) &&
+          Number.isFinite(pointer.clientY) &&
+          this.#project(pointer, this.#touchBefore, true);
+        this.#zoom(this.scaleFactor ** (-wheel.deltaY / 125));
+        if (anchored && this.#project(pointer, this.#touchAfter, true)) {
+          this.rig.target.add(
+            this.#touchBefore
+              .sub(this.#touchAfter)
+              .applyQuaternion(this.rig.rotation),
+          );
+          this.rig.applyTo(this.camera);
+        }
+      }
     }
   };
   #lens(scale: number) {
@@ -435,7 +479,7 @@ export class ArcballControls {
   #radius() {
     const c = this.camera;
     return (
-      this.rig.radius *
+      (this.radiusFactor ?? this.rig.radius) *
       (c instanceof OrthographicCamera
         ? Math.min(c.top, c.right)
         : Math.tan(c.fieldOfView / 2) *
