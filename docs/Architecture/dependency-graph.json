@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1494,
+    "totalFiles": 1496,
     "totalModules": 33,
-    "totalExports": 9769
+    "totalExports": 9784
   },
   "entryPoints": [
     {
@@ -71590,6 +71590,28 @@
               "CssLanguageServiceOptions"
             ],
             "reExport": true
+          },
+          {
+            "file": "./language/html-language-service.js",
+            "imports": [
+              "analyzeHtmlText",
+              "formatHtmlText",
+              "registerHtmlLanguageFeatures",
+              "HtmlAnalysisResult",
+              "HtmlFormatOptions",
+              "HtmlLanguageServiceOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./language/js-language-service.js",
+            "imports": [
+              "analyzeJsText",
+              "registerJsLanguageFeatures",
+              "JsAnalysisResult",
+              "JsLanguageServiceOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -72059,6 +72081,16 @@
           "CssAnalysisResult",
           "CssFormatOptions",
           "CssLanguageServiceOptions",
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures",
+          "HtmlAnalysisResult",
+          "HtmlFormatOptions",
+          "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
           "editor"
         ],
         "reExported": [
@@ -72526,7 +72558,17 @@
           "registerCssLanguageFeatures",
           "CssAnalysisResult",
           "CssFormatOptions",
-          "CssLanguageServiceOptions"
+          "CssLanguageServiceOptions",
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures",
+          "HtmlAnalysisResult",
+          "HtmlFormatOptions",
+          "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions"
         ],
         "constants": ["editor"]
       },
@@ -73514,6 +73556,137 @@
         "workspaceDependencies": [],
         "exports": ["FoldingController"],
         "classes": ["FoldingController"]
+      },
+      "packages/ui/src/editor/language/html-language-service.ts": {
+        "description": "Built-in pure-TypeScript HTML5 language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRange"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures"
+        ],
+        "interfaces": [
+          "HtmlFormatOptions",
+          "HtmlAnalysisResult",
+          "HtmlLanguageServiceOptions"
+        ],
+        "functions": [
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures"
+        ]
+      },
+      "packages/ui/src/editor/language/js-language-service.ts": {
+        "description": "Built-in pure-TypeScript JavaScript/TypeScript language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["analyzeJsText", "registerJsLanguageFeatures"],
+        "interfaces": ["JsAnalysisResult", "JsLanguageServiceOptions"],
+        "functions": ["analyzeJsText", "registerJsLanguageFeatures"]
       },
       "packages/ui/src/editor/language/json-language-service.ts": {
         "description": "Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.",
@@ -78375,6 +78548,8 @@
           "packages/ui/src/editor/language/css-language-service.ts",
           "packages/ui/src/editor/language/folding-indent.ts",
           "packages/ui/src/editor/language/folding.ts",
+          "packages/ui/src/editor/language/html-language-service.ts",
+          "packages/ui/src/editor/language/js-language-service.ts",
           "packages/ui/src/editor/language/json-language-service.ts",
           "packages/ui/src/editor/language/language-config.ts",
           "packages/ui/src/editor/language/language-registry-store.ts",
@@ -78449,18 +78624,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1494,
+    "totalTypeScriptFiles": 1496,
     "totalModules": 33,
-    "totalLinesOfCode": 473344,
-    "totalExports": 9769,
+    "totalLinesOfCode": 475451,
+    "totalExports": 9784,
     "totalClasses": 747,
-    "totalInterfaces": 1814,
-    "totalFunctions": 2626,
+    "totalInterfaces": 1819,
+    "totalFunctions": 2631,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1172,
-    "totalReExports": 5240,
-    "totalTypeOnlyImports": 1441,
+    "totalReExports": 5250,
+    "totalTypeOnlyImports": 1446,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,

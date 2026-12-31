@@ -8,6 +8,20 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog:**
+  Wired `registerJsLanguageFeatures` from `@fourjs/ui/editor` into `examples/editor/script-intellisense.ts` so the script dialog surfaces live syntax diagnostics, symbols, folding, and highlights alongside `this`/`FOUR`/`THREE`/`scene`/`camera` IntelliSense. Added full RGB `cineon`, `agx`, and `neutral` tone-mapping curves matching native `@fourjs/render` (`filmicMatrices`) and secondary-bounce linear-space distance fog in `examples/editor/path-tracer.ts` while preserving primary-surface fog display compositing.
+
+- **2026-12-30 — `@fourjs/ui/editor` built-in HTML5 language service:**
+  Added pure-TS `analyzeHtmlText`, `formatHtmlText`, and
+  `registerHtmlLanguageFeatures` (`packages/ui/src/editor/language/html-language-service.ts`),
+  providing live syntax and duplicate-attribute diagnostics (`MAX_NESTING_DEPTH = 64`),
+  outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic
+  formatting, hover docs, and tag/closing-tag/attribute/value completions. Tree-shakes
+  completely out of `ui-demo`.
+
+- **2026-12-30 — Editor CPU path tracer sprites/lines/points & Object JSON CubeTexture conversion:**
+  `examples/editor/trace-scene.ts` now tessellates `CameraFacingSprite` (via `worldMatrixForView`), line meshes (`lines`/`line-strip`/`line-loop`), and `PointCloud` / point meshes into world-space camera-aligned quads/ribbons within the 500k triangle budget, converting sRGB sprite/point tints to linear RGB for the path tracer. `examples/editor/model-world.ts` now projects 6-face SDR (`rgba8unorm`) and HDR (`rgba16float`) Object JSON `CubeTexture` backgrounds/environments into equirectangular panoramas using the exact inverse of `equirectangularToCube`, with a pure-TS PNG fallback when `document` is absent.
+
 - **2026-12-30 — `@fourjs/ui/editor` built-in CSS language service:**
   Added pure-TS `analyzeCssText`, `formatCssText`, and
   `registerCssLanguageFeatures` (`packages/ui/src/editor/language/css-language-service.ts`),
@@ -7030,3 +7044,11 @@ Script approval pins the exact source strings sent to the isolated playback work
 ## 2026-12-30 — FBX animation in editor projects
 
 FBX animation addresses model nodes and progressive channels by index. Preserve the correspondence through scene conversion and split a channel wherever a target reaches full weight. The editor supports four animated targets per mesh and rejects larger animated sets before replacing the project.
+
+## 2026-12-31 — Editor 3-axis world rotations and CPU path tracer mip filtering
+
+`examples/editor` stores optional `backgroundRotationX`/`Z` and `environmentRotationX`/`Z` (omitted when zero so existing project snapshots remain identical), round-trips full XYZ Euler angles in Object JSON, passes all three axes to `setCubeBackground`, and transforms cube directions in `sampleTraceMap` via the transposed 3x3 Euler rotation matrix (`TraceMap.rotationMatrix`). The CPU path tracer lazily builds linear-space box-filtered mip pyramids in a `WeakMap` (`trace-material.ts`) and computes primary-ray UV footprint LOD via ray-plane differentials plus bounce roughness bias (`path-tracer.ts`).
+
+## 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+`packages/ui/src/editor/language/js-language-service.ts` completes the built-in pure-TypeScript web language service quartet (`JSON`, `CSS`, `HTML5`, `JS/TS`) in `@fourjs/ui/editor` with zero external workers and zero `ui-demo` bundle impact, providing live syntax diagnostics (including `MAX_NESTING_DEPTH = 64`), outline symbols, folding ranges, identifier highlights, go-to-definition, symbol rename, hover docs, and member/local/global/keyword completions.

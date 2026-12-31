@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4423,
+    "totalFiles": 4430,
     "totalModules": 6,
-    "totalExports": 14625
+    "totalExports": 14646
   },
   "modules": {
     "benchmarks": {
@@ -3123,6 +3123,7 @@
             "file": "packages/fourjs/src/render.ts",
             "imports": [
               "decodeFloat16",
+              "encodeFloat16",
               "float16Words",
               "getCubeBackgroundSettings",
               "getEnvironmentIntensity",
@@ -3530,7 +3531,13 @@
         "internalDependencies": [
           {
             "file": "examples/editor/trace-material.ts",
-            "imports": ["channel", "colorMap", "detailNormal", "hitUV"],
+            "imports": [
+              "channel",
+              "colorMap",
+              "detailNormal",
+              "hitUV",
+              "hitUVLod"
+            ],
             "typeOnly": false
           },
           {
@@ -4175,9 +4182,14 @@
               "CompletionItemKind",
               "Range",
               "getDefaultLanguageRegistry",
+              "getDefaultMarkerService",
+              "getDefaultModelRegistry",
+              "registerJsLanguageFeatures",
               "CompletionItem",
               "EditorDisposable",
-              "LanguageRegistry"
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry"
             ],
             "typeOnly": false
           }
@@ -4613,6 +4625,7 @@
         "exports": [
           "channel",
           "colorMap",
+          "hitUVLod",
           "transformUV",
           "hitUV",
           "detailNormal"
@@ -4639,12 +4652,18 @@
           },
           {
             "file": "packages/fourjs/src/materials.ts",
-            "imports": ["StandardMaterial"],
+            "imports": ["ShaderPointMaterial", "StandardMaterial"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/math.ts",
-            "imports": ["Matrix3", "Matrix4", "Vector3", "parseColor"],
+            "imports": [
+              "Matrix3",
+              "Matrix4",
+              "Vector3",
+              "parseColor",
+              "srgbToLinear"
+            ],
             "typeOnly": false
           },
           {
@@ -4652,6 +4671,7 @@
             "imports": [
               "CameraFacingSprite",
               "Mesh",
+              "PointCloud",
               "Texture",
               "float16Words"
             ],
@@ -50378,6 +50398,30 @@
         ],
         "exports": []
       },
+      "packages/ui/tests/editor-html-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "CompletionTriggerKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "ModelRegistry",
+              "Position",
+              "Uri",
+              "analyzeHtmlText",
+              "formatHtmlText",
+              "registerHtmlLanguageFeatures"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/ui/tests/editor-interactive-widgets.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -50428,6 +50472,31 @@
             "file": "packages/ui/src/widget.ts",
             "imports": ["WidgetSkin"],
             "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-js-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "CompletionTriggerKind",
+              "DocumentHighlightKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "ModelRegistry",
+              "Position",
+              "SymbolKind",
+              "Uri",
+              "analyzeJsText",
+              "registerJsLanguageFeatures"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -79888,6 +79957,49 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry",
+              "Uri"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-intellisense.ts",
+            "imports": ["registerEditorScriptIntelliSense"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMesh", "TraceWorld"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "Vec", "ViewSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-sprites.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -80059,6 +80171,83 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-trace-primitives-and-cube-world.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/core.ts",
+            "imports": ["encodeFloat16"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh", "Texture", "liveTextureCount"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group", "PerspectiveCamera"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/assemblies.ts",
+            "imports": ["createAssembly"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["openProject"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/panorama.ts",
+            "imports": ["decodeHDR"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/point-display.ts",
+            "imports": ["pointDisplay"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceScene", "traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["initialSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-tracing.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -80194,6 +80383,58 @@
             "file": "examples/editor/types.ts",
             "imports": ["Keyframe"],
             "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "tests/integration/editor-world-rotation-and-mips.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Texture", "encodeFloat16"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["exportModel", "openProject"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-environment.ts",
+            "imports": ["sampleTraceMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-material.ts",
+            "imports": ["channel", "colorMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMesh", "TraceTexture"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "initialSettings", "Vec", "ViewSettings"],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -147143,6 +147384,28 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/html-language-service.ts",
+            "imports": [
+              "analyzeHtmlText",
+              "formatHtmlText",
+              "registerHtmlLanguageFeatures",
+              "HtmlAnalysisResult",
+              "HtmlFormatOptions",
+              "HtmlLanguageServiceOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/js-language-service.ts",
+            "imports": [
+              "analyzeJsText",
+              "registerJsLanguageFeatures",
+              "JsAnalysisResult",
+              "JsLanguageServiceOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -147687,6 +147950,16 @@
           "CssAnalysisResult",
           "CssFormatOptions",
           "CssLanguageServiceOptions",
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures",
+          "HtmlAnalysisResult",
+          "HtmlFormatOptions",
+          "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
           "editor"
         ]
       },
@@ -148554,6 +148827,142 @@
           }
         ],
         "exports": ["FoldingController"]
+      },
+      "packages/ui/src/editor/language/html-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/model-registry.ts",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRange"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "HtmlFormatOptions",
+          "HtmlAnalysisResult",
+          "HtmlLanguageServiceOptions",
+          "analyzeHtmlText",
+          "formatHtmlText",
+          "registerHtmlLanguageFeatures"
+        ]
+      },
+      "packages/ui/src/editor/language/js-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/model-registry.ts",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures"
+        ]
       },
       "packages/ui/src/editor/language/json-language-service.ts": {
         "externalDependencies": [],
@@ -153241,19 +153650,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4423,
-    "totalSourceFiles": 4423,
+    "totalTypeScriptFiles": 4430,
+    "totalSourceFiles": 4430,
     "totalModules": 6,
-    "totalLinesOfCode": 1157537,
-    "totalExports": 14625,
+    "totalLinesOfCode": 1162055,
+    "totalExports": 14646,
     "entryRoots": 78,
-    "reachableFiles": 1492,
+    "reachableFiles": 1494,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2218,
+    "totalTypeOnlyImports": 2225,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -153262,12 +153671,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
-    "totalInterfaces": 1991,
-    "totalFunctions": 3805,
+    "totalInterfaces": 1996,
+    "totalFunctions": 3811,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,
-    "totalReExports": 5319
+    "totalReExports": 5329
   },
   "reachability": {
     "roots": [
@@ -153350,7 +153759,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1492,
+    "reachableCount": 1494,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
