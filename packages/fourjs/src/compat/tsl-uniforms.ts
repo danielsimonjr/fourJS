@@ -23,6 +23,7 @@ import {
   type ShaderDrawContext,
 } from "@fourjs/render";
 import { tslAttributeHooks } from "./tsl-attribute-bindings.js";
+import { syncTslStorage } from "./tsl-storage-registry.js";
 import {
   node,
   snapshot,
@@ -159,6 +160,7 @@ export function bindTslUniforms(
     delta = names.has(SHADER_DELTA_TIME_UNIFORM),
     index = names.has(SHADER_FRAME_ID_UNIFORM);
   const exposure = names.has("fourToneMappingExposure");
+  const hasStorage = material.reflection.storage.length > 0;
   const hooks = tslAttributeHooks(builder, material);
   if (
     !active.length &&
@@ -166,6 +168,7 @@ export function bindTslUniforms(
     !delta &&
     !index &&
     !exposure &&
+    !hasStorage &&
     !hooks &&
     !onMaterial
   )
@@ -181,6 +184,7 @@ export function bindTslUniforms(
           }
         : (onMaterial ?? hooks?.material),
     frame(context) {
+      if (hasStorage) syncTslStorage(material);
       for (const [name, slot] of active) apply(material, name, slot);
       if (exposure) updateShaderToneMappingExposure(context);
       if (index)
