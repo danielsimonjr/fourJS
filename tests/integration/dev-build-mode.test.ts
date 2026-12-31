@@ -106,10 +106,10 @@ interface Bundles {
 }
 
 /** Bundles {@link ENTRY_SOURCE} once per build mode and returns both outputs. */
-async function bundleBothModes(): Promise<Bundles> {
+async function bundleBothModes(source = ENTRY_SOURCE): Promise<Bundles> {
   mkdirSync(scratchDirectory, { recursive: true });
   const entry = join(scratchDirectory, "entry.ts");
-  writeFileSync(entry, ENTRY_SOURCE);
+  writeFileSync(entry, source);
 
   const run = async (define: Record<string, string>): Promise<string> => {
     const result = await build({
@@ -159,6 +159,18 @@ describe("A-4 — the production define strips what it says it strips", () => {
       ).not.toContain(marker);
     },
   );
+
+  it("removes the legacy Clock warning while keeping its timing API", async () => {
+    const clock = await bundleBothModes(
+      'export { Clock } from "fourJS/compat/three";',
+    );
+    expect(clock.development).toContain("Clock is deprecated");
+    expect(clock.production).not.toContain("Clock is deprecated");
+    for (const code of [clock.development, clock.production]) {
+      expect(code).toContain("getElapsedTime");
+      expect(code).toContain("getDelta");
+    }
+  });
 
   it("leaves the identifier itself out of both bundles' runtime path", () => {
     // Development keeps the `typeof __FOUR_DEV__` guard, which is what makes
@@ -300,6 +312,10 @@ const GATED: ReadonlyMap<string, string> = new Map([
   [
     join("packages", "assets", "src", "gltf.ts"),
     "§78's ignored-feature notices (A-19, 2026-08-29). Message only: every ignored feature is recorded unconditionally in GltfAsset.ignored — the §33 evidence is the determinism suite's pinned digest, which is computed over the parse output and holds in both builds — and only the console.warn naming each feature moves with the flag. Parsing is IO, runs before any fixed step, and its output is a pure function of the input bytes either way",
+  ],
+  [
+    join("packages", "fourjs", "src", "compat", "time.ts"),
+    "Clock constructor deprecation warning. The guard only emits a diagnostic. Initial fields, timestamp reads, elapsed time and auto-start follow the same path in both builds. No simulation or serialized state depends on the warning.",
   ],
   [
     join("packages", "fourjs", "src", "gltf.ts"),

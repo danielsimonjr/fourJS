@@ -36,6 +36,40 @@ const changesets = publish.steps.find((step) =>
   step.uses?.startsWith("changesets/action@"),
 );
 
+test("routes auxiliary checks to the selected runner and keeps fork PRs hosted", () => {
+  const repository = "owner/fourJS";
+  const configured = { CI_RUNNER: "evo-x2" };
+  for (const job of [work.jobs.scope, ci.jobs.ci]) {
+    const select = (name, vars = configured) =>
+      evaluateExpression(job["runs-on"], {
+        github: {
+          repository,
+          event_name: "pull_request",
+          event: {
+            pull_request: { head: { repo: { full_name: name, fork: true } } },
+          },
+        },
+        vars,
+      });
+    assert.equal(select(repository), configured.CI_RUNNER);
+    assert.equal(select(repository, {}), "ubuntu-slim");
+    assert.equal(select("elsewhere/fourJS"), "ubuntu-slim");
+    assert.equal(select(undefined), "ubuntu-slim");
+  }
+  for (const [job, fallback] of [
+    [workflow("benchmark-trends").jobs.measure, "ubuntu-24.04"],
+    [verifyRelease.jobs.candidate, "ubuntu-slim"],
+  ]) {
+    assert.equal(
+      evaluateExpression(job["runs-on"], { vars: configured }),
+      configured.CI_RUNNER,
+    );
+    assert.equal(evaluateExpression(job["runs-on"], { vars: {} }), fallback);
+  }
+  assert.equal(release.jobs.build["runs-on"], "ubuntu-latest");
+  assert.equal(publish["runs-on"], "ubuntu-latest");
+});
+
 test("checks main pushes for full PR evidence and preserves the standalone PR and dispatch gate", () => {
   assert.deepEqual(release.on.push.branches, ["main"]);
   assert.deepEqual(Object.keys(ci.on).sort(), [
@@ -536,28 +570,40 @@ test("runtime, Pages and visual jobs use the configured runner only for trusted 
   }
 });
 
-test("only shared runtime jobs receive additional browser time", () => {
+test("limit simultaneous software rendering and adjust build time on shared runners", () => {
+  const { build, deploy } = workflow("docs").jobs;
   const { runtime } = work.jobs;
   const browser = runtime.steps.find((step) => step.id === "browser");
-  for (const [label, head, minutes] of [
-    ["", "owner/fourJS", 30],
-    ["evo-x2", "owner/fourJS", 90],
-    ["evo-x2", "fork/fourJS", 30],
-    ["evo-x2", null, 30],
+  for (const [label, head, runtimeMinutes, buildMinutes, parallel] of [
+    ["", "owner/fourJS", 30, 15, 2],
+    ["evo-x2", "owner/fourJS", 90, 30, 1],
+    ["evo-x2", "fork/fourJS", 30, 15, 2],
+    ["evo-x2", null, 30, 15, 2],
+    ["evo-x2", undefined, 90, 30, 1],
+    ["", undefined, 30, 15, 2],
   ]) {
-    const github = {
-      repository: "owner/fourJS",
-      event_name: "pull_request",
-      event: { pull_request: { head: { repo: { full_name: head } } } },
+    const context = {
+      github: {
+        repository: "owner/fourJS",
+        event_name: head === undefined ? "push" : "pull_request",
+        event: { pull_request: { head: { repo: { full_name: head } } } },
+      },
+      vars: { CI_RUNNER: label },
     };
     assert.equal(
-      evaluateExpression(runtime["timeout-minutes"], {
-        github,
-        vars: { CI_RUNNER: label },
-      }),
-      minutes,
+      evaluateExpression(runtime.strategy["max-parallel"], context),
+      parallel,
+    );
+    assert.equal(
+      evaluateExpression(runtime["timeout-minutes"], context),
+      runtimeMinutes,
+    );
+    assert.equal(
+      evaluateExpression(build["timeout-minutes"], context),
+      buildMinutes,
     );
   }
+  assert.equal(deploy["timeout-minutes"], 16);
   for (const [environment, minutes] of [
     ["github-hosted", 20],
     ["self-hosted", 75],

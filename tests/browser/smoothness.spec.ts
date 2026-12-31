@@ -26,7 +26,7 @@
  *
  * 1. **Nothing stalls** — every consecutive frame pair differs in pixels.
  * 2. **The rate is right** — each interval's angular displacement matches
- *    ω × (elapsed wall-clock) to within a factor of {@link RATE_TOLERANCE}.
+ *    ω × elapsed browser time to within a factor of {@link RATE_TOLERANCE}.
  *    Both directions matter: too large is a jump (a dropped or double-applied
  *    step), too small is a stutter or a partially stalled loop.
  * 3. **Nothing teleports or freezes** — the six displacements agree with each
@@ -419,7 +419,7 @@ const DRAW_BUDGET_SECONDS = 5;
 
 // --- measurement ------------------------------------------------------------
 
-/** A screenshot plus the wall-clock window its pixels were captured within. */
+/** A screenshot and the interval in which its pixels were captured. */
 interface Sample {
   readonly image: DecodedImage;
   /** Milliseconds, before `screenshot()` was called. */
@@ -665,7 +665,8 @@ async function waitForDrawnFrame(canvas: Locator): Promise<DecodedImage> {
  * Takes {@link SAMPLE_COUNT} timestamped screenshots ~{@link
  * SAMPLE_INTERVAL_SECONDS} apart.
  *
- * The wait is measured from the end of the previous capture, so a slow
+ * With a paused browser clock the pixels and both timestamps refer to
+ * the same instant. On a live clock the wait starts after capture, so a slow
  * screenshot lengthens the interval rather than eating it — the bracket in
  * {@link angleBracketFor} then accounts for the real spacing. Use monotonic
  * elapsed time because system clock corrections during capture can make the
@@ -674,13 +675,24 @@ async function waitForDrawnFrame(canvas: Locator): Promise<DecodedImage> {
 async function collectSamples(
   page: Page,
   canvas: Locator,
+  paused = false,
 ): Promise<readonly Sample[]> {
   const samples: Sample[] = [];
   for (let i = 0; i < SAMPLE_COUNT; i++) {
-    if (i > 0) await waitForFrames(page, framesFor(SAMPLE_INTERVAL_SECONDS));
-    const startedAt = performance.now();
-    const image = await grab(canvas);
-    samples.push({ image, startedAt, finishedAt: performance.now() });
+    if (paused) {
+      if (i > 0) await page.clock.runFor(SAMPLE_INTERVAL_SECONDS * 1000);
+      const time = await page.evaluate(() => performance.now());
+      samples.push({
+        image: await grab(canvas),
+        startedAt: time,
+        finishedAt: time,
+      });
+    } else {
+      if (i > 0) await waitForFrames(page, framesFor(SAMPLE_INTERVAL_SECONDS));
+      const startedAt = performance.now();
+      const image = await grab(canvas);
+      samples.push({ image, startedAt, finishedAt: performance.now() });
+    }
   }
   return samples;
 }
@@ -720,7 +732,23 @@ test.describe("§106: moving primitives render smoothly under fixed-step simulat
   test("motion is continuous: each interval's angular displacement matches ω × elapsed", async ({
     page,
   }) => {
+    // A shared software renderer can spend over two seconds between
+    // screenshots. Beyond half a revolution, wrapping the displacement
+    // into (-π, π] makes forward motion appear to reverse. Pace these
+    // captures at 150 ms and leave the live-frame stall test above intact.
+    const paused = process.env["RUNNER_ENVIRONMENT"] === "self-hosted";
+    if (paused) {
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(60_000);
+    }
     const errors = await openExample(page);
+    if (paused) {
+      await expect(page.locator("#status")).toHaveAttribute(
+        "data-state",
+        "running",
+      );
+      await page.clock.runFor(64);
+    }
     const canvas = page.locator("#scene");
     await expect(canvas).toBeVisible();
     const first = await waitForDrawnFrame(canvas);
@@ -729,7 +757,7 @@ test.describe("§106: moving primitives render smoothly under fixed-step simulat
       "canvas never drew, so there is no motion to measure",
     ).toBeGreaterThanOrEqual(MINIMUM_DISTINCT_COLORS);
 
-    const samples = await collectSamples(page, canvas);
+    const samples = await collectSamples(page, canvas, paused);
 
     // 1. The orbiter is findable and on its circle in every sample.
     const fixes = samples.map((sample, index) => {
