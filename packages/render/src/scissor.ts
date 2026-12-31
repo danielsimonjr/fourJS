@@ -3,8 +3,8 @@
  * drawing-buffer pixels, cheaper than a stencil mask and only for that case.
  *
  * The view already sets a scissor from `view.rect`. A per-item rectangle
- * **intersects** that view rect; after the draw the backend restores the view
- * rect. Default-off: a scene that never names a scissor issues the same
+ * **intersects** the view’s raster clip. After drawing, the backend restores
+ * that clip. Default-off: a scene that never names a scissor issues the same
  * scissor calls it issued before this module existed.
  *
  * Coordinates match §48 / §7a: origin at the **bottom-left**, +Y up. A
@@ -63,4 +63,41 @@ export function intersectScissor(
     width: Math.max(0, right - x),
     height: Math.max(0, top - y),
   };
+}
+
+/**
+ * Resolve the clear and draw clips for one WebGL or WebGPU view. A surface
+ * clear may reach outside the viewport, but never past the caller’s scissor.
+ * Return the original viewport for an unclipped draw. The camera and shader
+ * viewport always use the original rectangle independently of these clips.
+ */
+export function resolveViewScissors(
+  view: { readonly clearSurface?: boolean; readonly scissor?: ScissorRect },
+  rect: ScissorRect,
+  width: number,
+  height: number,
+): { clear: ScissorRect; draw: ScissorRect } {
+  const clip = view.scissor;
+  if (!clip && !view.clearSurface) return { clear: rect, draw: rect };
+  const surface = { x: 0, y: 0, width, height };
+  if (!clip) return { clear: surface, draw: rect };
+  assertPixelScissor(clip);
+  const bounded = intersectScissor(surface, clip);
+  const draw = intersectScissor(rect, bounded);
+  return { clear: view.clearSurface ? bounded : draw, draw };
+}
+
+/** Check an optional scene or effect scissor before passing coordinates to a raster backend. */
+export function assertPixelScissor(clip: ScissorRect): void {
+  if (
+    !Number.isSafeInteger(clip.x) ||
+    !Number.isSafeInteger(clip.y) ||
+    !Number.isSafeInteger(clip.width) ||
+    !Number.isSafeInteger(clip.height) ||
+    clip.width < 0 ||
+    clip.height < 0
+  )
+    throw new RangeError(
+      "Expected a pixel scissor with integer coordinates and nonnegative extents.",
+    );
 }

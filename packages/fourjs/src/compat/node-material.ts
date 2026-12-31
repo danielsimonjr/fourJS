@@ -3,6 +3,7 @@ import {
   createNormalMaterial,
   NodeMaterialBuilder,
   type NodeMaterial as NativeGraph,
+  type NodeMaterialOptions,
   type ShaderExpression,
 } from "@fourjs/materials";
 import {
@@ -17,7 +18,9 @@ import type { MaterialParameters } from "./material.js";
 import { alphaThreshold, flag, TextureBinding } from "./surface-materials.js";
 import type { Texture } from "./texture.js";
 import { snapshot, type TslNode } from "./tsl-core.js";
-import { bindTslTextures } from "./tsl-textures.js";
+import { withMaterialContext } from "./tsl-material-context.js";
+import { bindTslTextures, tslTextureChannelsChanged } from "./tsl-textures.js";
+import { bindTslStorage } from "./tsl-storage-registry.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
 /** Typed graph inputs. A fragment override replaces the complete surface, including lighting. */
@@ -133,13 +136,26 @@ export class NodeMaterial extends GraphMaterial {
   protected tint(b: NodeMaterialBuilder) {
     return this.colorNode ? rgba(b, this.colorNode, "colorNode") : undefined;
   }
-  protected unlit() {
-    const builder = new NodeMaterialBuilder();
+  /** Stroke templates interpolate their own endpoint colors instead of the base vertex attribute. */
+  protected vertexColor(builder: NodeMaterialBuilder) {
+    return builder.attribute("color");
+  }
+  protected vertex(builder: NodeMaterialBuilder) {
     const position = this.position(builder);
     if (position)
       builder.output.positionOffset = position.subtract(
         builder.attribute("position"),
       );
+  }
+  protected compileUnlit(
+    builder: NodeMaterialBuilder,
+    options: NodeMaterialOptions,
+  ) {
+    return builder.build(options);
+  }
+  protected unlit() {
+    const builder = new NodeMaterialBuilder();
+    this.vertex(builder);
     if (this.fragmentNode) {
       builder.output.color = rgba(builder, this.fragmentNode, "fragmentNode");
     } else {
@@ -152,7 +168,7 @@ export class NodeMaterial extends GraphMaterial {
           .swizzle("xy");
         color = color.multiply(builder.sampler("map", uv));
       }
-      if (this.vertexColors) color = color.multiply(builder.attribute("color"));
+      if (this.vertexColors) color = color.multiply(this.vertexColor(builder));
       const opacity =
         this.transparent || this.alphaTest ? this.coverage(builder) : undefined;
       if (opacity)
@@ -172,7 +188,7 @@ export class NodeMaterial extends GraphMaterial {
     }
     return {
       builder,
-      graph: builder.build({
+      graph: this.compileUnlit(builder, {
         transparent: this.transparent,
         textures:
           this.albedo.native && !this.colorNode && !this.fragmentNode
@@ -195,6 +211,7 @@ export class NodeMaterial extends GraphMaterial {
     if (
       !this.nativeMaterial ||
       changed ||
+      tslTextureChannelsChanged(this.nativeMaterial) ||
       this.#compiled?.length !== state.length ||
       state.some((value, i) => value !== this.#compiled?.[i])
     ) {
@@ -202,11 +219,14 @@ export class NodeMaterial extends GraphMaterial {
         builder,
         graph: next,
         lit,
-      } = this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface();
+      } = withMaterialContext(this, () =>
+        this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface(),
+      );
       let lookup: NativeTexture | undefined;
       try {
         bindTslUniforms(builder, next, lit ? hemisphereHook(next) : undefined);
         bindTslTextures(builder, next);
+        bindTslStorage(builder, next);
         if (
           next.reflection.textures.some(
             (texture) => texture.name === "fourDfgLut",

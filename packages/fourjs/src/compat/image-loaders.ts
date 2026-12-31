@@ -14,8 +14,8 @@ import {
   SRGBColorSpace,
   DataTexture,
   Texture,
-  type ByteImage,
 } from "./texture.js";
+import type { DataImage } from "./image-utils.js";
 
 type Progress = Parameters<Loader["load"]>[2];
 type Errors = Parameters<Loader["load"]>[3];
@@ -156,38 +156,7 @@ export class ImageBitmapLoader extends RasterLoader<BitmapImage> {
     assets: AssetManager<AbortSignal>,
     options: AssetLoadOptions,
   ) {
-    const settings = { ...this.options };
-    const { createImageBitmap } = globalThis as {
-      createImageBitmap?: (
-        blob: Blob,
-        options: BitmapDecodeOptions,
-      ) => Promise<BitmapImage>;
-    };
-    if (!createImageBitmap)
-      throw new Error("ImageBitmap loading needs createImageBitmap.");
-    return decode(url, assets, options, async (blob) => {
-      if (
-        settings.resizeWidth !== undefined ||
-        settings.resizeHeight !== undefined
-      ) {
-        const header = probeImage(await blob.arrayBuffer())!;
-        const w =
-          settings.resizeWidth ??
-          Math.ceil((header.width * settings.resizeHeight!) / header.height);
-        const h =
-          settings.resizeHeight ??
-          Math.ceil((header.height * settings.resizeWidth!) / header.width);
-        if (
-          !Number.isSafeInteger(w) ||
-          !Number.isSafeInteger(h) ||
-          w < 1 ||
-          h < 1 ||
-          w * h * 4 > DEFAULT_MAXIMUM_DECODED_BYTES
-        )
-          throw new RangeError("Invalid image resize dimensions.");
-      }
-      return createImageBitmap(blob, settings);
-    });
+    return readBitmap(url, assets, options, { ...this.options });
   }
   override load(
     url: string,
@@ -307,12 +276,12 @@ export class CubeTextureLoader extends RasterLoader<CubeTexture> {
   }
 }
 
-/** Parsed image and sampler settings for a packed unsigned-byte texture. */
+/** Parsed image and sampler settings for a packed numeric texture. */
 export interface DecodedTexture {
-  image?: ByteImage;
+  image?: DataImage;
   width?: number;
   height?: number;
-  data?: Uint8Array;
+  data?: NonNullable<DataImage["data"]>;
   wrapS?: number;
   wrapT?: number;
   magFilter?: number;
@@ -325,15 +294,21 @@ export interface DecodedTexture {
   anisotropy?: number;
 }
 
-/** Base for format-specific packed byte decoders. Override parse to interpret file bytes. */
+/** Base for synchronous and asynchronous packed numeric decoders. Override parse to interpret file bytes. */
 export class DataTextureLoader extends Loader<DataTexture> {
   /** Allocate a texture before the file arrives. */
   createDataTexture(): DataTexture {
     return new DataTexture();
   }
   /** Override in the file format loader. */
-  parse(_data: ArrayBuffer): DecodedTexture {
+  parse(_data: ArrayBuffer): DecodedTexture | Promise<DecodedTexture> {
     throw new TypeError("A data texture loader must implement parse.");
+  }
+  /** Capture format-specific settings before starting asynchronous transport. */
+  protected parserForRequest(): (
+    data: ArrayBuffer,
+  ) => DecodedTexture | Promise<DecodedTexture> {
+    return (data) => this.parse(data);
   }
   override load(
     url: string,
@@ -342,10 +317,13 @@ export class DataTextureLoader extends Loader<DataTexture> {
     onError?: Errors,
   ): DataTexture {
     const texture = this.createDataTexture();
+    const parse = this.parserForRequest();
     let info: DecodedTexture;
     void this.request(
       url,
       (result) => {
+        if (texture.disposed)
+          throw new Error("Cannot populate a disposed data texture.");
         const { image, width, height, data } = info;
         const source =
           image ??
@@ -354,10 +332,16 @@ export class DataTextureLoader extends Loader<DataTexture> {
             : null);
         if (
           !source?.data ||
-          !(source.data instanceof Uint8Array) ||
+          !(
+            source.data instanceof Uint8Array ||
+            source.data instanceof Uint16Array ||
+            source.data instanceof Float32Array
+          ) ||
           source.data.byteLength > DEFAULT_MAXIMUM_DECODED_BYTES
         )
-          throw new TypeError("Expected packed unsigned-byte texture pixels.");
+          throw new TypeError(
+            "Expected packed unsigned-byte, half-float or float pixels within the decode limit.",
+          );
         const settings = {
           image: source,
           wrapS: info.wrapS,
@@ -383,10 +367,50 @@ export class DataTextureLoader extends Loader<DataTexture> {
       onProgress,
       onError ?? reportLoadFailure,
       async (url, assets, options) => {
-        info = this.parse(await assets.load(url, binaryLoader, options));
+        info = await parse(await assets.load(url, binaryLoader, options));
         return texture;
       },
     );
     return texture;
   }
+}
+
+/** Decode a bounded bitmap with caller-selected color conversion and orientation. Close the result after use. */
+export function readBitmap(
+  url: string,
+  assets: AssetManager<AbortSignal>,
+  options: AssetLoadOptions,
+  settings: BitmapDecodeOptions,
+) {
+  const { createImageBitmap } = globalThis as {
+    createImageBitmap?: (
+      blob: Blob,
+      options: BitmapDecodeOptions,
+    ) => Promise<BitmapImage>;
+  };
+  if (!createImageBitmap)
+    throw new Error("ImageBitmap loading needs createImageBitmap.");
+  return decode(url, assets, options, async (blob) => {
+    if (
+      settings.resizeWidth !== undefined ||
+      settings.resizeHeight !== undefined
+    ) {
+      const header = probeImage(await blob.arrayBuffer())!;
+      const w =
+        settings.resizeWidth ??
+        Math.ceil((header.width * settings.resizeHeight!) / header.height);
+      const h =
+        settings.resizeHeight ??
+        Math.ceil((header.height * settings.resizeWidth!) / header.width);
+      if (
+        !Number.isSafeInteger(w) ||
+        !Number.isSafeInteger(h) ||
+        w < 1 ||
+        h < 1 ||
+        w * h * 4 > DEFAULT_MAXIMUM_DECODED_BYTES
+      )
+        throw new RangeError("Invalid image resize dimensions.");
+    }
+    return createImageBitmap(blob, settings);
+  });
 }
