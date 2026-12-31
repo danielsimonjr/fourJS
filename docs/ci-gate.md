@@ -36,4 +36,3 @@ a maintainer re-runs it; there are no fork pull requests today.
 An open pull request whose checks finished before this gate reached main has no
 ci-gate status until something re-evaluates it: a new push, merging main into
 the branch, or a re-run of one of its workflows.
-
