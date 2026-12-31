@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4454
+**Total files**: 4457
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1425 | A `src`-area file that an entry root reaches.                                                |
+| `reachable`   |     1427 | A `src`-area file that an entry root reaches.                                                |
 | `build-entry` |      100 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2630 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2631 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      155 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4454** |                                                                                              |
+| **Total**     | **4457** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   155 |
-| `src`        |  1541 |
-| `tests`      |  2630 |
+| `src`        |  1543 |
+| `tests`      |  2631 |
 | `tools`      |    73 |
 
 ## Per-package counts
@@ -65,7 +65,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/scene`          |    83 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    90 |
-| `@fourjs/ui`             |   141 |
+| `@fourjs/ui`             |   144 |
 | `@fourjs/wasm-kernels`   |    25 |
 | `fourJS`                 |   713 |
 
@@ -692,7 +692,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/assets/tests/record-load.test.ts`                             | @fourjs/assets         | tests      | test        |   123 |
 | `packages/assets/tests/rgbe-precision.test.mjs`                         | @fourjs/assets         | tests      | test        |    78 |
 | `packages/assets/tests/rgbe.test.ts`                                    | @fourjs/assets         | tests      | test        |   237 |
-| `packages/assets/tests/rhino-archive.test.ts`                           | @fourjs/assets         | tests      | test        |   246 |
+| `packages/assets/tests/rhino-archive.test.ts`                           | @fourjs/assets         | tests      | test        |   273 |
 | `packages/assets/tests/rhino-curve-records.test.ts`                     | @fourjs/assets         | tests      | test        |   193 |
 | `packages/assets/tests/rhino-fixture.ts`                                | @fourjs/assets         | tests      | test        |     7 |
 | `packages/assets/tests/rhino-hostile.test.ts`                           | @fourjs/assets         | tests      | test        |   287 |
@@ -3287,7 +3287,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/code-editor.ts`                                 | @fourjs/ui             | src        | reachable   |  1987 |
 | `packages/ui/src/editor/diff-editor-helpers.ts`                         | @fourjs/ui             | src        | reachable   |   645 |
 | `packages/ui/src/editor/diff-editor.ts`                                 | @fourjs/ui             | src        | reachable   |   980 |
-| `packages/ui/src/editor/index.ts`                                       | @fourjs/ui             | src        | build-entry |   667 |
+| `packages/ui/src/editor/index.ts`                                       | @fourjs/ui             | src        | build-entry |   686 |
 | `packages/ui/src/editor/interaction/accessibility.ts`                   | @fourjs/ui             | src        | reachable   |   695 |
 | `packages/ui/src/editor/interaction/clipboard-ime.ts`                   | @fourjs/ui             | src        | reachable   |  1040 |
 | `packages/ui/src/editor/interaction/context-keys.ts`                    | @fourjs/ui             | src        | reachable   |   411 |
@@ -3308,9 +3308,11 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/language/language-registry-store.ts`            | @fourjs/ui             | src        | reachable   |   572 |
 | `packages/ui/src/editor/language/language-registry.ts`                  | @fourjs/ui             | src        | reachable   |  1079 |
 | `packages/ui/src/editor/language/languages-facade.ts`                   | @fourjs/ui             | src        | reachable   |   377 |
+| `packages/ui/src/editor/language/markdown-language-service.ts`          | @fourjs/ui             | src        | reachable   |   624 |
 | `packages/ui/src/editor/language/monarch-grammars.ts`                   | @fourjs/ui             | src        | reachable   |   985 |
 | `packages/ui/src/editor/language/monarch-tokenizer.ts`                  | @fourjs/ui             | src        | reachable   |  1017 |
 | `packages/ui/src/editor/language/provider-types.ts`                     | @fourjs/ui             | src        | reachable   |  1043 |
+| `packages/ui/src/editor/language/python-language-service.ts`            | @fourjs/ui             | src        | reachable   |   726 |
 | `packages/ui/src/editor/language/semantic-tokens.ts`                    | @fourjs/ui             | src        | reachable   |   389 |
 | `packages/ui/src/editor/language/snippets.ts`                           | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/themes.ts`                             | @fourjs/ui             | src        | reachable   |   905 |
@@ -3384,6 +3386,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-interactive-widgets.test.ts`                  | @fourjs/ui             | tests      | test        |  1512 |
 | `packages/ui/tests/editor-keybindings.test.ts`                          | @fourjs/ui             | tests      | test        |   968 |
 | `packages/ui/tests/editor-languages.test.ts`                            | @fourjs/ui             | tests      | test        |  1955 |
+| `packages/ui/tests/editor-markdown-python-service.test.ts`              | @fourjs/ui             | tests      | test        |   399 |
 | `packages/ui/tests/editor-markers.test.ts`                              | @fourjs/ui             | tests      | test        |  1174 |
 | `packages/ui/tests/editor-minimap.test.ts`                              | @fourjs/ui             | tests      | test        |  1100 |
 | `packages/ui/tests/editor-monarch.test.ts`                              | @fourjs/ui             | tests      | test        |  1235 |
