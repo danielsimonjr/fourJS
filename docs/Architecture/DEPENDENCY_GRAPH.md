@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 62 files
+- **packages/fourjs/compat**: 71 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 345            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 354            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10417,6 +10417,66 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/csm/CSM.ts` - CSM module
+
+**Internal Dependencies:**
+
+| File                | Imports                                         | Type               |
+| ------------------- | ----------------------------------------------- | ------------------ |
+| `../../math.js`     | `Box3, Matrix4, Vector3`                        | Import             |
+| `../../cameras.js`  | `Camera, OrthographicCamera, PerspectiveCamera` | Import (type-only) |
+| `../../lights.js`   | `DirectionalLight`                              | Import             |
+| `../../object3d.js` | `Object3D`                                      | Import (type-only) |
+| `./CSMFrustum.js`   | `CSMFrustum`                                    | Import             |
+
+**Exports:**
+
+- Classes: `CSM`
+- Interfaces: `CSMParameters`
+- Types: `CSMSplitMode`
+
+---
+
+### `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts` - CSMFrustum module
+
+**Internal Dependencies:**
+
+| File            | Imports            | Type   |
+| --------------- | ------------------ | ------ |
+| `../../math.js` | `Matrix4, Vector3` | Import |
+
+**Exports:**
+
+- Classes: `CSMFrustum`
+- Interfaces: `CSMFrustumParameters`
+
+---
+
+### `packages/fourjs/src/compat/addons/csm/CSMHelper.ts` - CSMHelper module
+
+**Workspace Dependencies:**
+
+| Package             | Import           |
+| ------------------- | ---------------- |
+| `@fourjs/geometry`  | `BufferGeometry` |
+| `@fourjs/materials` | `UnlitMaterial`  |
+| `@fourjs/render`    | `Mesh`           |
+
+**Internal Dependencies:**
+
+| File                | Imports              | Type               |
+| ------------------- | -------------------- | ------------------ |
+| `../../math.js`     | `Vector3`            | Import             |
+| `../../object3d.js` | `Group, Object3D`    | Import             |
+| `../../cameras.js`  | `OrthographicCamera` | Import (type-only) |
+| `./CSM.js`          | `CSM`                | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CSMHelper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -10580,6 +10640,24 @@ graph LR
 **Exports:**
 
 - Classes: `LightProbeGridWebGL`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts` - LightProbeGenerator module
+
+**Internal Dependencies:**
+
+| File               | Imports                        | Type   |
+| ------------------ | ------------------------------ | ------ |
+| `../../math.js`    | `SphericalHarmonics3, Vector3` | Import |
+| `../../lights.js`  | `LightProbe`                   | Import |
+| `../../basic.js`   | `Color`                        | Import |
+| `../../texture.js` | `SRGBColorSpace`               | Import |
+
+**Exports:**
+
+- Classes: `LightProbeGenerator`
+- Interfaces: `CubeFaceImage`, `CubeTextureLike`, `CubePixelReader`, `CubeRenderTargetLike`
 
 ---
 
@@ -10855,6 +10933,31 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts` - ConvexObjectBreaker module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `ConvexHull, convexGeometry, fractureConvexHull, measureConvexHull, splitConvexHull, ConvexSolid, Point3D` |
+| `@fourjs/math`     | `createMulberry32`                                                                                         |
+
+**Internal Dependencies:**
+
+| File                | Imports                   | Type   |
+| ------------------- | ------------------------- | ------ |
+| `../../geometry.js` | `BufferGeometry`          | Import |
+| `../../math.js`     | `Matrix4, Plane, Vector3` | Import |
+| `../../mesh.js`     | `Mesh, MeshSurface`       | Import |
+
+**Exports:**
+
+- Classes: `ConvexObjectBreaker`
+- Interfaces: `CutByPlaneOutput`
+- Types: `BreakableMesh`
+
+---
+
 ### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Initializes a 3D Rapier physics simulation backed natively by
 
 **Workspace Dependencies:**
@@ -10880,6 +10983,84 @@ graph LR
 - Interfaces: `MeshPhysicsUserData`, `RapierPhysicsController`
 - Types: `PhysicsMesh`
 - Functions: `RapierPhysics`
+
+---
+
+### `packages/fourjs/src/compat/addons/textures/FlakesTexture.ts` - FlakesTexture module
+
+**Workspace Dependencies:**
+
+| Package          | Import                               |
+| ---------------- | ------------------------------------ |
+| `@fourjs/render` | `createFlakeNormalMap, FlakeSurface` |
+
+**Exports:**
+
+- Classes: `FlakesTexture`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts` - GeometryCompressionUtils module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `dequantizeAttribute, packOctNormals, packUnsignedNormals, quantizeAttribute, quantizeUvs, unpackOctNormals, unpackUnsignedNormals, QuantizedAttribute` |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                                                                  | Type   |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | ------ |
+| `../../geometry.js` | `Int8BufferAttribute, Int16BufferAttribute, Uint8BufferAttribute, Uint16BufferAttribute, BufferGeometry` | Import |
+
+**Exports:**
+
+- Types: `NormalCompressionEncoding`
+- Functions: `compressNormals`, `compressPositions`, `compressUvs`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts` - MeshletGeometryUtils module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletSet` |
+
+**Internal Dependencies:**
+
+| File                | Imports          | Type               |
+| ------------------- | ---------------- | ------------------ |
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `CreateMeshletsOptions`, `MeshletResult`
+- Functions: `createMeshlets`
+- Constants: `MAX_LODS`, `MESHLET_SIZE`, `ready`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/UVsDebug.ts` - UVsDebug module
+
+**Workspace Dependencies:**
+
+| Package            | Import        |
+| ------------------ | ------------- |
+| `@fourjs/geometry` | `uvLayoutSvg` |
+
+**Internal Dependencies:**
+
+| File                | Imports          | Type               |
+| ------------------- | ---------------- | ------------------ |
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `UVsDebugCanvas`
+- Functions: `UVsDebug`
 
 ---
 
@@ -30833,48 +31014,48 @@ graph LR
 
 ### File Import/Export Matrix
 
-| File                                             | Imports From | Exports To |
-| ------------------------------------------------ | ------------ | ---------- |
-| `packages/render/src/index`                      | 175 files    | 0 files    |
-| `packages/assets/src/index`                      | 101 files    | 0 files    |
-| `packages/geometry/src/index`                    | 97 files     | 0 files    |
-| `packages/materials/src/index`                   | 85 files     | 0 files    |
-| `packages/geometry/src/buffer-geometry`          | 4 files      | 70 files   |
-| `packages/materials/src/node-material-builder`   | 5 files      | 59 files   |
-| `packages/render/src/render-target`              | 3 files      | 60 files   |
-| `packages/render-webgl/src/gl-program`           | 7 files      | 52 files   |
-| `packages/assets/src/asset-manager`              | 5 files      | 53 files   |
-| `packages/render/src/texture`                    | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                   | 53 files     | 0 files    |
-| `packages/assets/src/model-package`              | 0 files      | 52 files   |
-| `packages/ui/src/editor/model/uri-events`        | 1 file       | 51 files   |
-| `packages/render/src/effect-pass`                | 3 files      | 47 files   |
-| `packages/render-webgpu/src/index`               | 50 files     | 0 files    |
-| `packages/render-webgpu/src/webgpu-device`       | 0 files      | 48 files   |
-| `packages/render-webgpu/src/webgpu-renderer`     | 36 files     | 12 files   |
-| `packages/assets/src/bounded-body`               | 0 files      | 44 files   |
-| `packages/math/src/index`                        | 44 files     | 0 files    |
-| `packages/ui/src/editor/code-editor`             | 40 files     | 3 files    |
-| `packages/assets/src/mesh-loader-support`        | 2 files      | 38 files   |
-| `packages/render-webgl/src/index`                | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 36 files   |
-| `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
-| `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
-| `packages/scene/src/index`                       | 36 files     | 0 files    |
-| `packages/animation/src/index`                   | 33 files     | 0 files    |
-| `packages/render/src/renderer`                   | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`     | 29 files     | 2 files    |
-| `packages/fourjs/src/exports/importers`          | 28 files     | 1 file     |
-| `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
-| `packages/math/src/vector3`                      | 5 files      | 24 files   |
-| `packages/motion/src/index`                      | 29 files     | 0 files    |
-| `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
-| `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
-| `packages/physics/src/index`                     | 25 files     | 0 files    |
-| `packages/fourjs/src/compat/object3d`            | 5 files      | 19 files   |
-| `packages/physics/src/world`                     | 18 files     | 6 files    |
-| `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
+| File                                            | Imports From | Exports To |
+| ----------------------------------------------- | ------------ | ---------- |
+| `packages/render/src/index`                     | 175 files    | 0 files    |
+| `packages/assets/src/index`                     | 101 files    | 0 files    |
+| `packages/geometry/src/index`                   | 97 files     | 0 files    |
+| `packages/materials/src/index`                  | 85 files     | 0 files    |
+| `packages/geometry/src/buffer-geometry`         | 4 files      | 70 files   |
+| `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
+| `packages/render/src/render-target`             | 3 files      | 60 files   |
+| `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
+| `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
+| `packages/render/src/texture`                   | 3 files      | 53 files   |
+| `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
+| `packages/assets/src/model-package`             | 0 files      | 52 files   |
+| `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
+| `packages/render/src/effect-pass`               | 3 files      | 47 files   |
+| `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
+| `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
+| `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
+| `packages/math/src/index`                       | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
+| `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
+| `packages/render-webgl/src/index`               | 40 files     | 0 files    |
+| `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
+| `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
+| `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
+| `packages/scene/src/index`                      | 36 files     | 0 files    |
+| `packages/animation/src/index`                  | 33 files     | 0 files    |
+| `packages/render/src/renderer`                  | 7 files      | 26 files   |
+| `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
+| `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
+| `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
+| `packages/math/src/vector3`                     | 5 files      | 24 files   |
+| `packages/motion/src/index`                     | 29 files     | 0 files    |
+| `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/object3d`           | 5 files      | 21 files   |
+| `packages/fourjs/src/compat/math`               | 0 files      | 25 files   |
+| `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
+| `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
+| `packages/physics/src/index`                    | 25 files     | 0 files    |
+| `packages/physics/src/world`                    | 18 files     | 6 files    |
 
 ---
 
@@ -30985,14 +31166,14 @@ graph TD
         N55[MapControls]
         N56[OrbitControls]
         N57[TransformControls]
-        N58[GLTFExporter]
-        N59[LightProbeGridHelper]
-        N60[LightProbeGridHelperWebGL]
-        N61[RapierHelper]
-        N62[InteractionManager]
-        N63[LightProbeGrid]
-        N64[LightProbeGridUtils]
-        N65[...52 more]
+        N58[CSM]
+        N59[CSMFrustum]
+        N60[CSMHelper]
+        N61[GLTFExporter]
+        N62[LightProbeGridHelper]
+        N63[LightProbeGridHelperWebGL]
+        N64[RapierHelper]
+        N65[...61 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31339,8 +31520,9 @@ graph TD
     N42 --> N41
     N49 --> N48
     N55 --> N56
-    N59 --> N63
-    N60 --> N59
+    N58 --> N59
+    N60 --> N58
+    N63 --> N62
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -31383,7 +31565,6 @@ graph TD
     N121 --> N120
     N129 --> N128
     N134 --> N135
-    N134 --> N139
 ```
 
 ---
@@ -31394,17 +31575,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1521   |
+| Total TypeScript Files  | 1530   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 476753 |
-| Total Exports           | 9843   |
+| Total Lines of Code     | 478353 |
+| Total Exports           | 9857   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 814    |
-| Total Interfaces        | 1822   |
-| Total Functions         | 2634   |
+| Total Classes           | 820    |
+| Total Interfaces        | 1832   |
+| Total Functions         | 2639   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1457   |
+| Type-only Imports       | 1463   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

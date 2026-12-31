@@ -207,14 +207,45 @@ test("both documentation tools run independently with the original pins and posi
   assert.deepEqual(Object.keys(jobs), ["documentation"]);
   const job = jobs.documentation;
   assert.equal(job.name, "Documentation checks");
+  const repository = "owner/fourJS";
   for (const [event, runner] of [
     ["pull_request", "ubuntu-24.04-arm"],
     ["push", "ubuntu-slim"],
     ["workflow_dispatch", "ubuntu-slim"],
   ]) {
-    const github = { event_name: event };
-    assert.equal(evaluateExpression(job["runs-on"], { github }), runner);
+    const github = {
+      repository,
+      event_name: event,
+      event: { pull_request: { head: { repo: { full_name: repository } } } },
+    };
+    // Without CI_RUNNER the hosted ARM and slim runners stay in use.
+    assert.equal(
+      evaluateExpression(job["runs-on"], { github, vars: {} }),
+      runner,
+    );
+    // With CI_RUNNER every event uses the configured runner.
+    assert.equal(
+      evaluateExpression(job["runs-on"], {
+        github,
+        vars: { CI_RUNNER: "evo-x2" },
+      }),
+      "evo-x2",
+    );
   }
+  // Fork pull requests stay on the hosted ARM runner.
+  assert.equal(
+    evaluateExpression(job["runs-on"], {
+      github: {
+        repository,
+        event_name: "pull_request",
+        event: {
+          pull_request: { head: { repo: { full_name: "elsewhere/fourJS" } } },
+        },
+      },
+      vars: { CI_RUNNER: "evo-x2" },
+    }),
+    "ubuntu-24.04-arm",
+  );
   const [checkout, node, architecture, code, confirm] = job.steps;
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -619,7 +650,24 @@ test("limit simultaneous software rendering and adjust build time on shared runn
 
 test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
   const { checks, runtime } = work.jobs;
-  assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
+  const repository = "owner/fourJS";
+  const selectChecks = (name, vars) =>
+    evaluateExpression(checks["runs-on"], {
+      github: {
+        repository,
+        event_name: "pull_request",
+        event: {
+          pull_request: { head: { repo: { full_name: name, fork: true } } },
+        },
+      },
+      vars,
+    });
+  assert.equal(selectChecks(repository, { CI_RUNNER: "evo-x2" }), "evo-x2");
+  assert.equal(selectChecks(repository, {}), "ubuntu-24.04-arm");
+  assert.equal(
+    selectChecks("elsewhere/fourJS", { CI_RUNNER: "evo-x2" }),
+    "ubuntu-24.04-arm",
+  );
   assert.equal(runtime.strategy["fail-fast"], false);
   assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
   const confirm = checks.steps.find(
@@ -713,28 +761,41 @@ test("browser preparation waits for the build and requires the browser install t
   const prepare = work.jobs.runtime.steps.find(
     (step) => step.name === "Build examples and install Playwright Chromium",
   );
-  const mocks = [
-    'bun() { if [[ "$*" == "run build" ]]; then return "$BUILD"; fi; [[ "$*" == "run examples:build" ]] || return 99; echo examples; return "$EXAMPLES"; }',
-    'bunx() { [[ "$*" == "playwright install --with-deps --only-shell chromium" ]] || return 99; return "$INSTALL"; }',
-  ].join("\n");
-  for (const [build, examples, install, expected] of [
-    [0, 0, 0, 0],
-    [3, 0, 0, 3],
-    [0, 4, 0, 4],
-    [0, 0, 5, 5],
-    [3, 0, 5, 3],
-  ]) {
-    const result = spawnSync("bash", ["-e", "-c", mocks + "\n" + prepare.run], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        BUILD: String(build),
-        EXAMPLES: String(examples),
-        INSTALL: String(install),
-      },
-    });
-    assert.equal(result.status, expected);
-    assert.equal(result.stdout.includes("examples"), build === 0);
+  for (const environment of [undefined, "github-hosted", "self-hosted"]) {
+    const installCommand =
+      environment === "self-hosted"
+        ? "playwright install --only-shell chromium"
+        : "playwright install --with-deps --only-shell chromium";
+    const mocks = [
+      'bun() { if [[ "$*" == "run build" ]]; then return "$BUILD"; fi; [[ "$*" == "run examples:build" ]] || return 99; echo examples; return "$EXAMPLES"; }',
+      'bunx() { [[ "$*" == "$INSTALL_COMMAND" ]] || return 99; return "$INSTALL"; }',
+    ].join("\n");
+    const env = { ...process.env, INSTALL_COMMAND: installCommand };
+    if (environment === undefined) delete env.RUNNER_ENVIRONMENT;
+    else env.RUNNER_ENVIRONMENT = environment;
+    for (const [build, examples, install, expected] of [
+      [0, 0, 0, 0],
+      [3, 0, 0, 3],
+      [0, 4, 0, 4],
+      [0, 0, 5, 5],
+      [3, 0, 5, 3],
+    ]) {
+      const result = spawnSync(
+        "bash",
+        ["-e", "-c", mocks + "\n" + prepare.run],
+        {
+          encoding: "utf8",
+          env: {
+            ...env,
+            BUILD: String(build),
+            EXAMPLES: String(examples),
+            INSTALL: String(install),
+          },
+        },
+      );
+      assert.equal(result.status, expected);
+      assert.equal(result.stdout.includes("examples"), build === 0);
+    }
   }
 });
 

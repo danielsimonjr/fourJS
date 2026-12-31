@@ -127,7 +127,9 @@ squash merges locally. The command
 `node tools/ci/preview-merges.mjs origin/main feature-a feature-b` checks that order. Add `--all-orders` before the base to
 check every ordering in a small batch. The command reports conflicting paths or
 different final trees and exits with a failure status in either case. It writes
-temporary Git objects and leaves the checkout, index and refs untouched.
+temporary Git objects and leaves the checkout, index and refs untouched. Git
+versions before 2.38 perform the merges in a temporary detached worktree, which
+the command removes when it finishes.
 
 ## 7. Reporting problems
 

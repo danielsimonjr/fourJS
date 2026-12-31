@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4446,
-    "e": 14629,
+    "f": 4456,
+    "e": 14656,
     "re": 5322
   },
   "s": {
-    "loc": 1152069,
-    "cls": 837,
-    "int": 1995,
-    "fn": 3744,
+    "loc": 1154371,
+    "cls": 843,
+    "int": 2005,
+    "fn": 3749,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2226
+    "co": 2086,
+    "toi": 2232
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,13 +355,16 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 62,
+      "f": 71,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "LightProbeGridHelper",
         "LightProbeGridHelperWebGL",
@@ -371,12 +374,9 @@
         "replaceSunLights",
         "restoreSunLights",
         "LightProbeGridWebGL",
+        "LightProbeGenerator",
         "RectAreaLightTexturesLib",
-        "RectAreaLightUniformsLib",
-        "SunLight",
-        "SunLightShadow",
-        "GLTF",
-        "GLTFLoader"
+        "RectAreaLightUniformsLib"
       ],
       "cls": [
         "MapControls",
@@ -384,6 +384,9 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "LightProbeGridHelper",
         "LightProbeGridHelperWebGL",
@@ -391,6 +394,7 @@
         "InteractionManager",
         "LightProbeGrid",
         "LightProbeGridWebGL",
+        "LightProbeGenerator",
         "RectAreaLightTexturesLib",
         "RectAreaLightUniformsLib",
         "SunLight",
@@ -401,6 +405,8 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -537,16 +543,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
         "InteractionCanvas",
         "ReplacedSunLightEntry",
-        "RectAreaLightTextures",
-        "RectAreaLightUniforms",
-        "SunLightShadowTarget",
-        "GLTF",
-        "MeshPhysicsUserData"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader"
       ]
     },
     "packages/fourjs/exports": {
