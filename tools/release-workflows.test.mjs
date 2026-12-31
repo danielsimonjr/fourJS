@@ -219,7 +219,10 @@ test("both documentation tools run independently with the original pins and posi
       event: { pull_request: { head: { repo: { full_name: repository } } } },
     };
     // Without CI_RUNNER the hosted ARM and slim runners stay in use.
-    assert.equal(evaluateExpression(job["runs-on"], { github, vars: {} }), runner);
+    assert.equal(
+      evaluateExpression(job["runs-on"], { github, vars: {} }),
+      runner,
+    );
     // With CI_RUNNER every event uses the configured runner.
     assert.equal(
       evaluateExpression(job["runs-on"], {
@@ -661,7 +664,10 @@ test("Arm executes both package partitions with affirmative evidence and keeps d
     });
   assert.equal(selectChecks(repository, { CI_RUNNER: "evo-x2" }), "evo-x2");
   assert.equal(selectChecks(repository, {}), "ubuntu-24.04-arm");
-  assert.equal(selectChecks("elsewhere/fourJS", { CI_RUNNER: "evo-x2" }), "ubuntu-24.04-arm");
+  assert.equal(
+    selectChecks("elsewhere/fourJS", { CI_RUNNER: "evo-x2" }),
+    "ubuntu-24.04-arm",
+  );
   assert.equal(runtime.strategy["fail-fast"], false);
   assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
   const confirm = checks.steps.find(
