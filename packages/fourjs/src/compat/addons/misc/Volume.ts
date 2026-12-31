@@ -120,12 +120,13 @@ export class Volume {
           0,
           Math.min(this.xLength - 1, Math.round(RASIndex)),
         );
+        // The slice is rotated about Y: its width runs along -Z, its height along Y.
         return {
-          iLength: this.yLength,
-          jLength: this.zLength,
-          sliceAccess: (i, j) => this.access(clamped, i, j),
-          planeWidth: this.yLength * sy,
-          planeHeight: this.zLength * sz,
+          iLength: this.zLength,
+          jLength: this.yLength,
+          sliceAccess: (i, j) => this.access(clamped, j, this.zLength - 1 - i),
+          planeWidth: this.zLength * sz,
+          planeHeight: this.yLength * sy,
           positionOffset: (clamped - (this.xLength - 1) * 0.5) * sx,
         };
       }

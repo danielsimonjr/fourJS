@@ -39,8 +39,15 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     const planeX = vol.extractPerpendicularPlane("x", 0);
     const planeY = vol.extractPerpendicularPlane("y", 1);
     const planeZ = vol.extractPerpendicularPlane("z", 1);
-    expect(planeX.iLength).toBe(2);
-    expect(planeX.jLength).toBe(3);
+    // Rotated about Y, the plane width runs along -Z and the height along Y.
+    expect(planeX.iLength).toBe(3);
+    expect(planeX.jLength).toBe(2);
+    expect(planeX.sliceAccess(0, 0)).toBe(vol.access(0, 0, 2));
+    expect(planeX.sliceAccess(2, 1)).toBe(vol.access(0, 1, 0));
+    vol.spacing = [1, 2, 5];
+    const spaced = vol.extractPerpendicularPlane("x", 0);
+    expect([spaced.planeWidth, spaced.planeHeight]).toEqual([15, 4]);
+    vol.spacing = [1, 1, 1];
     expect(planeY.iLength).toBe(2);
     expect(planeY.jLength).toBe(3);
     expect(planeZ.iLength).toBe(2);

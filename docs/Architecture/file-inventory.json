@@ -5170,7 +5170,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 196
+      "loc": 197
     },
     {
       "file": "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",

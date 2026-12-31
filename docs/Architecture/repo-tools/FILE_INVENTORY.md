@@ -899,7 +899,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts`                         | fourJS                 | src        | build-entry |    85 |
 | `packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts`                        | fourJS                 | src        | build-entry |   118 |
 | `packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts`              | fourJS                 | src        | build-entry |    38 |
-| `packages/fourjs/src/compat/addons/misc/Volume.ts`                                | fourJS                 | src        | build-entry |   195 |
+| `packages/fourjs/src/compat/addons/misc/Volume.ts`                                | fourJS                 | src        | build-entry |   196 |
 | `packages/fourjs/src/compat/addons/misc/VolumeSlice.ts`                           | fourJS                 | src        | build-entry |   118 |
 | `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts`                      | fourJS                 | src        | build-entry |   133 |
 | `packages/fourjs/src/compat/addons/renderers/Projector.ts`                        | fourJS                 | src        | build-entry |   196 |
@@ -1289,7 +1289,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-transpiler.test.mjs`                                | fourJS                 | tests      | test        |   377 |
 | `packages/fourjs/tests/compat-typed-attributes.test.mjs`                          | fourJS                 | tests      | test        |   305 |
 | `packages/fourjs/tests/compat-types.test.mjs`                                     | fourJS                 | tests      | test        |    96 |
-| `packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs`                   | fourJS                 | tests      | test        |   282 |
+| `packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs`                   | fourJS                 | tests      | test        |   289 |
 | `packages/fourjs/tests/compat-webxr-svg-splats.test.mjs`                          | fourJS                 | tests      | test        |   554 |
 | `packages/fourjs/tests/composite-tube-reference.test.mjs`                         | fourJS                 | tests      | test        |    69 |
 | `packages/fourjs/tests/compute-pass.test.ts`                                      | fourJS                 | tests      | test        |   127 |
