@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compatibility `ShaderPass` and 33 native-backed `three/addons/shaders/*` descriptors:** `ShaderPass` compiles only typed `@fourjs/render` screen-effect descriptors carrying `TYPED_SHADER_EFFECT_BUILDER` and refuses arbitrary raw GLSL objects with `FourError("UNTRUSTED_INPUT_REJECTED", { reason: "glsl-program-source" })` per RFC 0012.
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

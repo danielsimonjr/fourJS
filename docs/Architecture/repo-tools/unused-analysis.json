@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 193,
+    "unusedExportCount": 199,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 181,
+    "referencedInModuleCount": 187,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -179,11 +179,21 @@
       "BreakableMesh",
       "CutByPlaneOutput"
     ],
+    "packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts": [
+      "ShaderPassBufferLike",
+      "ShaderPassMaterialLike",
+      "ShaderPassRendererLike"
+    ],
     "packages/fourjs/src/compat/addons/renderers/Projector.ts": [
       "ProjectedRenderData"
     ],
     "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
       "SvgElementLike"
+    ],
+    "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts": [
+      "CompatTypedShaderDescriptor",
+      "CompatUniformEntry",
+      "cloneUniformValue"
     ],
     "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": [
       "GLSLToken"

@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4465,
-    "e": 14726,
+    "f": 4501,
+    "e": 14778,
     "re": 5335
   },
   "s": {
-    "loc": 1160326,
-    "cls": 876,
-    "int": 2015,
-    "fn": 3766,
-    "tg": 78,
+    "loc": 1161853,
+    "cls": 877,
+    "int": 2021,
+    "fn": 3775,
+    "tg": 79,
     "en": 25,
-    "co": 2089,
-    "toi": 2229
+    "co": 2123,
+    "toi": 2231
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 76,
+      "f": 111,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -398,6 +398,7 @@
         "SimplexNoise",
         "ConvexObjectBreaker",
         "GaussianSplat",
+        "ShaderPass",
         "RenderableObject",
         "RenderableFace",
         "RenderableVertex",

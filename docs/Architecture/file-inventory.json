@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3624,
   "byDisposition": {
-    "reachable": 1423,
-    "build-entry": 114,
+    "reachable": 1424,
+    "build-entry": 148,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
+    "src": 1576,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 519,
+    "fourJS": 554,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -5131,6 +5131,13 @@
       "loc": 134
     },
     {
+      "file": "packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 164
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
       "package": "fourJS",
       "area": "src",
@@ -5143,6 +5150,244 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 207
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 19
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BasicShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 10
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 17
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BlendShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ColorCorrectionShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 24
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ColorifyShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 18
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 40
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/CopyShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 16
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 43
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/ExposureShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 17
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/FocusShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 25
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/FreiChenShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 24
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/FXAAShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 13
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/GammaCorrectionShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 12
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/HorizontalBlurShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/HorizontalTiltShiftShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 22
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/HueSaturationShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/KaleidoShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/LuminosityHighPassShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 29
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/LuminosityShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/MirrorShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 22
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/NormalMapShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 30
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/OutputShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 23
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/RGBShiftShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SepiaShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 16
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/SobelOperatorShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 27
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/TechnicolorShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 12
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/TriangleBlurShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 18
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 227
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 22
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/shaders/VignetteShader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
     },
     {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
@@ -5268,7 +5513,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 79
+      "loc": 147
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

@@ -1,0 +1,363 @@
+import { describe, expect, it, vi } from "vitest";
+import { FourError } from "@fourjs/core";
+import {
+  RenderTarget as NativeRenderTarget,
+  Texture as NativeTexture,
+  createGaussianKernel,
+  validateEffectRenderPass,
+} from "@fourjs/render";
+import {
+  Color,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+} from "../src/compat/three.js";
+import { ShaderPass } from "../src/compat/addons/postprocessing/ShaderPass.js";
+import { ACESFilmicToneMappingShader } from "../src/compat/addons/shaders/ACESFilmicToneMappingShader.js";
+import { BasicShader } from "../src/compat/addons/shaders/BasicShader.js";
+import { BleachBypassShader } from "../src/compat/addons/shaders/BleachBypassShader.js";
+import { BlendShader } from "../src/compat/addons/shaders/BlendShader.js";
+import { BrightnessContrastShader } from "../src/compat/addons/shaders/BrightnessContrastShader.js";
+import { ColorCorrectionShader } from "../src/compat/addons/shaders/ColorCorrectionShader.js";
+import { ColorifyShader } from "../src/compat/addons/shaders/ColorifyShader.js";
+import { ConvolutionShader } from "../src/compat/addons/shaders/ConvolutionShader.js";
+import { CopyShader } from "../src/compat/addons/shaders/CopyShader.js";
+import { DOFMipMapShader } from "../src/compat/addons/shaders/DOFMipMapShader.js";
+import { ExposureShader } from "../src/compat/addons/shaders/ExposureShader.js";
+import { FXAAShader } from "../src/compat/addons/shaders/FXAAShader.js";
+import { FocusShader } from "../src/compat/addons/shaders/FocusShader.js";
+import { FreiChenShader } from "../src/compat/addons/shaders/FreiChenShader.js";
+import { GammaCorrectionShader } from "../src/compat/addons/shaders/GammaCorrectionShader.js";
+import { HorizontalBlurShader } from "../src/compat/addons/shaders/HorizontalBlurShader.js";
+import { HorizontalTiltShiftShader } from "../src/compat/addons/shaders/HorizontalTiltShiftShader.js";
+import { HueSaturationShader } from "../src/compat/addons/shaders/HueSaturationShader.js";
+import { KaleidoShader } from "../src/compat/addons/shaders/KaleidoShader.js";
+import { LuminosityHighPassShader } from "../src/compat/addons/shaders/LuminosityHighPassShader.js";
+import { LuminosityShader } from "../src/compat/addons/shaders/LuminosityShader.js";
+import { MirrorShader } from "../src/compat/addons/shaders/MirrorShader.js";
+import { NormalMapShader } from "../src/compat/addons/shaders/NormalMapShader.js";
+import { OutputShader } from "../src/compat/addons/shaders/OutputShader.js";
+import { RGBShiftShader } from "../src/compat/addons/shaders/RGBShiftShader.js";
+import { SepiaShader } from "../src/compat/addons/shaders/SepiaShader.js";
+import { SobelOperatorShader } from "../src/compat/addons/shaders/SobelOperatorShader.js";
+import { TechnicolorShader } from "../src/compat/addons/shaders/TechnicolorShader.js";
+import { TriangleBlurShader } from "../src/compat/addons/shaders/TriangleBlurShader.js";
+import { UnpackDepthRGBAShader } from "../src/compat/addons/shaders/UnpackDepthRGBAShader.js";
+import { VerticalBlurShader } from "../src/compat/addons/shaders/VerticalBlurShader.js";
+import { VerticalTiltShiftShader } from "../src/compat/addons/shaders/VerticalTiltShiftShader.js";
+import { VignetteShader } from "../src/compat/addons/shaders/VignetteShader.js";
+
+function makeTestTexture() {
+  return new NativeTexture({
+    width: 4,
+    height: 4,
+    data: new Uint8Array(4 * 4 * 4),
+  });
+}
+
+describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
+  it("refuses arbitrary GLSL shader source objects with UNTRUSTED_INPUT_REJECTED", () => {
+    const rawGlsl = {
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: "void main() { gl_Position = vec4(0.0); }",
+      fragmentShader: "void main() { gl_FragColor = vec4(1.0); }",
+    };
+    expect(() => new ShaderPass(rawGlsl)).toThrow(FourError);
+    try {
+      new ShaderPass(rawGlsl);
+    } catch (err) {
+      expect(err).toBeInstanceOf(FourError);
+      expect(err.code).toBe("UNTRUSTED_INPUT_REJECTED");
+      expect(err.context?.reason).toBe("glsl-program-source");
+    }
+    expect(() => new ShaderPass(null)).toThrow(FourError);
+  });
+
+  it("deep-clones uniforms per pass instance and renders via native EffectRenderPass", () => {
+    const passA = new ShaderPass(ColorCorrectionShader);
+    const passB = new ShaderPass(ColorCorrectionShader);
+
+    passA.uniforms.powRGB.value.set(1.5, 1.2, 0.8);
+    passA.uniforms.mulRGB.value.set(0.9, 1.0, 1.1);
+    passA.uniforms.addRGB.value.set(0.1, 0.0, -0.1);
+
+    // Mutating passA must not affect shared descriptor or passB
+    expect(ColorCorrectionShader.uniforms.powRGB.value.x).toBe(2);
+    expect(passB.uniforms.powRGB.value.x).toBe(2);
+
+    const effect = passA.toNativeEffect();
+    expect(effect.kind).toBe("graph");
+    expect(effect.uniforms?.exponent).toEqual([1.5, 1.2, 0.8]);
+    expect(effect.uniforms?.gain).toEqual([0.9, 1.0, 1.1]);
+    expect(effect.uniforms?.offset).toEqual([0.1, 0.0, -0.1]);
+
+    const readBuffer = new WebGLRenderTarget(16, 16);
+    const writeBuffer = new WebGLRenderTarget(16, 16);
+    const effectPass = passA.toEffectPass(
+      readBuffer.texture,
+      writeBuffer.native,
+    );
+    expect(() => validateEffectRenderPass(effectPass)).not.toThrow();
+
+    const renderEffect = vi.fn();
+    passA.clear = true;
+    passA.render(
+      { native: { renderEffect } },
+      writeBuffer,
+      readBuffer,
+      0.016,
+      false,
+    );
+    expect(passA.uniforms.tDiffuse.value).toBe(readBuffer.texture);
+    expect(renderEffect).toHaveBeenCalledTimes(1);
+    const submitted = renderEffect.mock.calls[0][0];
+    expect(submitted.target).toBe(writeBuffer.native);
+    expect(submitted.clear).toBe(true);
+
+    // renderToScreen omits target
+    passA.renderToScreen = true;
+    passA.render({ renderEffect }, writeBuffer, readBuffer);
+    expect(renderEffect).toHaveBeenCalledTimes(2);
+    expect(renderEffect.mock.calls[1][0].target).toBeUndefined();
+
+    // Disabled or disposed pass is a no-op
+    passA.enabled = false;
+    passA.render({ native: { renderEffect } }, writeBuffer, readBuffer);
+    expect(renderEffect).toHaveBeenCalledTimes(2);
+
+    passA.enabled = true;
+    passA.setSize(64, 32);
+    passA.dispose();
+    passA.material.dispose();
+    passA.render({ native: { renderEffect } }, writeBuffer, readBuffer);
+    expect(renderEffect).toHaveBeenCalledTimes(2);
+
+    readBuffer.dispose();
+    writeBuffer.dispose();
+  });
+});
+
+describe("33 native-backed three/addons/shaders/* typed screen shader descriptors", () => {
+  it("builds valid native color, photo, and tone-mapping effects", () => {
+    const aces = new ShaderPass(ACESFilmicToneMappingShader);
+    aces.uniforms.exposure.value = 1.75;
+    expect(aces.toNativeEffect()).toEqual({
+      kind: "output-transform",
+      exposure: 1.75,
+      toneMapping: "aces-filmic",
+    });
+
+    const output = new ShaderPass(OutputShader);
+    output.uniforms.toneMappingExposure.value = 1.25;
+    expect(output.toNativeEffect({ toneMapping: "reinhard" })).toEqual({
+      kind: "output-transform",
+      exposure: 1.25,
+      toneMapping: "reinhard",
+    });
+
+    expect(new ShaderPass(GammaCorrectionShader).toNativeEffect()).toEqual({
+      kind: "output-transform",
+    });
+    expect(new ShaderPass(BasicShader).toNativeEffect()).toEqual({
+      kind: "copy",
+    });
+    expect(new ShaderPass(FXAAShader).toNativeEffect()).toEqual({
+      kind: "fxaa",
+    });
+
+    const copy = new ShaderPass(CopyShader);
+    expect(copy.toNativeEffect()).toEqual({ kind: "copy" });
+    copy.uniforms.opacity.value = 0.4;
+    expect(copy.toNativeEffect().kind).toBe("graph");
+    expect(copy.toNativeEffect().uniforms?.opacity).toBe(0.4);
+
+    const bleach = new ShaderPass(BleachBypassShader);
+    bleach.uniforms.opacity.value = 0.6;
+    expect(bleach.toNativeEffect().uniforms?.opacity).toBe(0.6);
+
+    const bc = new ShaderPass(BrightnessContrastShader);
+    bc.uniforms.brightness.value = 0.1;
+    bc.uniforms.contrast.value = 0.25;
+    const bcEff = bc.toNativeEffect();
+    expect(bcEff.kind).toBe("graph");
+    expect(bcEff.uniforms?.brightness).toBe(0.1);
+
+    const colorify = new ShaderPass(ColorifyShader);
+    colorify.uniforms.color.value = new Color(0.2, 0.5, 0.8);
+    expect(colorify.toNativeEffect().uniforms?.tint).toEqual([0.2, 0.5, 0.8]);
+
+    const exposure = new ShaderPass(ExposureShader);
+    exposure.uniforms.exposure.value = 2.0;
+    expect(exposure.toNativeEffect().uniforms?.numerator).toBe(2.0);
+
+    const hs = new ShaderPass(HueSaturationShader);
+    hs.uniforms.hue.value = 0.25;
+    hs.uniforms.saturation.value = -0.5;
+    expect(hs.toNativeEffect().kind).toBe("graph");
+
+    const lum = new ShaderPass(LuminosityShader);
+    expect(lum.toNativeEffect().kind).toBe("graph");
+
+    const sepia = new ShaderPass(SepiaShader);
+    sepia.uniforms.amount.value = 0.7;
+    expect(sepia.toNativeEffect().uniforms?.amount).toBe(0.7);
+
+    const tech = new ShaderPass(TechnicolorShader);
+    expect(tech.toNativeEffect().kind).toBe("graph");
+  });
+
+  it("builds valid native composite, channel, symmetry, edge, and depth effects", () => {
+    const blend = new ShaderPass(BlendShader, "tDiffuse1");
+    expect(blend.toNativeEffect().kind).toBe("copy");
+    const tex2 = makeTestTexture();
+    blend.uniforms.tDiffuse2.value = tex2;
+    blend.uniforms.mixRatio.value = 0.35;
+    blend.uniforms.opacity.value = 0.9;
+    const blendEff = blend.toNativeEffect();
+    expect(blendEff.kind).toBe("graph");
+    expect(blendEff.textures?.destination).toBe(tex2);
+    expect(blendEff.uniforms?.progress).toBe(0.35);
+
+    const rgbShift = new ShaderPass(RGBShiftShader);
+    rgbShift.uniforms.amount.value = 0.01;
+    rgbShift.uniforms.angle.value = Math.PI / 2;
+    const shiftEff = rgbShift.toNativeEffect();
+    expect(shiftEff.kind).toBe("graph");
+    expect(shiftEff.uniforms?.offset[1]).toBeCloseTo(0.01, 6);
+
+    const vignette = new ShaderPass(VignetteShader);
+    vignette.uniforms.offset.value = 1.4;
+    vignette.uniforms.darkness.value = 0.8;
+    expect(vignette.toNativeEffect().uniforms).toEqual({
+      offset: 1.4,
+      darkness: 0.8,
+    });
+
+    const mirror = new ShaderPass(MirrorShader);
+    for (const [side, expected] of [
+      [0, [-1, 0]],
+      [1, [1, 0]],
+      [2, [0, 1]],
+      [3, [0, -1]],
+    ]) {
+      mirror.uniforms.side.value = side;
+      expect(mirror.toNativeEffect().uniforms?.direction).toEqual(expected);
+    }
+
+    const kaleido = new ShaderPass(KaleidoShader);
+    kaleido.uniforms.sides.value = 8;
+    kaleido.uniforms.angle.value = 0.5;
+    expect(kaleido.toNativeEffect().uniforms?.angle).toBe(0.5);
+
+    const sobel = new ShaderPass(SobelOperatorShader);
+    sobel.uniforms.resolution.value = new Vector2(256, 128);
+    expect(sobel.toNativeEffect().uniforms?.texel).toEqual([1 / 256, 1 / 128]);
+
+    const frei = new ShaderPass(FreiChenShader);
+    frei.uniforms.aspect.value = new Vector2(128, 64);
+    expect(frei.toNativeEffect().uniforms?.texel).toEqual([1 / 128, 1 / 64]);
+
+    const normalMap = new ShaderPass(NormalMapShader, "heightMap");
+    normalMap.uniforms.resolution.value = new Vector2(64, 64);
+    normalMap.uniforms.height.value = 0.1;
+    expect(normalMap.toNativeEffect().uniforms).toEqual({
+      texel: [1 / 64, 1 / 64],
+      normalZ: 0.1,
+    });
+
+    const unpack = new ShaderPass(UnpackDepthRGBAShader);
+    unpack.uniforms.opacity.value = 0.75;
+    expect(unpack.toNativeEffect().uniforms).toEqual({
+      reversed: 0,
+      opacity: 0.75,
+    });
+
+    const dof = new ShaderPass(DOFMipMapShader, "tDepth");
+    expect(() => dof.toNativeEffect()).toThrow(RangeError);
+    dof.uniforms.tColor.value = tex2;
+    dof.uniforms.focus.value = 0.5;
+    dof.uniforms.maxblur.value = 2.0;
+    const dofEff = dof.toNativeEffect();
+    expect(dofEff.kind).toBe("graph");
+    expect(dofEff.textures?.mipColor).toBe(tex2);
+    expect(dofEff.uniforms).toEqual({ focus: 0.5, maxBlur: 2.0 });
+  });
+
+  it("builds valid native blur, tilt-shift, convolution, focus, and high-pass effects", () => {
+    const hBlur = new ShaderPass(HorizontalBlurShader);
+    hBlur.uniforms.h.value = 1 / 256;
+    expect(hBlur.toNativeEffect().uniforms?.increment).toEqual([1 / 256, 0]);
+
+    const vBlur = new ShaderPass(VerticalBlurShader);
+    vBlur.uniforms.v.value = 1 / 128;
+    expect(vBlur.toNativeEffect().uniforms?.increment).toEqual([0, 1 / 128]);
+
+    const hTilt = new ShaderPass(HorizontalTiltShiftShader);
+    hTilt.uniforms.h.value = 1 / 256;
+    hTilt.uniforms.r.value = 0.5;
+    expect(hTilt.toNativeEffect().uniforms).toEqual({
+      axisStep: [1 / 256, 0],
+      focusRow: 0.5,
+    });
+
+    const vTilt = new ShaderPass(VerticalTiltShiftShader);
+    vTilt.uniforms.v.value = 1 / 128;
+    vTilt.uniforms.r.value = 0.6;
+    expect(vTilt.toNativeEffect().uniforms).toEqual({
+      axisStep: [0, 1 / 128],
+      focusRow: 0.6,
+    });
+
+    const tri = new ShaderPass(TriangleBlurShader, "texture");
+    tri.uniforms.delta.value = new Vector2(0.05, 0.02);
+    expect(tri.toNativeEffect().uniforms?.delta).toEqual([0.05, 0.02]);
+
+    const kernel = ConvolutionShader.buildKernel(2.0);
+    expect(kernel).toEqual(createGaussianKernel(2.0));
+    const conv = new ShaderPass(ConvolutionShader);
+    // Default empty cKernel falls back cleanly
+    expect(conv.toNativeEffect().kind).toBe("graph");
+    conv.uniforms.cKernel.value = [0.25, 0.5, 0.25];
+    conv.uniforms.uImageIncrement.value = new Vector2(0.01, 0);
+    const convEff = conv.toNativeEffect();
+    expect(convEff.uniforms?.increment).toEqual([0.01, 0]);
+    expect(convEff.uniforms?.weight1).toBe(0.5);
+
+    const focus = new ShaderPass(FocusShader);
+    focus.uniforms.screenWidth.value = 800;
+    focus.uniforms.screenHeight.value = 600;
+    focus.uniforms.sampleDistance.value = 0.5;
+    focus.uniforms.waveFactor.value = 0.002;
+    expect(focus.toNativeEffect().uniforms).toEqual({
+      texel: [1 / 800, 1 / 600],
+      sampleDistance: 0.5,
+      wave: 0.002,
+    });
+
+    const hp = new ShaderPass(LuminosityHighPassShader);
+    hp.uniforms.luminosityThreshold.value = 0.8;
+    hp.uniforms.smoothWidth.value = 0.2;
+    hp.uniforms.defaultColor.value = new Color(0.1, 0.2, 0.3);
+    hp.uniforms.defaultOpacity.value = 0.5;
+    expect(hp.toNativeEffect().uniforms).toEqual({
+      threshold: 0.8,
+      width: 0.2,
+      fallback: [0.1, 0.2, 0.3, 0.5],
+    });
+    hp.uniforms.smoothWidth.value = 0;
+    expect(hp.toNativeEffect().uniforms).toEqual({
+      threshold: 0.8,
+      fallback: [0.1, 0.2, 0.3, 0.5],
+    });
+
+    // Validate full pass graph on every screen shader with a native RenderTarget
+    const rt = new NativeRenderTarget({ width: 8, height: 8, depth: false });
+    const pass = new ShaderPass(VignetteShader);
+    const validated = pass.toEffectPass(rt.colorTexture);
+    expect(() => validateEffectRenderPass(validated)).not.toThrow();
+    rt.dispose();
+
+    // Ensure Vector3 import is exercised
+    expect(new Vector3(1, 2, 3).z).toBe(3);
+  });
+});

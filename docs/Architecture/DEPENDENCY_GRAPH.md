@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 76 files
+- **packages/fourjs/compat**: 111 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 359            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 394            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10796,6 +10796,28 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts` - Compatibility `ShaderPass` backed by `@fourjs/render`'s closed screen-effect
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                       |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `@fourjs/core`   | `FourError`                                                                  |
+| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect, Texture` |
+
+**Internal Dependencies:**
+
+| File                                    | Imports                                                                                                                                                           | Type   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../shaders/typed-shader-descriptor.js` | `TYPED_SHADER_EFFECT_BUILDER, cloneUniforms, isTypedShaderDescriptor, resolveNativeTexture, CompatShaderBuildContext, CompatUniformMap, TypedShaderEffectBuilder` | Import |
+
+**Exports:**
+
+- Classes: `ShaderPass`
+- Interfaces: `ShaderPassBufferLike`, `ShaderPassRendererLike`, `ShaderPassMaterialLike`
+
+---
+
 ### `packages/fourjs/src/compat/addons/renderers/Projector.ts` - Projector module
 
 **Internal Dependencies:**
@@ -10830,6 +10852,674 @@ graph LR
 
 - Classes: `SVGObject`, `SVGRenderer`
 - Interfaces: `SvgElementLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts` - ACESFilmicToneMappingShader module
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `ACESFilmicToneMappingShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BasicShader.ts` - BasicShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import        |
+| ---------------- | ------------- |
+| `@fourjs/render` | `COPY_EFFECT` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type   |
+| ------------------------------ | ----------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor` | Import |
+
+**Exports:**
+
+- Constants: `BasicShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts` - BleachBypassShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/render` | `createBleachBypassEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `BleachBypassShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BlendShader.ts` - BlendShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                |
+| ---------------- | ------------------------------------- |
+| `@fourjs/render` | `createBlendEffect, createCopyEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                | Type   |
+| ------------------------------ | ---------------------------------------------------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform, resolveNativeTexture` | Import |
+
+**Exports:**
+
+- Constants: `BlendShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts` - BrightnessContrastShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/render` | `createBrightnessContrastEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `BrightnessContrastShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ColorCorrectionShader.ts` - ColorCorrectionShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/render` | `createColorCorrectionEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                        | Type   |
+| ------------------------------ | ---------------------------------------------- | ------ |
+| `../../math.js`                | `Vector3`                                      | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readVec3Uniform` | Import |
+
+**Exports:**
+
+- Constants: `ColorCorrectionShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ColorifyShader.ts` - ColorifyShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/render` | `createColorifyEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                         | Type   |
+| ------------------------------ | ----------------------------------------------- | ------ |
+| `../../basic.js`               | `Color`                                         | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readColorUniform` | Import |
+
+**Exports:**
+
+- Constants: `ColorifyShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts` - ConvolutionShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                          |
+| ---------------- | ----------------------------------------------- |
+| `@fourjs/render` | `createConvolutionEffect, createGaussianKernel` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                        | Type   |
+| ------------------------------ | ---------------------------------------------- | ------ |
+| `../../math.js`                | `Vector2`                                      | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readVec2Uniform` | Import |
+
+**Exports:**
+
+- Constants: `ConvolutionShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/CopyShader.ts` - CopyShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import             |
+| ---------------- | ------------------ |
+| `@fourjs/render` | `createCopyEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `CopyShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts` - DOFMipMapShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                 |
+| ---------------- | -------------------------------------- |
+| `@fourjs/render` | `createMipDepthOfFieldEffect, Texture` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                | Type   |
+| ------------------------------ | ---------------------------------------------------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform, resolveNativeTexture` | Import |
+
+**Exports:**
+
+- Constants: `DOFMipMapShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/ExposureShader.ts` - ExposureShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/render` | `createExposureEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `ExposureShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/FocusShader.ts` - FocusShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import              |
+| ---------------- | ------------------- |
+| `@fourjs/render` | `createFocusEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `FocusShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/FreiChenShader.ts` - FreiChenShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/render` | `createImageEdgeEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                        | Type   |
+| ------------------------------ | ---------------------------------------------- | ------ |
+| `../../math.js`                | `Vector2`                                      | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readVec2Uniform` | Import |
+
+**Exports:**
+
+- Constants: `FreiChenShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/FXAAShader.ts` - FXAAShader module
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type   |
+| ------------------------------ | ----------------------------- | ------ |
+| `../../math.js`                | `Vector2`                     | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor` | Import |
+
+**Exports:**
+
+- Constants: `FXAAShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/GammaCorrectionShader.ts` - GammaCorrectionShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                    |
+| ---------------- | ------------------------- |
+| `@fourjs/render` | `OUTPUT_TRANSFORM_EFFECT` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type   |
+| ------------------------------ | ----------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor` | Import |
+
+**Exports:**
+
+- Constants: `GammaCorrectionShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/HorizontalBlurShader.ts` - HorizontalBlurShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/render` | `createDirectionalBlurEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `HorizontalBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/HorizontalTiltShiftShader.ts` - HorizontalTiltShiftShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/render` | `createTiltShiftEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `HorizontalTiltShiftShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/HueSaturationShader.ts` - HueSaturationShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                      |
+| ---------------- | --------------------------- |
+| `@fourjs/render` | `createHueSaturationEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `HueSaturationShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/KaleidoShader.ts` - KaleidoShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/render` | `createKaleidoscopeEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `KaleidoShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/LuminosityHighPassShader.ts` - LuminosityHighPassShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/render` | `createLuminosityHighPassEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                            | Type   |
+| ------------------------------ | ------------------------------------------------------------------ | ------ |
+| `../../basic.js`               | `Color`                                                            | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readColorUniform, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `LuminosityHighPassShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/LuminosityShader.ts` - LuminosityShader module
+
+**Workspace Dependencies:**
+
+| Package             | Import                            |
+| ------------------- | --------------------------------- |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderGraph` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type   |
+| ------------------------------ | ----------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor` | Import |
+
+**Exports:**
+
+- Constants: `LuminosityShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/MirrorShader.ts` - MirrorShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/render` | `createMirrorEffect, MirrorSide` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `MirrorShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/NormalMapShader.ts` - NormalMapShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/render` | `createHeightNormalEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                           | Type   |
+| ------------------------------ | ----------------------------------------------------------------- | ------ |
+| `../../math.js`                | `Vector2`                                                         | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform, readVec2Uniform` | Import |
+
+**Exports:**
+
+- Constants: `NormalMapShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/OutputShader.ts` - OutputShader module
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `OutputShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/RGBShiftShader.ts` - RGBShiftShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/render` | `createRgbShiftEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `RGBShiftShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SepiaShader.ts` - SepiaShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import              |
+| ---------------- | ------------------- |
+| `@fourjs/render` | `createSepiaEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `SepiaShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/SobelOperatorShader.ts` - SobelOperatorShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/render` | `createImageEdgeEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                        | Type   |
+| ------------------------------ | ---------------------------------------------- | ------ |
+| `../../math.js`                | `Vector2`                                      | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readVec2Uniform` | Import |
+
+**Exports:**
+
+- Constants: `SobelOperatorShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/TechnicolorShader.ts` - TechnicolorShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                    |
+| ---------------- | ------------------------- |
+| `@fourjs/render` | `createTechnicolorEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                       | Type   |
+| ------------------------------ | ----------------------------- | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor` | Import |
+
+**Exports:**
+
+- Constants: `TechnicolorShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/TriangleBlurShader.ts` - TriangleBlurShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/render` | `createTriangleBlurEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                        | Type   |
+| ------------------------------ | ---------------------------------------------- | ------ |
+| `../../math.js`                | `Vector2`                                      | Import |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readVec2Uniform` | Import |
+
+**Exports:**
+
+- Constants: `TriangleBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts` - Typed screen-space shader descriptor backed by `@fourjs/render`'s closed
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| `@fourjs/render` | `OutputTransformEffect, RenderTargetTexture, ScreenEffect, Texture` |
+
+**Exports:**
+
+- Interfaces: `CompatUniformEntry`, `CompatShaderBuildContext`, `CompatTypedShaderDescriptor`
+- Types: `CompatUniformMap`, `TypedShaderEffectBuilder`
+- Functions: `cloneUniformValue`, `cloneUniforms`, `readNumberUniform`, `readVec2Uniform`, `readVec3Uniform`, `readColorUniform`, `resolveNativeTexture`, `isTypedShaderDescriptor`, `createTypedShaderDescriptor`
+- Constants: `TYPED_SHADER_EFFECT_BUILDER`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts` - UnpackDepthRGBAShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/render` | `createDepthVisualizationEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `UnpackDepthRGBAShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts` - VerticalBlurShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/render` | `createDirectionalBlurEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `VerticalBlurShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts` - VerticalTiltShiftShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/render` | `createTiltShiftEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `VerticalTiltShiftShader`
+
+---
+
+### `packages/fourjs/src/compat/addons/shaders/VignetteShader.ts` - VignetteShader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/render` | `createVignetteEffect` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                          | Type   |
+| ------------------------------ | ------------------------------------------------ | ------ |
+| `./typed-shader-descriptor.js` | `createTypedShaderDescriptor, readNumberUniform` | Import |
+
+**Exports:**
+
+- Constants: `VignetteShader`
 
 ---
 
@@ -31090,48 +31780,48 @@ graph LR
 
 ### File Import/Export Matrix
 
-| File                                            | Imports From | Exports To |
-| ----------------------------------------------- | ------------ | ---------- |
-| `packages/render/src/index`                     | 175 files    | 0 files    |
-| `packages/assets/src/index`                     | 101 files    | 0 files    |
-| `packages/geometry/src/index`                   | 97 files     | 0 files    |
-| `packages/materials/src/index`                  | 85 files     | 0 files    |
-| `packages/geometry/src/buffer-geometry`         | 4 files      | 70 files   |
-| `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
-| `packages/render/src/render-target`             | 3 files      | 60 files   |
-| `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
-| `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
-| `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 55 files     | 0 files    |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 53 files   |
-| `packages/assets/src/model-package`             | 0 files      | 52 files   |
-| `packages/render/src/effect-pass`               | 3 files      | 47 files   |
-| `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
-| `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
-| `packages/math/src/index`                       | 44 files     | 0 files    |
-| `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 38 files   |
-| `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
-| `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
-| `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
-| `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
-| `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
-| `packages/math/src/vector3`                     | 5 files      | 24 files   |
-| `packages/motion/src/index`                     | 29 files     | 0 files    |
-| `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
-| `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
-| `packages/physics/src/index`                    | 25 files     | 0 files    |
-| `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
-| `packages/physics/src/world`                    | 18 files     | 6 files    |
+| File                                                                | Imports From | Exports To |
+| ------------------------------------------------------------------- | ------------ | ---------- |
+| `packages/render/src/index`                                         | 175 files    | 0 files    |
+| `packages/assets/src/index`                                         | 101 files    | 0 files    |
+| `packages/geometry/src/index`                                       | 97 files     | 0 files    |
+| `packages/materials/src/index`                                      | 85 files     | 0 files    |
+| `packages/geometry/src/buffer-geometry`                             | 4 files      | 70 files   |
+| `packages/materials/src/node-material-builder`                      | 5 files      | 59 files   |
+| `packages/render/src/render-target`                                 | 3 files      | 60 files   |
+| `packages/render-webgl/src/gl-program`                              | 7 files      | 52 files   |
+| `packages/assets/src/asset-manager`                                 | 5 files      | 53 files   |
+| `packages/render/src/texture`                                       | 3 files      | 53 files   |
+| `packages/ui/src/editor/index`                                      | 55 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`                           | 1 file       | 53 files   |
+| `packages/assets/src/model-package`                                 | 0 files      | 52 files   |
+| `packages/render/src/effect-pass`                                   | 3 files      | 47 files   |
+| `packages/render-webgpu/src/index`                                  | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-device`                          | 0 files      | 48 files   |
+| `packages/render-webgpu/src/webgpu-renderer`                        | 36 files     | 12 files   |
+| `packages/assets/src/bounded-body`                                  | 0 files      | 44 files   |
+| `packages/math/src/index`                                           | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`                                | 40 files     | 3 files    |
+| `packages/ui/src/editor/model/text-model-types`                     | 4 files      | 38 files   |
+| `packages/assets/src/mesh-loader-support`                           | 2 files      | 38 files   |
+| `packages/render-webgl/src/index`                                   | 40 files     | 0 files    |
+| `packages/ui/src/editor/model/primitives`                           | 0 files      | 40 files   |
+| `packages/render-webgl/src/webgl-renderer`                          | 27 files     | 11 files   |
+| `packages/scene/src/index`                                          | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor` | 0 files      | 34 files   |
+| `packages/animation/src/index`                                      | 33 files     | 0 files    |
+| `packages/render/src/renderer`                                      | 7 files      | 26 files   |
+| `packages/fourjs/src/compat/math`                                   | 0 files      | 31 files   |
+| `packages/ui/src/editor/code-editor-session`                        | 29 files     | 2 files    |
+| `packages/fourjs/src/exports/importers`                             | 28 files     | 1 file     |
+| `packages/geometry/src/primitive-support`                           | 0 files      | 29 files   |
+| `packages/math/src/vector3`                                         | 5 files      | 24 files   |
+| `packages/motion/src/index`                                         | 29 files     | 0 files    |
+| `packages/geometry/src/primitives-3d`                               | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/three`                                  | 24 files     | 1 file     |
+| `packages/materials/src/shader-graph`                               | 1 file       | 24 files   |
+| `packages/physics/src/index`                                        | 25 files     | 0 files    |
+| `packages/fourjs/src/compat/geometry`                               | 7 files      | 17 files   |
 
 ---
 
@@ -31249,7 +31939,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...66 more]
+        N65[...101 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31651,15 +32341,15 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1537   |
+| Total TypeScript Files  | 1572   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 483013 |
-| Total Exports           | 9923   |
+| Total Lines of Code     | 484192 |
+| Total Exports           | 9967   |
 | Total Re-exports        | 5256   |
-| Total Classes           | 853    |
-| Total Interfaces        | 1842   |
-| Total Functions         | 2656   |
-| Total Type Guards       | 73     |
+| Total Classes           | 854    |
+| Total Interfaces        | 1848   |
+| Total Functions         | 2665   |
+| Total Type Guards       | 74     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1466   |
 | Runtime Circular Deps   | 0      |

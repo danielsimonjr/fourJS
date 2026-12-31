@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4501,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14778
   },
   "modules": {
     "benchmarks": {
@@ -16272,6 +16272,203 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-shader-pass-and-screen-shaders.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["FourError"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "RenderTarget",
+              "Texture",
+              "createGaussianKernel",
+              "validateEffectRenderPass"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["Color", "Vector2", "Vector3", "WebGLRenderTarget"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts",
+            "imports": ["ShaderPass"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts",
+            "imports": ["ACESFilmicToneMappingShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BasicShader.ts",
+            "imports": ["BasicShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts",
+            "imports": ["BleachBypassShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BlendShader.ts",
+            "imports": ["BlendShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts",
+            "imports": ["BrightnessContrastShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ColorCorrectionShader.ts",
+            "imports": ["ColorCorrectionShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ColorifyShader.ts",
+            "imports": ["ColorifyShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts",
+            "imports": ["ConvolutionShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/CopyShader.ts",
+            "imports": ["CopyShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts",
+            "imports": ["DOFMipMapShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/ExposureShader.ts",
+            "imports": ["ExposureShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/FXAAShader.ts",
+            "imports": ["FXAAShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/FocusShader.ts",
+            "imports": ["FocusShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/FreiChenShader.ts",
+            "imports": ["FreiChenShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/GammaCorrectionShader.ts",
+            "imports": ["GammaCorrectionShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/HorizontalBlurShader.ts",
+            "imports": ["HorizontalBlurShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/HorizontalTiltShiftShader.ts",
+            "imports": ["HorizontalTiltShiftShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/HueSaturationShader.ts",
+            "imports": ["HueSaturationShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/KaleidoShader.ts",
+            "imports": ["KaleidoShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/LuminosityHighPassShader.ts",
+            "imports": ["LuminosityHighPassShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/LuminosityShader.ts",
+            "imports": ["LuminosityShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/MirrorShader.ts",
+            "imports": ["MirrorShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/NormalMapShader.ts",
+            "imports": ["NormalMapShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/OutputShader.ts",
+            "imports": ["OutputShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/RGBShiftShader.ts",
+            "imports": ["RGBShiftShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SepiaShader.ts",
+            "imports": ["SepiaShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/SobelOperatorShader.ts",
+            "imports": ["SobelOperatorShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/TechnicolorShader.ts",
+            "imports": ["TechnicolorShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/TriangleBlurShader.ts",
+            "imports": ["TriangleBlurShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts",
+            "imports": ["UnpackDepthRGBAShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts",
+            "imports": ["VerticalBlurShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts",
+            "imports": ["VerticalTiltShiftShader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/VignetteShader.ts",
+            "imports": ["VignetteShader"],
             "typeOnly": false
           }
         ],
@@ -97378,6 +97575,47 @@
         ],
         "exports": ["GaussianSplat"]
       },
+      "packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["FourError"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "EffectRenderPass",
+              "RenderTarget",
+              "RenderTargetTexture",
+              "ScreenEffect",
+              "Texture"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": [
+              "TYPED_SHADER_EFFECT_BUILDER",
+              "cloneUniforms",
+              "isTypedShaderDescriptor",
+              "resolveNativeTexture",
+              "CompatShaderBuildContext",
+              "CompatUniformMap",
+              "TypedShaderEffectBuilder"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ShaderPassBufferLike",
+          "ShaderPassRendererLike",
+          "ShaderPassMaterialLike",
+          "ShaderPass"
+        ]
+      },
       "packages/fourjs/src/compat/addons/renderers/Projector.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -97444,6 +97682,646 @@
           }
         ],
         "exports": ["SvgElementLike", "SVGObject", "SVGRenderer"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ACESFilmicToneMappingShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BasicShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["COPY_EFFECT"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BasicShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createBleachBypassEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BleachBypassShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BlendShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createBlendEffect", "createCopyEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": [
+              "createTypedShaderDescriptor",
+              "readNumberUniform",
+              "resolveNativeTexture"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BlendShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createBrightnessContrastEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["BrightnessContrastShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ColorCorrectionShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createColorCorrectionEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readVec3Uniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ColorCorrectionShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ColorifyShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createColorifyEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readColorUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ColorifyShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createConvolutionEffect", "createGaussianKernel"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readVec2Uniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ConvolutionShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/CopyShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createCopyEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CopyShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createMipDepthOfFieldEffect", "Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": [
+              "createTypedShaderDescriptor",
+              "readNumberUniform",
+              "resolveNativeTexture"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["DOFMipMapShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/ExposureShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createExposureEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ExposureShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/FXAAShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["FXAAShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/FocusShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createFocusEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["FocusShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/FreiChenShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createImageEdgeEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readVec2Uniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["FreiChenShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/GammaCorrectionShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["OUTPUT_TRANSFORM_EFFECT"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["GammaCorrectionShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/HorizontalBlurShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createDirectionalBlurEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["HorizontalBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/HorizontalTiltShiftShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createTiltShiftEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["HorizontalTiltShiftShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/HueSaturationShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createHueSaturationEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["HueSaturationShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/KaleidoShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createKaleidoscopeEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["KaleidoShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/LuminosityHighPassShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createLuminosityHighPassEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": [
+              "createTypedShaderDescriptor",
+              "readColorUniform",
+              "readNumberUniform"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["LuminosityHighPassShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/LuminosityShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["ShaderGraphBuilder", "ShaderGraph"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["LuminosityShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/MirrorShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createMirrorEffect", "MirrorSide"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["MirrorShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/NormalMapShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createHeightNormalEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": [
+              "createTypedShaderDescriptor",
+              "readNumberUniform",
+              "readVec2Uniform"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["NormalMapShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/OutputShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["OutputShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/RGBShiftShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createRgbShiftEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["RGBShiftShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SepiaShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createSepiaEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SepiaShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/SobelOperatorShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createImageEdgeEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readVec2Uniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SobelOperatorShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/TechnicolorShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createTechnicolorEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TechnicolorShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/TriangleBlurShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createTriangleBlurEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readVec2Uniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TriangleBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createDepthVisualizationEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["UnpackDepthRGBAShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createDirectionalBlurEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["VerticalBlurShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createTiltShiftEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["VerticalTiltShiftShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/VignetteShader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["createVignetteEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts",
+            "imports": ["createTypedShaderDescriptor", "readNumberUniform"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["VignetteShader"]
+      },
+      "packages/fourjs/src/compat/addons/shaders/typed-shader-descriptor.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": [
+              "OutputTransformEffect",
+              "RenderTargetTexture",
+              "ScreenEffect",
+              "Texture"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "CompatUniformEntry",
+          "CompatUniformMap",
+          "CompatShaderBuildContext",
+          "TYPED_SHADER_EFFECT_BUILDER",
+          "TypedShaderEffectBuilder",
+          "CompatTypedShaderDescriptor",
+          "cloneUniformValue",
+          "cloneUniforms",
+          "readNumberUniform",
+          "readVec2Uniform",
+          "readVec3Uniform",
+          "readColorUniform",
+          "resolveNativeTexture",
+          "isTypedShaderDescriptor",
+          "createTypedShaderDescriptor"
+        ]
       },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "externalDependencies": [],
@@ -154576,32 +155454,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4501,
+    "totalSourceFiles": 4501,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
-    "entryRoots": 108,
-    "reachableFiles": 1535,
+    "totalLinesOfCode": 1161853,
+    "totalExports": 14778,
+    "entryRoots": 142,
+    "reachableFiles": 1570,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2229,
+    "totalTypeOnlyImports": 2231,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 193,
+    "unusedExportsCount": 199,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 876,
-    "totalInterfaces": 2015,
-    "totalFunctions": 3766,
-    "totalTypeGuards": 78,
+    "totalClasses": 877,
+    "totalInterfaces": 2021,
+    "totalFunctions": 3775,
+    "totalTypeGuards": 79,
     "totalEnums": 25,
-    "totalConstants": 2089,
+    "totalConstants": 2123,
     "totalReExports": 5335
   },
   "reachability": {
@@ -154683,6 +155561,40 @@
       "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
       "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
       "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/addons/postprocessing/ShaderPass.ts",
+      "packages/fourjs/src/compat/addons/shaders/ACESFilmicToneMappingShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BasicShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BlendShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ColorCorrectionShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ColorifyShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/CopyShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/ExposureShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/FXAAShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/FocusShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/FreiChenShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/GammaCorrectionShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/HorizontalBlurShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/HorizontalTiltShiftShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/HueSaturationShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/KaleidoShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/LuminosityHighPassShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/LuminosityShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/MirrorShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/NormalMapShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/OutputShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/RGBShiftShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SepiaShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/SobelOperatorShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/TechnicolorShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/TriangleBlurShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VerticalTiltShiftShader.ts",
+      "packages/fourjs/src/compat/addons/shaders/VignetteShader.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -154715,7 +155627,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1570,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
