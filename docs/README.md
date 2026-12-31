@@ -34,11 +34,10 @@ for implementation evidence. Propose architectural changes through the
 ## Generated references and history
 
 The [architecture folder](Architecture/) includes [repository reports](Architecture/OVERVIEW.md#repository-reports).
-Run `bun run tools:deps:full` to refresh the [source inventory](Architecture/repo-tools/FILE_INVENTORY.md),
-[import graph](Architecture/repo-tools/DEPENDENCY_GRAPH.md) and [test import report](Architecture/repo-tools/TEST_COVERAGE.md).
+Run `bun run tools:deps:full` to refresh the source inventory (`docs/Architecture/repo-tools/FILE_INVENTORY.md`),
+the import graph (`docs/Architecture/repo-tools/DEPENDENCY_GRAPH.md`) and the test import report (`docs/Architecture/repo-tools/TEST_COVERAGE.md`). These reports are generated and ignored by Git.
 
-Run `bun run docs` to generate the full TypeDoc API reference. The
-[dependency graph](Architecture/DEPENDENCY_GRAPH.md) and [export inventory](Architecture/package-export-surfaces.json)
+Run `bun run docs` to generate the full TypeDoc API reference. The dependency graph (`docs/Architecture/DEPENDENCY_GRAPH.md`) and export inventory (`docs/Architecture/package-export-surfaces.json`)
 are generated and ignored by Git. Regenerate them with `bun run graph` and `bun run graph:query`.
 Edit the source files to change the results.
 
