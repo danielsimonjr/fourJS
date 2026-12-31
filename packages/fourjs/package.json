@@ -8,7 +8,10 @@
     "url": "git+https://github.com/danielsimonjr/fourJS.git",
     "directory": "packages/fourjs"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/compat/addons/offscreen/offscreen.js",
+    "./src/compat/addons/offscreen/offscreen.ts"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
