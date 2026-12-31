@@ -10,7 +10,7 @@ Choose **File → Import model** or drop Object JSON to add objects without chan
 
 **Export → Object (.json)** writes a Scene with a solid color, screen image or equirectangular background, separate or linked equirectangular lighting, and linear or exponential squared fog. Shared panoramas use one image. Three stores absolute rotations in radians. The editor shows degrees and treats a linked light rotation as an offset from the background.
 
-- Supply a flat image or an equirectangular panorama. Convert six-face cubes, X or Z rotations and screen UV transforms before opening. The editor supports Y rotation, intensities up to 10 and background blur from 0 to 1.
+- Supply a flat image, an equirectangular panorama or a six-face cube texture (projected automatically to equirectangular on import). Convert screen UV transforms before opening. The editor supports full 3-axis X/Y/Z background and environment rotations, intensities up to 10 and background blur from 0 to 1.
 - Local images use the model texture limits. HDR export embeds linear half-float pixels, up to 2,097,152 pixels in total. The editor converts imported half-float panoramas to Radiance HDR for project storage, so some precision is lost.
 - Studio, room, outdoor and solid-color light presets have no direct Object JSON equivalent. Keep a fourJS project to preserve these lighting choices and the complete editor settings.
 
@@ -60,7 +60,7 @@ Under **Advanced material → Texture maps**, **Normal scale** sets X and also Y
 
 ### UV sets and sampling
 
-For a triangle mesh, open **Advanced material → Texture maps → Texture coordinates**. Choose **Mapped texture**, then set its UV stream, offset, repeat and rotation. Coordinates start at the lower left. A negative repeat mirrors an axis. Wrap each axis independently. Magnification and minification control the raster sampler. The CPU still renderer uses the magnification filter at the base image level. **Reset mapping** returns the selected map to UV0, identity, clamp-to-edge and linear filtering. Each edit supports Undo.
+For a triangle mesh, open **Advanced material → Texture maps → Texture coordinates**. Choose **Mapped texture**, then set its UV stream, offset, repeat and rotation. Coordinates start at the lower left. A negative repeat mirrors an axis. Wrap each axis independently. Magnification and minification control the raster sampler. The CPU still renderer applies trilinear mip filtering for linear textures when mipmaps are enabled, and uses nearest base-level sampling for nearest-filtered textures. **Reset mapping** returns the selected map to UV0, identity, clamp-to-edge and linear filtering. Each edit supports Undo.
 
 To add a second set, use **Geometry → Modifier → Unwrap UV1** on an editable mesh with up to 8,192 triangles. **Unwrap UVs** replaces the first set. A material using UV1 needs a mesh with that stream before assignment. Old projects use UV0 by default. The light map supports UV set and sampler changes only. Environment, matcap and gradient use generated coordinates.
 

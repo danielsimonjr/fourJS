@@ -73,7 +73,7 @@ The color is a `FOUR.Color`. Use `setHex()` for packed sRGB or `setRGB(r, g, b)`
 
 ## Animating lights and camera lenses
 
-On any Light object (`Ambient Light`, `Directional Light`, `Hemisphere Light`, `Point Light`, or `Spot Light`), scripts can animate `this.intensity` (finite `0` through `10000`) and `this.color` (a `FOUR.Color` with linear RGB channels in `0` through `1`). On a `Perspective Camera`, scripts can animate `this.fov` (`1` through `179`) and `this.zoom` (`0.01` through `100`); on an `Orthographic Camera`, scripts can animate `this.zoom`. The JavaScript editor dialog provides live completions and hover documentation for `this`, `FOUR`, `THREE`, `scene`, `camera`, and lifecycle handlers.
+On any Light object (`Ambient Light`, `Directional Light`, `Hemisphere Light`, `Point Light`, or `Spot Light`), scripts can animate `this.intensity` (finite `0` through `10000`) and `this.color` (a `FOUR.Color` with linear RGB channels in `0` through `1`). On a `Perspective Camera`, scripts can animate `this.fov` (`1` through `179`) and `this.zoom` (`0.01` through `100`); on an `Orthographic Camera`, scripts can animate `this.zoom`. The JavaScript editor dialog provides live syntax diagnostics, document symbols, folding, highlights, completions, and hover documentation for `this`, `FOUR`, `THREE`, `scene`, `camera`, and lifecycle handlers.
 
 ## Connecting objects
 

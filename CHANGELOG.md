@@ -8,6 +8,24 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
+
+- Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
+- Implement exact Cineon, AgX, and Khronos PBR Neutral tone-mapping curves in `examples/editor/path-tracer.ts` (matching `@fourjs/render`'s `shaderToneMapRgb` across all 7 viewport modes) and apply linear-space Beer-Lambert distance fog across secondary reflection and refraction bounces.
+
+### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+- Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.
+
+### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
+
+- Support full 3-axis (`X`, `Y`, `Z`) background and environment Euler rotations across Object JSON import/export (`examples/editor/model-world.ts`, `model-world-write.ts`), project settings (`types.ts`, `project.ts`), world controls (`world-controls.ts`), viewport cube background (`viewport.ts`), and the CPU path tracer (`trace-scene.ts`, `trace-environment.ts`).
+- Add ray-footprint trilinear mipmap filtering (with linear-space sRGB downsampling) for linear textures in the `examples/editor` CPU path tracer (`trace-material.ts`, `path-tracer.ts`).
+
+### 2026-12-30 — Built-in HTML5 language service in `@fourjs/ui/editor`
+
+- Add `analyzeHtmlText`, `formatHtmlText`, and `registerHtmlLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live HTML5 syntax/duplicate-attribute diagnostics (with nesting-depth guard), hierarchical outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic formatting, hover docs, and tag/closing-tag/attribute/value completions without external workers.
+
 ### 2026-12-30 — Editor CPU path tracer sprites, lines, point clouds and Object JSON CubeTexture conversion
 
 - Support rendering camera-facing sprites (`CameraFacingSprite`), line primitives (`lines`, `line-strip`, `line-loop`), and point clouds (`PointCloud` and point meshes with vertex colors and textures) in the `examples/editor` CPU path tracer (`examples/editor/trace-scene.ts`).

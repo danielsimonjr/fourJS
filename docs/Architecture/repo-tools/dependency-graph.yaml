@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4424
+  totalFiles: 4430
   totalModules: 6
-  totalExports: 14625
+  totalExports: 14646
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -3095,6 +3095,7 @@ modules:
             - colorMap
             - detailNormal
             - hitUV
+            - hitUVLod
           typeOnly: false
         - file: examples/editor/ray-index.ts
           imports:
@@ -3680,9 +3681,14 @@ modules:
             - CompletionItemKind
             - Range
             - getDefaultLanguageRegistry
+            - getDefaultMarkerService
+            - getDefaultModelRegistry
+            - registerJsLanguageFeatures
             - CompletionItem
             - EditorDisposable
             - LanguageRegistry
+            - MarkerService
+            - ModelRegistry
           typeOnly: false
       exports:
         - registerEditorScriptIntelliSense
@@ -4079,6 +4085,7 @@ modules:
       exports:
         - channel
         - colorMap
+        - hitUVLod
         - transformUV
         - hitUV
         - detailNormal
@@ -42764,6 +42771,26 @@ modules:
             - ViewportManager
           typeOnly: false
       exports: []
+    packages/ui/tests/editor-html-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - Uri
+            - analyzeHtmlText
+            - formatHtmlText
+            - registerHtmlLanguageFeatures
+          typeOnly: false
+      exports: []
     packages/ui/tests/editor-interactive-widgets.test.ts:
       externalDependencies:
         - vitest
@@ -42811,6 +42838,27 @@ modules:
           imports:
             - WidgetSkin
           typeOnly: true
+      exports: []
+    packages/ui/tests/editor-js-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - CompletionTriggerKind
+            - DocumentHighlightKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - SymbolKind
+            - Uri
+            - analyzeJsText
+            - registerJsLanguageFeatures
+          typeOnly: false
       exports: []
     packages/ui/tests/editor-json-service.test.ts:
       externalDependencies:
@@ -67398,6 +67446,44 @@ modules:
             - usesDraco
           typeOnly: false
       exports: []
+    tests/integration/editor-script-diagnostics-and-trace-parity.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/ui/editor.ts
+          imports:
+            - CancellationTokenSource
+            - LanguageRegistry
+            - MarkerService
+            - ModelRegistry
+            - Uri
+          typeOnly: false
+        - file: examples/editor/script-intellisense.ts
+          imports:
+            - registerEditorScriptIntelliSense
+          typeOnly: false
+        - file: examples/editor/path-tracer.ts
+          imports:
+            - traceImage
+            - TraceJob
+          typeOnly: false
+        - file: examples/editor/trace-scene.ts
+          imports:
+            - traceWorld
+          typeOnly: false
+        - file: examples/editor/trace-types.ts
+          imports:
+            - TraceMesh
+            - TraceWorld
+          typeOnly: true
+        - file: examples/editor/types.ts
+          imports:
+            - defaults
+            - Vec
+            - ViewSettings
+          typeOnly: false
+      exports: []
     tests/integration/editor-sprites.test.ts:
       externalDependencies:
         - vitest
@@ -67739,6 +67825,56 @@ modules:
           imports:
             - Keyframe
           typeOnly: true
+      exports: []
+    tests/integration/editor-world-rotation-and-mips.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/render.ts
+          imports:
+            - Texture
+            - encodeFloat16
+          typeOnly: false
+        - file: packages/fourjs/src/scene.ts
+          imports:
+            - Group
+          typeOnly: false
+        - file: examples/editor/formats.ts
+          imports:
+            - exportModel
+            - openProject
+          typeOnly: false
+        - file: examples/editor/path-tracer.ts
+          imports:
+            - traceImage
+            - TraceJob
+          typeOnly: false
+        - file: examples/editor/trace-environment.ts
+          imports:
+            - sampleTraceMap
+          typeOnly: false
+        - file: examples/editor/trace-material.ts
+          imports:
+            - channel
+            - colorMap
+          typeOnly: false
+        - file: examples/editor/trace-scene.ts
+          imports:
+            - traceWorld
+          typeOnly: false
+        - file: examples/editor/trace-types.ts
+          imports:
+            - TraceMesh
+            - TraceTexture
+          typeOnly: true
+        - file: examples/editor/types.ts
+          imports:
+            - defaults
+            - initialSettings
+            - Vec
+            - ViewSettings
+          typeOnly: false
       exports: []
     tests/integration/editor-world.test.ts:
       externalDependencies:
@@ -125129,6 +125265,22 @@ modules:
             - CssFormatOptions
             - CssLanguageServiceOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/html-language-service.ts
+          imports:
+            - analyzeHtmlText
+            - formatHtmlText
+            - registerHtmlLanguageFeatures
+            - HtmlAnalysisResult
+            - HtmlFormatOptions
+            - HtmlLanguageServiceOptions
+          typeOnly: false
+        - file: packages/ui/src/editor/language/js-language-service.ts
+          imports:
+            - analyzeJsText
+            - registerJsLanguageFeatures
+            - JsAnalysisResult
+            - JsLanguageServiceOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -125653,6 +125805,16 @@ modules:
         - CssAnalysisResult
         - CssFormatOptions
         - CssLanguageServiceOptions
+        - analyzeHtmlText
+        - formatHtmlText
+        - registerHtmlLanguageFeatures
+        - HtmlAnalysisResult
+        - HtmlFormatOptions
+        - HtmlLanguageServiceOptions
+        - analyzeJsText
+        - registerJsLanguageFeatures
+        - JsAnalysisResult
+        - JsLanguageServiceOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -126394,6 +126556,117 @@ modules:
           typeOnly: false
       exports:
         - FoldingController
+    packages/ui/src/editor/language/html-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRange
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - HtmlFormatOptions
+        - HtmlAnalysisResult
+        - HtmlLanguageServiceOptions
+        - analyzeHtmlText
+        - formatHtmlText
+        - registerHtmlLanguageFeatures
+    packages/ui/src/editor/language/js-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - JsAnalysisResult
+        - JsLanguageServiceOptions
+        - analyzeJsText
+        - registerJsLanguageFeatures
     packages/ui/src/editor/language/json-language-service.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130496,19 +130769,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4424
-  totalSourceFiles: 4424
+  totalTypeScriptFiles: 4430
+  totalSourceFiles: 4430
   totalModules: 6
-  totalLinesOfCode: 1158379
-  totalExports: 14625
+  totalLinesOfCode: 1162055
+  totalExports: 14646
   entryRoots: 78
-  reachableFiles: 1492
+  reachableFiles: 1494
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2218
+  totalTypeOnlyImports: 2225
   noImporterFileCount: 12
   unusedExportsCount: 172
   circularDepsTruncated: false
@@ -130517,12 +130790,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 771
-  totalInterfaces: 1991
-  totalFunctions: 3805
+  totalInterfaces: 1996
+  totalFunctions: 3811
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5319
+  totalReExports: 5329
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130603,7 +130876,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1492
+  reachableCount: 1494
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
