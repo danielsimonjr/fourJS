@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4414,
+  "totalFiles": 4415,
   "byDisposition": {
     "reachable": 1411,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
-    "test": 2613,
+    "test": 2614,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,12 +15,12 @@
     "benchmarks": 33,
     "examples": 167,
     "config": 22,
-    "tests": 2613,
+    "tests": 2614,
     "src": 1506,
     "tools": 73
   },
   "byPackage": {
-    "(root)": 1296,
+    "(root)": 1297,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -755,7 +755,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 403
+      "loc": 630
     },
     {
       "file": "examples/editor/playback-api.js",
@@ -958,14 +958,14 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 457
+      "loc": 495
     },
     {
       "file": "examples/editor/trace-types.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 140
+      "loc": 159
     },
     {
       "file": "examples/editor/trace-worker.ts",
@@ -29414,6 +29414,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 348
+    },
+    {
+      "file": "tests/integration/editor-trace-physical.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 225
     },
     {
       "file": "tests/integration/editor-tracing.test.ts",
