@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1495,
+    "totalFiles": 1496,
     "totalModules": 33,
-    "totalExports": 9778
+    "totalExports": 9784
   },
   "entryPoints": [
     {
@@ -71602,6 +71602,16 @@
               "HtmlLanguageServiceOptions"
             ],
             "reExport": true
+          },
+          {
+            "file": "./language/js-language-service.js",
+            "imports": [
+              "analyzeJsText",
+              "registerJsLanguageFeatures",
+              "JsAnalysisResult",
+              "JsLanguageServiceOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -72077,6 +72087,10 @@
           "HtmlAnalysisResult",
           "HtmlFormatOptions",
           "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
           "editor"
         ],
         "reExported": [
@@ -72550,7 +72564,11 @@
           "registerHtmlLanguageFeatures",
           "HtmlAnalysisResult",
           "HtmlFormatOptions",
-          "HtmlLanguageServiceOptions"
+          "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions"
         ],
         "constants": ["editor"]
       },
@@ -73610,6 +73628,65 @@
           "formatHtmlText",
           "registerHtmlLanguageFeatures"
         ]
+      },
+      "packages/ui/src/editor/language/js-language-service.ts": {
+        "description": "Built-in pure-TypeScript JavaScript/TypeScript language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["analyzeJsText", "registerJsLanguageFeatures"],
+        "interfaces": ["JsAnalysisResult", "JsLanguageServiceOptions"],
+        "functions": ["analyzeJsText", "registerJsLanguageFeatures"]
       },
       "packages/ui/src/editor/language/json-language-service.ts": {
         "description": "Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.",
@@ -78472,6 +78549,7 @@
           "packages/ui/src/editor/language/folding-indent.ts",
           "packages/ui/src/editor/language/folding.ts",
           "packages/ui/src/editor/language/html-language-service.ts",
+          "packages/ui/src/editor/language/js-language-service.ts",
           "packages/ui/src/editor/language/json-language-service.ts",
           "packages/ui/src/editor/language/language-config.ts",
           "packages/ui/src/editor/language/language-registry-store.ts",
@@ -78546,18 +78624,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1495,
+    "totalTypeScriptFiles": 1496,
     "totalModules": 33,
-    "totalLinesOfCode": 474446,
-    "totalExports": 9778,
+    "totalLinesOfCode": 475451,
+    "totalExports": 9784,
     "totalClasses": 747,
-    "totalInterfaces": 1817,
-    "totalFunctions": 2629,
+    "totalInterfaces": 1819,
+    "totalFunctions": 2631,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1172,
-    "totalReExports": 5246,
-    "totalTypeOnlyImports": 1444,
+    "totalReExports": 5250,
+    "totalTypeOnlyImports": 1446,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,

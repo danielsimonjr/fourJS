@@ -30,13 +30,12 @@ function color(rgb: readonly number[]) {
   );
 }
 
-function yaw(angle?: { x: number; y: number; z: number }) {
-  if (!angle) return 0;
-  if (angle.x !== 0 || angle.z !== 0)
-    throw new Error(
-      "Scene panoramas support rotation about the Y axis only. Use Import model to keep your existing world.",
-    );
-  return ((angle.y % (2 * Math.PI)) * 180) / Math.PI;
+function degrees(radians: number) {
+  return wrap(((radians % (2 * Math.PI)) * 180) / Math.PI);
+}
+function eulerDegrees(angle?: { x: number; y: number; z: number }) {
+  if (!angle) return [0, 0, 0] as const;
+  return [degrees(angle.x), degrees(angle.y), degrees(angle.z)] as const;
 }
 function wrap(degrees: number) {
   if (degrees > 180) return degrees - 360;
@@ -260,16 +259,22 @@ export function readWorld(
   const defaults = getSceneBackgroundDefaults(scene);
   const cube = getCubeBackgroundSettings(scene);
   const environment = getEnvironmentLight(scene);
+  const bgEuler = eulerDegrees(cube?.rotation);
+  const envEuler = eulerDegrees(environment?.rotation);
   const settings: EditorSettings = {
     ...initialSettings,
     backgroundMode: "color",
     background: background ? color(background) : initialSettings.background,
     backgroundIntensity: defaults?.intensity ?? 1,
     backgroundBlur: defaults?.blurriness ?? 0,
-    backgroundRotation: wrap(yaw(cube?.rotation)),
+    backgroundRotation: bgEuler[1],
+    ...(bgEuler[0] !== 0 && { backgroundRotationX: bgEuler[0] }),
+    ...(bgEuler[2] !== 0 && { backgroundRotationZ: bgEuler[2] }),
     environment: "none",
     environmentIntensity: getEnvironmentIntensity(scene),
-    environmentRotation: wrap(yaw(environment?.rotation)),
+    environmentRotation: envEuler[1],
+    ...(envEuler[0] !== 0 && { environmentRotationX: envEuler[0] }),
+    ...(envEuler[2] !== 0 && { environmentRotationZ: envEuler[2] }),
   };
   const fog = getSceneFog(scene);
   if (fog) {
@@ -351,10 +356,22 @@ export function readWorld(
       screen.definition.flipY === light.definition.flipY;
     if (root.environment === root.background || sharedScreen) {
       settings.environment = "background";
-      // The linked-light control is an offset from the backdrop's yaw.
+      // The linked-light control is an offset from the backdrop's rotation.
       settings.environmentRotation = wrap(
         settings.environmentRotation - settings.backgroundRotation,
       );
+      const envX = wrap(
+        (settings.environmentRotationX ?? 0) -
+          (settings.backgroundRotationX ?? 0),
+      );
+      const envZ = wrap(
+        (settings.environmentRotationZ ?? 0) -
+          (settings.backgroundRotationZ ?? 0),
+      );
+      if (envX !== 0) settings.environmentRotationX = envX;
+      else delete settings.environmentRotationX;
+      if (envZ !== 0) settings.environmentRotationZ = envZ;
+      else delete settings.environmentRotationZ;
     } else {
       const { uri, space } = image(root.environment);
       settings.environment = "equirectangular";
