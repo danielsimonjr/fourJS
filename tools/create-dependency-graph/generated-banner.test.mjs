@@ -277,3 +277,52 @@ test("workspace test coverage uses a renamed subpath and its package directory",
     "scale",
   ]);
 });
+
+test("generated JSON reports end with a final newline", (t) => {
+  const lines = readFileSync(GENERATOR, "utf8").split("\n");
+  const root = mkdtempSync(join(tmpdir(), "cdg-json-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outputs = [
+    ["dependency-graph.json", "json"],
+    ["package-export-surfaces.json", "surfaces"],
+    ["duplicate-symbols.json", "duplicateReport"],
+    ["test-coverage.json", "testCoverageJson"],
+    ["file-inventory.json", "inventory"],
+    ["wasm-pairing.json", "wasmPairing"],
+    ["parallel-pairing.json", "parallelPairing"],
+    ["webgpu-pairing.json", "webgpuPairing"],
+  ];
+  const sample = { summary: { count: 1 }, runtime: [] };
+  for (const [name, variable] of outputs) {
+    const index = lines.findIndex(
+      (line) => line.trim() === 'join(OUTPUT_DIR, "' + name + '"),',
+    );
+    assert.ok(index > 0, name);
+    assert.equal(lines[index - 1].trim(), "writeFileSync(", name);
+    let end = index + 1;
+    while (end < lines.length && lines[end].trim() !== ");") end++;
+    assert.ok(end < lines.length, name);
+    const statement = lines.slice(index - 1, end + 1).join("\n");
+    // Execute only this write statement, without scanning a whole project.
+    new Function("writeFileSync", "join", "OUTPUT_DIR", variable, statement)(
+      writeFileSync,
+      join,
+      root,
+      sample,
+    );
+    const text = readFileSync(join(root, name), "utf8");
+    const expected =
+      variable === "surfaces"
+        ? {
+            generated: new Date().toISOString().split("T")[0],
+            surfaces: sample,
+          }
+        : sample;
+    assert.deepEqual(JSON.parse(text), expected, name);
+    assert.equal(
+      text,
+      JSON.stringify(expected, null, 2) + "\n",
+      name + " ends with exactly one newline",
+    );
+  }
+});
