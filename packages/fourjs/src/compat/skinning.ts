@@ -123,7 +123,9 @@ export class SkinnedMesh<
       this.native.skeleton = null;
       return super.drawingGeometry(edges);
     }
-    const source = this.geometry.native;
+    const source = this.poseGeometry();
+    if (edges && this.geometry.morphAttributes.position?.length)
+      throw new TypeError("Morphed wireframes require a baked pose.");
     const rig = this.skeleton.native;
     this.#validate(source, rig.jointCount);
     this.#inverse();
@@ -251,7 +253,6 @@ export class SkinnedMesh<
   /** Release the pose cache, leaving shared bones, geometry and material alive. */
   override dispose(): void {
     this.#wire?.dispose();
-    this.native.dispose();
     super.dispose();
   }
 }
