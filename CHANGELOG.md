@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Built-in Markdown and Python language services in `@fourjs/ui/editor`
+
+- Add pure TypeScript Markdown (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`) and Python (`analyzePythonText`, `registerPythonLanguageFeatures`) language services to `@fourjs/ui/editor` with live diagnostics, nested outline symbols, folding ranges, document links, hover previews, identifier highlights, completions, and formatting without external workers.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

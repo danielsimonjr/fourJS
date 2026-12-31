@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4433,
+  "totalFiles": 4436,
   "byDisposition": {
-    "reachable": 1424,
+    "reachable": 1426,
     "build-entry": 83,
     "test-only": 4,
     "orphan": 12,
-    "test": 2627,
+    "test": 2628,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2627,
-    "src": 1523,
+    "tests": 2628,
+    "src": 1525,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 142,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -22420,7 +22420,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 667
+      "loc": 686
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22563,6 +22563,13 @@
       "loc": 377
     },
     {
+      "file": "packages/ui/src/editor/language/markdown-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 624
+    },
+    {
       "file": "packages/ui/src/editor/language/monarch-grammars.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -22582,6 +22589,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 1043
+    },
+    {
+      "file": "packages/ui/src/editor/language/python-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 726
     },
     {
       "file": "packages/ui/src/editor/language/semantic-tokens.ts",
@@ -23086,6 +23100,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1955
+    },
+    {
+      "file": "packages/ui/tests/editor-markdown-python-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 393
     },
     {
       "file": "packages/ui/tests/editor-markers.test.ts",

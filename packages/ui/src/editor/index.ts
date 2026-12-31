@@ -592,6 +592,25 @@ export {
 
 export { DiffEditor, createDiffEditor } from "./diff-editor.js";
 
+export {
+  analyzeMarkdownText,
+  formatMarkdownText,
+  registerMarkdownLanguageFeatures,
+  type MarkdownAnalysisResult,
+  type MarkdownHeading,
+  type MarkdownLanguageFeaturesHandle,
+  type MarkdownLanguageFeaturesOptions,
+} from "./language/markdown-language-service.js";
+
+export {
+  analyzePythonText,
+  registerPythonLanguageFeatures,
+  type PythonAnalysisResult,
+  type PythonDeclaration,
+  type PythonLanguageFeaturesHandle,
+  type PythonLanguageFeaturesOptions,
+} from "./language/python-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";
