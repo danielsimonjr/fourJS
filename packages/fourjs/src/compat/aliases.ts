@@ -37,6 +37,22 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/MeshletGeometryUtils.js":
       prefix + "addons/utils/MeshletGeometryUtils.js",
     "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
+    "three/addons/loaders/lwo/IFFParser.js":
+      prefix + "addons/loaders/lwo/IFFParser.js",
+    "three/addons/loaders/lwo/LWO2Parser.js":
+      prefix + "addons/loaders/lwo/LWO2Parser.js",
+    "three/addons/loaders/lwo/LWO3Parser.js":
+      prefix + "addons/loaders/lwo/LWO3Parser.js",
+    "three/addons/loaders/usd/USDAParser.js":
+      prefix + "addons/loaders/usd/USDAParser.js",
+    "three/addons/loaders/usd/USDCParser.js":
+      prefix + "addons/loaders/usd/USDCParser.js",
+    "three/addons/loaders/usd/USDComposer.js":
+      prefix + "addons/loaders/usd/USDComposer.js",
+    "three/addons/loaders/collada/ColladaParser.js":
+      prefix + "addons/loaders/collada/ColladaParser.js",
+    "three/addons/loaders/collada/ColladaComposer.js":
+      prefix + "addons/loaders/collada/ColladaComposer.js",
   });
 }
 

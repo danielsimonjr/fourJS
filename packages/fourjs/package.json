@@ -229,6 +229,38 @@
     "./compat/addons/utils/UVsDebug.js": {
       "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
       "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
+    "./compat/addons/loaders/lwo/IFFParser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/IFFParser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/IFFParser.js"
+    },
+    "./compat/addons/loaders/lwo/LWO2Parser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/LWO2Parser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/LWO2Parser.js"
+    },
+    "./compat/addons/loaders/lwo/LWO3Parser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/LWO3Parser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/LWO3Parser.js"
+    },
+    "./compat/addons/loaders/usd/USDAParser.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDAParser.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDAParser.js"
+    },
+    "./compat/addons/loaders/usd/USDCParser.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDCParser.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDCParser.js"
+    },
+    "./compat/addons/loaders/usd/USDComposer.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDComposer.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDComposer.js"
+    },
+    "./compat/addons/loaders/collada/ColladaParser.js": {
+      "types": "./dist/compat/addons/loaders/collada/ColladaParser.d.ts",
+      "import": "./dist/compat/addons/loaders/collada/ColladaParser.js"
+    },
+    "./compat/addons/loaders/collada/ColladaComposer.js": {
+      "types": "./dist/compat/addons/loaders/collada/ColladaComposer.d.ts",
+      "import": "./dist/compat/addons/loaders/collada/ColladaComposer.js"
     }
   },
   "files": [

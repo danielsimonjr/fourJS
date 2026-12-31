@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4443
+  totalFiles: 4452
   totalModules: 6
-  totalExports: 14630
+  totalExports: 14652
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13111,6 +13111,7 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - BoxGeometry
+            - BufferGeometry
             - Mesh
             - MeshStandardMaterial
             - PerspectiveCamera
@@ -13555,6 +13556,56 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-loader-submodules.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - Matrix4
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts
+          imports:
+            - IFFParser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts
+          imports:
+            - LWO2Parser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts
+          imports:
+            - LWO3Parser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts
+          imports:
+            - USDAParser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts
+          imports:
+            - USDCParser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts
+          imports:
+            - SpecType
+            - USDComposer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts
+          imports:
+            - ColladaParser
+            - getElementsByTagName
+            - parseFloats
+            - parseId
+            - parseInts
+            - parseStrings
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts
+          imports:
+            - ColladaComposer
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-loader-utils.test.mjs:
@@ -75488,6 +75539,7 @@ modules:
         - file: packages/assets/src/lwo.ts
           imports:
             - createLwoLoader
+            - parseLwoBuffer
             - LwoAsset
             - LwoLoaderOptions
             - LwoLayer
@@ -75505,6 +75557,7 @@ modules:
         - file: packages/assets/src/usd.ts
           imports:
             - createUsdLoader
+            - parseUsdBuffer
             - UsdAsset
           typeOnly: false
         - file: packages/assets/src/usd-list.ts
@@ -75979,6 +76032,7 @@ modules:
         - composeUsd
         - UsdComposeOptions
         - createLwoLoader
+        - parseLwoBuffer
         - LwoAsset
         - LwoLoaderOptions
         - LwoLayer
@@ -75990,6 +76044,7 @@ modules:
         - LdrawOptions
         - LdrawPart
         - createUsdLoader
+        - parseUsdBuffer
         - UsdAsset
         - UsdListEdit
         - UsdValue
@@ -77292,6 +77347,7 @@ modules:
         - LwoLayer
         - LwoAsset
         - LwoLoaderOptions
+        - parseLwoBuffer
         - createLwoLoader
     packages/assets/src/manifest.ts:
       externalDependencies: []
@@ -78746,6 +78802,7 @@ modules:
           typeOnly: true
       exports:
         - parseUsdLayer
+        - parseUsdBuffer
         - UsdAsset
         - createUsdLoader
     packages/assets/src/usda-lexer.ts:
@@ -81954,6 +82011,54 @@ modules:
           typeOnly: false
       exports:
         - XYZLoader
+    packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - ColladaMeshDraw
+            - ColladaScene
+            - ColladaSceneNode
+          typeOnly: true
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - AnimationClip
+            - BufferGeometry
+            - Float32BufferAttribute
+            - Matrix4
+            - Mesh
+            - MeshStandardMaterial
+            - Object3D
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts
+          imports:
+            - parseId
+            - ParsedColladaDocument
+          typeOnly: false
+      exports:
+        - ComposedColladaResult
+        - ColladaComposer
+    packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createColladaSceneLoader
+            - ColladaScene
+            - ColladaSceneNode
+          typeOnly: false
+      exports:
+        - ColladaElementLike
+        - ParsedColladaDocument
+        - parseId
+        - parseStrings
+        - parseFloats
+        - parseInts
+        - getElementsByTagName
+        - ColladaParser
     packages/fourjs/src/compat/addons/loaders/geometry-loader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82114,6 +82219,85 @@ modules:
       exports:
         - gltfExtras
         - gltfSurface
+    packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - parseLwoBuffer
+            - LwoAsset
+            - LwoLayer
+            - LwoSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts
+          imports:
+            - LWO2Parser
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts
+          imports:
+            - LWO3Parser
+          typeOnly: false
+      exports:
+        - IFFTree
+        - IFFParser
+    packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - LWO2Parser
+    packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - LWO3Parser
+    packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - parseUsdBuffer
+            - UsdLayer
+          typeOnly: false
+      exports:
+        - USDAParser
+    packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - parseUsdBuffer
+            - UsdLayer
+          typeOnly: false
+      exports:
+        - USDCParser
+    packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - UsdLayer
+            - UsdPrim
+            - UsdValue
+          typeOnly: true
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BufferGeometry
+            - Float32BufferAttribute
+            - Group
+            - Matrix4
+            - Mesh
+            - MeshStandardMaterial
+            - Object3D
+          typeOnly: false
+      exports:
+        - SpecType
+        - USDComposer
     packages/fourjs/src/compat/addons/math/ImprovedNoise.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82219,7 +82403,6 @@ modules:
             - buildMeshletLODs
             - buildMeshlets
             - MeshletLevel
-            - MeshletRange
             - MeshletSet
           typeOnly: false
         - file: packages/fourjs/src/compat/geometry.ts
@@ -130025,6 +130208,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130777,33 +130963,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4443
-  totalSourceFiles: 4443
+  totalTypeScriptFiles: 4452
+  totalSourceFiles: 4452
   totalModules: 6
-  totalLinesOfCode: 1152838
-  totalExports: 14630
-  entryRoots: 91
-  reachableFiles: 1516
+  totalLinesOfCode: 1153848
+  totalExports: 14652
+  entryRoots: 99
+  reachableFiles: 1524
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2214
+  totalTypeOnlyImports: 2216
   noImporterFileCount: 12
-  unusedExportsCount: 187
+  unusedExportsCount: 190
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 833
-  totalInterfaces: 1998
-  totalFunctions: 3746
+  totalClasses: 841
+  totalInterfaces: 2002
+  totalFunctions: 3753
   totalTypeGuards: 75
   totalEnums: 25
-  totalConstants: 2086
-  totalReExports: 5322
+  totalConstants: 2087
+  totalReExports: 5324
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130866,6 +131052,14 @@ reachability:
     - packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
     - packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
     - packages/fourjs/src/compat/addons/utils/UVsDebug.ts
+    - packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts
+    - packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts
+    - packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts
+    - packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts
+    - packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts
+    - packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts
+    - packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts
+    - packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130897,7 +131091,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1516
+  reachableCount: 1524
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

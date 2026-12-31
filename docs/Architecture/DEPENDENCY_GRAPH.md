@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 59 files
+- **packages/fourjs/compat**: 67 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 342            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 350            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -2282,9 +2282,9 @@ graph LR
 | `./gcode.js`                | `createGcodeLoader, GcodeAsset`                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./md2.js`                  | `createMd2Loader, Md2Asset`                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./usd-compose.js`          | `composeUsd, UsdComposeOptions`                                                                                                                                                                                                                                                                                                                                  | Re-export             |
-| `./lwo.js`                  | `createLwoLoader, LwoAsset, LwoLoaderOptions, LwoLayer, LwoPrimitive`                                                                                                                                                                                                                                                                                            | Re-export             |
+| `./lwo.js`                  | `createLwoLoader, parseLwoBuffer, LwoAsset, LwoLoaderOptions, LwoLayer, LwoPrimitive`                                                                                                                                                                                                                                                                            | Re-export             |
 | `./ldraw.js`                | `createLdrawLoader, LdrawAsset, LdrawBatch, LdrawColor, LdrawOptions, LdrawPart`                                                                                                                                                                                                                                                                                 | Re-export             |
-| `./usd.js`                  | `createUsdLoader, UsdAsset`                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./usd.js`                  | `createUsdLoader, parseUsdBuffer, UsdAsset`                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./usd-list.js`             | `UsdListEdit`                                                                                                                                                                                                                                                                                                                                                    | Re-export (type-only) |
 | `./usda.js`                 | `UsdValue, UsdProperty, UsdPrim, UsdLayer`                                                                                                                                                                                                                                                                                                                       | Re-export (type-only) |
 | `./ksplat.js`               | `createKsplatLoader, KsplatAsset`                                                                                                                                                                                                                                                                                                                                | Re-export             |
@@ -2321,7 +2321,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `createMaterialXLoader`, `MaterialXImage`, `MaterialXSurface`, `SpriteAtlas`, `AtlasFrame`, `ASSET_LOADERS`, `AssetLoadingLifecycle`, `AssetLoadingCallbacks`, `RegisteredAssetLoader`, `AssetLoaderRegistry`, `AbortHandle`, `AbortSignalLike`, `AssetGraph`, `AssetGraphLoadOptions`, `AssetLoadOptions`, `AssetLoadContext`, `AssetLoader`, `AssetManagerOptions`, `AssetProgressEvent`, `AssetRequestOptions`, `AssetWatchLike`, `AssetWithDependencies`, `ByteReaderLike`, `FetchInit`, `FetchLike`, `FetchResponse`, `ReadableBodyLike`, `ResponseHeadersLike`, `TimerLike`, `WorkerLike`, `AssetManager`, `DEFAULT_MAXIMUM_BYTES`, `DEFAULT_MAXIMUM_GRAPH_ASSETS`, `DEFAULT_TIMEOUT_SECONDS`, `DigestLike`, `TextDecodeLike`, `CONTENT_HASH_ALGORITHM`, `AssetManifest`, `AssetManifestEntry`, `ManifestLoadOptions`, `ManifestParseOptions`, `loadFromManifest`, `manifestLoader`, `manifestUrl`, `parseAssetManifest`, `DecodedTexels`, `TexelDecodeLike`, `TexelProbeLike`, `TextureColorSpace`, `TextureFilterMode`, `TextureMinFilterMode`, `TextureLoaderOptions`, `TextureWrapMode`, `DEFAULT_MAXIMUM_DECODED_BYTES`, `DEFAULT_MAXIMUM_EXPANSION_RATIO`, `TextureAsset`, `createTextureDecoder`, `createTextureLoader`, `GltfAnimationRecord`, `GltfChannelPath`, `GltfCompressedTexture`, `GltfTexture`, `GltfChannelRecord`, `GltfLoaderOptions`, `GltfMaterialRecord`, `GltfTextureTransform`, `GltfTextureSlot`, `GltfMeshRecord`, `GltfLightRecord`, `GltfNodeRecord`, `GltfCameraRecord`, `GltfPrimitiveMode`, `GltfGaussianSplats`, `GltfPrimitiveRecord`, `GltfCustomAttribute`, `GltfSceneRecord`, `GltfSkinRecord`, `GltfMeshoptDecoder`, `GltfAsset`, `createGltfLoader`, `decodeGltfGaussianSplats`, `ImageBitmapLike`, `ImageDecodeLike`, `ImageLoaderOptions`, `ImageAsset`, `binaryLoader`, `createImageLoader`, `jsonLoader`, `textLoader`, `createTextLoader`, `readModelArchive`, `writeModelArchive`, `ModelArchive`, `ModelArchiveEntry`, `createGzipLoader`, `GzipDecodeLike`, `GzipLoaderOptions`, `GzipReader`, `createBoundedPngDecoder`, `DEFAULT_IMAGE_WORKING_BYTES`, `BoundedPngDecoderOptions`, `createBoundedJpegDecoder`, `BoundedJpegDecoderOptions`, `createBoundedWebpDecoder`, `BoundedWebpDecoderOptions`, `createBoundedAvifDecoder`, `BoundedAvifDecoderOptions`, `BASIS_TARGET_CODES`, `createBoundedBasisTranscoder`, `BasisTextureFormat`, `BasisTextureSource`, `BasisTranscodeRequest`, `BasisTranscoder`, `BoundedBasisTranscoderOptions`, `DRACO_COMPONENT_CODES`, `DRACO_INFO_BYTES`, `DRACO_MAX_ATTRIBUTES`, `createBoundedDracoDecoder`, `BoundedDracoDecoderOptions`, `DracoAttributeIds`, `DracoDecoder`, `DracoStreams`, `KTX2_HEADER_BYTES`, `KTX2_IDENTIFIER`, `parseKtx2`, `Ktx2BasisCodec`, `Ktx2Dfd`, `Ktx2Info`, `Ktx2Level`, `Ktx2ParseOptions`, `Ktx2Supercompression`, `probeAvif`, `probeImage`, `probeJpeg`, `probePng`, `probeWebp`, `ImageDimensions`, `createRhinoLoader`, `RhinoAsset`, `RhinoLight`, `RhinoLoaderOptions`, `RhinoObject`, `RhinoPrimitive`, `createPcdLoader`, `PcdAsset`, `PcdLoaderOptions`, `createIesLoader`, `IesProfile`, `createPdbLoader`, `PdbAsset`, `PdbLoaderOptions`, `createXyzLoader`, `parseXyz`, `XyzAsset`, `XyzLoaderOptions`, `createImageLutLoader`, `parseImageLut`, `ImageLutSource`, `ImageLutOptions`, `createVtkLoader`, `VtkAsset`, `VtkPrimitive`, `VtkLoaderOptions`, `createDracoLoader`, `createDracoPrimitiveDecoder`, `DracoFileAsset`, `DracoFileDecoderModule`, `limitWasmMemory`, `createStlLoader`, `StlAsset`, `StlLoaderOptions`, `StlSolid`, `ThreeMfFunctionElement`, `ThreeMfImplicitFunction`, `ThreeMfLattice`, `ThreeMfExtension`, `ThreeMfExtensionContext`, `createThreeMfLoader`, `ThreeMfAsset`, `ThreeMfGeometry`, `ThreeMfLoaderOptions`, `ThreeMfObject`, `ThreeMfProperties`, `ThreeMfMetallicDisplay`, `ThreeMfRange`, `ThreeMfReference`, `ThreeMfTexture`, `createAmfLoader`, `AmfAsset`, `AmfColor`, `AmfLoaderOptions`, `AmfMaterial`, `AmfObject`, `AmfVolume`, `createVoxLoader`, `createVoxVolumeLoader`, `VoxAsset`, `VoxModel`, `VoxNode`, `VoxLoaderOptions`, `VoxVolume`, `createMtlLoader`, `MtlLoaderOptions`, `MtlMaterial`, `MtlTexture`, `assetDirectory`, `resolveAssetUri`, `createObjLoader`, `ObjAsset`, `ObjLineData`, `ObjLoaderOptions`, `ObjPointData`, `ObjRange`, `createExrLoader`, `exportExr`, `ExrImage`, `ExrLoader`, `ExrLoaderOptions`, `ExrExportOptions`, `ExrWindow`, `ExrCompression`, `exportKtx2`, `Ktx2Image`, `createKtx2BlockLoader`, `Ktx2BlockOptions`, `Ktx2BlockAsset`, `createKtx2ImageLoader`, `Ktx2ImageAsset`, `Ktx2ImageOptions`, `exportRgbe`, `createSplatLoader`, `GaussianSplatAsset`, `createSpzLoader`, `SpzAsset`, `SpzOptions`, `createPvrLoader`, `PvrMip`, `PvrTexture`, `BlockTextureAsset`, `BlockTextureFileOptions`, `createKtx1BlockLoader`, `Ktx1BlockAsset`, `createKtx1TextureLoader`, `Ktx1TextureOptions`, `createDdsBlockLoader`, `createDdsTextureLoader`, `DdsTextureOptions`, `createTiffTextureLoader`, `TiffTextureOptions`, `createTgaTextureLoader`, `TgaTextureOptions`, `createGaussianSplatPlyLoader`, `GaussianSplatPlyAsset`, `createPlyLoader`, `PlyAsset`, `PlyLoaderOptions`, `PlyPropertyArray`, `createRgbeLoader`, `RgbeAsset`, `RgbeLoader`, `RgbeLoaderOptions`, `equirectangularToCube`, `EquirectangularCubeOptions`, `LinearCubeSource`, `LinearPanorama`, `createCubeLutLoader`, `parseCubeLut`, `parse3dlLut`, `create3dlLutLoader`, `sampleCubeLut`, `cubeLutTextureSource`, `CubeLut`, `createMddLoader`, `parseMdd`, `MddAsset`, `MddLoaderOptions`, `createBvhLoader`, `parseBvh`, `BvhAsset`, `BvhChannel`, `BvhJoint`, `createNrrdLoader`, `sliceNrrd`, `renderNrrdSlice`, `nrrdSlicePlane`, `nrrdVoxelIndex`, `nrrdVoxelCoordinates`, `nrrdValueRange`, `nrrdWorldPoint`, `NrrdVolume`, `sliceNrrdAnatomical`, `sliceNrrdDisplay`, `NrrdAnatomicalPlane`, `createTdsLoader`, `TdsAsset`, `TdsMesh`, `TdsMap`, `TdsMaterial`, `createGcodeLoader`, `GcodeAsset`, `createMd2Loader`, `Md2Asset`, `composeUsd`, `UsdComposeOptions`, `createLwoLoader`, `LwoAsset`, `LwoLoaderOptions`, `LwoLayer`, `LwoPrimitive`, `createLdrawLoader`, `LdrawAsset`, `LdrawBatch`, `LdrawColor`, `LdrawOptions`, `LdrawPart`, `createUsdLoader`, `UsdAsset`, `UsdListEdit`, `UsdValue`, `UsdProperty`, `UsdPrim`, `UsdLayer`, `createKsplatLoader`, `KsplatAsset`, `createColladaMeshLoader`, `createColladaSceneLoader`, `ColladaDocumentLoader`, `ColladaMeshDraw`, `ColladaScene`, `ColladaSceneNode`, `ColladaGeometryInstance`, `ColladaLight`, `ColladaCamera`, `sampleColladaMorph`, `ColladaMorph`, `ColladaSkin`, `ColladaSkinInstance`, `sampleColladaSkin`, `sampleColladaSkinGeometry`, `sampleColladaTrack`, `ColladaAnimationTrack`, `ColladaAnimationClip`, `applyColladaTransformAnimation`, `ColladaMaterial`, `ColladaTextureBinding`, `createUltraHdrLoader`, `UltraHdrImage`, `UltraHdrFloatImage`, `UltraHdrLoader`, `UltraHdrLoaderOptions`, `composeColladaJointMatrix`, `ColladaJoint`, `ColladaJointBinding`, `createFbxLoader`, `FbxMesh`, `FbxAsset`, `FbxTexture`, `FbxTextureSlot`, `FbxMaterial`, `setFbxMorphWeights`, `FbxMorphChannel`, `FbxShapeTarget`, `FbxRenderGeometry`, `FbxModel`, `FbxTransform`, `createVrmlLoader`, `VrmlAsset`, `VrmlSceneNode`, `VrmlTransform`, `VrmlCamera`, `VrmlWorldInfo`, `VrmlAppearance`, `VrmlBackgroundLayer`, `VrmlPixelImage`, `VrmlGeometry`, `VrmlPrimitive`, `createKmzLoader`, `KmzAsset`, `FbxCurve`, `FbxAnimationTrack`, `FbxAnimationStack`, `FbxSkin`, `LwoSurface`, `LwoImageMap`, `MaterialXExpression`, `MaterialXNumericOperator`
+- Re-exports: `createMaterialXLoader`, `MaterialXImage`, `MaterialXSurface`, `SpriteAtlas`, `AtlasFrame`, `ASSET_LOADERS`, `AssetLoadingLifecycle`, `AssetLoadingCallbacks`, `RegisteredAssetLoader`, `AssetLoaderRegistry`, `AbortHandle`, `AbortSignalLike`, `AssetGraph`, `AssetGraphLoadOptions`, `AssetLoadOptions`, `AssetLoadContext`, `AssetLoader`, `AssetManagerOptions`, `AssetProgressEvent`, `AssetRequestOptions`, `AssetWatchLike`, `AssetWithDependencies`, `ByteReaderLike`, `FetchInit`, `FetchLike`, `FetchResponse`, `ReadableBodyLike`, `ResponseHeadersLike`, `TimerLike`, `WorkerLike`, `AssetManager`, `DEFAULT_MAXIMUM_BYTES`, `DEFAULT_MAXIMUM_GRAPH_ASSETS`, `DEFAULT_TIMEOUT_SECONDS`, `DigestLike`, `TextDecodeLike`, `CONTENT_HASH_ALGORITHM`, `AssetManifest`, `AssetManifestEntry`, `ManifestLoadOptions`, `ManifestParseOptions`, `loadFromManifest`, `manifestLoader`, `manifestUrl`, `parseAssetManifest`, `DecodedTexels`, `TexelDecodeLike`, `TexelProbeLike`, `TextureColorSpace`, `TextureFilterMode`, `TextureMinFilterMode`, `TextureLoaderOptions`, `TextureWrapMode`, `DEFAULT_MAXIMUM_DECODED_BYTES`, `DEFAULT_MAXIMUM_EXPANSION_RATIO`, `TextureAsset`, `createTextureDecoder`, `createTextureLoader`, `GltfAnimationRecord`, `GltfChannelPath`, `GltfCompressedTexture`, `GltfTexture`, `GltfChannelRecord`, `GltfLoaderOptions`, `GltfMaterialRecord`, `GltfTextureTransform`, `GltfTextureSlot`, `GltfMeshRecord`, `GltfLightRecord`, `GltfNodeRecord`, `GltfCameraRecord`, `GltfPrimitiveMode`, `GltfGaussianSplats`, `GltfPrimitiveRecord`, `GltfCustomAttribute`, `GltfSceneRecord`, `GltfSkinRecord`, `GltfMeshoptDecoder`, `GltfAsset`, `createGltfLoader`, `decodeGltfGaussianSplats`, `ImageBitmapLike`, `ImageDecodeLike`, `ImageLoaderOptions`, `ImageAsset`, `binaryLoader`, `createImageLoader`, `jsonLoader`, `textLoader`, `createTextLoader`, `readModelArchive`, `writeModelArchive`, `ModelArchive`, `ModelArchiveEntry`, `createGzipLoader`, `GzipDecodeLike`, `GzipLoaderOptions`, `GzipReader`, `createBoundedPngDecoder`, `DEFAULT_IMAGE_WORKING_BYTES`, `BoundedPngDecoderOptions`, `createBoundedJpegDecoder`, `BoundedJpegDecoderOptions`, `createBoundedWebpDecoder`, `BoundedWebpDecoderOptions`, `createBoundedAvifDecoder`, `BoundedAvifDecoderOptions`, `BASIS_TARGET_CODES`, `createBoundedBasisTranscoder`, `BasisTextureFormat`, `BasisTextureSource`, `BasisTranscodeRequest`, `BasisTranscoder`, `BoundedBasisTranscoderOptions`, `DRACO_COMPONENT_CODES`, `DRACO_INFO_BYTES`, `DRACO_MAX_ATTRIBUTES`, `createBoundedDracoDecoder`, `BoundedDracoDecoderOptions`, `DracoAttributeIds`, `DracoDecoder`, `DracoStreams`, `KTX2_HEADER_BYTES`, `KTX2_IDENTIFIER`, `parseKtx2`, `Ktx2BasisCodec`, `Ktx2Dfd`, `Ktx2Info`, `Ktx2Level`, `Ktx2ParseOptions`, `Ktx2Supercompression`, `probeAvif`, `probeImage`, `probeJpeg`, `probePng`, `probeWebp`, `ImageDimensions`, `createRhinoLoader`, `RhinoAsset`, `RhinoLight`, `RhinoLoaderOptions`, `RhinoObject`, `RhinoPrimitive`, `createPcdLoader`, `PcdAsset`, `PcdLoaderOptions`, `createIesLoader`, `IesProfile`, `createPdbLoader`, `PdbAsset`, `PdbLoaderOptions`, `createXyzLoader`, `parseXyz`, `XyzAsset`, `XyzLoaderOptions`, `createImageLutLoader`, `parseImageLut`, `ImageLutSource`, `ImageLutOptions`, `createVtkLoader`, `VtkAsset`, `VtkPrimitive`, `VtkLoaderOptions`, `createDracoLoader`, `createDracoPrimitiveDecoder`, `DracoFileAsset`, `DracoFileDecoderModule`, `limitWasmMemory`, `createStlLoader`, `StlAsset`, `StlLoaderOptions`, `StlSolid`, `ThreeMfFunctionElement`, `ThreeMfImplicitFunction`, `ThreeMfLattice`, `ThreeMfExtension`, `ThreeMfExtensionContext`, `createThreeMfLoader`, `ThreeMfAsset`, `ThreeMfGeometry`, `ThreeMfLoaderOptions`, `ThreeMfObject`, `ThreeMfProperties`, `ThreeMfMetallicDisplay`, `ThreeMfRange`, `ThreeMfReference`, `ThreeMfTexture`, `createAmfLoader`, `AmfAsset`, `AmfColor`, `AmfLoaderOptions`, `AmfMaterial`, `AmfObject`, `AmfVolume`, `createVoxLoader`, `createVoxVolumeLoader`, `VoxAsset`, `VoxModel`, `VoxNode`, `VoxLoaderOptions`, `VoxVolume`, `createMtlLoader`, `MtlLoaderOptions`, `MtlMaterial`, `MtlTexture`, `assetDirectory`, `resolveAssetUri`, `createObjLoader`, `ObjAsset`, `ObjLineData`, `ObjLoaderOptions`, `ObjPointData`, `ObjRange`, `createExrLoader`, `exportExr`, `ExrImage`, `ExrLoader`, `ExrLoaderOptions`, `ExrExportOptions`, `ExrWindow`, `ExrCompression`, `exportKtx2`, `Ktx2Image`, `createKtx2BlockLoader`, `Ktx2BlockOptions`, `Ktx2BlockAsset`, `createKtx2ImageLoader`, `Ktx2ImageAsset`, `Ktx2ImageOptions`, `exportRgbe`, `createSplatLoader`, `GaussianSplatAsset`, `createSpzLoader`, `SpzAsset`, `SpzOptions`, `createPvrLoader`, `PvrMip`, `PvrTexture`, `BlockTextureAsset`, `BlockTextureFileOptions`, `createKtx1BlockLoader`, `Ktx1BlockAsset`, `createKtx1TextureLoader`, `Ktx1TextureOptions`, `createDdsBlockLoader`, `createDdsTextureLoader`, `DdsTextureOptions`, `createTiffTextureLoader`, `TiffTextureOptions`, `createTgaTextureLoader`, `TgaTextureOptions`, `createGaussianSplatPlyLoader`, `GaussianSplatPlyAsset`, `createPlyLoader`, `PlyAsset`, `PlyLoaderOptions`, `PlyPropertyArray`, `createRgbeLoader`, `RgbeAsset`, `RgbeLoader`, `RgbeLoaderOptions`, `equirectangularToCube`, `EquirectangularCubeOptions`, `LinearCubeSource`, `LinearPanorama`, `createCubeLutLoader`, `parseCubeLut`, `parse3dlLut`, `create3dlLutLoader`, `sampleCubeLut`, `cubeLutTextureSource`, `CubeLut`, `createMddLoader`, `parseMdd`, `MddAsset`, `MddLoaderOptions`, `createBvhLoader`, `parseBvh`, `BvhAsset`, `BvhChannel`, `BvhJoint`, `createNrrdLoader`, `sliceNrrd`, `renderNrrdSlice`, `nrrdSlicePlane`, `nrrdVoxelIndex`, `nrrdVoxelCoordinates`, `nrrdValueRange`, `nrrdWorldPoint`, `NrrdVolume`, `sliceNrrdAnatomical`, `sliceNrrdDisplay`, `NrrdAnatomicalPlane`, `createTdsLoader`, `TdsAsset`, `TdsMesh`, `TdsMap`, `TdsMaterial`, `createGcodeLoader`, `GcodeAsset`, `createMd2Loader`, `Md2Asset`, `composeUsd`, `UsdComposeOptions`, `createLwoLoader`, `parseLwoBuffer`, `LwoAsset`, `LwoLoaderOptions`, `LwoLayer`, `LwoPrimitive`, `createLdrawLoader`, `LdrawAsset`, `LdrawBatch`, `LdrawColor`, `LdrawOptions`, `LdrawPart`, `createUsdLoader`, `parseUsdBuffer`, `UsdAsset`, `UsdListEdit`, `UsdValue`, `UsdProperty`, `UsdPrim`, `UsdLayer`, `createKsplatLoader`, `KsplatAsset`, `createColladaMeshLoader`, `createColladaSceneLoader`, `ColladaDocumentLoader`, `ColladaMeshDraw`, `ColladaScene`, `ColladaSceneNode`, `ColladaGeometryInstance`, `ColladaLight`, `ColladaCamera`, `sampleColladaMorph`, `ColladaMorph`, `ColladaSkin`, `ColladaSkinInstance`, `sampleColladaSkin`, `sampleColladaSkinGeometry`, `sampleColladaTrack`, `ColladaAnimationTrack`, `ColladaAnimationClip`, `applyColladaTransformAnimation`, `ColladaMaterial`, `ColladaTextureBinding`, `createUltraHdrLoader`, `UltraHdrImage`, `UltraHdrFloatImage`, `UltraHdrLoader`, `UltraHdrLoaderOptions`, `composeColladaJointMatrix`, `ColladaJoint`, `ColladaJointBinding`, `createFbxLoader`, `FbxMesh`, `FbxAsset`, `FbxTexture`, `FbxTextureSlot`, `FbxMaterial`, `setFbxMorphWeights`, `FbxMorphChannel`, `FbxShapeTarget`, `FbxRenderGeometry`, `FbxModel`, `FbxTransform`, `createVrmlLoader`, `VrmlAsset`, `VrmlSceneNode`, `VrmlTransform`, `VrmlCamera`, `VrmlWorldInfo`, `VrmlAppearance`, `VrmlBackgroundLayer`, `VrmlPixelImage`, `VrmlGeometry`, `VrmlPrimitive`, `createKmzLoader`, `KmzAsset`, `FbxCurve`, `FbxAnimationTrack`, `FbxAnimationStack`, `FbxSkin`, `LwoSurface`, `LwoImageMap`, `MaterialXExpression`, `MaterialXNumericOperator`
 
 ---
 
@@ -3112,7 +3112,7 @@ graph LR
 
 - Interfaces: `LwoPrimitive`, `LwoLayer`, `LwoAsset`
 - Types: `LwoLoaderOptions`
-- Functions: `createLwoLoader`
+- Functions: `parseLwoBuffer`, `createLwoLoader`
 
 ---
 
@@ -4190,7 +4190,7 @@ graph LR
 **Exports:**
 
 - Interfaces: `UsdAsset`
-- Functions: `parseUsdLayer`, `createUsdLoader`
+- Functions: `parseUsdLayer`, `parseUsdBuffer`, `createUsdLoader`
 
 ---
 
@@ -10524,6 +10524,44 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts` - ColladaComposer module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                            |
+| ---------------- | ------------------------------------------------- |
+| `@fourjs/assets` | `ColladaMeshDraw, ColladaScene, ColladaSceneNode` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                                       | Type   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------ |
+| `../../../three.js`  | `AnimationClip, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Object3D, Scene` | Import |
+| `./ColladaParser.js` | `parseId, ParsedColladaDocument`                                                                              | Import |
+
+**Exports:**
+
+- Classes: `ColladaComposer`
+- Interfaces: `ComposedColladaResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts` - ColladaParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                     |
+| ---------------- | ---------------------------------------------------------- |
+| `@fourjs/assets` | `createColladaSceneLoader, ColladaScene, ColladaSceneNode` |
+
+**Exports:**
+
+- Classes: `ColladaParser`
+- Interfaces: `ColladaElementLike`, `ParsedColladaDocument`
+- Functions: `parseId`, `parseStrings`, `parseFloats`, `parseInts`, `getElementsByTagName`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts` - geometry-loader module
 
 **Workspace Dependencies:**
@@ -10631,6 +10669,44 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts` - IFFParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                           |
+| ---------------- | ------------------------------------------------ |
+| `@fourjs/assets` | `parseLwoBuffer, LwoAsset, LwoLayer, LwoSurface` |
+
+**Internal Dependencies:**
+
+| File              | Imports      | Type   |
+| ----------------- | ------------ | ------ |
+| `./LWO2Parser.js` | `LWO2Parser` | Import |
+| `./LWO3Parser.js` | `LWO3Parser` | Import |
+
+**Exports:**
+
+- Classes: `IFFParser`
+- Interfaces: `IFFTree`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts` - LWO2Parser module
+
+**Exports:**
+
+- Classes: `LWO2Parser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts` - LWO3Parser module
+
+**Exports:**
+
+- Classes: `LWO3Parser`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/PLYLoader.ts` - PLYLoader module
 
 **Workspace Dependencies:**
@@ -10672,6 +10748,55 @@ graph LR
 **Exports:**
 
 - Classes: `STLLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts` - USDAParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/assets` | `parseUsdBuffer, UsdLayer` |
+
+**Exports:**
+
+- Classes: `USDAParser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts` - USDComposer module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/assets` | `UsdLayer, UsdPrim, UsdValue` |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                                                        | Type   |
+| ------------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| `../../../three.js` | `BufferGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Object3D` | Import |
+
+**Exports:**
+
+- Classes: `USDComposer`
+- Constants: `SpecType`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts` - USDCParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/assets` | `parseUsdBuffer, UsdLayer` |
+
+**Exports:**
+
+- Classes: `USDCParser`
 
 ---
 
@@ -10789,9 +10914,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletRange, MeshletSet` |
+| Package            | Import                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletSet` |
 
 **Internal Dependencies:**
 
@@ -30813,8 +30938,8 @@ graph LR
 | `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
+| `packages/fourjs/src/compat/three`               | 24 files     | 3 files    |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
@@ -30935,9 +31060,9 @@ graph TD
         N60[CSMHelper]
         N61[GLTFExporter]
         N62[LightProbeGenerator]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...49 more]
+        N63[ColladaComposer]
+        N64[ColladaParser]
+        N65[...57 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31286,6 +31411,7 @@ graph TD
     N55 --> N56
     N58 --> N59
     N60 --> N58
+    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -31328,7 +31454,6 @@ graph TD
     N121 --> N120
     N129 --> N128
     N134 --> N135
-    N134 --> N139
 ```
 
 ---
@@ -31339,14 +31464,14 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1518   |
+| Total TypeScript Files  | 1526   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 477462 |
-| Total Exports           | 9844   |
-| Total Re-exports        | 5243   |
-| Total Classes           | 810    |
-| Total Interfaces        | 1825   |
-| Total Functions         | 2636   |
+| Total Lines of Code     | 477943 |
+| Total Exports           | 9862   |
+| Total Re-exports        | 5245   |
+| Total Classes           | 818    |
+| Total Interfaces        | 1829   |
+| Total Functions         | 2643   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1451   |

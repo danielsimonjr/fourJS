@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 59 files
+- **packages/fourjs/compat**: 67 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -2184,9 +2184,9 @@ The codebase is organized into the following modules:
 | `./gcode.js`                | `createGcodeLoader, GcodeAsset`                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./md2.js`                  | `createMd2Loader, Md2Asset`                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./usd-compose.js`          | `composeUsd, UsdComposeOptions`                                                                                                                                                                                                                                                                                                                                  | Re-export             |
-| `./lwo.js`                  | `createLwoLoader, LwoAsset, LwoLoaderOptions, LwoLayer, LwoPrimitive`                                                                                                                                                                                                                                                                                            | Re-export             |
+| `./lwo.js`                  | `createLwoLoader, parseLwoBuffer, LwoAsset, LwoLoaderOptions, LwoLayer, LwoPrimitive`                                                                                                                                                                                                                                                                            | Re-export             |
 | `./ldraw.js`                | `createLdrawLoader, LdrawAsset, LdrawBatch, LdrawColor, LdrawOptions, LdrawPart`                                                                                                                                                                                                                                                                                 | Re-export             |
-| `./usd.js`                  | `createUsdLoader, UsdAsset`                                                                                                                                                                                                                                                                                                                                      | Re-export             |
+| `./usd.js`                  | `createUsdLoader, parseUsdBuffer, UsdAsset`                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./usd-list.js`             | `UsdListEdit`                                                                                                                                                                                                                                                                                                                                                    | Re-export (type-only) |
 | `./usda.js`                 | `UsdValue, UsdProperty, UsdPrim, UsdLayer`                                                                                                                                                                                                                                                                                                                       | Re-export (type-only) |
 | `./ksplat.js`               | `createKsplatLoader, KsplatAsset`                                                                                                                                                                                                                                                                                                                                | Re-export             |
@@ -2284,21 +2284,22 @@ The codebase is organized into the following modules:
   renderNrrdSlice, nrrdSlicePlane, nrrdVoxelIndex, nrrdVoxelCoordinates, nrrdValueRange,
   nrrdWorldPoint, NrrdVolume, sliceNrrdAnatomical, sliceNrrdDisplay, NrrdAnatomicalPlane,
   createTdsLoader, TdsAsset, TdsMesh, TdsMap, TdsMaterial, createGcodeLoader, GcodeAsset,
-  createMd2Loader, Md2Asset, composeUsd, UsdComposeOptions, createLwoLoader, LwoAsset,
+  createMd2Loader, Md2Asset, composeUsd, UsdComposeOptions, createLwoLoader, parseLwoBuffer, LwoAsset,
   LwoLoaderOptions, LwoLayer, LwoPrimitive, createLdrawLoader, LdrawAsset, LdrawBatch, LdrawColor,
-  LdrawOptions, LdrawPart, createUsdLoader, UsdAsset, UsdListEdit, UsdValue, UsdProperty, UsdPrim,
-  UsdLayer, createKsplatLoader, KsplatAsset, createColladaMeshLoader, createColladaSceneLoader,
-  ColladaDocumentLoader, ColladaMeshDraw, ColladaScene, ColladaSceneNode, ColladaGeometryInstance,
-  ColladaLight, ColladaCamera, sampleColladaMorph, ColladaMorph, ColladaSkin, ColladaSkinInstance,
-  sampleColladaSkin, sampleColladaSkinGeometry, sampleColladaTrack, ColladaAnimationTrack,
-  ColladaAnimationClip, applyColladaTransformAnimation, ColladaMaterial, ColladaTextureBinding,
-  createUltraHdrLoader, UltraHdrImage, UltraHdrFloatImage, UltraHdrLoader, UltraHdrLoaderOptions,
-  composeColladaJointMatrix, ColladaJoint, ColladaJointBinding, createFbxLoader, FbxMesh, FbxAsset,
-  FbxTexture, FbxTextureSlot, FbxMaterial, setFbxMorphWeights, FbxMorphChannel, FbxShapeTarget,
-  FbxRenderGeometry, FbxModel, FbxTransform, createVrmlLoader, VrmlAsset, VrmlSceneNode,
-  VrmlTransform, VrmlCamera, VrmlWorldInfo, VrmlAppearance, VrmlBackgroundLayer, VrmlPixelImage,
-  VrmlGeometry, VrmlPrimitive, createKmzLoader, KmzAsset, FbxCurve, FbxAnimationTrack,
-  FbxAnimationStack, FbxSkin, LwoSurface, LwoImageMap, MaterialXExpression, MaterialXNumericOperator
+  LdrawOptions, LdrawPart, createUsdLoader, parseUsdBuffer, UsdAsset, UsdListEdit, UsdValue,
+  UsdProperty, UsdPrim, UsdLayer, createKsplatLoader, KsplatAsset, createColladaMeshLoader,
+  createColladaSceneLoader, ColladaDocumentLoader, ColladaMeshDraw, ColladaScene, ColladaSceneNode,
+  ColladaGeometryInstance, ColladaLight, ColladaCamera, sampleColladaMorph, ColladaMorph, ColladaSkin,
+  ColladaSkinInstance, sampleColladaSkin, sampleColladaSkinGeometry, sampleColladaTrack,
+  ColladaAnimationTrack, ColladaAnimationClip, applyColladaTransformAnimation, ColladaMaterial,
+  ColladaTextureBinding, createUltraHdrLoader, UltraHdrImage, UltraHdrFloatImage, UltraHdrLoader,
+  UltraHdrLoaderOptions, composeColladaJointMatrix, ColladaJoint, ColladaJointBinding,
+  createFbxLoader, FbxMesh, FbxAsset, FbxTexture, FbxTextureSlot, FbxMaterial, setFbxMorphWeights,
+  FbxMorphChannel, FbxShapeTarget, FbxRenderGeometry, FbxModel, FbxTransform, createVrmlLoader,
+  VrmlAsset, VrmlSceneNode, VrmlTransform, VrmlCamera, VrmlWorldInfo, VrmlAppearance,
+  VrmlBackgroundLayer, VrmlPixelImage, VrmlGeometry, VrmlPrimitive, createKmzLoader, KmzAsset,
+  FbxCurve, FbxAnimationTrack, FbxAnimationStack, FbxSkin, LwoSurface, LwoImageMap,
+  MaterialXExpression, MaterialXNumericOperator
   ```
 
 ---
@@ -3128,7 +3129,7 @@ The codebase is organized into the following modules:
 
 - Interfaces: `LwoPrimitive`, `LwoLayer`, `LwoAsset`
 - Types: `LwoLoaderOptions`
-- Functions: `createLwoLoader`
+- Functions: `parseLwoBuffer`, `createLwoLoader`
 
 ---
 
@@ -4212,7 +4213,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Interfaces: `UsdAsset`
-- Functions: `parseUsdLayer`, `createUsdLoader`
+- Functions: `parseUsdLayer`, `parseUsdBuffer`, `createUsdLoader`
 
 ---
 
@@ -10822,6 +10823,44 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts` - ColladaComposer module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                            |
+| ---------------- | ------------------------------------------------- |
+| `@fourjs/assets` | `ColladaMeshDraw, ColladaScene, ColladaSceneNode` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                                       | Type   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------ |
+| `../../../three.js`  | `AnimationClip, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Object3D, Scene` | Import |
+| `./ColladaParser.js` | `parseId, ParsedColladaDocument`                                                                              | Import |
+
+**Exports:**
+
+- Classes: `ColladaComposer`
+- Interfaces: `ComposedColladaResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts` - ColladaParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                     |
+| ---------------- | ---------------------------------------------------------- |
+| `@fourjs/assets` | `createColladaSceneLoader, ColladaScene, ColladaSceneNode` |
+
+**Exports:**
+
+- Classes: `ColladaParser`
+- Interfaces: `ColladaElementLike`, `ParsedColladaDocument`
+- Functions: `parseId`, `parseStrings`, `parseFloats`, `parseInts`, `getElementsByTagName`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts` - geometry-loader module
 
 **Workspace Dependencies:**
@@ -10903,6 +10942,93 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Functions: `gltfExtras`, `gltfSurface`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts` - IFFParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                           |
+| ---------------- | ------------------------------------------------ |
+| `@fourjs/assets` | `parseLwoBuffer, LwoAsset, LwoLayer, LwoSurface` |
+
+**Internal Dependencies:**
+
+| File              | Imports      | Type   |
+| ----------------- | ------------ | ------ |
+| `./LWO2Parser.js` | `LWO2Parser` | Import |
+| `./LWO3Parser.js` | `LWO3Parser` | Import |
+
+**Exports:**
+
+- Classes: `IFFParser`
+- Interfaces: `IFFTree`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts` - LWO2Parser module
+
+**Exports:**
+
+- Classes: `LWO2Parser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts` - LWO3Parser module
+
+**Exports:**
+
+- Classes: `LWO3Parser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts` - USDAParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/assets` | `parseUsdBuffer, UsdLayer` |
+
+**Exports:**
+
+- Classes: `USDAParser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts` - USDCParser module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/assets` | `parseUsdBuffer, UsdLayer` |
+
+**Exports:**
+
+- Classes: `USDCParser`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts` - USDComposer module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/assets` | `UsdLayer, UsdPrim, UsdValue` |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                                                        | Type   |
+| ------------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| `../../../three.js` | `BufferGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Object3D` | Import |
+
+**Exports:**
+
+- Classes: `USDComposer`
+- Constants: `SpecType`
 
 ---
 
@@ -10998,9 +11124,9 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletRange, MeshletSet` |
+| Package            | Import                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, buildMeshlets, MeshletLevel, MeshletSet` |
 
 **Internal Dependencies:**
 
@@ -32929,8 +33055,8 @@ The codebase is organized into the following modules:
 | `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
+| `packages/fourjs/src/compat/three`               | 24 files     | 3 files    |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
@@ -33063,7 +33189,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[GLTFLoader]
         N64[PLYLoader]
-        N65[...49 more]
+        N65[...57 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33474,17 +33600,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4443    |
+| Total Source Files          | 4452    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1152838 |
-| Total Exports               | 14630   |
-| Total Re-exports            | 5322    |
-| Total Classes               | 833     |
-| Total Interfaces            | 1998    |
-| Total Functions             | 3746    |
+| Total Lines of Code         | 1153848 |
+| Total Exports               | 14652   |
+| Total Re-exports            | 5324    |
+| Total Classes               | 841     |
+| Total Interfaces            | 2002    |
+| Total Functions             | 3753    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2214    |
+| Type-only Imports           | 2216    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

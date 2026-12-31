@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4443,
-    "e": 14630,
-    "re": 5322
+    "f": 4452,
+    "e": 14652,
+    "re": 5324
   },
   "s": {
-    "loc": 1152838,
-    "cls": 833,
-    "int": 1998,
-    "fn": 3746,
+    "loc": 1153848,
+    "cls": 841,
+    "int": 2002,
+    "fn": 3753,
     "tg": 75,
     "en": 25,
-    "co": 2086,
-    "toi": 2214
+    "co": 2087,
+    "toi": 2216
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 59,
+      "f": 67,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -372,11 +372,11 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
-        "geometryWithRgb",
-        "convertGltf",
-        "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise"
+        "ColladaComposer",
+        "parseId",
+        "parseStrings",
+        "parseFloats",
+        "parseInts"
       ],
       "cls": [
         "MapControls",
@@ -393,6 +393,14 @@
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
+        "ColladaComposer",
+        "ColladaParser",
+        "IFFParser",
+        "LWO2Parser",
+        "LWO3Parser",
+        "USDAParser",
+        "USDCParser",
+        "USDComposer",
         "ImprovedNoise",
         "SimplexNoise",
         "ConvexObjectBreaker",
@@ -542,7 +550,7 @@
         "CubeTextureLike",
         "CubePixelReader",
         "CubeRenderTargetLike",
-        "GLTF"
+        "ComposedColladaResult"
       ]
     },
     "packages/fourjs/exports": {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { createLwoLoader } from "../src/lwo.js";
+import { createLwoLoader, parseLwoBuffer } from "../src/lwo.js";
 const file = (name: string) =>
   new Uint8Array(
     readFileSync(new URL("./fixtures/lwo/" + name + ".lwo", import.meta.url)),
@@ -188,4 +188,16 @@ it("rejects nonfinite authored shader values before material construction", asyn
   expect(typeAt).toBeGreaterThan(0);
   new DataView(data.buffer).setFloat64(typeAt + 8 + 24, Infinity);
   await expect(parse(data)).rejects.toThrow(/surface value/);
+});
+
+it("parseLwoBuffer decodes synchronously and enforces maximumBytes", () => {
+  const data = file("boxuv");
+  const buf = data.buffer.slice(
+    data.byteOffset,
+    data.byteOffset + data.byteLength,
+  );
+  expect(parseLwoBuffer(buf).layers.length).toBeGreaterThan(0);
+  expect(() => parseLwoBuffer(buf, { maximumBytes: 4 })).toThrow(
+    /maximumBytes/,
+  );
 });

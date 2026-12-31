@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 187
+- **Potentially unused exports**: 190
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 175
+  - **Referenced in their own module**: 178
   - **Not classified**: 0
 
 ## Caveats
@@ -129,6 +129,9 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts`: `CSMFrustumParameters`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
+- `packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts`: `ComposedColladaResult`
+- `packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts`: `ColladaElementLike`
+- `packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts`: `IFFTree`
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`

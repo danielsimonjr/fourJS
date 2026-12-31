@@ -37,6 +37,40 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
+import { IFFParser } from "three/addons/loaders/lwo/IFFParser.js";
+import { LWO2Parser } from "three/addons/loaders/lwo/LWO2Parser.js";
+import { LWO3Parser } from "three/addons/loaders/lwo/LWO3Parser.js";
+import { USDAParser } from "three/addons/loaders/usd/USDAParser.js";
+import { USDCParser } from "three/addons/loaders/usd/USDCParser.js";
+import { SpecType, USDComposer } from "three/addons/loaders/usd/USDComposer.js";
+import {
+  ColladaParser,
+  getElementsByTagName,
+  parseFloats,
+  parseId,
+  parseInts,
+  parseStrings,
+} from "three/addons/loaders/collada/ColladaParser.js";
+import { ColladaComposer } from "three/addons/loaders/collada/ColladaComposer.js";
+
+export function verifyLoaderSubmodules() {
+  return {
+    IFFParser,
+    LWO2Parser,
+    LWO3Parser,
+    USDAParser,
+    USDCParser,
+    SpecType,
+    USDComposer,
+    ColladaParser,
+    ColladaComposer,
+    getElementsByTagName,
+    parseFloats,
+    parseId,
+    parseInts,
+    parseStrings,
+  };
+}
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);

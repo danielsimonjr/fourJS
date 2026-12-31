@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1518,
+    "totalFiles": 1526,
     "totalModules": 33,
-    "totalExports": 9844
+    "totalExports": 9862
   },
   "entryPoints": [
     {
@@ -5045,6 +5045,7 @@
             "file": "./lwo.js",
             "imports": [
               "createLwoLoader",
+              "parseLwoBuffer",
               "LwoAsset",
               "LwoLoaderOptions",
               "LwoLayer",
@@ -5066,7 +5067,7 @@
           },
           {
             "file": "./usd.js",
-            "imports": ["createUsdLoader", "UsdAsset"],
+            "imports": ["createUsdLoader", "parseUsdBuffer", "UsdAsset"],
             "reExport": true
           },
           {
@@ -5588,6 +5589,7 @@
           "composeUsd",
           "UsdComposeOptions",
           "createLwoLoader",
+          "parseLwoBuffer",
           "LwoAsset",
           "LwoLoaderOptions",
           "LwoLayer",
@@ -5599,6 +5601,7 @@
           "LdrawOptions",
           "LdrawPart",
           "createUsdLoader",
+          "parseUsdBuffer",
           "UsdAsset",
           "UsdListEdit",
           "UsdValue",
@@ -5977,6 +5980,7 @@
           "composeUsd",
           "UsdComposeOptions",
           "createLwoLoader",
+          "parseLwoBuffer",
           "LwoAsset",
           "LwoLoaderOptions",
           "LwoLayer",
@@ -5988,6 +5992,7 @@
           "LdrawOptions",
           "LdrawPart",
           "createUsdLoader",
+          "parseUsdBuffer",
           "UsdAsset",
           "UsdListEdit",
           "UsdValue",
@@ -7683,9 +7688,9 @@
           }
         ],
         "workspaceDependencies": [],
-        "exports": ["createLwoLoader"],
+        "exports": ["parseLwoBuffer", "createLwoLoader"],
         "interfaces": ["LwoPrimitive", "LwoLayer", "LwoAsset"],
-        "functions": ["createLwoLoader"]
+        "functions": ["parseLwoBuffer", "createLwoLoader"]
       },
       "packages/assets/src/manifest.ts": {
         "description": "The §79 asset manifest — logical key → URL + content hash.",
@@ -9530,9 +9535,9 @@
           }
         ],
         "workspaceDependencies": [],
-        "exports": ["parseUsdLayer", "createUsdLoader"],
+        "exports": ["parseUsdLayer", "parseUsdBuffer", "createUsdLoader"],
         "interfaces": ["UsdAsset"],
-        "functions": ["parseUsdLayer", "createUsdLoader"]
+        "functions": ["parseUsdLayer", "parseUsdBuffer", "createUsdLoader"]
       },
       "packages/assets/src/usda-lexer.ts": {
         "description": "Finds where USDA tokens end.",
@@ -22221,6 +22226,74 @@
           "CubeRenderTargetLike"
         ]
       },
+      "packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts": {
+        "description": "ColladaComposer module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../three.js",
+            "imports": [
+              "AnimationClip",
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "Matrix4",
+              "Mesh",
+              "MeshStandardMaterial",
+              "Object3D",
+              "Scene"
+            ]
+          },
+          {
+            "file": "./ColladaParser.js",
+            "imports": ["parseId", "ParsedColladaDocument"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["ColladaMeshDraw", "ColladaScene", "ColladaSceneNode"]
+          }
+        ],
+        "exports": ["ColladaComposer"],
+        "classes": ["ColladaComposer"],
+        "interfaces": ["ComposedColladaResult"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts": {
+        "description": "ColladaParser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "createColladaSceneLoader",
+              "ColladaScene",
+              "ColladaSceneNode"
+            ]
+          }
+        ],
+        "exports": [
+          "parseId",
+          "parseStrings",
+          "parseFloats",
+          "parseInts",
+          "getElementsByTagName",
+          "ColladaParser"
+        ],
+        "classes": ["ColladaParser"],
+        "interfaces": ["ColladaElementLike", "ParsedColladaDocument"],
+        "functions": [
+          "parseId",
+          "parseStrings",
+          "parseFloats",
+          "parseInts",
+          "getElementsByTagName"
+        ]
+      },
       "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts": {
         "description": "geometry-loader module",
         "externalDependencies": [],
@@ -22438,6 +22511,49 @@
         "reExported": ["GLTF"],
         "classes": ["GLTFLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts": {
+        "description": "IFFParser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./LWO2Parser.js",
+            "imports": ["LWO2Parser"]
+          },
+          {
+            "file": "./LWO3Parser.js",
+            "imports": ["LWO3Parser"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parseLwoBuffer", "LwoAsset", "LwoLayer", "LwoSurface"]
+          }
+        ],
+        "exports": ["IFFParser"],
+        "classes": ["IFFParser"],
+        "interfaces": ["IFFTree"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts": {
+        "description": "LWO2Parser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["LWO2Parser"],
+        "classes": ["LWO2Parser"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts": {
+        "description": "LWO3Parser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["LWO3Parser"],
+        "classes": ["LWO3Parser"]
+      },
       "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts": {
         "description": "PLYLoader module",
         "externalDependencies": [],
@@ -22495,6 +22611,65 @@
         ],
         "exports": ["STLLoader"],
         "classes": ["STLLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts": {
+        "description": "USDAParser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parseUsdBuffer", "UsdLayer"]
+          }
+        ],
+        "exports": ["USDAParser"],
+        "classes": ["USDAParser"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts": {
+        "description": "USDComposer module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../three.js",
+            "imports": [
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "Group",
+              "Matrix4",
+              "Mesh",
+              "MeshStandardMaterial",
+              "Object3D"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["UsdLayer", "UsdPrim", "UsdValue"]
+          }
+        ],
+        "exports": ["SpecType", "USDComposer"],
+        "classes": ["USDComposer"],
+        "constants": ["SpecType"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts": {
+        "description": "USDCParser module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parseUsdBuffer", "UsdLayer"]
+          }
+        ],
+        "exports": ["USDCParser"],
+        "classes": ["USDCParser"]
       },
       "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts": {
         "description": "XYZLoader module",
@@ -22666,7 +22841,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -78455,12 +78629,20 @@
           "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
           "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
           "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+          "packages/fourjs/src/compat/addons/loaders/collada/ColladaComposer.ts",
+          "packages/fourjs/src/compat/addons/loaders/collada/ColladaParser.ts",
           "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
           "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
+          "packages/fourjs/src/compat/addons/loaders/lwo/IFFParser.ts",
+          "packages/fourjs/src/compat/addons/loaders/lwo/LWO2Parser.ts",
+          "packages/fourjs/src/compat/addons/loaders/lwo/LWO3Parser.ts",
           "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
           "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
+          "packages/fourjs/src/compat/addons/loaders/usd/USDAParser.ts",
+          "packages/fourjs/src/compat/addons/loaders/usd/USDComposer.ts",
+          "packages/fourjs/src/compat/addons/loaders/usd/USDCParser.ts",
           "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
           "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
           "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
@@ -79569,17 +79751,17 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1518,
+    "totalTypeScriptFiles": 1526,
     "totalModules": 33,
-    "totalLinesOfCode": 477462,
-    "totalExports": 9844,
-    "totalClasses": 810,
-    "totalInterfaces": 1825,
-    "totalFunctions": 2636,
+    "totalLinesOfCode": 477943,
+    "totalExports": 9862,
+    "totalClasses": 818,
+    "totalInterfaces": 1829,
+    "totalFunctions": 2643,
     "totalTypeGuards": 70,
     "totalEnums": 25,
-    "totalConstants": 1177,
-    "totalReExports": 5243,
+    "totalConstants": 1178,
+    "totalReExports": 5245,
     "totalTypeOnlyImports": 1451,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
