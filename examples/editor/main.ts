@@ -41,6 +41,7 @@ import {
 import { openSession, preference, remember } from "./preferences.ts";
 import { bindings, panels } from "./panels.ts";
 import { timeline } from "./timeline.ts";
+import { animationTracks } from "./animation-tracks.ts";
 import { templates } from "./templates.ts";
 import {
   exportExtensions,
@@ -168,13 +169,16 @@ async function exportScene(format: string) {
     const data =
       format === "png"
         ? await viewport.png()
-        : viewport.withScene((scene) =>
-            exportModel(
-              scene,
-              format,
-              session.items,
-              format === "obj" ? session.selected?.id : undefined,
-            ),
+        : viewport.withScene(
+            (scene) =>
+              exportModel(
+                scene,
+                format,
+                session.items,
+                format === "obj" ? session.selected?.id : undefined,
+                settings().clips,
+              ),
+            ["gltf", "glb", "usdz", "json"].includes(format),
           );
     download(data, format === "json" ? "object.json" : format.split("-")[0]);
   } catch (e) {
@@ -264,22 +268,35 @@ async function importScene(files: File[], allowProject = false) {
     if (result === true) return;
     geometry = result;
   }
-  const items = geometry ? [geometry] : await importModels(files);
+  const existingClips = settings().clips;
+  const clips = [...(existingClips ?? [])];
+  const items = geometry ? [geometry] : await importModels(files, clips);
   if (!items.length) throw Error("No supported scene objects were found.");
   const names = new Set(session.items.map((it) => it.name));
   for (const item of items) item.name = uniqueName(item.name, names);
   const combined = [...session.items, ...items];
-  // Check the serialized byte limit before mutating the active session.
-  save({ name: session.name, items: combined, settings: settings() });
-  tabs.selected = "Scene";
   const duration = Math.max(
     settings().duration,
     ...items.map((it) => it.keyframes?.at(-1)?.time ?? 0),
+    ...clips.map((clip) => clip.end),
   );
-  edit.apply(combined, items[0].id, "Import " + files[0].name.slice(0, 64), {
-    ...settings(),
-    duration,
-  });
+  const next = { ...settings(), duration };
+  if (clips.length > (existingClips?.length ?? 0)) {
+    if (existingClips !== next.clips)
+      throw Error(
+        "Clips changed during import. Try importing the model again.",
+      );
+    next.clips = clips;
+  }
+  // Check the serialized byte limit before mutating the active session.
+  save({ name: session.name, items: combined, settings: next });
+  tabs.selected = "Scene";
+  edit.apply(
+    combined,
+    items[0].id,
+    "Import " + files[0].name.slice(0, 64),
+    next,
+  );
   cameraView("Focus");
 }
 models.onchange = () => {
@@ -355,6 +372,7 @@ function show(items: Item[], playing = false) {
     playing ? "select" : tool,
     grid && !playing,
     playing ? { ...s, helpers: false } : s,
+    playing ? undefined : tracks.path(),
   );
 }
 function sync(preview?: Item) {
@@ -764,13 +782,20 @@ const refreshTree = tree(
   () => openPanel("Project", "scene-settings"),
 );
 const refreshInspector = inspector(session, duplicate, remove, sync);
-const player = timeline(session, show, refreshInspector);
+const player = timeline(session, show, (item) => {
+  refreshInspector(item);
+  refreshProperties.sample(item);
+});
+const tracks = animationTracks(session, player.seek, player.playhead, () => {
+  if (!player.playing()) sync();
+});
 const refreshProperties = properties(
   session,
   edit,
   () => viewport,
   activate,
   download,
+  sync,
 );
 const language = installLanguage();
 const refreshPanels = panels(storage, {
@@ -790,11 +815,15 @@ function refresh() {
   title.querySelector("span")!.textContent = session.name;
   document.title = session.name + " · fourJS Editor";
   player.changed();
+  tracks.refresh();
   cameraTools();
   refreshTree();
   refreshInspector(session.selected ? player.current(session.selected) : null);
   sync();
   refreshProperties();
+  refreshProperties.sample(
+    session.selected ? player.current(session.selected) : null,
+  );
   refreshPanels();
   void storage.persist();
 }

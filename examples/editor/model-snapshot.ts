@@ -346,6 +346,28 @@ export class ModelSnapshot {
             pending.push({ mesh: draw.mesh, rig: skeleton, geometry });
         };
         if (Array.isArray(material) && geometry.groups.length > 1) {
+          const weighted = keys?.some((key) => key.weights);
+          if (keys && weighted) {
+            // The common parent owns the transform. Each material draw needs
+            // the same influence track, local to its own mesh.
+            if (keys.length * (geometry.groups.length + 1) > 20000)
+              throw new Error(
+                "The animation exceeds the editor keyframe limit.",
+              );
+            item.keyframes = keys.map(
+              ({ time, position, rotation, scale, interpolation }) => {
+                const modes = { ...interpolation };
+                delete modes.weights;
+                return {
+                  time,
+                  position,
+                  rotation,
+                  scale,
+                  ...(Object.keys(modes).length && { interpolation: modes }),
+                };
+              },
+            );
+          }
           this.#append(item, name, parentId);
           for (const group of geometry.groups) {
             const draw = object("Mesh", [0, 0, 0]);
@@ -356,6 +378,17 @@ export class ModelSnapshot {
               group,
             );
             rememberDeformation(draw);
+            if (keys && weighted)
+              draw.keyframes = keys.map(({ time, weights, interpolation }) => ({
+                time,
+                weights,
+                ...(interpolation?.weights && {
+                  interpolation: { weights: interpolation.weights },
+                }),
+                position: draw.position,
+                rotation: draw.rotation,
+                scale: draw.scale,
+              }));
             this.#append(draw, name, item.id);
           }
         } else {

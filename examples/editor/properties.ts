@@ -22,6 +22,7 @@ export function properties(
   view: () => Viewport | undefined,
   activate: (id: string) => void,
   download: (data: Blob, suffix: string) => void,
+  preview: (item: Item) => void,
 ) {
   const container = ui("div", "extended");
   byId("properties").append(container);
@@ -31,7 +32,9 @@ export function properties(
     change: (checked: boolean) => void,
   ) => row(label, toggle(label, value, change));
   let previous: string | undefined;
+  let morphs: ReturnType<typeof morphControls> | undefined;
   function refresh() {
+    morphs = undefined;
     const it = session.selected;
     if (!it) {
       container.replaceChildren();
@@ -295,7 +298,10 @@ export function properties(
         }
       }
       group.append(geometryTools(session, item));
-      if (item.mesh?.morphs) group.append(morphControls(session, item));
+      if (item.mesh?.morphs) {
+        morphs = morphControls(session, item, preview);
+        group.append(morphs.panel);
+      }
       const metadata = fold("Geometry details");
       const geometryName = input(
         "Geometry name",
@@ -357,5 +363,9 @@ export function properties(
     previous = item.kind;
     refreshSections(container, children);
   }
-  return refresh;
+  return Object.assign(refresh, {
+    sample(item: Item | null) {
+      if (item) morphs?.sample(item);
+    },
+  });
 }
