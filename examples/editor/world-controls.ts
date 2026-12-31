@@ -126,6 +126,20 @@ export function worldControls(session: Session): HTMLElement[] {
           180,
           (backgroundRotation) => set({ backgroundRotation }),
         ),
+        numeric(
+          "Pitch X (°)",
+          s.backgroundRotationX ?? 0,
+          -180,
+          180,
+          (backgroundRotationX) => set({ backgroundRotationX }),
+        ),
+        numeric(
+          "Roll Z (°)",
+          s.backgroundRotationZ ?? 0,
+          -180,
+          180,
+          (backgroundRotationZ) => set({ backgroundRotationZ }),
+        ),
       );
   }
   fields.push(
@@ -171,6 +185,20 @@ export function worldControls(session: Session): HTMLElement[] {
         -180,
         180,
         (environmentRotation) => set({ environmentRotation }),
+      ),
+      numeric(
+        "Light pitch X (°)",
+        s.environmentRotationX ?? 0,
+        -180,
+        180,
+        (environmentRotationX) => set({ environmentRotationX }),
+      ),
+      numeric(
+        "Light roll Z (°)",
+        s.environmentRotationZ ?? 0,
+        -180,
+        180,
+        (environmentRotationZ) => set({ environmentRotationZ }),
       ),
     );
   return fields;

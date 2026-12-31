@@ -29,6 +29,7 @@ export const messages: [string, string, string, string, string, string][] = [
   ["Viewport image (.png)", "Image de la vue (.png)", "تصویر نما (.png)", "视口图像 (.png)", "ビュー画像 (.png)", "뷰포트 이미지 (.png)"],
   ["Project (.json)", "Projet (.json)", "پروژه (.json)", "项目 (.json)", "プロジェクト (.json)", "프로젝트 (.json)"],
   ["Object (.json)", "Objet (.json)", "شیء (.json)", "对象 (.json)", "オブジェクト (.json)", "오브젝트 (.json)"],
+  ["OBJ + MTL (.zip)", "OBJ + MTL (.zip)", "OBJ + MTL (.zip)", "OBJ + MTL (.zip)", "OBJ + MTL (.zip)", "OBJ + MTL (.zip)"],
   ["Website (.zip)", "Site web (.zip)", "وب‌سایت (.zip)", "网站 (.zip)", "ウェブサイト (.zip)", "웹사이트 (.zip)"],
   ["Undo", "Annuler", "واگرد", "撤销", "元に戻す", "실행 취소"],
   ["Redo", "Rétablir", "از نو", "重做", "やり直す", "다시 실행"],
