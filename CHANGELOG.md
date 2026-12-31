@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — TSL math, utils, shadow tile, and WebGLNodesHandler add-ons
+
+- Add 12 native-backed `three/addons/tsl/*` routes compiling through `@fourjs/materials` shader graphs to both WGSL and GLSL: `tsl/math/{Bayer,curlNoise,voronoiNoise}`, `tsl/utils/{GroundedSkybox,RNoise,Raymarching,SoftParticles,SpecularHelpers,TAAUtils}`, `tsl/shadows/{TileShadowNode,TileShadowNodeHelper}`, and `tsl/WebGLNodesHandler`.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

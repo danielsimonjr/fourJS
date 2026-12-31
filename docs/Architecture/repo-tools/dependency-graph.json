@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4446,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14640
   },
   "modules": {
     "benchmarks": {
@@ -16394,6 +16394,122 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-tsl-math-utils-shadows.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["NodeMaterialBuilder"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["emitShaderGraphGlsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["emitShaderGraphWgsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "BoxGeometry",
+              "DirectionalLight",
+              "Mesh",
+              "MeshBasicMaterial",
+              "Vector3"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "vec2", "vec3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts",
+            "imports": ["bayer16", "bayerDither"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts",
+            "imports": ["curlNoise", "permute", "snoise", "snoiseVec3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts",
+            "imports": ["hash2d", "hash3d", "voronoi2d", "voronoi3d"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts",
+            "imports": ["getGroundProjectedNormal"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts",
+            "imports": ["bindAnalyticNoise"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts",
+            "imports": ["RaymarchingBox"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts",
+            "imports": ["softParticles"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts",
+            "imports": [
+              "D_GTR",
+              "ENV_RAY_LENGTH",
+              "ENV_RAY_LENGTH_THRESHOLD",
+              "F_Schlick",
+              "GeometryTerm",
+              "SmithG",
+              "equirectDirPdf",
+              "equirectUvToDir",
+              "getSpecularDominantFactor",
+              "ggxReflectionSample",
+              "misPowerHeuristic"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts",
+            "imports": [
+              "clipAABB",
+              "computeHaltonOffsets",
+              "flickerReduction",
+              "sampleCurrentDepth",
+              "samplePreviousDepth"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts",
+            "imports": ["TileShadowNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts",
+            "imports": ["TileShadowNodeHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts",
+            "imports": ["WebGLNodesHandler"],
             "typeOnly": false
           }
         ],
@@ -96883,6 +96999,258 @@
         ],
         "exports": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["WebGLNodesBuildResult", "WebGLNodesHandler"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "floor", "mod", "TslInput", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["bayer16", "bayerDither"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "dot",
+              "floor",
+              "fract",
+              "mix",
+              "mod",
+              "sin",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["permute", "snoise", "snoiseVec3", "curlNoise"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "dot",
+              "float",
+              "floor",
+              "fract",
+              "length",
+              "lessThan",
+              "select",
+              "sin",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["hash2d", "hash3d", "voronoi2d", "voronoi3d"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "TileShadowNodeOptions",
+          "ShadowTileDescriptor",
+          "TileShadowNode"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["MeshBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BoxGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts",
+            "imports": ["TileShadowNode"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["TileShadowNodeHelper"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "float",
+              "max",
+              "normalize",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["getGroundProjectedNormal"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "TslInput", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts",
+            "imports": ["snoise"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["bindAnalyticNoise"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "vec3", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["RaymarchStepContext", "RaymarchingBox"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "max", "saturate", "TslInput", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["softParticles"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "abs",
+              "cos",
+              "cross",
+              "float",
+              "max",
+              "mix",
+              "normalize",
+              "oneMinus",
+              "pow2",
+              "pow4",
+              "reflect",
+              "saturate",
+              "sin",
+              "sqrt",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ENV_RAY_LENGTH",
+          "ENV_RAY_LENGTH_THRESHOLD",
+          "D_GTR",
+          "F_Schlick",
+          "SmithG",
+          "GeometryTerm",
+          "equirectUvToDir",
+          "equirectDirPdf",
+          "getSpecularDominantFactor",
+          "ggxReflectionSample",
+          "misPowerHeuristic"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "abs",
+              "clamp",
+              "float",
+              "max",
+              "saturate",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "computeHaltonOffsets",
+          "clipAABB",
+          "flickerReduction",
+          "sampleCurrentDepth",
+          "samplePreviousDepth"
+        ]
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -152605,7 +152973,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,32 +153767,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4446,
+    "totalSourceFiles": 4446,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
-    "entryRoots": 82,
-    "reachableFiles": 1507,
+    "totalLinesOfCode": 1152208,
+    "totalExports": 14640,
+    "entryRoots": 94,
+    "reachableFiles": 1519,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2210,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 174,
+    "unusedExportsCount": 178,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalClasses": 830,
+    "totalInterfaces": 1992,
+    "totalFunctions": 3769,
     "totalTypeGuards": 75,
     "totalEnums": 25,
-    "totalConstants": 2083,
+    "totalConstants": 2085,
     "totalReExports": 5322
   },
   "reachability": {
@@ -153475,6 +153848,18 @@
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts",
+      "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts",
+      "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts",
+      "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts",
+      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts",
+      "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153507,7 +153892,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1519,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

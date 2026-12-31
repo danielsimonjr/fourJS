@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
+    "f": 4446,
+    "e": 14640,
     "re": 5322
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
-    "fn": 3741,
+    "loc": 1152208,
+    "cls": 830,
+    "int": 1992,
+    "fn": 3769,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2208
+    "co": 2085,
+    "toi": 2210
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 62,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -374,9 +374,9 @@
         "gltfSurface",
         "ImprovedNoise",
         "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "WebGLNodesHandler",
+        "bayer16",
+        "bayerDither"
       ],
       "cls": [
         "MapControls",
@@ -391,6 +391,9 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "WebGLNodesHandler",
+        "TileShadowNode",
+        "TileShadowNodeHelper",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -531,12 +534,12 @@
         "GLTFWriter",
         "GLTFExporterPlugin",
         "GLTF",
+        "WebGLNodesBuildResult",
+        "TileShadowNodeOptions",
+        "ShadowTileDescriptor",
+        "RaymarchStepContext",
         "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "Event"
       ]
     },
     "packages/fourjs/exports": {

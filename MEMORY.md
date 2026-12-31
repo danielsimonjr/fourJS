@@ -10,6 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat TSL math, utils, shadows, and WebGLNodesHandler:** Added 12 native-backed `three/addons/tsl/*` routes directly on `main` completing `tsl/math/*` (3/3), `tsl/utils/*` (6/6), `tsl/shadows/*` (2/2), and `tsl/WebGLNodesHandler.js`.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

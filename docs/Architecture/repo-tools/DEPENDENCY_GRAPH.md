@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 62 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10853,6 +10853,185 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts` - Coordinates node-material updates and uniform-group collection for the
+
+**Exports:**
+
+- Classes: `WebGLNodesHandler`
+- Interfaces: `WebGLNodesBuildResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/math/Bayer.ts` - Evaluates a normalized 4x4 ordered Bayer matrix threshold in `[0, 15/16]`
+
+**Internal Dependencies:**
+
+| File              | Imports                                | Type   |
+| ----------------- | -------------------------------------- | ------ |
+| `../../../tsl.js` | `float, floor, mod, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `bayer16`, `bayerDither`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts` - Divergence-free 3D curl noise vector computed by finite differences over
+
+**Internal Dependencies:**
+
+| File              | Imports                                                     | Type   |
+| ----------------- | ----------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `dot, floor, fract, mix, mod, sin, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `permute`, `snoise`, `snoiseVec3`, `curlNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts` - 2D Voronoi cellular noise over a 3x3 neighborhood returning
+
+**Internal Dependencies:**
+
+| File              | Imports                                                                                        | Type   |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `dot, float, floor, fract, length, lessThan, select, sin, vec2, vec3, vec4, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `hash2d`, `hash3d`, `voronoi2d`, `voronoi3d`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts` - Tiled directional shadow node splitting a directional light shadow frustum
+
+**Internal Dependencies:**
+
+| File                 | Imports            | Type               |
+| -------------------- | ------------------ | ------------------ |
+| `../../../lights.js` | `DirectionalLight` | Import             |
+| `../../../math.js`   | `Vector3`          | Import (type-only) |
+| `../../../tsl.js`    | `float, TslNode`   | Import             |
+
+**Exports:**
+
+- Classes: `TileShadowNode`
+- Interfaces: `TileShadowNodeOptions`, `ShadowTileDescriptor`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts` - TileShadowNodeHelper module
+
+**Internal Dependencies:**
+
+| File                   | Imports             | Type               |
+| ---------------------- | ------------------- | ------------------ |
+| `../../../basic.js`    | `MeshBasicMaterial` | Import             |
+| `../../../geometry.js` | `BoxGeometry`       | Import             |
+| `../../../mesh.js`     | `Mesh`              | Import             |
+| `../../../object3d.js` | `Group`             | Import             |
+| `./TileShadowNode.js`  | `TileShadowNode`    | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TileShadowNodeHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts` - Computes a ground-projected environment lookup direction for a skybox dome
+
+**Internal Dependencies:**
+
+| File              | Imports                                          | Type   |
+| ----------------- | ------------------------------------------------ | ------ |
+| `../../../tsl.js` | `float, max, normalize, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `getGroundProjectedNormal`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts` - Binds an analytic two-octave noise expression over `input` scaled by `scale`.
+
+**Internal Dependencies:**
+
+| File                   | Imports                    | Type   |
+| ---------------------- | -------------------------- | ------ |
+| `../../../tsl.js`      | `float, TslInput, TslNode` | Import |
+| `../math/curlNoise.js` | `snoise`                   | Import |
+
+**Exports:**
+
+- Functions: `bindAnalyticNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts` - Evaluates a bounded raymarch across a unit box `[-0.5, 0.5]^3`, accumulating
+
+**Internal Dependencies:**
+
+| File              | Imports                | Type   |
+| ----------------- | ---------------------- | ------ |
+| `../../../tsl.js` | `float, vec3, TslNode` | Import |
+
+**Exports:**
+
+- Interfaces: `RaymarchStepContext`
+- Functions: `RaymarchingBox`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts` - Computes a soft-particle depth fade factor in `[0, 1]` as a particle fragment
+
+**Internal Dependencies:**
+
+| File              | Imports                                   | Type   |
+| ----------------- | ----------------------------------------- | ------ |
+| `../../../tsl.js` | `float, max, saturate, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `softParticles`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts` - SpecularHelpers module
+
+**Internal Dependencies:**
+
+| File              | Imports                                                                                                                    | Type   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `abs, cos, cross, float, max, mix, normalize, oneMinus, pow2, pow4, reflect, saturate, sin, sqrt, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions:
+
+  ```text
+  D_GTR, F_Schlick, SmithG, GeometryTerm, equirectUvToDir, equirectDirPdf, getSpecularDominantFactor,
+  ggxReflectionSample, misPowerHeuristic
+  ```
+
+- Constants: `ENV_RAY_LENGTH`, `ENV_RAY_LENGTH_THRESHOLD`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts` - TAAUtils module
+
+**Internal Dependencies:**
+
+| File              | Imports                                               | Type   |
+| ----------------- | ----------------------------------------------------- | ------ |
+| `../../../tsl.js` | `abs, clamp, float, max, saturate, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `computeHaltonOffsets`, `clipAABB`, `flickerReduction`, `sampleCurrentDepth`, `samplePreviousDepth`
 
 ---
 
@@ -32882,7 +33061,7 @@ graph TD
         N62[XYZLoader]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...40 more]
+        N65[...52 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33293,17 +33472,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4446    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1152208 |
+| Total Exports               | 14640   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 830     |
+| Total Interfaces            | 1992    |
+| Total Functions             | 3769    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2210    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

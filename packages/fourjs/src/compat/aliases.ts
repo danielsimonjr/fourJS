@@ -23,6 +23,28 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/tsl/math/Bayer.js": prefix + "addons/tsl/math/Bayer.js",
+    "three/addons/tsl/math/curlNoise.js":
+      prefix + "addons/tsl/math/curlNoise.js",
+    "three/addons/tsl/math/voronoiNoise.js":
+      prefix + "addons/tsl/math/voronoiNoise.js",
+    "three/addons/tsl/utils/GroundedSkybox.js":
+      prefix + "addons/tsl/utils/GroundedSkybox.js",
+    "three/addons/tsl/utils/RNoise.js": prefix + "addons/tsl/utils/RNoise.js",
+    "three/addons/tsl/utils/Raymarching.js":
+      prefix + "addons/tsl/utils/Raymarching.js",
+    "three/addons/tsl/utils/SoftParticles.js":
+      prefix + "addons/tsl/utils/SoftParticles.js",
+    "three/addons/tsl/utils/SpecularHelpers.js":
+      prefix + "addons/tsl/utils/SpecularHelpers.js",
+    "three/addons/tsl/utils/TAAUtils.js":
+      prefix + "addons/tsl/utils/TAAUtils.js",
+    "three/addons/tsl/shadows/TileShadowNode.js":
+      prefix + "addons/tsl/shadows/TileShadowNode.js",
+    "three/addons/tsl/shadows/TileShadowNodeHelper.js":
+      prefix + "addons/tsl/shadows/TileShadowNodeHelper.js",
+    "three/addons/tsl/WebGLNodesHandler.js":
+      prefix + "addons/tsl/WebGLNodesHandler.js",
   });
 }
 
