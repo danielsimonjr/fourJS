@@ -238,7 +238,7 @@ describe("r187 legacy utility audit", () => {
     }
   });
 
-  it("maps exactly twelve rows and records a reason on every no-equivalent row", () => {
+  it("maps exactly thirteen rows and records a reason on every no-equivalent row", () => {
     const rows = auditRows();
     const mapped = [...rows.entries()]
       .filter(([, row]) => row.fourJSName !== "no equivalent")
@@ -257,6 +257,7 @@ describe("r187 legacy utility audit", () => {
         "UniformsUtils",
         "warn",
         "warnOnce",
+        "WebGLUtils",
       ].sort(),
     );
     for (const [name, row] of rows) {
@@ -275,6 +276,17 @@ describe("r187 legacy utility audit", () => {
         declaresIdentifier(file, identifier),
         `${identifier} declared in ${row.fourJSName} (row ${name})`,
       ).toBe(true);
+      if (name === "WebGLUtils") {
+        // WebGLUtils is an opt-in export of the compatibility entry point.
+        const entry = readFileSync(
+          join(repoRoot, "packages/fourjs/src/compat/three.ts"),
+          "utf8",
+        );
+        expect(entry, "WebGLUtils exported from fourJS/compat/three").toMatch(
+          /export\s+\{\s*WebGLUtils\s*\}\s+from\s+["']\.\/webgl-utils\.js["']/,
+        );
+        continue;
+      }
       expect(
         exportsOf(packageOf(row.fourJSName)).has(identifier),
         `${identifier} exported from @fourjs/${packageOf(row.fourJSName)} (row ${name})`,
