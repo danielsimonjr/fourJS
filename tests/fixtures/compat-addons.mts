@@ -745,7 +745,7 @@ import {
   PointLight,
   SpotLight,
   type OrthographicCamera,
-  type Vector4,
+  Vector4,
 } from "three";
 import { LightShadow as WebGPUShadow } from "three/webgpu";
 
@@ -799,6 +799,24 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { PMREMGenerator as TSLGenerator } from "three/tsl";
+
+export function canvasRegion(
+  gl: WebGLRenderer,
+  gpu: WebGPURenderer,
+  rect: Vector4,
+) {
+  const logical = [gl, gpu].map((renderer) => {
+    renderer.setDrawingBufferSize(800, 600, 2);
+    renderer.setViewport(rect);
+    renderer.setScissor(20, 15, 500, 300);
+    renderer.setScissorTest(true);
+    const clipped: boolean = renderer.getScissorTest();
+    const canvas: Vector4 = renderer.getViewport(new Vector4());
+    return { clipped, canvas, clip: renderer.getScissor(new Vector4()) };
+  });
+  const physical: Vector4 = gl.getCurrentViewport(new Vector4());
+  return { logical, physical };
+}
 
 export async function environmentLighting(
   gl: WebGLRenderer,

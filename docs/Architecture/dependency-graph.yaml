@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1771
+  totalFiles: 1772
   totalModules: 33
-  totalExports: 11104
+  totalExports: 11111
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -10941,7 +10941,7 @@ modules:
       constants:
         - NO_RESOURCE_LEAKS
     packages/diagnostics/src/rollback.ts:
-      description: '`RollbackBuffer` (§33 *"rollback"*, §34; PH-20, 2026-08-21) — a bounded ring'
+      description: "`RollbackBuffer` (§33 *\"rollback\"*, §34; PH-20, 2026-08-21) — a bounded ring"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -16238,7 +16238,7 @@ modules:
       interfaces:
         - SculptSurface
     packages/fourjs/src/sdf-text-material.ts:
-      description: 'Which atlas channels carry the signed distance: `"alpha"` reads the'
+      description: "Which atlas channels carry the signed distance: `\"alpha\"` reads the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
@@ -24709,9 +24709,9 @@ modules:
             - bloomSurface
         - file: ./Pass.js
           imports:
+            - effectDestination
             - PassRenderer
             - PassTarget
-          typeOnly: true
       workspaceDependencies:
         - package: "@fourjs/render"
           directory: packages/render
@@ -25217,6 +25217,14 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ../../canvas-pixels.js
+          imports:
+            - pixels
+            - assertViewportFits
+        - file: ../../math.js
+          imports:
+            - Vector2
+            - Vector4
         - file: ../../renderer.js
           imports:
             - SceneRenderer
@@ -25245,6 +25253,8 @@ modules:
           directory: packages/render
           imports:
             - validateEffectRenderPass
+            - resolveViewScissors
+            - ScreenEffectRenderer
             - EffectRenderPass
             - ScreenEffect
         - package: "@fourjs/render-webgl"
@@ -25258,6 +25268,7 @@ modules:
       exports:
         - destination
         - checkBuffers
+        - effectDestination
         - drawEffect
         - restoreAfter
         - Pass
@@ -25268,6 +25279,7 @@ modules:
       functions:
         - destination
         - checkBuffers
+        - effectDestination
         - drawEffect
         - restoreAfter
     packages/fourjs/src/compat/addons/postprocessing/RenderPass.ts:
@@ -25702,9 +25714,9 @@ modules:
             - BloomBase
         - file: ./Pass.js
           imports:
+            - effectDestination
             - PassRenderer
             - PassTarget
-          typeOnly: true
       workspaceDependencies:
         - package: "@fourjs/render"
           directory: packages/render
@@ -26744,6 +26756,26 @@ modules:
         - OrthographicCamera
         - ArrayCamera
         - StereoCamera
+    packages/fourjs/src/compat/canvas-pixels.ts:
+      description: Convert to bottom-left drawing-buffer pixels before a backend flips Y.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./math.js
+          imports:
+            - Vector4
+          typeOnly: true
+      workspaceDependencies:
+        - package: "@fourjs/render"
+          directory: packages/render
+          imports:
+            - ScissorRect
+      exports:
+        - pixels
+        - assertViewportFits
+      functions:
+        - pixels
+        - assertViewportFits
     packages/fourjs/src/compat/classic-lights.ts:
       description: One constant and three slopes describe the complete sky/ground contribution
       externalDependencies: []
@@ -29466,6 +29498,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./canvas-pixels.js
+          imports:
+            - assertViewportFits
+            - pixels
         - file: ./output-effect.js
           imports:
             - outputEffect
@@ -29539,7 +29575,7 @@ modules:
         - file: ./math.js
           imports:
             - Vector2
-          typeOnly: true
+            - Vector4
         - file: ./texture.js
           imports:
             - SRGBColorSpace
@@ -29578,6 +29614,8 @@ modules:
           directory: packages/render
           imports:
             - RenderTarget
+            - MAXIMUM_SURFACE_DIMENSION
+            - intersectScissor
             - encodeFloat16
             - textureSliceSize
             - TextureSlice
@@ -39140,7 +39178,7 @@ modules:
         - readSvgStylesheet
         - applySvgStylesheet
     packages/geometry/src/svg-path.ts:
-      description: '§50''s *"SVG import/export compatibility"*, at the **path-data tier**: the'
+      description: "§50's *\"SVG import/export compatibility\"*, at the **path-data tier**: the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -40239,7 +40277,7 @@ modules:
         - KeySurface
         - KeyboardInputOptions
     packages/input/src/keyboard-state.ts:
-      description: '§72 — polled keyboard state: "is this key held right now?"'
+      description: "§72 — polled keyboard state: \"is this key held right now?\""
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -50823,7 +50861,7 @@ modules:
         - COMPOSITE_COLLISION_SHAPE_TYPES
         - MAXIMUM_SHAPE_POINTS
     packages/physics/src/solver-registry.ts:
-      description: 'The §37 solver registry — how `solver: "auto"` becomes an adapter without'
+      description: "The §37 solver registry — how `solver: \"auto\"` becomes an adapter without"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -53800,6 +53838,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./scissor.js
+          imports:
+            - assertPixelScissor
+            - ScissorRect
         - file: ./color-attachments.js
           imports:
             - validateColorAttachments
@@ -54832,6 +54874,7 @@ modules:
         - file: ./scissor.js
           imports:
             - intersectScissor
+            - resolveViewScissors
             - scissorsEqual
           reExport: true
         - file: ./compute.js
@@ -56121,6 +56164,7 @@ modules:
         - resolveViewRect
         - ScissorRect
         - intersectScissor
+        - resolveViewScissors
         - scissorsEqual
         - ComputeBinding
         - ComputeBindingAccess
@@ -56891,6 +56935,7 @@ modules:
         - resolveViewRect
         - ScissorRect
         - intersectScissor
+        - resolveViewScissors
         - scissorsEqual
         - ComputeBinding
         - ComputeBindingAccess
@@ -59504,11 +59549,15 @@ modules:
       exports:
         - scissorsEqual
         - intersectScissor
+        - resolveViewScissors
+        - assertPixelScissor
       interfaces:
         - ScissorRect
       functions:
         - scissorsEqual
         - intersectScissor
+        - resolveViewScissors
+        - assertPixelScissor
     packages/render/src/screen-space-reflection.ts:
       description: Which reflection march to unroll.
       externalDependencies: []
@@ -65896,6 +65945,7 @@ modules:
             - createSceneLights
             - isRenderTargetTexture
             - intersectScissor
+            - resolveViewScissors
             - resolveViewRect
             - validateReadbackRegion
             - COLOR_GRADE_DEFAULTS
@@ -67976,6 +68026,7 @@ modules:
           imports:
             - EFFECT_BIND_GROUP_INDEX
             - EFFECT_PASS_VERTEX_COUNT
+            - setEffectRegion
             - EFFECT_UNIFORM_BYTES
             - createEffectBindGroupLayout
             - WgpuEffectKind
@@ -68175,6 +68226,7 @@ modules:
             - isSkinnedLitItem
             - isSkinnedUnlitItem
             - intersectScissor
+            - resolveViewScissors
             - resolveViewRect
             - PixelRect
             - validateReadbackRegion
@@ -68513,6 +68565,7 @@ modules:
             - GPU_SHADER_STAGE
             - GpuBindGroupLayout
             - GpuDevice
+            - GpuRenderPassEncoder
         - file: ./wgpu-bindings.js
           imports:
             - MAP_SAMPLER_BINDING
@@ -68529,15 +68582,20 @@ modules:
           directory: packages/render
           imports:
             - filmicToneShader
+            - intersectScissor
+            - ScissorRect
+            - EffectDestinationRect
       exports:
         - EFFECT_PASS_VERTEX_COUNT
         - EFFECT_GRADE_OFFSET
         - EFFECT_UNIFORM_BYTES
         - EFFECT_BIND_GROUP_INDEX
         - EFFECT_UNIFORM_WGSL
+        - setEffectRegion
         - createEffectBindGroupLayout
         - effectShaderSource
       functions:
+        - setEffectRegion
         - createEffectBindGroupLayout
         - effectShaderSource
       constants:
@@ -68971,6 +69029,7 @@ modules:
         - file: ./wgpu-effect.js
           imports:
             - EFFECT_PASS_VERTEX_COUNT
+            - setEffectRegion
         - file: ./wgpu-lit.js
           imports:
             - NORMAL_BUFFER_LAYOUT
@@ -69191,7 +69250,7 @@ modules:
         - resolveWebgpuNodeMaterialPipelineFactory
         - clearRegisteredWebgpuNodeMaterialPipeline
     packages/render-webgpu/src/wgpu-particle-simulation.ts:
-      description: '`WgpuParticleSimulation` — the device side of §36''s `simulation: "gpu"`'
+      description: "`WgpuParticleSimulation` — the device side of §36's `simulation: \"gpu\"`"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -72231,6 +72290,7 @@ modules:
           directory: packages/math
           imports:
             - Frustum
+            - Rectangle2
       exports:
         - createFullscreenViewport
         - createStereoViewports
@@ -74343,7 +74403,7 @@ modules:
       classes:
         - Button
     packages/ui/src/canvas-view.ts:
-      description: '`CanvasViewWidget` (§73''s "canvas view"; RFC 0004, accepted 2026-08-21) — a'
+      description: "`CanvasViewWidget` (§73's \"canvas view\"; RFC 0004, accepted 2026-08-21) — a"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -74671,7 +74731,7 @@ modules:
       interfaces:
         - GaugeOptions
     packages/ui/src/image.ts:
-      description: '`ImageWidget` (§73''s "image") — a box, a source key, and an intrinsic size'
+      description: "`ImageWidget` (§73's \"image\") — a box, a source key, and an intrinsic size"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -75301,7 +75361,7 @@ modules:
       interfaces:
         - ProgressIndicatorOptions
     packages/ui/src/radio.ts:
-      description: '`RadioButton` (§73''s "radio control") and its group mechanism (2026-08-07,'
+      description: "`RadioButton` (§73's \"radio control\") and its group mechanism (2026-08-07,"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -82314,6 +82374,7 @@ dependencyGraph:
         - packages/fourjs/src/compat/batched-mesh.ts
         - packages/fourjs/src/compat/camera-helper.ts
         - packages/fourjs/src/compat/cameras.ts
+        - packages/fourjs/src/compat/canvas-pixels.ts
         - packages/fourjs/src/compat/classic-lights.ts
         - packages/fourjs/src/compat/classic-materials.ts
         - packages/fourjs/src/compat/color-management.ts
@@ -83404,18 +83465,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1771
+  totalTypeScriptFiles: 1772
   totalModules: 33
-  totalLinesOfCode: 516785
-  totalExports: 11104
+  totalLinesOfCode: 517168
+  totalExports: 11111
   totalClasses: 1103
   totalInterfaces: 1924
-  totalFunctions: 3020
+  totalFunctions: 3026
   totalTypeGuards: 74
   totalEnums: 25
   totalConstants: 1452
-  totalReExports: 5559
-  totalTypeOnlyImports: 1658
+  totalReExports: 5560
+  totalTypeOnlyImports: 1656
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 25
   unusedFilesCount: 0

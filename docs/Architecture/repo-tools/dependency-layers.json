@@ -27497,8 +27497,7 @@
           },
           {
             "file": "./Pass.js",
-            "imports": ["PassRenderer", "PassTarget"],
-            "typeOnly": true
+            "imports": ["effectDestination", "PassRenderer", "PassTarget"]
           }
         ],
         "workspaceDependencies": [
@@ -28036,6 +28035,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../../canvas-pixels.js",
+            "imports": ["pixels", "assertViewportFits"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector2", "Vector4"]
+          },
+          {
             "file": "../../renderer.js",
             "imports": ["SceneRenderer"],
             "typeOnly": true
@@ -28072,6 +28079,8 @@
             "directory": "packages/render",
             "imports": [
               "validateEffectRenderPass",
+              "resolveViewScissors",
+              "ScreenEffectRenderer",
               "EffectRenderPass",
               "ScreenEffect"
             ]
@@ -28091,6 +28100,7 @@
           "Pass",
           "destination",
           "checkBuffers",
+          "effectDestination",
           "drawEffect",
           "restoreAfter",
           "FullScreenQuad"
@@ -28099,6 +28109,7 @@
         "functions": [
           "destination",
           "checkBuffers",
+          "effectDestination",
           "drawEffect",
           "restoreAfter"
         ]
@@ -28604,8 +28615,7 @@
           },
           {
             "file": "./Pass.js",
-            "imports": ["PassRenderer", "PassTarget"],
-            "typeOnly": true
+            "imports": ["effectDestination", "PassRenderer", "PassTarget"]
           }
         ],
         "workspaceDependencies": [
@@ -29862,6 +29872,27 @@
           "ArrayCamera",
           "StereoCamera"
         ]
+      },
+      "packages/fourjs/src/compat/canvas-pixels.ts": {
+        "description": "Convert to bottom-left drawing-buffer pixels before a backend flips Y.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./math.js",
+            "imports": ["Vector4"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["ScissorRect"]
+          }
+        ],
+        "exports": ["pixels", "assertViewportFits"],
+        "functions": ["pixels", "assertViewportFits"]
       },
       "packages/fourjs/src/compat/classic-lights.ts": {
         "description": "One constant and three slopes describe the complete sky/ground contribution",
@@ -33251,6 +33282,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./canvas-pixels.js",
+            "imports": ["assertViewportFits", "pixels"]
+          },
+          {
             "file": "./output-effect.js",
             "imports": ["outputEffect"]
           },
@@ -33336,8 +33371,7 @@
           },
           {
             "file": "./math.js",
-            "imports": ["Vector2"],
-            "typeOnly": true
+            "imports": ["Vector2", "Vector4"]
           },
           {
             "file": "./texture.js",
@@ -33388,6 +33422,8 @@
             "directory": "packages/render",
             "imports": [
               "RenderTarget",
+              "MAXIMUM_SURFACE_DIMENSION",
+              "intersectScissor",
               "encodeFloat16",
               "textureSliceSize",
               "TextureSlice",
@@ -60324,6 +60360,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./scissor.js",
+            "imports": ["assertPixelScissor", "ScissorRect"]
+          },
+          {
             "file": "./color-attachments.js",
             "imports": ["validateColorAttachments"]
           },
@@ -61501,7 +61541,11 @@
           },
           {
             "file": "./scissor.js",
-            "imports": ["intersectScissor", "scissorsEqual"],
+            "imports": [
+              "intersectScissor",
+              "resolveViewScissors",
+              "scissorsEqual"
+            ],
             "reExport": true
           },
           {
@@ -63053,6 +63097,7 @@
           "resolveViewRect",
           "ScissorRect",
           "intersectScissor",
+          "resolveViewScissors",
           "scissorsEqual",
           "ComputeBinding",
           "ComputeBindingAccess",
@@ -63823,6 +63868,7 @@
           "resolveViewRect",
           "ScissorRect",
           "intersectScissor",
+          "resolveViewScissors",
           "scissorsEqual",
           "ComputeBinding",
           "ComputeBindingAccess",
@@ -66660,9 +66706,19 @@
         "nodeDependencies": [],
         "internalDependencies": [],
         "workspaceDependencies": [],
-        "exports": ["scissorsEqual", "intersectScissor"],
+        "exports": [
+          "scissorsEqual",
+          "intersectScissor",
+          "resolveViewScissors",
+          "assertPixelScissor"
+        ],
         "interfaces": ["ScissorRect"],
-        "functions": ["scissorsEqual", "intersectScissor"]
+        "functions": [
+          "scissorsEqual",
+          "intersectScissor",
+          "resolveViewScissors",
+          "assertPixelScissor"
+        ]
       },
       "packages/render/src/screen-space-reflection.ts": {
         "description": "Which reflection march to unroll.",
@@ -73825,6 +73881,7 @@
               "createSceneLights",
               "isRenderTargetTexture",
               "intersectScissor",
+              "resolveViewScissors",
               "resolveViewRect",
               "validateReadbackRegion",
               "COLOR_GRADE_DEFAULTS",
@@ -76165,6 +76222,7 @@
             "imports": [
               "EFFECT_BIND_GROUP_INDEX",
               "EFFECT_PASS_VERTEX_COUNT",
+              "setEffectRegion",
               "EFFECT_UNIFORM_BYTES",
               "createEffectBindGroupLayout",
               "WgpuEffectKind"
@@ -76420,6 +76478,7 @@
               "isSkinnedLitItem",
               "isSkinnedUnlitItem",
               "intersectScissor",
+              "resolveViewScissors",
               "resolveViewRect",
               "PixelRect",
               "validateReadbackRegion",
@@ -76787,7 +76846,12 @@
         "internalDependencies": [
           {
             "file": "./webgpu-device.js",
-            "imports": ["GPU_SHADER_STAGE", "GpuBindGroupLayout", "GpuDevice"]
+            "imports": [
+              "GPU_SHADER_STAGE",
+              "GpuBindGroupLayout",
+              "GpuDevice",
+              "GpuRenderPassEncoder"
+            ]
           },
           {
             "file": "./wgpu-bindings.js",
@@ -76806,10 +76870,16 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["filmicToneShader"]
+            "imports": [
+              "filmicToneShader",
+              "intersectScissor",
+              "ScissorRect",
+              "EffectDestinationRect"
+            ]
           }
         ],
         "exports": [
+          "setEffectRegion",
           "EFFECT_PASS_VERTEX_COUNT",
           "EFFECT_GRADE_OFFSET",
           "EFFECT_UNIFORM_BYTES",
@@ -76818,7 +76888,11 @@
           "createEffectBindGroupLayout",
           "effectShaderSource"
         ],
-        "functions": ["createEffectBindGroupLayout", "effectShaderSource"],
+        "functions": [
+          "setEffectRegion",
+          "createEffectBindGroupLayout",
+          "effectShaderSource"
+        ],
         "constants": [
           "EFFECT_PASS_VERTEX_COUNT",
           "EFFECT_GRADE_OFFSET",
@@ -77299,7 +77373,7 @@
           },
           {
             "file": "./wgpu-effect.js",
-            "imports": ["EFFECT_PASS_VERTEX_COUNT"]
+            "imports": ["EFFECT_PASS_VERTEX_COUNT", "setEffectRegion"]
           },
           {
             "file": "./wgpu-lit.js",
@@ -80977,7 +81051,7 @@
           {
             "package": "@fourjs/math",
             "directory": "packages/math",
-            "imports": ["Frustum"]
+            "imports": ["Frustum", "Rectangle2"]
           }
         ],
         "exports": ["createFullscreenViewport", "createStereoViewports"],
@@ -92437,6 +92511,7 @@
         "packages/fourjs/src/compat/batched-mesh.ts",
         "packages/fourjs/src/compat/camera-helper.ts",
         "packages/fourjs/src/compat/cameras.ts",
+        "packages/fourjs/src/compat/canvas-pixels.ts",
         "packages/fourjs/src/compat/classic-lights.ts",
         "packages/fourjs/src/compat/classic-materials.ts",
         "packages/fourjs/src/compat/color-management.ts",

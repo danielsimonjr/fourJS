@@ -1,7 +1,7 @@
 {
-  "totalFiles": 4852,
+  "totalFiles": 4853,
   "byDisposition": {
-    "reachable": 1521,
+    "reachable": 1522,
     "build-entry": 248,
     "test-only": 4,
     "orphan": 12,
@@ -16,7 +16,7 @@
     "examples": 150,
     "config": 22,
     "tests": 2789,
-    "src": 1785,
+    "src": 1786,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 1040,
+    "fourJS": 1041,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -6684,7 +6684,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 87
+      "loc": 92
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts",
@@ -6789,7 +6789,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 163
+      "loc": 203
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/RenderPass.ts",
@@ -6873,7 +6873,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 59
+      "loc": 67
     },
     {
       "file": "packages/fourjs/src/compat/addons/postprocessing/bloom-base.ts",
@@ -7070,6 +7070,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 377
+    },
+    {
+      "file": "packages/fourjs/src/compat/canvas-pixels.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 38
     },
     {
       "file": "packages/fourjs/src/compat/classic-lights.ts",
@@ -7468,7 +7475,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 719
+      "loc": 843
     },
     {
       "file": "packages/fourjs/src/compat/shadow-map.ts",
@@ -9932,7 +9939,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 443
+      "loc": 572
     },
     {
       "file": "packages/fourjs/tests/compat-console.test.mjs",
@@ -10415,7 +10422,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 239
+      "loc": 448
     },
     {
       "file": "packages/fourjs/tests/compat-resource-loaders.test.mjs",
@@ -10688,7 +10695,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 542
+      "loc": 549
     },
     {
       "file": "packages/fourjs/tests/composite-tube-reference.test.mjs",
@@ -19151,7 +19158,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 4790
+      "loc": 4830
     },
     {
       "file": "packages/render-webgl/tests/async-pixel-read.test.ts",
@@ -19473,7 +19480,7 @@
       "package": "@fourjs/render-webgl",
       "area": "tests",
       "disposition": "test",
-      "loc": 17131
+      "loc": 17231
     },
     {
       "file": "packages/render-webgpu/src/alpha-hash.ts",
@@ -19641,7 +19648,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 6084
+      "loc": 6112
     },
     {
       "file": "packages/render-webgpu/src/wgpu-batch.ts",
@@ -19697,7 +19704,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 262
+      "loc": 309
     },
     {
       "file": "packages/render-webgpu/src/wgpu-fog.ts",
@@ -19781,7 +19788,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "src",
       "disposition": "reachable",
-      "loc": 3272
+      "loc": 3266
     },
     {
       "file": "packages/render-webgpu/src/wgpu-node-registry.ts",
@@ -20236,7 +20243,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 7082
+      "loc": 7126
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-batch-atlas.test.ts",
@@ -20278,7 +20285,7 @@
       "package": "@fourjs/render-webgpu",
       "area": "tests",
       "disposition": "test",
-      "loc": 481
+      "loc": 523
     },
     {
       "file": "packages/render-webgpu/tests/wgpu-gpu-timer.test.ts",
@@ -20726,7 +20733,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 866
+      "loc": 871
     },
     {
       "file": "packages/render/src/environment-light.ts",
@@ -20908,7 +20915,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1036
+      "loc": 1040
     },
     {
       "file": "packages/render/src/lensflare.ts",
@@ -21160,7 +21167,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1628
+      "loc": 1630
     },
     {
       "file": "packages/render/src/render-list.ts",
@@ -21209,7 +21216,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1223
+      "loc": 1224
     },
     {
       "file": "packages/render/src/resource-memory.ts",
@@ -21286,7 +21293,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 66
+      "loc": 103
     },
     {
       "file": "packages/render/src/screen-space-reflection.ts",
@@ -22112,7 +22119,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 283
+      "loc": 296
     },
     {
       "file": "packages/render/tests/effect-viewport-units.test.ts",
@@ -22777,7 +22784,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 168
+      "loc": 215
     },
     {
       "file": "packages/render/tests/screen-symmetry.test.ts",
@@ -23561,7 +23568,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 177
+      "loc": 186
     },
     {
       "file": "packages/scene/src/window-camera.ts",
@@ -27229,14 +27236,14 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 44
+      "loc": 97
     },
     {
       "file": "tests/browser/fixtures/compat-view-clears-page.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 89
+      "loc": 245
     },
     {
       "file": "tests/browser/fixtures/compat-wide-lines-check.ts",

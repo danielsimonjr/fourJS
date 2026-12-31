@@ -8,13 +8,13 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4852
+**Total files**: 4853
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1521 | A `src`-area file that an entry root reaches.                                                |
+| `reachable`   |     1522 | A `src`-area file that an entry root reaches.                                                |
 | `build-entry` |      248 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
@@ -23,7 +23,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      150 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4852** |                                                                                              |
+| **Total**     | **4853** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   150 |
-| `src`        |  1785 |
+| `src`        |  1786 |
 | `tests`      |  2789 |
 | `tools`      |    73 |
 
@@ -67,7 +67,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/text`           |    90 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    25 |
-| `fourJS`                 |  1040 |
+| `fourJS`                 |  1041 |
 
 ## All files
 
@@ -1020,7 +1020,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/objects/Water.ts`                       | fourJS                 | src        | build-entry |   111 |
 | `packages/fourjs/src/compat/addons/objects/Water2.ts`                      | fourJS                 | src        | build-entry |    86 |
 | `packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts`       | fourJS                 | src        | build-entry |    77 |
-| `packages/fourjs/src/compat/addons/postprocessing/BloomPass.ts`            | fourJS                 | src        | build-entry |    87 |
+| `packages/fourjs/src/compat/addons/postprocessing/BloomPass.ts`            | fourJS                 | src        | build-entry |    92 |
 | `packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts`            | fourJS                 | src        | build-entry |   105 |
 | `packages/fourjs/src/compat/addons/postprocessing/ClearPass.ts`            | fourJS                 | src        | build-entry |    46 |
 | `packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts`      | fourJS                 | src        | build-entry |    64 |
@@ -1035,7 +1035,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts`             | fourJS                 | src        | build-entry |    93 |
 | `packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts`          | fourJS                 | src        | build-entry |    89 |
 | `packages/fourjs/src/compat/addons/postprocessing/OutputPass.ts`           | fourJS                 | src        | build-entry |    32 |
-| `packages/fourjs/src/compat/addons/postprocessing/Pass.ts`                 | fourJS                 | src        | build-entry |   163 |
+| `packages/fourjs/src/compat/addons/postprocessing/Pass.ts`                 | fourJS                 | src        | build-entry |   203 |
 | `packages/fourjs/src/compat/addons/postprocessing/RenderPass.ts`           | fourJS                 | src        | build-entry |    78 |
 | `packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts`  | fourJS                 | src        | build-entry |   119 |
 | `packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts` | fourJS                 | src        | build-entry |   114 |
@@ -1047,7 +1047,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/postprocessing/SavePass.ts`             | fourJS                 | src        | build-entry |    99 |
 | `packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts`        | fourJS                 | src        | build-entry |    94 |
 | `packages/fourjs/src/compat/addons/postprocessing/TexturePass.ts`          | fourJS                 | src        | build-entry |   122 |
-| `packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts`      | fourJS                 | src        | build-entry |    59 |
+| `packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts`      | fourJS                 | src        | build-entry |    67 |
 | `packages/fourjs/src/compat/addons/postprocessing/bloom-base.ts`           | fourJS                 | src        | reachable   |    69 |
 | `packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts`        | fourJS                 | src        | reachable   |   159 |
 | `packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts`             | fourJS                 | src        | build-entry |    74 |
@@ -1076,6 +1076,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/batched-mesh.ts`                               | fourJS                 | src        | reachable   |   551 |
 | `packages/fourjs/src/compat/camera-helper.ts`                              | fourJS                 | src        | reachable   |    96 |
 | `packages/fourjs/src/compat/cameras.ts`                                    | fourJS                 | src        | reachable   |   377 |
+| `packages/fourjs/src/compat/canvas-pixels.ts`                              | fourJS                 | src        | reachable   |    38 |
 | `packages/fourjs/src/compat/classic-lights.ts`                             | fourJS                 | src        | reachable   |    44 |
 | `packages/fourjs/src/compat/classic-materials.ts`                          | fourJS                 | src        | reachable   |   492 |
 | `packages/fourjs/src/compat/color-management.ts`                           | fourJS                 | src        | reachable   |   186 |
@@ -1132,7 +1133,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/property-mixer.ts`                             | fourJS                 | src        | reachable   |   122 |
 | `packages/fourjs/src/compat/raycaster.ts`                                  | fourJS                 | src        | reachable   |   144 |
 | `packages/fourjs/src/compat/render-target.ts`                              | fourJS                 | src        | reachable   |   514 |
-| `packages/fourjs/src/compat/renderer.ts`                                   | fourJS                 | src        | reachable   |   719 |
+| `packages/fourjs/src/compat/renderer.ts`                                   | fourJS                 | src        | reachable   |   843 |
 | `packages/fourjs/src/compat/shadow-map.ts`                                 | fourJS                 | src        | reachable   |    75 |
 | `packages/fourjs/src/compat/shadow-material.ts`                            | fourJS                 | src        | reachable   |    73 |
 | `packages/fourjs/src/compat/shadows.ts`                                    | fourJS                 | src        | reachable   |   422 |
@@ -1484,7 +1485,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-capture-distance.test.mjs`                   | fourJS                 | tests      | test        |   168 |
 | `packages/fourjs/tests/compat-classic-materials.test.mjs`                  | fourJS                 | tests      | test        |   445 |
 | `packages/fourjs/tests/compat-color-operations.test.mjs`                   | fourJS                 | tests      | test        |   198 |
-| `packages/fourjs/tests/compat-composer.test.mjs`                           | fourJS                 | tests      | test        |   443 |
+| `packages/fourjs/tests/compat-composer.test.mjs`                           | fourJS                 | tests      | test        |   572 |
 | `packages/fourjs/tests/compat-console.test.mjs`                            | fourJS                 | tests      | test        |    77 |
 | `packages/fourjs/tests/compat-constants.test.mjs`                          | fourJS                 | tests      | test        |    62 |
 | `packages/fourjs/tests/compat-cube-target.test.mjs`                        | fourJS                 | tests      | test        |   462 |
@@ -1553,7 +1554,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-property-tracks.test.mjs`                    | fourJS                 | tests      | test        |   143 |
 | `packages/fourjs/tests/compat-raycaster.test.mjs`                          | fourJS                 | tests      | test        |   121 |
 | `packages/fourjs/tests/compat-remaining-loaders-draco.test.mjs`            | fourJS                 | tests      | test        |   365 |
-| `packages/fourjs/tests/compat-renderer.test.mjs`                           | fourJS                 | tests      | test        |   239 |
+| `packages/fourjs/tests/compat-renderer.test.mjs`                           | fourJS                 | tests      | test        |   448 |
 | `packages/fourjs/tests/compat-resource-loaders.test.mjs`                   | fourJS                 | tests      | test        |   260 |
 | `packages/fourjs/tests/compat-scene-boundaries.test.mjs`                   | fourJS                 | tests      | test        |   111 |
 | `packages/fourjs/tests/compat-scene-json.test.mjs`                         | fourJS                 | tests      | test        |    37 |
@@ -1592,7 +1593,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs`                    | fourJS                 | tests      | test        |   715 |
 | `packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs`               | fourJS                 | tests      | test        |   513 |
 | `packages/fourjs/tests/compat-wide-lines.test.mjs`                         | fourJS                 | tests      | test        |   313 |
-| `packages/fourjs/tests/compat-xr.test.mjs`                                 | fourJS                 | tests      | test        |   542 |
+| `packages/fourjs/tests/compat-xr.test.mjs`                                 | fourJS                 | tests      | test        |   549 |
 | `packages/fourjs/tests/composite-tube-reference.test.mjs`                  | fourJS                 | tests      | test        |    69 |
 | `packages/fourjs/tests/compute-pass.test.ts`                               | fourJS                 | tests      | test        |   127 |
 | `packages/fourjs/tests/core-host-r187.test.mjs`                            | fourJS                 | tests      | test        |    52 |
@@ -2801,7 +2802,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgl/src/target-resources.ts`                            | @fourjs/render-webgl   | src        | reachable   |     2 |
 | `packages/render-webgl/src/texture-region-copy.ts`                         | @fourjs/render-webgl   | src        | reachable   |   108 |
 | `packages/render-webgl/src/texture-slice.ts`                               | @fourjs/render-webgl   | src        | reachable   |   175 |
-| `packages/render-webgl/src/webgl-renderer.ts`                              | @fourjs/render-webgl   | src        | reachable   |  4790 |
+| `packages/render-webgl/src/webgl-renderer.ts`                              | @fourjs/render-webgl   | src        | reachable   |  4830 |
 | `packages/render-webgl/tests/async-pixel-read.test.ts`                     | @fourjs/render-webgl   | tests      | test        |    94 |
 | `packages/render-webgl/tests/attribute-types-r187.test.mjs`                | @fourjs/render-webgl   | tests      | test        |    51 |
 | `packages/render-webgl/tests/clear-attachments.test.ts`                    | @fourjs/render-webgl   | tests      | test        |    49 |
@@ -2847,7 +2848,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgl/tests/texture-region-copy.test.mjs`                 | @fourjs/render-webgl   | tests      | test        |    63 |
 | `packages/render-webgl/tests/texture-slice.test.ts`                        | @fourjs/render-webgl   | tests      | test        |   105 |
 | `packages/render-webgl/tests/texture-updates.test.ts`                      | @fourjs/render-webgl   | tests      | test        |   245 |
-| `packages/render-webgl/tests/webgl-renderer.test.ts`                       | @fourjs/render-webgl   | tests      | test        | 17131 |
+| `packages/render-webgl/tests/webgl-renderer.test.ts`                       | @fourjs/render-webgl   | tests      | test        | 17231 |
 | `packages/render-webgpu/src/alpha-hash.ts`                                 | @fourjs/render-webgpu  | src        | reachable   |    15 |
 | `packages/render-webgpu/src/bounds-visibility.ts`                          | @fourjs/render-webgpu  | src        | reachable   |   161 |
 | `packages/render-webgpu/src/camera-depth.ts`                               | @fourjs/render-webgpu  | src        | reachable   |    15 |
@@ -2871,7 +2872,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgpu/src/texture-slice.ts`                              | @fourjs/render-webgpu  | src        | reachable   |   181 |
 | `packages/render-webgpu/src/visibility-target.ts`                          | @fourjs/render-webgpu  | src        | reachable   |     2 |
 | `packages/render-webgpu/src/webgpu-device.ts`                              | @fourjs/render-webgpu  | src        | reachable   |   897 |
-| `packages/render-webgpu/src/webgpu-renderer.ts`                            | @fourjs/render-webgpu  | src        | reachable   |  6084 |
+| `packages/render-webgpu/src/webgpu-renderer.ts`                            | @fourjs/render-webgpu  | src        | reachable   |  6112 |
 | `packages/render-webgpu/src/wgpu-batch.ts`                                 | @fourjs/render-webgpu  | src        | reachable   |   583 |
 | `packages/render-webgpu/src/wgpu-bindings.ts`                              | @fourjs/render-webgpu  | src        | reachable   |   285 |
 | `packages/render-webgpu/src/wgpu-compute-storage.ts`                       | @fourjs/render-webgpu  | src        | reachable   |    40 |
@@ -2879,7 +2880,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgpu/src/wgpu-cube-background.ts`                       | @fourjs/render-webgpu  | src        | reachable   |   111 |
 | `packages/render-webgpu/src/wgpu-cutout.ts`                                | @fourjs/render-webgpu  | src        | reachable   |    66 |
 | `packages/render-webgpu/src/wgpu-depth-bias.ts`                            | @fourjs/render-webgpu  | src        | reachable   |    29 |
-| `packages/render-webgpu/src/wgpu-effect.ts`                                | @fourjs/render-webgpu  | src        | reachable   |   262 |
+| `packages/render-webgpu/src/wgpu-effect.ts`                                | @fourjs/render-webgpu  | src        | reachable   |   309 |
 | `packages/render-webgpu/src/wgpu-fog.ts`                                   | @fourjs/render-webgpu  | src        | reachable   |    59 |
 | `packages/render-webgpu/src/wgpu-geometry.ts`                              | @fourjs/render-webgpu  | src        | reachable   |   887 |
 | `packages/render-webgpu/src/wgpu-gpu-timer.ts`                             | @fourjs/render-webgpu  | src        | reachable   |   304 |
@@ -2891,7 +2892,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgpu/src/wgpu-material-environments.ts`                 | @fourjs/render-webgpu  | src        | reachable   |    34 |
 | `packages/render-webgpu/src/wgpu-material-face.ts`                         | @fourjs/render-webgpu  | src        | reachable   |    12 |
 | `packages/render-webgpu/src/wgpu-multisample.ts`                           | @fourjs/render-webgpu  | src        | reachable   |    88 |
-| `packages/render-webgpu/src/wgpu-node-program.ts`                          | @fourjs/render-webgpu  | src        | reachable   |  3272 |
+| `packages/render-webgpu/src/wgpu-node-program.ts`                          | @fourjs/render-webgpu  | src        | reachable   |  3266 |
 | `packages/render-webgpu/src/wgpu-node-registry.ts`                         | @fourjs/render-webgpu  | src        | reachable   |   254 |
 | `packages/render-webgpu/src/wgpu-particle-simulation.ts`                   | @fourjs/render-webgpu  | src        | reachable   |   718 |
 | `packages/render-webgpu/src/wgpu-particle-trails.ts`                       | @fourjs/render-webgpu  | src        | reachable   |   305 |
@@ -2956,13 +2957,13 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render-webgpu/tests/texture-region-copy.test.mjs`                | @fourjs/render-webgpu  | tests      | test        |    50 |
 | `packages/render-webgpu/tests/texture-slice.test.ts`                       | @fourjs/render-webgpu  | tests      | test        |   118 |
 | `packages/render-webgpu/tests/texture-updates.test.ts`                     | @fourjs/render-webgpu  | tests      | test        |   258 |
-| `packages/render-webgpu/tests/webgpu-renderer.test.ts`                     | @fourjs/render-webgpu  | tests      | test        |  7082 |
+| `packages/render-webgpu/tests/webgpu-renderer.test.ts`                     | @fourjs/render-webgpu  | tests      | test        |  7126 |
 | `packages/render-webgpu/tests/wgpu-batch-atlas.test.ts`                    | @fourjs/render-webgpu  | tests      | test        |    67 |
 | `packages/render-webgpu/tests/wgpu-batch.test.ts`                          | @fourjs/render-webgpu  | tests      | test        |   362 |
 | `packages/render-webgpu/tests/wgpu-caches.test.ts`                         | @fourjs/render-webgpu  | tests      | test        |  1489 |
 | `packages/render-webgpu/tests/wgpu-compute.test.ts`                        | @fourjs/render-webgpu  | tests      | test        |  1368 |
 | `packages/render-webgpu/tests/wgpu-depth-bias.test.ts`                     | @fourjs/render-webgpu  | tests      | test        |    37 |
-| `packages/render-webgpu/tests/wgpu-effect.test.ts`                         | @fourjs/render-webgpu  | tests      | test        |   481 |
+| `packages/render-webgpu/tests/wgpu-effect.test.ts`                         | @fourjs/render-webgpu  | tests      | test        |   523 |
 | `packages/render-webgpu/tests/wgpu-gpu-timer.test.ts`                      | @fourjs/render-webgpu  | tests      | test        |    57 |
 | `packages/render-webgpu/tests/wgpu-ies.test.ts`                            | @fourjs/render-webgpu  | tests      | test        |    36 |
 | `packages/render-webgpu/tests/wgpu-lit.test.ts`                            | @fourjs/render-webgpu  | tests      | test        |   896 |
@@ -3026,7 +3027,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/depth-of-field.ts`                                    | @fourjs/render         | src        | reachable   |   237 |
 | `packages/render/src/depth-projection.ts`                                  | @fourjs/render         | src        | reachable   |    20 |
 | `packages/render/src/dot-film.ts`                                          | @fourjs/render         | src        | reachable   |   145 |
-| `packages/render/src/effect-pass.ts`                                       | @fourjs/render         | src        | reachable   |   866 |
+| `packages/render/src/effect-pass.ts`                                       | @fourjs/render         | src        | reachable   |   871 |
 | `packages/render/src/environment-light.ts`                                 | @fourjs/render         | src        | reachable   |   141 |
 | `packages/render/src/external-texture.ts`                                  | @fourjs/render         | src        | reachable   |    57 |
 | `packages/render/src/filmic-tone-shader.ts`                                | @fourjs/render         | src        | reachable   |    63 |
@@ -3052,7 +3053,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/ies-bank.ts`                                          | @fourjs/render         | src        | reachable   |   101 |
 | `packages/render/src/ies-texture.ts`                                       | @fourjs/render         | src        | reachable   |    37 |
 | `packages/render/src/image-edge-filter.ts`                                 | @fourjs/render         | src        | reachable   |   148 |
-| `packages/render/src/index.ts`                                             | @fourjs/render         | src        | build-entry |  1036 |
+| `packages/render/src/index.ts`                                             | @fourjs/render         | src        | build-entry |  1040 |
 | `packages/render/src/lensflare.ts`                                         | @fourjs/render         | src        | reachable   |   240 |
 | `packages/render/src/light-mapper.ts`                                      | @fourjs/render         | src        | reachable   |   379 |
 | `packages/render/src/lights.ts`                                            | @fourjs/render         | src        | reachable   |  1602 |
@@ -3088,14 +3089,14 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/raster.ts`                                            | @fourjs/render         | src        | reachable   |   663 |
 | `packages/render/src/read-packed-depth.ts`                                 | @fourjs/render         | src        | reachable   |    55 |
 | `packages/render/src/read-pixels.ts`                                       | @fourjs/render         | src        | reachable   |   112 |
-| `packages/render/src/render-graph.ts`                                      | @fourjs/render         | src        | reachable   |  1628 |
+| `packages/render/src/render-graph.ts`                                      | @fourjs/render         | src        | reachable   |  1630 |
 | `packages/render/src/render-list.ts`                                       | @fourjs/render         | src        | reachable   |  2477 |
 | `packages/render/src/render-target-bytes.ts`                               | @fourjs/render         | src        | reachable   |   119 |
 | `packages/render/src/render-target.ts`                                     | @fourjs/render         | src        | reachable   |   740 |
 | `packages/render/src/renderable.ts`                                        | @fourjs/render         | src        | reachable   |   305 |
 | `packages/render/src/renderer-common-host.ts`                              | @fourjs/render         | src        | reachable   |   649 |
 | `packages/render/src/renderer-registry.ts`                                 | @fourjs/render         | src        | reachable   |   838 |
-| `packages/render/src/renderer.ts`                                          | @fourjs/render         | src        | reachable   |  1223 |
+| `packages/render/src/renderer.ts`                                          | @fourjs/render         | src        | reachable   |  1224 |
 | `packages/render/src/resource-memory.ts`                                   | @fourjs/render         | src        | reachable   |   144 |
 | `packages/render/src/resource-warnings.ts`                                 | @fourjs/render         | src        | reachable   |    31 |
 | `packages/render/src/rgb-halftone.ts`                                      | @fourjs/render         | src        | reachable   |   235 |
@@ -3106,7 +3107,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/scene-fog.ts`                                         | @fourjs/render         | src        | reachable   |    68 |
 | `packages/render/src/scene-optimizer.ts`                                   | @fourjs/render         | src        | reachable   |   282 |
 | `packages/render/src/scene-transition.ts`                                  | @fourjs/render         | src        | reachable   |    72 |
-| `packages/render/src/scissor.ts`                                           | @fourjs/render         | src        | reachable   |    66 |
+| `packages/render/src/scissor.ts`                                           | @fourjs/render         | src        | reachable   |   103 |
 | `packages/render/src/screen-space-reflection.ts`                           | @fourjs/render         | src        | reachable   |   436 |
 | `packages/render/src/screen-symmetry.ts`                                   | @fourjs/render         | src        | reachable   |    90 |
 | `packages/render/src/selective-outline.ts`                                 | @fourjs/render         | src        | reachable   |   269 |
@@ -3224,7 +3225,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/tests/dynamic-light-reference.test.mjs`                   | @fourjs/render         | tests      | test        |    56 |
 | `packages/render/tests/effect-pass-layers-challenger.test.ts`              | @fourjs/render         | tests      | test        |   820 |
 | `packages/render/tests/effect-pass-layers.test.ts`                         | @fourjs/render         | tests      | test        |   155 |
-| `packages/render/tests/effect-pass.test.ts`                                | @fourjs/render         | tests      | test        |   283 |
+| `packages/render/tests/effect-pass.test.ts`                                | @fourjs/render         | tests      | test        |   296 |
 | `packages/render/tests/effect-viewport-units.test.ts`                      | @fourjs/render         | tests      | test        |    49 |
 | `packages/render/tests/environment-light.test.ts`                          | @fourjs/render         | tests      | test        |   103 |
 | `packages/render/tests/external-texture.test.ts`                           | @fourjs/render         | tests      | test        |    22 |
@@ -3319,7 +3320,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/tests/scene-fog.test.ts`                                  | @fourjs/render         | tests      | test        |    54 |
 | `packages/render/tests/scene-optimizer.test.ts`                            | @fourjs/render         | tests      | test        |   237 |
 | `packages/render/tests/scene-transition.test.ts`                           | @fourjs/render         | tests      | test        |    38 |
-| `packages/render/tests/scissor.test.ts`                                    | @fourjs/render         | tests      | test        |   168 |
+| `packages/render/tests/scissor.test.ts`                                    | @fourjs/render         | tests      | test        |   215 |
 | `packages/render/tests/screen-symmetry.test.ts`                            | @fourjs/render         | tests      | test        |    29 |
 | `packages/render/tests/selective-outline.test.ts`                          | @fourjs/render         | tests      | test        |    85 |
 | `packages/render/tests/shader-background.test.ts`                          | @fourjs/render         | tests      | test        |   103 |
@@ -3431,7 +3432,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/scene/src/trackball.ts`                                          | @fourjs/scene          | src        | reachable   |   414 |
 | `packages/scene/src/transform.ts`                                          | @fourjs/scene          | src        | reachable   |   377 |
 | `packages/scene/src/traversal.ts`                                          | @fourjs/scene          | src        | reachable   |    54 |
-| `packages/scene/src/viewport.ts`                                           | @fourjs/scene          | src        | reachable   |   177 |
+| `packages/scene/src/viewport.ts`                                           | @fourjs/scene          | src        | reachable   |   186 |
 | `packages/scene/src/window-camera.ts`                                      | @fourjs/scene          | src        | reachable   |    69 |
 | `packages/scene/src/world-transforms.ts`                                   | @fourjs/scene          | src        | reachable   |   239 |
 | `packages/scene/tests/authority.test.ts`                                   | @fourjs/scene          | tests      | test        |   258 |
@@ -3955,8 +3956,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/browser/fixtures/compat-surface-page.mjs`                           | (root)                 | tests      | test        |   312 |
 | `tests/browser/fixtures/compat-toon-page.mjs`                              | (root)                 | tests      | test        |    93 |
 | `tests/browser/fixtures/compat-tsl-methods-page.mjs`                       | (root)                 | tests      | test        |   192 |
-| `tests/browser/fixtures/compat-view-clears-check.ts`                       | (root)                 | tests      | test        |    44 |
-| `tests/browser/fixtures/compat-view-clears-page.mjs`                       | (root)                 | tests      | test        |    89 |
+| `tests/browser/fixtures/compat-view-clears-check.ts`                       | (root)                 | tests      | test        |    97 |
+| `tests/browser/fixtures/compat-view-clears-page.mjs`                       | (root)                 | tests      | test        |   245 |
 | `tests/browser/fixtures/compat-wide-lines-check.ts`                        | (root)                 | tests      | test        |    46 |
 | `tests/browser/fixtures/compat-wide-lines-page.ts`                         | (root)                 | tests      | test        |   141 |
 | `tests/browser/fixtures/composer-mask-page.ts`                             | (root)                 | tests      | test        |    99 |

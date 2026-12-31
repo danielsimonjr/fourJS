@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4852
+  totalFiles: 4853
   totalModules: 6
-  totalExports: 16007
+  totalExports: 16014
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13251,6 +13251,10 @@ modules:
           imports:
             - liveRenderTargetCount
           typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - WebglRenderer
+          typeOnly: false
         - file: packages/fourjs/src/compat/webgpu.ts
           imports:
             - "*"
@@ -13262,6 +13266,10 @@ modules:
         - file: packages/fourjs/src/compat/addons/postprocessing/BloomPass.ts
           imports:
             - BloomPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts
+          imports:
+            - UnrealBloomPass
           typeOnly: false
         - file: packages/fourjs/src/compat/addons/postprocessing/OutputPass.ts
           imports:
@@ -15355,6 +15363,10 @@ modules:
         - vitest
       nodeDependencies: []
       internalDependencies:
+        - file: tools/reference/recorded.mjs
+          imports:
+            - recorded
+          typeOnly: false
         - file: packages/render-webgl/src/index.ts
           imports:
             - WebglRenderer
@@ -15376,6 +15388,9 @@ modules:
             - PerspectiveCamera
             - Color
             - Vector2
+            - Vector4
+            - ArrayCamera
+            - WebGLCubeRenderTarget
             - LinearSRGBColorSpace
             - Group
           typeOnly: false
@@ -37123,6 +37138,7 @@ modules:
             - Texture
             - buildRenderList
             - intersectScissor
+            - resolveViewScissors
             - scissorsEqual
           typeOnly: false
       exports: []
@@ -50947,6 +50963,10 @@ modules:
         - "@playwright/test"
       nodeDependencies: []
       internalDependencies:
+        - file: tests/browser/fixtures/compat-canvas-check.ts
+          imports:
+            - canvasTest
+          typeOnly: false
         - file: tests/browser/fixtures/cube-background-check.ts
           imports:
             - loadProbe
@@ -50964,6 +50984,10 @@ modules:
         - file: packages/fourjs/src/compat/tsl.ts
           imports:
             - screenDPR
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - setShaderDrawHooks
           typeOnly: false
         - file: packages/materials/src/index.ts
           imports:
@@ -89803,9 +89827,10 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
           imports:
+            - effectDestination
             - PassRenderer
             - PassTarget
-          typeOnly: true
+          typeOnly: false
       exports:
         - BloomPass
     packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts:
@@ -90226,6 +90251,8 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - validateEffectRenderPass
+            - resolveViewScissors
+            - ScreenEffectRenderer
             - EffectRenderPass
             - ScreenEffect
           typeOnly: false
@@ -90237,6 +90264,16 @@ modules:
           imports:
             - WebgpuRenderer
           typeOnly: true
+        - file: packages/fourjs/src/compat/canvas-pixels.ts
+          imports:
+            - pixels
+            - assertViewportFits
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+            - Vector4
+          typeOnly: false
         - file: packages/fourjs/src/compat/renderer.ts
           imports:
             - SceneRenderer
@@ -90271,6 +90308,7 @@ modules:
         - Pass
         - destination
         - checkBuffers
+        - effectDestination
         - drawEffect
         - restoreAfter
         - FullScreenQuad
@@ -90698,9 +90736,10 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
           imports:
+            - effectDestination
             - PassRenderer
             - PassTarget
-          typeOnly: true
+          typeOnly: false
       exports:
         - UnrealBloomPass
     packages/fourjs/src/compat/addons/postprocessing/bloom-base.ts:
@@ -91682,6 +91721,21 @@ modules:
         - OrthographicCamera
         - ArrayCamera
         - StereoCamera
+    packages/fourjs/src/compat/canvas-pixels.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - ScissorRect
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector4
+          typeOnly: true
+      exports:
+        - pixels
+        - assertViewportFits
     packages/fourjs/src/compat/classic-lights.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -94281,6 +94335,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: packages/fourjs/src/compat/canvas-pixels.ts
+          imports:
+            - assertViewportFits
+            - pixels
+          typeOnly: false
         - file: packages/fourjs/src/compat/output-effect.ts
           imports:
             - outputEffect
@@ -94313,6 +94372,8 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - RenderTarget
+            - MAXIMUM_SURFACE_DIMENSION
+            - intersectScissor
             - encodeFloat16
             - textureSliceSize
             - TextureSlice
@@ -94417,7 +94478,8 @@ modules:
         - file: packages/fourjs/src/compat/math.ts
           imports:
             - Vector2
-          typeOnly: true
+            - Vector4
+          typeOnly: false
         - file: packages/fourjs/src/compat/texture.ts
           imports:
             - SRGBColorSpace
@@ -122309,6 +122371,11 @@ modules:
             - layersMatch
             - LayerMask
           typeOnly: false
+        - file: packages/render/src/scissor.ts
+          imports:
+            - assertPixelScissor
+            - ScissorRect
+          typeOnly: false
         - file: packages/render/src/color-attachments.ts
           imports:
             - validateColorAttachments
@@ -123204,6 +123271,7 @@ modules:
         - file: packages/render/src/scissor.ts
           imports:
             - intersectScissor
+            - resolveViewScissors
             - scissorsEqual
           typeOnly: false
         - file: packages/render/src/compute.ts
@@ -124464,6 +124532,7 @@ modules:
         - resolveViewRect
         - ScissorRect
         - intersectScissor
+        - resolveViewScissors
         - scissorsEqual
         - ComputeBinding
         - ComputeBindingAccess
@@ -126805,6 +126874,8 @@ modules:
         - ScissorRect
         - scissorsEqual
         - intersectScissor
+        - resolveViewScissors
+        - assertPixelScissor
     packages/render/src/screen-space-reflection.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -132001,6 +132072,7 @@ modules:
             - createSceneLights
             - isRenderTargetTexture
             - intersectScissor
+            - resolveViewScissors
             - resolveViewRect
             - validateReadbackRegion
             - COLOR_GRADE_DEFAULTS
@@ -133719,6 +133791,7 @@ modules:
             - isSkinnedLitItem
             - isSkinnedUnlitItem
             - intersectScissor
+            - resolveViewScissors
             - resolveViewRect
             - PixelRect
             - validateReadbackRegion
@@ -133790,6 +133863,7 @@ modules:
           imports:
             - EFFECT_BIND_GROUP_INDEX
             - EFFECT_PASS_VERTEX_COUNT
+            - setEffectRegion
             - EFFECT_UNIFORM_BYTES
             - createEffectBindGroupLayout
             - WgpuEffectKind
@@ -134182,12 +134256,16 @@ modules:
         - file: packages/render/src/index.ts
           imports:
             - filmicToneShader
+            - intersectScissor
+            - ScissorRect
+            - EffectDestinationRect
           typeOnly: false
         - file: packages/render-webgpu/src/webgpu-device.ts
           imports:
             - GPU_SHADER_STAGE
             - GpuBindGroupLayout
             - GpuDevice
+            - GpuRenderPassEncoder
           typeOnly: false
         - file: packages/render-webgpu/src/wgpu-bindings.ts
           imports:
@@ -134204,6 +134282,7 @@ modules:
             - FXAA_R187_WGSL
           typeOnly: false
       exports:
+        - setEffectRegion
         - WgpuEffectKind
         - EFFECT_PASS_VERTEX_COUNT
         - EFFECT_GRADE_OFFSET
@@ -134635,6 +134714,7 @@ modules:
         - file: packages/render-webgpu/src/wgpu-effect.ts
           imports:
             - EFFECT_PASS_VERTEX_COUNT
+            - setEffectRegion
           typeOnly: false
         - file: packages/render-webgpu/src/wgpu-lit.ts
           imports:
@@ -137228,6 +137308,7 @@ modules:
         - file: packages/math/src/index.ts
           imports:
             - Frustum
+            - Rectangle2
           typeOnly: true
         - file: packages/scene/src/camera.ts
           imports:
@@ -145885,19 +145966,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4852
-  totalSourceFiles: 4852
+  totalTypeScriptFiles: 4853
+  totalSourceFiles: 4853
   totalModules: 6
-  totalLinesOfCode: 1218356
-  totalExports: 16007
+  totalLinesOfCode: 1219538
+  totalExports: 16014
   entryRoots: 248
-  reachableFiles: 1769
+  reachableFiles: 1770
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 32
-  totalTypeOnlyImports: 2478
+  totalTypeOnlyImports: 2477
   noImporterFileCount: 12
   unusedExportsCount: 241
   circularDepsTruncated: false
@@ -145907,11 +145988,11 @@ statistics:
   typeOnlyFilesInCycles: 44
   totalClasses: 1126
   totalInterfaces: 2092
-  totalFunctions: 4130
+  totalFunctions: 4136
   totalTypeGuards: 79
   totalEnums: 25
   totalConstants: 2365
-  totalReExports: 5618
+  totalReExports: 5619
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -146162,7 +146243,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1769
+  reachableCount: 1770
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

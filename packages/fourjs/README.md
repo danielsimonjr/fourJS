@@ -52,6 +52,40 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Canvas viewports and scissors
+
+`WebGLRenderer` and `WebGPURenderer` accept logical pixels measured from the lower left.
+Use a viewport to place the camera image. Enable a scissor to limit both the draw and the automatic clear.
+
+```ts
+renderer.setDrawingBufferSize(800, 600, 2);
+renderer.setViewport(100, 80, 480, 320);
+renderer.setScissor(100, 80, 240, 320);
+renderer.setScissorTest(true);
+renderer.render(scene, camera);
+renderer.setScissorTest(false);
+```
+
+This draws the left half of the camera image at full scale. Without a scissor,
+the automatic clear spans the entire canvas even for an inset viewport.
+Both rectangle setters also accept a `Vector4`. Use `getViewport(out)` and
+`getScissor(out)` to read logical values. `getCurrentViewport(out)` reports
+physical pixels for the active target or the canvas.
+
+Changing the size or pixel ratio resets the viewport and keeps an explicit
+scissor. `setDrawingBufferSize` leaves CSS dimensions alone. Coordinates and
+extents round down after scaling, and each drawing-buffer edge supports up
+to 16,384 pixels. Keep WebGPU viewports inside the drawing buffer. Scissors
+may extend outside it. Array cameras, XR views and offscreen targets use
+their own rectangles. Array camera viewports are physical pixels. With
+`autoClear = false`, only nonempty eyes receive the output transform, which
+keeps the gaps between them unchanged even if exposure changes.
+At the native WebGL2 and WebGPU layer, supply
+`Viewport.scissor` in integer drawing-buffer pixels to clip a specific view.
+For a native screen effect, `rect` scales the source to the destination
+rectangle and `scissor` limits writes while preserving the source mapping.
+On WebGPU, effect rectangles outside the destination write no pixels.
+
 ## Compose screen effects
 
 The [compatibility guide](../../docs/guides/three-compatibility.md#compose-screen-effects) shows how to chain `RenderPass`, `FXAAPass` and `OutputPass` on WebGL2 and WebGPU. The exact `./compat/addons/postprocessing/Pass.js` entry exports `Pass` and `FullScreenQuad` for your own typed steps. The composer keeps offscreen targets linear and transfers to sRGB on presentation through `OutputPass`.

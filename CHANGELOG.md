@@ -54,6 +54,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` compatibility scenes plus `PMREMGenerator.fromScene` (WebGL) and `fromSceneAsync` (WebGPU) HDR scene capture.
 - Add `three/addons/capabilities/WebGL.js` and `three/addons/capabilities/WebGPU.js` feature detection and fallback DOM error helpers.
 
+### 2026-12-30 — Canvas viewports and clipping
+
+- Size the drawing buffer independently of CSS, position a viewport and restrict drawing with a separate scissor. Preserve neighboring views when changing exposure or running a composer pass.
+
 ### 2026-12-30 — Editable geometry transforms
 
 - Transform and center geometry, measure morph bounds and generate grouped tangent frames. Copy decal vertices without sharing the original vectors.
