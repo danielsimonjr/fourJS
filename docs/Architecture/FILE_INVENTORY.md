@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3573
+**Total files**: 3574
 
 ## Disposition counts
 
@@ -20,11 +20,11 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `build-entry` |       84 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1889 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1890 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      159 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3573** |                                                                                                              |
+| **Total**     | **3574** |                                                                                                              |
 
 ## Per-area counts
 
@@ -33,7 +33,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `config`   |    19 |
 | `examples` |   159 |
 | `src`      |  1500 |
-| `tests`    |  1889 |
+| `tests`    |  1890 |
 | `tools`    |     6 |
 
 ## Per-package counts
@@ -64,7 +64,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/scene`          |    76 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    74 |
-| `@fourjs/ui`             |   148 |
+| `@fourjs/ui`             |   149 |
 | `@fourjs/wasm-kernels`   |    24 |
 | `fourJS`                 |   476 |
 
@@ -2900,6 +2900,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/selection.test.ts`                                  | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/slider.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/smoke.test.ts`                                      | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/ui-reduced-motion-and-markdown.test.ts`             | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/widget.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `packages/wasm-kernels/assembly/geometry-normals.ts`                   | @fourjs/wasm-kernels   | src      | build-entry |
 | `packages/wasm-kernels/assembly/geometry-skinning.ts`                  | @fourjs/wasm-kernels   | src      | build-entry |

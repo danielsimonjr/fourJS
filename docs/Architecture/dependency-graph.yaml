@@ -4,7 +4,7 @@ metadata:
   lastUpdated: "2026-12-31"
   totalFiles: 1496
   totalModules: 33
-  totalExports: 9784
+  totalExports: 9788
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -61708,6 +61708,8 @@ modules:
       exports:
         - WidgetAccessibility
         - prefersReducedMotion
+        - onReducedMotionChange
+        - effectiveTransitionDuration
         - installAccessibilityMirror
         - accessibilityElementId
       interfaces:
@@ -61718,6 +61720,8 @@ modules:
         - AccessibilityMirror
       functions:
         - prefersReducedMotion
+        - onReducedMotionChange
+        - effectiveTransitionDuration
         - installAccessibilityMirror
         - accessibilityElementId
     packages/ui/src/browser.ts:
@@ -62261,7 +62265,9 @@ modules:
         - file: ./accessibility.js
           imports:
             - accessibilityElementId
+            - effectiveTransitionDuration
             - installAccessibilityMirror
+            - onReducedMotionChange
             - prefersReducedMotion
           reExport: true
         - file: ./button.js
@@ -62466,7 +62472,9 @@ modules:
         - ElementLike
         - ElementStyleLike
         - accessibilityElementId
+        - effectiveTransitionDuration
         - installAccessibilityMirror
+        - onReducedMotionChange
         - prefersReducedMotion
         - ButtonOptions
         - Button
@@ -62584,7 +62592,9 @@ modules:
         - ElementLike
         - ElementStyleLike
         - accessibilityElementId
+        - effectiveTransitionDuration
         - installAccessibilityMirror
+        - onReducedMotionChange
         - prefersReducedMotion
         - ButtonOptions
         - Button
@@ -70880,15 +70890,15 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1496
   totalModules: 33
-  totalLinesOfCode: 475451
-  totalExports: 9784
+  totalLinesOfCode: 475622
+  totalExports: 9788
   totalClasses: 747
   totalInterfaces: 1819
-  totalFunctions: 2631
+  totalFunctions: 2633
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1172
-  totalReExports: 5250
+  totalReExports: 5252
   totalTypeOnlyImports: 1446
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 16

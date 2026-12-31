@@ -29672,7 +29672,7 @@ The codebase is organized into the following modules:
 
 - Interfaces: `DocumentLike`, `ElementStyleLike`, `ElementLike`, `AccessibilityMirrorOptions`, `AccessibilityMirror`
 - Types: `AccessibilityMirrorRoot`
-- Functions: `prefersReducedMotion`, `installAccessibilityMirror`, `accessibilityElementId`
+- Functions: `prefersReducedMotion`, `onReducedMotionChange`, `effectiveTransitionDuration`, `installAccessibilityMirror`, `accessibilityElementId`
 
 ---
 
@@ -30000,7 +30000,7 @@ The codebase is organized into the following modules:
 | `./control-registry.js` | `UIControlConstructor`                                                                                                                                                                                            | Re-export (type-only) |
 | `./control-registry.js` | `UIControlRegistry`                                                                                                                                                                                               | Re-export             |
 | `./accessibility.js`    | `AccessibilityMirror, AccessibilityMirrorOptions, AccessibilityMirrorRoot, DocumentLike, ElementLike, ElementStyleLike`                                                                                           | Re-export (type-only) |
-| `./accessibility.js`    | `accessibilityElementId, installAccessibilityMirror, prefersReducedMotion`                                                                                                                                        | Re-export             |
+| `./accessibility.js`    | `accessibilityElementId, effectiveTransitionDuration, installAccessibilityMirror, onReducedMotionChange, prefersReducedMotion`                                                                                    | Re-export             |
 | `./button.js`           | `ButtonOptions`                                                                                                                                                                                                   | Re-export (type-only) |
 | `./button.js`           | `Button`                                                                                                                                                                                                          | Re-export             |
 | `./canvas-view.js`      | `CanvasViewWidgetOptions`                                                                                                                                                                                         | Re-export (type-only) |
@@ -30041,11 +30041,12 @@ The codebase is organized into the following modules:
   ScrollView, List, VirtualList, Menu, Tooltip, TooltipOptions, EmbeddedViewport, VirtualListOptions,
   UI_CONTROLS, UIControlConstructor, UIControlRegistry, AccessibilityMirror,
   AccessibilityMirrorOptions, AccessibilityMirrorRoot, DocumentLike, ElementLike, ElementStyleLike,
-  accessibilityElementId, installAccessibilityMirror, prefersReducedMotion, ButtonOptions, Button,
-  CanvasViewWidgetOptions, CanvasViewWidget, CheckableWidgetOptions, CheckboxOptions, ToggleOptions,
-  CheckableWidget, Checkbox, Toggle, ImageWidgetOptions, ImageWidget, KeyboardTraversalOptions,
-  collectFocusOrder, installKeyboardTraversal, keyboardFocusTarget, LabelOptions, Label, LayoutAlign,
-  LayoutDirection, LayoutJustify, LayoutType, PanelLayout, PanelOptions, GridPanel, ConstraintPanel,
+  accessibilityElementId, effectiveTransitionDuration, installAccessibilityMirror,
+  onReducedMotionChange, prefersReducedMotion, ButtonOptions, Button, CanvasViewWidgetOptions,
+  CanvasViewWidget, CheckableWidgetOptions, CheckboxOptions, ToggleOptions, CheckableWidget, Checkbox,
+  Toggle, ImageWidgetOptions, ImageWidget, KeyboardTraversalOptions, collectFocusOrder,
+  installKeyboardTraversal, keyboardFocusTarget, LabelOptions, Label, LayoutAlign, LayoutDirection,
+  LayoutJustify, LayoutType, PanelLayout, PanelOptions, GridPanel, ConstraintPanel,
   layoutDevicePixels, EdgeConstraints, LayoutLength, Panel, ProgressIndicatorOptions,
   ProgressIndicator, RadioButtonOptions, RadioButton, checkedRadio, collectRadioGroup, SliderOptions,
   SliderOrientation, Slider, AccessibilitySync, InsetsInit, UIFocusEvent, UIWidgetOptions,
@@ -32959,17 +32960,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4430    |
+| Total Source Files          | 4431    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1162055 |
-| Total Exports               | 14646   |
-| Total Re-exports            | 5329    |
+| Total Lines of Code         | 1162478 |
+| Total Exports               | 14650   |
+| Total Re-exports            | 5331    |
 | Total Classes               | 771     |
 | Total Interfaces            | 1996    |
-| Total Functions             | 3811    |
+| Total Functions             | 3813    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2225    |
+| Type-only Imports           | 2226    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

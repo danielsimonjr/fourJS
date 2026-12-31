@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3573,
+  "totalFiles": 3574,
   "byDisposition": {
     "reachable": 1412,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1889,
+    "test": 1890,
     "tool": 6,
     "config": 19,
     "example": 159
@@ -16,7 +16,7 @@
     "examples": 159,
     "config": 19,
     "src": 1500,
-    "tests": 1889
+    "tests": 1890
   },
   "byPackage": {
     "(root)": 899,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 148,
+    "@fourjs/ui": 149,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -494,7 +494,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 853
+      "loc": 852
     },
     {
       "file": "examples/editor/player.ts",
@@ -18820,7 +18820,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 606
+      "loc": 650
     },
     {
       "file": "packages/ui/src/browser.ts",
@@ -19331,7 +19331,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 176
+      "loc": 301
     },
     {
       "file": "packages/ui/src/editor/widgets/dom-peek-context.ts",
@@ -19408,7 +19408,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 186
+      "loc": 188
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -19843,6 +19843,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 31
+    },
+    {
+      "file": "packages/ui/tests/ui-reduced-motion-and-markdown.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 247
     },
     {
       "file": "packages/ui/tests/widget.test.ts",
@@ -24315,7 +24322,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 158
+      "loc": 165
     },
     {
       "file": "tests/integration/editor-sprites.test.ts",

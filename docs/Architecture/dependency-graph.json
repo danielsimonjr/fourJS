@@ -5,7 +5,7 @@
     "lastUpdated": "2026-12-31",
     "totalFiles": 1496,
     "totalModules": 33,
-    "totalExports": 9784
+    "totalExports": 9788
   },
   "entryPoints": [
     {
@@ -68441,6 +68441,8 @@
         "exports": [
           "WidgetAccessibility",
           "prefersReducedMotion",
+          "onReducedMotionChange",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
           "accessibilityElementId"
         ],
@@ -68453,6 +68455,8 @@
         ],
         "functions": [
           "prefersReducedMotion",
+          "onReducedMotionChange",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
           "accessibilityElementId"
         ]
@@ -69044,7 +69048,9 @@
             "file": "./accessibility.js",
             "imports": [
               "accessibilityElementId",
+              "effectiveTransitionDuration",
               "installAccessibilityMirror",
+              "onReducedMotionChange",
               "prefersReducedMotion"
             ],
             "reExport": true
@@ -69282,7 +69288,9 @@
           "ElementLike",
           "ElementStyleLike",
           "accessibilityElementId",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
+          "onReducedMotionChange",
           "prefersReducedMotion",
           "ButtonOptions",
           "Button",
@@ -69401,7 +69409,9 @@
           "ElementLike",
           "ElementStyleLike",
           "accessibilityElementId",
+          "effectiveTransitionDuration",
           "installAccessibilityMirror",
+          "onReducedMotionChange",
           "prefersReducedMotion",
           "ButtonOptions",
           "Button",
@@ -78626,15 +78636,15 @@
   "statistics": {
     "totalTypeScriptFiles": 1496,
     "totalModules": 33,
-    "totalLinesOfCode": 475451,
-    "totalExports": 9784,
+    "totalLinesOfCode": 475622,
+    "totalExports": 9788,
     "totalClasses": 747,
     "totalInterfaces": 1819,
-    "totalFunctions": 2631,
+    "totalFunctions": 2633,
     "totalTypeGuards": 70,
     "totalEnums": 25,
     "totalConstants": 1172,
-    "totalReExports": 5250,
+    "totalReExports": 5252,
     "totalTypeOnlyImports": 1446,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,

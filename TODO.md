@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Auto-detect `(prefers-reduced-motion: reduce)` with `onReducedMotionChange` / `effectiveTransitionDuration` in `@fourjs/ui` and add safe zero-`innerHTML` GFM pipe tables, lists, and italics to `@fourjs/ui/editor`'s markdown renderer.
+
 - [x] Wire live `@fourjs/ui/editor` JS syntax diagnostics/symbols into `examples/editor` script editing and verify Cineon/AgX/Neutral tone mapping + multi-bounce distance fog in the CPU path tracer.
 
 - [x] Add pure-TypeScript built-in JavaScript/TypeScript language service (`analyzeJsText`, `registerJsLanguageFeatures`) in `@fourjs/ui/editor` with >=95% package coverage and zero `ui-demo` bundle impact.

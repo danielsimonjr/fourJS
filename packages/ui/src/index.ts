@@ -112,7 +112,9 @@ export type {
 } from "./accessibility.js";
 export {
   accessibilityElementId,
+  effectiveTransitionDuration,
   installAccessibilityMirror,
+  onReducedMotionChange,
   prefersReducedMotion,
 } from "./accessibility.js";
 export type { ButtonOptions } from "./button.js";
