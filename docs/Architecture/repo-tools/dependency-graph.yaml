@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4469
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14788
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43576,6 +43576,31 @@ modules:
         - file: packages/ui/src/index.ts
           imports:
             - PACKAGE_NAME
+          typeOnly: false
+      exports: []
+    packages/ui/tests/transform-layer-viewport-widgets.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: false
+        - file: packages/ui/src/index.ts
+          imports:
+            - LayerMatrixWidget
+            - TransformInspectorWidget
+            - ViewportHudWidget
+            - getViewportPresetOrientation
+            - LayerMatrixChangeEvent
+            - TransformInspectorChangeEvent
+            - UIWidget
+            - ViewportHudChangeEvent
           typeOnly: false
       exports: []
     packages/ui/tests/widget.test.ts:
@@ -129649,6 +129674,46 @@ modules:
             - Gauge
             - GaugeOptions
           typeOnly: false
+        - file: packages/ui/src/transform-inspector.ts
+          imports:
+            - TransformInspectorWidget
+            - QuatTuple
+            - TransformChannel
+            - TransformInspectorAxis
+            - TransformInspectorChangeEvent
+            - TransformInspectorOptions
+            - TransformInspectorSnapshot
+            - TransformInspectorSpace
+            - TransformRotationMode
+            - TransformRotationUnit
+            - Vec3Tuple
+          typeOnly: false
+        - file: packages/ui/src/layer-matrix.ts
+          imports:
+            - LayerMatrixWidget
+            - LayerDefinition
+            - LayerMatrixCell
+            - LayerMatrixChangeEvent
+            - LayerMatrixSnapshot
+            - LayerMatrixWidgetOptions
+          typeOnly: false
+        - file: packages/ui/src/viewport-hud.ts
+          imports:
+            - ViewportHudWidget
+            - getViewportPresetOrientation
+            - ViewportCameraPreset
+            - ViewportFrameStatsInput
+            - ViewportGizmoMode
+            - ViewportGizmoSpace
+            - ViewportHudChangeEvent
+            - ViewportHudSnapshot
+            - ViewportHudWidgetOptions
+            - ViewportOverlayFlags
+            - ViewportOverlayRegion
+            - ViewportPresetOrientation
+            - ViewportShadingMode
+            - ViewportTelemetry
+          typeOnly: false
       exports:
         - ChoiceDialog
         - Modal
@@ -129767,6 +129832,37 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - TransformInspectorWidget
+        - QuatTuple
+        - TransformChannel
+        - TransformInspectorAxis
+        - TransformInspectorChangeEvent
+        - TransformInspectorOptions
+        - TransformInspectorSnapshot
+        - TransformInspectorSpace
+        - TransformRotationMode
+        - TransformRotationUnit
+        - Vec3Tuple
+        - LayerMatrixWidget
+        - LayerDefinition
+        - LayerMatrixCell
+        - LayerMatrixChangeEvent
+        - LayerMatrixSnapshot
+        - LayerMatrixWidgetOptions
+        - ViewportHudWidget
+        - getViewportPresetOrientation
+        - ViewportCameraPreset
+        - ViewportFrameStatsInput
+        - ViewportGizmoMode
+        - ViewportGizmoSpace
+        - ViewportHudChangeEvent
+        - ViewportHudSnapshot
+        - ViewportHudWidgetOptions
+        - ViewportOverlayFlags
+        - ViewportOverlayRegion
+        - ViewportPresetOrientation
+        - ViewportShadingMode
+        - ViewportTelemetry
     packages/ui/src/keyboard.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129820,6 +129916,34 @@ modules:
       exports:
         - LabelOptions
         - Label
+    packages/ui/src/layer-matrix.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - LayerDefinition
+        - LayerMatrixCell
+        - LayerMatrixSnapshot
+        - LayerMatrixChangeEvent
+        - LayerMatrixWidgetOptions
+        - LayerMatrixWidget
     packages/ui/src/numbers.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129958,6 +130082,88 @@ modules:
       internalDependencies: []
       exports:
         - uiTheme
+    packages/ui/src/transform-inspector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Quaternion
+            - Vector2
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: true
+        - file: packages/ui/src/numbers.ts
+          imports:
+            - requireFinite
+          typeOnly: false
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - TransformChannel
+        - TransformInspectorAxis
+        - TransformRotationUnit
+        - TransformRotationMode
+        - TransformInspectorSpace
+        - Vec3Tuple
+        - QuatTuple
+        - TransformInspectorSnapshot
+        - TransformInspectorChangeEvent
+        - TransformInspectorOptions
+        - TransformInspectorWidget
+    packages/ui/src/viewport-hud.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/input/src/index.ts
+          imports:
+            - SceneKeyEvent
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/numbers.ts
+          imports:
+            - requireFinite
+          typeOnly: false
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - ViewportCameraPreset
+        - ViewportShadingMode
+        - ViewportGizmoMode
+        - ViewportGizmoSpace
+        - ViewportPresetOrientation
+        - ViewportTelemetry
+        - ViewportFrameStatsInput
+        - ViewportOverlayFlags
+        - ViewportOverlayRegion
+        - ViewportHudSnapshot
+        - ViewportHudChangeEvent
+        - ViewportHudWidgetOptions
+        - getViewportPresetOrientation
+        - ViewportHudWidget
     packages/ui/src/widget.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131722,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4469
+  totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1162133
+  totalExports: 14788
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1538
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2239
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131536,13 +131742,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalClasses: 879
+  totalInterfaces: 2031
+  totalFunctions: 3767
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5335
+  totalReExports: 5366
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131859,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1538
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

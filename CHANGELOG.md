@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — 3D TransformInspectorWidget, LayerMatrixWidget, and ViewportHudWidget in `@fourjs/ui`
+
+- Add `TransformInspectorWidget` to `@fourjs/ui` for retained-mode 3D position, synchronized intrinsic XYZ Euler / normalized quaternion rotation, uniform-locked scale, snapping, keyboard nudging, and direct `@fourjs/scene` `Node` binding.
+- Add `LayerMatrixWidget` to `@fourjs/ui` for named 32-bit visibility/render layer bitmasks and symmetric N × N collision matrices with locked layers and keyboard grid navigation.
+- Add `ViewportHudWidget` and `getViewportPresetOrientation` to `@fourjs/ui` for camera view presets, shading & gizmo controls, grid/snap toggles, deterministic rolling render telemetry, and hit-testable overlay regions.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

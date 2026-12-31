@@ -71701,6 +71701,55 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./transform-inspector.js",
+            "imports": [
+              "TransformInspectorWidget",
+              "QuatTuple",
+              "TransformChannel",
+              "TransformInspectorAxis",
+              "TransformInspectorChangeEvent",
+              "TransformInspectorOptions",
+              "TransformInspectorSnapshot",
+              "TransformInspectorSpace",
+              "TransformRotationMode",
+              "TransformRotationUnit",
+              "Vec3Tuple"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./layer-matrix.js",
+            "imports": [
+              "LayerMatrixWidget",
+              "LayerDefinition",
+              "LayerMatrixCell",
+              "LayerMatrixChangeEvent",
+              "LayerMatrixSnapshot",
+              "LayerMatrixWidgetOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./viewport-hud.js",
+            "imports": [
+              "ViewportHudWidget",
+              "getViewportPresetOrientation",
+              "ViewportCameraPreset",
+              "ViewportFrameStatsInput",
+              "ViewportGizmoMode",
+              "ViewportGizmoSpace",
+              "ViewportHudChangeEvent",
+              "ViewportHudSnapshot",
+              "ViewportHudWidgetOptions",
+              "ViewportOverlayFlags",
+              "ViewportOverlayRegion",
+              "ViewportPresetOrientation",
+              "ViewportShadingMode",
+              "ViewportTelemetry"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -71821,7 +71870,38 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "TransformInspectorWidget",
+          "QuatTuple",
+          "TransformChannel",
+          "TransformInspectorAxis",
+          "TransformInspectorChangeEvent",
+          "TransformInspectorOptions",
+          "TransformInspectorSnapshot",
+          "TransformInspectorSpace",
+          "TransformRotationMode",
+          "TransformRotationUnit",
+          "Vec3Tuple",
+          "LayerMatrixWidget",
+          "LayerDefinition",
+          "LayerMatrixCell",
+          "LayerMatrixChangeEvent",
+          "LayerMatrixSnapshot",
+          "LayerMatrixWidgetOptions",
+          "ViewportHudWidget",
+          "getViewportPresetOrientation",
+          "ViewportCameraPreset",
+          "ViewportFrameStatsInput",
+          "ViewportGizmoMode",
+          "ViewportGizmoSpace",
+          "ViewportHudChangeEvent",
+          "ViewportHudSnapshot",
+          "ViewportHudWidgetOptions",
+          "ViewportOverlayFlags",
+          "ViewportOverlayRegion",
+          "ViewportPresetOrientation",
+          "ViewportShadingMode",
+          "ViewportTelemetry"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71939,7 +72019,38 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "TransformInspectorWidget",
+          "QuatTuple",
+          "TransformChannel",
+          "TransformInspectorAxis",
+          "TransformInspectorChangeEvent",
+          "TransformInspectorOptions",
+          "TransformInspectorSnapshot",
+          "TransformInspectorSpace",
+          "TransformRotationMode",
+          "TransformRotationUnit",
+          "Vec3Tuple",
+          "LayerMatrixWidget",
+          "LayerDefinition",
+          "LayerMatrixCell",
+          "LayerMatrixChangeEvent",
+          "LayerMatrixSnapshot",
+          "LayerMatrixWidgetOptions",
+          "ViewportHudWidget",
+          "getViewportPresetOrientation",
+          "ViewportCameraPreset",
+          "ViewportFrameStatsInput",
+          "ViewportGizmoMode",
+          "ViewportGizmoSpace",
+          "ViewportHudChangeEvent",
+          "ViewportHudSnapshot",
+          "ViewportHudWidgetOptions",
+          "ViewportOverlayFlags",
+          "ViewportOverlayRegion",
+          "ViewportPresetOrientation",
+          "ViewportShadingMode",
+          "ViewportTelemetry"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -72016,6 +72127,43 @@
         "exports": ["Label"],
         "classes": ["Label"],
         "interfaces": ["LabelOptions"]
+      },
+      "packages/ui/src/layer-matrix.ts": {
+        "description": "Named 32-bit layer mask and symmetric N x N collision-matrix widget for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["LayerMatrixWidget"],
+        "classes": ["LayerMatrixWidget"],
+        "interfaces": [
+          "LayerDefinition",
+          "LayerMatrixCell",
+          "LayerMatrixSnapshot",
+          "LayerMatrixChangeEvent",
+          "LayerMatrixWidgetOptions"
+        ]
       },
       "packages/ui/src/numbers.ts": {
         "description": "Numeric guards and range arithmetic shared by the \u00a773 controls that carry a",
@@ -72181,6 +72329,95 @@
         "workspaceDependencies": [],
         "exports": ["uiTheme"],
         "constants": ["uiTheme"]
+      },
+      "packages/ui/src/transform-inspector.ts": {
+        "description": "3D transform inspector widget for `@fourjs/ui`: edits position, rotation",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Quaternion", "Vector2"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["Node"]
+          }
+        ],
+        "exports": ["TransformInspectorWidget"],
+        "classes": ["TransformInspectorWidget"],
+        "interfaces": [
+          "TransformInspectorSnapshot",
+          "TransformInspectorChangeEvent",
+          "TransformInspectorOptions"
+        ]
+      },
+      "packages/ui/src/viewport-hud.ts": {
+        "description": "Retained-mode 3D viewport HUD widget for `@fourjs/ui`: camera view preset",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./numbers.js",
+            "imports": ["requireFinite"]
+          },
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["getViewportPresetOrientation", "ViewportHudWidget"],
+        "classes": ["ViewportHudWidget"],
+        "interfaces": [
+          "ViewportPresetOrientation",
+          "ViewportTelemetry",
+          "ViewportFrameStatsInput",
+          "ViewportOverlayFlags",
+          "ViewportOverlayRegion",
+          "ViewportHudSnapshot",
+          "ViewportHudChangeEvent",
+          "ViewportHudWidgetOptions"
+        ],
+        "functions": ["getViewportPresetOrientation"]
       },
       "packages/ui/src/widget.ts": {
         "description": "`UIWidget` (\u00a773\u2013\u00a775) \u2014 the retained-mode UI layer's base class: a scene node",
@@ -80916,6 +81153,7 @@
         "packages/ui/src/index.ts",
         "packages/ui/src/keyboard.ts",
         "packages/ui/src/label.ts",
+        "packages/ui/src/layer-matrix.ts",
         "packages/ui/src/numbers.ts",
         "packages/ui/src/panel.ts",
         "packages/ui/src/progress.ts",
@@ -80923,6 +81161,8 @@
         "packages/ui/src/selection.ts",
         "packages/ui/src/slider.ts",
         "packages/ui/src/theme.ts",
+        "packages/ui/src/transform-inspector.ts",
+        "packages/ui/src/viewport-hud.ts",
         "packages/ui/src/widget.ts"
       ]
     },

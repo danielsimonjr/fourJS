@@ -183,3 +183,40 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  TransformInspectorWidget,
+  type QuatTuple,
+  type TransformChannel,
+  type TransformInspectorAxis,
+  type TransformInspectorChangeEvent,
+  type TransformInspectorOptions,
+  type TransformInspectorSnapshot,
+  type TransformInspectorSpace,
+  type TransformRotationMode,
+  type TransformRotationUnit,
+  type Vec3Tuple,
+} from "./transform-inspector.js";
+export {
+  LayerMatrixWidget,
+  type LayerDefinition,
+  type LayerMatrixCell,
+  type LayerMatrixChangeEvent,
+  type LayerMatrixSnapshot,
+  type LayerMatrixWidgetOptions,
+} from "./layer-matrix.js";
+export {
+  ViewportHudWidget,
+  getViewportPresetOrientation,
+  type ViewportCameraPreset,
+  type ViewportFrameStatsInput,
+  type ViewportGizmoMode,
+  type ViewportGizmoSpace,
+  type ViewportHudChangeEvent,
+  type ViewportHudSnapshot,
+  type ViewportHudWidgetOptions,
+  type ViewportOverlayFlags,
+  type ViewportOverlayRegion,
+  type ViewportPresetOrientation,
+  type ViewportShadingMode,
+  type ViewportTelemetry,
+} from "./viewport-hud.js";
