@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 178
+- **Potentially unused exports**: 191
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 166
+  - **Referenced in their own module**: 179
   - **Not classified**: 0
 
 ## Caveats
@@ -125,10 +125,17 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-subd-level.ts`: `SubDSavedPoints`
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
+- `packages/fourjs/src/compat/addons/csm/CSM.ts`: `CSMParameters`, `CSMSplitMode`
+- `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts`: `CSMFrustumParameters`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
+- `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
+- `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts`: `WebGLNodesBuildResult`
 - `packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts`: `ShadowTileDescriptor`, `TileShadowNodeOptions`
 - `packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts`: `RaymarchStepContext`
+- `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
+- `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
+- `packages/fourjs/src/compat/addons/utils/UVsDebug.ts`: `UVsDebugCanvas`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/inspector-texture-display.ts`: `PreviewImage`

@@ -19,6 +19,24 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
+import { LightProbeGenerator } from "three/addons/lights/LightProbeGenerator.js";
+import { CSMFrustum } from "three/addons/csm/CSMFrustum.js";
+import { CSM } from "three/addons/csm/CSM.js";
+import { CSMHelper } from "three/addons/csm/CSMHelper.js";
+import { ConvexObjectBreaker } from "three/addons/misc/ConvexObjectBreaker.js";
+import {
+  compressNormals,
+  compressPositions,
+  compressUvs,
+} from "three/addons/utils/GeometryCompressionUtils.js";
+import {
+  MAX_LODS,
+  MESHLET_SIZE,
+  createMeshlets,
+  ready,
+} from "three/addons/utils/MeshletGeometryUtils.js";
+import { UVsDebug } from "three/addons/utils/UVsDebug.js";
 import { bayer16, bayerDither } from "three/addons/tsl/math/Bayer.js";
 import {
   curlNoise,
@@ -51,6 +69,30 @@ import {
 import { TileShadowNode } from "three/addons/tsl/shadows/TileShadowNode.js";
 import { TileShadowNodeHelper } from "three/addons/tsl/shadows/TileShadowNodeHelper.js";
 import { WebGLNodesHandler } from "three/addons/tsl/WebGLNodesHandler.js";
+
+export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
+  const flakes = new FlakesTexture(32, 32);
+  const frustum = new CSMFrustum({ webGL: true });
+  const csm = new CSM({ parent: scene, camera, cascades: 2 });
+  const helper = new CSMHelper(csm);
+  const breaker = new ConvexObjectBreaker();
+  return {
+    flakes,
+    frustum,
+    csm,
+    helper,
+    breaker,
+    LightProbeGenerator,
+    compressNormals,
+    compressPositions,
+    compressUvs,
+    MAX_LODS,
+    MESHLET_SIZE,
+    createMeshlets,
+    ready,
+    UVsDebug,
+  };
+}
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
