@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4785,
+  "totalFiles": 4799,
   "byDisposition": {
-    "reachable": 1514,
-    "build-entry": 193,
+    "reachable": 1515,
+    "build-entry": 205,
     "test-only": 4,
     "orphan": 12,
-    "test": 2784,
+    "test": 2785,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2784,
-    "src": 1723,
+    "tests": 2785,
+    "src": 1736,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 973,
+    "fourJS": 987,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5798,6 +5798,13 @@
       "loc": 103
     },
     {
+      "file": "packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 118
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts",
       "package": "fourJS",
       "area": "src",
@@ -6043,6 +6050,13 @@
       "loc": 18
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/3DMLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 116
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/3MFLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -6120,6 +6134,13 @@
       "loc": 253
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 34
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -6141,11 +6162,25 @@
       "loc": 55
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/JXLLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 65
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/KMZLoader.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 57
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 34
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
@@ -6160,6 +6195,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 14
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 230
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts",
@@ -6183,6 +6225,13 @@
       "loc": 62
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/LWOLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 81
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/MD2Loader.ts",
       "package": "fourJS",
       "area": "src",
@@ -6202,6 +6251,20 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 123
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 126
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 152
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/OBJLoader.ts",
@@ -6244,6 +6307,20 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 4
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 34
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/SPZLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 54
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -6293,6 +6370,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 19
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 112
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts",
@@ -6363,6 +6447,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 35
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/splat-geometry.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 77
     },
     {
       "file": "packages/fourjs/src/compat/addons/math/Capsule.ts",
@@ -6593,7 +6684,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 223
+      "loc": 243
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -9961,6 +10052,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 121
+    },
+    {
+      "file": "packages/fourjs/tests/compat-remaining-loaders-draco.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 365
     },
     {
       "file": "packages/fourjs/tests/compat-renderer.test.mjs",

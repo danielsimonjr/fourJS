@@ -1354,3 +1354,49 @@ export async function sceneLoadersAndCurveExtras(
     vrml,
   };
 }
+
+import { DRACOExporter } from "three/addons/exporters/DRACOExporter.js";
+import { Rhino3dmLoader } from "three/addons/loaders/3DMLoader.js";
+import { LDrawLoader } from "three/addons/loaders/LDrawLoader.js";
+import { LWOLoader } from "three/addons/loaders/LWOLoader.js";
+import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
+import { NRRDLoader } from "three/addons/loaders/NRRDLoader.js";
+import { UltraHDRLoader } from "three/addons/loaders/UltraHDRLoader.js";
+import { JXLLoader } from "three/addons/loaders/JXLLoader.js";
+import { SPLATLoader } from "three/addons/loaders/SPLATLoader.js";
+import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
+import { SPZLoader } from "three/addons/loaders/SPZLoader.js";
+import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
+
+export async function remainingLoadersAndDracoExporter(
+  mesh: Mesh,
+  bytes: ArrayBuffer,
+  text: string,
+) {
+  const draco = new DRACOExporter().parse(mesh);
+  const rhino = await new Rhino3dmLoader().parseAsync(bytes);
+  const ldraw = await new LDrawLoader().parseAsync(text);
+  const lwo = await new LWOLoader().parse(bytes);
+  const mtlx = await new MaterialXLoader().parse(text);
+  const nrrd = await new NRRDLoader().parse(bytes);
+  const uhdr = new UltraHDRLoader();
+  const jxl = await new JXLLoader().parseAsync(bytes);
+  const splat = await new SPLATLoader().parse(bytes);
+  const ksplat = await new KSPLATLoader().parse(bytes);
+  const spz = await new SPZLoader().parse(bytes);
+  const plySplat = await new GaussianSplatPLYLoader().parse(bytes);
+  return {
+    draco,
+    rhino,
+    ldraw,
+    lwo,
+    mtlx,
+    nrrd,
+    uhdr,
+    jxl,
+    splat,
+    ksplat,
+    spz,
+    plySplat,
+  };
+}

@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 211
+- **Potentially unused exports**: 217
   - **Unreferenced anywhere**: 14
-  - **Referenced in their own module**: 197
+  - **Referenced in their own module**: 203
   - **Not classified**: 0
 
 ## Caveats
@@ -131,6 +131,7 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts`: `IK`, `IKLink`
 - `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`: `Control`
+- `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts`: `DRACOExporterOptions`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`: `PLYExporterOptions`, `PLYExporterOptionsBinary`, `PLYExporterOptionsString`
 - `packages/fourjs/src/compat/addons/exporters/STLExporter.ts`: `STLExporterOptions`, `STLExporterOptionsBinary`, `STLExporterOptionsString`
@@ -144,12 +145,16 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/loaders/FontLoader.ts`: `FontData`
 - `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts`: `KMZResult`
 - `packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts`: `KTX2Texture`, `Ktx2TranscoderConfig`
+- `packages/fourjs/src/compat/addons/loaders/LWOLoader.ts`: `LWOLoaderResult`
 - `packages/fourjs/src/compat/addons/loaders/MD2Loader.ts`: `MD2Geometry`
 - `packages/fourjs/src/compat/addons/loaders/MDDLoader.ts`: `MDD`
 - `packages/fourjs/src/compat/addons/loaders/MTLLoader.ts`: `WavefrontMaterialOptions`
+- `packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts`: `MaterialXLoaderResult`
+- `packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts`: `NRRDVolume`, `NRRDVolumeSlice`
 - `packages/fourjs/src/compat/addons/loaders/PDBLoader.ts`: `PDB`, `PDBAtom`
 - `packages/fourjs/src/compat/addons/loaders/SVGLoader.ts`: `SVGResult`, `SVGStrokeStyle`
 - `packages/fourjs/src/compat/addons/loaders/VOXLoader.ts`: `Chunk`, `VOXLoaderResult`
+- `packages/fourjs/src/compat/addons/loaders/splat-geometry.ts`: `SplatAssetWithHarmonics`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/compat/surface-materials.ts`: `SurfaceParameters`

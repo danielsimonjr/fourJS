@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility DRACOExporter and remaining native-backed loaders
+
+- Add 12 `three/addons/*` routes backed by native `@fourjs/assets`, `@fourjs/geometry`, and `fourJS` codecs: `DRACOExporter` (completing `three/addons/exporters/*` 8/8), `3DMLoader` (`Rhino3dmLoader`), `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, and `GaussianSplatPLYLoader`.
+
 ### 2026-12-30 — Compatibility scene loaders, USDZExporter and CurveExtras
 
 - Add 11 `three/addons/*` routes backed by native `@fourjs/assets` and `fourJS` scene decoders/exporters: `FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, and `CurveExtras` (all 14 r187 parametric curves, bringing `three/addons/curves/` to 5/5).

@@ -64,7 +64,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 249 files
+- **packages/fourjs/compat**: 262 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -104,7 +104,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`) | `@fourjs/core`, `@fourjs/math` | 192 | 0 |
 | `@fourjs/core` (`packages/core/`) | (none) | 22 | 0 |
 | `@fourjs/diagnostics` (`packages/diagnostics/`) | `@fourjs/core`, `@fourjs/math` | 14 | 1 |
-| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 532 | 0 |
+| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 545 | 0 |
 | `@fourjs/geometry` (`packages/geometry/`) | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core` | 112 | 1 |
 | `@fourjs/input` (`packages/input/`) | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry` | 24 | 0 |
 | `@fourjs/materials` (`packages/materials/`) | `@fourjs/core`, `@fourjs/math` | 92 | 0 |
@@ -9577,6 +9577,26 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts` - Exports a compatibility Mesh, Points, or BufferGeometry to standalone Draco bytes
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `exportDraco, DracoEncoderModule` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `../../mesh.js` | `Mesh` | Import (type-only) |
+| `../../primitives.js` | `Points` | Import (type-only) |
+
+**Exports:**
+- Classes: `DRACOExporter`
+- Interfaces: `DRACOExporterOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/EXRExporter.ts` - EXRExporter module
 
 **Workspace Dependencies:**
@@ -10200,6 +10220,27 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/3DMLoader.ts` - 3DMLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createRhinoLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../rhino.js` | `instantiateRhino` | Import |
+| `../../console.js` | `reportLoadFailure` | Import |
+| `../../object3d.js` | `Group` | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `convertNativeScene, disposeCompatTree, toResponseBody` | Import |
+
+**Exports:**
+- Classes: `Rhino3dmLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/3MFLoader.ts` - 3MFLoader module
 
 **Workspace Dependencies:**
@@ -10401,6 +10442,26 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts` - GaussianSplatPLYLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createGaussianSplatPlyLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+| `./splat-geometry.js` | `splatAssetToGeometry` | Import |
+
+**Exports:**
+- Classes: `GaussianSplatPLYLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts` - GCodeLoader module
 
 **Workspace Dependencies:**
@@ -10587,6 +10648,27 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/JXLLoader.ts` - JXLLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, AssetLoadOptions, AssetManager` |
+| `@fourjs/assets` | `createJxlLoader, JxlLoaderOptions` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../constants.js` | `HalfFloatType` | Import |
+| `../../texture.js` | `DataTexture, LinearFilter, LinearSRGBColorSpace, RGBAFormat` | Import |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+
+**Exports:**
+- Classes: `JXLLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts` - KMZLoader module
 
 **Workspace Dependencies:**
@@ -10605,6 +10687,26 @@ graph LR
 **Exports:**
 - Classes: `KMZLoader`
 - Interfaces: `KMZResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts` - KSPLATLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createKsplatLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+| `./splat-geometry.js` | `splatAssetToGeometry` | Import |
+
+**Exports:**
+- Classes: `KSPLATLoader`
 
 ---
 
@@ -10645,6 +10747,33 @@ graph LR
 
 **Exports:**
 - Classes: `KTXLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts` - LDrawLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `createLdrawLoader, textLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../ldraw.js` | `instantiateLdraw` | Import |
+| `../../basic.js` | `Color` | Import |
+| `../../console.js` | `reportLoadFailure` | Import |
+| `../../loading-manager.js` | `LoadingManager` | Import (type-only) |
+| `../../material.js` | `Material` | Import (type-only) |
+| `../../mesh.js` | `Mesh` | Import |
+| `../../object3d.js` | `Group, Object3D` | Import (type-only) |
+| `../../primitive-materials.js` | `LineBasicMaterial` | Import |
+| `../../standard.js` | `MeshStandardMaterial` | Import |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `convertNativeScene, disposeCompatTree` | Import |
+
+**Exports:**
+- Classes: `LDrawLoader`
 
 ---
 
@@ -10699,6 +10828,50 @@ graph LR
 
 **Exports:**
 - Classes: `LUTImageLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/LWOLoader.ts` - LWOLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createLwoLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../lwo.js` | `instantiateLwo` | Import |
+| `../../material.js` | `Material` | Import (type-only) |
+| `../../mesh.js` | `Mesh` | Import |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `convertNativeScene, disposeCompatTree, toResponseBody` | Import |
+
+**Exports:**
+- Classes: `LWOLoader`
+- Interfaces: `LWOLoaderResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts` - MaterialXLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `createMaterialXLoader, textLoader, AssetLoadOptions, AssetManager` |
+| `@fourjs/materials` | `StandardMaterial` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../materialx.js` | `instantiateMaterialXSurface` | Import |
+| `../../basic.js` | `Color` | Import |
+| `../../file-loader.js` | `Loader` | Import |
+| `../../standard.js` | `MeshPhysicalMaterial` | Import |
+
+**Exports:**
+- Classes: `MaterialXLoader`
+- Interfaces: `MaterialXLoaderResult`
 
 ---
 
@@ -10796,6 +10969,26 @@ graph LR
 
 **Exports:**
 - Functions: `convertNativeScene`, `disposeCompatTree`, `toResponseBody`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts` - NRRDLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createNrrdLoader, nrrdValueRange, sliceNrrd, AssetLoadOptions, AssetManager, NrrdVolume` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../file-loader.js` | `Loader` | Import |
+| `../../math.js` | `Matrix4` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+
+**Exports:**
+- Classes: `NRRDLoader`
+- Interfaces: `NRRDVolumeSlice`, `NRRDVolume`
 
 ---
 
@@ -10931,6 +11124,64 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/splat-geometry.ts` - Convert a native GaussianSplatAsset into a compatibility BufferGeometry carrying
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `GaussianSplatAsset` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+
+**Exports:**
+- Interfaces: `SplatAssetWithHarmonics`
+- Functions: `splatAssetToGeometry`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts` - SPLATLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createSplatLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+| `./splat-geometry.js` | `splatAssetToGeometry` | Import |
+
+**Exports:**
+- Classes: `SPLATLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/SPZLoader.ts` - SPZLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `binaryLoader, createSpzLoader, AssetLoadOptions, AssetManager, SpzOptions` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader` | Import |
+| `./native-scene.js` | `toResponseBody` | Import |
+| `./splat-geometry.js` | `splatAssetToGeometry` | Import |
+
+**Exports:**
+- Classes: `SPZLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/STLLoader.ts` - STLLoader module
 
 **Workspace Dependencies:**
@@ -11023,6 +11274,24 @@ graph LR
 
 **Exports:**
 - Classes: `TIFFLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts` - UltraHDRLoader module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/assets` | `createUltraHdrLoader, TexelDecodeLike` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../constants.js` | `HalfFloatType` | Import |
+| `./numeric-texture.js` | `RadianceLoader, radianceStorage` | Import |
+
+**Exports:**
+- Classes: `UltraHDRLoader`
 
 ---
 
@@ -31112,18 +31381,18 @@ graph LR
 | `packages/assets/src/index` | 101 files | 0 files |
 | `packages/geometry/src/index` | 97 files | 0 files |
 | `packages/materials/src/index` | 85 files | 0 files |
+| `packages/fourjs/src/compat/geometry` | 10 files | 65 files |
 | `packages/geometry/src/buffer-geometry` | 4 files | 70 files |
-| `packages/fourjs/src/compat/math` | 2 files | 68 files |
-| `packages/fourjs/src/compat/geometry` | 10 files | 59 files |
-| `packages/fourjs/src/compat/object3d` | 6 files | 59 files |
+| `packages/fourjs/src/compat/math` | 2 files | 69 files |
+| `packages/fourjs/src/compat/object3d` | 6 files | 61 files |
 | `packages/materials/src/node-material-builder` | 5 files | 59 files |
 | `packages/render/src/render-target` | 3 files | 60 files |
-| `packages/fourjs/src/compat/basic` | 5 files | 54 files |
+| `packages/fourjs/src/compat/basic` | 5 files | 56 files |
 | `packages/render-webgl/src/gl-program` | 7 files | 52 files |
 | `packages/assets/src/asset-manager` | 5 files | 53 files |
 | `packages/fourjs/src/compat/three` | 56 files | 1 file |
 | `packages/render/src/texture` | 3 files | 53 files |
-| `packages/fourjs/src/compat/texture` | 7 files | 47 files |
+| `packages/fourjs/src/compat/texture` | 7 files | 48 files |
 | `packages/ui/src/editor/index` | 53 files | 0 files |
 | `packages/assets/src/model-package` | 0 files | 52 files |
 | `packages/ui/src/editor/model/uri-events` | 1 file | 51 files |
@@ -31135,19 +31404,19 @@ graph LR
 | `packages/math/src/index` | 44 files | 0 files |
 | `packages/ui/src/editor/code-editor` | 40 files | 3 files |
 | `packages/assets/src/mesh-loader-support` | 2 files | 38 files |
+| `packages/fourjs/src/compat/constants` | 1 file | 39 files |
+| `packages/fourjs/src/compat/mesh` | 7 files | 33 files |
 | `packages/render-webgl/src/index` | 40 files | 0 files |
 | `packages/ui/src/editor/model/text-model-types` | 4 files | 36 files |
-| `packages/fourjs/src/compat/constants` | 1 file | 37 files |
+| `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files | 34 files |
 | `packages/render-webgl/src/webgl-renderer` | 27 files | 11 files |
 | `packages/ui/src/editor/model/primitives` | 0 files | 38 files |
-| `packages/fourjs/src/compat/mesh` | 7 files | 30 files |
 | `packages/scene/src/index` | 36 files | 0 files |
 | `packages/fourjs/src/compat/loaders` | 33 files | 1 file |
 | `packages/animation/src/index` | 33 files | 0 files |
 | `packages/render/src/renderer` | 7 files | 26 files |
 | `packages/ui/src/editor/code-editor-session` | 29 files | 2 files |
-| `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files | 26 files |
-| `packages/fourjs/src/exports/importers` | 28 files | 1 file |
+| `packages/fourjs/src/compat/addons/loaders/native-scene` | 13 files | 17 files |
 
 ---
 
@@ -31269,7 +31538,7 @@ graph TD
         N62[FlyControls]
         N63[gestures]
         N64[MapControls]
-        N65[...239 more]
+        N65[...252 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31670,17 +31939,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total TypeScript Files | 1709 |
+| Total TypeScript Files | 1722 |
 | Total Modules | 33 |
-| Total Lines of Code | 509872 |
-| Total Exports | 10906 |
+| Total Lines of Code | 511146 |
+| Total Exports | 10919 |
 | Total Re-exports | 5519 |
-| Total Classes | 1043 |
-| Total Interfaces | 1891 |
-| Total Functions | 2966 |
+| Total Classes | 1055 |
+| Total Interfaces | 1897 |
+| Total Functions | 2967 |
 | Total Type Guards | 74 |
 | Total Enums | 25 |
-| Type-only Imports | 1565 |
+| Type-only Imports | 1577 |
 | Runtime Circular Deps | 1 |
 | Type-only Circular Deps | 25 |
 

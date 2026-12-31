@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 249 files
+- **packages/fourjs/compat**: 262 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -11043,6 +11043,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts` - Exports a compatibility Mesh, Points, or BufferGeometry to standalone Draco bytes
+
+**Workspace Dependencies:**
+
+| Package            | Import                            |
+| ------------------ | --------------------------------- |
+| `@fourjs/geometry` | `exportDraco, DracoEncoderModule` |
+
+**Internal Dependencies:**
+
+| File                  | Imports          | Type               |
+| --------------------- | ---------------- | ------------------ |
+| `../../geometry.js`   | `BufferGeometry` | Import (type-only) |
+| `../../mesh.js`       | `Mesh`           | Import (type-only) |
+| `../../primitives.js` | `Points`         | Import (type-only) |
+
+**Exports:**
+
+- Classes: `DRACOExporter`
+- Interfaces: `DRACOExporterOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/EXRExporter.ts` - EXRExporter module
 
 **Workspace Dependencies:**
@@ -11752,6 +11775,30 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/3DMLoader.ts` - 3DMLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                            |
+| ---------------- | ----------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createRhinoLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../rhino.js`    | `instantiateRhino`                                      | Import             |
+| `../../console.js`     | `reportLoadFailure`                                     | Import             |
+| `../../object3d.js`    | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `Rhino3dmLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/3MFLoader.ts` - 3MFLoader module
 
 **Workspace Dependencies:**
@@ -12010,6 +12057,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts` - GaussianSplatPLYLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                       |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createGaussianSplatPlyLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                | Type               |
+| ---------------------- | ---------------------- | ------------------ |
+| `../../geometry.js`    | `BufferGeometry`       | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`          | Import             |
+| `./native-scene.js`    | `toResponseBody`       | Import             |
+| `./splat-geometry.js`  | `splatAssetToGeometry` | Import             |
+
+**Exports:**
+
+- Classes: `GaussianSplatPLYLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts` - HDRCubeTextureLoader module
 
 **Workspace Dependencies:**
@@ -12077,6 +12147,30 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/JXLLoader.ts` - JXLLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                         |
+| ---------------- | ---------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, AssetLoadOptions, AssetManager` |
+| `@fourjs/assets` | `createJxlLoader, JxlLoaderOptions`            |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                       | Type   |
+| ---------------------- | ------------------------------------------------------------- | ------ |
+| `../../constants.js`   | `HalfFloatType`                                               | Import |
+| `../../texture.js`     | `DataTexture, LinearFilter, LinearSRGBColorSpace, RGBAFormat` | Import |
+| `./geometry-loader.js` | `ModelLoader`                                                 | Import |
+| `./native-scene.js`    | `toResponseBody`                                              | Import |
+
+**Exports:**
+
+- Classes: `JXLLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts` - KMZLoader module
 
 **Workspace Dependencies:**
@@ -12098,6 +12192,29 @@ The codebase is organized into the following modules:
 
 - Classes: `KMZLoader`
 - Interfaces: `KMZResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts` - KSPLATLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                             |
+| ---------------- | ------------------------------------------------------------------ |
+| `@fourjs/assets` | `binaryLoader, createKsplatLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                | Type               |
+| ---------------------- | ---------------------- | ------------------ |
+| `../../geometry.js`    | `BufferGeometry`       | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`          | Import             |
+| `./native-scene.js`    | `toResponseBody`       | Import             |
+| `./splat-geometry.js`  | `splatAssetToGeometry` | Import             |
+
+**Exports:**
+
+- Classes: `KSPLATLoader`
 
 ---
 
@@ -12144,6 +12261,36 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `KTXLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts` - LDrawLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                          |
+| ---------------- | --------------------------------------------------------------- |
+| `@fourjs/assets` | `createLdrawLoader, textLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                 | Type               |
+| ------------------------------ | --------------------------------------- | ------------------ |
+| `../../../ldraw.js`            | `instantiateLdraw`                      | Import             |
+| `../../basic.js`               | `Color`                                 | Import             |
+| `../../console.js`             | `reportLoadFailure`                     | Import             |
+| `../../loading-manager.js`     | `LoadingManager`                        | Import (type-only) |
+| `../../material.js`            | `Material`                              | Import (type-only) |
+| `../../mesh.js`                | `Mesh`                                  | Import             |
+| `../../object3d.js`            | `Group, Object3D`                       | Import (type-only) |
+| `../../primitive-materials.js` | `LineBasicMaterial`                     | Import             |
+| `../../standard.js`            | `MeshStandardMaterial`                  | Import             |
+| `./geometry-loader.js`         | `ModelLoader`                           | Import             |
+| `./native-scene.js`            | `convertNativeScene, disposeCompatTree` | Import             |
+
+**Exports:**
+
+- Classes: `LDrawLoader`
 
 ---
 
@@ -12207,6 +12354,31 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `LUTImageLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/LWOLoader.ts` - LWOLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                          |
+| ---------------- | --------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createLwoLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../lwo.js`      | `instantiateLwo`                                        | Import             |
+| `../../material.js`    | `Material`                                              | Import (type-only) |
+| `../../mesh.js`        | `Mesh`                                                  | Import             |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `LWOLoader`
+- Interfaces: `LWOLoaderResult`
 
 ---
 
@@ -12281,6 +12453,54 @@ The codebase is organized into the following modules:
 
 - Classes: `MTLLoader`
 - Interfaces: `WavefrontMaterialOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts` - MaterialXLoader module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                              |
+| ------------------- | ------------------------------------------------------------------- |
+| `@fourjs/assets`    | `createMaterialXLoader, textLoader, AssetLoadOptions, AssetManager` |
+| `@fourjs/materials` | `StandardMaterial`                                                  |
+
+**Internal Dependencies:**
+
+| File                    | Imports                       | Type   |
+| ----------------------- | ----------------------------- | ------ |
+| `../../../materialx.js` | `instantiateMaterialXSurface` | Import |
+| `../../basic.js`        | `Color`                       | Import |
+| `../../file-loader.js`  | `Loader`                      | Import |
+| `../../standard.js`     | `MeshPhysicalMaterial`        | Import |
+
+**Exports:**
+
+- Classes: `MaterialXLoader`
+- Interfaces: `MaterialXLoaderResult`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts` - NRRDLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createNrrdLoader, nrrdValueRange, sliceNrrd, AssetLoadOptions, AssetManager, NrrdVolume` |
+
+**Internal Dependencies:**
+
+| File                   | Imports          | Type   |
+| ---------------------- | ---------------- | ------ |
+| `../../file-loader.js` | `Loader`         | Import |
+| `../../math.js`        | `Matrix4`        | Import |
+| `./native-scene.js`    | `toResponseBody` | Import |
+
+**Exports:**
+
+- Classes: `NRRDLoader`
+- Interfaces: `NRRDVolumeSlice`, `NRRDVolume`
 
 ---
 
@@ -12416,6 +12636,52 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `RGBELoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts` - SPLATLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                            |
+| ---------------- | ----------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createSplatLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                | Type               |
+| ---------------------- | ---------------------- | ------------------ |
+| `../../geometry.js`    | `BufferGeometry`       | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`          | Import             |
+| `./native-scene.js`    | `toResponseBody`       | Import             |
+| `./splat-geometry.js`  | `splatAssetToGeometry` | Import             |
+
+**Exports:**
+
+- Classes: `SPLATLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/SPZLoader.ts` - SPZLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                      |
+| ---------------- | --------------------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createSpzLoader, AssetLoadOptions, AssetManager, SpzOptions` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                | Type               |
+| ---------------------- | ---------------------- | ------------------ |
+| `../../geometry.js`    | `BufferGeometry`       | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`          | Import             |
+| `./native-scene.js`    | `toResponseBody`       | Import             |
+| `./splat-geometry.js`  | `splatAssetToGeometry` | Import             |
+
+**Exports:**
+
+- Classes: `SPZLoader`
 
 ---
 
@@ -12564,6 +12830,27 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `USDZLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts` - UltraHDRLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                  |
+| ---------------- | --------------------------------------- |
+| `@fourjs/assets` | `createUltraHdrLoader, TexelDecodeLike` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                           | Type   |
+| ---------------------- | --------------------------------- | ------ |
+| `../../constants.js`   | `HalfFloatType`                   | Import |
+| `./numeric-texture.js` | `RadianceLoader, radianceStorage` | Import |
+
+**Exports:**
+
+- Classes: `UltraHDRLoader`
 
 ---
 
@@ -12828,6 +13115,27 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Functions: `radianceStorage`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/splat-geometry.ts` - Convert a native GaussianSplatAsset into a compatibility BufferGeometry carrying
+
+**Workspace Dependencies:**
+
+| Package          | Import               |
+| ---------------- | -------------------- |
+| `@fourjs/assets` | `GaussianSplatAsset` |
+
+**Internal Dependencies:**
+
+| File                | Imports                           | Type   |
+| ------------------- | --------------------------------- | ------ |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+
+**Exports:**
+
+- Interfaces: `SplatAssetWithHarmonics`
+- Functions: `splatAssetToGeometry`
 
 ---
 
@@ -37486,18 +37794,18 @@ The codebase is organized into the following modules:
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
 | `packages/geometry/src/index`                               | 97 files     | 0 files    |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
+| `packages/fourjs/src/compat/geometry`                       | 10 files     | 65 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 68 files   |
-| `packages/fourjs/src/compat/geometry`                       | 10 files     | 59 files   |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 59 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 69 files   |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 61 files   |
 | `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
 | `packages/render/src/render-target`                         | 3 files      | 60 files   |
-| `packages/fourjs/src/compat/basic`                          | 5 files      | 54 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 56 files   |
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
 | `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
 | `packages/render/src/texture`                               | 3 files      | 53 files   |
-| `packages/fourjs/src/compat/texture`                        | 7 files      | 47 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 48 files   |
 | `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
 | `packages/assets/src/model-package`                         | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
@@ -37509,19 +37817,19 @@ The codebase is organized into the following modules:
 | `packages/math/src/index`                                   | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`                        | 40 files     | 3 files    |
 | `packages/assets/src/mesh-loader-support`                   | 2 files      | 38 files   |
+| `packages/fourjs/src/compat/constants`                      | 1 file       | 39 files   |
+| `packages/fourjs/src/compat/mesh`                           | 7 files      | 33 files   |
 | `packages/render-webgl/src/index`                           | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types`             | 4 files      | 36 files   |
-| `packages/fourjs/src/compat/constants`                      | 1 file       | 37 files   |
+| `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 34 files   |
 | `packages/render-webgl/src/webgl-renderer`                  | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`                   | 0 files      | 38 files   |
-| `packages/fourjs/src/compat/mesh`                           | 7 files      | 30 files   |
 | `packages/scene/src/index`                                  | 36 files     | 0 files    |
 | `packages/fourjs/src/compat/loaders`                        | 33 files     | 1 file     |
 | `packages/animation/src/index`                              | 33 files     | 0 files    |
 | `packages/render/src/renderer`                              | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`                | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 26 files   |
-| `packages/fourjs/src/exports/importers`                     | 28 files     | 1 file     |
+| `packages/fourjs/src/compat/addons/loaders/native-scene`    | 13 files     | 17 files   |
 
 ---
 
@@ -37656,7 +37964,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...239 more]
+        N65[...252 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -38067,17 +38375,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4785    |
+| Total Source Files          | 4799    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1209572 |
-| Total Exports               | 15773   |
+| Total Lines of Code         | 1211190 |
+| Total Exports               | 15792   |
 | Total Re-exports            | 5577    |
-| Total Classes               | 1066    |
-| Total Interfaces            | 2059    |
-| Total Functions             | 4076    |
+| Total Classes               | 1078    |
+| Total Interfaces            | 2065    |
+| Total Functions             | 4077    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2366    |
+| Type-only Imports           | 2379    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |

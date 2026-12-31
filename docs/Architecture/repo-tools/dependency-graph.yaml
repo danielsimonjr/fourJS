@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4785
+  totalFiles: 4799
   totalModules: 6
-  totalExports: 15773
+  totalExports: 15792
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -15172,6 +15172,85 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-remaining-loaders-draco.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - decodeFloat16
+          typeOnly: false
+        - file: packages/assets/src/index.ts
+          imports:
+            - probeJpeg
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - FloatType
+            - HalfFloatType
+            - Mesh
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts
+          imports:
+            - DRACOExporter
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts
+          imports:
+            - DRACOLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/3DMLoader.ts
+          imports:
+            - Rhino3dmLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts
+          imports:
+            - LDrawLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/LWOLoader.ts
+          imports:
+            - LWOLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts
+          imports:
+            - MaterialXLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts
+          imports:
+            - NRRDLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts
+          imports:
+            - UltraHDRLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/JXLLoader.ts
+          imports:
+            - JXLLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts
+          imports:
+            - SPLATLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts
+          imports:
+            - KSPLATLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/SPZLoader.ts
+          imports:
+            - SPZLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts
+          imports:
+            - GaussianSplatPLYLoader
+          typeOnly: false
+        - file: packages/assets/tests/rhino-fixture.ts
+          imports:
+            - rhinoFixture
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-renderer.test.mjs:
@@ -85592,6 +85671,30 @@ modules:
           typeOnly: false
       exports:
         - RoomEnvironment
+    packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - exportDraco
+            - DracoEncoderModule
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: true
+        - file: packages/fourjs/src/compat/primitives.ts
+          imports:
+            - Points
+          typeOnly: true
+      exports:
+        - DRACOExporterOptions
+        - DRACOExporter
     packages/fourjs/src/compat/addons/exporters/EXRExporter.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86523,6 +86626,41 @@ modules:
           typeOnly: false
       exports:
         - Wireframe
+    packages/fourjs/src/compat/addons/loaders/3DMLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createRhinoLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/rhino.ts
+          imports:
+            - instantiateRhino
+          typeOnly: false
+        - file: packages/fourjs/src/compat/console.ts
+          imports:
+            - reportLoadFailure
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - convertNativeScene
+            - disposeCompatTree
+            - toResponseBody
+          typeOnly: false
+      exports:
+        - Rhino3dmLoader
     packages/fourjs/src/compat/addons/loaders/3MFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86869,6 +87007,35 @@ modules:
       exports:
         - GLTF
         - GLTFLoader
+    packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createGaussianSplatPlyLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/splat-geometry.ts
+          imports:
+            - splatAssetToGeometry
+          typeOnly: false
+      exports:
+        - GaussianSplatPLYLoader
     packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86952,6 +87119,42 @@ modules:
           typeOnly: false
       exports:
         - IESLoader
+    packages/fourjs/src/compat/addons/loaders/JXLLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/assets/src/jxl.ts
+          imports:
+            - createJxlLoader
+            - JxlLoaderOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - HalfFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - DataTexture
+            - LinearFilter
+            - LinearSRGBColorSpace
+            - RGBAFormat
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+      exports:
+        - JXLLoader
     packages/fourjs/src/compat/addons/loaders/KMZLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86982,6 +87185,35 @@ modules:
       exports:
         - KMZResult
         - KMZLoader
+    packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createKsplatLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/splat-geometry.ts
+          imports:
+            - splatAssetToGeometry
+          typeOnly: false
+      exports:
+        - KSPLATLoader
     packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87055,6 +87287,65 @@ modules:
           typeOnly: false
       exports:
         - KTXLoader
+    packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createLdrawLoader
+            - textLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/ldraw.ts
+          imports:
+            - instantiateLdraw
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/console.ts
+          imports:
+            - reportLoadFailure
+          typeOnly: false
+        - file: packages/fourjs/src/compat/loading-manager.ts
+          imports:
+            - LoadingManager
+          typeOnly: true
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/primitive-materials.ts
+          imports:
+            - LineBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshStandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - convertNativeScene
+            - disposeCompatTree
+          typeOnly: false
+      exports:
+        - LDrawLoader
     packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87113,6 +87404,42 @@ modules:
           typeOnly: false
       exports:
         - LUTImageLoader
+    packages/fourjs/src/compat/addons/loaders/LWOLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createLwoLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/lwo.ts
+          imports:
+            - instantiateLwo
+          typeOnly: false
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - convertNativeScene
+            - disposeCompatTree
+            - toResponseBody
+          typeOnly: false
+      exports:
+        - LWOLoaderResult
+        - LWOLoader
     packages/fourjs/src/compat/addons/loaders/MD2Loader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87219,6 +87546,70 @@ modules:
       exports:
         - WavefrontMaterialOptions
         - MTLLoader
+    packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createMaterialXLoader
+            - textLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - StandardMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/materialx.ts
+          imports:
+            - instantiateMaterialXSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/file-loader.ts
+          imports:
+            - Loader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/standard.ts
+          imports:
+            - MeshPhysicalMaterial
+          typeOnly: false
+      exports:
+        - MaterialXLoaderResult
+        - MaterialXLoader
+    packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createNrrdLoader
+            - nrrdValueRange
+            - sliceNrrd
+            - AssetLoadOptions
+            - AssetManager
+            - NrrdVolume
+          typeOnly: false
+        - file: packages/fourjs/src/compat/file-loader.ts
+          imports:
+            - Loader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+      exports:
+        - NRRDVolumeSlice
+        - NRRDVolume
+        - NRRDLoader
     packages/fourjs/src/compat/addons/loaders/OBJLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87401,6 +87792,65 @@ modules:
           typeOnly: false
       exports:
         - RGBELoader
+    packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createSplatLoader
+            - AssetLoadOptions
+            - AssetManager
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/splat-geometry.ts
+          imports:
+            - splatAssetToGeometry
+          typeOnly: false
+      exports:
+        - SPLATLoader
+    packages/fourjs/src/compat/addons/loaders/SPZLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - binaryLoader
+            - createSpzLoader
+            - AssetLoadOptions
+            - AssetManager
+            - SpzOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/loaders/geometry-loader.ts
+          imports:
+            - ModelLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/native-scene.ts
+          imports:
+            - toResponseBody
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/splat-geometry.ts
+          imports:
+            - splatAssetToGeometry
+          typeOnly: false
+      exports:
+        - SPZLoader
     packages/fourjs/src/compat/addons/loaders/STLLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -87568,6 +88018,26 @@ modules:
           typeOnly: true
       exports:
         - USDZLoader
+    packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - createUltraHdrLoader
+            - TexelDecodeLike
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - HalfFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/numeric-texture.ts
+          imports:
+            - RadianceLoader
+            - radianceStorage
+          typeOnly: false
+      exports:
+        - UltraHDRLoader
     packages/fourjs/src/compat/addons/loaders/VOXLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -88071,6 +88541,22 @@ modules:
           typeOnly: false
       exports:
         - radianceStorage
+    packages/fourjs/src/compat/addons/loaders/splat-geometry.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/assets/src/index.ts
+          imports:
+            - GaussianSplatAsset
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+      exports:
+        - SplatAssetWithHarmonics
+        - splatAssetToGeometry
     packages/fourjs/src/compat/addons/math/Capsule.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -142591,29 +143077,29 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4785
-  totalSourceFiles: 4785
+  totalTypeScriptFiles: 4799
+  totalSourceFiles: 4799
   totalModules: 6
-  totalLinesOfCode: 1209572
-  totalExports: 15773
-  entryRoots: 193
-  reachableFiles: 1707
+  totalLinesOfCode: 1211190
+  totalExports: 15792
+  entryRoots: 205
+  reachableFiles: 1720
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 32
-  totalTypeOnlyImports: 2366
+  totalTypeOnlyImports: 2379
   noImporterFileCount: 12
-  unusedExportsCount: 211
+  unusedExportsCount: 217
   circularDepsTruncated: false
   runtimeCyclicComponents: 1
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 2
   typeOnlyFilesInCycles: 43
-  totalClasses: 1066
-  totalInterfaces: 2059
-  totalFunctions: 4076
+  totalClasses: 1078
+  totalInterfaces: 2065
+  totalFunctions: 4077
   totalTypeGuards: 79
   totalEnums: 25
   totalConstants: 2328
@@ -142781,6 +143267,18 @@ reachability:
     - packages/fourjs/src/compat/addons/loaders/AMFLoader.ts
     - packages/fourjs/src/compat/addons/loaders/TDSLoader.ts
     - packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts
+    - packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts
+    - packages/fourjs/src/compat/addons/loaders/3DMLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/LDrawLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/LWOLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/JXLLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/SPLATLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/KSPLATLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/SPZLoader.ts
+    - packages/fourjs/src/compat/addons/loaders/GaussianSplatPLYLoader.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -142813,7 +143311,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1707
+  reachableCount: 1720
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

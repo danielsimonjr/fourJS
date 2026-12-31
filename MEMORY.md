@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Compat DRACOExporter & remaining native-backed loaders**:
+  Added 12 `three/addons/*` routes (`DRACOExporter` completing `exporters/` 8/8, plus `3DMLoader`, `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, `GaussianSplatPLYLoader`), lifting live compat routes to 135 (`three/addons` 132/483, 0 `missingNames`, 0 `typeDifferences`). Gaussian splat loaders emit GPU-valid `position`/`color`/`covA`/`covB` vertex attributes plus packed `covariance`, `sphericalHarmonics1..3`, and raw `splatAsset` in `geometry.userData`.
+
 - 2026-12-30 — **Compat scene loaders, USDZExporter & CurveExtras**:
   Added 11 `three/addons/*` routes (`FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, `CurveExtras` with all 14 curves), lifting live compat routes to 123 (`three/addons` 120/483, 0 `missingNames`, 0 `typeDifferences`). Scene loaders share `packages/fourjs/src/compat/addons/loaders/native-scene.ts` to convert instantiated native `@fourjs/scene` hierarchies into editable compat `Group`/`Mesh`/`LineSegments`/`Points` trees without external dependencies.
 

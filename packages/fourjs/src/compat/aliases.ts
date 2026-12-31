@@ -209,6 +209,26 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/exporters/DRACOExporter.js":
+      prefix + "addons/exporters/DRACOExporter.js",
+    "three/addons/loaders/3DMLoader.js": prefix + "addons/loaders/3DMLoader.js",
+    "three/addons/loaders/LDrawLoader.js":
+      prefix + "addons/loaders/LDrawLoader.js",
+    "three/addons/loaders/LWOLoader.js": prefix + "addons/loaders/LWOLoader.js",
+    "three/addons/loaders/MaterialXLoader.js":
+      prefix + "addons/loaders/MaterialXLoader.js",
+    "three/addons/loaders/NRRDLoader.js":
+      prefix + "addons/loaders/NRRDLoader.js",
+    "three/addons/loaders/UltraHDRLoader.js":
+      prefix + "addons/loaders/UltraHDRLoader.js",
+    "three/addons/loaders/JXLLoader.js": prefix + "addons/loaders/JXLLoader.js",
+    "three/addons/loaders/SPLATLoader.js":
+      prefix + "addons/loaders/SPLATLoader.js",
+    "three/addons/loaders/KSPLATLoader.js":
+      prefix + "addons/loaders/KSPLATLoader.js",
+    "three/addons/loaders/SPZLoader.js": prefix + "addons/loaders/SPZLoader.js",
+    "three/addons/loaders/GaussianSplatPLYLoader.js":
+      prefix + "addons/loaders/GaussianSplatPLYLoader.js",
   });
 }
 
