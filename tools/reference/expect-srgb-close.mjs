@@ -1,6 +1,8 @@
 import { expect } from "vitest";
 
 /**
+ * Asserts that sRGB transfer results match the recorded reference within a relative tolerance.
+ *
  * @param {readonly number[]} actual
  * @param {unknown} expected
  */
