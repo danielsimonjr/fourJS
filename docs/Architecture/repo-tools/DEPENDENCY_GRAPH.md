@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 65 files
+- **packages/ui/editor**: 66 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -30583,6 +30583,7 @@ The codebase is organized into the following modules:
 | `./code-editor.js`                       | `CodeEditor, createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./diff-editor-helpers.js`               | `DiffInlineDeletedZoneData, DiffSpacerZoneData, IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState, IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions, ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
 | `./diff-editor.js`                       | `DiffEditor, createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./language/json-language-service.js`    | `analyzeJsonText, formatJsonText, registerJsonLanguageFeatures, JsonAnalysisOptions, JsonFormatOptions, JsonLanguageServiceOptions, JsonSchemaNode, JsonValidationResult, JsonValueType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./code-editor.js`                       | `createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
 | `./diff-editor.js`                       | `createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
 | `./interaction/cursor-helpers.js`        | `CursorChangeReason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Import                |
@@ -30699,7 +30700,9 @@ The codebase is organized into the following modules:
   CodeEditor, createEditor, DiffInlineDeletedZoneData, DiffSpacerZoneData,
   IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState,
   IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions,
-  ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions, DiffEditor, createDiffEditor
+  ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions, DiffEditor, createDiffEditor,
+  analyzeJsonText, formatJsonText, registerJsonLanguageFeatures, JsonAnalysisOptions,
+  JsonFormatOptions, JsonLanguageServiceOptions, JsonSchemaNode, JsonValidationResult, JsonValueType
   ```
 
 ---
@@ -31029,6 +31032,29 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `FoldingController`
+
+---
+
+### `packages/ui/src/editor/language/json-language-service.ts` - Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                        | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                          | Import             |
+| `../model/model-registry.js`   | `getDefaultModelRegistry, ModelRegistry`                                                       | Import             |
+| `../model/primitives.js`       | `Range, IRange`                                                                                | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                   | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                             | Import             |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                   | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                             | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemInsertTextRule, CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `JsonSchemaNode`, `JsonAnalysisOptions`, `JsonValidationResult`, `JsonFormatOptions`, `JsonLanguageServiceOptions`
+- Types: `JsonValueType`
+- Functions: `analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`
 
 ---
 
@@ -32290,9 +32316,9 @@ The codebase is organized into the following modules:
 | `packages/render-webgl/src/gl-program`           | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`              | 5 files      | 53 files   |
 | `packages/render/src/texture`                    | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                   | 53 files     | 0 files    |
+| `packages/ui/src/editor/index`                   | 54 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`        | 1 file       | 52 files   |
 | `packages/assets/src/model-package`              | 0 files      | 52 files   |
-| `packages/ui/src/editor/model/uri-events`        | 1 file       | 51 files   |
 | `packages/render/src/effect-pass`                | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`               | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-device`       | 0 files      | 48 files   |
@@ -32300,11 +32326,11 @@ The codebase is organized into the following modules:
 | `packages/assets/src/bounded-body`               | 0 files      | 44 files   |
 | `packages/math/src/index`                        | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`             | 40 files     | 3 files    |
+| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 37 files   |
 | `packages/assets/src/mesh-loader-support`        | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`                | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 36 files   |
+| `packages/ui/src/editor/model/primitives`        | 0 files      | 39 files   |
 | `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
-| `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
 | `packages/scene/src/index`                       | 36 files     | 0 files    |
 | `packages/animation/src/index`                   | 33 files     | 0 files    |
 | `packages/render/src/renderer`                   | 7 files      | 26 files   |
@@ -32752,7 +32778,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...55 more]
+        N292[...56 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -32858,17 +32884,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4415    |
+| Total Source Files          | 4417    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1153110 |
-| Total Exports               | 14592   |
-| Total Re-exports            | 5304    |
+| Total Lines of Code         | 1154687 |
+| Total Exports               | 14610   |
+| Total Re-exports            | 5313    |
 | Total Classes               | 771     |
-| Total Interfaces            | 1983    |
-| Total Functions             | 3796    |
+| Total Interfaces            | 1988    |
+| Total Functions             | 3799    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2211    |
+| Type-only Imports           | 2213    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

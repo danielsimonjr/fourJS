@@ -72128,6 +72128,21 @@
             "reExport": true
           },
           {
+            "file": "./language/json-language-service.js",
+            "imports": [
+              "analyzeJsonText",
+              "formatJsonText",
+              "registerJsonLanguageFeatures",
+              "JsonAnalysisOptions",
+              "JsonFormatOptions",
+              "JsonLanguageServiceOptions",
+              "JsonSchemaNode",
+              "JsonValidationResult",
+              "JsonValueType"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./code-editor.js",
             "imports": ["createEditor"]
           },
@@ -72648,6 +72663,15 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures",
+          "JsonAnalysisOptions",
+          "JsonFormatOptions",
+          "JsonLanguageServiceOptions",
+          "JsonSchemaNode",
+          "JsonValidationResult",
+          "JsonValueType",
           "editor"
         ],
         "reExported": [
@@ -73100,7 +73124,16 @@
           "ResolvedDiffEditorOptions",
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
-          "createDiffEditor"
+          "createDiffEditor",
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures",
+          "JsonAnalysisOptions",
+          "JsonFormatOptions",
+          "JsonLanguageServiceOptions",
+          "JsonSchemaNode",
+          "JsonValidationResult",
+          "JsonValueType"
         ],
         "constants": ["editor"]
       },
@@ -74019,6 +74052,75 @@
         "workspaceDependencies": [],
         "exports": ["FoldingController"],
         "classes": ["FoldingController"]
+      },
+      "packages/ui/src/editor/language/json-language-service.ts": {
+        "description": "Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures"
+        ],
+        "interfaces": [
+          "JsonSchemaNode",
+          "JsonAnalysisOptions",
+          "JsonValidationResult",
+          "JsonFormatOptions",
+          "JsonLanguageServiceOptions"
+        ],
+        "functions": [
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures"
+        ]
       },
       "packages/ui/src/editor/language/language-config.ts": {
         "description": "Language configuration schema, built-in language configurations, and shared",
@@ -78881,6 +78983,7 @@
         "packages/ui/src/editor/language/brackets.ts",
         "packages/ui/src/editor/language/folding-indent.ts",
         "packages/ui/src/editor/language/folding.ts",
+        "packages/ui/src/editor/language/json-language-service.ts",
         "packages/ui/src/editor/language/language-config.ts",
         "packages/ui/src/editor/language/language-registry-store.ts",
         "packages/ui/src/editor/language/language-registry.ts",

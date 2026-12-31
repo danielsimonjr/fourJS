@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4415,
+  "totalFiles": 4417,
   "byDisposition": {
-    "reachable": 1411,
+    "reachable": 1412,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
-    "test": 2614,
+    "test": 2615,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 167,
     "config": 22,
-    "tests": 2614,
-    "src": 1506,
+    "tests": 2615,
+    "src": 1507,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 140,
+    "@fourjs/ui": 142,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -22266,7 +22266,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 667
+      "loc": 679
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22379,6 +22379,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 982
+    },
+    {
+      "file": "packages/ui/src/editor/language/json-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1161
     },
     {
       "file": "packages/ui/src/editor/language/language-config.ts",
@@ -22925,6 +22932,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1512
+    },
+    {
+      "file": "packages/ui/tests/editor-json-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 404
     },
     {
       "file": "packages/ui/tests/editor-keybindings.test.ts",

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4415,
+    "totalFiles": 4417,
     "totalModules": 6,
-    "totalExports": 14592
+    "totalExports": 14610
   },
   "modules": {
     "benchmarks": {
@@ -50291,6 +50291,33 @@
             "file": "packages/ui/src/widget.ts",
             "imports": ["WidgetSkin"],
             "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-json-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "CompletionItemKind",
+              "CompletionTriggerKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "ModelRegistry",
+              "Position",
+              "SymbolKind",
+              "Uri",
+              "analyzeJsonText",
+              "formatJsonText",
+              "registerJsonLanguageFeatures",
+              "JsonSchemaNode"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -146883,6 +146910,21 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/json-language-service.ts",
+            "imports": [
+              "analyzeJsonText",
+              "formatJsonText",
+              "registerJsonLanguageFeatures",
+              "JsonAnalysisOptions",
+              "JsonFormatOptions",
+              "JsonLanguageServiceOptions",
+              "JsonSchemaNode",
+              "JsonValidationResult",
+              "JsonValueType"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -147412,6 +147454,15 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures",
+          "JsonAnalysisOptions",
+          "JsonFormatOptions",
+          "JsonLanguageServiceOptions",
+          "JsonSchemaNode",
+          "JsonValidationResult",
+          "JsonValueType",
           "editor"
         ]
       },
@@ -148214,6 +148265,73 @@
           }
         ],
         "exports": ["FoldingController"]
+      },
+      "packages/ui/src/editor/language/json-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/model-registry.ts",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "JsonValueType",
+          "JsonSchemaNode",
+          "JsonAnalysisOptions",
+          "JsonValidationResult",
+          "JsonFormatOptions",
+          "JsonLanguageServiceOptions",
+          "analyzeJsonText",
+          "formatJsonText",
+          "registerJsonLanguageFeatures"
+        ]
       },
       "packages/ui/src/editor/language/language-config.ts": {
         "externalDependencies": [],
@@ -152834,19 +152952,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4415,
-    "totalSourceFiles": 4415,
+    "totalTypeScriptFiles": 4417,
+    "totalSourceFiles": 4417,
     "totalModules": 6,
-    "totalLinesOfCode": 1153110,
-    "totalExports": 14592,
+    "totalLinesOfCode": 1154687,
+    "totalExports": 14610,
     "entryRoots": 78,
-    "reachableFiles": 1490,
+    "reachableFiles": 1491,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2211,
+    "totalTypeOnlyImports": 2213,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -152855,12 +152973,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
-    "totalInterfaces": 1983,
-    "totalFunctions": 3796,
+    "totalInterfaces": 1988,
+    "totalFunctions": 3799,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,
-    "totalReExports": 5304
+    "totalReExports": 5313
   },
   "reachability": {
     "roots": [
@@ -152943,7 +153061,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1490,
+    "reachableCount": 1491,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
