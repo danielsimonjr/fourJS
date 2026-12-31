@@ -257,6 +257,14 @@ export function Loop(
   const specs = (args as LoopArg[]).map((arg, index) =>
     resolveLoopSpec(arg, index),
   );
+  let totalIterations = 1;
+  for (const spec of specs) {
+    totalIterations *= spec.values.length;
+    if (totalIterations > MAX_UNROLLED_ITERATIONS)
+      throw new RangeError(
+        `TSL Loop total unrolled iterations exceed the bounded ceiling of ${MAX_UNROLLED_ITERATIONS}.`,
+      );
+  }
   const runAxis = (depth: number, indices: Record<string, TslNode>) => {
     const spec = specs[depth];
     enterLoop((nextIteration) => {

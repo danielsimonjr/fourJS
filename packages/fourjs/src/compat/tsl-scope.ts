@@ -60,7 +60,7 @@ export function activeCondition(): ShaderExpression | undefined {
 export class Local {
   readonly #owner = active?.owner;
   constructor(readonly replace: (read: Build) => void) {}
-  write(initial: Build, latest: Build) {
+  write(initial: Build, latest: Build, applyLoopGuard = true) {
     // Top-level variables have no owner. Each Fn invocation owns a fresh set
     // of locals, shared by its branches but never by nested or later calls.
     if (this.#owner !== active?.owner)
@@ -68,7 +68,7 @@ export class Local {
         "A TSL variable must be written in its declaring scope. Check the active Fn.",
       );
     let effective = latest;
-    const guard = loopGuard(active?.loop);
+    const guard = applyLoopGuard ? loopGuard(active?.loop) : undefined;
     if (guard && active) {
       const b = active.builder;
       const guarded = guard.choose(latest(b), initial(b));
@@ -166,6 +166,6 @@ export function branch(
     for (const [local, change] of changes) local.replace(change.initial);
   }
   for (const [local, { initial, latest }] of changes)
-    local.write(initial, latest);
+    local.write(initial, latest, false);
   return value;
 }
