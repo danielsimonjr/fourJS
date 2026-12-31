@@ -32,6 +32,53 @@ const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (v: Vec) => scale(v, 1 / Math.max(1e-18, Math.sqrt(dot(v, v))));
 const white: Vec = [1, 1, 1];
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+function refract(d: Vec, n: Vec, eta: number): Vec | null {
+  const cosI = clamp(-dot(n, d));
+  const sinT2 = eta * eta * (1 - cosI * cosI);
+  if (sinT2 >= 1) return null;
+  const cosT = Math.sqrt(1 - sinT2);
+  return unit(plus(scale(d, eta), n, eta * cosI - cosT));
+}
+
+function thinFilmFresnel(
+  filmIOR: number,
+  thicknessNm: number,
+  cosTheta: number,
+): Vec {
+  const sinT2 = (1 - cosTheta * cosTheta) / Math.max(1, filmIOR * filmIOR);
+  const cosT = Math.sqrt(Math.max(0, 1 - sinT2));
+  const opd = 2 * filmIOR * thicknessNm * cosT;
+  const r0 = ((filmIOR - 1) / (filmIOR + 1)) ** 2;
+  const f = r0 + (1 - r0) * (1 - cosTheta) ** 5;
+  // Constructive/destructive phase interference at red (650nm), green (532nm), blue (460nm).
+  const wave = (nm: number) =>
+    clamp(0.15 + 0.85 * (0.5 + 0.5 * Math.cos((2 * Math.PI * opd) / nm)));
+  const amp = 0.35 + 0.65 * f;
+  return [amp * wave(650), amp * wave(532), amp * wave(460)];
+}
+
+function volumeAttenuation(
+  color: Vec,
+  thickness: number,
+  attenuationColor: Vec | undefined,
+  attenuationDistance: number | undefined,
+): Vec {
+  if (
+    !attenuationColor ||
+    !attenuationDistance ||
+    !Number.isFinite(attenuationDistance) ||
+    attenuationDistance <= 0 ||
+    thickness <= 0
+  )
+    return color;
+  const factor = thickness / attenuationDistance;
+  return [
+    color[0] * Math.exp(Math.log(Math.max(1e-4, attenuationColor[0])) * factor),
+    color[1] * Math.exp(Math.log(Math.max(1e-4, attenuationColor[1])) * factor),
+    color[2] * Math.exp(Math.log(Math.max(1e-4, attenuationColor[2])) * factor),
+  ];
+}
 const fallback: TraceLight = {
   kind: "directional",
   color: [1, 0.97, 0.93],
@@ -156,7 +203,10 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
     return alpha >= 1 || (alpha > 0 && random() < alpha);
   }
   function occludes(hit: SurfaceHit) {
-    return hit.mesh.castShadow !== false && covered(hit);
+    if (hit.mesh.castShadow === false) return false;
+    if (!covered(hit)) return false;
+    const trans = hit.mesh.transmission ?? 0;
+    return trans <= 0 || random() >= trans * 0.85;
   }
   function path(x: number, y: number) {
     const primary = plus(
@@ -215,10 +265,12 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         gain = scale(gain, 1 - opacity);
       }
       const epsilon = Math.max(1e-5, distance * 1e-6);
+      const surfacePoint = origin;
       let n = mesh.normals ? vertex(mesh.normals, target, 3) : target.normal;
       if (dot(n, n) < 1e-14) n = target.normal;
       n = unit(n);
-      if (dot(n, direction) > 0) n = scale(n, -1);
+      const frontFace = dot(n, direction) <= 0;
+      if (!frontFace) n = scale(n, -1);
       const { maps } = mesh;
       const paint = albedo(target);
       const emission = maps?.emissive
@@ -273,6 +325,7 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
           ? channel(maps.roughness, ...hitUV(target, maps.roughness), 1)
           : 1);
       const ior = mesh.ior ?? 1.5;
+      const ndotv = clamp(-dot(n, direction));
       const dielectric =
         ((ior - 1) / (ior + 1)) ** 2 * (mesh.specularIntensity ?? 1);
       const tint = mesh.specularColor ?? white;
@@ -289,12 +342,117 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         paint,
         metalness,
       );
-      const fresnel = plus(
-        f0,
-        plus(white, f0, -1),
-        (1 - clamp(-dot(n, direction))) ** 5,
+      let fresnel = plus(f0, plus(white, f0, -1), (1 - ndotv) ** 5);
+
+      const iridescence =
+        mesh.iridescence && mesh.iridescence > 0
+          ? clamp(
+              mesh.iridescence *
+                (maps?.iridescence
+                  ? channel(
+                      maps.iridescence,
+                      ...hitUV(target, maps.iridescence),
+                      0,
+                    )
+                  : 1),
+            )
+          : 0;
+      if (iridescence > 0) {
+        const range = mesh.iridescenceThicknessRange ?? [100, 400];
+        const tSample = maps?.iridescenceThickness
+          ? channel(
+              maps.iridescenceThickness,
+              ...hitUV(target, maps.iridescenceThickness),
+              1,
+            )
+          : 1;
+        const thicknessNm = range[0] + (range[1] - range[0]) * tSample;
+        const film = thinFilmFresnel(
+          mesh.iridescenceIOR ?? 1.3,
+          thicknessNm,
+          ndotv,
+        );
+        fresnel = plus(scale(fresnel, 1 - iridescence), film, iridescence);
+      }
+
+      const clearcoat =
+        mesh.clearcoat && mesh.clearcoat > 0
+          ? clamp(
+              mesh.clearcoat *
+                (maps?.clearcoat
+                  ? channel(maps.clearcoat, ...hitUV(target, maps.clearcoat), 0)
+                  : 1),
+            )
+          : 0;
+      const clearcoatRoughness =
+        clearcoat > 0
+          ? clamp(
+              (mesh.clearcoatRoughness ?? 0.1) *
+                (maps?.clearcoatRoughness
+                  ? channel(
+                      maps.clearcoatRoughness,
+                      ...hitUV(target, maps.clearcoatRoughness),
+                      1,
+                    )
+                  : 1),
+            )
+          : 0;
+      const coatFresnel =
+        clearcoat > 0 ? clearcoat * (0.04 + 0.96 * (1 - ndotv) ** 5) : 0;
+      const coatAtten = 1 - coatFresnel;
+
+      const sheenColor = mesh.sheenColor
+        ? maps?.sheenColor
+          ? mul(
+              mesh.sheenColor,
+              colorMap(maps.sheenColor, ...hitUV(target, maps.sheenColor)),
+            )
+          : mesh.sheenColor
+        : undefined;
+      const hasSheen =
+        sheenColor !== undefined &&
+        (sheenColor[0] > 0 || sheenColor[1] > 0 || sheenColor[2] > 0);
+      const sheenRoughness = hasSheen
+        ? Math.max(
+            0.07,
+            clamp(
+              (mesh.sheenRoughness ?? 0.5) *
+                (maps?.sheenRoughness
+                  ? channel(
+                      maps.sheenRoughness,
+                      ...hitUV(target, maps.sheenRoughness),
+                      3,
+                    )
+                  : 1),
+            ),
+          )
+        : 0;
+      const sheenGrazing = hasSheen
+        ? Math.pow(1 - ndotv, 1 / Math.max(0.25, sheenRoughness))
+        : 0;
+      const sheenScale = hasSheen
+        ? 1 - clamp(Math.max(...sheenColor) * sheenGrazing * 0.5)
+        : 1;
+
+      const transmission =
+        mesh.transmission && mesh.transmission > 0
+          ? clamp(
+              mesh.transmission *
+                (maps?.transmission
+                  ? channel(
+                      maps.transmission,
+                      ...hitUV(target, maps.transmission),
+                      0,
+                    )
+                  : 1),
+            ) *
+            (1 - metalness)
+          : 0;
+
+      const base = scale(
+        mul(paint, plus(white, fresnel, -1)),
+        (1 - metalness) * (1 - transmission) * coatAtten * sheenScale,
       );
-      const base = scale(mul(paint, plus(white, fresnel, -1)), 1 - metalness);
       for (const light of lights) {
         let power = light.intensity;
         if (light.kind === "ambient" || light.kind === "hemisphere") {
@@ -304,9 +462,12 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
             light.groundColor ?? [0, 0, 0],
             1 - t,
           );
+          const ambientSurface = hasSheen
+            ? plus(base, sheenColor, sheenGrazing * coatAtten * 0.5)
+            : base;
           radiance = plus(
             radiance,
-            mul(gain, mul(color, base)),
+            mul(gain, mul(color, ambientSurface)),
             power * occlusion,
           );
           continue;
@@ -342,10 +503,30 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
           power *= 1 - shadow;
         }
         const half = unit(plus(to, direction, -1));
+        const ndoth = Math.max(0, dot(n, half));
         const shine = Math.max(1, 2 / Math.max(0.0002, roughness ** 4) - 2);
-        const spec =
-          ((shine + 2) * Math.pow(Math.max(0, dot(n, half)), shine)) / 8;
-        const lightColor = mul(light.color, plus(base, fresnel, spec));
+        const spec = ((shine + 2) * Math.pow(ndoth, shine)) / 8;
+        let brdf = plus(base, fresnel, spec * coatAtten);
+        if (clearcoat > 0) {
+          const coatShine = Math.max(
+            1,
+            2 / Math.max(0.0002, clearcoatRoughness ** 4) - 2,
+          );
+          const coatSpec = ((coatShine + 2) * Math.pow(ndoth, coatShine)) / 8;
+          brdf = plus(brdf, white, coatFresnel * coatSpec);
+        }
+        if (hasSheen) {
+          const invR = 1 / sheenRoughness;
+          const sin2 = Math.max(0, 1 - ndoth * ndoth);
+          const charlie =
+            ((2 + invR) * Math.pow(sin2, invR * 0.5)) / (2 * Math.PI);
+          brdf = plus(
+            brdf,
+            sheenColor,
+            (charlie * 0.5 + sheenGrazing) * coatAtten,
+          );
+        }
+        const lightColor = mul(light.color, brdf);
         radiance = plus(
           radiance,
           mul(gain, lightColor),
@@ -354,18 +535,64 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       }
       // Pure metals have no diffuse lobe. Spending samples on it only adds
       // variance to reflections and can make a mirror black at one sample.
-      const probability =
+      const pCoat = clearcoat > 0 ? Math.min(0.5, coatFresnel) : 0;
+      const pSpec =
         metalness === 1
-          ? 1
-          : Math.min(0.95, Math.max(0.05, Math.max(...fresnel)));
-      if (random() < probability) {
+          ? 1 - pCoat
+          : Math.min(
+              0.95 - pCoat,
+              Math.max(0.05, Math.max(...fresnel) * coatAtten),
+            );
+      const pTrans = transmission > 0 ? (1 - pCoat - pSpec) * transmission : 0;
+      const uSample = random();
+      if (pCoat > 0 && uSample < pCoat) {
+        const reflected = plus(direction, n, -2 * dot(direction, n));
+        const mix = clearcoatRoughness ** 2;
+        direction = unit(plus(scale(reflected, 1 - mix), diffuse(n), mix));
+        gain = scale(gain, coatFresnel / pCoat);
+      } else if (uSample < pCoat + pSpec) {
         const reflected = plus(direction, n, -2 * dot(direction, n));
         const mix = roughness ** 2;
         direction = unit(plus(scale(reflected, 1 - mix), diffuse(n), mix));
-        gain = scale(mul(gain, fresnel), 1 / probability);
+        gain = scale(mul(gain, fresnel), coatAtten / pSpec);
+      } else if (pTrans > 0 && uSample < pCoat + pSpec + pTrans) {
+        const eta = ior > 0 ? (frontFace ? 1 / ior : ior) : 1;
+        const refracted = refract(direction, n, eta);
+        if (refracted) {
+          const mix = roughness ** 2;
+          const into = scale(n, -1);
+          direction =
+            mix > 0
+              ? unit(plus(scale(refracted, 1 - mix), diffuse(into), mix))
+              : refracted;
+          origin = plus(surfacePoint, n, -epsilon);
+          const thickness =
+            (mesh.thickness ?? 0) *
+            (maps?.thickness
+              ? channel(maps.thickness, ...hitUV(target, maps.thickness), 1)
+              : 1);
+          const transmitted = volumeAttenuation(
+            paint,
+            thickness,
+            mesh.attenuationColor,
+            mesh.attenuationDistance,
+          );
+          gain = scale(
+            mul(gain, mul(transmitted, plus(white, fresnel, -1))),
+            (transmission * coatAtten) / pTrans,
+          );
+        } else {
+          // Total internal reflection.
+          direction = plus(direction, n, -2 * dot(direction, n));
+          gain = scale(gain, coatAtten / pTrans);
+        }
       } else {
+        const pDiff = Math.max(1e-6, 1 - pCoat - pSpec - pTrans);
         direction = diffuse(n);
-        gain = scale(mul(gain, base), occlusion / (1 - probability));
+        const diffuseTint = hasSheen
+          ? plus(base, sheenColor, sheenGrazing * coatAtten * 0.35)
+          : base;
+        gain = scale(mul(gain, diffuseTint), occlusion / pDiff);
       }
       if (Math.max(...gain) < 0.00001) break;
     }

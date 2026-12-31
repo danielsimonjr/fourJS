@@ -293,6 +293,30 @@ export function traceScene(
           specularIntensity: material.specularIntensity,
           specularColor: rgb(material.specularColor),
           ior: material.ior,
+          ...(material.clearcoat > 0 && {
+            clearcoat: material.clearcoat,
+            clearcoatRoughness: material.clearcoatRoughness,
+          }),
+          ...((material.sheenColor[0] > 0 ||
+            material.sheenColor[1] > 0 ||
+            material.sheenColor[2] > 0) && {
+            sheenColor: rgb(material.sheenColor),
+            sheenRoughness: material.sheenRoughness,
+          }),
+          ...(material.transmission > 0 && {
+            transmission: material.transmission,
+            thickness: material.thickness,
+            attenuationColor: rgb(material.attenuationColor),
+            attenuationDistance: material.attenuationDistance,
+          }),
+          ...(material.iridescence > 0 && {
+            iridescence: material.iridescence,
+            iridescenceIOR: material.iridescenceIOR,
+            iridescenceThicknessRange: [
+              material.iridescenceThicknessRange[0],
+              material.iridescenceThicknessRange[1],
+            ] as const,
+          }),
           alphaCutoff: material.alphaCutoff ?? undefined,
           castShadow: node.castShadow,
           receiveShadow: node.receiveShadow,
@@ -322,6 +346,20 @@ export function traceScene(
             metalness: bind("metalness", factors.metalness),
             roughness: bind("roughness", factors.roughness),
             specular: bind("specular", material.specularColorMap),
+            clearcoat: bind("clearcoat", material.clearcoatMap),
+            clearcoatRoughness: bind(
+              "clearcoatRoughness",
+              material.clearcoatRoughnessMap,
+            ),
+            sheenColor: bind("sheenColor", material.sheenColorMap),
+            sheenRoughness: bind("sheenRoughness", material.sheenRoughnessMap),
+            transmission: bind("transmission", material.transmissionMap),
+            thickness: bind("thickness", material.thicknessMap),
+            iridescence: bind("iridescence", material.iridescenceMap),
+            iridescenceThickness: bind(
+              "iridescenceThickness",
+              material.iridescenceThicknessMap,
+            ),
           };
           if (Object.values(maps).some(Boolean)) {
             output.maps = maps;

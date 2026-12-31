@@ -23,7 +23,15 @@ type TraceSlot =
   | "light"
   | "emissive"
   | "alpha"
-  | "specular";
+  | "specular"
+  | "clearcoat"
+  | "clearcoatRoughness"
+  | "sheenColor"
+  | "sheenRoughness"
+  | "transmission"
+  | "thickness"
+  | "iridescence"
+  | "iridescenceThickness";
 
 /** Editor-only bindings absent from StandardMaterial. Captured before crossing to a worker. */
 export interface TraceDetail {
@@ -58,6 +66,17 @@ export interface TraceMesh {
   specularColor?: Vec;
   specularIntensity?: number;
   ior?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  sheenColor?: Vec;
+  sheenRoughness?: number;
+  transmission?: number;
+  thickness?: number;
+  attenuationColor?: Vec;
+  attenuationDistance?: number;
+  iridescence?: number;
+  iridescenceIOR?: number;
+  iridescenceThicknessRange?: readonly [number, number];
   texture?: TraceTexture;
   maps?: Partial<Record<TraceSlot, TraceTexture>>;
   aoIntensity?: number;

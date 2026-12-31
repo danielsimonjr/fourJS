@@ -8,6 +8,13 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-30 — Editor CPU path tracer physical layers:** `traceScene` only
+  serializes `clearcoat`, `sheenColor`, `transmission`, and `iridescence` fields
+  onto `TraceMesh` when active (`> 0`), keeping default standard surfaces on the
+  existing bit-for-bit deterministic sampling path. Transmissive surfaces refract
+  via Snell's law (with TIR fallback), attenuate by Beer-Lambert volume
+  absorption, and allow partial shadow transmission.
+
 - **2026-12-30 — `@fourjs/ui/editor` secondary DOM pointer polish:** Mounted
   the inline quick-fix lightbulb on `rootEl` (aligned to `glyphMarginLeft + 2`)
   rather than inside `gutterLayer` so pooled gutter row indexing remains
