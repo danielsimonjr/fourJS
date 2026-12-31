@@ -1,4 +1,5 @@
 import { Matrix3, Vector2, type Vector3 } from "@fourjs/math";
+import { FloatType, HalfFloatType } from "./constants.js";
 import { mapTextureUv } from "@fourjs/materials";
 import {
   Texture as NativeTexture,
@@ -7,6 +8,7 @@ import {
   VideoFrameTexture as NativeFrame,
   type VideoTextureSource,
   DEFAULT_RASTER_MAXIMUM_BYTES,
+  encodeFloat16,
   createPrefilteredEnvironment,
   createRadianceCube,
   markTextureUpdateRanges,
@@ -23,7 +25,7 @@ import {
   imageSize,
   videoSurface,
   type BrowserImage,
-  type ByteImage,
+  type DataImage,
   type FrameImage,
   type Pixels,
   type TextureImage,
@@ -80,7 +82,7 @@ export interface BlockFace {
   mipmaps: readonly BlockMip[];
 }
 /** One cubemap face with a shared cube-wide sampler. */
-export type CubeImage = BrowserImage | ByteImage | DataTexture | BlockFace;
+export type CubeImage = BrowserImage | DataImage | DataTexture | BlockFace;
 type Storage = TextureImage | CubeImage[] | null;
 
 function faceImage(face: CubeImage) {
@@ -115,15 +117,24 @@ function serializeStorage(source: Storage) {
 let nextSource = 0;
 function serializeImage(source: TextureImage | null) {
   if (!source) return "";
-  if ("data" in source && source.data instanceof Uint8Array) {
+  if (
+    "data" in source &&
+    (source.data instanceof Uint8Array ||
+      source.data instanceof Uint16Array ||
+      source.data instanceof Float32Array)
+  ) {
     const depth = "depth" in source ? source.depth : 1;
     if (typeof depth !== "number" || !Number.isSafeInteger(depth) || depth < 1)
       throw new RangeError("Invalid image depth.");
-    checkRaster(source.width, source.height, depth);
+    checkRaster(
+      source.width,
+      source.height,
+      depth * source.data.BYTES_PER_ELEMENT,
+    );
     if (
       source.data.length >
       Math.min(
-        DEFAULT_RASTER_MAXIMUM_BYTES,
+        DEFAULT_RASTER_MAXIMUM_BYTES / source.data.BYTES_PER_ELEMENT,
         source.width * source.height * depth * 4,
       )
     )
@@ -132,7 +143,10 @@ function serializeImage(source: TextureImage | null) {
       width: source.width,
       height: source.height,
       ...("depth" in source ? { depth } : {}),
-      type: "Uint8Array",
+      type: source.data.constructor.name,
+      ...(source.data instanceof Float32Array && !("depth" in source)
+        ? { fourJSFormat: "rgba32float" }
+        : {}),
       data: Array.from(source.data),
     };
   }
@@ -144,7 +158,7 @@ function serializeImage(source: TextureImage | null) {
   )
     return "";
   if (!source.width || !source.height) return "";
-  return ImageUtils.getDataURL(source);
+  return ImageUtils.getDataURL(source as BrowserImage);
 }
 
 /** Shared image or byte storage. Texture clones can use distinct native samplers. */
@@ -211,7 +225,7 @@ type Parameters = Partial<
   >
 >;
 
-/** 2D unsigned-byte texture. Configure the sampler before binding and set
+/** 2D unsigned-byte or linear floating-point texture. Configure the sampler before binding and set
  * needsUpdate after subsequent edits to publish them to the native texture. */
 export class Texture {
   readonly isTexture = true;
@@ -301,8 +315,14 @@ export class Texture {
     return imagePixels(this.image);
   }
   protected readSource(): NativeTexture["source"] {
-    if (this.type !== UnsignedByteType)
-      throw new RangeError("Expected unsigned-byte texture data.");
+    if (
+      this.type !== UnsignedByteType &&
+      this.type !== FloatType &&
+      this.type !== HalfFloatType
+    )
+      throw new RangeError(
+        "Expected unsigned-byte or floating-point texture data.",
+      );
     if (this instanceof CubeTexture) {
       if (
         this.mapping !== CubeReflectionMapping &&
@@ -313,11 +333,44 @@ export class Texture {
         );
       const images = this.images;
       if (!images.length || !this.source.dataReady)
-        return { ...this.#source(null), dimension: "cube" };
+        return {
+          ...this.#source(null),
+          ...(this.type === FloatType
+            ? { format: "rgba16float" as const }
+            : {}),
+          dimension: "cube",
+        };
       checkFaces(images);
       const faces = images.map((face) =>
         this.#source(imagePixels(faceImage(face))),
       );
+      if (this.type === HalfFloatType || this.type === FloatType) {
+        // The cube packer consumes homogeneous numeric views to apply the
+        // bottom-up radiance transform before reducing to native RGBA16F.
+        const View: new (
+          buffer: ArrayBufferLike,
+          offset: number,
+          length: number,
+        ) => Uint16Array | Float32Array =
+          this.type === HalfFloatType ? Uint16Array : Float32Array;
+        const numeric = faces.map(({ width, height, data }) => ({
+          width,
+          height,
+          data:
+            data &&
+            new View(
+              data.buffer,
+              data.byteOffset,
+              data.byteLength / (this.type === HalfFloatType ? 2 : 4),
+            ),
+        }));
+        return {
+          ...faces[0],
+          format: "rgba16float",
+          dimension: "cube",
+          data: packThreeCubeFaces(numeric, DEFAULT_RASTER_MAXIMUM_BYTES),
+        };
+      }
       return {
         ...faces[0],
         dimension: "cube",
@@ -338,6 +391,59 @@ export class Texture {
   }
   #source(image: Pixels | null) {
     const data = image?.data;
+    if (this.type === HalfFloatType || this.type === FloatType) {
+      const half = this.type === HalfFloatType;
+      const StorageType = half ? Uint16Array : Float32Array;
+      const channels =
+        this.format === RedFormat
+          ? 1
+          : this.format === RGFormat
+            ? 2
+            : this.format === RGBAFormat
+              ? 4
+              : 0;
+      const width = image?.width ?? 1,
+        height = image?.height ?? 1;
+      const count = width * height;
+      if (
+        !channels ||
+        this.colorSpace === SRGBColorSpace ||
+        (data &&
+          (!(data instanceof StorageType) || data.length !== count * channels))
+      )
+        throw new RangeError(
+          "Expected linear floating-point data matching the texture type, byte width and layout.",
+        );
+      checkRaster(
+        width,
+        height,
+        (this instanceof CubeTexture ? 6 : 1) *
+          4 *
+          StorageType.BYTES_PER_ELEMENT,
+      );
+      let pixels = data;
+      if (pixels && channels !== 4) {
+        const rgba = new StorageType(count * 4);
+        for (let i = 0; i < count; i++) {
+          rgba[4 * i] = pixels[i * channels];
+          if (channels === 2) rgba[4 * i + 1] = pixels[2 * i + 1];
+          rgba[4 * i + 3] = half ? 0x3c00 : 1;
+        }
+        pixels = rgba;
+      }
+      const source = textureSource(
+        {
+          width: pixels ? width : 1,
+          height: pixels ? height : 1,
+          depth: 1,
+          data: pixels ?? new StorageType(4),
+          host: false,
+          type: this.type,
+        },
+        { ...this.textureSettings(), format: RGBAFormat },
+      );
+      return pixels ? source : { ...source, width, height, data: undefined };
+    }
     if (data && !(data instanceof Uint8Array))
       throw new TypeError("Expected Uint8Array texture data.");
     const channels =
@@ -557,7 +663,7 @@ export class Texture {
 export class DataTexture extends Texture {
   readonly isDataTexture = true;
   constructor(
-    data: Uint8Array | null = null,
+    data: DataImage["data"] = null,
     width = 1,
     height = 1,
     format = RGBAFormat,
@@ -586,10 +692,10 @@ export class DataTexture extends Texture {
     this.generateMipmaps = false;
     this.unpackAlignment = 1;
   }
-  override get image(): ByteImage | null {
-    return super.image as ByteImage | null;
+  override get image(): DataImage | null {
+    return super.image as DataImage | null;
   }
-  override set image(value: ByteImage | null) {
+  override set image(value: DataImage | null) {
     super.image = value;
   }
   protected override pixels() {
@@ -601,7 +707,7 @@ export class DataTexture extends Texture {
 }
 
 /** Layers are contiguous, with the first image starting at byte zero. */
-export interface LayerImage extends ByteImage {
+export interface LayerImage extends DataImage {
   depth: number;
 }
 
@@ -609,7 +715,7 @@ abstract class LayeredTexture extends Texture {
   wrapR = ClampToEdgeWrapping;
   protected abstract readonly dimension: "array" | "3d";
   constructor(
-    data: Uint8Array | null = null,
+    data: LayerImage["data"] = null,
     width = 1,
     height = 1,
     depth = 1,
@@ -644,8 +750,9 @@ abstract class LayeredTexture extends Texture {
   }
   /** Convert each layer independently and validate the entire decoded allocation before upload. */
   protected override readSource(): NativeTexture["source"] {
-    if (this.type !== UnsignedByteType)
-      throw new RangeError("Expected unsigned-byte texture data.");
+    const floating = this.type === FloatType || this.type === HalfFloatType;
+    if (this.type !== UnsignedByteType && !floating)
+      throw new RangeError("Expected unsigned-byte or floating-point layers.");
     const settings = this.textureSettings();
     const { width, height, depth, data } = this.image;
     if (!Number.isSafeInteger(depth) || depth < 1)
@@ -665,9 +772,26 @@ abstract class LayeredTexture extends Texture {
               ? 4
               : 0;
     if (!channels) throw new RangeError("Expected a normalized byte format.");
-    checkRaster(width, height, depth * (channels === 3 ? 4 : channels));
-    if (data !== null && !(data instanceof Uint8Array))
-      throw new TypeError("Expected Uint8Array texture data.");
+    if (floating && (channels !== 4 || this.colorSpace === SRGBColorSpace))
+      throw new RangeError("Floating-point layers require linear RGBA.");
+    const elementBytes = this.type === FloatType ? 4 : floating ? 2 : 1;
+    checkRaster(
+      width,
+      height,
+      depth * (channels === 3 ? 4 : channels) * elementBytes,
+    );
+    const Input =
+      this.type === FloatType
+        ? Float32Array
+        : floating
+          ? Uint16Array
+          : Uint8Array;
+    if (data !== null && !(data instanceof Input))
+      throw new TypeError(
+        "Expected layer samples of the selected type (Uint8Array, Uint16Array or Float32Array).",
+      );
+    if (data && data.length !== width * height * depth * channels)
+      throw new RangeError("Invalid layer storage length.");
     const ready = this.source.dataReady && data !== null;
     const source = textureSource(
       {
@@ -676,8 +800,15 @@ abstract class LayeredTexture extends Texture {
         depth: ready ? depth : 1,
         dimension: this.dimension,
         host: false,
-        type: UnsignedByteType,
-        data: ready ? data : new Uint8Array(channels),
+        type: this.type,
+        // The native volume sampler uses half precision, even for float CPU tables.
+        data: ready
+          ? data instanceof Float32Array
+            ? Uint16Array.from(data, encodeFloat16)
+            : data
+          : floating
+            ? new Uint16Array(4)
+            : new Uint8Array(channels),
       },
       settings,
     );

@@ -52,6 +52,44 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Canvas viewports and scissors
+
+`WebGLRenderer` and `WebGPURenderer` accept logical pixels measured from the lower left.
+Use a viewport to place the camera image. Enable a scissor to limit both the draw and the automatic clear.
+
+```ts
+renderer.setDrawingBufferSize(800, 600, 2);
+renderer.setViewport(100, 80, 480, 320);
+renderer.setScissor(100, 80, 240, 320);
+renderer.setScissorTest(true);
+renderer.render(scene, camera);
+renderer.setScissorTest(false);
+```
+
+This draws the left half of the camera image at full scale. Without a scissor,
+the automatic clear spans the entire canvas even for an inset viewport.
+Both rectangle setters also accept a `Vector4`. Use `getViewport(out)` and
+`getScissor(out)` to read logical values. `getCurrentViewport(out)` reports
+physical pixels for the active target or the canvas.
+
+Changing the size or pixel ratio resets the viewport and keeps an explicit
+scissor. `setDrawingBufferSize` leaves CSS dimensions alone. Coordinates and
+extents round down after scaling, and each drawing-buffer edge supports up
+to 16,384 pixels. Keep WebGPU viewports inside the drawing buffer. Scissors
+may extend outside it. Array cameras, XR views and offscreen targets use
+their own rectangles. Array camera viewports are physical pixels. With
+`autoClear = false`, only nonempty eyes receive the output transform, which
+keeps the gaps between them unchanged even if exposure changes.
+At the native WebGL2 and WebGPU layer, supply
+`Viewport.scissor` in integer drawing-buffer pixels to clip a specific view.
+For a native screen effect, `rect` scales the source to the destination
+rectangle and `scissor` limits writes while preserving the source mapping.
+On WebGPU, effect rectangles outside the destination write no pixels.
+
+## Compose screen effects
+
+The [compatibility guide](../../docs/guides/three-compatibility.md#compose-screen-effects) shows how to chain `RenderPass`, `FXAAPass` and `OutputPass` on WebGL2 and WebGPU. The exact `./compat/addons/postprocessing/Pass.js` entry exports `Pass` and `FullScreenQuad` for your own typed steps. The composer keeps offscreen targets linear and transfers to sRGB on presentation through `OutputPass`.
+
 ## Color and texture helpers
 
 The compatibility entry points share one `ColorManagement` context. Conversions
@@ -82,6 +120,13 @@ subsequent color operations. It does not retag existing values or reconfigure
 shaders. Convert other working primaries to linear sRGB before supplying them
 to native lights and materials. `ColorManagement.define()` accepts linear and
 sRGB transfer functions.
+
+Use `color.lerp(other, t)` to blend working RGB components or
+`color.lerpHSL(other, t)` to interpolate hue, saturation and lightness.
+Hue is measured in turns and interpolates along the numeric interval.
+`Color.NAMES` shares the native parser’s read-only CSS name table.
+`fromBufferAttribute(attribute, index)` reads decoded vertex colors, and
+`color.toArray(destination, offset)` writes working RGB into an array or typed array.
 
 `getByteLength()` measures one tightly packed mip level of one face. It includes
 whole compression blocks and excludes row padding, other levels and GPU overhead.
@@ -603,6 +648,42 @@ Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a r
 
 Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. Use `setMouseAction(operation, button, modifier?)` and `unsetMouseAction(button, modifier?)` to change those bindings. Two fingers pan, twist and pinch together. Three fingers move the perspective lens. `saveState()` and `reset()` preserve a view in memory. `copyState()` and `pasteState()` share its JSON through the system clipboard or an injected text clipboard. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
 
+### Camera and object gestures through compatibility imports
+
+The exact add-on aliases accept compatibility cameras, scene objects and a DOM
+element. Connect one control to a viewport at a time. `disconnect()` restores
+the previous touch behavior and releases active pointers. Call `dispose()`
+when finished to free any helper geometry and materials.
+
+```ts
+import { TrackballControls } from "fourJS/compat/addons/controls/TrackballControls.js";
+import { ArcballControls } from "fourJS/compat/addons/controls/ArcballControls.js";
+import { DragControls } from "fourJS/compat/addons/controls/DragControls.js";
+
+const orbit = new TrackballControls(camera, canvas);
+orbit.target.set(0, 1, 0);
+orbit.addEventListener("change", redraw);
+orbit.update(); // Repeat in the animation loop for damping.
+orbit.dispose();
+
+const ball = new ArcballControls(camera, canvas, scene);
+ball.cursorZoom = true;
+ball.setMouseAction("PAN", 0, "CTRL");
+ball.saveState();
+ball.dispose();
+
+const drag = new DragControls([model], camera, canvas);
+drag.transformGroup = true;
+drag.addEventListener("drag", ({ object }) => {
+  object.updateMatrixWorld();
+  redraw();
+});
+```
+
+- `TrackballControls` uses a free up axis, left drag to rotate, middle drag or wheel to zoom, and right drag to pan. Hold A, S or D to override the mouse action. Set `noRotate`, `noZoom` or `noPan` to lock an action. Touch supports pinch and pan, with optional two-finger roll through `multiTouchRoll`.
+- `ArcballControls` applies input immediately. Supply a scene for visible rings and double-click or double-tap focus. `getRaycaster()` controls the focus distance and layers. `enableGrid` shows the pan plane. `setCamera()` switches lenses, `setFov()` uses degrees and `setTbRadius()` uses a fraction of the shorter half extent. Use `update()` after editing the camera or target. Clipboard exchange and `setStateFromJSON()` use the native fourJS view format. Gesture callbacks are internal. Clipping planes remain application-controlled.
+- `DragControls` raycasts through the selected camera and preserves the grab point in the camera plane. Right drag rotates around camera axes. `recursive` includes descendants by default. Set `transformGroup` with a single root to move the whole hierarchy. Hover and drag events identify the affected `object`. Dragging edits object transforms, including parented meshes. Individual instances of a batched mesh cannot be moved separately.
+
 ### Map navigation
 
 Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. Set `zoomToCursor` on map or orbit controls to dolly toward an off-center wheel pointer, the start of a middle-button drag, or the midpoint of a pinch. Orthographic cameras retain the world point under the cursor as the lens zooms within `minZoom` and `maxZoom`. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
@@ -706,6 +787,61 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Reuse a typed shader expression
+
+Import `Fn` and `overloadingFn` from `fourJS/compat/tsl` or use the exact `three/tsl` alias. A function takes positional arguments or a leading record. When the first argument is a record, it supplies all parameter values. Trailing arguments count toward the call length and remain unevaluated. It returns a typed expression that you can reuse in several materials. The body runs when each graph first builds the call, so use a uniform for values that change between frames.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { Fn, overloadingFn, uniform, vec3 } from "fourJS/compat/tsl";
+
+const gain = uniform(0.75);
+const brighten = Fn(({ value, amount = gain }) => value.mul(amount));
+const red = Fn(([x]) => vec3(x, 0, 0), { x: "float", return: "vec3" });
+const tint = Fn(({ rgb }) => rgb, { rgb: "vec3", return: "vec3" });
+const swatch = overloadingFn([red, tint]);
+const material = new MeshBasicNodeMaterial({
+  colorNode: brighten({ value: swatch(vec3(0.8, 0.5, 0.15)) }),
+});
+
+gain.value = 0.5;
+```
+
+Use a JavaScript `return` or an arrow expression to return a scalar, vector or matrix. The optional layout declares a return type such as `"float"`, a record as above, or an ordered signature such as `{ inputs: [{ name: "x", type: "float" }], return: "vec3" }`. You can also call `setLayout` on the function. Missing arguments use the body's destructuring defaults. Overloads require layouts and positional arguments. Exact matches take priority and the first matching declaration wins ties. Floating-point inputs support vector-width conversion.
+
+Use numeric or Boolean literals and typed nodes as arguments. Read a texture in a closure or pass its sampled value. Calls inline into the closed graph. Function bodies are trusted application code and stay out of serialized graphs. Statement blocks with output parameters, shader source strings and runtime expression text are unsupported. Recursive builds fail at the native depth limit.
+
+### Conditional shader values
+
+Inside an `Fn` body, `If` and `Switch` can update several `toVar()` locals or return a value. This material assigns a base color by stripe, then highlights one stripe. Changing the uniform moves the highlight without rebuilding the graph.
+
+```js
+import { MeshBasicNodeMaterial } from "fourJS/compat/webgpu";
+import { Fn, If, Stack, Switch, uniform, uv, vec3 } from "fourJS/compat/tsl";
+
+const highlight = uniform(2);
+const stripe = Fn(([index]) => {
+  const tint = vec3(0.1, 0.3, 0.8).toVar();
+  If(index.lessThan(1), () => {
+    tint.assign(vec3(0.9, 0.2, 0.1));
+  }).ElseIf(index.lessThan(2), () => {
+    tint.assign(vec3(0.8, 0.6, 0.1));
+  });
+  const base = Stack(tint);
+  return Switch(index)
+    .Case(highlight, () => base.add(0.2))
+    .Case(0, 3, () => base.mul(0.8))
+    .Default(() => base);
+});
+const material = new MeshBasicNodeMaterial({
+  colorNode: stripe(uv().x.mul(4).floor()),
+});
+```
+
+The first matching condition or case wins. A missing `Else` or `Default` preserves unmatched locals. `Stack(local)` captures a read before later writes. To use the chain as an expression, return matching scalar or vector types from every arm, including the fallback. A switch accepts fractional and live scalar labels. Signed and unsigned integer selectors compare all 32 bits and require matching integer labels or in-range integer literals.
+
+All callbacks run synchronously during graph construction. The graph selects between their results per shader invocation, so both alternatives must be safe to evaluate. Assign to a `toVar()` binding only in its declaring scope. Nested functions can read outer variables. To edit a value inside an `Fn`, create a fresh local with `toVar()` in that call. Keep JavaScript side effects, uniform edits and asynchronous work outside the callbacks. Branches can nest up to 64 levels within the native 1,024-node graph budget.
+
 ### Typed surface helpers
 
 Use the functions from `fourJS/compat/tsl` with a `MeshBasicNodeMaterial` from `fourJS/compat/webgpu`. This example projects a texture onto a mesh and blends it toward a haze color with increasing view depth.
@@ -781,6 +917,35 @@ scene.add(line);
 
 After removal, dispose each line, point cloud or sprite to release its generated buffers. Dispose the materials, source geometry and textures separately when their last user is done.
 
+### Wide paths, segments and wireframes
+
+Use the `lines` add-ons for strokes wider than one pixel. WebGL 2 and WebGPU use the same typed graph to expand each endpoint pair into a camera-facing ribbon. The renderer updates `resolution` before drawing, including render targets and `ArrayCamera` subviews.
+
+```js
+import { Line2 } from "fourJS/compat/addons/lines/Line2.js";
+import { LineGeometry } from "fourJS/compat/addons/lines/LineGeometry.js";
+import { LineMaterial } from "fourJS/compat/addons/lines/LineMaterial.js";
+
+const path = new LineGeometry()
+  .setPositions([-1, 0, 0, 0, 1, 0, 1, 0, 0])
+  .setColors([1, 0.1, 0, 1, 1, 0, 0, 0.5, 1]);
+const stroke = new LineMaterial({
+  linewidth: 6,
+  vertexColors: true,
+  dashed: true,
+  dashSize: 0.2,
+  gapSize: 0.1,
+});
+const route = new Line2(path, stroke);
+scene.add(route);
+```
+
+- `LineGeometry` joins consecutive points. `LineSegmentsGeometry` takes independent XYZ pairs for `LineSegments2`. `new WireframeGeometry2(mesh.geometry)` collects unique triangle edges for `Wireframe`. Each geometry supports up to 1,048,576 segments and requires readable CPU attributes.
+- Width is measured in logical canvas pixels or render-target texels. Set `worldUnits` for a projected world-space diameter. Solid segments have round caps. Dashed segments have flat ends and share cumulative local-space lengths. Set `dashScale` and `dashOffset` to adjust the pattern. After editing an interleaved endpoint, set its `needsUpdate` flag and call `route.computeLineDistances()`, `path.computeBoundingBox()` and `path.computeBoundingSphere()`.
+- The `lines/webgpu` variants of `Line2`, `LineSegments2` and `Wireframe` default to `Line2NodeMaterial` from `fourJS/compat/webgpu`. Both material classes support `colorNode`, `lineWidthNode`, `dashSizeNode`, `gapSizeNode`, `dashScaleNode` and `dashOffsetNode`. The line template reserves the vertex position. World widths use billboards and do not provide volumetric tube depth.
+- For picking in pixels, call `raycaster.setFromCamera()` and render first or supply a positive `resolution`. Picking tests the numeric width and `raycaster.params.Line2.threshold`, including dash gaps. Hits include `pointOnLine` and the segment index in `faceIndex`. Shader overrides do not run on the CPU.
+- Dispose the geometry and material once their last user is removed. Live graphs cannot be serialized to material JSON. For interchange, export the centerline as ordinary `LineSegments` in a format supporting lines. The mesh exporters reject the shared ribbon template.
+
 ### Layered render targets and texture reads
 
 Use `RenderTarget3D` or `WebGL3DRenderTarget` for a volume. Use `WebGLArrayRenderTarget` for independent images of the same size. The compatibility WebGL and WebGPU renderers support all three. After initialization, a regular `render()` draws into a reusable surface and commits its color to the selected slice on the GPU. Reading pixels back is optional.
@@ -818,6 +983,42 @@ For mesh node materials, import these graph helpers from `fourJS/compat/tsl`.
 - `texture3D(image, uvw)`, `texture3DLevel(image, uvw, mip)` and `texture3DLoad(image, xyz, mip)` read a volume. The load helpers take texel coordinates. Filtered samples take normalized coordinates. `texture3D(image).normal(uvw)` estimates the volume normal from the red channel.
 - `cubeTexture(image, direction)` samples a cube with a direction vector. Texel loads require 2D, array or volume textures.
 - Chain `.sample(coordinates)`, `.load(coordinates)` or `.level(mip)` to create another read. `textureSize(image, mip)` and `.size(mip)` return width and height. `maxMipLevel(image)` computes the base-two logarithm of the larger dimension. Materials borrow their texture bindings.
+
+### Motion trails and frame captures
+
+Use `AfterimagePass` to retain motion trails or `SavePass` to capture an image for later use with `TexturePass`. A `ClearPass` can supply a solid background for a translucent overlay. The [frame capture example](../../docs/guides/three-compatibility.md#hold-a-frame-and-blend-it-with-later-frames) runs on WebGL2 and WebGPU. Trails and default snapshots require half-float rendering. Each surface is limited to 64 MiB. The application owns supplied capture targets and overlay textures.
+
+### Bloom, grain and halftone passes
+
+With the [exact aliases](../../docs/guides/three-compatibility.md) in place, insert these effects after the scene render and before the output transform. Both WebGL2 and WebGPU run the same native screen graphs. Await `renderer.init()` before setting up the composer.
+
+```js
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { FilmPass } from "three/addons/postprocessing/FilmPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const composer = new EffectComposer(renderer);
+const glow = new UnrealBloomPass(undefined, 0.8, 0.25, 0.75);
+glow.bloomTintColors[2].set(1, 0.9, 0.75);
+const passes = [
+  new RenderPass(scene, camera),
+  glow,
+  new FilmPass(0.12, false),
+  new OutputPass(),
+];
+for (const pass of passes) composer.addPass(pass);
+composer.render(1 / 60);
+
+// At shutdown
+for (const pass of passes) pass.dispose();
+composer.dispose();
+```
+
+`UnrealBloomPass(resolution, strength, radius, threshold)` extracts highlights and mixes five progressively blurred levels. `BloomPass(strength, kernelSize, sigma)` applies an alpha-weighted Gaussian glow across the full image. The kernel size caps the normalized kernel at an odd number of taps from 1 to 25. Set `pass.combineUniforms.strength.value` to animate it. Both passes use the current input dimensions and require half-float rendering. Each intermediate surface is limited to 64 MiB. Both publish back to the read buffer by default, with a separate composition surface to avoid sampling the active attachment.
+
+`FilmPass(intensity, grayscale)` advances its grain clock by the frame delta in seconds. `DotScreenPass(center, angle, scale)` measures the pattern center in source pixels and the angle in radians. Edit their `uniforms` values between frames. Both preserve alpha and swap buffers. The passes draw full frames, so an extra clear is unnecessary. Stencil masks and shader source edits are unsupported.
 
 ### Compatibility cube cameras
 
@@ -888,6 +1089,19 @@ The compatibility renderer draws directly to the WebGL base layer with each eye'
 
 ### Buffer geometry utilities
 
+`BufferGeometry` supports in-place `applyMatrix4`, `applyQuaternion`, `translate`,
+`scale`, `rotateX`, `rotateY`, `rotateZ`, `lookAt` and `center`. These methods
+edit base positions, normals and tangent directions and refresh any computed
+bounds. They preserve interleaved storage, tangent handedness and authored
+morph streams. A transformed primitive exports its actual vertex streams
+in Object JSON. Use a model format with morph targets to save a morph palette.
+
+`computeBoundingBox()` includes absolute poses or accumulates the negative and
+positive extents of each relative offset. `computeBoundingSphere()` measures
+the furthest base or individual pose vertex from that box's center. Recompute
+these bounds after editing attributes directly. `computeTangents()` uses triangle
+groups, positions, normals and UVs. It also accepts unindexed triangles.
+
 Use `fourJS/compat/addons/utils/BufferGeometryUtils.js` directly or map
 `three/addons/utils/BufferGeometryUtils.js` with the exact aliases. The add-on
 accepts compatibility geometries and attributes.
@@ -917,9 +1131,124 @@ if (combined) {
 - `computeMorphedAttributes(mesh)` returns bind fields and independent local-space position and normal snapshots of the current native pose. Morphing precedes skinning. Vertices outside complete draws stay zero and missing normals stay undefined.
 - CPU operations reject borrowed `GLBufferAttribute` streams. `estimateBytesUsed` uses field metadata to sum logical attribute and index bytes, excluding padding. Attribute concatenation, interleaving and remapping allow up to 64 MiB per output stream. Geometry merging accepts up to 256 MiB of native input streams in total.
 
+### Molecular, grid and animation loaders
+
+Import each loader from its own module under `fourJS/compat/addons/loaders/`.
+The exact `three/addons/loaders/*.js` aliases work with the same classes.
+They accept a loading manager, support progress and cancellation, and expose
+`parse` for input already in memory.
+
+```js
+import { AnimationMixer } from "fourJS/compat/three";
+import { BVHLoader } from "fourJS/compat/addons/loaders/BVHLoader.js";
+
+const { skeleton, clip } = await new BVHLoader().loadAsync("walk.bvh");
+const mixer = new AnimationMixer(skeleton.bones[0]);
+mixer.clipAction(clip).play();
+// Advance once per frame with elapsed time in seconds.
+mixer.update(1 / 60);
+```
+
+- `BVHLoader.parse(text)` preserves hierarchy, rest offsets and rotation order.
+  Set `animateBonePositions` or `animateBoneRotations` to false before loading to
+  omit that channel. Duplicate or unsafe bone names bind by UUID. Limits are
+  8 MiB per file, 2,048 joints and 262,144 joint poses. Static channels need
+  only one key when the whole capture is still.
+- `MDDLoader.parse(buffer)` returns absolute XYZ `morphTargets` and one
+  `.morphTargetInfluences` track. The identity matrix of weights is limited to
+  2,048 frames. For direct playback use `sample(seconds, xyz)` on the result
+  with a Float32Array holding three values per point. Use native
+  `parseMdd(buffer)` for larger frame counts without building a weight matrix.
+- `PDBLoader.parse(text)` returns linear RGB `geometryAtoms` for points,
+  `geometryBonds` for line segments and `json.atoms` containing coordinates,
+  sRGB byte triples and element symbols. The first model is selected by default.
+  Set `loader.model` to select another MODEL serial. Decoded source streams
+  are capped at 16 MiB before expansion of bond endpoints.
+- `VTKLoader.parse(buffer)` reads legacy files and single-piece XML, including
+  compressed VTP and single-topology unstructured grids. Use
+  `await loader.parseAsync(buffer)` for streamed decompression. For mixed
+  triangles, lines and points, use `createVtkLoader()` from `fourJS/assets`
+  and draw each returned primitive separately.
+
+Dispose the two PDB geometries, VTK geometry or BVH skeleton when finished.
+The native asset readers enforce a 64 MiB file limit by default.
+
+### Geometry add-ons
+
+Each constructor has its own module under `fourJS/compat/addons/geometries/`.
+The opt-in aliases also accept the matching `three/addons/geometries/*.js`
+imports. All generators use fourJS geometry and text primitives.
+
+```js
+import { Mesh, MeshStandardMaterial, Scene } from "fourJS/compat/three";
+import { ParametricGeometry } from "fourJS/compat/addons/geometries/ParametricGeometry.js";
+import { ParametricFunctions } from "fourJS/compat/addons/geometries/ParametricFunctions.js";
+import { FontLoader } from "fourJS/compat/addons/loaders/FontLoader.js";
+import { TextGeometry } from "fourJS/compat/addons/geometries/TextGeometry.js";
+
+const scene = new Scene();
+const ribbon = new ParametricGeometry(ParametricFunctions.mobius, 16, 80);
+const font = await new FontLoader().loadAsync("fonts/example.typeface.json");
+const label = new TextGeometry("fourJS", { font, size: 1, depth: 0.12 });
+const material = new MeshStandardMaterial();
+const caption = new Mesh(label, material);
+caption.position.set(-2, -4, 0);
+scene.add(new Mesh(ribbon, material), caption);
+```
+
+- `ParametricGeometry(func, slices, stacks)` calls `func(u, v, target)` to write
+  each sample into a reusable vector. `ParametricFunctions.js` supplies `plane`,
+  `klein`, `mobius` and `mobius3d`.
+- `BoxLineGeometry` emits shared edges once for `LineSegments`. `RoundedBoxGeometry`
+  uses six material slots, arc-length UVs and a radius capped at half the shortest
+  dimension. Zero radius or zero subdivisions produces an ordinary indexed box.
+- `ConvexGeometry` takes up to 16,384 positions defining a solid hull.
+  `LoftGeometry` connects equal-sized profiles and accepts `closed`, `capStart`
+  and `capEnd`. Cap triangulation accepts up to 4,096 points per profile.
+  `TeapotGeometry` lets you select the bottom, lid and body.
+- `DecalGeometry(mesh, position, orientation, size)` clips the mesh's base
+  triangles in world space. Recreate the decal after moving the mesh.
+  Projection uses the base pose and excludes per-instance transforms.
+  The same module exports `DecalVertex(position, normal)`. Its `clone()` copies
+  the position and the optional normal independently.
+- `FontLoader` reads typeface JSON. Use `font.generateShapes(text, size)` for
+  editable contours. `TextGeometry` uses the native extruder and returns a
+  buffer geometry with separate cap and wall groups. The default size is 100
+  and depth is 50. Supply a font for nonempty text. Text is limited to 16,384
+  UTF-16 code units, 16,384 sampled points per glyph and 100,000 per string.
+
+The constructors bound generated surfaces to a million vertices. Decals reserve
+space for up to seven output triangles per input triangle. JSON export writes
+editable buffer data, so reopening a scene needs no original sampling function,
+font file or decal source. Constructor parameters remain available on the live
+objects.
+
 ### Compatibility controls and glTF
 
 The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.
+
+### Morph and joint playback
+
+The [procedural clip and IK example](../../docs/guides/three-compatibility.md#generate-motion-and-aim-a-chain) combines the optional `AnimationClipCreator` and `CCDIKSolver` animation modules. Run the mixer before solving for the final bone pose. Add the optional `CCDIKHelper` to visualize the target, effector and links.
+
+`GLTFLoader` exposes animated triangle morphs as packed `NumberKeyframeTrack` values. Play the returned clips on their scene, or animate individual target names from the mesh's `morphTargetDictionary`.
+
+```js
+import { AnimationMixer } from "fourJS/compat/three";
+import { GLTFLoader } from "fourJS/compat/addons/loaders/GLTFLoader.js";
+
+const model = await new GLTFLoader().loadAsync("face.glb");
+const mixer = new AnimationMixer(model.scene);
+const action = mixer.clipAction(model.animations[0]).play();
+mixer.update(0.25); // elapsed seconds
+action.stop(); // restore the original pose
+```
+
+- A `.morphTargetInfluences` number track has one value per target per key. A scalar channel can use a zero-based slot such as `.morphTargetInfluences[2]` or a name such as `.morphTargetInfluences[Smile]`. These bindings share the underlying weights, including when a scene action targets the same mesh by UUID. Use individual channels on `AnimationObjectGroup`.
+- For manually authored geometry, assign an array of packed XYZ attributes to `geometry.morphAttributes.position` before creating the mesh. The optional `normal` array must have the same layout and a base normal attribute. Assign the attribute names to address poses by name. Set `geometry.morphTargetsRelative` for deltas. Absolute frame caches such as MDD use the default of `false`.
+- `mesh.morphTargetInfluences` exposes live float32 weights. After replacing a palette, uncache its actions and call `mesh.updateMorphTargets()` to rebuild the dictionary and reset weights. Changing attribute data in place requires `needsUpdate = true`. Dispose each mesh to release its pose cache, then release any shared materials and geometries when their last user is done.
+- Skeletal selectors such as `.bones[Hand].quaternion` and `.bones[0].position` resolve only to a skinned mesh's registered joints. Position, scale, quaternion and individual XYZ transform components are supported. Morphing precedes skinning.
+- Native glTF interchange supports up to four targets and linear or stepped weights. Larger position palettes use per-mesh CPU evaluation up to 2,048 targets and 64 MiB of expanded XYZ data. A clip can bind up to 100,000 channels with 4,194,304 morph samples. Bake the pose before using wireframe materials or geometry JSON.
 
 ### Compatibility constants
 

@@ -18,6 +18,9 @@ import {
   type ValueAdapter,
 } from "@fourjs/animation";
 import { Color } from "./basic.js";
+import { Mesh } from "./mesh.js";
+import { Bone, SkinnedMesh } from "./skinning.js";
+import { maximumMorphChannels } from "./morph-targets.js";
 import { MathUtils, Quaternion, Vector3 } from "./math.js";
 import { Object3D } from "./object3d.js";
 
@@ -40,6 +43,12 @@ function parse(path: string) {
 
 // Use a closed property list. A supplied parsedPath is never authority for a
 // read or write, and a node selector is never part of the native field path.
+function safeSelector(value: string) {
+  return (
+    value.length > 0 &&
+    !/(^|[./:])(constructor|prototype|__proto__)($|[./:])/.test(value)
+  );
+}
 function channel(path: string): Channel {
   const parsed = parse(path);
   const {
@@ -49,7 +58,7 @@ function channel(path: string): Channel {
     propertyIndex: index,
   } = parsed;
   const field =
-    (object ? "material." : "") +
+    (object === "material" ? "material." : "") +
     key +
     (index === undefined ? "" : "." + index);
   const spec = (
@@ -64,7 +73,29 @@ function channel(path: string): Channel {
       (name) =>
         name === "__proto__" || name === "constructor" || name === "prototype",
     );
+  if (
+    legalName &&
+    object === "bones" &&
+    objectIndex !== undefined &&
+    safeSelector(objectIndex)
+  ) {
+    if (index === undefined && vector) return spec("vector", 3, vector3Adapter);
+    if (index === undefined && key === "quaternion")
+      return spec("quaternion", 4, quaternionAdapter);
+    if (
+      index !== undefined &&
+      (vector || key === "rotation") &&
+      /^[xyz]$/.test(index)
+    )
+      return spec("number", 1, numberAdapter);
+  }
   if (legalName && objectIndex === undefined) {
+    if (
+      !object &&
+      key === "morphTargetInfluences" &&
+      (index === undefined || safeSelector(index))
+    )
+      return spec("number", index === undefined ? 0 : 1, numberAdapter);
     if (object === "material" && index === undefined) {
       if (key === "color" || key === "emissive")
         return spec("color", 3, colorAdapter);
@@ -109,12 +140,75 @@ function findNode(root: Object3D, selector?: string | -1) {
 }
 
 function resolve(root: Object3D, info: Channel) {
-  const node = findNode(root, info.parsed.nodeName);
+  let node = findNode(root, info.parsed.nodeName);
   if (!node)
     throw new TypeError(
       "Unknown animation target: " + String(info.parsed.nodeName),
     );
-  if (info.parsed.objectName && !("material" in node && node.material))
+  if (info.parsed.objectName === "bones") {
+    if (!(node instanceof SkinnedMesh) || !node.skeleton)
+      throw new TypeError("Expected an animation skeleton.");
+    const bones = node.skeleton.bones;
+    const label = info.parsed.objectIndex!;
+    if (bones.length > 65536)
+      throw new RangeError("Too many animation joints.");
+    const joint = /^(0|[1-9][0-9]*)$/.test(label)
+      ? bones[Number(label)]
+      : bones.find((bone) => bone.name === label);
+    if (!(joint instanceof Bone))
+      throw new TypeError("Unknown animation joint.");
+    node = joint;
+  }
+  if (info.parsed.propertyName === "morphTargetInfluences") {
+    const weights =
+      node instanceof Mesh ? node.morphTargetInfluences : undefined;
+    if (
+      !(node instanceof Mesh) ||
+      !weights ||
+      weights.length > maximumMorphChannels
+    )
+      throw new TypeError("Expected mesh morph target influences.");
+    const label = info.parsed.propertyIndex;
+    const dictionary = node.morphTargetDictionary;
+    const index =
+      label === undefined
+        ? undefined
+        : /^(0|[1-9][0-9]*)$/.test(label)
+          ? Number(label)
+          : dictionary && Object.hasOwn(dictionary, label)
+            ? dictionary[label]
+            : -1;
+    if (
+      index !== undefined &&
+      (!Number.isSafeInteger(index) || index < 0 || index >= weights.length)
+    )
+      throw new RangeError("Unknown morph target.");
+    const lanes = Array.from(
+      { length: index === undefined ? weights.length : 1 },
+      (_, i) => {
+        const slot = index ?? i;
+        if (!Number.isFinite(weights[slot]))
+          throw new RangeError("Expected finite morph influences.");
+        const binding = createBinding(weights, String(slot), numberAdapter);
+        return {
+          ...binding,
+          set(value: unknown) {
+            if (
+              typeof value !== "number" ||
+              !Number.isFinite(Math.fround(value))
+            )
+              throw new TypeError("Expected a finite morph influence.");
+            weights[slot] = value;
+          },
+        };
+      },
+    );
+    return { node, binding: lanes[0], lanes };
+  }
+  if (
+    info.parsed.objectName === "material" &&
+    !("material" in node && node.material)
+  )
     throw new TypeError("Expected an animation material.");
   const binding = createBinding(node, info.field, info.adapter);
   const value = binding.get();
@@ -207,6 +301,7 @@ export class PropertyBinding {
   readonly parsedPath: ThreeTrackPath;
   readonly #channel: Channel;
   #binding?: NativeBinding;
+  #lanes?: NativeBinding[];
   node: Object3D | null;
   constructor(
     readonly rootNode: Object3D,
@@ -219,24 +314,41 @@ export class PropertyBinding {
   }
   bind() {
     if (this.#binding) return;
-    const { node, binding } = resolve(this.rootNode, this.#channel);
-    this.node = node;
-    this.#binding = binding;
+    const resolved = resolve(this.rootNode, this.#channel);
+    this.node = resolved.node;
+    this.#binding = resolved.binding;
+    this.#lanes = resolved.lanes ?? [resolved.binding];
   }
   unbind() {
     this.node = null;
     this.#binding = undefined;
+    this.#lanes = undefined;
+  }
+  /** Scalar morph lanes, or a single native property for transform and color tracks.
+   * @internal
+   */
+  get lanes(): readonly NativeBinding[] {
+    this.bind();
+    return this.#lanes!;
   }
   /** Native binding, resolved on the first read or after unbinding. */
   get native(): NativeBinding {
     this.bind();
+    if (this.#lanes!.length > 1)
+      throw new TypeError(
+        "Packed morph targets use separate scalar bindings. Read lanes instead.",
+      );
     return this.#binding!;
   }
   getValue(array: Output, offset = 0) {
-    const { size } = this.#channel;
+    const size = this.#channel.size || this.lanes.length;
     offsetOf(offset, size);
     if (!Array.isArray(array) && offset + size > array.length)
       throw new RangeError("Animation output is too short.");
+    if (!this.#channel.size) {
+      for (let i = 0; i < size; i++) array[offset + i] = this.lanes[i].get();
+      return;
+    }
     const value = this.native.get();
     if (size === 1) array[offset] = value;
     else if (Array.isArray(value))
@@ -244,6 +356,18 @@ export class PropertyBinding {
     else (value as Vector3 | Quaternion).toArray(array as number[], offset);
   }
   setValue(array: ArrayLike<unknown>, offset = 0) {
+    if (!this.#channel.size) {
+      const lanes = this.lanes;
+      offsetOf(offset, lanes.length);
+      const values = Array.from({ length: lanes.length }, (_, i) => {
+        const value = array[offset + i];
+        if (typeof value !== "number" || !Number.isFinite(Math.fround(value)))
+          throw new TypeError("Expected finite morph influences.");
+        return value;
+      });
+      lanes.forEach((binding, i) => binding.set(values[i]));
+      return;
+    }
     const value = unpackSample(this.#channel, array, offset);
     this.native.set(value);
   }
@@ -255,11 +379,32 @@ export class PropertyBinding {
  */
 export class AnimationTargets implements AnimationBindingTarget {
   readonly slots = new Map<string, PropertyBinding>();
+  readonly #retained = new Map<
+    string,
+    { native: NativeBinding; users: number }
+  >();
+  retain(channels: ReadonlyMap<string, NativeBinding>) {
+    let size = this.#retained.size;
+    for (const key of channels.keys()) if (!this.#retained.has(key)) size++;
+    checkSlots(1, size);
+    for (const [key, native] of channels) {
+      const slot = this.#retained.get(key);
+      if (slot) slot.users++;
+      else this.#retained.set(key, { native, users: 1 });
+    }
+  }
+  release(channels: ReadonlyMap<string, NativeBinding>) {
+    for (const key of channels.keys()) {
+      const slot = this.#retained.get(key)!;
+      if (--slot.users === 0) this.#retained.delete(key);
+    }
+  }
   [animationBinding](
     path: string,
     adapter?: ValueAdapter<unknown>,
   ): NativeBinding {
-    const binding = this.slots.get(path)?.native;
+    const binding =
+      this.#retained.get(path)?.native ?? this.slots.get(path)?.native;
     if (!binding || (adapter && binding.adapter.kind !== adapter.kind))
       throw new TypeError("Unknown or incompatible animation channel: " + path);
     return binding;
@@ -272,7 +417,15 @@ export class AnimationTargets implements AnimationBindingTarget {
  */
 function trackChannel(track: Track) {
   const info = channel(track.name);
-  if (track.ValueTypeName !== info.type || track.getValueSize() !== info.size)
+  if (
+    track.ValueTypeName !== info.type ||
+    (info.size
+      ? track.getValueSize() !== info.size
+      : !(
+          track.getValueSize() >= 1 &&
+          track.getValueSize() <= maximumMorphChannels
+        ))
+  )
     throw new TypeError("Unsupported transform track: " + track.name);
   return info;
 }
@@ -391,7 +544,10 @@ export class AnimationObjectGroup {
   #subscribe(path: string) {
     const existing = this.#channels.get(path);
     if (existing) return existing;
-    channel(path);
+    if (!channel(path).size)
+      throw new TypeError(
+        "Use indexed morph channels with AnimationObjectGroup.",
+      );
     checkSlots(this.#members.size, this.#channels.size + 1);
     const staged = new Map<AnimationTargets, PropertyBinding>();
     for (const [object, member] of this.#members) {
@@ -499,10 +655,29 @@ export class CompositeBinding {
  */
 export function prepareTrack(root: AnimationRoot, track: Track) {
   const info = trackChannel(track);
-  if (root instanceof AnimationObjectGroup) return { key: slotKey(track.name) };
+  if (root instanceof AnimationObjectGroup) {
+    if (!info.size)
+      throw new TypeError(
+        "Use indexed morph channels with AnimationObjectGroup.",
+      );
+    return { key: slotKey(track.name) };
+  }
   const binding = new PropertyBinding(root, track.name);
   binding.bind();
-  return { key: "node" + String(binding.node!.id) + "." + info.field, binding };
+  const base = "node" + String(binding.node!.id) + ".";
+  if (info.parsed.propertyName === "morphTargetInfluences") {
+    const lanes = binding.lanes;
+    if (lanes.length !== track.getValueSize())
+      throw new RangeError(
+        "Morph track width differs from the target palette.",
+      );
+    const path = base + "morphTargetInfluences";
+    return {
+      key: lanes.length === 1 ? path + "[" + lanes[0].key + "]" : path,
+      lanes,
+    };
+  }
+  return { key: base + info.field, binding };
 }
 
 /**
@@ -511,7 +686,16 @@ export function prepareTrack(root: AnimationRoot, track: Track) {
  */
 export function mixerFormat(path: string, type: string, size: number): Format {
   const info = channel(path);
-  if (info.type !== type || info.size !== size)
+  if (
+    info.type !== type ||
+    (info.size
+      ? info.size !== size
+      : !(
+          Number.isSafeInteger(size) &&
+          size >= 1 &&
+          size <= maximumMorphChannels
+        ))
+  )
     throw new TypeError(
       "PropertyMixer layout does not match the bound property.",
     );
