@@ -6982,6 +6982,8 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
 
+- 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils (`agy/compat-csm-lights-and-geometry-utils`):** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
+
 ### 2026-12-31 — Inspector core, UI, and built-in tab compatibility routes
 
 Implemented the 19 `three/addons/inspector/*` core, `ui/*`, and `tabs/*` compatibility routes over live `@fourjs/geometry`/`@fourjs/materials`/`@fourjs/render` resource counters and native `groupTimelineCalls`, safe in both browser DOM and headless Node environments.

@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4453,
-    "e": 14647,
+    "f": 4463,
+    "e": 14674,
     "re": 5322
   },
   "s": {
-    "loc": 1153686,
-    "cls": 851,
-    "int": 1997,
-    "fn": 3750,
+    "loc": 1155653,
+    "cls": 857,
+    "int": 2007,
+    "fn": 3755,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2214
+    "co": 2086,
+    "toi": 2220
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,13 +355,16 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 69,
+      "f": 78,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "Extension",
         "getItem",
@@ -371,10 +374,7 @@
         "Console",
         "Memory",
         "Parameters",
-        "Performance",
-        "Settings",
-        "Timeline",
-        "Viewer"
+        "Performance"
       ],
       "cls": [
         "MapControls",
@@ -382,6 +382,9 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "Extension",
         "Inspector",
@@ -407,12 +410,15 @@
         "ValueSelect",
         "ValueSlider",
         "ValueString",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -549,6 +555,8 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
@@ -556,9 +564,7 @@
         "ConsoleMessageEntry",
         "PerformanceStatsInput",
         "TimelineBlock",
-        "ViewerCanvasData",
-        "GraphLine",
-        "ProfilerWindowState"
+        "ViewerCanvasData"
       ]
     },
     "packages/fourjs/exports": {
