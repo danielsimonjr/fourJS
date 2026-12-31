@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30",
+  "generated": "2026-12-31",
   "surfaces": {
     "packages/animation": [
       "ActionLoop",
@@ -464,6 +464,7 @@
       "parseImageLut",
       "parseKtx2",
       "parseMdd",
+      "parsePvr",
       "parseXyz",
       "PcdAsset",
       "PcdLoaderOptions",
@@ -1139,6 +1140,8 @@
       "dot4U8Packed",
       "DotScreenPass",
       "DoubleSide",
+      "DRACO_GLTF_CONFIG",
+      "DRACOLoader",
       "DragControls",
       "DrawableChild",
       "drawEffect",
@@ -1345,6 +1348,7 @@
       "klein",
       "KmzSceneLoaderOptions",
       "KTX2Exporter",
+      "KTX2Loader",
       "KTXLoader",
       "LABEL_NODE_TYPE",
       "LatheGeometry",
@@ -1692,6 +1696,7 @@
       "ProjectorLight",
       "PropertyBinding",
       "PropertyMixer",
+      "PVRLoader",
       "QuadraticBezierCurve",
       "QuadraticBezierCurve3",
       "Quaternion",
@@ -1858,6 +1863,7 @@
       "SurfaceInteraction",
       "SurfaceObserver",
       "SurfaceResize",
+      "SVGLoader",
       "Switch",
       "tan",
       "tangentGeometry",

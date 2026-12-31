@@ -4878,7 +4878,7 @@
           },
           {
             "file": "./pvr.js",
-            "imports": ["createPvrLoader", "PvrMip", "PvrTexture"],
+            "imports": ["createPvrLoader", "parsePvr", "PvrMip", "PvrTexture"],
             "reExport": true
           },
           {
@@ -5521,6 +5521,7 @@
           "SpzAsset",
           "SpzOptions",
           "createPvrLoader",
+          "parsePvr",
           "PvrMip",
           "PvrTexture",
           "BlockTextureAsset",
@@ -5912,6 +5913,7 @@
           "SpzAsset",
           "SpzOptions",
           "createPvrLoader",
+          "parsePvr",
           "PvrMip",
           "PvrTexture",
           "BlockTextureAsset",
@@ -8344,9 +8346,9 @@
           }
         ],
         "workspaceDependencies": [],
-        "exports": ["createPvrLoader"],
+        "exports": ["parsePvr", "createPvrLoader"],
         "interfaces": ["PvrMip", "PvrTexture"],
-        "functions": ["createPvrLoader"]
+        "functions": ["parsePvr", "createPvrLoader"]
       },
       "packages/assets/src/quoted-text.ts": {
         "description": "Finds the end of a double-quoted string that starts at `start`: the index",
@@ -24054,6 +24056,50 @@
         "exports": ["DDSLoader"],
         "classes": ["DDSLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts": {
+        "description": "Decodes standalone `.drc` meshes/point clouds and glTF `KHR_draco_mesh_compression`",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferAttribute", "BufferGeometry"]
+          },
+          {
+            "file": "../../console.js",
+            "imports": ["reportLoadFailure"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["LinearSRGBColorSpace", "SRGBColorSpace"]
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "binaryLoader",
+              "createDracoLoader",
+              "createDracoPrimitiveDecoder",
+              "DEFAULT_MAXIMUM_BYTES",
+              "AssetLoadOptions",
+              "AssetManager",
+              "DracoAttributeIds",
+              "DracoDecoder",
+              "DracoFileDecoderModule"
+            ]
+          }
+        ],
+        "exports": ["DRACO_GLTF_CONFIG", "DRACOLoader"],
+        "classes": ["DRACOLoader"],
+        "interfaces": ["DracoDecoderConfig", "DracoTaskConfig"],
+        "constants": ["DRACO_GLTF_CONFIG"]
+      },
       "packages/fourjs/src/compat/addons/loaders/EXRLoader.ts": {
         "description": "EXRLoader module",
         "externalDependencies": [],
@@ -24169,6 +24215,16 @@
             "imports": ["Loader"]
           },
           {
+            "file": "./DRACOLoader.js",
+            "imports": ["DRACOLoader"],
+            "typeOnly": true
+          },
+          {
+            "file": "./KTX2Loader.js",
+            "imports": ["KTX2Loader"],
+            "typeOnly": true
+          },
+          {
             "file": "./gltf-scene.js",
             "imports": ["convertGltf", "GLTF"]
           },
@@ -24191,6 +24247,8 @@
               "probeImage",
               "AssetLoadOptions",
               "AssetRequestOptions",
+              "BasisTranscoder",
+              "DracoDecoder",
               "GltfMeshoptDecoder",
               "TexelDecodeLike"
             ]
@@ -24303,6 +24361,77 @@
         ],
         "exports": ["IESLoader"],
         "classes": ["IESLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts": {
+        "description": "Loads raw Vulkan-format, GPU block-compressed (BC/ETC2/ASTC), and Basis Universal",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-texture.js",
+            "imports": [
+              "CompressedArrayTexture",
+              "CompressedCubeTexture",
+              "CompressedTexture"
+            ]
+          },
+          {
+            "file": "../../constants.js",
+            "imports": ["FloatType", "HalfFloatType"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": [
+              "Data3DTexture",
+              "DataTexture",
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "LinearSRGBColorSpace",
+              "NoColorSpace",
+              "RedFormat",
+              "RGFormat",
+              "RGBAFormat",
+              "SRGBColorSpace",
+              "UnsignedByteType",
+              "BlockFace",
+              "BlockMip"
+            ]
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "binaryLoader",
+              "createBoundedBasisTranscoder",
+              "createKtx2BlockLoader",
+              "createKtx2ImageLoader",
+              "DEFAULT_MAXIMUM_BYTES",
+              "parseKtx2",
+              "AssetLoadOptions",
+              "AssetManager",
+              "BasisTranscoder",
+              "Ktx2BlockAsset"
+            ]
+          },
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": [
+              "registerExtendedTextureFormats",
+              "textureBlockLayouts",
+              "TextureBlockFormat"
+            ]
+          }
+        ],
+        "exports": ["KTX2Loader"],
+        "classes": ["KTX2Loader"],
+        "interfaces": ["Ktx2TranscoderConfig"]
       },
       "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts": {
         "description": "KTXLoader module",
@@ -24687,6 +24816,44 @@
         "exports": ["PLYLoader"],
         "classes": ["PLYLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts": {
+        "description": "PVRLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../compressed-loader.js",
+            "imports": ["CompressedTextureLoader", "DecodedBlocks"]
+          },
+          {
+            "file": "../../constants.js",
+            "imports": [
+              "RGBA_PVRTC_2BPPV1_Format",
+              "RGBA_PVRTC_4BPPV1_Format",
+              "RGB_PVRTC_2BPPV1_Format",
+              "RGB_PVRTC_4BPPV1_Format"
+            ]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["SRGBColorSpace", "BlockMip"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["parsePvr"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["DEFAULT_RASTER_MAXIMUM_BYTES"]
+          }
+        ],
+        "exports": ["PVRLoader"],
+        "classes": ["PVRLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/RGBELoader.ts": {
         "description": "RGBELoader module",
         "externalDependencies": [],
@@ -24729,6 +24896,50 @@
         ],
         "exports": ["STLLoader"],
         "classes": ["STLLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts": {
+        "description": "Loads SVG documents into compatibility {@link ShapePath}s and stroke meshes",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color", "DoubleSide", "MeshBasicMaterial"]
+          },
+          {
+            "file": "../../file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferAttribute", "BufferGeometry"]
+          },
+          {
+            "file": "../../shapes.js",
+            "imports": ["ShapePath", "Shape"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["textLoader", "AssetLoadOptions", "AssetManager"]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "expandStroke",
+              "parseSvgDocument",
+              "PathCommand",
+              "StrokeLineCap",
+              "StrokeLineJoin"
+            ]
+          }
+        ],
+        "exports": ["SVGLoader"],
+        "classes": ["SVGLoader"],
+        "interfaces": ["SVGStrokeStyle", "SVGResult"]
       },
       "packages/fourjs/src/compat/addons/loaders/TGALoader.ts": {
         "description": "TGALoader module",
@@ -25050,13 +25261,8 @@
             "imports": ["Group", "Object3D"]
           },
           {
-            "file": "../../texture.js",
-            "imports": ["DataTexture"],
-            "typeOnly": true
-          },
-          {
             "file": "./gltf-surface.js",
-            "imports": ["gltfExtras", "gltfSurface"]
+            "imports": ["gltfExtras", "gltfSurface", "GltfCompatTexture"]
           }
         ],
         "workspaceDependencies": [
@@ -25114,6 +25320,10 @@
             "imports": ["Color", "DoubleSide", "FrontSide", "MeshBasicMaterial"]
           },
           {
+            "file": "../../compressed-texture.js",
+            "imports": ["CompressedTexture"]
+          },
+          {
             "file": "../../primitive-materials.js",
             "imports": ["LineBasicMaterial", "PointsMaterial"]
           },
@@ -25127,7 +25337,8 @@
               "DataTexture",
               "NearestFilter",
               "RepeatWrapping",
-              "SRGBColorSpace"
+              "SRGBColorSpace",
+              "BlockMip"
             ]
           }
         ],
@@ -25136,6 +25347,15 @@
             "package": "@fourjs/assets",
             "directory": "packages/assets",
             "imports": ["GltfMaterialRecord"]
+          },
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": [
+              "registerExtendedTextureFormats",
+              "textureBlockLayouts",
+              "TextureBlockFormat"
+            ]
           },
           {
             "package": "@fourjs/materials",
@@ -26941,6 +27161,10 @@
             "imports": ["CompressedTexture", "CompressedCubeTexture"]
           },
           {
+            "file": "./constants.js",
+            "imports": ["RGB_PVRTC_4BPPV1_Format", "RGBA_PVRTC_2BPPV1_Format"]
+          },
+          {
             "file": "./console.js",
             "imports": ["reportLoadFailure"]
           },
@@ -26949,10 +27173,15 @@
             "imports": ["Loader"]
           },
           {
+            "file": "./texture-utils.js",
+            "imports": ["TextureUtils"]
+          },
+          {
             "file": "./texture.js",
             "imports": [
               "LinearFilter",
               "SRGBColorSpace",
+              "UnsignedByteType",
               "BlockFace",
               "BlockMip"
             ]
@@ -88118,6 +88347,7 @@
         "packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts",
         "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/EXRLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/FontLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts",
@@ -88125,6 +88355,7 @@
         "packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/HDRLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/IESLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
         "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/LUTCubeLoader.ts",
@@ -88136,8 +88367,10 @@
         "packages/fourjs/src/compat/addons/loaders/PCDLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PDBLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/RGBELoader.ts",
         "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts",

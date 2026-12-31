@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4755,
+    "totalFiles": 4760,
     "totalModules": 6,
-    "totalExports": 15613
+    "totalExports": 15627
   },
   "modules": {
     "benchmarks": {
@@ -15028,6 +15028,58 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-asset-codecs.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": ["node:fs", "node:vm"],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveTextureCount", "textureMemoryBytes"],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/recorded.mjs",
+            "imports": ["recorded"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/exporters/KTX2Exporter.ts",
+            "imports": ["KTX2Exporter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
+            "imports": ["GLTFLoader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
+            "imports": ["DRACOLoader", "DRACO_GLTF_CONFIG"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
+            "imports": ["KTX2Loader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts",
+            "imports": ["PVRLoader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
+            "imports": ["SVGLoader"],
             "typeOnly": false
           }
         ],
@@ -93075,7 +93127,7 @@
           },
           {
             "file": "packages/assets/src/pvr.ts",
-            "imports": ["createPvrLoader", "PvrMip", "PvrTexture"],
+            "imports": ["createPvrLoader", "parsePvr", "PvrMip", "PvrTexture"],
             "typeOnly": false
           },
           {
@@ -93695,6 +93747,7 @@
           "SpzAsset",
           "SpzOptions",
           "createPvrLoader",
+          "parsePvr",
           "PvrMip",
           "PvrTexture",
           "BlockTextureAsset",
@@ -95917,7 +95970,7 @@
             "typeOnly": false
           }
         ],
-        "exports": ["PvrMip", "PvrTexture", "createPvrLoader"]
+        "exports": ["PvrMip", "PvrTexture", "parsePvr", "createPvrLoader"]
       },
       "packages/assets/src/quoted-text.ts": {
         "externalDependencies": [],
@@ -102099,6 +102152,53 @@
         ],
         "exports": ["DDSLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/assets/src/index.ts",
+            "imports": [
+              "binaryLoader",
+              "createDracoLoader",
+              "createDracoPrimitiveDecoder",
+              "DEFAULT_MAXIMUM_BYTES",
+              "AssetLoadOptions",
+              "AssetManager",
+              "DracoAttributeIds",
+              "DracoDecoder",
+              "DracoFileDecoderModule"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferAttribute", "BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/console.ts",
+            "imports": ["reportLoadFailure"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["LinearSRGBColorSpace", "SRGBColorSpace"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+            "imports": ["ModelLoader"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "DRACO_GLTF_CONFIG",
+          "DracoDecoderConfig",
+          "DracoTaskConfig",
+          "DRACOLoader"
+        ]
+      },
       "packages/fourjs/src/compat/addons/loaders/EXRLoader.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -102215,6 +102315,8 @@
               "probeImage",
               "AssetLoadOptions",
               "AssetRequestOptions",
+              "BasisTranscoder",
+              "DracoDecoder",
               "GltfMeshoptDecoder",
               "TexelDecodeLike"
             ],
@@ -102224,6 +102326,16 @@
             "file": "packages/fourjs/src/compat/file-loader.ts",
             "imports": ["Loader"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
+            "imports": ["DRACOLoader"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
+            "imports": ["KTX2Loader"],
+            "typeOnly": true
           },
           {
             "file": "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
@@ -102338,6 +102450,76 @@
           }
         ],
         "exports": ["IESLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/assets/src/index.ts",
+            "imports": [
+              "binaryLoader",
+              "createBoundedBasisTranscoder",
+              "createKtx2BlockLoader",
+              "createKtx2ImageLoader",
+              "DEFAULT_MAXIMUM_BYTES",
+              "parseKtx2",
+              "AssetLoadOptions",
+              "AssetManager",
+              "BasisTranscoder",
+              "Ktx2BlockAsset"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": [
+              "registerExtendedTextureFormats",
+              "textureBlockLayouts",
+              "TextureBlockFormat"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/compressed-texture.ts",
+            "imports": [
+              "CompressedArrayTexture",
+              "CompressedCubeTexture",
+              "CompressedTexture"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["FloatType", "HalfFloatType"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": [
+              "Data3DTexture",
+              "DataTexture",
+              "LinearFilter",
+              "LinearMipmapLinearFilter",
+              "LinearSRGBColorSpace",
+              "NoColorSpace",
+              "RedFormat",
+              "RGFormat",
+              "RGBAFormat",
+              "SRGBColorSpace",
+              "UnsignedByteType",
+              "BlockFace",
+              "BlockMip"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+            "imports": ["ModelLoader"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["KTX2Texture", "Ktx2TranscoderConfig", "KTX2Loader"]
       },
       "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts": {
         "externalDependencies": [],
@@ -102708,6 +102890,43 @@
         ],
         "exports": ["PLYLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/assets/src/index.ts",
+            "imports": ["parsePvr"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["DEFAULT_RASTER_MAXIMUM_BYTES"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/compressed-loader.ts",
+            "imports": ["CompressedTextureLoader", "DecodedBlocks"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": [
+              "RGBA_PVRTC_2BPPV1_Format",
+              "RGBA_PVRTC_4BPPV1_Format",
+              "RGB_PVRTC_2BPPV1_Format",
+              "RGB_PVRTC_4BPPV1_Format"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["SRGBColorSpace", "BlockMip"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["PVRLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/RGBELoader.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -102746,6 +102965,49 @@
           }
         ],
         "exports": ["STLLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/assets/src/index.ts",
+            "imports": ["textLoader", "AssetLoadOptions", "AssetManager"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": [
+              "expandStroke",
+              "parseSvgDocument",
+              "PathCommand",
+              "StrokeLineCap",
+              "StrokeLineJoin"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "DoubleSide", "MeshBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/file-loader.ts",
+            "imports": ["Loader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferAttribute", "BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/shapes.ts",
+            "imports": ["ShapePath", "Shape"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SVGStrokeStyle", "SVGResult", "SVGLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/TGALoader.ts": {
         "externalDependencies": [],
@@ -103110,13 +103372,8 @@
             "typeOnly": false
           },
           {
-            "file": "packages/fourjs/src/compat/texture.ts",
-            "imports": ["DataTexture"],
-            "typeOnly": true
-          },
-          {
             "file": "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
-            "imports": ["gltfExtras", "gltfSurface"],
+            "imports": ["gltfExtras", "gltfSurface", "GltfCompatTexture"],
             "typeOnly": false
           }
         ],
@@ -103130,6 +103387,15 @@
             "file": "packages/assets/src/index.ts",
             "imports": ["GltfMaterialRecord"],
             "typeOnly": true
+          },
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": [
+              "registerExtendedTextureFormats",
+              "textureBlockLayouts",
+              "TextureBlockFormat"
+            ],
+            "typeOnly": false
           },
           {
             "file": "packages/materials/src/index.ts",
@@ -103157,6 +103423,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/compressed-texture.ts",
+            "imports": ["CompressedTexture"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/primitive-materials.ts",
             "imports": ["LineBasicMaterial", "PointsMaterial"],
             "typeOnly": false
@@ -103172,12 +103443,13 @@
               "DataTexture",
               "NearestFilter",
               "RepeatWrapping",
-              "SRGBColorSpace"
+              "SRGBColorSpace",
+              "BlockMip"
             ],
             "typeOnly": false
           }
         ],
-        "exports": ["gltfExtras", "gltfSurface"]
+        "exports": ["GltfCompatTexture", "gltfExtras", "gltfSurface"]
       },
       "packages/fourjs/src/compat/addons/loaders/numeric-texture.ts": {
         "externalDependencies": [],
@@ -104858,6 +105130,11 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/constants.ts",
+            "imports": ["RGB_PVRTC_4BPPV1_Format", "RGBA_PVRTC_2BPPV1_Format"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/console.ts",
             "imports": ["reportLoadFailure"],
             "typeOnly": false
@@ -104868,10 +105145,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/compat/texture-utils.ts",
+            "imports": ["TextureUtils"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/compat/texture.ts",
             "imports": [
               "LinearFilter",
               "SRGBColorSpace",
+              "UnsignedByteType",
               "BlockFace",
               "BlockMip"
             ],
@@ -165997,33 +166280,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4755,
-    "totalSourceFiles": 4755,
+    "totalTypeScriptFiles": 4760,
+    "totalSourceFiles": 4760,
     "totalModules": 6,
-    "totalLinesOfCode": 1203229,
-    "totalExports": 15613,
-    "entryRoots": 172,
-    "reachableFiles": 1681,
+    "totalLinesOfCode": 1205074,
+    "totalExports": 15627,
+    "entryRoots": 176,
+    "reachableFiles": 1685,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 1,
     "typeOnlyCircularDeps": 31,
-    "totalTypeOnlyImports": 2342,
+    "totalTypeOnlyImports": 2343,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 202,
+    "unusedExportsCount": 208,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 1,
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 2,
     "typeOnlyFilesInCycles": 42,
-    "totalClasses": 1023,
-    "totalInterfaces": 2047,
-    "totalFunctions": 4027,
+    "totalClasses": 1027,
+    "totalInterfaces": 2052,
+    "totalFunctions": 4028,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2298,
-    "totalReExports": 5554
+    "totalConstants": 2299,
+    "totalReExports": 5555
   },
   "reachability": {
     "roots": [
@@ -166167,6 +166450,10 @@
       "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
       "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
       "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts",
+      "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
+      "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
+      "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts",
+      "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -166200,7 +166487,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1681,
+    "reachableCount": 1685,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

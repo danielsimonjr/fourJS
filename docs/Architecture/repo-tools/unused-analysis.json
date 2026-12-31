@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 202,
+    "unusedExportCount": 208,
     "unreferencedAnywhereCount": 14,
-    "referencedInModuleCount": 188,
+    "referencedInModuleCount": 194,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -202,7 +202,15 @@
       "TextGeometryParameters"
     ],
     "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts": ["BVH"],
+    "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts": [
+      "DracoDecoderConfig",
+      "DracoTaskConfig"
+    ],
     "packages/fourjs/src/compat/addons/loaders/FontLoader.ts": ["FontData"],
+    "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts": [
+      "KTX2Texture",
+      "Ktx2TranscoderConfig"
+    ],
     "packages/fourjs/src/compat/addons/loaders/MD2Loader.ts": ["MD2Geometry"],
     "packages/fourjs/src/compat/addons/loaders/MDDLoader.ts": ["MDD"],
     "packages/fourjs/src/compat/addons/loaders/MTLLoader.ts": [
@@ -211,6 +219,10 @@
     "packages/fourjs/src/compat/addons/loaders/PDBLoader.ts": [
       "PDB",
       "PDBAtom"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts": [
+      "SVGResult",
+      "SVGStrokeStyle"
     ],
     "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts": [
       "Chunk",

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 223 files
+- **packages/fourjs/compat**: 227 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -2164,7 +2164,7 @@ The codebase is organized into the following modules:
 | `./rgbe-export.js`          | `exportRgbe`                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
 | `./gaussian-splat.js`       | `createSplatLoader, GaussianSplatAsset`                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./spz.js`                  | `createSpzLoader, SpzAsset, SpzOptions`                                                                                                                                                                                                                                                                                                                          | Re-export             |
-| `./pvr.js`                  | `createPvrLoader, PvrMip, PvrTexture`                                                                                                                                                                                                                                                                                                                            | Re-export             |
+| `./pvr.js`                  | `createPvrLoader, parsePvr, PvrMip, PvrTexture`                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./legacy-block-loader.js`  | `BlockTextureAsset, BlockTextureFileOptions`                                                                                                                                                                                                                                                                                                                     | Re-export (type-only) |
 | `./ktx1.js`                 | `createKtx1BlockLoader, Ktx1BlockAsset, createKtx1TextureLoader, Ktx1TextureOptions`                                                                                                                                                                                                                                                                             | Re-export             |
 | `./dds.js`                  | `createDdsBlockLoader, createDdsTextureLoader, DdsTextureOptions`                                                                                                                                                                                                                                                                                                | Re-export             |
@@ -2272,12 +2272,12 @@ The codebase is organized into the following modules:
   ExrLoaderOptions, ExrExportOptions, ExrWindow, ExrCompression, exportKtx2, Ktx2Image,
   createKtx2BlockLoader, Ktx2BlockOptions, Ktx2BlockAsset, createKtx2ImageLoader, Ktx2ImageAsset,
   Ktx2ImageOptions, exportRgbe, createSplatLoader, GaussianSplatAsset, createSpzLoader, SpzAsset,
-  SpzOptions, createPvrLoader, PvrMip, PvrTexture, BlockTextureAsset, BlockTextureFileOptions,
-  createKtx1BlockLoader, Ktx1BlockAsset, createKtx1TextureLoader, Ktx1TextureOptions,
-  createDdsBlockLoader, createDdsTextureLoader, DdsTextureOptions, createTiffTextureLoader,
-  TiffTextureOptions, createTgaTextureLoader, TgaTextureOptions, createGaussianSplatPlyLoader,
-  GaussianSplatPlyAsset, createPlyLoader, PlyAsset, PlyLoaderOptions, PlyPropertyArray,
-  createRgbeLoader, RgbeAsset, RgbeLoader, RgbeLoaderOptions, equirectangularToCube,
+  SpzOptions, createPvrLoader, parsePvr, PvrMip, PvrTexture, BlockTextureAsset,
+  BlockTextureFileOptions, createKtx1BlockLoader, Ktx1BlockAsset, createKtx1TextureLoader,
+  Ktx1TextureOptions, createDdsBlockLoader, createDdsTextureLoader, DdsTextureOptions,
+  createTiffTextureLoader, TiffTextureOptions, createTgaTextureLoader, TgaTextureOptions,
+  createGaussianSplatPlyLoader, GaussianSplatPlyAsset, createPlyLoader, PlyAsset, PlyLoaderOptions,
+  PlyPropertyArray, createRgbeLoader, RgbeAsset, RgbeLoader, RgbeLoaderOptions, equirectangularToCube,
   EquirectangularCubeOptions, LinearCubeSource, LinearPanorama, createCubeLutLoader, parseCubeLut,
   parse3dlLut, create3dlLutLoader, sampleCubeLut, cubeLutTextureSource, CubeLut, createMddLoader,
   parseMdd, MddAsset, MddLoaderOptions, createBvhLoader, parseBvh, BvhAsset, BvhChannel, BvhJoint,
@@ -3556,7 +3556,7 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Interfaces: `PvrMip`, `PvrTexture`
-- Functions: `createPvrLoader`
+- Functions: `parsePvr`, `createPvrLoader`
 
 ---
 
@@ -11740,6 +11740,31 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts` - Decodes standalone `.drc` meshes/point clouds and glTF `KHR_draco_mesh_compression`
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/assets` | `binaryLoader, createDracoLoader, createDracoPrimitiveDecoder, DEFAULT_MAXIMUM_BYTES, AssetLoadOptions, AssetManager, DracoAttributeIds, DracoDecoder, DracoFileDecoderModule` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                | Type   |
+| ---------------------- | -------------------------------------- | ------ |
+| `../../geometry.js`    | `BufferAttribute, BufferGeometry`      | Import |
+| `../../console.js`     | `reportLoadFailure`                    | Import |
+| `../../texture.js`     | `LinearSRGBColorSpace, SRGBColorSpace` | Import |
+| `./geometry-loader.js` | `ModelLoader`                          | Import |
+
+**Exports:**
+
+- Classes: `DRACOLoader`
+- Interfaces: `DracoDecoderConfig`, `DracoTaskConfig`
+- Constants: `DRACO_GLTF_CONFIG`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/EXRLoader.ts` - EXRLoader module
 
 **Workspace Dependencies:**
@@ -11813,9 +11838,9 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/assets` | `AssetManager, binaryLoader, createGltfLoader, DEFAULT_MAXIMUM_BYTES, probeImage, AssetLoadOptions, AssetRequestOptions, GltfMeshoptDecoder, TexelDecodeLike` |
+| Package          | Import                                                                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `AssetManager, binaryLoader, createGltfLoader, DEFAULT_MAXIMUM_BYTES, probeImage, AssetLoadOptions, AssetRequestOptions, BasisTranscoder, DracoDecoder, GltfMeshoptDecoder, TexelDecodeLike` |
 
 **Internal Dependencies:**
 
@@ -11823,6 +11848,8 @@ The codebase is organized into the following modules:
 | ---------------------- | ------------------- | --------------------- |
 | `../../console.js`     | `reportLoadFailure` | Import                |
 | `../../file-loader.js` | `Loader`            | Import                |
+| `./DRACOLoader.js`     | `DRACOLoader`       | Import (type-only)    |
+| `./KTX2Loader.js`      | `KTX2Loader`        | Import (type-only)    |
 | `./gltf-scene.js`      | `convertGltf, GLTF` | Import                |
 | `./gltf-scene.js`      | `GLTF`              | Re-export (type-only) |
 
@@ -11897,6 +11924,32 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `IESLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts` - Loads raw Vulkan-format, GPU block-compressed (BC/ETC2/ASTC), and Basis Universal
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `binaryLoader, createBoundedBasisTranscoder, createKtx2BlockLoader, createKtx2ImageLoader, DEFAULT_MAXIMUM_BYTES, parseKtx2, AssetLoadOptions, AssetManager, BasisTranscoder, Ktx2BlockAsset` |
+| `@fourjs/core`   | `registerExtendedTextureFormats, textureBlockLayouts, TextureBlockFormat`                                                                                                                     |
+
+**Internal Dependencies:**
+
+| File                          | Imports                                                                                                                                                                                          | Type   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `../../compressed-texture.js` | `CompressedArrayTexture, CompressedCubeTexture, CompressedTexture`                                                                                                                               | Import |
+| `../../constants.js`          | `FloatType, HalfFloatType`                                                                                                                                                                       | Import |
+| `../../texture.js`            | `Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, NoColorSpace, RedFormat, RGFormat, RGBAFormat, SRGBColorSpace, UnsignedByteType, BlockFace, BlockMip` | Import |
+| `./geometry-loader.js`        | `ModelLoader`                                                                                                                                                                                    | Import |
+
+**Exports:**
+
+- Classes: `KTX2Loader`
+- Interfaces: `Ktx2TranscoderConfig`
+- Types: `KTX2Texture`
 
 ---
 
@@ -12155,6 +12208,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/PVRLoader.ts` - PVRLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                         |
+| ---------------- | ------------------------------ |
+| `@fourjs/assets` | `parsePvr`                     |
+| `@fourjs/render` | `DEFAULT_RASTER_MAXIMUM_BYTES` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                                                                | Type   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ | ------ |
+| `../../compressed-loader.js` | `CompressedTextureLoader, DecodedBlocks`                                                               | Import |
+| `../../constants.js`         | `RGBA_PVRTC_2BPPV1_Format, RGBA_PVRTC_4BPPV1_Format, RGB_PVRTC_2BPPV1_Format, RGB_PVRTC_4BPPV1_Format` | Import |
+| `../../texture.js`           | `SRGBColorSpace, BlockMip`                                                                             | Import |
+
+**Exports:**
+
+- Classes: `PVRLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/RGBELoader.ts` - RGBELoader module
 
 **Internal Dependencies:**
@@ -12188,6 +12264,31 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `STLLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/SVGLoader.ts` - Loads SVG documents into compatibility {@link ShapePath}s and stroke meshes
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                       |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `@fourjs/assets`   | `textLoader, AssetLoadOptions, AssetManager`                                 |
+| `@fourjs/geometry` | `expandStroke, parseSvgDocument, PathCommand, StrokeLineCap, StrokeLineJoin` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                | Type   |
+| ---------------------- | -------------------------------------- | ------ |
+| `../../basic.js`       | `Color, DoubleSide, MeshBasicMaterial` | Import |
+| `../../file-loader.js` | `Loader`                               | Import |
+| `../../geometry.js`    | `BufferAttribute, BufferGeometry`      | Import |
+| `../../shapes.js`      | `ShapePath, Shape`                     | Import |
+
+**Exports:**
+
+- Classes: `SVGLoader`
+- Interfaces: `SVGStrokeStyle`, `SVGResult`
 
 ---
 
@@ -12368,23 +12469,22 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                           | Imports                                                                                                                                   | Type               |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `../../../gltf.js`             | `instantiateEditableGltf`                                                                                                                 | Import             |
-| `../../animation.js`           | `AnimationClip, NumberKeyframeTrack, KeyframeTrack, InterpolateDiscrete, InterpolateLinear, QuaternionKeyframeTrack, VectorKeyframeTrack` | Import             |
-| `../../basic.js`               | `Color`                                                                                                                                   | Import             |
-| `../../morph-targets.js`       | `gltfMorphs`                                                                                                                              | Import             |
-| `../../cameras.js`             | `Camera, OrthographicCamera, PerspectiveCamera`                                                                                           | Import             |
-| `../../geometry.js`            | `BufferAttribute, BufferGeometry`                                                                                                         | Import             |
-| `../../lights.js`              | `DirectionalLight, PointLight, SpotLight`                                                                                                 | Import             |
-| `../../mesh.js`                | `Mesh, MeshSurface`                                                                                                                       | Import             |
-| `../../skinning.js`            | `Bone, Skeleton, SkinnedMesh`                                                                                                             | Import             |
-| `../../primitives.js`          | `Line, LineLoop, LineSegments, Points`                                                                                                    | Import             |
-| `../../primitive-materials.js` | `LineBasicMaterial, PointsMaterial`                                                                                                       | Import             |
-| `../../math.js`                | `Matrix4, Vector3`                                                                                                                        | Import             |
-| `../../object3d.js`            | `Group, Object3D`                                                                                                                         | Import             |
-| `../../texture.js`             | `DataTexture`                                                                                                                             | Import (type-only) |
-| `./gltf-surface.js`            | `gltfExtras, gltfSurface`                                                                                                                 | Import             |
+| File                           | Imports                                                                                                                                   | Type   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `../../../gltf.js`             | `instantiateEditableGltf`                                                                                                                 | Import |
+| `../../animation.js`           | `AnimationClip, NumberKeyframeTrack, KeyframeTrack, InterpolateDiscrete, InterpolateLinear, QuaternionKeyframeTrack, VectorKeyframeTrack` | Import |
+| `../../basic.js`               | `Color`                                                                                                                                   | Import |
+| `../../morph-targets.js`       | `gltfMorphs`                                                                                                                              | Import |
+| `../../cameras.js`             | `Camera, OrthographicCamera, PerspectiveCamera`                                                                                           | Import |
+| `../../geometry.js`            | `BufferAttribute, BufferGeometry`                                                                                                         | Import |
+| `../../lights.js`              | `DirectionalLight, PointLight, SpotLight`                                                                                                 | Import |
+| `../../mesh.js`                | `Mesh, MeshSurface`                                                                                                                       | Import |
+| `../../skinning.js`            | `Bone, Skeleton, SkinnedMesh`                                                                                                             | Import |
+| `../../primitives.js`          | `Line, LineLoop, LineSegments, Points`                                                                                                    | Import |
+| `../../primitive-materials.js` | `LineBasicMaterial, PointsMaterial`                                                                                                       | Import |
+| `../../math.js`                | `Matrix4, Vector3`                                                                                                                        | Import |
+| `../../object3d.js`            | `Group, Object3D`                                                                                                                         | Import |
+| `./gltf-surface.js`            | `gltfExtras, gltfSurface, GltfCompatTexture`                                                                                              | Import |
 
 **Exports:**
 
@@ -12397,24 +12497,27 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package             | Import                                     |
-| ------------------- | ------------------------------------------ |
-| `@fourjs/assets`    | `GltfMaterialRecord`                       |
-| `@fourjs/materials` | `STANDARD_TEXTURE_SLOTS, StandardMaterial` |
-| `@fourjs/render`    | `Texture`                                  |
+| Package             | Import                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `@fourjs/assets`    | `GltfMaterialRecord`                                                      |
+| `@fourjs/core`      | `registerExtendedTextureFormats, textureBlockLayouts, TextureBlockFormat` |
+| `@fourjs/materials` | `STANDARD_TEXTURE_SLOTS, StandardMaterial`                                |
+| `@fourjs/render`    | `Texture`                                                                 |
 
 **Internal Dependencies:**
 
-| File                                 | Imports                                                      | Type   |
-| ------------------------------------ | ------------------------------------------------------------ | ------ |
-| `../../../three-texture-sampling.js` | `filters, wraps`                                             | Import |
-| `../../basic.js`                     | `Color, DoubleSide, FrontSide, MeshBasicMaterial`            | Import |
-| `../../primitive-materials.js`       | `LineBasicMaterial, PointsMaterial`                          | Import |
-| `../../standard.js`                  | `MeshPhysicalMaterial, MeshStandardMaterial`                 | Import |
-| `../../texture.js`                   | `DataTexture, NearestFilter, RepeatWrapping, SRGBColorSpace` | Import |
+| File                                 | Imports                                                                | Type   |
+| ------------------------------------ | ---------------------------------------------------------------------- | ------ |
+| `../../../three-texture-sampling.js` | `filters, wraps`                                                       | Import |
+| `../../basic.js`                     | `Color, DoubleSide, FrontSide, MeshBasicMaterial`                      | Import |
+| `../../compressed-texture.js`        | `CompressedTexture`                                                    | Import |
+| `../../primitive-materials.js`       | `LineBasicMaterial, PointsMaterial`                                    | Import |
+| `../../standard.js`                  | `MeshPhysicalMaterial, MeshStandardMaterial`                           | Import |
+| `../../texture.js`                   | `DataTexture, NearestFilter, RepeatWrapping, SRGBColorSpace, BlockMip` | Import |
 
 **Exports:**
 
+- Types: `GltfCompatTexture`
 - Functions: `gltfExtras`, `gltfSurface`
 
 ---
@@ -13351,12 +13454,14 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                      | Imports                                             | Type   |
-| ------------------------- | --------------------------------------------------- | ------ |
-| `./compressed-texture.js` | `CompressedTexture, CompressedCubeTexture`          | Import |
-| `./console.js`            | `reportLoadFailure`                                 | Import |
-| `./file-loader.js`        | `Loader`                                            | Import |
-| `./texture.js`            | `LinearFilter, SRGBColorSpace, BlockFace, BlockMip` | Import |
+| File                      | Imports                                                               | Type   |
+| ------------------------- | --------------------------------------------------------------------- | ------ |
+| `./compressed-texture.js` | `CompressedTexture, CompressedCubeTexture`                            | Import |
+| `./constants.js`          | `RGB_PVRTC_4BPPV1_Format, RGBA_PVRTC_2BPPV1_Format`                   | Import |
+| `./console.js`            | `reportLoadFailure`                                                   | Import |
+| `./file-loader.js`        | `Loader`                                                              | Import |
+| `./texture-utils.js`      | `TextureUtils`                                                        | Import |
+| `./texture.js`            | `LinearFilter, SRGBColorSpace, UnsignedByteType, BlockFace, BlockMip` | Import |
 
 **Exports:**
 
@@ -36847,17 +36952,17 @@ The codebase is organized into the following modules:
 | `packages/fourjs/src/compat/math`               | 2 files      | 63 files   |
 | `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
 | `packages/render/src/render-target`             | 3 files      | 60 files   |
-| `packages/fourjs/src/compat/geometry`           | 10 files     | 50 files   |
+| `packages/fourjs/src/compat/geometry`           | 10 files     | 52 files   |
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
 | `packages/fourjs/src/compat/three`              | 56 files     | 1 file     |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/fourjs/src/compat/basic`              | 5 files      | 48 files   |
+| `packages/fourjs/src/compat/basic`              | 5 files      | 49 files   |
 | `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
+| `packages/fourjs/src/compat/texture`            | 7 files      | 45 files   |
 | `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
 | `packages/fourjs/src/compat/object3d`           | 6 files      | 45 files   |
-| `packages/fourjs/src/compat/texture`            | 7 files      | 43 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
@@ -36870,10 +36975,10 @@ The codebase is organized into the following modules:
 | `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
+| `packages/fourjs/src/compat/constants`          | 1 file       | 35 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
 | `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/fourjs/src/compat/constants`          | 1 file       | 32 files   |
 | `packages/fourjs/src/compat/mesh`               | 7 files      | 26 files   |
 | `packages/render/src/renderer`                  | 7 files      | 26 files   |
 | `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
@@ -37013,7 +37118,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...213 more]
+        N65[...217 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -37424,17 +37529,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4755    |
+| Total Source Files          | 4760    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1203229 |
-| Total Exports               | 15613   |
-| Total Re-exports            | 5554    |
-| Total Classes               | 1023    |
-| Total Interfaces            | 2047    |
-| Total Functions             | 4027    |
+| Total Lines of Code         | 1205074 |
+| Total Exports               | 15627   |
+| Total Re-exports            | 5555    |
+| Total Classes               | 1027    |
+| Total Interfaces            | 2052    |
+| Total Functions             | 4028    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2342    |
+| Type-only Imports           | 2343    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |

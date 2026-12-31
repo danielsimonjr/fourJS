@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4755,
+  "totalFiles": 4760,
   "byDisposition": {
     "reachable": 1509,
-    "build-entry": 172,
+    "build-entry": 176,
     "test-only": 4,
     "orphan": 12,
-    "test": 2780,
+    "test": 2781,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2780,
-    "src": 1697,
+    "tests": 2781,
+    "src": 1701,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 943,
+    "fourJS": 948,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -2484,7 +2484,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 532
+      "loc": 537
     },
     {
       "file": "packages/assets/src/jxl-bit-reader.ts",
@@ -2960,7 +2960,7 @@
       "package": "@fourjs/assets",
       "area": "src",
       "disposition": "reachable",
-      "loc": 116
+      "loc": 123
     },
     {
       "file": "packages/assets/src/quoted-text.ts",
@@ -6036,6 +6036,13 @@
       "loc": 14
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 281
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/EXRLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -6061,7 +6068,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 219
+      "loc": 253
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts",
@@ -6083,6 +6090,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 55
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 481
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
@@ -6162,6 +6176,13 @@
       "loc": 50
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 52
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/RGBELoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -6174,6 +6195,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 24
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 354
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
@@ -6229,14 +6257,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 347
+      "loc": 350
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 186
+      "loc": 213
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/numeric-texture.ts",
@@ -6439,7 +6467,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 190
+      "loc": 196
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -6544,7 +6572,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 199
+      "loc": 229
     },
     {
       "file": "packages/fourjs/src/compat/compressed-texture.ts",
@@ -6943,7 +6971,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 422
+      "loc": 425
     },
     {
       "file": "packages/fourjs/src/compat/skeleton.ts",
@@ -9226,6 +9254,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 247
+    },
+    {
+      "file": "packages/fourjs/tests/compat-asset-codecs.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 562
     },
     {
       "file": "packages/fourjs/tests/compat-attribute-edits.test.mjs",
