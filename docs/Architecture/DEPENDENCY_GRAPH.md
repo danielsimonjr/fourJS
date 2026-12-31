@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 71 files
+- **packages/fourjs/compat**: 79 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 354            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 362            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10997,6 +10997,118 @@ graph LR
 **Exports:**
 
 - Classes: `FlakesTexture`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/AST.ts` - AST module
+
+**Internal Dependencies:**
+
+| File                   | Imports                      | Type   |
+| ---------------------- | ---------------------------- | ------ |
+| `./TranspilerUtils.js` | `isBuiltinType, toFloatType` | Import |
+
+**Exports:**
+
+- Classes: `ASTNode`, `Program`, `Comment`, `Expression`, `Number`, `String`, `Accessor`, `StaticElement`, `DynamicElement`, `AccessorElements`, `Unary`, `Operator`, `Ternary`, `VariableDeclaration`, `Uniform`, `Varying`, `StructMember`, `StructDefinition`, `FunctionParameter`, `FunctionDeclaration`, `FunctionCall`, `Return`, `Conditional`, `SwitchCase`, `Switch`, `For`, `While`, `Break`, `Continue`, `Discard`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts` - Recursive-descent GLSL preprocessor and parser producing a structured {@link Program} AST.
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                                                                                                                                                                                                                                                                                                                  | Type   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./AST.js`             | `ASTNode, Accessor, AccessorElements, Break, Comment, Conditional, Continue, Discard, DynamicElement, Expression, For, FunctionCall, FunctionDeclaration, FunctionParameter, Number, Operator, Program, Return, StaticElement, String, StructDefinition, StructMember, Switch, SwitchCase, Ternary, Unary, Uniform, VariableDeclaration, Varying, While` | Import |
+| `./TranspilerUtils.js` | `isBuiltinType`                                                                                                                                                                                                                                                                                                                                          | Import |
+
+**Exports:**
+
+- Interfaces: `GLSLToken`
+- Default: `GLSLDecoder`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/Linker.ts` - Lexical scope resolver linking identifiers and function calls to declarations
+
+**Internal Dependencies:**
+
+| File       | Imports                                                                                                                                                                                                                 | Type   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./AST.js` | `ASTNode, Accessor, AccessorElements, Conditional, DynamicElement, Expression, For, FunctionCall, FunctionDeclaration, Operator, Program, Return, Switch, Ternary, Unary, Uniform, VariableDeclaration, Varying, While` | Import |
+
+**Exports:**
+
+- Default: `Linker`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts` - GLSL decoder specialization for ShaderToy shaders (`mainImage(out vec4 fragColor, in vec2 fragCoord)`).
+
+**Internal Dependencies:**
+
+| File               | Imports                                                      | Type   |
+| ------------------ | ------------------------------------------------------------ | ------ |
+| `./AST.js`         | `Accessor, FunctionDeclaration, Return, VariableDeclaration` | Import |
+| `./GLSLDecoder.js` | `GLSLDecoder`                                                | Import |
+
+**Exports:**
+
+- Default: `ShaderToyDecoder`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/Transpiler.ts` - Composable shader transpiler chaining a source decoder, lexical {@link Linker},
+
+**Internal Dependencies:**
+
+| File          | Imports   | Type               |
+| ------------- | --------- | ------------------ |
+| `./AST.js`    | `Program` | Import (type-only) |
+| `./Linker.js` | `Linker`  | Import             |
+
+**Exports:**
+
+- Interfaces: `TranspilerDecoder`, `TranspilerEncoder`
+- Default: `Transpiler`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts` - TranspilerUtils module
+
+**Exports:**
+
+- Functions: `isPrimitive`, `isBuiltinType`, `toFloatType`, `isExpression`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts` - Emits Three.js / fourJS TSL JavaScript source code from a parsed {@link Program} AST.
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                                                                                                                                                                                                                                                                     | Type   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./AST.js`             | `ASTNode, Accessor, AccessorElements, Break, Comment, Conditional, Continue, Discard, DynamicElement, Expression, For, FunctionCall, FunctionDeclaration, Number, Operator, Program, Return, StaticElement, String, StructDefinition, Switch, Ternary, Unary, Uniform, VariableDeclaration, Varying, While` | Import |
+| `./TranspilerUtils.js` | `isBuiltinType`                                                                                                                                                                                                                                                                                             | Import |
+
+**Exports:**
+
+- Default: `TSLEncoder`
+
+---
+
+### `packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts` - Emits WGSL shader source code from a parsed {@link Program} AST.
+
+**Internal Dependencies:**
+
+| File       | Imports                                                                                                                                                                                                                                                                                     | Type   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./AST.js` | `ASTNode, Accessor, AccessorElements, Break, Comment, Conditional, Continue, Discard, Expression, For, FunctionCall, FunctionDeclaration, Number, Operator, Program, Return, StaticElement, String, StructDefinition, Switch, Ternary, Unary, Uniform, VariableDeclaration, Varying, While` | Import |
+
+**Exports:**
+
+- Default: `WGSLEncoder`
 
 ---
 
@@ -31173,7 +31285,7 @@ graph TD
         N62[LightProbeGridHelper]
         N63[LightProbeGridHelperWebGL]
         N64[RapierHelper]
-        N65[...61 more]
+        N65[...69 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31575,17 +31687,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1530   |
+| Total TypeScript Files  | 1538   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 478353 |
-| Total Exports           | 9857   |
+| Total Lines of Code     | 481265 |
+| Total Exports           | 9891   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 820    |
-| Total Interfaces        | 1832   |
-| Total Functions         | 2639   |
-| Total Type Guards       | 70     |
+| Total Classes           | 850    |
+| Total Interfaces        | 1835   |
+| Total Functions         | 2643   |
+| Total Type Guards       | 73     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1463   |
+| Type-only Imports       | 1464   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

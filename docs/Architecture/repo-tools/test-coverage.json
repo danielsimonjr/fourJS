@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1542,
-    "totalTestFiles": 2012,
-    "testedCount": 1333,
+    "totalSourceFiles": 1550,
+    "totalTestFiles": 2013,
+    "testedCount": 1341,
     "untestedCount": 209,
-    "coveragePercent": "86.4",
+    "coveragePercent": "86.5",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1542,
-      "testedActive": 1333,
+      "activeFiles": 1550,
+      "testedActive": 1341,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.4",
+      "percent": "86.5",
       "breakdown": {
         "active_untested": 209
       }
@@ -523,6 +523,14 @@
     "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
     "packages/fourjs/src/compat/addons/physics/RapierPhysics.ts",
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+    "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+    "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+    "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
     "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
     "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
@@ -33005,6 +33013,30 @@
     ],
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/AST.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Linker.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
@@ -276456,6 +276488,16 @@
       "packages/fourjs/src/compat/cameras.ts",
       "packages/fourjs/src/compat/object3d.ts",
       "packages/fourjs/src/compat/math.ts"
+    ],
+    "packages/fourjs/tests/compat-transpiler.test.mjs": [
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts"
     ],
     "packages/fourjs/tests/compat-typed-attributes.test.mjs": [
       "packages/fourjs/src/compat/three.ts",

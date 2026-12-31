@@ -12,6 +12,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add 12 native-backed Three.js r187 add-on compatibility routes: `interaction/InteractionManager.js`, `lighting/LightProbeGrid.js`, `lighting/LightProbeGridWebGL.js`, `lighting/LightProbeGridUtils.js`, `helpers/LightProbeGridHelper.js`, `helpers/LightProbeGridHelperWebGL.js`, `lights/RectAreaLightUniformsLib.js`, `lights/RectAreaLightTexturesLib.js`, `lights/SunLight.js`, `lights/SunLightShadow.js`, `physics/RapierPhysics.js`, and `helpers/RapierHelper.js`.
 
+### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
+
+- Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.
