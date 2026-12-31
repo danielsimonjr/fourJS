@@ -33452,14 +33452,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -33956,7 +33956,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -33991,7 +33991,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -34054,7 +34054,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

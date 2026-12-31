@@ -171261,7 +171261,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -172053,7 +172058,7 @@
     "totalTypeScriptFiles": 4863,
     "totalSourceFiles": 4863,
     "totalModules": 6,
-    "totalLinesOfCode": 1223184,
+    "totalLinesOfCode": 1223478,
     "totalExports": 16056,
     "entryRoots": 248,
     "reachableFiles": 1770,

@@ -95,7 +95,35 @@ function selectPackages(packages, { selector, shard }) {
   return selected;
 }
 
-function runOne({ name, dir }, [command, ...args]) {
+function runnerArgs({ manifest }, command, args) {
+  if (process.env.RUNNER_ENVIRONMENT !== "self-hosted") return args;
+  const direct = command === "vitest" && args[0] === "run";
+  const script =
+    command === "bun" &&
+    args[0] === "run" &&
+    args[1] === "--silent" &&
+    args[2] === "test" &&
+    manifest.scripts?.test === "vitest run --passWithNoTests";
+  if (!direct && !script) return args;
+
+  // Several package sweeps and other repositories share a self-hosted CPU.
+  const result = [...args];
+  const add = (name, value) => {
+    if (!result.some((arg) => arg === name || arg.startsWith(name + "=")))
+      result.push(name + "=" + value);
+  };
+  if (!process.env.VITEST_MAX_WORKERS) add("--maxWorkers", 4);
+  if (script) {
+    // Functional tests can exceed the 5 s default under shared CPU load.
+    add("--testTimeout", 30000);
+    add("--hookTimeout", 30000);
+  }
+  return result;
+}
+
+function runOne(pkg, [command, ...originalArgs]) {
+  const { name, dir } = pkg;
+  const args = runnerArgs(pkg, command, originalArgs);
   console.log("\n▸ " + name);
   return new Promise((resolve) => {
     const child = spawn(command, args, {

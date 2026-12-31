@@ -4844,8 +4844,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/ci/parity-ledgers.mjs`                                              | (root)                 | tools      | tool        |   241 |
 | `tools/ci/preview-examples.mjs`                                            | (root)                 | tools      | tool        |    23 |
 | `tools/ci/preview-host.mjs`                                                | (root)                 | tools      | tool        |    18 |
-| `tools/ci/preview-merges.mjs`                                              | (root)                 | tools      | tool        |    94 |
-| `tools/ci/preview-merges.test.mjs`                                         | (root)                 | tests      | test        |    68 |
+| `tools/ci/preview-merges.mjs`                                              | (root)                 | tools      | tool        |   209 |
+| `tools/ci/preview-merges.test.mjs`                                         | (root)                 | tests      | test        |    72 |
 | `tools/ci/release-pr-tree.mjs`                                             | (root)                 | tools      | tool        |   166 |
 | `tools/ci/verified-pr.mjs`                                                 | (root)                 | tools      | tool        |   271 |
 | `tools/create-dependency-graph/build.mjs`                                  | (root)                 | tools      | tool        |    25 |
@@ -4916,12 +4916,12 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                   | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                             | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                        | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                         | (root)                 | tests      | test        |  2506 |
+| `tools/release-workflows.test.mjs`                                         | (root)                 | tests      | test        |  2567 |
 | `tools/render-guides.mjs`                                                  | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                             | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                                | (root)                 | tools      | tool        |    59 |
 | `tools/rerecord-rapier-0.20-goldens.mjs`                                   | (root)                 | tools      | tool        |    63 |
-| `tools/run-in-packages.mjs`                                                | (root)                 | tools      | tool        |   142 |
+| `tools/run-in-packages.mjs`                                                | (root)                 | tools      | tool        |   170 |
 | `tools/size-budgets.mjs`                                                   | (root)                 | tools      | tool        |   327 |
 | `tools/strip-comments.mjs`                                                 | (root)                 | tools      | tool        |   186 |
 | `tools/strip-comments.test.mjs`                                            | (root)                 | tests      | test        |   136 |
@@ -4930,7 +4930,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/workflow-expressions.mjs`                                           | (root)                 | tools      | tool        |   216 |
 | `tools/workflow-expressions.test.mjs`                                      | (root)                 | tests      | test        |   147 |
 | `tools/workspace-packages.mjs`                                             | (root)                 | tools      | tool        |    35 |
-| `tools/workspace-packages.test.mjs`                                        | (root)                 | tests      | test        |   166 |
+| `tools/workspace-packages.test.mjs`                                        | (root)                 | tests      | test        |   252 |
 | `tools/yaml.mjs`                                                           | (root)                 | tools      | tool        |    85 |
 | `tools/yaml.test.mjs`                                                      | (root)                 | tests      | test        |   123 |
 | `types/wasm/index.d.ts`                                                    | (root)                 | src        | build-entry |   115 |
