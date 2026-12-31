@@ -613,6 +613,15 @@ export {
   type CssLanguageServiceOptions,
 } from "./language/css-language-service.js";
 
+export {
+  analyzeHtmlText,
+  formatHtmlText,
+  registerHtmlLanguageFeatures,
+  type HtmlAnalysisResult,
+  type HtmlFormatOptions,
+  type HtmlLanguageServiceOptions,
+} from "./language/html-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4424
+  totalFiles: 4426
   totalModules: 6
-  totalExports: 14625
+  totalExports: 14637
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42762,6 +42762,26 @@ modules:
         - file: packages/ui/src/editor/index.ts
           imports:
             - ViewportManager
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-html-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - ModelRegistry
+            - Position
+            - Uri
+            - analyzeHtmlText
+            - formatHtmlText
+            - registerHtmlLanguageFeatures
           typeOnly: false
       exports: []
     packages/ui/tests/editor-interactive-widgets.test.ts:
@@ -125129,6 +125149,15 @@ modules:
             - CssFormatOptions
             - CssLanguageServiceOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/html-language-service.ts
+          imports:
+            - analyzeHtmlText
+            - formatHtmlText
+            - registerHtmlLanguageFeatures
+            - HtmlAnalysisResult
+            - HtmlFormatOptions
+            - HtmlLanguageServiceOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -125653,6 +125682,12 @@ modules:
         - CssAnalysisResult
         - CssFormatOptions
         - CssLanguageServiceOptions
+        - analyzeHtmlText
+        - formatHtmlText
+        - registerHtmlLanguageFeatures
+        - HtmlAnalysisResult
+        - HtmlFormatOptions
+        - HtmlLanguageServiceOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -126394,6 +126429,62 @@ modules:
           typeOnly: false
       exports:
         - FoldingController
+    packages/ui/src/editor/language/html-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/model-registry.ts
+          imports:
+            - getDefaultModelRegistry
+            - ModelRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRange
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - HtmlFormatOptions
+        - HtmlAnalysisResult
+        - HtmlLanguageServiceOptions
+        - analyzeHtmlText
+        - formatHtmlText
+        - registerHtmlLanguageFeatures
     packages/ui/src/editor/language/json-language-service.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130496,19 +130587,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4424
-  totalSourceFiles: 4424
+  totalTypeScriptFiles: 4426
+  totalSourceFiles: 4426
   totalModules: 6
-  totalLinesOfCode: 1158379
-  totalExports: 14625
+  totalLinesOfCode: 1159723
+  totalExports: 14637
   entryRoots: 78
-  reachableFiles: 1492
+  reachableFiles: 1493
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2218
+  totalTypeOnlyImports: 2221
   noImporterFileCount: 12
   unusedExportsCount: 172
   circularDepsTruncated: false
@@ -130517,12 +130608,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 771
-  totalInterfaces: 1991
-  totalFunctions: 3805
+  totalInterfaces: 1994
+  totalFunctions: 3808
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5319
+  totalReExports: 5325
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -130603,7 +130694,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1492
+  reachableCount: 1493
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

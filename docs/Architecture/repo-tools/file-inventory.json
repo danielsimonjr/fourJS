@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4424,
+  "totalFiles": 4426,
   "byDisposition": {
-    "reachable": 1413,
+    "reachable": 1414,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
-    "test": 2618,
+    "test": 2619,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 170,
     "config": 22,
-    "tests": 2618,
-    "src": 1508,
+    "tests": 2619,
+    "src": 1509,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 144,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -22287,7 +22287,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 688
+      "loc": 697
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22407,6 +22407,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 982
+    },
+    {
+      "file": "packages/ui/src/editor/language/html-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1034
     },
     {
       "file": "packages/ui/src/editor/language/json-language-service.ts",
@@ -22960,6 +22967,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1032
+    },
+    {
+      "file": "packages/ui/tests/editor-html-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 301
     },
     {
       "file": "packages/ui/tests/editor-interactive-widgets.test.ts",

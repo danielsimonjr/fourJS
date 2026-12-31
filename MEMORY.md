@@ -8,6 +8,14 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-30 — `@fourjs/ui/editor` built-in HTML5 language service:**
+  Added pure-TS `analyzeHtmlText`, `formatHtmlText`, and
+  `registerHtmlLanguageFeatures` (`packages/ui/src/editor/language/html-language-service.ts`),
+  providing live syntax and duplicate-attribute diagnostics (`MAX_NESTING_DEPTH = 64`),
+  outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic
+  formatting, hover docs, and tag/closing-tag/attribute/value completions. Tree-shakes
+  completely out of `ui-demo`.
+
 - **2026-12-30 — Editor CPU path tracer sprites/lines/points & Object JSON CubeTexture conversion:**
   `examples/editor/trace-scene.ts` now tessellates `CameraFacingSprite` (via `worldMatrixForView`), line meshes (`lines`/`line-strip`/`line-loop`), and `PointCloud` / point meshes into world-space camera-aligned quads/ribbons within the 500k triangle budget, converting sRGB sprite/point tints to linear RGB for the path tracer. `examples/editor/model-world.ts` now projects 6-face SDR (`rgba8unorm`) and HDR (`rgba16float`) Object JSON `CubeTexture` backgrounds/environments into equirectangular panoramas using the exact inverse of `equirectangularToCube`, with a pure-TS PNG fallback when `document` is absent.
 

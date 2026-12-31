@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Built-in HTML5 language service in `@fourjs/ui/editor`
+
+- Add `analyzeHtmlText`, `formatHtmlText`, and `registerHtmlLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live HTML5 syntax/duplicate-attribute diagnostics (with nesting-depth guard), hierarchical outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic formatting, hover docs, and tag/closing-tag/attribute/value completions without external workers.
+
 ### 2026-12-30 — Editor CPU path tracer sprites, lines, point clouds and Object JSON CubeTexture conversion
 
 - Support rendering camera-facing sprites (`CameraFacingSprite`), line primitives (`lines`, `line-strip`, `line-loop`), and point clouds (`PointCloud` and point meshes with vertex colors and textures) in the `examples/editor` CPU path tracer (`examples/editor/trace-scene.ts`).
