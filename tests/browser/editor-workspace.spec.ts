@@ -1297,13 +1297,11 @@ test("traces mapped materials and reopens packed glTF factors with the normal Y 
     }),
   );
   await menu(page, "File", "New scene");
-  await page
-    .locator("#models")
-    .setInputFiles({
-      name: "Materials.gltf",
-      mimeType: "model/gltf+json",
-      buffer: file,
-    });
+  await page.locator("#models").setInputFiles({
+    name: "Materials.gltf",
+    mimeType: "model/gltf+json",
+    buffer: file,
+  });
   await expect(page.locator("#items")).toContainText("Mapped");
   const restored = JSON.parse(
     (await download(page, "Project (.json)")).toString(),
