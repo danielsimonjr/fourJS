@@ -3270,7 +3270,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/constraints.ts`                                        | @fourjs/ui             | src        | reachable   |   215 |
 | `packages/ui/src/control-registry.ts`                                   | @fourjs/ui             | src        | reachable   |    96 |
 | `packages/ui/src/controls.ts`                                           | @fourjs/ui             | src        | reachable   |   404 |
-| `packages/ui/src/curve-and-layout-widgets.ts`                           | @fourjs/ui             | src        | reachable   |   821 |
+| `packages/ui/src/curve-and-layout-widgets.ts`                           | @fourjs/ui             | src        | reachable   |   824 |
 | `packages/ui/src/dialogs.ts`                                            | @fourjs/ui             | src        | reachable   |   502 |
 | `packages/ui/src/editor/code-editor-actions.ts`                         | @fourjs/ui             | src        | reachable   |   897 |
 | `packages/ui/src/editor/code-editor-dom-bridge.ts`                      | @fourjs/ui             | src        | reachable   |   625 |

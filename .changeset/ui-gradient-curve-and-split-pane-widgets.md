@@ -2,4 +2,4 @@
 "@danielsimonjr/fourjs-ui": minor
 ---
 
-Add reusable `ColorRampEditor`, `CurveSplineEditor`, and `SplitPane` studio widgets to `@fourjs/ui`.
+Add reusable `ColorRampEditor`, `CurveSplineEditor`, and `ResizableSplitView` studio widgets to `@fourjs/ui`.

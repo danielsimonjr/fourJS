@@ -7,7 +7,7 @@
     "re": 5342
   },
   "s": {
-    "loc": 1154308,
+    "loc": 1154311,
     "cls": 836,
     "int": 2010,
     "fn": 3746,
@@ -1720,7 +1720,7 @@
         "EmbeddedViewport",
         "ColorRampEditor",
         "CurveSplineEditor",
-        "SplitPane",
+        "ResizableSplitView",
         "Modal",
         "ChoiceDialog",
         "Banner",

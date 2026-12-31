@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { ColorRampEditor, CurveSplineEditor, SplitPane } from "../src/index.js";
+import {
+  ColorRampEditor,
+  CurveSplineEditor,
+  ResizableSplitView,
+} from "../src/index.js";
 
 function keyEvent(
   key: string,
@@ -164,10 +168,10 @@ describe("CurveSplineEditor", () => {
   });
 });
 
-describe("SplitPane", () => {
+describe("ResizableSplitView", () => {
   it("computes horizontal/vertical split rectangles, drag resizing, collapse, and keyboard control", () => {
     const onResize = vi.fn();
-    const split = new SplitPane({
+    const split = new ResizableSplitView({
       orientation: "horizontal",
       ratio: 0.5,
       minRatio: 0.2,
@@ -222,7 +226,7 @@ describe("SplitPane", () => {
     expect(split.handleKeyDown(keyEvent("KeyA") as never)).toBe(false);
 
     // Vertical split
-    const vSplit = new SplitPane({
+    const vSplit = new ResizableSplitView({
       orientation: "vertical",
       ratio: 0.4,
       splitterSize: 6,

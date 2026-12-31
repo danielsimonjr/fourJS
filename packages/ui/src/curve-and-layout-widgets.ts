@@ -2,7 +2,7 @@
  * Gradient, curve, and split-layout studio widgets for `@fourjs/ui`:
  * - {@link ColorRampEditor}: multi-stop RGBA color gradient editor with linear, smoothstep, and step interpolation
  * - {@link CurveSplineEditor}: piecewise cubic Hermite / linear / step 2D curve editor for animation & grading
- * - {@link SplitPane}: keyboard-accessible resizable two-pane layout splitter with collapse support
+ * - {@link ResizableSplitView}: keyboard-accessible resizable two-pane layout splitter with collapse support
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
@@ -59,7 +59,7 @@ export interface ColorRampEditorOptions extends UIWidgetOptions {
 }
 
 /** Segment interpolation mode of a {@link CurveSplinePoint}. */
-export type CurvePointMode = "linear" | "smooth" | "step";
+export type CurveSplinePointMode = "linear" | "smooth" | "step";
 
 /** Control point inside a {@link CurveSplineEditor}. */
 export interface CurveSplinePoint {
@@ -74,7 +74,7 @@ export interface CurveSplinePoint {
   /** Outgoing derivative slope for `"smooth"` Hermite interpolation. */
   outTangent: number;
   /** Outgoing segment interpolation mode. */
-  mode: CurvePointMode;
+  mode: CurveSplinePointMode;
 }
 
 /** Initializer for a {@link CurveSplinePoint}. */
@@ -90,7 +90,7 @@ export interface CurveSplinePointInit {
   /** Outgoing tangent slope. Default `0`. */
   readonly outTangent?: number;
   /** Outgoing segment mode. Default `"linear"`. */
-  readonly mode?: CurvePointMode;
+  readonly mode?: CurveSplinePointMode;
 }
 
 /** Event payload emitted when control points change on a {@link CurveSplineEditor}. */
@@ -121,14 +121,14 @@ export interface CurveSplineEditorOptions extends UIWidgetOptions {
   readonly onChange?: (event: CurveSplineChangeEvent) => void;
 }
 
-/** Orientation of a {@link SplitPane}. */
-export type SplitPaneOrientation = "horizontal" | "vertical";
+/** Orientation of a {@link ResizableSplitView}. */
+export type ResizableSplitViewOrientation = "horizontal" | "vertical";
 
-/** Collapsed pane state of a {@link SplitPane}. */
-export type SplitPaneCollapsed = "none" | "primary" | "secondary";
+/** Collapsed pane state of a {@link ResizableSplitView}. */
+export type ResizableSplitViewCollapsed = "none" | "primary" | "secondary";
 
 /** Computed layout rectangle in logical UI coordinates. */
-export interface SplitPaneRect {
+export interface ResizableSplitViewRect {
   /** Left coordinate in layout units. */
   readonly x: number;
   /** Top coordinate in layout units. */
@@ -139,28 +139,28 @@ export interface SplitPaneRect {
   readonly height: number;
 }
 
-/** Computed primary, splitter, and secondary layout rectangles for a {@link SplitPane}. */
-export interface SplitPaneLayoutRects {
+/** Computed primary, splitter, and secondary layout rectangles for a {@link ResizableSplitView}. */
+export interface ResizableSplitViewLayoutRects {
   /** Primary pane rectangle. */
-  readonly primary: SplitPaneRect;
+  readonly primary: ResizableSplitViewRect;
   /** Draggable splitter bar rectangle. */
-  readonly splitter: SplitPaneRect;
+  readonly splitter: ResizableSplitViewRect;
   /** Secondary pane rectangle. */
-  readonly secondary: SplitPaneRect;
+  readonly secondary: ResizableSplitViewRect;
 }
 
-/** Event payload emitted when a {@link SplitPane} ratio or collapse state changes. */
-export interface SplitPaneResizeEvent {
+/** Event payload emitted when a {@link ResizableSplitView} ratio or collapse state changes. */
+export interface ResizableSplitViewResizeEvent {
   /** Current normalized split ratio in `[minRatio, maxRatio]`. */
   readonly ratio: number;
   /** Current collapsed pane state. */
-  readonly collapsed: SplitPaneCollapsed;
+  readonly collapsed: ResizableSplitViewCollapsed;
 }
 
-/** Configuration options for {@link SplitPane}. */
-export interface SplitPaneOptions extends UIWidgetOptions {
+/** Configuration options for {@link ResizableSplitView}. */
+export interface ResizableSplitViewOptions extends UIWidgetOptions {
   /** Split axis (`"horizontal"` divides left/right; `"vertical"` divides top/bottom). Default `"horizontal"`. */
-  readonly orientation?: SplitPaneOrientation;
+  readonly orientation?: ResizableSplitViewOrientation;
   /** Initial split ratio in `[0, 1]`. Default `0.5`. */
   readonly ratio?: number;
   /** Minimum allowed split ratio. Default `0.1`. */
@@ -174,7 +174,7 @@ export interface SplitPaneOptions extends UIWidgetOptions {
   /** Fine (`Shift`) keyboard ratio adjustment step. Default `0.01`. */
   readonly fineStep?: number;
   /** Optional callback invoked when the ratio or collapsed state changes. */
-  readonly onResize?: (event: SplitPaneResizeEvent) => void;
+  readonly onResize?: (event: ResizableSplitViewResizeEvent) => void;
 }
 
 function clampUnit(value: number): number {
@@ -541,7 +541,7 @@ export class CurveSplineEditor extends UIWidget {
   addPoint(
     x: number,
     y: number,
-    mode: CurvePointMode = "smooth",
+    mode: CurveSplinePointMode = "smooth",
     id?: string,
   ): CurveSplinePoint {
     const point: CurveSplinePoint = {
@@ -584,7 +584,7 @@ export class CurveSplineEditor extends UIWidget {
   }
 
   /** Changes the outgoing segment interpolation mode for a point. */
-  setPointMode(id: string, mode: CurvePointMode): boolean {
+  setPointMode(id: string, mode: CurveSplinePointMode): boolean {
     const pt = this.#points.find((p) => p.id === id);
     if (!pt) return false;
     pt.mode = mode;
@@ -655,18 +655,18 @@ export class CurveSplineEditor extends UIWidget {
 }
 
 /** Resizable two-pane layout container with keyboard-accessible splitter and pane collapse. */
-export class SplitPane extends UIWidget {
-  readonly #orientation: SplitPaneOrientation;
+export class ResizableSplitView extends UIWidget {
+  readonly #orientation: ResizableSplitViewOrientation;
   readonly #minRatio: number;
   readonly #maxRatio: number;
   readonly #splitterSize: number;
   readonly #step: number;
   readonly #fineStep: number;
   #ratio: number;
-  #collapsed: SplitPaneCollapsed = "none";
-  readonly #onResize?: (event: SplitPaneResizeEvent) => void;
+  #collapsed: ResizableSplitViewCollapsed = "none";
+  readonly #onResize?: (event: ResizableSplitViewResizeEvent) => void;
 
-  constructor(options: SplitPaneOptions = {}) {
+  constructor(options: ResizableSplitViewOptions = {}) {
     const orientation = options.orientation ?? "horizontal";
     const minRatio = clampUnit(options.minRatio ?? 0.1);
     const maxRatio = clampRange(options.maxRatio ?? 0.9, minRatio, 1);
@@ -691,7 +691,7 @@ export class SplitPane extends UIWidget {
   }
 
   /** Split axis orientation (`"horizontal"` or `"vertical"`). */
-  get orientation(): SplitPaneOrientation {
+  get orientation(): ResizableSplitViewOrientation {
     return this.#orientation;
   }
 
@@ -701,7 +701,7 @@ export class SplitPane extends UIWidget {
   }
 
   /** Current collapsed pane state (`"none"`, `"primary"`, or `"secondary"`). */
-  get collapsed(): SplitPaneCollapsed {
+  get collapsed(): ResizableSplitViewCollapsed {
     return this.#collapsed;
   }
 
@@ -742,7 +742,7 @@ export class SplitPane extends UIWidget {
   computePaneRects(
     totalWidth: number,
     totalHeight: number,
-  ): SplitPaneLayoutRects {
+  ): ResizableSplitViewLayoutRects {
     const horizontal = this.#orientation === "horizontal";
     const total = horizontal ? totalWidth : totalHeight;
     const available = Math.max(0, total - this.#splitterSize);

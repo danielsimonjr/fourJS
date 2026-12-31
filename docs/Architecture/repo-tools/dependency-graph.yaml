@@ -42166,7 +42166,7 @@ modules:
           imports:
             - ColorRampEditor
             - CurveSplineEditor
-            - SplitPane
+            - ResizableSplitView
           typeOnly: false
       exports: []
     packages/ui/tests/dashboard.test.ts:
@@ -124108,20 +124108,20 @@ modules:
         - ColorRampStopInit
         - ColorRampChangeEvent
         - ColorRampEditorOptions
-        - CurvePointMode
+        - CurveSplinePointMode
         - CurveSplinePoint
         - CurveSplinePointInit
         - CurveSplineChangeEvent
         - CurveSplineEditorOptions
-        - SplitPaneOrientation
-        - SplitPaneCollapsed
-        - SplitPaneRect
-        - SplitPaneLayoutRects
-        - SplitPaneResizeEvent
-        - SplitPaneOptions
+        - ResizableSplitViewOrientation
+        - ResizableSplitViewCollapsed
+        - ResizableSplitViewRect
+        - ResizableSplitViewLayoutRects
+        - ResizableSplitViewResizeEvent
+        - ResizableSplitViewOptions
         - ColorRampEditor
         - CurveSplineEditor
-        - SplitPane
+        - ResizableSplitView
     packages/ui/src/dialogs.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -128736,24 +128736,24 @@ modules:
           imports:
             - ColorRampEditor
             - CurveSplineEditor
-            - SplitPane
+            - ResizableSplitView
             - ColorRampChangeEvent
             - ColorRampEditorOptions
             - ColorRampInterpolation
             - ColorRampStop
             - ColorRampStopInit
-            - CurvePointMode
+            - CurveSplinePointMode
             - CurveSplineChangeEvent
             - CurveSplineEditorOptions
             - CurveSplinePoint
             - CurveSplinePointInit
             - RgbaColor
-            - SplitPaneCollapsed
-            - SplitPaneLayoutRects
-            - SplitPaneOptions
-            - SplitPaneOrientation
-            - SplitPaneRect
-            - SplitPaneResizeEvent
+            - ResizableSplitViewCollapsed
+            - ResizableSplitViewLayoutRects
+            - ResizableSplitViewOptions
+            - ResizableSplitViewOrientation
+            - ResizableSplitViewRect
+            - ResizableSplitViewResizeEvent
           typeOnly: false
         - file: packages/ui/src/dialogs.ts
           imports:
@@ -128985,24 +128985,24 @@ modules:
       exports:
         - ColorRampEditor
         - CurveSplineEditor
-        - SplitPane
+        - ResizableSplitView
         - ColorRampChangeEvent
         - ColorRampEditorOptions
         - ColorRampInterpolation
         - ColorRampStop
         - ColorRampStopInit
-        - CurvePointMode
+        - CurveSplinePointMode
         - CurveSplineChangeEvent
         - CurveSplineEditorOptions
         - CurveSplinePoint
         - CurveSplinePointInit
         - RgbaColor
-        - SplitPaneCollapsed
-        - SplitPaneLayoutRects
-        - SplitPaneOptions
-        - SplitPaneOrientation
-        - SplitPaneRect
-        - SplitPaneResizeEvent
+        - ResizableSplitViewCollapsed
+        - ResizableSplitViewLayoutRects
+        - ResizableSplitViewOptions
+        - ResizableSplitViewOrientation
+        - ResizableSplitViewRect
+        - ResizableSplitViewResizeEvent
         - ChoiceDialog
         - Modal
         - choose
@@ -130872,7 +130872,7 @@ statistics:
   totalTypeScriptFiles: 4445
   totalSourceFiles: 4445
   totalModules: 6
-  totalLinesOfCode: 1154308
+  totalLinesOfCode: 1154311
   totalExports: 14670
   entryRoots: 91
   reachableFiles: 1517
