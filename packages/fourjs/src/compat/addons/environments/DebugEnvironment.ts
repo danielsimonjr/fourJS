@@ -52,5 +52,6 @@ export class DebugEnvironment extends Scene {
   override dispose(): void {
     this.#geometry.dispose();
     for (const material of this.#materials) material.dispose();
+    super.dispose();
   }
 }
