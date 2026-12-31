@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3569,
+  "totalFiles": 3571,
   "byDisposition": {
-    "reachable": 1421,
+    "reachable": 1422,
     "build-entry": 97,
     "test-only": 4,
     "orphan": 0,
-    "test": 1878,
+    "test": 1879,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1522,
-    "tests": 1878
+    "src": 1523,
+    "tests": 1879
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 141,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -5023,7 +5023,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 117
+      "loc": 114
     },
     {
       "file": "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
@@ -5044,7 +5044,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 301
+      "loc": 297
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -5121,21 +5121,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 159
+      "loc": 161
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 156
+      "loc": 153
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 53
+      "loc": 52
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
@@ -18970,6 +18970,13 @@
       "loc": 405
     },
     {
+      "file": "packages/ui/src/curve-and-layout-widgets.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 822
+    },
+    {
       "file": "packages/ui/src/dialogs.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19464,7 +19471,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 186
+      "loc": 209
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -19591,6 +19598,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 161
+    },
+    {
+      "file": "packages/ui/tests/curve-and-layout-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 244
     },
     {
       "file": "packages/ui/tests/dashboard.test.ts",

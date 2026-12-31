@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — `@fourjs/ui` ColorRampEditor, CurveSplineEditor, and SplitPane widgets
+
+- Add reusable, tree-shakeable `ColorRampEditor` (multi-stop RGBA gradient editor with linear/smooth/step sampling), `CurveSplineEditor` (piecewise cubic Hermite/linear/step curve editor with uniform `Float32Array` sampling), and `SplitPane` (keyboard-accessible resizable two-pane splitter with collapse support) widgets to `@fourjs/ui`.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.

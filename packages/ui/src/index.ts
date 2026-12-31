@@ -40,6 +40,29 @@
  */
 
 export {
+  ColorRampEditor,
+  CurveSplineEditor,
+  SplitPane,
+  type ColorRampChangeEvent,
+  type ColorRampEditorOptions,
+  type ColorRampInterpolation,
+  type ColorRampStop,
+  type ColorRampStopInit,
+  type CurvePointMode,
+  type CurveSplineChangeEvent,
+  type CurveSplineEditorOptions,
+  type CurveSplinePoint,
+  type CurveSplinePointInit,
+  type RgbaColor,
+  type SplitPaneCollapsed,
+  type SplitPaneLayoutRects,
+  type SplitPaneOptions,
+  type SplitPaneOrientation,
+  type SplitPaneRect,
+  type SplitPaneResizeEvent,
+} from "./curve-and-layout-widgets.js";
+
+export {
   ChoiceDialog,
   Modal,
   choose,

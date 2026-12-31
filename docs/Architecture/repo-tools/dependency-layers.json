@@ -22818,7 +22818,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -70649,6 +70648,40 @@
         ],
         "interfaces": ["VirtualListOptions", "TooltipOptions"]
       },
+      "packages/ui/src/curve-and-layout-widgets.ts": {
+        "description": "Gradient, curve, and split-layout studio widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["ColorRampEditor", "CurveSplineEditor", "SplitPane"],
+        "classes": ["ColorRampEditor", "CurveSplineEditor", "SplitPane"],
+        "interfaces": [
+          "ColorRampStop",
+          "ColorRampStopInit",
+          "ColorRampChangeEvent",
+          "ColorRampEditorOptions",
+          "CurveSplinePoint",
+          "CurveSplinePointInit",
+          "CurveSplineChangeEvent",
+          "CurveSplineEditorOptions",
+          "SplitPaneRect",
+          "SplitPaneLayoutRects",
+          "SplitPaneResizeEvent",
+          "SplitPaneOptions"
+        ]
+      },
       "packages/ui/src/dialogs.ts": {
         "description": "A retained overlay. Add it to an absolute panel, give the backdrop a size,",
         "externalDependencies": [],
@@ -70846,6 +70879,32 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./curve-and-layout-widgets.js",
+            "imports": [
+              "ColorRampEditor",
+              "CurveSplineEditor",
+              "SplitPane",
+              "ColorRampChangeEvent",
+              "ColorRampEditorOptions",
+              "ColorRampInterpolation",
+              "ColorRampStop",
+              "ColorRampStopInit",
+              "CurvePointMode",
+              "CurveSplineChangeEvent",
+              "CurveSplineEditorOptions",
+              "CurveSplinePoint",
+              "CurveSplinePointInit",
+              "RgbaColor",
+              "SplitPaneCollapsed",
+              "SplitPaneLayoutRects",
+              "SplitPaneOptions",
+              "SplitPaneOrientation",
+              "SplitPaneRect",
+              "SplitPaneResizeEvent"
+            ],
+            "reExport": true
+          },
           {
             "file": "./dialogs.js",
             "imports": [
@@ -71147,6 +71206,26 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ColorRampEditor",
+          "CurveSplineEditor",
+          "SplitPane",
+          "ColorRampChangeEvent",
+          "ColorRampEditorOptions",
+          "ColorRampInterpolation",
+          "ColorRampStop",
+          "ColorRampStopInit",
+          "CurvePointMode",
+          "CurveSplineChangeEvent",
+          "CurveSplineEditorOptions",
+          "CurveSplinePoint",
+          "CurveSplinePointInit",
+          "RgbaColor",
+          "SplitPaneCollapsed",
+          "SplitPaneLayoutRects",
+          "SplitPaneOptions",
+          "SplitPaneOrientation",
+          "SplitPaneRect",
+          "SplitPaneResizeEvent",
           "ChoiceDialog",
           "Modal",
           "choose",
@@ -71266,6 +71345,26 @@
           "GaugeOptions"
         ],
         "reExported": [
+          "ColorRampEditor",
+          "CurveSplineEditor",
+          "SplitPane",
+          "ColorRampChangeEvent",
+          "ColorRampEditorOptions",
+          "ColorRampInterpolation",
+          "ColorRampStop",
+          "ColorRampStopInit",
+          "CurvePointMode",
+          "CurveSplineChangeEvent",
+          "CurveSplineEditorOptions",
+          "CurveSplinePoint",
+          "CurveSplinePointInit",
+          "RgbaColor",
+          "SplitPaneCollapsed",
+          "SplitPaneLayoutRects",
+          "SplitPaneOptions",
+          "SplitPaneOrientation",
+          "SplitPaneRect",
+          "SplitPaneResizeEvent",
           "ChoiceDialog",
           "Modal",
           "choose",
@@ -80147,6 +80246,7 @@
         "packages/ui/src/constraints.ts",
         "packages/ui/src/control-registry.ts",
         "packages/ui/src/controls.ts",
+        "packages/ui/src/curve-and-layout-widgets.ts",
         "packages/ui/src/dialogs.ts",
         "packages/ui/src/feedback.ts",
         "packages/ui/src/floating-window.ts",
