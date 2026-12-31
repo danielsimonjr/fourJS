@@ -211,6 +211,19 @@ describe("validateEffectRenderPass — the §85 boundary (§70)", () => {
     }).not.toThrow();
   });
 
+  it("validates independent effect scissor pixels", () => {
+    const scissor = { x: -1, y: 3, width: 12, height: 10 };
+    expect(() =>
+      validateEffectRenderPass({ ...pass(COPY_EFFECT), scissor }),
+    ).not.toThrow();
+    expect(() =>
+      validateEffectRenderPass({
+        ...pass(COPY_EFFECT),
+        scissor: { ...scissor, y: 0.5 },
+      }),
+    ).toThrow(/scissor/);
+  });
+
   it("refuses a non-finite or negative destination rectangle", () => {
     expect(() => {
       validateEffectRenderPass({

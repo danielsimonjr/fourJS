@@ -14,6 +14,18 @@ type Parameters = {
   size: Vector3;
 };
 
+/** One projected position and its optional shading normal. */
+export class DecalVertex {
+  constructor(
+    public position: Vector3,
+    public normal: Vector3 | null = null,
+  ) {}
+  /** Copy both vectors so clipping edits cannot move the original vertex. */
+  clone(): DecalVertex {
+    return new DecalVertex(this.position.clone(), this.normal?.clone() ?? null);
+  }
+}
+
 /** Project a local XY rectangle onto the base triangles of one world-space mesh. */
 export class DecalGeometry extends GeneratedGeometry<Parameters> {
   constructor(

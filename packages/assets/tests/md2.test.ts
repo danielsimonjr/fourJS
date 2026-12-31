@@ -94,3 +94,27 @@ it("validates all sections and packed samples before exposing any frame", async 
   for (const maximumDecodedBytes of [20, 290])
     await expect(load(fixture(), { maximumDecodedBytes })).rejects.toThrow();
 });
+
+it("enforces the same size limits in memory and through a response", () => {
+  const file = fixture();
+  expect(createMd2Loader().parse(file).frameNames).toEqual([
+    "jump00",
+    "jump01",
+  ]);
+  expect(() =>
+    createMd2Loader({ maximumBytes: file.byteLength - 1 }).parse(file),
+  ).toThrow(/length/);
+});
+
+it("samples from owned validated frames after mutation and transfer of the original buffer", () => {
+  const file = fixture(),
+    asset = createMd2Loader().parse(file);
+  new Uint8Array(file)[172 + 40 + 3] = 255;
+  const points = asset.positions.slice(),
+    normals = asset.normals.slice();
+  asset.sample(0, 0, 0, points, normals);
+  expect(normals).toEqual(asset.normals);
+  structuredClone(file, { transfer: [file] });
+  asset.sample(0, 1, 0.5, points, normals);
+  expect(points[0]).toBe(2);
+});

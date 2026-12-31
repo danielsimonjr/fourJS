@@ -2,7 +2,11 @@ import { MultiscaleBloomPass } from "@fourjs/render";
 import { Vector2, Vector3 } from "../../math.js";
 import { checkRaster } from "../../image-utils.js";
 import { BloomBase } from "./bloom-base.js";
-import type { PassRenderer, PassTarget } from "./Pass.js";
+import {
+  effectDestination,
+  type PassRenderer,
+  type PassTarget,
+} from "./Pass.js";
 
 /** Five successively filtered levels of bright linear light, with one RGB tint per level. */
 export class UnrealBloomPass extends BloomBase {
@@ -49,7 +53,11 @@ export class UnrealBloomPass extends BloomBase {
       const { x, y, z } = this.bloomTintColors[i];
       bloom.tints[i] = [x, y, z];
     }
-    bloom.render(renderer.native, source.native, target?.native ?? null);
+    bloom.render(
+      effectDestination(renderer, target),
+      source.native,
+      target?.native ?? null,
+    );
   }
 
   override dispose() {
