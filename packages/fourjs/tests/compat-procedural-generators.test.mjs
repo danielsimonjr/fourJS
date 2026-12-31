@@ -330,4 +330,151 @@ describe("three/addons/generators/* compatibility layer", () => {
     forestGen.dispose();
     terrainGen.dispose();
   });
+
+  it("exercises default arguments, custom materials, clamping, and fallback branches across generators", () => {
+    // InstancedMeshGenerator & InstancedMeshBatch edge branches
+    const geom = new BoxGeometry(1, 1, 1);
+    const mat = new MeshStandardMaterial({ color: 0x334455 });
+    const m0 = new Matrix4().makeTranslation(1, 0, 0);
+    const m1 = new Matrix4().makeTranslation(2, 0, 0);
+    const batch = createInstances(geom, mat, [m0, m1], [0xff0000]);
+    batch.setColorAt(99, 0x00ff00); // out of bounds no-op
+    batch.count = 99; // clamps to current length (2)
+    expect(batch.count).toBe(2);
+    batch.count = 0; // shrinks to 0
+    expect(batch.count).toBe(0);
+    expect(batch.children).toHaveLength(0);
+    batch.dispose();
+
+    const customGen = new InstancedMeshGenerator(
+      () => new BoxGeometry(1, 1, 1),
+      () => new MeshStandardMaterial({ color: 0x112233 }),
+      { variant: "custom" },
+      "CustomBatch",
+    );
+    const defaultBatch = customGen.build();
+    expect(defaultBatch.name).toBe("CustomBatch");
+    expect(defaultBatch.count).toBe(1);
+    customGen.dispose();
+    geom.dispose();
+    mat.dispose();
+
+    // CarGenerator default build & explicit mixed type inference (taxi vs sedan)
+    const carGen = new CarGenerator();
+    const defaultCars = carGen.build();
+    expect(defaultCars.children).toHaveLength(1);
+    const mixedCars = carGen.build([
+      {
+        type: "suv",
+        color: 0x224488,
+        matrix: new Matrix4().makeTranslation(0, 0, 0),
+      },
+      { color: 0xf5c518, matrix: new Matrix4().makeTranslation(4, 0, 0) },
+      { color: 0x335577, matrix: new Matrix4().makeTranslation(8, 0, 0) },
+    ]);
+    expect(mixedCars.children.map((c) => c.name).sort()).toEqual([
+      "sedan",
+      "suv",
+      "taxi",
+    ]);
+    carGen.dispose();
+
+    // PersonGenerator default, walk-only, and stand-only batches
+    const personGen = new PersonGenerator();
+    expect(personGen.build().children.length).toBeGreaterThanOrEqual(1);
+    const walkOnly = personGen.build([
+      { pose: "walk", matrix: new Matrix4().makeTranslation(1, 0, 0) },
+    ]);
+    expect(walkOnly.children.map((c) => c.name)).toEqual(["walk"]);
+    const standOnly = personGen.build([
+      { pose: "stand", matrix: new Matrix4().makeTranslation(2, 0, 0) },
+    ]);
+    expect(standOnly.children.map((c) => c.name)).toEqual(["stand"]);
+    personGen.dispose();
+
+    // SidewalkGenerator default options & default build
+    const defaultSidewalk = new SidewalkGenerator();
+    expect(defaultSidewalk.build().children).toHaveLength(2);
+    defaultSidewalk.dispose();
+
+    // SkyscraperGenerator defaults, custom material, and rebuild(options)
+    expect(pickBuildingColor().getHex()).toBe(skyscraperColor(35));
+    const defaultSkyMat = createSkyscraperMaterial();
+    expect(defaultSkyMat.isMeshStandardMaterial).toBe(true);
+    const defaultSkyGen = new SkyscraperGenerator();
+    const externalSkyMesh = defaultSkyGen.build(defaultSkyMat);
+    expect(externalSkyMesh.material).toBe(defaultSkyMat);
+    const rebuiltSky = defaultSkyGen.rebuild({
+      seed: 12,
+      footprint: { width: 10, depth: 10 },
+      totalHeight: 28,
+    });
+    expect(rebuiltSky.isMesh).toBe(true);
+    expect(defaultSkyGen.parameters.totalHeight).toBe(28);
+    defaultSkyGen.dispose();
+    defaultSkyMat.dispose();
+
+    // TreeGenerator default options & custom material
+    const customTreeMat = createTreeMaterial({ barkScale: [2, 2, 2] });
+    const defaultTreeGen = new TreeGenerator({ levels: 1 });
+    const customTreeMesh = defaultTreeGen.build(customTreeMat);
+    expect(customTreeMesh.material).toBe(customTreeMat);
+    defaultTreeGen.dispose();
+    customTreeMat.dispose();
+
+    // TerrainGenerator lazy sampling before build() & default options
+    const lazyTerrain = new TerrainGenerator({
+      seed: 9,
+      size: 40,
+      segments: 8,
+      talusPasses: 1,
+    });
+    expect(Number.isFinite(lazyTerrain.sampleHeight(0, 0))).toBe(true);
+    expect(Number.isFinite(lazyTerrain.sampleSlope(0, 0))).toBe(true);
+    expect(lazyTerrain.gridSize).toBe(9);
+    lazyTerrain.dispose();
+
+    // ForestGenerator custom material & default cameraPosition y/z
+    const terrainForForest = new TerrainGenerator({
+      seed: 4,
+      size: 60,
+      segments: 16,
+      talusPasses: 1,
+    });
+    const defaultForestMat = createForestMaterial();
+    const customForest = new ForestGenerator(terrainForForest, {
+      seed: 8,
+      count: 6,
+    });
+    customForest.setCameraPosition(5);
+    expect(customForest.cameraPosition.x).toBe(5);
+    expect(customForest.cameraPosition.y).toBe(0);
+    expect(customForest.cameraPosition.z).toBe(0);
+    const forestBatch = customForest.build(terrainForForest, defaultForestMat);
+    expect(forestBatch.material).toBe(defaultForestMat);
+    customForest.dispose();
+    defaultForestMat.dispose();
+    terrainForForest.dispose();
+
+    // CityGenerator default materials & explicit curb parameters
+    const defaultBuildMat = createBuildingMaterial();
+    const defaultRoadMat = createRoadMaterial();
+    expect(defaultBuildMat.isMeshStandardMaterial).toBe(true);
+    expect(defaultRoadMat.isMeshStandardMaterial).toBe(true);
+    defaultBuildMat.dispose();
+    defaultRoadMat.dispose();
+
+    const customCity = new CityGenerator({
+      blocksX: 1,
+      blocksZ: 1,
+      seed: 19,
+      curbHeight: 0.2,
+      curbRadius: 3,
+    });
+    const customCityGroup = customCity.build();
+    expect(customCityGroup.children.length).toBeGreaterThan(0);
+    const customProxy = customCity.buildProxy();
+    expect(customProxy.children.length).toBe(customCity.layout.towers.length);
+    customCity.dispose();
+  });
 });
