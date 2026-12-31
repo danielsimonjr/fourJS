@@ -14,8 +14,10 @@ interface PoseParam {
 function writePose(param: PoseParam, value: number, endTime?: number): void {
   // An AudioParam throws on a non-finite value. A transform that overflowed
   // keeps the last pose instead of stopping the frame that updates it.
+  // A ramp that ends at time 0 is not in the future. Chromium then never
+  // settles OfflineAudioContext.startRendering().
   if (!Number.isFinite(value)) return;
-  if (endTime !== undefined && param.linearRampToValueAtTime)
+  if (endTime !== undefined && endTime > 0 && param.linearRampToValueAtTime)
     param.linearRampToValueAtTime(value, endTime);
   else param.value = value;
 }

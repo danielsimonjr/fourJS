@@ -109,6 +109,18 @@ test("renders a looping script with continuous deltas into a decodable WebM", as
   // Exactly one loop per encoded frame. A wrapped delta would leave the
   // scripted object stationary and fail the second update.
   const source = `let first = true;
+function init() {
+  if (!(this instanceof FOUR.Object3D) || THREE.Vector3 !== FOUR.Vector3) throw Error("Expected fourJS objects");
+  if (camera !== scene.getObjectByName("Lens") || !camera.isPerspectiveCamera) throw Error("Active camera");
+  if (this.getWorldPosition(new FOUR.Vector3()).distanceTo(new FOUR.Vector3(0,1,0)) > 1e-6) throw Error("World position");
+  this.rotation.setScalar(0);
+  this.rotateY(Math.PI / 2);
+  this.translateZ(2);
+  if (Math.abs(this.position.x - 2) > 1e-6) throw Error("Local translation");
+  this.position.set(0,1,0);
+  this.quaternion.identity();
+  if (Math.abs(this.rotation.y)>1e-6) throw Error("Euler synchronization");
+}
 function update(event) {
   if (event.time !== 0 || event.delta !== (first ? 0 : 250)) throw Error("Unexpected timing");
   first = false;
@@ -122,8 +134,21 @@ function update(event) {
         format: "fourJS.scene-editor",
         version: 2,
         name: "Loop",
-        settings: { duration: 0.25, loop: true },
+        settings: { duration: 0.25, loop: true, cameraId: "lens" },
         items: [
+          {
+            id: "lens",
+            name: "Lens",
+            kind: "Perspective Camera",
+            position: [0, 1, 6],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            visible: true,
+            color: "#ffffff",
+            roughness: 0.5,
+            metalness: 0.1,
+            camera: { fov: 52, near: 0.1, far: 200 },
+          },
           {
             kind: "Box",
             id: "box",

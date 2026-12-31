@@ -1,0 +1,26 @@
+// Only these native fourJS constructors and numeric utilities enter the isolated
+// script environment. Rendering and asset transport stay in the application.
+export {
+  Object3D,
+  Scene,
+  Group,
+  PerspectiveCamera,
+  OrthographicCamera,
+  Vector2,
+  Vector3,
+  Vector4,
+  Euler,
+  Quaternion,
+  Matrix2,
+  Matrix3,
+  Matrix4,
+  Color,
+  MathUtils,
+  Box2,
+  Box3,
+  Sphere,
+  Plane,
+  Ray,
+  Spherical,
+  Cylindrical,
+} from "fourJS/compat/three";
