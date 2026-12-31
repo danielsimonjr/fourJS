@@ -401,4 +401,90 @@ describe("@fourjs/ui/editor built-in JSON language service", () => {
     const defaultReg = registerJsonLanguageFeatures();
     defaultReg.dispose();
   });
+
+  it("preserves __proto__ as an own property without prototype pollution and formats it faithfully", () => {
+    const raw = '{"__proto__":{"polluted":true},"safe":1}';
+    const res = analyzeJsonText(raw);
+    expect(res.valid).toBe(true);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    const obj = res.value as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(obj, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(obj)).toBeNull();
+    expect(obj["__proto__"]).toEqual({ polluted: true });
+
+    const formatted = formatJsonText(raw, { tabSize: 2, insertSpaces: true });
+    expect(formatted).toContain('"__proto__"');
+    expect(formatted).toContain('"polluted": true');
+    expect(formatted).toContain('"safe": 1');
+  });
+
+  it("walks schema.items when providing completions inside arrays and array-of-objects", async () => {
+    const arraySchema: JsonSchemaNode = {
+      type: "object",
+      properties: {
+        modes: {
+          type: "array",
+          items: { type: "string", enum: ["fast", "accurate"] },
+        },
+        lights: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["point", "spot"] },
+              intensity: { type: "number", description: "Light intensity" },
+            },
+          },
+        },
+      },
+    };
+    const registry = new LanguageRegistry();
+    const models = new ModelRegistry();
+    const markers = new MarkerService();
+    const token = new CancellationTokenSource().token;
+    const reg = registerJsonLanguageFeatures({
+      schema: arraySchema,
+      registry,
+      modelRegistry: models,
+      markerService: markers,
+    });
+
+    const mEnum = models.createModel(
+      '{\n  "modes": [""]\n}',
+      "json",
+      Uri.parse("file:///arr-enum.json"),
+    );
+    const enumItems = await registry.provideCompletionItems(
+      mEnum,
+      new Position(2, 14),
+      {
+        triggerKind: CompletionTriggerKind.TriggerCharacter,
+        triggerCharacter: '"',
+      },
+      token,
+    );
+    expect(enumItems.suggestions.map((s) => s.label)).toEqual([
+      "fast",
+      "accurate",
+    ]);
+
+    const mObj = models.createModel(
+      '{\n  "lights": [\n    {\n      \n    }\n  ]\n}',
+      "json",
+      Uri.parse("file:///arr-obj.json"),
+    );
+    const objItems = await registry.provideCompletionItems(
+      mObj,
+      new Position(4, 7),
+      { triggerKind: CompletionTriggerKind.Invoke },
+      token,
+    );
+    expect(objItems.suggestions.map((s) => s.label)).toEqual([
+      "kind",
+      "intensity",
+    ]);
+
+    reg.dispose();
+    for (const m of models.getModels()) m.dispose();
+  });
 });
