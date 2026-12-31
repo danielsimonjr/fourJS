@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4454,
-    "e": 14635,
+    "f": 4464,
+    "e": 14662,
     "re": 5322
   },
   "s": {
-    "loc": 1152974,
-    "cls": 828,
-    "int": 1998,
-    "fn": 3759,
+    "loc": 1154941,
+    "cls": 834,
+    "int": 2008,
+    "fn": 3764,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2220
+    "co": 2086,
+    "toi": 2226
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,14 +355,18 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 70,
+      "f": 79,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTF",
         "GLTFLoader",
         "PLYLoader",
@@ -372,11 +376,7 @@
         "convertGltf",
         "gltfExtras",
         "gltfSurface",
-        "ImprovedNoise",
-        "SimplexNoise",
-        "bleach",
-        "barrelUV",
-        "barrelMask"
+        "ImprovedNoise"
       ],
       "cls": [
         "MapControls",
@@ -384,13 +384,19 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "LightProbeGridNode",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
@@ -528,16 +534,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTF",
-        "EnvironmentTextureLike",
-        "TslMotionBlurOptions",
-        "BoxBlurOptions",
-        "DepthAwareBlendOptions",
-        "DepthAwareBlurOptions",
-        "HashBlurOptions"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike",
+        "GLTF"
       ]
     },
     "packages/fourjs/exports": {
