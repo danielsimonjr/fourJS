@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 70 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10853,6 +10853,336 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts` - Applies a bleach-bypass high-contrast desaturated silver-retention grade
+
+**Internal Dependencies:**
+
+| File              | Imports                                                          | Type   |
+| ----------------- | ---------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `dot, float, mix, saturate, step, vec3, vec4, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `bleach`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/CRT.ts` - CRT module
+
+**Internal Dependencies:**
+
+| File              | Imports                                                                                              | Type   |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `clamp, float, length, mix, oneMinus, pow, saturate, sin, step, vec2, vec3, vec4, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `barrelUV`, `barrelMask`, `scanlines`, `vignette`, `colorBleeding`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts` - Builds marginal/conditional importance-sampling CDF tables from an
+
+**Internal Dependencies:**
+
+| File              | Imports                                                                           | Type   |
+| ----------------- | --------------------------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `clamp, float, max, mix, normalize, pow2, reflect, vec2, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Interfaces: `EnvironmentTextureLike`
+- Default: `ImportanceSampledEnvironment`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts` - Evaluates a directional velocity-guided motion blur over a coordinate sampler
+
+**Internal Dependencies:**
+
+| File              | Imports                 | Type               |
+| ----------------- | ----------------------- | ------------------ |
+| `../../../tsl.js` | `float, uv, TslNode`    | Import             |
+| `./boxBlur.js`    | `TslDisplaySampleInput` | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `TslMotionBlurOptions`
+- Functions: `motionBlur`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/Sepia.ts` - Applies the r187 3x3 sepia tone color transform to an RGBA TSL color expression.
+
+**Internal Dependencies:**
+
+| File              | Imports                              | Type   |
+| ----------------- | ------------------------------------ | ------ |
+| `../../../tsl.js` | `dot, saturate, vec3, vec4, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `sepia`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/Shape.ts` - Generates an antialiased circular mask centered at `(0.5, 0.5)` in UV space.
+
+**Internal Dependencies:**
+
+| File              | Imports                                                       | Type   |
+| ----------------- | ------------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `float, length, max, smoothstep, uv, vec2, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Functions: `circle`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts` - Evaluates a square `(2 * size + 1)^2` box blur kernel in TSL.
+
+**Internal Dependencies:**
+
+| File              | Imports                    | Type   |
+| ----------------- | -------------------------- | ------ |
+| `../../../tsl.js` | `float, uv, vec2, TslNode` | Import |
+
+**Exports:**
+
+- Interfaces: `BoxBlurOptions`
+- Types: `TslDisplaySampleInput`
+- Functions: `boxBlur`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts` - Blends two color expressions while suppressing bleeding across large depth
+
+**Internal Dependencies:**
+
+| File              | Imports                                                  | Type   |
+| ----------------- | -------------------------------------------------------- | ------ |
+| `../../../tsl.js` | `abs, exp, float, max, mix, saturate, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Interfaces: `DepthAwareBlendOptions`
+- Functions: `depthAwareBlend`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts` - Evaluates a bilateral depth-aware blur that preserves sharp silhouette edges.
+
+**Internal Dependencies:**
+
+| File              | Imports                                             | Type               |
+| ----------------- | --------------------------------------------------- | ------------------ |
+| `../../../tsl.js` | `abs, exp, float, max, uv, vec2, TslInput, TslNode` | Import             |
+| `./boxBlur.js`    | `TslDisplaySampleInput`                             | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `DepthAwareBlurOptions`
+- Types: `TslDepthSampleInput`
+- Functions: `depthAwareBlur`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts` - Evaluates a stochastic golden-angle hash blur over a coordinate sampler or
+
+**Internal Dependencies:**
+
+| File              | Imports                                               | Type               |
+| ----------------- | ----------------------------------------------------- | ------------------ |
+| `../../../tsl.js` | `cos, float, fract, sin, uv, vec2, TslInput, TslNode` | Import             |
+| `./boxBlur.js`    | `TslDisplaySampleInput`                               | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `HashBlurOptions`
+- Functions: `hashBlur`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts` - Composites optical lens-dirt scattering weighted by scene or bloom luminance.
+
+**Internal Dependencies:**
+
+| File              | Imports                                          | Type   |
+| ----------------- | ------------------------------------------------ | ------ |
+| `../../../tsl.js` | `dot, float, max, vec3, vec4, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Interfaces: `LensDirtOptions`
+- Functions: `lensDirt`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts` - Evaluates a radial zoom blur converging toward `options.center` (default `(0.5, 0.5)`).
+
+**Internal Dependencies:**
+
+| File              | Imports                    | Type               |
+| ----------------- | -------------------------- | ------------------ |
+| `../../../tsl.js` | `float, uv, vec2, TslNode` | Import             |
+| `./boxBlur.js`    | `TslDisplaySampleInput`    | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `RadialBlurOptions`
+- Functions: `radialBlur`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts` - Forward+ clustered lights node delegating frustum-grid light assignment and
+
+**Workspace Dependencies:**
+
+| Package          | Import                                             |
+| ---------------- | -------------------------------------------------- |
+| `@fourjs/render` | `assignClusteredLights, packStandardLightClusters` |
+| `@fourjs/scene`  | `PunctualLight`                                    |
+
+**Internal Dependencies:**
+
+| File                     | Imports                        | Type               |
+| ------------------------ | ------------------------------ | ------------------ |
+| `../../../cameras.js`    | `Camera`                       | Import (type-only) |
+| `../../../lights.js`     | `PointLight, SpotLight, Light` | Import             |
+| `../../../tsl.js`        | `TslNode`                      | Import (type-only) |
+| `./DynamicLightsNode.js` | `default`                      | Import             |
+
+**Exports:**
+
+- Interfaces: `ClusteredLightsFrame`
+- Functions: `clusteredLights`
+- Default: `ClusteredLightsNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts` - Dynamic lights container node that packs scene lights into typed per-type
+
+**Internal Dependencies:**
+
+| File                                 | Imports                                                                         | Type   |
+| ------------------------------------ | ------------------------------------------------------------------------------- | ------ |
+| `../../../lights.js`                 | `AmbientLight, DirectionalLight, HemisphereLight, PointLight, SpotLight, Light` | Import |
+| `../../../tsl.js`                    | `vec3, TslNode`                                                                 | Import |
+| `./data/AmbientLightDataNode.js`     | `default`                                                                       | Import |
+| `./data/DirectionalLightDataNode.js` | `default`                                                                       | Import |
+| `./data/HemisphereLightDataNode.js`  | `default`                                                                       | Import |
+| `./data/PointLightDataNode.js`       | `default`                                                                       | Import |
+| `./data/SpotLightDataNode.js`        | `default`                                                                       | Import |
+
+**Exports:**
+
+- Functions: `dynamicLights`
+- Default: `DynamicLightsNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts` - TSL node packing and evaluating spherical-harmonic irradiance volumes over
+
+**Workspace Dependencies:**
+
+| Package          | Import                               |
+| ---------------- | ------------------------------------ |
+| `@fourjs/render` | `ATLAS_PADDING, packLightProbeGrids` |
+| `@fourjs/scene`  | `LightProbeGrid`                     |
+
+**Internal Dependencies:**
+
+| File              | Imports                                          | Type   |
+| ----------------- | ------------------------------------------------ | ------ |
+| `../../../tsl.js` | `float, max, normalize, vec3, TslInput, TslNode` | Import |
+
+**Exports:**
+
+- Classes: `LightProbeGridNode`
+- Interfaces: `LightProbeGridLike`
+- Functions: `lightProbeGridIrradiance`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts` - Packed TSL lighting data node aggregating scene {@link AmbientLight}
+
+**Internal Dependencies:**
+
+| File                    | Imports         | Type               |
+| ----------------------- | --------------- | ------------------ |
+| `../../../../lights.js` | `AmbientLight`  | Import (type-only) |
+| `../../../../tsl.js`    | `vec3, TslNode` | Import             |
+
+**Exports:**
+
+- Default: `AmbientLightDataNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts` - Packed TSL lighting data node storing directional light vectors and
+
+**Internal Dependencies:**
+
+| File                    | Imports                         | Type               |
+| ----------------------- | ------------------------------- | ------------------ |
+| `../../../../math.js`   | `Vector3`                       | Import             |
+| `../../../../lights.js` | `DirectionalLight`              | Import (type-only) |
+| `../../../../tsl.js`    | `max, normalize, vec3, TslNode` | Import             |
+
+**Exports:**
+
+- Default: `DirectionalLightDataNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts` - Packed TSL lighting data node storing hemisphere sky/ground colors and
+
+**Internal Dependencies:**
+
+| File                    | Imports                         | Type               |
+| ----------------------- | ------------------------------- | ------------------ |
+| `../../../../math.js`   | `Vector3`                       | Import             |
+| `../../../../lights.js` | `HemisphereLight`               | Import (type-only) |
+| `../../../../tsl.js`    | `mix, normalize, vec3, TslNode` | Import             |
+
+**Exports:**
+
+- Default: `HemisphereLightDataNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts` - Packed TSL lighting data node storing point light positions, range,
+
+**Internal Dependencies:**
+
+| File                    | Imports                          | Type               |
+| ----------------------- | -------------------------------- | ------------------ |
+| `../../../../lights.js` | `PointLight`                     | Import (type-only) |
+| `../../../../tsl.js`    | `float, max, pow, vec3, TslNode` | Import             |
+
+**Exports:**
+
+- Default: `PointLightDataNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts` - Packed TSL lighting data node storing spotlight positions, cone axes,
+
+**Internal Dependencies:**
+
+| File                    | Imports                                                 | Type               |
+| ----------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../../math.js`   | `Vector3`                                               | Import             |
+| `../../../../lights.js` | `SpotLight`                                             | Import (type-only) |
+| `../../../../tsl.js`    | `float, max, normalize, pow, smoothstep, vec3, TslNode` | Import             |
+
+**Exports:**
+
+- Default: `SpotLightDataNode`
 
 ---
 
@@ -32882,7 +33212,7 @@ graph TD
         N62[XYZLoader]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...40 more]
+        N65[...60 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33293,17 +33623,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4454    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1152974 |
+| Total Exports               | 14635   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 828     |
+| Total Interfaces            | 1998    |
+| Total Functions             | 3759    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2220    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

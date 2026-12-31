@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 174
+- **Potentially unused exports**: 185
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 162
+  - **Referenced in their own module**: 173
   - **Not classified**: 0
 
 ## Caveats
@@ -126,6 +126,16 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
+- `packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts`: `EnvironmentTextureLike`
+- `packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts`: `TslMotionBlurOptions`
+- `packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts`: `BoxBlurOptions`
+- `packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts`: `DepthAwareBlendOptions`
+- `packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts`: `DepthAwareBlurOptions`, `TslDepthSampleInput`
+- `packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts`: `HashBlurOptions`
+- `packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts`: `LensDirtOptions`
+- `packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts`: `RadialBlurOptions`
+- `packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts`: `ClusteredLightsFrame`
+- `packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts`: `LightProbeGridLike`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/inspector-texture-display.ts`: `PreviewImage`

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4454,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14635
   },
   "modules": {
     "benchmarks": {
@@ -16394,6 +16394,162 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["NodeMaterialBuilder"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["emitShaderGraphGlsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["emitShaderGraphWgsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["LightProbeGrid"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "AmbientLight",
+              "DataTexture",
+              "DirectionalLight",
+              "HemisphereLight",
+              "PerspectiveCamera",
+              "PointLight",
+              "SpotLight",
+              "Vector3"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "vec2", "vec3", "vec4"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
+            "imports": ["default", "dynamicLights"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
+            "imports": ["default", "clusteredLights"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
+            "imports": [
+              "ATLAS_PADDING",
+              "LightProbeGridNode",
+              "lightProbeGridIrradiance"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts",
+            "imports": ["bleach"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
+            "imports": ["sepia"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/Shape.ts",
+            "imports": ["circle"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
+            "imports": [
+              "barrelMask",
+              "barrelUV",
+              "colorBleeding",
+              "scanlines",
+              "vignette"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+            "imports": ["boxBlur"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
+            "imports": ["hashBlur"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
+            "imports": ["radialBlur"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
+            "imports": ["depthAwareBlend"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
+            "imports": ["depthAwareBlur"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
+            "imports": ["lensDirt"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
+            "imports": ["motionBlur"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
+            "imports": ["default"],
             "typeOnly": false
           }
         ],
@@ -96883,6 +97039,489 @@
         ],
         "exports": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "dot",
+              "float",
+              "mix",
+              "saturate",
+              "step",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["bleach"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/CRT.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "clamp",
+              "float",
+              "length",
+              "mix",
+              "oneMinus",
+              "pow",
+              "saturate",
+              "sin",
+              "step",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "barrelUV",
+          "barrelMask",
+          "scanlines",
+          "vignette",
+          "colorBleeding"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "clamp",
+              "float",
+              "max",
+              "mix",
+              "normalize",
+              "pow2",
+              "reflect",
+              "vec2",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["EnvironmentTextureLike"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "uv", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["TslMotionBlurOptions", "motionBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["dot", "saturate", "vec3", "vec4", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["sepia"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/Shape.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "float",
+              "length",
+              "max",
+              "smoothstep",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["circle"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "uv", "vec2", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TslDisplaySampleInput", "BoxBlurOptions", "boxBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "abs",
+              "exp",
+              "float",
+              "max",
+              "mix",
+              "saturate",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["DepthAwareBlendOptions", "depthAwareBlend"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "abs",
+              "exp",
+              "float",
+              "max",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "TslDepthSampleInput",
+          "DepthAwareBlurOptions",
+          "depthAwareBlur"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "cos",
+              "float",
+              "fract",
+              "sin",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["HashBlurOptions", "hashBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "dot",
+              "float",
+              "max",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["LensDirtOptions", "lensDirt"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "uv", "vec2", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["RadialBlurOptions", "radialBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["assignClusteredLights", "packStandardLightClusters"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["PunctualLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["PointLight", "SpotLight", "Light"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["TslNode"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["ClusteredLightsFrame", "clusteredLights"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": [
+              "AmbientLight",
+              "DirectionalLight",
+              "HemisphereLight",
+              "PointLight",
+              "SpotLight",
+              "Light"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["vec3", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["dynamicLights"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["ATLAS_PADDING", "packLightProbeGrids"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["LightProbeGrid"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "float",
+              "max",
+              "normalize",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ATLAS_PADDING",
+          "LightProbeGridLike",
+          "LightProbeGridNode",
+          "lightProbeGridIrradiance"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["AmbientLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["vec3", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["max", "normalize", "vec3", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["HemisphereLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["mix", "normalize", "vec3", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["PointLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "max", "pow", "vec3", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["SpotLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": [
+              "float",
+              "max",
+              "normalize",
+              "pow",
+              "smoothstep",
+              "vec3",
+              "TslNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -152605,7 +153244,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,29 +154038,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4454,
+    "totalSourceFiles": 4454,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
-    "entryRoots": 82,
-    "reachableFiles": 1507,
+    "totalLinesOfCode": 1152974,
+    "totalExports": 14635,
+    "entryRoots": 102,
+    "reachableFiles": 1527,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2220,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 174,
+    "unusedExportsCount": 185,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalClasses": 828,
+    "totalInterfaces": 1998,
+    "totalFunctions": 3759,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2083,
@@ -153475,6 +154119,26 @@
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/Shape.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
+      "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153507,7 +154171,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1527,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

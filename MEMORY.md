@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **TSL lighting & core display compat add-ons:** Added all 8 `three/addons/tsl/lighting/*` routes (backed by native `@fourjs/render` `assignClusteredLights`, `packStandardLightClusters`, and `packLightProbeGrids`) plus 12 core `three/addons/tsl/display/*` TSL effect/blur/environment modules directly on `main`.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

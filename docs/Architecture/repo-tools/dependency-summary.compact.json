@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
+    "f": 4454,
+    "e": 14635,
     "re": 5322
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
-    "fn": 3741,
+    "loc": 1152974,
+    "cls": 828,
+    "int": 1998,
+    "fn": 3759,
     "tg": 75,
     "en": 25,
     "co": 2083,
-    "toi": 2208
+    "toi": 2220
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 70,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -374,9 +374,9 @@
         "gltfSurface",
         "ImprovedNoise",
         "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "bleach",
+        "barrelUV",
+        "barrelMask"
       ],
       "cls": [
         "MapControls",
@@ -391,6 +391,7 @@
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "LightProbeGridNode",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -531,12 +532,12 @@
         "GLTFWriter",
         "GLTFExporterPlugin",
         "GLTF",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "EnvironmentTextureLike",
+        "TslMotionBlurOptions",
+        "BoxBlurOptions",
+        "DepthAwareBlendOptions",
+        "DepthAwareBlurOptions",
+        "HashBlurOptions"
       ]
     },
     "packages/fourjs/exports": {

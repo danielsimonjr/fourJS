@@ -22583,6 +22583,527 @@
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
       },
+      "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts": {
+        "description": "Applies a bleach-bypass high-contrast desaturated silver-retention grade",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dot",
+              "float",
+              "mix",
+              "saturate",
+              "step",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["bleach"],
+        "functions": ["bleach"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/CRT.ts": {
+        "description": "CRT module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "float",
+              "length",
+              "mix",
+              "oneMinus",
+              "pow",
+              "saturate",
+              "sin",
+              "step",
+              "vec2",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "barrelUV",
+          "barrelMask",
+          "scanlines",
+          "vignette",
+          "colorBleeding"
+        ],
+        "functions": [
+          "barrelUV",
+          "barrelMask",
+          "scanlines",
+          "vignette",
+          "colorBleeding"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts": {
+        "description": "Builds marginal/conditional importance-sampling CDF tables from an",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "clamp",
+              "float",
+              "max",
+              "mix",
+              "normalize",
+              "pow2",
+              "reflect",
+              "vec2",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [],
+        "interfaces": ["EnvironmentTextureLike"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts": {
+        "description": "Evaluates a directional velocity-guided motion blur over a coordinate sampler",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "uv", "TslNode"]
+          },
+          {
+            "file": "./boxBlur.js",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["motionBlur"],
+        "interfaces": ["TslMotionBlurOptions"],
+        "functions": ["motionBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts": {
+        "description": "Applies the r187 3x3 sepia tone color transform to an RGBA TSL color expression.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": ["dot", "saturate", "vec3", "vec4", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["sepia"],
+        "functions": ["sepia"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/Shape.ts": {
+        "description": "Generates an antialiased circular mask centered at `(0.5, 0.5)` in UV space.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "float",
+              "length",
+              "max",
+              "smoothstep",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["circle"],
+        "functions": ["circle"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts": {
+        "description": "Evaluates a square `(2 * size + 1)^2` box blur kernel in TSL.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "uv", "vec2", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["boxBlur"],
+        "interfaces": ["BoxBlurOptions"],
+        "functions": ["boxBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts": {
+        "description": "Blends two color expressions while suppressing bleeding across large depth",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "abs",
+              "exp",
+              "float",
+              "max",
+              "mix",
+              "saturate",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["depthAwareBlend"],
+        "interfaces": ["DepthAwareBlendOptions"],
+        "functions": ["depthAwareBlend"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts": {
+        "description": "Evaluates a bilateral depth-aware blur that preserves sharp silhouette edges.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "abs",
+              "exp",
+              "float",
+              "max",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ]
+          },
+          {
+            "file": "./boxBlur.js",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["depthAwareBlur"],
+        "interfaces": ["DepthAwareBlurOptions"],
+        "functions": ["depthAwareBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts": {
+        "description": "Evaluates a stochastic golden-angle hash blur over a coordinate sampler or",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "cos",
+              "float",
+              "fract",
+              "sin",
+              "uv",
+              "vec2",
+              "TslInput",
+              "TslNode"
+            ]
+          },
+          {
+            "file": "./boxBlur.js",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["hashBlur"],
+        "interfaces": ["HashBlurOptions"],
+        "functions": ["hashBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts": {
+        "description": "Composites optical lens-dirt scattering weighted by scene or bloom luminance.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "dot",
+              "float",
+              "max",
+              "vec3",
+              "vec4",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["lensDirt"],
+        "interfaces": ["LensDirtOptions"],
+        "functions": ["lensDirt"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts": {
+        "description": "Evaluates a radial zoom blur converging toward `options.center` (default `(0.5, 0.5)`).",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "uv", "vec2", "TslNode"]
+          },
+          {
+            "file": "./boxBlur.js",
+            "imports": ["TslDisplaySampleInput"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["radialBlur"],
+        "interfaces": ["RadialBlurOptions"],
+        "functions": ["radialBlur"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts": {
+        "description": "Forward+ clustered lights node delegating frustum-grid light assignment and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../lights.js",
+            "imports": ["PointLight", "SpotLight", "Light"]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["TslNode"],
+            "typeOnly": true
+          },
+          {
+            "file": "./DynamicLightsNode.js",
+            "imports": ["default"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["assignClusteredLights", "packStandardLightClusters"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["PunctualLight"]
+          }
+        ],
+        "exports": ["clusteredLights"],
+        "interfaces": ["ClusteredLightsFrame"],
+        "functions": ["clusteredLights"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts": {
+        "description": "Dynamic lights container node that packs scene lights into typed per-type",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../lights.js",
+            "imports": [
+              "AmbientLight",
+              "DirectionalLight",
+              "HemisphereLight",
+              "PointLight",
+              "SpotLight",
+              "Light"
+            ]
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["vec3", "TslNode"]
+          },
+          {
+            "file": "./data/AmbientLightDataNode.js",
+            "imports": ["default"]
+          },
+          {
+            "file": "./data/DirectionalLightDataNode.js",
+            "imports": ["default"]
+          },
+          {
+            "file": "./data/HemisphereLightDataNode.js",
+            "imports": ["default"]
+          },
+          {
+            "file": "./data/PointLightDataNode.js",
+            "imports": ["default"]
+          },
+          {
+            "file": "./data/SpotLightDataNode.js",
+            "imports": ["default"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["dynamicLights"],
+        "functions": ["dynamicLights"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts": {
+        "description": "TSL node packing and evaluating spherical-harmonic irradiance volumes over",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tsl.js",
+            "imports": [
+              "float",
+              "max",
+              "normalize",
+              "vec3",
+              "TslInput",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["ATLAS_PADDING", "packLightProbeGrids"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["LightProbeGrid"]
+          }
+        ],
+        "exports": [
+          "ATLAS_PADDING",
+          "LightProbeGridNode",
+          "lightProbeGridIrradiance"
+        ],
+        "classes": ["LightProbeGridNode"],
+        "interfaces": ["LightProbeGridLike"],
+        "functions": ["lightProbeGridIrradiance"]
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts": {
+        "description": "Packed TSL lighting data node aggregating scene {@link AmbientLight}",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../lights.js",
+            "imports": ["AmbientLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../../tsl.js",
+            "imports": ["vec3", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts": {
+        "description": "Packed TSL lighting data node storing directional light vectors and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../../../lights.js",
+            "imports": ["DirectionalLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../../tsl.js",
+            "imports": ["max", "normalize", "vec3", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts": {
+        "description": "Packed TSL lighting data node storing hemisphere sky/ground colors and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../../../lights.js",
+            "imports": ["HemisphereLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../../tsl.js",
+            "imports": ["mix", "normalize", "vec3", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts": {
+        "description": "Packed TSL lighting data node storing point light positions, range,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../lights.js",
+            "imports": ["PointLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../../tsl.js",
+            "imports": ["float", "max", "pow", "vec3", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts": {
+        "description": "Packed TSL lighting data node storing spotlight positions, cone axes,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../../../lights.js",
+            "imports": ["SpotLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../../tsl.js",
+            "imports": [
+              "float",
+              "max",
+              "normalize",
+              "pow",
+              "smoothstep",
+              "vec3",
+              "TslNode"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
         "externalDependencies": [],
@@ -78875,6 +79396,26 @@
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/Shape.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
+        "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
+        "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
         "packages/fourjs/src/compat/aliases.ts",
         "packages/fourjs/src/compat/animation.ts",
         "packages/fourjs/src/compat/attributes.ts",

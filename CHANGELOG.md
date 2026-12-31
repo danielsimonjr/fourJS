@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — TSL lighting and core display add-ons
+
+- Add all 8 `three/addons/tsl/lighting/*` modules (`AmbientLightDataNode`, `DirectionalLightDataNode`, `HemisphereLightDataNode`, `PointLightDataNode`, `SpotLightDataNode`, `DynamicLightsNode`, `ClusteredLightsNode` backed by native `@fourjs/render` Forward+ clustering, and `LightProbeGridNode` backed by `packLightProbeGrids`).
+- Add 12 core `three/addons/tsl/display/*` modules (`BleachBypass`, `Sepia`, `Shape`, `CRT`, `boxBlur`, `hashBlur`, `radialBlur`, `depthAwareBlend`, `depthAwareBlur`, `lensDirt`, `MotionBlur`, and `ImportanceSampledEnvironment`).
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

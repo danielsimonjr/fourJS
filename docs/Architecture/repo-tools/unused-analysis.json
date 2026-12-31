@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 174,
+    "unusedExportCount": 185,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 162,
+    "referencedInModuleCount": 173,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -161,6 +161,37 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts": [
+      "EnvironmentTextureLike"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts": [
+      "TslMotionBlurOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts": [
+      "BoxBlurOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts": [
+      "DepthAwareBlendOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts": [
+      "DepthAwareBlurOptions",
+      "TslDepthSampleInput"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts": [
+      "HashBlurOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts": [
+      "LensDirtOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts": [
+      "RadialBlurOptions"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts": [
+      "ClusteredLightsFrame"
+    ],
+    "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts": [
+      "LightProbeGridLike"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],
