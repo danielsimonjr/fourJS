@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4465,
-    "e": 14726,
-    "re": 5335
+    "f": 4469,
+    "e": 14776,
+    "re": 5360
   },
   "s": {
-    "loc": 1160326,
-    "cls": 876,
-    "int": 2015,
-    "fn": 3766,
+    "loc": 1161640,
+    "cls": 879,
+    "int": 2026,
+    "fn": 3767,
     "tg": 78,
     "en": 25,
-    "co": 2089,
-    "toi": 2229
+    "co": 2090,
+    "toi": 2235
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -1722,12 +1722,13 @@
       ]
     },
     "packages/ui": {
-      "f": 26,
+      "f": 29,
       "exp": [
         "prefersReducedMotion",
         "installAccessibilityMirror",
         "accessibilityElementId",
         "WidgetAccessibility",
+        "AnimationClipPlayerWidget",
         "mountUI",
         "Button",
         "CanvasViewWidget",
@@ -1742,10 +1743,10 @@
         "TextInput",
         "ScrollView",
         "VirtualList",
-        "List",
-        "Menu"
+        "List"
       ],
       "cls": [
+        "AnimationClipPlayerWidget",
         "Button",
         "CanvasViewWidget",
         "Chart",
@@ -1763,6 +1764,7 @@
         "EmbeddedViewport",
         "Modal",
         "ChoiceDialog",
+        "EnvironmentMapWidget",
         "Banner",
         "BoardMessage",
         "MessageBoard",
@@ -1772,6 +1774,7 @@
         "Gauge",
         "ImageWidget",
         "Label",
+        "LightRigWidget",
         "Panel",
         "ProgressIndicator",
         "RadioButton",
@@ -1786,11 +1789,11 @@
         "ElementLike",
         "AccessibilityMirrorOptions",
         "AccessibilityMirror",
+        "AnimationClipDescriptor",
+        "AnimationClipPlayerChangeEvent",
+        "AnimationClipPlayerOptions",
         "BrowserHost",
-        "BrowserElement",
-        "BrowserOptions",
-        "BrowserView",
-        "CanvasViewWidgetOptions"
+        "BrowserElement"
       ]
     },
     "packages/ui/editor": {

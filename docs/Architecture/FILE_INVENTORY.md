@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3589
+**Total files**: 3593
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1423 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1426 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |      114 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        4 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1879 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1880 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |      144 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3589** |                                                                                                              |
+| **Total**     | **3593** |                                                                                                              |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | ---------- | ----: |
 | `config`   |    19 |
 | `examples` |   144 |
-| `src`      |  1541 |
-| `tests`    |  1879 |
+| `src`      |  1544 |
+| `tests`    |  1880 |
 | `tools`    |     6 |
 
 ## Per-package counts
@@ -64,7 +64,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/scene`          |    76 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    74 |
-| `@fourjs/ui`             |   142 |
+| `@fourjs/ui`             |   146 |
 | `@fourjs/wasm-kernels`   |    24 |
 | `fourJS`                 |   519 |
 
@@ -2783,6 +2783,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/tests/vertical-alignment.test.ts`                       | @fourjs/text           | tests    | test        |
 | `packages/text/tests/wrapping.test.ts`                                 | @fourjs/text           | tests    | test        |
 | `packages/ui/src/accessibility.ts`                                     | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/animation-clip-player.ts`                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/browser.ts`                                           | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/button.ts`                                            | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/canvas-view.ts`                                       | @fourjs/ui             | src      | reachable   |
@@ -2860,6 +2861,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/editor/widgets/intellisense-controllers.ts`           | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/widgets/navigation-controllers.ts`             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/editor/widgets/widget-managers.ts`                    | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/environment-map.ts`                                   | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/feedback.ts`                                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/floating-window.ts`                                   | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/gauge.ts`                                             | @fourjs/ui             | src      | reachable   |
@@ -2867,6 +2869,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/src/index.ts`                                             | @fourjs/ui             | src      | build-entry |
 | `packages/ui/src/keyboard.ts`                                          | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/label.ts`                                             | @fourjs/ui             | src      | reachable   |
+| `packages/ui/src/light-rig.ts`                                         | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/numbers.ts`                                           | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/panel.ts`                                             | @fourjs/ui             | src      | reachable   |
 | `packages/ui/src/progress.ts`                                          | @fourjs/ui             | src      | reachable   |
@@ -2916,6 +2919,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/image.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/keyboard.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/label.test.ts`                                      | @fourjs/ui             | tests    | test        |
+| `packages/ui/tests/lighting-environment-animation-widgets.test.ts`     | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/panel.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/progress.test.ts`                                   | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/radio.test.ts`                                      | @fourjs/ui             | tests    | test        |

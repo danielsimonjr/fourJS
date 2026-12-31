@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1537
+  totalFiles: 1540
   totalModules: 33
-  totalExports: 9923
+  totalExports: 9953
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -63354,6 +63354,32 @@ modules:
         - prefersReducedMotion
         - installAccessibilityMirror
         - accessibilityElementId
+    packages/ui/src/animation-clip-player.ts:
+      description: Deterministic animation clip transport and blend-weight controller widget for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - Unsubscribe
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - Vector2
+      exports:
+        - AnimationClipPlayerWidget
+      classes:
+        - AnimationClipPlayerWidget
+      interfaces:
+        - AnimationClipDescriptor
+        - AnimationClipPlayerChangeEvent
+        - AnimationClipPlayerOptions
     packages/ui/src/browser.ts:
       description: Project a retained tree into a browser host. Native text editing is left
       externalDependencies: []
@@ -63672,6 +63698,32 @@ modules:
         - ChoicePromise
       functions:
         - choose
+    packages/ui/src/environment-map.ts:
+      description: Studio environment map, background, and scene fog controller widget for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - Unsubscribe
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - Vector2
+      exports:
+        - EnvironmentMapWidget
+      classes:
+        - EnvironmentMapWidget
+      interfaces:
+        - EnvironmentFogConfig
+        - EnvironmentMapChangeEvent
+        - EnvironmentMapOptions
     packages/ui/src/feedback.ts:
       description: feedback module
       externalDependencies: []
@@ -64047,6 +64099,40 @@ modules:
             - Gauge
             - GaugeOptions
           reExport: true
+        - file: ./light-rig.js
+          imports:
+            - LIGHT_RIG_PRESETS
+            - LightRigWidget
+            - kelvinToLinearRgb
+            - LightRigChangeEvent
+            - LightRigChangeReason
+            - LightRigEntry
+            - LightRigEntryInit
+            - LightRigEntryPatch
+            - LightRigKind
+            - LightRigOptions
+            - LightRigPresetName
+          reExport: true
+        - file: ./environment-map.js
+          imports:
+            - EnvironmentMapWidget
+            - EnvironmentFogConfig
+            - EnvironmentFogMode
+            - EnvironmentFogPatch
+            - EnvironmentMapChangeEvent
+            - EnvironmentMapChangeReason
+            - EnvironmentMapOptions
+            - EnvironmentSourceKind
+          reExport: true
+        - file: ./animation-clip-player.js
+          imports:
+            - AnimationClipPlayerWidget
+            - AnimationClipDescriptor
+            - AnimationClipLoopMode
+            - AnimationClipPlayerChangeEvent
+            - AnimationClipPlayerChangeReason
+            - AnimationClipPlayerOptions
+          reExport: true
       workspaceDependencies: []
       exports:
         - ChoiceDialog
@@ -64165,6 +64251,31 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - LIGHT_RIG_PRESETS
+        - LightRigWidget
+        - kelvinToLinearRgb
+        - LightRigChangeEvent
+        - LightRigChangeReason
+        - LightRigEntry
+        - LightRigEntryInit
+        - LightRigEntryPatch
+        - LightRigKind
+        - LightRigOptions
+        - LightRigPresetName
+        - EnvironmentMapWidget
+        - EnvironmentFogConfig
+        - EnvironmentFogMode
+        - EnvironmentFogPatch
+        - EnvironmentMapChangeEvent
+        - EnvironmentMapChangeReason
+        - EnvironmentMapOptions
+        - EnvironmentSourceKind
+        - AnimationClipPlayerWidget
+        - AnimationClipDescriptor
+        - AnimationClipLoopMode
+        - AnimationClipPlayerChangeEvent
+        - AnimationClipPlayerChangeReason
+        - AnimationClipPlayerOptions
         - PACKAGE_NAME
       reExported:
         - ChoiceDialog
@@ -64283,6 +64394,31 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - LIGHT_RIG_PRESETS
+        - LightRigWidget
+        - kelvinToLinearRgb
+        - LightRigChangeEvent
+        - LightRigChangeReason
+        - LightRigEntry
+        - LightRigEntryInit
+        - LightRigEntryPatch
+        - LightRigKind
+        - LightRigOptions
+        - LightRigPresetName
+        - EnvironmentMapWidget
+        - EnvironmentFogConfig
+        - EnvironmentFogMode
+        - EnvironmentFogPatch
+        - EnvironmentMapChangeEvent
+        - EnvironmentMapChangeReason
+        - EnvironmentMapOptions
+        - EnvironmentSourceKind
+        - AnimationClipPlayerWidget
+        - AnimationClipDescriptor
+        - AnimationClipLoopMode
+        - AnimationClipPlayerChangeEvent
+        - AnimationClipPlayerChangeReason
+        - AnimationClipPlayerOptions
       constants:
         - PACKAGE_NAME
     packages/ui/src/keyboard.ts:
@@ -64348,6 +64484,40 @@ modules:
         - Label
       interfaces:
         - LabelOptions
+    packages/ui/src/light-rig.ts:
+      description: Studio lighting rig editor widget for `@fourjs/ui` with Kelvin color
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - Unsubscribe
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - Vector2
+      exports:
+        - LIGHT_RIG_PRESETS
+        - kelvinToLinearRgb
+        - LightRigWidget
+      classes:
+        - LightRigWidget
+      interfaces:
+        - LightRigEntryInit
+        - LightRigEntry
+        - LightRigEntryPatch
+        - LightRigChangeEvent
+        - LightRigOptions
+      functions:
+        - kelvinToLinearRgb
+      constants:
+        - LIGHT_RIG_PRESETS
     packages/ui/src/numbers.ts:
       description: Numeric guards and range arithmetic shared by the §73 controls that carry a
       externalDependencies: []
@@ -72286,6 +72456,7 @@ dependencyGraph:
     - name: Packages/ui
       files:
         - packages/ui/src/accessibility.ts
+        - packages/ui/src/animation-clip-player.ts
         - packages/ui/src/browser.ts
         - packages/ui/src/button.ts
         - packages/ui/src/canvas-view.ts
@@ -72296,6 +72467,7 @@ dependencyGraph:
         - packages/ui/src/control-registry.ts
         - packages/ui/src/controls.ts
         - packages/ui/src/dialogs.ts
+        - packages/ui/src/environment-map.ts
         - packages/ui/src/feedback.ts
         - packages/ui/src/floating-window.ts
         - packages/ui/src/gauge.ts
@@ -72303,6 +72475,7 @@ dependencyGraph:
         - packages/ui/src/index.ts
         - packages/ui/src/keyboard.ts
         - packages/ui/src/label.ts
+        - packages/ui/src/light-rig.ts
         - packages/ui/src/numbers.ts
         - packages/ui/src/panel.ts
         - packages/ui/src/progress.ts
@@ -72405,17 +72578,17 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1537
+  totalTypeScriptFiles: 1540
   totalModules: 33
-  totalLinesOfCode: 483013
-  totalExports: 9923
-  totalClasses: 853
-  totalInterfaces: 1842
-  totalFunctions: 2656
+  totalLinesOfCode: 484056
+  totalExports: 9953
+  totalClasses: 856
+  totalInterfaces: 1853
+  totalFunctions: 2657
   totalTypeGuards: 73
   totalEnums: 25
-  totalConstants: 1180
-  totalReExports: 5256
+  totalConstants: 1181
+  totalReExports: 5281
   totalTypeOnlyImports: 1466
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17

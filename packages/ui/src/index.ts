@@ -183,3 +183,34 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  LIGHT_RIG_PRESETS,
+  LightRigWidget,
+  kelvinToLinearRgb,
+  type LightRigChangeEvent,
+  type LightRigChangeReason,
+  type LightRigEntry,
+  type LightRigEntryInit,
+  type LightRigEntryPatch,
+  type LightRigKind,
+  type LightRigOptions,
+  type LightRigPresetName,
+} from "./light-rig.js";
+export {
+  EnvironmentMapWidget,
+  type EnvironmentFogConfig,
+  type EnvironmentFogMode,
+  type EnvironmentFogPatch,
+  type EnvironmentMapChangeEvent,
+  type EnvironmentMapChangeReason,
+  type EnvironmentMapOptions,
+  type EnvironmentSourceKind,
+} from "./environment-map.js";
+export {
+  AnimationClipPlayerWidget,
+  type AnimationClipDescriptor,
+  type AnimationClipLoopMode,
+  type AnimationClipPlayerChangeEvent,
+  type AnimationClipPlayerChangeReason,
+  type AnimationClipPlayerOptions,
+} from "./animation-clip-player.js";

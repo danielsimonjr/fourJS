@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4469
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14776
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43406,6 +43406,24 @@ modules:
         - file: packages/ui/src/panel.ts
           imports:
             - Panel
+          typeOnly: false
+      exports: []
+    packages/ui/tests/lighting-environment-animation-widgets.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/ui/src/index.ts
+          imports:
+            - AnimationClipPlayerWidget
+            - EnvironmentMapWidget
+            - LIGHT_RIG_PRESETS
+            - LightRigWidget
+            - kelvinToLinearRgb
           typeOnly: false
       exports: []
     packages/ui/tests/panel.test.ts:
@@ -124432,6 +124450,30 @@ modules:
         - installAccessibilityMirror
         - accessibilityElementId
         - WidgetAccessibility
+    packages/ui/src/animation-clip-player.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - AnimationClipLoopMode
+        - AnimationClipDescriptor
+        - AnimationClipPlayerChangeReason
+        - AnimationClipPlayerChangeEvent
+        - AnimationClipPlayerOptions
+        - AnimationClipPlayerWidget
     packages/ui/src/browser.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129298,6 +129340,32 @@ modules:
         - ManagedViewZone
         - ViewZoneManager
         - applyWorkspaceEdit
+    packages/ui/src/environment-map.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - EnvironmentSourceKind
+        - EnvironmentFogMode
+        - EnvironmentFogConfig
+        - EnvironmentFogPatch
+        - EnvironmentMapChangeReason
+        - EnvironmentMapChangeEvent
+        - EnvironmentMapOptions
+        - EnvironmentMapWidget
     packages/ui/src/feedback.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129649,6 +129717,40 @@ modules:
             - Gauge
             - GaugeOptions
           typeOnly: false
+        - file: packages/ui/src/light-rig.ts
+          imports:
+            - LIGHT_RIG_PRESETS
+            - LightRigWidget
+            - kelvinToLinearRgb
+            - LightRigChangeEvent
+            - LightRigChangeReason
+            - LightRigEntry
+            - LightRigEntryInit
+            - LightRigEntryPatch
+            - LightRigKind
+            - LightRigOptions
+            - LightRigPresetName
+          typeOnly: false
+        - file: packages/ui/src/environment-map.ts
+          imports:
+            - EnvironmentMapWidget
+            - EnvironmentFogConfig
+            - EnvironmentFogMode
+            - EnvironmentFogPatch
+            - EnvironmentMapChangeEvent
+            - EnvironmentMapChangeReason
+            - EnvironmentMapOptions
+            - EnvironmentSourceKind
+          typeOnly: false
+        - file: packages/ui/src/animation-clip-player.ts
+          imports:
+            - AnimationClipPlayerWidget
+            - AnimationClipDescriptor
+            - AnimationClipLoopMode
+            - AnimationClipPlayerChangeEvent
+            - AnimationClipPlayerChangeReason
+            - AnimationClipPlayerOptions
+          typeOnly: false
       exports:
         - ChoiceDialog
         - Modal
@@ -129767,6 +129869,31 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - LIGHT_RIG_PRESETS
+        - LightRigWidget
+        - kelvinToLinearRgb
+        - LightRigChangeEvent
+        - LightRigChangeReason
+        - LightRigEntry
+        - LightRigEntryInit
+        - LightRigEntryPatch
+        - LightRigKind
+        - LightRigOptions
+        - LightRigPresetName
+        - EnvironmentMapWidget
+        - EnvironmentFogConfig
+        - EnvironmentFogMode
+        - EnvironmentFogPatch
+        - EnvironmentMapChangeEvent
+        - EnvironmentMapChangeReason
+        - EnvironmentMapOptions
+        - EnvironmentSourceKind
+        - AnimationClipPlayerWidget
+        - AnimationClipDescriptor
+        - AnimationClipLoopMode
+        - AnimationClipPlayerChangeEvent
+        - AnimationClipPlayerChangeReason
+        - AnimationClipPlayerOptions
     packages/ui/src/keyboard.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129820,6 +129947,35 @@ modules:
       exports:
         - LabelOptions
         - Label
+    packages/ui/src/light-rig.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - Unsubscribe
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/ui/src/widget.ts
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+          typeOnly: false
+      exports:
+        - LightRigKind
+        - LightRigEntryInit
+        - LightRigEntry
+        - LightRigEntryPatch
+        - LightRigPresetName
+        - LightRigChangeReason
+        - LightRigChangeEvent
+        - LightRigOptions
+        - kelvinToLinearRgb
+        - LIGHT_RIG_PRESETS
+        - LightRigWidget
     packages/ui/src/numbers.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131672,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4469
+  totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1161640
+  totalExports: 14776
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1538
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2235
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131536,13 +131692,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalClasses: 879
+  totalInterfaces: 2026
+  totalFunctions: 3767
   totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2089
-  totalReExports: 5335
+  totalConstants: 2090
+  totalReExports: 5360
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131809,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1538
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
