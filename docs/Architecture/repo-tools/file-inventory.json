@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4446,
+  "totalFiles": 4455,
   "byDisposition": {
     "reachable": 1426,
-    "build-entry": 92,
+    "build-entry": 100,
     "test-only": 4,
     "orphan": 12,
-    "test": 2629,
+    "test": 2630,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2629,
-    "src": 1534,
+    "tests": 2630,
+    "src": 1542,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 704,
+    "fourJS": 713,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -4388,7 +4388,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 245
+      "loc": 246
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -5791,6 +5791,62 @@
       "loc": 160
     },
     {
+      "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 585
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 1133
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 213
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 27
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 511
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 38
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 293
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "package": "fourJS",
       "area": "src",
@@ -5816,7 +5872,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 51
+      "loc": 65
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8351,6 +8407,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 274
+    },
+    {
+      "file": "packages/fourjs/tests/compat-transpiler.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 377
     },
     {
       "file": "packages/fourjs/tests/compat-typed-attributes.test.mjs",
@@ -31037,7 +31100,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2567
+      "loc": 2787
     },
     {
       "file": "tools/render-guides.mjs",
