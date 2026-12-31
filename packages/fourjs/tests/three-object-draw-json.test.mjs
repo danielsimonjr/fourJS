@@ -634,3 +634,28 @@ it("preserves a matrix-owned draw matrix and its authored pivot bit for bit", ()
     asset.dispose();
   }
 });
+
+it("writes a sprite whose material fails the structural guard the same way as a sprite with no material", () => {
+  const missing = new CameraFacingSprite(new SpriteMaterial({}));
+  const failed = new CameraFacingSprite(new SpriteMaterial({}));
+  missing.material = undefined;
+  failed.material = { not: "a material" };
+  const capture = (sprite) => {
+    try {
+      writeThreeObject(sprite);
+      return "ok";
+    } catch (error) {
+      return error.name + ": " + error.message;
+    }
+  };
+  try {
+    const missingResult = capture(missing);
+    expect(capture(failed)).toBe(missingResult);
+    expect(missingResult).toMatch(
+      /Supply a Three material record for this surface/,
+    );
+  } finally {
+    missing.dispose();
+    failed.dispose();
+  }
+});

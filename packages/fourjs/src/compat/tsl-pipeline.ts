@@ -63,7 +63,7 @@ class CompatPassNode {
   readonly camera: Camera;
 
   constructor(
-    scope: PassNodeScope | string,
+    scope: string,
     scene: Object3D,
     camera: Camera,
     options: PassNodeOptions = {},
@@ -474,10 +474,10 @@ function planeOperand(
     "normal" in plane &&
     "constant" in plane
   ) {
-    const p = plane as Plane;
+    const p = plane;
     return b.constant([p.normal.x, p.normal.y, p.normal.z, p.constant]);
   }
-  return snapshot(plane as TslInput)(b);
+  return snapshot(plane)(b);
 }
 
 function makeClippingNode(

@@ -16,6 +16,68 @@ import { MeshStandardMaterial } from "../../standard.js";
 import { ModelLoader } from "./geometry-loader.js";
 import { convertNativeScene, disposeCompatTree } from "./native-scene.js";
 
+function lookupMethod(target: object, key: string): unknown {
+  let current: object | null = target;
+  while (current !== null) {
+    if (Object.prototype.hasOwnProperty.call(current, key)) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (!descriptor) return undefined;
+      if (typeof descriptor.get === "function") {
+        const got: unknown = descriptor.get.call(target);
+        return got;
+      }
+      const stored: unknown = descriptor.value;
+      return stored;
+    }
+    const next: unknown = Object.getPrototypeOf(current);
+    current = next !== null && typeof next === "object" ? next : null;
+  }
+  return undefined;
+}
+
+function stringifyUnknown(value: unknown): string {
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  switch (typeof value) {
+    case "string":
+      return value;
+    case "number":
+    case "boolean":
+    case "bigint":
+    case "symbol":
+      return String(value);
+    case "function": {
+      return Function.prototype.toString.call(value);
+    }
+    case "object": {
+      const toString = lookupMethod(value, "toString");
+      if (
+        typeof toString === "function" &&
+        toString !== Object.prototype.toString
+      ) {
+        const text: unknown = Function.prototype.call.call(toString, value);
+        if (typeof text === "string") return text;
+      }
+      const valueOf = lookupMethod(value, "valueOf");
+      if (
+        typeof valueOf === "function" &&
+        valueOf !== Object.prototype.valueOf
+      ) {
+        const primitive: unknown = Function.prototype.call.call(valueOf, value);
+        if (
+          primitive !== value &&
+          (primitive === null || typeof primitive !== "object")
+        ) {
+          return stringifyUnknown(primitive);
+        }
+      }
+      return Object.prototype.toString.call(value);
+    }
+    default:
+      return "";
+  }
+}
+
 const DEFAULT_LDRAW_COLORS = [
   "0 !COLOUR Main_Colour CODE 16 VALUE #7F7F7F EDGE #333333",
   "0 !COLOUR Edge_Colour CODE 24 VALUE #333333 EDGE #333333",
@@ -76,7 +138,17 @@ export class LDrawLoader extends ModelLoader<Group> {
   }
 
   addMaterial(material: Material): this {
-    const code = String(material.userData.code ?? this.materials.length);
+    const rawCode: unknown = material.userData.code ?? this.materials.length;
+    const code =
+      typeof rawCode === "string"
+        ? rawCode
+        : typeof rawCode === "number" ||
+            typeof rawCode === "boolean" ||
+            typeof rawCode === "bigint"
+          ? String(rawCode)
+          : rawCode === null || rawCode === undefined
+            ? String(this.materials.length)
+            : stringifyUnknown(rawCode);
     if (!this.#materialsByCode.has(code)) {
       this.materials.push(material);
     }

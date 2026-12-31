@@ -7,12 +7,33 @@ import {
 import { instantiateLwo } from "../../../lwo.js";
 import type { Material } from "../../material.js";
 import { Mesh } from "../../mesh.js";
+import type { Object3D } from "../../object3d.js";
 import { ModelLoader } from "./geometry-loader.js";
 import {
   convertNativeScene,
   disposeCompatTree,
   toResponseBody,
 } from "./native-scene.js";
+
+function isCompatMaterial(value: unknown): value is Material {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "isMaterial" in value &&
+    value.isMaterial === true
+  );
+}
+
+function collectedMaterial(value: unknown): Material {
+  // Keep every truthy entry the original collector kept, including one that
+  // does not carry the isMaterial brand.
+  if (isCompatMaterial(value)) return value;
+  return value as Material;
+}
+
+function isCompatMesh(node: Object3D): node is Mesh {
+  return "isMesh" in node && node.isMesh === true;
+}
 
 /** Parsed LightWave object result matching Three.js r187 LWOLoader. */
 export interface LWOLoaderResult {
@@ -43,15 +64,17 @@ export class LWOLoader extends ModelLoader<LWOLoaderResult> {
       const materials: Material[] = [];
       const seenMaterials = new Set<Material>();
       group.traverse((child) => {
-        if (child instanceof Mesh) {
+        if (isCompatMesh(child)) {
           meshes.push(child);
-          const list = Array.isArray(child.material)
-            ? child.material
-            : [child.material];
+          const rawMaterial: unknown = child.material;
+          const list: readonly unknown[] = Array.isArray(rawMaterial)
+            ? rawMaterial
+            : [rawMaterial];
           for (const mat of list) {
-            if (mat && !seenMaterials.has(mat)) {
-              seenMaterials.add(mat);
-              materials.push(mat);
+            if (mat && !seenMaterials.has(collectedMaterial(mat))) {
+              const material = collectedMaterial(mat);
+              seenMaterials.add(material);
+              materials.push(material);
             }
           }
         }

@@ -42,11 +42,17 @@ function normalizeQuantization(
     const out: Partial<
       Record<"POSITION" | "NORMAL" | "COLOR" | "TEX_COORD" | "GENERIC", number>
     > = {};
-    if (input[0] !== undefined) out.POSITION = input[0];
-    if (input[1] !== undefined) out.NORMAL = input[1];
-    if (input[2] !== undefined) out.COLOR = input[2];
-    if (input[3] !== undefined) out.TEX_COORD = input[3];
-    if (input[4] !== undefined) out.GENERIC = input[4];
+    const bits: readonly unknown[] = input;
+    const position = bits[0];
+    const normal = bits[1];
+    const color = bits[2];
+    const texCoord = bits[3];
+    const generic = bits[4];
+    if (typeof position === "number") out.POSITION = position;
+    if (typeof normal === "number") out.NORMAL = normal;
+    if (typeof color === "number") out.COLOR = color;
+    if (typeof texCoord === "number") out.TEX_COORD = texCoord;
+    if (typeof generic === "number") out.GENERIC = generic;
     return out;
   }
   return input as Partial<

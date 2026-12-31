@@ -32,6 +32,19 @@ it("exports all 36 recorded Color operations through both compatibility paths", 
   }
 });
 
+// Recorded sRGB values come from Math.pow and differ by a few ULP across libm implementations.
+function expectRelativeClose(actual, expected, label) {
+  expect(actual).toHaveLength(expected.length);
+  for (let i = 0; i < expected.length; i++) {
+    const a = actual[i];
+    const b = expected[i];
+    expect(
+      Math.abs(a - b) <= 1e-14 * Math.max(1, Math.abs(b)),
+      label ?? "channel " + i + ": " + a + " vs " + b,
+    ).toBe(true);
+  }
+}
+
 it("shares a frozen CSS lookup and decodes each recorded sRGB color by name", () => {
   const read = scalar.inOrder("all named CSS inputs and signed reference");
   const names = read("NAMES");
@@ -43,7 +56,7 @@ it("shares a frozen CSS lookup and decodes each recorded sRGB color by name", ()
   const color = new Color();
   for (const name of Object.keys(names)) {
     expect(color.setColorName(name.toUpperCase())).toBe(color);
-    expect([...color], name).toEqual(read("target"));
+    expectRelativeClose([...color], read("target"), name);
   }
   expect(color.setColorName("gray", T.LinearSRGBColorSpace).r).toBe(128 / 255);
 });

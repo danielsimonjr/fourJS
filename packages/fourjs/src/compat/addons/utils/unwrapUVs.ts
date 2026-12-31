@@ -4,6 +4,10 @@ import { BufferAttribute, BufferGeometry } from "../../geometry.js";
 import { Mesh } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
 
+function isCompatMesh(node: Object3D): node is Mesh {
+  return "isMesh" in node && node.isMesh === true;
+}
+
 /** Unwrap UVs across a compatibility scene or subtree via native {@link unwrapMeshUVs}. */
 export function unwrapUVs(
   root: Object3D,
@@ -14,7 +18,7 @@ export function unwrapUVs(
   if (!atlas) return null;
   const byNative = new Map<object, Mesh>();
   root.traverse((obj) => {
-    if (obj instanceof Mesh) byNative.set(obj.native, obj);
+    if (isCompatMesh(obj)) byNative.set(obj.native, obj);
   });
   for (const entry of atlas.meshes) {
     const compatMesh = byNative.get(entry.mesh);

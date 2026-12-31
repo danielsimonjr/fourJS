@@ -39,7 +39,11 @@ export function registerTslStorage(
   binding: TslStorageBinding,
 ): string {
   let table = builderStorages.get(builder);
-  if (!table) builderStorages.set(builder, (table = new Map()));
+  if (!table)
+    builderStorages.set(
+      builder,
+      (table = new Map<string, TslStorageBinding>()),
+    );
   for (const [existingName, existing] of table) {
     if (existing.buffer === binding.buffer) return existingName;
   }

@@ -296,9 +296,9 @@ export function referenceBuffer(
   const entries: UniformInput[] = [];
   for (let i = 0; i < count; i++) {
     if (Array.isArray(raw) && typeof raw[i] === "number" && width === 1) {
-      entries.push(raw[i] as number);
+      entries.push(raw[i]);
     } else if (Array.isArray(raw) && i < raw.length) {
-      entries.push(raw[i] as UniformInput);
+      entries.push(raw[i]);
     } else {
       entries.push(defaultUniformForType(type));
     }

@@ -14,6 +14,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Recorded sRGB values come from Math.pow and differ by a few ULP across libm implementations.
+function expectRelativeClose(actual, expected, label) {
+  expect(actual).toHaveLength(expected.length);
+  for (let i = 0; i < expected.length; i++) {
+    const a = actual[i];
+    const b = expected[i];
+    expect(
+      Math.abs(a - b) <= 1e-14 * Math.max(1, Math.abs(b)),
+      label ?? "channel " + i + ": " + a + " vs " + b,
+    ).toBe(true);
+  }
+}
+
 it("matches the recorded sRGB transfer through signed and extended components", () => {
   const check = evidence("math/tests/coordinate-reference.test.mjs").inOrder(
     "ColorManagement conversion in both sRGB",
@@ -34,10 +47,10 @@ it("matches the recorded sRGB transfer through signed and extended components", 
       const copy = new T.Color();
       if (from === srgb) copy.copySRGBToLinear(color);
       else copy.copyLinearToSRGB(color);
-      expect(copy.toArray()).toEqual(expected);
+      expectRelativeClose(copy.toArray(), expected);
       expect(color.toArray()).toEqual(values);
       expect(manager.convert(color, from, to)).toBe(color);
-      expect(color.toArray()).toEqual(expected);
+      expectRelativeClose(color.toArray(), expected);
     }
   }
   const raw = new T.Color(0.25, 0.5, 0.75);
