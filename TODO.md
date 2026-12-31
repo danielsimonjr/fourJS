@@ -47,6 +47,14 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Compare compatibility curves, nested shape extraction, typed attribute editing and packed interpolants against the existing recorded fixtures and native APIs.
 
+- [x] Filter animation targets to the selected glTF scene and check geometry, material and texture counts after imports and rejected clips.
+
+- [x] Preserve per-channel holds and imported quaternion motion when sampling, editing and cutting animation clips. Verify GLB, glTF and Object JSON round trips.
+
+- [x] Share the scene camera and fourJS transforms with isolated playback scripts. Use decoded scene maps and fog in CPU still renders.
+
+- [x] Preserve named clips and animated morph weights during [scene exchange](examples/editor/FORMATS.md#animation-and-skinning). Add channel graphs, motion paths and reverse playback to the editor.
+
 - [x] Expand the native scene editor through fourJS UI, rendering and asset APIs. Track the supported [workflows](examples/editor/COVERAGE.md), [file formats](examples/editor/FORMATS.md) and [script permissions](examples/editor/SCRIPTING.md) alongside the browser and integration checks.
 
 - [x] Extend scene editor sessions with named edits, project settings, batch replacement and validated history restoration.

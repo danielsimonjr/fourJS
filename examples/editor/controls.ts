@@ -1,4 +1,5 @@
 const paths = {
+  tracks: "M3 6h18M3 12h18M3 18h18M7 4v4m9 2v4m-6 2v4",
   play: "M6 3 21 12 6 21Z",
   pause: "M7 4v16M17 4v16",
   stop: "M5 5h14v14H5Z",

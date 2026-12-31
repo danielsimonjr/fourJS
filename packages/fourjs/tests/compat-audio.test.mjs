@@ -33,8 +33,8 @@ function param(value = 0) {
     linearRampToValueAtTime: write,
   };
 }
-function context() {
-  const ctx = { currentTime: 2, voices: [], starts: [] };
+function context(currentTime = 2) {
+  const ctx = { currentTime, voices: [], starts: [] };
   const node = () => ({
     context: ctx,
     outputs: new Set(),
@@ -333,6 +333,20 @@ it("uses the recorded listener frame and parented positive-Z cone in world space
   expect(copy.panner.coneOuterGain).toBeCloseTo(0.2);
   expect(copy.getMaxDistance()).toBe(32);
   copy.dispose();
+  sound.dispose();
+  listener.dispose();
+});
+
+it("writes an offline pose directly when a ramp would end at time 0", () => {
+  const ctx = context(0);
+  const listener = new AudioListener(ctx);
+  const sound = new PositionalAudio(listener);
+  listener.add(sound);
+  sound.position.set(1, 0, -2);
+  listener.updateMatrixWorld(true);
+  expect(sound.panner.positionX.linearRampToValueAtTime).not.toHaveBeenCalled();
+  expect(ctx.listener.forwardZ.linearRampToValueAtTime).not.toHaveBeenCalled();
+  expect(sound.panner.positionX.value).toBeCloseTo(1);
   sound.dispose();
   listener.dispose();
 });
