@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `NodeGraphWidget` (typed input/output ports, DAG cycle rejection, Kahn topological sort, marquee selection, groups, pan/zoom framing, undo/redo snapshots), `KeyframeDopeSheet` (second-based multi-track keyframe editing, collapsible groups, mute/solo/lock, frame snapping, batch shift/scale, copy/paste, undo/redo), and `LogConsoleWidget` (bounded ring buffer, duplicate collapsing, level/channel/regex filtering, command history, text export) to `@fourjs/ui`.
 
+### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
+
+- Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
+- Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/Projector.js`, `renderers/SVGRenderer.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.
+
 ### 2026-12-31 — Built-in Markdown and Python language services in `@fourjs/ui/editor`
 
 - Add pure TypeScript Markdown (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`) and Python (`analyzePythonText`, `registerPythonLanguageFeatures`) language services to `@fourjs/ui/editor` with live diagnostics, nested outline symbols, folding ranges, document links, hover previews, identifier highlights, completions, and formatting without external workers.
