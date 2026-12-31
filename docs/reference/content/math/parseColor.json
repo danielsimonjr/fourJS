@@ -1,0 +1,98 @@
+{
+  "usage": "parseColor(css, out?)",
+  "definition": "`parseColor(css, out)` parses a CSS color string into sRGB-encoded red, green, blue and alpha components, writes them to `out` (or to a new tuple), and returns that tuple.",
+  "otherImports": [
+    "import { parseColor } from 'fourJS/math';",
+    "import { parseColor } from '@fourjs/math';"
+  ],
+  "details": [
+    "The result is sRGB-encoded. Convert it with `srgbToLinearRGBA` before you give it to a material or a light, because those take linear-light values.",
+    "Hexadecimal forms are `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`. The digits are case-insensitive, and an omitted alpha is 1.",
+    "`rgb()` and `rgba()` are equivalent. Each of the three color components is a number on the scale 0 to 255 or a percentage, and the optional alpha is a number on the scale 0 to 1 or a percentage. Separate the arguments with commas, or with spaces and a `/` before the alpha.",
+    "`hsl()` and `hsla()` are equivalent. The hue is a number of degrees or an angle in `deg`, `grad`, `rad` or `turn`, and it wraps to one full turn. The saturation and the lightness must be percentages.",
+    "The CSS color names and `transparent` are case-insensitive. `transparent` gives `[0, 0, 0, 0]`. White space around the string is ignored.",
+    "Components are not clamped: `rgb(300 0 0)` gives a red component above 1. Numbers in exponent form, such as `1e2`, are not accepted.",
+    "When `out` is given, the function writes to it and returns it. When `out` is omitted, the function allocates a new array.",
+    "A string that the parser rejects throws a `TypeError` that quotes the string. This includes `currentcolor`, other color functions, and the empty string. The check comes before the first write, so a rejected string leaves `out` unchanged."
+  ],
+  "exampleImports": "import { parseColor, parseColorRGB, srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a hexadecimal color, a color function and a color name.",
+      "input": "console.log(parseColor('#ff0000'));\nconsole.log(parseColor('rgb(0, 255, 0)'));\nconsole.log(parseColor('blue'));\nassert.deepEqual(parseColor('#ff0000'), [1, 0, 0, 1]);\nassert.deepEqual(parseColor('rgb(0, 255, 0)'), [0, 1, 0, 1]);\nassert.deepEqual(parseColor('blue'), [0, 0, 1, 1]);",
+      "output": "[1,0,0,1]\n[0,1,0,1]\n[0,0,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Give an alpha as a fourth argument.",
+      "input": "console.log(parseColor('rgba(255, 0, 0, 0.5)'));\nconsole.log(parseColor('rgb(255 0 0 / 50%)'));\nfor (const css of ['rgba(255, 0, 0, 0.5)', 'rgb(255 0 0 / 50%)']) assert.deepEqual(parseColor(css), [1, 0, 0, 0.5]);",
+      "output": "[1,0,0,0.5]\n[1,0,0,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The four hexadecimal forms. A short digit stands for a repeated digit.",
+      "input": "for (const css of ['#f00', '#f008', '#FF0000', '#ff000088']) {\n  console.log(css, parseColor(css));\n}\nassert.deepEqual(parseColor('#f00'), [1, 0, 0, 1]);\nassert.deepEqual(parseColor('#f008'), [1, 0, 0, 8 / 15]);\nassert.deepEqual(parseColor('#FF0000'), [1, 0, 0, 1]);\nassert.deepEqual(parseColor('#ff000088'), [1, 0, 0, 0x88 / 255]);",
+      "output": "#f00 [1,0,0,1]\n#f008 [1,0,0,0.5333333333333333]\n#FF0000 [1,0,0,1]\n#ff000088 [1,0,0,0.5333333333333333]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "HSL colors, with the hue in each accepted unit.",
+      "input": "for (const css of ['hsl(180 100% 50%)', 'hsl(180deg, 100%, 50%)', 'hsl(200grad 100% 50%)', 'hsl(0.5turn 100% 50% / 25%)']) {\n  console.log(css, parseColor(css));\n}\nfor (const css of ['hsl(180 100% 50%)', 'hsl(180deg, 100%, 50%)', 'hsl(200grad 100% 50%)']) assert.deepEqual(parseColor(css), [0, 1, 1, 1]);\nassert.deepEqual(parseColor('hsl(0.5turn 100% 50% / 25%)'), [0, 1, 1, 0.25]);",
+      "output": "hsl(180 100% 50%) [0,1,1,1]\nhsl(180deg, 100%, 50%) [0,1,1,1]\nhsl(200grad 100% 50%) [0,1,1,1]\nhsl(0.5turn 100% 50% / 25%) [0,1,1,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write into an existing tuple.",
+      "input": "const out = [9, 9, 9, 9];\nconsole.log(parseColor('transparent', out) === out, out);\nassert.equal(parseColor('transparent', out), out);\nassert.deepEqual(out, [0, 0, 0, 0]);",
+      "output": "true [0,0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert the parsed color to linear-light before you use it as a material or light color.",
+      "input": "const authored = parseColor('#808080');\nconst working = srgbToLinearRGBA(authored, [0, 0, 0, 1]);\nconsole.log(authored[0].toFixed(4), working[0].toFixed(4), working[3]);\nassert.equal(authored[0].toFixed(4), \"0.5020\");\nassert.equal(working[0].toFixed(4), \"0.2159\");\nassert.equal(working[3], 1);",
+      "output": "0.5020 0.2159 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`parseColorRGB` gives the same three color components without the alpha.",
+      "input": "console.log(parseColor('orange').slice(0, 3).join() === parseColorRGB('orange').join());\nassert.deepEqual(parseColor('orange').slice(0, 3), parseColorRGB('orange'));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Components are not clamped to 0 to 1. This includes HSL colors with a saturation above 100%.",
+      "input": "console.log(parseColor('rgb(510 0 0)'));\nconsole.log(parseColor('hsl(0 200% 50%)'));\nassert.deepEqual(parseColor('rgb(510 0 0)'), [2, 0, 0, 1]);\nassert.deepEqual(parseColor('hsl(0 200% 50%)'), [1.5, -0.5, -0.5, 1]);",
+      "output": "[2,0,0,1]\n[1.5,-0.5,-0.5,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unsupported string throws a `TypeError`, and `out` keeps its values.",
+      "input": "const out = [1, 2, 3, 4];\nfor (const css of ['#12345', 'currentcolor', 'rgb(1e2 0 0)']) {\n  try {\n    parseColor(css, out);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n}\nconsole.log(out);\nfor (const css of ['#12345', 'currentcolor', 'rgb(1e2 0 0)', '']) assert.throws(() => parseColor(css, out), { name: 'TypeError' });\nassert.deepEqual(out, [1, 2, 3, 4]);",
+      "output": "TypeError: Unrecognized color string \"#12345\". Use hex, rgb(), rgba(), hsl(), hsla(), transparent or a CSS color name (§60a, §85).\nTypeError: Unrecognized color string \"currentcolor\". Use hex, rgb(), rgba(), hsl(), hsla(), transparent or a CSS color name (§60a, §85).\nTypeError: Unrecognized color string \"rgb(1e2 0 0)\". Use hex, rgb(), rgba(), hsl(), hsla(), transparent or a CSS color name (§60a, §85).\n[1,2,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The `rgb()` path does not check the position of the slash. If the blue component is missing, the alpha is read as blue and the color becomes opaque. The slash before the alpha can also be missing. The `hsl()` path rejects both mistakes.",
+      "input": "console.log(parseColor('rgb(255 0 / 50%)'));\nconsole.log(parseColor('rgb(255 0 0 50%)'));\nfor (const css of ['hsl(0 100% / 50%)', 'hsl(0 100% 50% 50%)']) {\n  try {\n    parseColor(css);\n  } catch (e) {\n    console.log(e.name, css);\n  }\n}\nassert.deepEqual(parseColor('rgb(255 0 / 50%)'), [1, 0, 0.5, 1]);\nassert.deepEqual(parseColor('rgb(255 0 0 50%)'), [1, 0, 0, 0.5]);\nfor (const css of ['hsl(0 100% / 50%)', 'hsl(0 100% 50% 50%)']) assert.throws(() => parseColor(css), { name: 'TypeError' });",
+      "output": "[1,0,0.5,1]\n[1,0,0,0.5]\nTypeError hsl(0 100% / 50%)\nTypeError hsl(0 100% 50% 50%)",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "parseColorRGB",
+    "srgbToLinearRGBA",
+    "ColorRGBA",
+    "hslToRGB",
+    "ColorManagement"
+  ]
+}

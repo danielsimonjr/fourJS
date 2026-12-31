@@ -1,0 +1,70 @@
+{
+  "usage": "WebGPUCoordinateSystem",
+  "definition": "`WebGPUCoordinateSystem` is the numeric constant 2001 that selects the `\"zero-to-one\"` clip-space depth range in `Matrix4.makePerspective` and `Matrix4.makeOrthographic`.",
+  "otherImports": [
+    "import { WebGPUCoordinateSystem } from 'fourJS/math';",
+    "import { WebGPUCoordinateSystem } from '@fourjs/math';"
+  ],
+  "details": [
+    "The value is 2001. The other coordinate-system constant, `WebGLCoordinateSystem`, is 2000.",
+    "A projection that is built with this constant maps the near plane to a depth of 0 and the far plane to a depth of 1.",
+    "It is not the default. `makePerspective` and `makeOrthographic` use `WebGLCoordinateSystem` when the `coordinateSystem` argument is omitted.",
+    "The constant affects only the depth. The horizontal and vertical elements of the projection are the same for both coordinate systems.",
+    "When the `reversedDepth` argument of these methods is true, the depth range is `\"reversed-zero-to-one\"`, and the coordinate-system argument is not used.",
+    "`setPerspective`, `setPerspectiveFrustum` and `setOrthographic` take a `DepthRange` string, not this constant.",
+    "A number other than 2000 or 2001 throws `RangeError: Unknown projection coordinate system: <value>`, unless `reversedDepth` is true."
+  ],
+  "exampleImports": "import { WebGPUCoordinateSystem, WebGLCoordinateSystem, Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The value of the constant.",
+      "input": "console.log(WebGPUCoordinateSystem);\nassert.equal(WebGPUCoordinateSystem, 2001);",
+      "output": "2001",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Build a perspective projection, and find the depth of the near and far planes.",
+      "input": "const m = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem);\nconsole.log(new Vector3(0, 0, -1).applyProjection(m).z);\nconsole.log(new Vector3(0, 0, -3).applyProjection(m).z);\nassert.equal(new Vector3(0, 0, -1).applyProjection(m).z, 0);\nassert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);",
+      "output": "0\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Build an orthographic projection with the same depth range.",
+      "input": "const m = new Matrix4().makeOrthographic(-1, 1, 1, -1, 0, 4, WebGPUCoordinateSystem);\nconsole.log([0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z));\n[0, -2, -4].forEach((z, i) => assert.equal(new Vector3(0, 0, z).applyProjection(m).z, [0,0.5,1][i]));",
+      "output": "[0,0.5,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The constant is the numeric form of the `\"zero-to-one\"` depth range.",
+      "input": "const a = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem);\nconst b = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'zero-to-one');\nconsole.log(a.equals(b));\nassert.ok(a.equals(b), 'zero-to-one');",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Only the depth elements differ between the two coordinate systems.",
+      "input": "const a = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem).elements;\nconst b = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGLCoordinateSystem).elements;\nconsole.log([...a.keys()].filter((i) => a[i] !== b[i]));\nassert.deepEqual([...a.keys()].filter((i) => a[i] !== b[i]), [10, 14]);",
+      "output": "[10,14]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The constant is not a `DepthRange`. The `set...` methods do not reject a number: `setPerspectiveFrustum` then builds the `\"negative-one-to-one\"` range, but `setOrthographic` builds `\"zero-to-one\"`. Pass the string instead.",
+      "input": "const byNumber = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, WebGPUCoordinateSystem);\nconsole.log(byNumber.equals(new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'negative-one-to-one')));\nconst orthographic = new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, WebGPUCoordinateSystem);\nconsole.log(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));\nassert.ok(byNumber.equals(new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'negative-one-to-one')));\nassert.ok(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));",
+      "output": "true\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "With `reversedDepth` the constant has no effect. An unknown number is then not reported.",
+      "input": "const m = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, WebGPUCoordinateSystem, true);\nconsole.log(new Vector3(0, 0, -1).applyProjection(m).z, new Vector3(0, 0, -3).applyProjection(m).z);\nconsole.log(new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99, true).equals(m));\ntry {\n  new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nassert.equal(new Vector3(0, 0, -1).applyProjection(m).z, 1);\nassert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 0);\nassert.ok(new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99, true).equals(m));\nassert.throws(() => new Matrix4().makePerspective(-1, 1, 1, -1, 1, 3, 99), { name: 'RangeError', message: 'Unknown projection coordinate system: 99' });",
+      "output": "1 0\ntrue\nRangeError: Unknown projection coordinate system: 99",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["WebGLCoordinateSystem", "DepthRange", "Matrix4"]
+}

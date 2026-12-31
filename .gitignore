@@ -24,3 +24,6 @@ tests/visual/*-snapshots/*-visual-darwin.png
 .env.*
 !.env.example
 *.pem
+
+# Generated HTML output for the Mathematica-style API reference
+/site/

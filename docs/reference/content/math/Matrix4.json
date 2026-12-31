@@ -1,0 +1,154 @@
+{
+  "usage": "new Matrix4(n11?, n12?, ..., n44?)",
+  "definition": "`Matrix4` is a mutable 4x4 matrix, stored in column-major order in a `Float64Array` of 16 elements, that represents affine transforms and camera projections.",
+  "otherImports": [
+    "import { Matrix4 } from 'fourJS/math';",
+    "import { Matrix4 } from '@fourjs/math';"
+  ],
+  "details": [
+    "The constructor without arguments gives the identity. With 16 arguments it reads them in row-major order, as `set` does. Any other number of arguments is ignored and gives the identity.",
+    "`elements[column * 4 + row]` is the storage order. The translation of an affine transform is in `elements[12]`, `elements[13]` and `elements[14]`. The array object is never replaced; only its contents change.",
+    "`set` and the constructor take row-major arguments, in the order in which a matrix is written on paper. `fromArray`, `toArray` and `elements` use column-major order.",
+    "Methods that produce a matrix write into the receiver and return it. `clone()` allocates a new `Matrix4`, and `toArray()` allocates an array when no target is given.",
+    "`a.multiply(b)` sets `a` to `a * b`, so the combined transform applies `b` first. `a.premultiply(b)` sets `a` to `b * a`. An operand can be the receiver.",
+    "`compose(position, rotation, scale, pivot)` builds a transform that rotates and scales about `pivot` and then translates by `position`. The rotation must have unit length, and `pivot` defaults to the origin.",
+    "`decompose(outPosition, outRotation, outScale, signedScale = false)` writes into three objects that the caller owns. It cannot recover a pivot. Scales are read as positive unless `signedScale` is true, which puts a reflection on the X scale. A zero scale gives the identity rotation.",
+    "`invert()` inverts a matrix whose computed determinant is not 0, including a projection. If the computed determinant is exactly 0, which also occurs when the determinant of a very small matrix underflows, the matrix does not change and the `onChanged` hook does not run.",
+    "`setPerspective(fovY, aspect, near, far, depthRange)` and `setOrthographic(left, right, bottom, top, near, far, depthRange)` replace every element. The camera looks along -Z, `fovY` is the full vertical angle in radians, and `near` and `far` are distances in front of the camera, not Z coordinates. The perspective forms accept `Infinity` for `far`.",
+    "`makePerspective` and `makeOrthographic` take `top` before `bottom`, and a numeric coordinate system instead of a `DepthRange`. `setPerspectiveFrustum` and `setOrthographic` take `bottom` before `top`.",
+    "`lookAt(eye, target, up)` writes only the three orientation columns and keeps the translation. The -Z axis points from `eye` to `target`.",
+    "Projection bounds are not validated: a degenerate projection gives non-finite or meaningless elements instead of an error. The one check is in `makePerspective` and `makeOrthographic`, which throw a `RangeError` for an unknown coordinate system unless `reversedDepth` is true.",
+    "Mutating methods call the optional `onChanged` hook once, after the last write. A direct write to `elements` does not call it.",
+    "Rotation conventions: the world is right-handed with +Y up. `makeRotationX`, `makeRotationY`, `makeRotationZ` and `makeRotationAxis` take radians, and a positive angle is counter-clockwise when you look down the axis toward the origin. `compose`, `makeRotationFromQuaternion` and `decompose` use quaternion components in (x, y, z, w) order, not (w, x, y, z). `makeRotationFromEuler` takes intrinsic Euler angles in radians in the order that its `order` field gives."
+  ],
+  "exampleImports": "import { Matrix4, Vector3, Quaternion, WebGPUCoordinateSystem } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A new matrix is the identity. A translation is in elements 12 to 14.",
+      "input": "console.log(new Matrix4().toArray());\nconsole.log(new Matrix4().makeTranslation(5, 6, 7).toArray());\nassert.deepEqual(new Matrix4().toArray(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);\nassert.deepEqual(new Matrix4().makeTranslation(5, 6, 7).toArray().slice(12, 15), [5, 6, 7]);",
+      "output": "[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]\n[1,0,0,0,0,1,0,0,0,0,1,0,5,6,7,1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Compose a transform from a position, a rotation and a scale, and apply it to a point.",
+      "input": "const m = new Matrix4().compose(\n  new Vector3(10, 0, 0),\n  new Quaternion(),\n  new Vector3(2, 2, 2),\n);\nconsole.log(new Vector3(1, 1, 1).applyMatrix4(m).toArray());\nassert.deepEqual(new Vector3(1, 1, 1).applyMatrix4(m).toArray(), [12, 2, 2]);",
+      "output": "[12,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Scale about a pivot. The pivot point keeps its place.",
+      "input": "const pivot = new Vector3(1, 0, 0);\nconst m = new Matrix4().compose(new Vector3(), new Quaternion(), new Vector3(3, 3, 3), pivot);\nconsole.log(new Vector3(1, 0, 0).applyMatrix4(m).toArray());\nconsole.log(new Vector3(2, 0, 0).applyMatrix4(m).toArray());\nassert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [1, 0, 0]);\nassert.deepEqual(new Vector3(2, 0, 0).applyMatrix4(m).toArray(), [4, 0, 0]);",
+      "output": "[1,0,0]\n[4,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Split a transform into a position, a rotation and a scale.",
+      "input": "const position = new Vector3();\nconst rotation = new Quaternion();\nconst scale = new Vector3();\nnew Matrix4().makeTranslation(1, 2, 3).scale(new Vector3(4, 5, 6)).decompose(position, rotation, scale);\nconsole.log(position.toArray(), rotation.toArray(), scale.toArray());\nassert.deepEqual(position.toArray(), [1, 2, 3]);\nassert.ok(rotation.equals(new Quaternion(0, 0, 0, 1)));\nassert.deepEqual(scale.toArray(), [4, 5, 6]);",
+      "output": "[1,2,3] [0,0,0,1] [4,5,6]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Build a perspective projection. With the default depth range, the near plane maps to -1 and the far plane to 1.",
+      "input": "const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);\nconsole.log(new Vector3(0, 0, -1).applyProjection(m).z);\nconsole.log(new Vector3(0, 0, -3).applyProjection(m).z);\nassert.equal(new Vector3(0, 0, -1).applyProjection(m).z, -1);\nassert.equal(new Vector3(0, 0, -3).applyProjection(m).z, 1);",
+      "output": "-1\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A perspective projection can have an infinite far distance.",
+      "input": "const m = new Matrix4().setPerspective(Math.PI / 2, 1, 1, Infinity, 'zero-to-one');\nconsole.log(m.elements[10], m.elements[14]);\nassert.equal(m.elements[10], -1);\nassert.equal(m.elements[14], -1);",
+      "output": "-1 -1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check the rotation conventions. A quarter turn about +Y takes +X to -Z, and a quaternion is given in (x, y, z, w) order.",
+      "input": "const x = new Vector3(1, 0, 0);\nconst aboutY = new Matrix4().makeRotationY(Math.PI / 2);\nconst half = Math.SQRT1_2;\nconst fromQuaternion = new Matrix4().makeRotationFromQuaternion(new Quaternion(0, half, 0, half));\nconsole.log(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)), aboutY.equalsApprox(fromQuaternion));\nassert.ok(x.clone().applyMatrix4(aboutY).equalsApprox(new Vector3(0, 0, -1)));\nassert.ok(aboutY.equalsApprox(fromQuaternion));\nassert.ok(new Vector3(0, 1, 0).applyMatrix4(new Matrix4().makeRotationX(Math.PI / 2)).equalsApprox(new Vector3(0, 0, 1)));\nassert.ok(x.clone().applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 2)).equalsApprox(new Vector3(0, 1, 0)));",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In a product, the right operand applies first.",
+      "input": "const translate = new Matrix4().makeTranslation(1, 0, 0);\nconst scale = new Matrix4().makeScale(2, 2, 2);\nconst p = () => new Vector3(1, 0, 0);\nconsole.log(p().applyMatrix4(translate.clone().multiply(scale)).x);\nconsole.log(p().applyMatrix4(translate.clone().premultiply(scale)).x);\nassert.equal(p().applyMatrix4(translate.clone().multiply(scale)).x, 3);\nassert.equal(p().applyMatrix4(translate.clone().premultiply(scale)).x, 4);",
+      "output": "3\n4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A matrix multiplied by its inverse is the identity.",
+      "input": "const m = new Matrix4().makeRotationY(0.3).setPosition(1, 2, 3);\nconst inverse = m.clone().invert();\nconsole.log(m.multiply(inverse).equalsApprox(new Matrix4(), 1e-12));\nassert.ok(m.equalsApprox(new Matrix4(), 1e-12));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The determinant of a scale is the product of its factors. It is negative for a reflection.",
+      "input": "console.log(new Matrix4().makeScale(2, 3, 4).determinant());\nconsole.log(new Matrix4().makeScale(-1, 1, 1).determinant());\nassert.equal(new Matrix4().makeScale(2, 3, 4).determinant(), 24);\nassert.equal(new Matrix4().makeScale(-1, 1, 1).determinant(), -1);",
+      "output": "24\n-1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`makePerspective` with a coordinate system equals `setPerspectiveFrustum` with the matching depth range.",
+      "input": "const a = new Matrix4().makePerspective(-1, 1, 2, -2, 1, 10, WebGPUCoordinateSystem);\nconst b = new Matrix4().setPerspectiveFrustum(-1, 1, -2, 2, 1, 10, 'zero-to-one');\nconsole.log(a.equals(b));\nassert.ok(a.equals(b));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`set` reads rows, but `fromArray` reads columns. The same 16 numbers give transposed matrices.",
+      "input": "const n = [1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7, 0, 0, 0, 1];\nconst rows = new Matrix4().set(...n);\nconst columns = new Matrix4().fromArray(n);\nconsole.log(new Vector3().applyMatrix4(rows).toArray());\nconsole.log(new Vector3().applyMatrix4(columns).toArray(), columns.transpose().equals(rows));\nassert.deepEqual(new Vector3().applyMatrix4(rows).toArray(), [5, 6, 7]);\nassert.deepEqual(new Vector3().applyMatrix4(new Matrix4().fromArray(n)).toArray(), [0, 0, 0]);\nassert.ok(columns.equals(rows));",
+      "output": "[5,6,7]\n[0,0,0] true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular matrix does not invert, and no error is reported. Test the determinant first.",
+      "input": "const flat = new Matrix4().makeScale(1, 0, 1);\nconst before = flat.clone();\nconsole.log(flat.determinant(), flat.invert().equals(before));\nassert.equal(before.determinant(), 0);\nassert.ok(flat.equals(before));",
+      "output": "0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`decompose` reads a negative scale as positive, and the returned rotation is then not valid. Set `signedScale` to keep a reflection, which always goes to the X scale.",
+      "input": "const position = new Vector3();\nconst rotation = new Quaternion();\nconst scale = new Vector3();\nconst m = new Matrix4().makeScale(-2, 3, 4);\nm.decompose(position, rotation, scale);\nconsole.log(scale.toArray(), rotation.length().toFixed(4));\nm.decompose(position, rotation, scale, true);\nconsole.log(scale.toArray(), rotation.length().toFixed(4));\nm.decompose(position, rotation, scale);\nassert.deepEqual(scale.toArray(), [2, 3, 4]);\nassert.equal(rotation.length().toFixed(4), \"0.7071\");\nm.decompose(position, rotation, scale, true);\nassert.deepEqual(scale.toArray(), [-2, 3, 4]);\nassert.equal(rotation.length().toFixed(4), \"1.0000\");",
+      "output": "[2,3,4] 0.7071\n[-2,3,4] 1.0000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The bounds of `makeOrthographic` and `setOrthographic` are in a different order. The wrong order turns the image upside down.",
+      "input": "const right = new Matrix4().makeOrthographic(-1, 1, 1, -1, 0, 1);\nconst wrong = new Matrix4().setOrthographic(-1, 1, 1, -1, 0, 1);\nconsole.log(right.elements[5], wrong.elements[5]);\nassert.equal(right.elements[5], 1);\nassert.equal(wrong.elements[5], -1);",
+      "output": "1 -1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`makeRotationAxis` does not normalize the axis. A longer axis gives a matrix that is not a rotation.",
+      "input": "const unit = new Matrix4().makeRotationAxis(new Vector3(0, 1, 0), 1);\nconst long = new Matrix4().makeRotationAxis(new Vector3(0, 2, 0), 1);\nconsole.log(unit.determinant().toFixed(4), long.determinant().toFixed(4));\nassert.equal(unit.determinant().toFixed(4), \"1.0000\");\nassert.equal(long.determinant().toFixed(4), \"7.4328\");",
+      "output": "1.0000 7.4328",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`clone` always gives a plain `Matrix4`, also for a subclass instance.",
+      "input": "class TaggedMatrix extends Matrix4 {}\nconst copy = new TaggedMatrix().clone();\nconsole.log(copy instanceof Matrix4, copy instanceof TaggedMatrix);\nassert.ok(copy instanceof Matrix4);\nassert.ok(!(copy instanceof TaggedMatrix));",
+      "output": "true false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Vector3",
+    "Quaternion",
+    "DepthRange",
+    "WebGLCoordinateSystem",
+    "WebGPUCoordinateSystem",
+    "EulerOrder"
+  ]
+}
