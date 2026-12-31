@@ -972,6 +972,7 @@ export class RenderGraph {
           const descriptor = plan.effectDescriptors[index] ?? { ...pass };
           descriptor.effect = pass.effect;
           descriptor.rect = pass.rect;
+          descriptor.scissor = pass.scissor;
           descriptor.inclusionMask = pass.inclusionMask;
           descriptor.source = source;
           descriptor.target = slot ?? pass.target;
@@ -1002,6 +1003,7 @@ export class RenderGraph {
                 effect: COPY_EFFECT,
                 target: null,
                 rect: pass.rect,
+                scissor: pass.scissor,
               };
               if (entry.drawEffect) entry.drawEffect(renderer, blit);
               else renderer.renderEffect(blit);

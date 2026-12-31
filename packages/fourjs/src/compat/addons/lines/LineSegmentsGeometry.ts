@@ -27,7 +27,6 @@ function checked(values: Tuples) {
 export class LineSegmentsGeometry extends InstancedBufferGeometry {
   readonly isLineSegmentsGeometry = true;
   override type = "LineSegmentsGeometry";
-  boundingBox: Box3 | null = null;
   constructor() {
     super();
     const uv = [-1, -1, 1, -1, -1, 0, 1, 0, -1, 1, 1, 1, -1, 2, 1, 2];
@@ -104,7 +103,7 @@ export class LineSegmentsGeometry extends InstancedBufferGeometry {
     this.#fields("Distance", pathLengths(this.endpoints), 1);
   }
   /** Transform endpoints in place and refresh the path lengths and local bounds. */
-  applyMatrix4(matrix: Matrix4): this {
+  override applyMatrix4(matrix: Matrix4): this {
     const points = this.endpoints;
     const data = new Float32Array(points.length);
     const p = new Vector3();
@@ -118,7 +117,7 @@ export class LineSegmentsGeometry extends InstancedBufferGeometry {
     this.computeBoundingSphere();
     return this;
   }
-  computeBoundingBox() {
+  override computeBoundingBox() {
     const box = (this.boundingBox ??= new Box3());
     box.makeEmpty();
     const p = new Vector3(),
@@ -160,11 +159,6 @@ export class LineSegmentsGeometry extends InstancedBufferGeometry {
     } finally {
       geometry.dispose();
     }
-  }
-  override copy(source: LineSegmentsGeometry): this {
-    super.copy(source);
-    this.boundingBox = source.boundingBox?.clone() ?? null;
-    return this;
   }
   /** The interleaved endpoint fields remain in the standard instanced buffer schema. */
   override toJSON() {
