@@ -45,15 +45,62 @@
  * mirror, whatever §7a orientation the surfaces carry.
  */
 
-import { filmicToneShader } from "@fourjs/render";
+import {
+  filmicToneShader,
+  intersectScissor,
+  type ScissorRect,
+  type EffectDestinationRect,
+} from "@fourjs/render";
 import {
   GPU_SHADER_STAGE,
   type GpuBindGroupLayout,
   type GpuDevice,
+  type GpuRenderPassEncoder,
 } from "./webgpu-device.js";
 import { MAP_SAMPLER_BINDING, MAP_TEXTURE_BINDING } from "./wgpu-bindings.js";
 import { FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "./wgpu-unlit.js";
 import { FXAA_R187_WGSL } from "./fxaa-r187.wgsl.js";
+
+/** Keep a pass's UV rectangle independent from its optional destination clip. */
+export function setEffectRegion(
+  pass: GpuRenderPassEncoder,
+  rect: EffectDestinationRect | undefined,
+  clip: ScissorRect | undefined,
+  width: number,
+  height: number,
+): void {
+  if (rect) {
+    const x = Math.round(rect.x),
+      y = Math.round(rect.y),
+      w = Math.round(rect.width),
+      h = Math.round(rect.height);
+    // A WebGPU viewport must fit the attachment. Refuse invalid direct passes
+    // without recording a command that would invalidate the entire encoder.
+    if (!(
+      x >= 0 &&
+      y >= 0 &&
+      w > 0 &&
+      h > 0 &&
+      x + w <= width &&
+      y + h <= height
+    )) {
+      pass.setScissorRect(0, 0, 0, 0);
+      return;
+    }
+    pass.setViewport(x, height - y - h, w, h, 0, 1);
+  }
+  if (clip) {
+    const cut = intersectScissor({ x: 0, y: 0, width, height }, clip);
+    if (cut.width > 0 && cut.height > 0)
+      pass.setScissorRect(
+        cut.x,
+        height - cut.y - cut.height,
+        cut.width,
+        cut.height,
+      );
+    else pass.setScissorRect(0, 0, 0, 0);
+  }
+}
 
 /**
  * The effect kinds this *fixed-effect family* draws — `ScreenEffect`'s closed

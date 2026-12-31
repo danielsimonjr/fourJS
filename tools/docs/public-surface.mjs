@@ -447,12 +447,11 @@ const fixtures = [
   ["packages/geometry/tests/sphere-patch.test.mjs", ["SphereGeometry"]],
   [
     "packages/geometry/tests/three-geometry-json.test.ts",
-    [
-      "BufferGeometry",
-      "BufferGeometryLoader",
-      "InstancedBufferAttribute",
-      "InstancedBufferGeometry",
-    ],
+    ["BufferGeometry", "BufferGeometryLoader", "InstancedBufferAttribute"],
+  ],
+  [
+    "packages/fourjs/tests/compat-instanced-geometry.test.mjs",
+    ["InstancedBufferGeometry"],
   ],
   [
     "packages/geometry/tests/three-path-writer.test.mjs",
