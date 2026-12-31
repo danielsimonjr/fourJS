@@ -54,8 +54,14 @@ import { Mesh, Texture } from "fourJS/render";
 import { Group, type Node } from "fourJS/scene";
 import { probeMaterialImage } from "./model-images.js";
 import { readWorld } from "./model-world.js";
+import { located, visiblePath } from "./model-folders.js";
 import { ModelFiles } from "./model-files.js";
-import { importedAnimation, threeAnimation } from "./model-animation.js";
+import {
+  fbxAnimation,
+  importedAnimation,
+  threeAnimation,
+} from "./model-animation.js";
+import { buildMd2Import } from "./md2-import.js";
 import { ModelSnapshot } from "./model-snapshot.js";
 import {
   checkCapacity,
@@ -205,7 +211,7 @@ async function threeJson(
     for (const image of doc.images) {
       if (!record(image)) continue;
       if (typeof image.url === "string")
-        images.set(image.url, await local.image(image.url));
+        images.set(image.url, await local.image(image.url, file));
       if (
         opening &&
         record(image.url) &&
@@ -269,6 +275,30 @@ async function threeJson(
   }
 }
 
+// Native OBJ and FBX instances borrow caller-supplied textures. Clean up the
+// whole batch even if a later companion is missing or fails to decode.
+async function withTextures<T extends { scene: Node; dispose(): void }>(
+  build: (textures: Map<string, Texture>) => Promise<T>,
+  animate?: (instance: T) => Map<Node, Keyframe[]>,
+) {
+  const textures = new Map<string, Texture>();
+  let instance: T | undefined;
+  function dispose() {
+    try {
+      instance?.dispose();
+    } finally {
+      for (const texture of textures.values()) texture.dispose();
+    }
+  }
+  try {
+    instance = await build(textures);
+    return { scene: instance.scene, frames: animate?.(instance), dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
 async function readModel(
   file: File,
   files: File[],
@@ -280,8 +310,8 @@ async function readModel(
   lineMaterials?: ReturnType<typeof parseThreeObject>["materials"];
   dispose(): void;
 }> {
-  const read = <T>(loader: AssetLoader<T>, input = file) =>
-    loader.load(new Response(input), local.url(input));
+  const read = <T>(loader: AssetLoader<T>) =>
+    loader.load(new Response(file), local.url(file));
   const images = {
     decode: local.decode,
     probe: probeMaterialImage,
@@ -314,6 +344,7 @@ async function readModel(
       );
       const asset = await read(
         createGltfLoader({
+          preserveUvSets: true,
           dracoDecoder,
           meshoptDecoder,
           basisTranscoder,
@@ -352,42 +383,57 @@ async function readModel(
     }
     case "obj": {
       const asset = await read(createObjLoader(limits));
-      const mtls = files.filter((f) => extension(f) === "mtl");
-      const libraries = asset.materialLibraries.length
-        ? asset.materialLibraries.map((path) => local.find(path))
-        : mtls;
+      const libraries = new Set<File>();
+      if (asset.materialLibraries.length) {
+        for (const path of new Set(asset.materialLibraries)) {
+          const library = local.find(path, file);
+          if (library) libraries.add(library);
+        }
+      } else {
+        for (const candidate of files)
+          if (extension(candidate) === "mtl" && local.adjacent(file, candidate))
+            libraries.add(candidate);
+      }
       const materials = new Map<string, MtlMaterial>();
-      const textures = new Map<string, Texture>();
-      for (const library of new Set(libraries)) {
-        if (!library) continue;
-        for (const [name, material] of await read(
-          createMtlLoader(limits),
-          library,
-        ))
+      const sources = new Map<string, File>();
+      for (const library of libraries) {
+        const response = new Response(await local.bytes(library));
+        for (const [name, material] of await createMtlLoader(limits).load(
+          response,
+          local.url(library),
+        )) {
+          sources.set(name, library);
           materials.set(name, material);
+        }
       }
-      for (const { maps } of materials.values()) {
-        const map = maps.diffuse;
-        if (map && !textures.has(map.uri))
-          textures.set(map.uri, new Texture(await local.image(map.uri)));
-      }
-      const scene = instantiateObj(asset, materials, (map) =>
-        textures.get(map.uri),
-      );
-      return {
-        scene: scene.scene,
-        dispose() {
-          scene.dispose();
-          for (const texture of textures.values()) texture.dispose();
-        },
-      };
+      return withTextures(async (textures) => {
+        // Scope map names to their MTL, even when one OBJ names several libraries.
+        for (const [name, { maps }] of materials) {
+          const map = maps.diffuse;
+          if (!map) continue;
+          if (!map.uri.startsWith("data:"))
+            map.uri = local.url(local.require(map.uri, sources.get(name)));
+          if (!textures.has(map.uri))
+            textures.set(map.uri, new Texture(await local.image(map.uri)));
+        }
+        return instantiateObj(asset, materials, (map) => textures.get(map.uri));
+      });
     }
     case "ply":
       return surface(await read(createPlyLoader(limits)));
     case "stl":
       return surface(await read(createStlLoader(limits)));
-    case "md2":
-      return surface(await read(createMd2Loader(limits)));
+    case "md2": {
+      const asset = await read(createMd2Loader(limits));
+      let skin: Texture | null = null;
+      for (const candidate of asset.skins) {
+        const skinFile = local.find(candidate, file);
+        if (!skinFile) continue;
+        skin = new Texture(await local.image(local.url(skinFile), file));
+        break;
+      }
+      return buildMd2Import(asset, ranges, skin);
+    }
     case "xyz":
       return surface(await read(createXyzLoader(limits)));
     case "pcd":
@@ -408,31 +454,26 @@ async function readModel(
       return read(createKmzSceneLoader({ model: limits, images }));
     case "fbx": {
       const asset = await read(createFbxLoader(limits));
-      const textures = new Map<string, Texture>();
-      for (const bindings of asset.textureBindings.values()) {
-        const map = bindings.get("map");
-        if (!map || textures.has(map.id)) continue;
-        const image =
-          map.content instanceof Uint8Array
-            ? await local.decode(map.content.slice().buffer)
-            : await local.image(
-                map.content
-                  ? "data:image/png;base64," + map.content
-                  : map.filename,
-              );
-        textures.set(map.id, new Texture(image));
-      }
-      const scene = instantiateFbx(
-        asset,
-        (map) => textures.get(map.id) ?? null,
-      );
-      return {
-        scene: scene.scene,
-        dispose() {
-          scene.dispose();
-          for (const tex of textures.values()) tex.dispose();
+      return withTextures(
+        async (textures) => {
+          for (const bindings of asset.textureBindings.values()) {
+            const map = bindings.get("map");
+            if (!map || textures.has(map.id)) continue;
+            const image =
+              map.content instanceof Uint8Array
+                ? await local.decode(map.content.slice().buffer)
+                : await local.image(
+                    map.content
+                      ? "data:image/png;base64," + map.content
+                      : map.filename,
+                    file,
+                  );
+            textures.set(map.id, new Texture(image));
+          }
+          return instantiateFbx(asset, (map) => textures.get(map.id) ?? null);
         },
-      };
+        (instance) => fbxAnimation(asset, instance, ranges),
+      );
     }
     case "3dm":
       return instantiateRhino(await read(createRhinoLoader(limits)), {
@@ -457,8 +498,10 @@ async function readModel(
         await read(
           createLdrawLoader({
             ...limits,
-            readPart: async (path) =>
-              local.find(path) ? local.read(path) : undefined,
+            readPart: async (path) => {
+              const part = local.find(path, file);
+              return part ? local.bytes(part) : undefined;
+            },
           }),
         ),
       );
@@ -500,18 +543,17 @@ export async function readModels(
       new Uint8Array(await archiveFile.arrayBuffer()),
       limits,
     );
-    const paths = archive.names.filter(
-      (path) =>
-        !path.startsWith("__MACOSX/") &&
-        !path.split("/").at(-1)?.startsWith("."),
-    );
+    const paths = archive.names.filter(visiblePath);
     if (paths.length > 256)
       throw new Error("A model archive may contain up to 256 files.");
     for (const path of paths) {
       if (/\.zip$/i.test(path))
         throw new Error("Nested ZIP archives cannot be imported.");
       loose.push(
-        new File([await archive.read(path)], path.split("/").at(-1) ?? path),
+        located(
+          new File([await archive.read(path)], path.split("/").at(-1) ?? path),
+          path,
+        ),
       );
     }
     files = loose;

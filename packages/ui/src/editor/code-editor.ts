@@ -1903,11 +1903,107 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       closeContextMenu: () => {
         this.#contextMenu.close();
       },
+      handleFoldGutterClick: (lineNumber) => {
+        const session = this.#session;
+        if (!session) return;
+        session.folding.toggleFold(lineNumber);
+        this.focus();
+        this.#syncInteractiveDOM();
+      },
+      handleStickyLineClick: (lineNumber) => {
+        const session = this.#session;
+        if (!session || !this.#model) return;
+        const clamped = Math.max(
+          1,
+          Math.min(this.#model.getLineCount(), lineNumber),
+        );
+        session.folding.unfoldIfHidden(clamped);
+        session.cursor.setPosition(new Position(clamped, 1), "sticky-scroll");
+        session.viewport.setScrollTop(
+          session.viewport.getTopForLineNumber(clamped),
+        );
+        this.focus();
+        this.#syncInteractiveDOM();
+      },
+      handleMinimapScroll: (localY) => {
+        const session = this.#session;
+        if (!session || !this.#model) return;
+        const vp = session.viewport;
+        const ranges = vp.getVisibleRanges();
+        const firstLine = ranges.length > 0 ? ranges[0].startLineNumber : 1;
+        const lastLine =
+          ranges.length > 0 ? ranges[ranges.length - 1].endLineNumber : 1;
+        const nextTop = this.#minimap.scrollTopForMinimapY(
+          localY,
+          this.#options.minimap,
+          {
+            scrollTop: vp.getScrollTop(),
+            scrollHeight: vp.getScrollHeight(),
+            viewportHeight: vp.getLayoutInfo().height,
+            lineHeight: this.#options.fontInfo.lineHeight,
+            totalLines: this.#model.getLineCount(),
+            firstVisibleLine: firstLine,
+            lastVisibleLine: lastLine,
+          },
+        );
+        vp.setScrollTop(nextTop);
+        this.#syncInteractiveDOM();
+      },
+      handleVerticalScrollbarScroll: (ratio) => {
+        const session = this.#session;
+        if (!session) return;
+        const vp = session.viewport;
+        const maxScrollTop = Math.max(
+          0,
+          vp.getScrollHeight() - vp.getLayoutInfo().height,
+        );
+        vp.setScrollTop(ratio * maxScrollTop);
+        this.#syncInteractiveDOM();
+      },
+      handleHorizontalScrollbarScroll: (ratio) => {
+        const session = this.#session;
+        if (!session) return;
+        const vp = session.viewport;
+        const maxScrollLeft = Math.max(
+          0,
+          vp.getScrollWidth() - vp.getLayoutInfo().contentWidth,
+        );
+        vp.setScrollLeft(ratio * maxScrollLeft);
+        this.#syncInteractiveDOM();
+      },
+      handleLightbulbClick: () => {
+        const session = this.#session;
+        if (!session) return;
+        session.codeActions.openMenu();
+        this.focus();
+        this.#syncWidgetsOnly();
+      },
     });
   }
 
   #syncWidgetsOnly(): void {
     if (this.#editorDisposed) return;
+    const codeActionState = this.#session?.codeActions.getState() ?? null;
+    if (this.#domRenderer !== null) {
+      let bulbTop: number | null = null;
+      if (
+        codeActionState !== null &&
+        codeActionState.lightbulbVisible &&
+        codeActionState.range !== null &&
+        this.#session !== null
+      ) {
+        const coords = this.#session.viewport.getCoordinatesForPosition(
+          codeActionState.range.getStartPosition(),
+        );
+        if (coords.top >= 0 && coords.top < this.#viewportHeight) {
+          bulbTop = coords.top;
+        }
+      }
+      this.#domRenderer.renderLightbulb(
+        bulbTop,
+        this.#options.fontInfo.lineHeight,
+      );
+    }
     this.#widgetsHost.sync({
       viewport: this.#session?.viewport ?? null,
       lineHeight: this.#options.fontInfo.lineHeight,
@@ -1921,7 +2017,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       peek: this.#session?.peek.getState() ?? null,
       contextMenu: this.#contextMenu.getState(),
       rename: this.#session?.rename.getState() ?? null,
-      codeActions: this.#session?.codeActions.getState() ?? null,
+      codeActions: codeActionState,
       contentWidgets: this.#contentWidgets,
       overlayWidgets: this.#overlayWidgets,
       viewZones: this.#viewZones,

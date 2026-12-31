@@ -26,6 +26,7 @@ export function meshBuffers(data: MeshData): BufferGeometry {
     normals: data.normals ? new Float32Array(data.normals) : undefined,
     tangents: data.tangents ? new Float32Array(data.tangents) : undefined,
     uvs: data.uvs ? new Float32Array(data.uvs) : undefined,
+    uvs1: data.uvs1 ? new Float32Array(data.uvs1) : undefined,
     colors,
     ...morphBuffers(data),
     joints: data.skin ? new Uint16Array(data.skin.joints) : undefined,

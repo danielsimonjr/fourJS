@@ -1,3 +1,4 @@
+import { meshUV, transformed, uvMatrix } from "./texture-uv.js";
 import { createVertexDirectionGuide, SkeletonGuide } from "fourJS";
 import {
   planeGeometry,
@@ -188,15 +189,20 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
       lines.opacity = material.opacity;
       renderState(lines, material, options);
     } else {
-      const slots = (Object.keys(maps) as (keyof Maps)[]).filter(
-        (k) =>
-          k !== "world" &&
-          paint &&
-          (!!source.uvs ||
-            k === "matcap" ||
-            k === "environment" ||
-            k === "gradient"),
-      );
+      const uvChannels: Record<string, 0 | 1> = {};
+      const uvUniforms: Record<string, number[]> = {};
+      const slots = (Object.keys(maps) as (keyof Maps)[]).filter((k) => {
+        if (k === "world" || !paint) return false;
+        const slot = k === "albedo" ? "texture" : k;
+        if (!meshUV(slot)) return true;
+        const binding = options.sampling?.[slot];
+        if (!(binding?.channel ? source.uvs1 : source.uvs)) return false;
+        if (binding && (binding.channel || transformed(binding))) {
+          uvChannels[k] = binding.channel ?? 0;
+          uvUniforms["uvMatrix_" + k] = Array.from(uvMatrix(binding).elements);
+        }
+        return true;
+      });
       // Preserve each authored map when all hardware texture slots are occupied.
       if (maps.world && slots.length < MAX_SHADER_GRAPH_TEXTURES)
         slots.push("world");
@@ -213,6 +219,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
               mode,
               flat: !!item.flatShading,
               slots,
+              uvChannels,
               alphaTest: options.alphaTest ?? 0,
               colors: material.vertexColors,
               fog: settings.fog,
@@ -236,6 +243,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
         180;
       const uniforms: Record<string, number | readonly number[]> = {
         ...surfaceUniforms(options),
+        ...uvUniforms,
         tint,
         metal: material.metalness,
         rough: material.roughness,

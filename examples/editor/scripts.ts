@@ -1,5 +1,6 @@
 import { createEditor } from "fourJS/ui/editor";
 import { action, ui } from "./controls.js";
+import { registerEditorScriptIntelliSense } from "./script-intellisense.js";
 import type { Item, Session } from "./types.js";
 import "./scripts.css";
 
@@ -51,13 +52,14 @@ function editScript(script: Script, save: (next: Script) => void) {
     ui(
       "p",
       "",
-      "Play asks before running scripts. Use this.position, this.rotation (radians), this.scale and this.visible. Event time and delta are in milliseconds.",
+      "Play and Render ask before running scripts. Use this.position, this.rotation (radians), this.scale and this.visible. Meshes expose this.material.color and this.material.opacity; lights expose this.intensity and this.color; cameras expose this.fov and this.zoom. Event time and delta are in milliseconds.",
     ),
     status,
     buttons,
   );
   document.body.append(dialog);
   dialog.showModal();
+  const intelliSense = registerEditorScriptIntelliSense();
   const editor = createEditor(host, {
     language: "javascript",
     value: script.source,
@@ -83,6 +85,7 @@ function editScript(script: Script, save: (next: Script) => void) {
   };
   dialog.onclose = () => {
     observer.disconnect();
+    intelliSense.dispose();
     editor.dispose();
     dialog.remove();
   };

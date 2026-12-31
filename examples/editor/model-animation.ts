@@ -1,4 +1,17 @@
-import type { GltfInstance, MeshSceneClip, ThreeObjectAsset } from "fourJS";
+import { layerBaker } from "./bake-layers.js";
+import {
+  vectorCurves,
+  exportCurves,
+  attachCurves,
+} from "./curve-interchange.js";
+import { fbxWeightTracks } from "./fbx-weights.js";
+import type { FbxAsset } from "fourJS/assets";
+import type {
+  FbxInstance,
+  GltfInstance,
+  MeshSceneClip,
+  ThreeObjectAsset,
+} from "fourJS";
 import {
   AnimationClip,
   AnimationTrack,
@@ -17,6 +30,7 @@ import { MorphWeights, type Node } from "fourJS/scene";
 import {
   appearanceKey,
   held,
+  keyTangents,
   outgoing,
   pose,
   previousKeyTime,
@@ -43,6 +57,7 @@ function clipped(item: Item, range?: ClipRange): Keyframe[] {
       scale,
       weights: sampledWeights,
       ...outgoing(item, at),
+      ...keyTangents(item, at),
       ...appearanceKey(sample),
     };
   };
@@ -61,6 +76,7 @@ export function sceneAnimations(
   items: readonly Item[],
   ranges: readonly ClipRange[] = [],
   byId = false,
+  bakeLayers = false,
 ): MeshSceneClip[] {
   const animated = new Map(
     items
@@ -91,16 +107,23 @@ export function sceneAnimations(
   };
   visit(root);
   if (!bindings.length) return [];
-  const countKeys = exportBudget(bindings, ranges.length);
+  if (bakeLayers && byId)
+    throw Error("Layer baking is available for GLB and glTF.");
+  if (bakeLayers && 2 * bindings.length * ranges.length > 20000)
+    throw Error(
+      "Baking layers would exceed 20,000 project keys at the clip boundaries. Reduce the number of clips.",
+    );
+  const bake = bakeLayers ? layerBaker(ranges, items) : undefined;
+  const countKeys = exportBudget(bindings, ranges.length, bakeLayers);
   return (ranges.length ? ranges : [undefined]).map((range) =>
-    sceneAnimation(bindings, byId, countKeys, range),
+    sceneAnimation(bindings, byId, countKeys, range, bake),
   );
 }
 
 // Import merges channels by target and timestamp, including each clip's ends
 // even for targets absent from that clip. Preserve existing uniform exports
 // while bounding the extra keys introduced by mixed interpolation.
-function exportBudget(bindings: Binding[], clips: number) {
+function exportBudget(bindings: Binding[], clips: number, baking: boolean) {
   const duration = clips
     ? 0
     : Math.max(...bindings.map(({ item }) => item.keyframes!.at(-1)!.time));
@@ -118,6 +141,10 @@ function exportBudget(bindings: Binding[], clips: number) {
     counts.set(node, keys);
     total += delta;
     if (added.size) expanded.add(node);
+    if (baking && (keys > 2000 || total > 20000))
+      throw Error(
+        "Baking layers would exceed 2,000 keys on one object or 20,000 project keys. Shorten the clips or reduce overlap.",
+      );
     if (expanded.has(node) && keys > 2000)
       throw new Error(
         "Mixed interpolation would exceed 2,000 keys on one object when reimported. Shorten the clips or simplify the track.",
@@ -181,6 +208,7 @@ function samples(
         keys.push({
           ...a,
           time,
+          tangents: undefined,
           [key]: from.map((value, axis) =>
             held(mode(a), axis) ? value : value + u * (to[axis] - value),
           ),
@@ -248,11 +276,12 @@ function sceneAnimation(
   byId: boolean,
   countKeys: ReturnType<typeof exportBudget>,
   range?: ClipRange,
+  bake?: ReturnType<typeof layerBaker>,
 ): MeshSceneClip {
   const tracks: AnimationTrackLike[] = [];
   const nodes: Node[] = [];
   for (const { node, item } of bindings) {
-    const frames = clipped(item, range);
+    const frames = (range && bake?.(item, range)) ?? clipped(item, range);
     const added = new Set<number>();
     const path =
       (byId ? node.id : "nodes." + String(nodes.length)) + ".transform.";
@@ -261,6 +290,10 @@ function sceneAnimation(
     // Keep quaternion tracks intact if a clip also contains spherical motion.
     const intervals = byId ? frames.slice(0, -1) : [];
     const split = (key: keyof KeyModes) =>
+      !(
+        (key === "position" || key === "scale") &&
+        intervals.some((f) => f.tangents?.[key]?.out)
+      ) &&
       intervals.some((f) => Array.isArray(f.interpolation?.[key])) &&
       !(
         key === "rotation" &&
@@ -314,6 +347,7 @@ function sceneAnimation(
         tracks.push(
           new AnimationTrack({
             ...data,
+            ...exportCurves(keys, key),
             adapter: vector3Adapter,
             values: keys.map((frame) => new Vector3(...frame[key])),
           }),
@@ -472,9 +506,11 @@ function sample(
     new Vector3(angles.x, angles.y, angles.z),
   ).map((angle, i) => {
     const value = angle / rad;
-    return previous && !authored
-      ? value + 360 * Math.round((previous[i] - value) / 360)
-      : value;
+    if (!previous || authored) return value;
+    // A long quaternion sequence can unwrap past the project angle limit.
+    // Reset only the Euler display branch, preserving the same orientation.
+    const unwrapped = value + 360 * Math.round((previous[i] - value) / 360);
+    return Math.abs(unwrapped) <= 36000 ? unwrapped : value;
   }) as Vec;
   return {
     position: vector("position", node.position.clone()),
@@ -571,6 +607,7 @@ function importTimes(
   start: number,
   itemKeys: number,
   projectKeys: number,
+  curves: ReturnType<typeof vectorCurves>,
 ) {
   const times = new Set<number>([0, duration]);
   const probes: ReturnType<typeof curveProbe>[] = [];
@@ -592,7 +629,12 @@ function importTimes(
       times.add(time);
       check();
     }
-    if (track.interpolation !== "linear" && track.interpolation !== "step")
+    if (
+      track.interpolation !== "linear" &&
+      track.interpolation !== "step" &&
+      track !== curves.get("position") &&
+      track !== curves.get("scale")
+    )
       probes.push(curveProbe(track));
   }
   const ordered = () => [...times].sort((a, b) => a - b);
@@ -666,15 +708,22 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
     for (const [node, frames] of result) {
       const channels = targets.get(node);
       const modes = modesFor(channels);
+      const curves = vectorCurves(channels);
       const times = importTimes(
         channels,
         duration,
         start,
         frames.length,
         count,
+        curves,
       );
       count += times.length;
       for (const time of times) {
+        // Distinct local float32 timestamps can coincide on a long timeline.
+        if (frames.length && start + time <= frames.at(-1)!.time)
+          throw Error(
+            "Animation keys coincide at the timeline precision. Separate the keys or put this clip first.",
+          );
         const frame: Keyframe = {
           time: start + time,
           ...sample(node, channels, time, frames.at(-1)?.rotation),
@@ -728,10 +777,48 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
         }
         frames.push(frame);
       }
+      attachCurves(curves, frames, times);
     }
     start += duration + 0.001;
   }
   return result;
+}
+
+function putTransform(
+  take: Take,
+  track: AnimationTrackLike,
+  nodes: readonly Node[],
+  selected?: ReadonlySet<Node>,
+) {
+  const match = /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
+    track.path,
+  );
+  if (!match) return;
+  const node = nodes[Number(match[1])];
+  if (node && (!selected || selected.has(node)))
+    put(take, node, match[2], track);
+}
+
+/** Import native FBX model and joint tracks plus editable progressive shape weights. */
+export function fbxAnimation(
+  asset: FbxAsset,
+  instance: FbxInstance,
+  ranges: ClipRange[],
+) {
+  const takes = instance.clips.map((clip) => {
+    const take: Take = {
+      name: clip.name,
+      duration: clip.duration,
+      targets: new Map(),
+    };
+    for (const track of clip.tracks)
+      putTransform(take, track, instance.animationTarget.nodes);
+    return take;
+  });
+  fbxWeightTracks(asset, instance, (index, mesh, slot, track) =>
+    putWeight(takes[index], mesh, String(slot), track),
+  );
+  return timeline(takes, ranges);
 }
 
 /** Import glTF transforms, joint motion and the individual slots of packed weight tracks. */
@@ -766,13 +853,7 @@ export function importedAnimation(
               if (!indexed.has(child)) putWeight(take, child, weight[2], track);
           continue;
         }
-        const match =
-          /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
-            track.path,
-          );
-        if (!match) continue;
-        const node = nodes[Number(match[1])];
-        if (selected.has(node)) put(take, node, match[2], track);
+        putTransform(take, track, nodes, selected);
       }
       return take;
     }),
