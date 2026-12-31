@@ -1,3 +1,10 @@
+import { Matrix3 } from "fourJS/math";
+import { exportModel } from "../../examples/editor/formats.js";
+import {
+  nativeSampling,
+  objectUV,
+  uvMatrix,
+} from "../../examples/editor/texture-uv.js";
 import { BufferGeometry } from "fourJS/geometry";
 import { StandardMaterial } from "fourJS/materials";
 import { Mesh, Texture } from "fourJS/render";
@@ -361,7 +368,7 @@ it("retains self-emission under occlusion and separates light maps from direct l
 it("derives tangent-space normals and centered height slopes on deformed triangles with mirrored or degenerate UVs", () => {
   const item = painted();
   const hit = rayIndex([item])([0, 0, 0], [0, 0, -1])!;
-  const normal = () => detailNormal(hit, [0, 0, 1], 0.5, 0.5);
+  const normal = () => detailNormal(hit, [0, 0, 1]);
   const light = () =>
     pixel([item], {}, [
       {
@@ -507,5 +514,199 @@ it("rejects material snapshots outside the texture limit before copying", () => 
     geometry.dispose();
     material.dispose();
     map.dispose();
+  }
+});
+
+it("checks local per-map coordinates and sampler choices before accepting a material", () => {
+  const texture = "data:image/png;base64,AAAA";
+  const read = (binding: unknown) =>
+    readMaterial({ texture, surface: { sampling: { texture: binding } } });
+  expect(readMaterial({ texture })).toEqual({ texture });
+  for (const binding of [
+    null,
+    [],
+    { offsetU: Infinity },
+    { rotation: NaN },
+    { channel: 2 },
+    { offsetV: 1e6 + 1 },
+    { repeatU: "3" },
+    { scaleAfterRotation: 0 },
+    { wrapT: "tile" },
+    { filter: "linear-mipmap-nearest" },
+    { minFilter: "other" },
+    { unknown: true },
+  ]) {
+    expect(() => read(binding)).toThrow(/UV/);
+  }
+  for (const sampling of [
+    { missing: {} },
+    { normal: {} },
+    { matcap: {} },
+    { light: { rotation: 1 } },
+    JSON.parse('{"__proto__":{}}'),
+  ]) {
+    expect(() =>
+      readMaterial({
+        surface: { maps: { light: texture, matcap: texture }, sampling },
+      }),
+    ).toThrow();
+  }
+  expect(
+    read({
+      filter: "linear",
+      minFilter: "nearest-mipmap-linear",
+      channel: 1,
+      wrapT: "repeat",
+      repeatU: -2,
+      rotation: 45,
+    }).surface?.sampling?.texture?.channel,
+  ).toBe(1);
+});
+
+it("preserves both UV multiplication orders and rejects shear on incompatible exchange", () => {
+  const mat = new StandardMaterial();
+  try {
+    const pivoted = new Matrix3().setUvTransform(
+      0.25,
+      0.5,
+      2,
+      -3,
+      0.7,
+      0.1,
+      0.2,
+    );
+    mat.setTextureTransform("map", { texCoord: 1, matrix: pivoted });
+    const imported = nativeSampling(mat, "texture")!;
+    expect(imported).toMatchObject({ channel: 1, scaleAfterRotation: true });
+    const doc = objectUV(mat, "texture")!;
+    expect(doc.channel).toBe(1);
+    const roundtrip = new Matrix3().setUvTransform(
+      ...doc.uv.offset,
+      ...doc.uv.repeat,
+      doc.uv.rotation,
+      0,
+      0,
+    );
+    for (const matrix of [roundtrip, uvMatrix(imported)]) {
+      matrix.elements.forEach((x, i) =>
+        expect(x).toBeCloseTo(pivoted.elements[i], 5),
+      );
+    }
+    mat.setTextureTransform("map", { repeat: [-3, 5], rotation: 0.3 });
+    const gltf = nativeSampling(mat, "texture")!;
+    const matrix = uvMatrix(gltf);
+    expect(matrix.elements[0]).toBeCloseTo(-3 * Math.cos(0.3), 5);
+    expect(matrix.elements[3]).toBeCloseTo(-5 * Math.sin(0.3), 5);
+    expect(() => objectUV(mat, "texture")).toThrow(/Object JSON/);
+    mat.setTextureTransform("map", {
+      matrix: new Matrix3().set(1, 1, 0, 0, 1, 0, 0, 0, 1),
+    });
+    expect(() => nativeSampling(mat, "texture")).toThrow(/Sheared/);
+  } finally {
+    mat.dispose();
+  }
+});
+
+it("uses independent UV1, offsets and samplers for shared pixels, then restores identity", async () => {
+  const data = Uint8Array.of(255, 0, 0, 255, 0, 255, 0, 255);
+  const image = new Texture({
+    width: 2,
+    height: 1,
+    data,
+    filter: "nearest",
+    wrapS: "repeat",
+  });
+  const other = new Texture({ width: 2, height: 1, data, filter: "linear" });
+  const geometry = new BufferGeometry({
+    positions: painted().positions,
+    uvs: Float32Array.of(0.25, 0.5, 0.25, 0.5, 0.25, 0.5),
+    uvs1: Float32Array.of(0.75, 0.5, 0.75, 0.5, 0.75, 0.5),
+    normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+  });
+  const root = new Group(),
+    mat = new StandardMaterial(),
+    mesh = new Mesh(geometry, mat);
+  root.add(mesh);
+  const item = object("Mesh", [0, 0, 0], "#ffffff", 1, 1);
+  const camera = new OrthographicCamera();
+  const capture = () => traceScene(root, camera, 16, 16);
+  try {
+    item.material = "basic";
+    item.surface = { sampling: { texture: { channel: 1, offsetU: 1 } } };
+    authoredFinish(mat, item, { albedo: image });
+    const frame = capture(),
+      draw = frame.meshes[0];
+    expect(draw.uvs1).toEqual(geometry.uvs1);
+    expect(draw.uvs1).not.toBe(geometry.uvs1);
+    expect([...pixel(frame.meshes)]).toEqual([0, 255, 0, 255]);
+    const displaced = traceScene(
+      root,
+      camera,
+      16,
+      16,
+      false,
+      new Map([
+        [
+          mesh,
+          {
+            alpha: image,
+            displacement: image,
+            sampling: {
+              alpha: { channel: 1 },
+              displacement: { channel: 1, offsetU: -0.5 },
+            },
+          },
+        ],
+      ]),
+    );
+    expect(displaced.meshes[0].positions[2]).toBeCloseTo(0);
+    expect(displaced.meshes[0].maps?.alpha?.uv1).toBe(true);
+    delete item.surface;
+    authoredFinish(mat, item, { albedo: image });
+    expect(mat.textureTransformRows).toBeNull();
+    expect([...pixel(capture().meshes)]).toEqual([255, 0, 0, 255]);
+    item.material = "standard";
+    item.surface = {
+      sampling: {
+        metalness: { channel: 1, offsetU: 0.5 },
+        roughness: { offsetV: 0.4 },
+      },
+    };
+    authoredFinish(mat, item, {
+      metalness: image,
+      roughness: other,
+      albedo: image,
+      emissive: image,
+    });
+    const mixed = capture();
+    expect(mixed.materialBuffers).toHaveLength(1);
+    expect(mixed.meshes[0].maps?.metalness).toMatchObject({
+      uv1: true,
+      filter: "nearest",
+    });
+    expect(mixed.meshes[0].maps?.roughness?.filter).toBe("linear");
+    expect(mixed.meshes[0].maps?.roughness?.matrix?.[7]).toBeCloseTo(0.4);
+    expect(() => exportModel(root, "glb")).toThrow(/matching image/);
+    const doc = JSON.parse(await exportModel(root, "json").text());
+    expect(doc.textures).toHaveLength(3);
+    const material = doc.materials[0];
+    expect(material.metalnessMap).not.toBe(material.map);
+    expect(material.map).toBe(material.emissiveMap);
+    expect(
+      doc.textures.find(
+        (t: { uuid: string }) => t.uuid === material.metalnessMap,
+      ),
+    ).toMatchObject({ channel: 1, offset: [0.5, 0] });
+    authoredFinish(mat, item, { roughness: image, metalness: image });
+    expect(() => exportModel(root, "gltf")).toThrow(/one UV set/);
+    delete item.surface;
+    authoredFinish(mat, item, { roughness: image, metalness: image });
+    expect(exportModel(root, "glb").size).toBeGreaterThan(0);
+  } finally {
+    mesh.dispose();
+    mat.dispose();
+    geometry.dispose();
+    image.dispose();
+    other.dispose();
   }
 });

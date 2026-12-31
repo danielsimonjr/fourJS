@@ -2,11 +2,13 @@ import type { Material, StandardMaterial } from "fourJS/materials";
 import { parseColor } from "fourJS/math";
 import type { Texture } from "fourJS/render";
 import {
+  bindFactors,
   materialColors,
   materialNumbers,
   type MapSlot,
   type SurfaceOptions,
 } from "./material-options.js";
+import { applySampling, meshUV, type MapSampling } from "./texture-uv.js";
 import { linearColor } from "./objects.js";
 import type { Item } from "./types.js";
 
@@ -15,14 +17,15 @@ export type Maps = Partial<Record<MapSlot | "albedo" | "world", Texture>>;
 /** Collect only decoded textures used by this material. */
 export function materialMaps(
   item: Item,
-  lookup: (name?: string) => Texture | null,
+  lookup: (name?: string, binding?: MapSampling) => Texture | null,
 ) {
   const result: Maps = {};
-  const albedo = lookup(item.texture);
+  const sampling = item.surface?.sampling;
+  const albedo = lookup(item.texture, sampling?.texture);
   if (albedo) result.albedo = albedo;
   const maps = item.surface?.maps ?? {};
   for (const slot of Object.keys(maps) as MapSlot[]) {
-    const map = lookup(maps[slot]);
+    const map = lookup(maps[slot], meshUV(slot) ? sampling?.[slot] : undefined);
     if (map) result[slot] = map;
   }
   return result;
@@ -64,12 +67,12 @@ export function authoredFinish(mat: StandardMaterial, item: Item, maps: Maps) {
   mat.normalScaleY = mat.heightMapped
     ? mat.normalScale
     : (s.normalScaleY ?? mat.normalScale);
-  mat.setMetalRoughnessMaps(maps.roughness ?? null, maps.metalness ?? null);
+  bindFactors(mat, maps.roughness, maps.metalness);
   mat.occlusionMap = maps.ao ?? null;
   mat.occlusionStrength = s.aoIntensity ?? 1;
   mat.lightMap = maps.light ?? null;
   mat.lightMapIntensity = s.lightIntensity ?? 1;
-  mat.lightMapChannel = 0;
+  applySampling(mat, s.sampling);
   mat.emissiveMap = maps.emissive ?? null;
   mat.specularIntensity = s.specularIntensity ?? 1;
   const [sr, sg, sb] = linearColor(s.specularColor ?? "#ffffff");

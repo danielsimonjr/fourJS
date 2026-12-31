@@ -1,4 +1,6 @@
+import { meshUV, readSampling, type Bindings } from "./texture-uv.js";
 import { readNodeGraph } from "./node-graphs.js";
+import type { Texture } from "fourJS/render";
 import type { ShaderGraph, StandardMaterial } from "fourJS/materials";
 
 /** Surface models implemented by the editor preview. */
@@ -130,13 +132,64 @@ export type SurfaceOptions = Partial<
   blending?: (typeof blends)[number];
   lineStyle?: (typeof lineStyles)[number];
   maps?: Partial<Record<MapSlot, string>>;
+  sampling?: Bindings;
   graph?: ShaderGraph;
   userData?: Record<string, unknown>;
 };
+// The native packed ORM path requires equal dimensions and sampler state.
+// Keep independent maps for preview, stills and Object JSON when glTF cannot
+// represent the pair. Never substitute one channel for the other.
+const separateFactors = new WeakMap<
+  StandardMaterial,
+  { roughness: Texture; metalness: Texture }
+>();
+
+/** Bind to the native packing path whenever the two resources can share one sampler. */
+export function bindFactors(
+  material: StandardMaterial,
+  roughness?: Texture,
+  metalness?: Texture,
+) {
+  if (
+    roughness &&
+    metalness &&
+    roughness !== metalness &&
+    roughness.width * roughness.height > 1 &&
+    metalness.width * metalness.height > 1 &&
+    (
+      [
+        "width",
+        "height",
+        "filter",
+        "minFilter",
+        "mipmaps",
+        "wrapS",
+        "wrapT",
+      ] as const
+    ).some((k) => roughness[k] !== metalness[k])
+  ) {
+    material.setMetalRoughnessMaps(null, null);
+    separateFactors.set(material, { roughness, metalness });
+    return;
+  }
+  separateFactors.delete(material);
+  material.setMetalRoughnessMaps(roughness ?? null, metalness ?? null);
+}
+
+/** glTF has only a single sampler for the two packed channels. */
+export function requirePackedFactors(material: StandardMaterial) {
+  if (!material.unlit && separateFactors.has(material))
+    throw Error(
+      "glTF requires matching image dimensions, wrapping and filters for roughness and metalness. Use Object JSON or save the project.",
+    );
+}
+
 /** Resolve a packed glTF or shared Object JSON image to both texture slots.
  * A single independently assigned map must leave the other factor alone.
  */
 export function factorMaps(material: StandardMaterial) {
+  const separate = separateFactors.get(material);
+  if (separate) return separate;
   const { roughnessMap, metalnessMap } = material;
   const packed =
     roughnessMap || metalnessMap ? null : material.metalRoughnessMap;
@@ -254,6 +307,20 @@ export function readMaterial(input: Record<string, unknown>): MaterialFields {
     for (const k of Object.keys(maps)) {
       valid(Object.hasOwn(mapSlots, k));
       surface.maps[k as MapSlot] = image(maps[k]);
+    }
+  }
+  if (raw.sampling !== undefined) {
+    const entries = record(raw.sampling);
+    surface.sampling = {};
+    for (const name of Object.keys(entries)) {
+      const slot = name as "texture" | MapSlot;
+      valid(
+        slot === "texture"
+          ? result.texture
+          : Object.hasOwn(surface.maps ?? {}, slot),
+      );
+      valid(meshUV(slot));
+      surface.sampling[slot] = readSampling(entries[name], slot);
     }
   }
   result.surface = surface;

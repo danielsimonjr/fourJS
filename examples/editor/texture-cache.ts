@@ -1,4 +1,5 @@
 import { Texture } from "fourJS/render";
+import type { MapSampling } from "./texture-uv.js";
 import { decodeHDR, isHDR } from "./panorama.js";
 
 /** Decode local project images to bottom-up RGBA for fourJS and GLB export. */
@@ -29,12 +30,63 @@ async function decode(source: string) {
   return new Texture({ width, height, data, filter: "linear" });
 }
 
-/** Own a texture once for all uses, releasing it when its last item is removed. */
+/** Decode once per local image. Samplers share CPU pixels and follow material lifetimes. */
 export function textureCache(refresh: () => void) {
   const entries = new Map<
     string,
     { map: Texture | null; pending: Promise<void> }
   >();
+  const variants = new Map<Texture, Map<string, Texture>>();
+  const activeSamplers = new Set<Texture>();
+  function get(source?: string, binding?: MapSampling) {
+    const base = source ? entries.get(source)?.map : null;
+    if (!base) return null;
+    if (!binding) return base;
+    const {
+      wrapS = "clamp-to-edge",
+      wrapT = "clamp-to-edge",
+      filter = "linear",
+      minFilter = filter,
+    } = binding;
+    if (
+      wrapS === base.wrapS &&
+      wrapT === base.wrapT &&
+      filter === base.filter &&
+      minFilter === base.minFilter
+    )
+      return base;
+    const key = [wrapS, wrapT, filter, minFilter].join("/");
+    let set = variants.get(base);
+    if (!set) {
+      set = new Map<string, Texture>();
+      variants.set(base, set);
+    }
+    let variant = set.get(key);
+    if (!variant) {
+      variant = new Texture({
+        ...base.source,
+        wrapS,
+        wrapT,
+        filter,
+        minFilter,
+        mipmaps: minFilter.includes("mipmap"),
+      });
+      set.set(key, variant);
+    }
+    activeSamplers.add(variant);
+    return variant;
+  }
+  function prune() {
+    for (const [base, set] of variants) {
+      for (const [key, variant] of set)
+        if (base.disposed || !activeSamplers.has(variant)) {
+          variant.dispose();
+          set.delete(key);
+        }
+      if (!set.size) variants.delete(base);
+    }
+    activeSamplers.clear();
+  }
   function sync(sources: (string | undefined)[]) {
     const active = new Set(sources);
     for (const [source, entry] of entries) {
@@ -42,6 +94,7 @@ export function textureCache(refresh: () => void) {
       entry.map?.dispose();
       entries.delete(source);
     }
+    if (!sources.length) prune();
     for (const source of active) {
       if (
         !source ||
@@ -69,8 +122,8 @@ export function textureCache(refresh: () => void) {
   }
   return {
     sync,
-    get: (source?: string) =>
-      source ? (entries.get(source)?.map ?? null) : null,
+    get,
+    prune,
     ready: () =>
       Promise.all(Array.from(entries.values(), (entry) => entry.pending)),
   };

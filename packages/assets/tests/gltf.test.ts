@@ -2468,6 +2468,35 @@ describe("materials (§59 tier)", () => {
     );
     expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
     expect(second.uvs1).toEqual(first.uvs);
+    expect(first.uvs1).toBeUndefined();
+    expect(asset.materials[0].secondaryUvSlots).toBeUndefined();
+    const editable = await load(document, {
+      decodeTexture: fakeDecode,
+      preserveUvSets: true,
+    });
+    expect(editable.materials[0].secondaryUvSlots).toEqual(["normalTexture"]);
+    expect(editable.meshes[0].primitives[0].uvs).toEqual(second.uvs);
+    expect(editable.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
+    await expectRefusal(
+      load(
+        {
+          ...document,
+          meshes: [
+            {
+              primitives: [
+                {
+                  attributes: { POSITION: 0, TEXCOORD_1: 2 },
+                  material: 0,
+                  indices: 1,
+                },
+              ],
+            },
+          ],
+        },
+        { decodeTexture: fakeDecode, preserveUvSets: true },
+      ),
+      /TEXCOORD_0 is missing/,
+    );
     const compressed = {
       ...document,
       meshes: [
@@ -2496,6 +2525,21 @@ describe("materials (§59 tier)", () => {
       },
     });
     expect(decoded.meshes[0].primitives[0].uvs).toEqual(first.uvs);
+    const editableDraco = await load(compressed, {
+      decodeTexture: fakeDecode,
+      preserveUvSets: true,
+      dracoDecoder: (_bytes, ids) => {
+        expect(ids).toMatchObject({ TEXCOORD_0: 10, TEXCOORD_1: 12 });
+        return {
+          vertexCount: 3,
+          positions: TRI_POSITIONS,
+          uvs: new Float32Array(6),
+          uvs1: raw,
+        };
+      },
+    });
+    expect(editableDraco.meshes[0].primitives[0].uvs).toEqual(second.uvs);
+    expect(editableDraco.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
     document.materials = [
       {
         normalTexture: { index: 0, texCoord: 1 },

@@ -536,7 +536,11 @@ async function startViewport(
       app.scene,
       show && mode === "equirectangular" ? backdrop : null,
       {
-        rotation: { x: 0, y: settings.backgroundRotation * rad, z: 0 },
+        rotation: {
+          x: (settings.backgroundRotationX ?? 0) * rad,
+          y: settings.backgroundRotation * rad,
+          z: (settings.backgroundRotationZ ?? 0) * rad,
+        },
         intensity: settings.backgroundIntensity,
         blurriness: settings.backgroundBlur,
       },
@@ -546,6 +550,7 @@ async function startViewport(
         ...materialMaps(assembly.item, textures.get),
         world: environment ?? undefined,
       });
+    textures.prune();
     invalidate();
   }
   function object(id: string) {
@@ -889,6 +894,7 @@ async function startViewport(
         for (const { mesh } of surfaces)
           if (mesh.name === "Paint")
             details.set(mesh, {
+              sampling: s.sampling,
               alpha,
               displacement,
               bump,

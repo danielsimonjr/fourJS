@@ -74,6 +74,7 @@ interface Features {
   mode: NonNullable<Item["material"]> | "solid";
   flat: boolean;
   slots: (MapSlot | "albedo" | "world")[];
+  uvChannels?: Record<string, 0 | 1>;
   alphaTest: number;
   colors: boolean;
   fog: ViewSettings["fog"];
@@ -95,7 +96,16 @@ export function studioLighting(features: Features) {
     features.slots.includes(slot);
   const uv = b.attribute("uv");
   const scalar = (name: string) => b.uniform(name, "float");
-  const sample = (slot: MapSlot | "albedo", coords = uv) =>
+  const mappedUV = (slot: MapSlot | "albedo") => {
+    const channel = features.uvChannels?.[slot];
+    if (channel === undefined) return uv;
+    const source = channel === 1 ? b.attribute("uv1") : uv;
+    return b
+      .uniform("uvMatrix_" + slot, "mat3")
+      .multiply(b.vec3(source, 1))
+      .swizzle("xy");
+  };
+  const sample = (slot: MapSlot | "albedo", coords = mappedUV(slot)) =>
     b.sampler(slot, coords);
   const channel = (slot: MapSlot | "albedo", k = "x") =>
     has(slot) ? sample(slot).swizzle(k) : b.constant(1);
@@ -126,14 +136,21 @@ export function studioLighting(features: Features) {
         .normalize()
         .multiply(b.faceDirection());
   if (has("normal") || has("bump") || has("clearcoatNormal")) {
-    const tangent = world
-      .dFdx()
-      .multiply(uv.dFdy().swizzle("y"))
-      .subtract(world.dFdy().multiply(uv.dFdx().swizzle("y")))
-      .normalize();
-    const bitangent = n.cross(tangent).normalize();
+    const frame = (slot: "normal" | "clearcoatNormal" | "bump") => {
+      const coords = mappedUV(slot);
+      const tangent = world
+        .dFdx()
+        .multiply(coords.dFdy().swizzle("y"))
+        .subtract(world.dFdy().multiply(coords.dFdx().swizzle("y")))
+        .normalize();
+      return { coords, tangent, bitangent: n.cross(tangent).normalize() };
+    };
     function mapped(slot: "normal" | "clearcoatNormal") {
-      const normal = sample(slot).swizzle("xyz").multiply(2).subtract(1);
+      const { coords, tangent, bitangent } = frame(slot);
+      const normal = sample(slot, coords)
+        .swizzle("xyz")
+        .multiply(2)
+        .subtract(1);
       const slope = tangent
         .multiply(normal.swizzle("x").multiply(scalar("normalScale")))
         .add(
@@ -149,7 +166,8 @@ export function studioLighting(features: Features) {
     }
     if (has("normal")) n = mapped("normal");
     if (has("bump")) {
-      const h = channel("bump");
+      const { coords, tangent, bitangent } = frame("bump");
+      const h = sample("bump", coords).swizzle("x");
       n = n
         .subtract(
           tangent
@@ -180,18 +198,21 @@ export function studioLighting(features: Features) {
   let diffuse = b.light("ambient").add(sky);
   let glare = b.vec3(0, 0, 0);
   const mode = features.mode;
+  // Build common expressions once per surface. At the maximum light count
+  // this leaves room in the graph for eight independently mapped textures.
+  const shininess =
+    mode === "phong"
+      ? scalar("shininess").max(0.01)
+      : gloss.multiply(82).add(14);
+  const glossStrength = gloss.multiply(0.54).add(0.075);
   function direct(l: typeof n, radiance: typeof n) {
     const key = n.dot(l).max(0);
     diffuse = diffuse.add(radiance.multiply(key));
     const shine = n
       .dot(l.add(view).normalize())
       .max(0)
-      .pow(
-        mode === "phong"
-          ? scalar("shininess").max(0.01)
-          : gloss.multiply(82).add(14),
-      )
-      .multiply(gloss.multiply(0.54).add(0.075));
+      .pow(shininess)
+      .multiply(glossStrength);
     glare = glare.add(radiance.multiply(shine));
   }
   const sun = b.light("directionalColor");

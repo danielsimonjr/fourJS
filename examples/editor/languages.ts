@@ -19,6 +19,8 @@ const labels =
 // Only options with a fixed list of labels. Parent, resource and camera lists contain user names.
 const fixedOptions = new Set([
   "Clip",
+  "Layer target",
+  "Layer mode",
   "Space",
   "Environment",
   "Background type",
@@ -29,6 +31,11 @@ const fixedOptions = new Set([
   "Type",
   "Side",
   "Modifier",
+  "Mapped texture",
+  "Wrap U",
+  "Wrap V",
+  "Magnification",
+  "Minification",
   "Blending",
   "Position interpolation",
   "Scale interpolation",
