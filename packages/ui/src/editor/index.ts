@@ -631,6 +631,16 @@ import {
   OverlayWidgetPositionPreference,
 } from "./widgets/widget-managers.js";
 
+export {
+  analyzeShaderText,
+  formatShaderText,
+  registerShaderLanguageFeatures,
+  type ShaderAnalysisResult,
+  type ShaderDialect,
+  type ShaderLanguageFeaturesHandle,
+  type ShaderLanguageFeaturesOptions,
+} from "./language/shader-language-service.js";
+
 /**
  * Monaco-familiar `editor` namespace facade grouping standalone editor, diff
  * editor, model registry, theme, marker, and tokenization APIs.

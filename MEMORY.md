@@ -6981,3 +6981,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+- 2026-12-31 — **`@fourjs/ui/editor` WGSL & GLSL shader language services (`agy/ui-editor-shader-language-services`):** Added `packages/ui/src/editor/language/shader-language-service.ts` (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) directly on `main`, providing pure-TS diagnostics, outline symbols, folding, formatting, hover docs, and completions for WGSL and GLSL with >=95% package coverage and 0 bytes added to `ui-demo`.

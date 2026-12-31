@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
+
+- Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

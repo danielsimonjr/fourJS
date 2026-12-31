@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3562,
   "byDisposition": {
-    "reachable": 1421,
+    "reachable": 1422,
     "build-entry": 88,
     "test-only": 4,
     "orphan": 0,
-    "test": 1878,
+    "test": 1879,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
-    "tests": 1878
+    "src": 1514,
+    "tests": 1879
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 139,
+    "@fourjs/ui": 141,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -18967,7 +18967,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 668
+      "loc": 678
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -19136,6 +19136,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 390
+    },
+    {
+      "file": "packages/ui/src/editor/language/shader-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 863
     },
     {
       "file": "packages/ui/src/editor/language/snippets.ts",
@@ -19668,6 +19675,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 913
+    },
+    {
+      "file": "packages/ui/tests/editor-shader-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 279
     },
     {
       "file": "packages/ui/tests/editor-text-model.test.ts",

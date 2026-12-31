@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4435,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14617
   },
   "modules": {
     "benchmarks": {
@@ -50440,6 +50440,29 @@
               "EndOfLineSequence",
               "Position",
               "Range"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-shader-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "Position",
+              "SymbolKind",
+              "TextModel",
+              "analyzeShaderText",
+              "formatShaderText",
+              "registerShaderLanguageFeatures"
             ],
             "typeOnly": false
           }
@@ -147519,6 +147542,19 @@
               "OverlayWidgetPositionPreference"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/shader-language-service.ts",
+            "imports": [
+              "analyzeShaderText",
+              "formatShaderText",
+              "registerShaderLanguageFeatures",
+              "ShaderAnalysisResult",
+              "ShaderDialect",
+              "ShaderLanguageFeaturesHandle",
+              "ShaderLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -147972,6 +148008,13 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeShaderText",
+          "formatShaderText",
+          "registerShaderLanguageFeatures",
+          "ShaderAnalysisResult",
+          "ShaderDialect",
+          "ShaderLanguageFeaturesHandle",
+          "ShaderLanguageFeaturesOptions",
           "editor"
         ]
       },
@@ -149244,6 +149287,76 @@
           "SemanticTokensEdits",
           "SemanticLineToken",
           "SemanticTokensController"
+        ]
+      },
+      "packages/ui/src/editor/language/shader-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-config.ts",
+            "imports": ["FormattingOptions", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ShaderDialect",
+          "ShaderAnalysisResult",
+          "ShaderLanguageFeaturesOptions",
+          "ShaderLanguageFeaturesHandle",
+          "analyzeShaderText",
+          "formatShaderText",
+          "registerShaderLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/language/snippets.ts": {
@@ -153394,19 +153507,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4435,
+    "totalSourceFiles": 4435,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
+    "totalLinesOfCode": 1152110,
+    "totalExports": 14617,
     "entryRoots": 82,
-    "reachableFiles": 1507,
+    "reachableFiles": 1508,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2211,
     "noImporterFileCount": 12,
     "unusedExportsCount": 174,
     "circularDepsTruncated": false,
@@ -153415,12 +153528,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalInterfaces": 1991,
+    "totalFunctions": 3744,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2083,
-    "totalReExports": 5322
+    "totalReExports": 5329
   },
   "reachability": {
     "roots": [
@@ -153507,7 +153620,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1508,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

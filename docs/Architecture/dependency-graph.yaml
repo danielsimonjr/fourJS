@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1510
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9840
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -65278,6 +65278,16 @@ modules:
             - DiffEditor
             - createDiffEditor
           reExport: true
+        - file: ./language/shader-language-service.js
+          imports:
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
+            - ShaderAnalysisResult
+            - ShaderDialect
+            - ShaderLanguageFeaturesHandle
+            - ShaderLanguageFeaturesOptions
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -65730,6 +65740,13 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
         - editor
       reExported:
         - SceneEditorSession
@@ -66182,6 +66199,13 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -67464,6 +67488,65 @@ modules:
         - SemanticTokensEdit
         - SemanticTokensEdits
         - SemanticLineToken
+    packages/ui/src/editor/language/shader-language-service.ts:
+      description: Pure TypeScript built-in WGSL & GLSL shader language service for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+            - IRange
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-config.js
+          imports:
+            - FormattingOptions
+            - TextEdit
+          typeOnly: true
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+      workspaceDependencies: []
+      exports:
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+      interfaces:
+        - ShaderAnalysisResult
+        - ShaderLanguageFeaturesOptions
+        - ShaderLanguageFeaturesHandle
+      functions:
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
     packages/ui/src/editor/language/snippets.ts:
       description: TextMate-style Snippet Parser and Session Controller (`parseSnippet`,
       externalDependencies: []
@@ -71401,6 +71484,7 @@ dependencyGraph:
         - packages/ui/src/editor/language/monarch-tokenizer.ts
         - packages/ui/src/editor/language/provider-types.ts
         - packages/ui/src/editor/language/semantic-tokens.ts
+        - packages/ui/src/editor/language/shader-language-service.ts
         - packages/ui/src/editor/language/snippets.ts
         - packages/ui/src/editor/language/themes.ts
         - packages/ui/src/editor/language/tokenization-controller.ts
@@ -71459,18 +71543,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1510
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
+  totalLinesOfCode: 476726
+  totalExports: 9840
   totalClasses: 804
-  totalInterfaces: 1815
-  totalFunctions: 2631
+  totalInterfaces: 1818
+  totalFunctions: 2634
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1174
-  totalReExports: 5243
-  totalTypeOnlyImports: 1445
+  totalReExports: 5250
+  totalTypeOnlyImports: 1448
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0
