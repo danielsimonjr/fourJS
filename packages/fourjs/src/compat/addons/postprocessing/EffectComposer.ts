@@ -1,3 +1,8 @@
+import {
+  COPY_EFFECT,
+  type RenderTarget,
+  type RenderTargetTexture,
+} from "@fourjs/render";
 import { FrameTimer } from "../../../frame-timer.js";
 import { HalfFloatType } from "../../constants.js";
 import { checkRaster } from "../../image-utils.js";
@@ -9,6 +14,13 @@ import {
   type PassRenderer,
   type PassTarget,
 } from "./Pass.js";
+import { compositeCoverageMask, ensureLinearTarget } from "./depth-helpers.js";
+
+interface ActiveMaskPass extends Pass {
+  readonly isMaskPass: true;
+  readonly inverse: boolean;
+  readonly coverageTexture: RenderTargetTexture | undefined;
+}
 
 interface Buffers {
   first: PassTarget;
@@ -107,6 +119,7 @@ export class EffectComposer {
   readonly passes: Pass[] = [];
   renderToScreen = true;
   #pair: Buffers;
+  #maskScratch?: RenderTarget;
   #running = false;
   #disposed = false;
   readonly #timer = new FrameTimer();
@@ -179,11 +192,84 @@ export class EffectComposer {
     this.#running = true;
     try {
       restoreAfter(this.renderer, () => {
+        let activeMask: ActiveMaskPass | null = null;
         for (const [index, pass] of active.entries()) {
           if (pass.disposed)
             throw new Error("Remove disposed passes before rendering.");
-          pass.renderToScreen =
+          const isMask = "isMaskPass" in pass && pass.isMaskPass === true;
+          const isClearMask =
+            "isClearMaskPass" in pass && pass.isClearMaskPass === true;
+          const renderToScreen =
             this.renderToScreen && index === active.length - 1;
+          if (isMask) {
+            pass.renderToScreen = false;
+            pass.render(
+              this.renderer,
+              this.writeBuffer,
+              this.readBuffer,
+              delta,
+              false,
+            );
+            activeMask = pass as ActiveMaskPass;
+            continue;
+          }
+          if (isClearMask) {
+            pass.renderToScreen = false;
+            pass.render(
+              this.renderer,
+              this.writeBuffer,
+              this.readBuffer,
+              delta,
+              false,
+            );
+            activeMask = null;
+            continue;
+          }
+          const coverage = activeMask?.coverageTexture;
+          if (activeMask && coverage && pass.needsSwap) {
+            pass.renderToScreen = false;
+            pass.render(
+              this.renderer,
+              this.writeBuffer,
+              this.readBuffer,
+              delta,
+              false,
+            );
+            if (renderToScreen) {
+              compositeCoverageMask(
+                this.renderer,
+                this.readBuffer.native,
+                this.writeBuffer.native,
+                coverage,
+                activeMask.inverse,
+                null,
+              );
+            } else {
+              this.#maskScratch = ensureLinearTarget(
+                this.#maskScratch,
+                this.writeBuffer.width,
+                this.writeBuffer.height,
+                { float: this.writeBuffer.native.format === "rgba16float" },
+              );
+              compositeCoverageMask(
+                this.renderer,
+                this.readBuffer.native,
+                this.writeBuffer.native,
+                coverage,
+                activeMask.inverse,
+                this.#maskScratch,
+              );
+              this.renderer.native.renderEffect({
+                kind: "effect",
+                source: this.#maskScratch.colorTexture,
+                target: this.writeBuffer.native,
+                effect: COPY_EFFECT,
+              });
+            }
+            this.#swapBuffers();
+            continue;
+          }
+          pass.renderToScreen = renderToScreen;
           pass.render(
             this.renderer,
             this.writeBuffer,
@@ -281,6 +367,8 @@ export class EffectComposer {
     this.#idle();
     this.#disposed = true;
     this.#timer.dispose();
+    this.#maskScratch?.dispose();
+    this.#maskScratch = undefined;
     release(this.#pair);
     this.passes.length = 0;
   }

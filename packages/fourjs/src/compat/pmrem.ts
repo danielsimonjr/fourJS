@@ -6,8 +6,12 @@ import {
   textureTexelBytes,
 } from "@fourjs/render";
 import { panoramaFaces } from "../three-environment.js";
+import { Color } from "./basic.js";
 import { HalfFloatType } from "./constants.js";
+import { CubeCamera } from "./cube-camera.js";
 import { checkRaster } from "./image-utils.js";
+import { Object3D } from "./object3d.js";
+import { WebGLCubeRenderTarget } from "./render-target.js";
 import type { WebGLRenderer } from "./renderer.js";
 import {
   CubeReflectionMapping,
@@ -100,8 +104,80 @@ class FilteredTarget {
 
 /** Caller-owned PMREM result. Width and height describe a single native cube face. */
 export type PMREMTarget = FilteredTarget;
+
+/** Options accepted by PMREMGenerator.fromScene and WebGPUPMREMGenerator.fromSceneAsync. */
+export interface PMREMFromSceneOptions {
+  /** Power-of-two cube face edge in texels (8–512). Defaults to 256. */
+  readonly size?: number;
+  /** World-space capture origin. Defaults to the origin. */
+  readonly position?:
+    | { readonly x: number; readonly y: number; readonly z: number }
+    | readonly [number, number, number];
+  /** Optional existing PMREMTarget of matching face size to overwrite in place. */
+  readonly renderTarget?: PMREMTarget | null;
+}
+
 type CubeInput = CubeTexture | NativeTexture;
 type PanoramaInput = Texture | NativeTexture;
+
+function parseSceneCapture(
+  scene: Object3D,
+  sigma: number,
+  near: number,
+  far: number,
+  options: PMREMFromSceneOptions,
+): {
+  readonly size: number;
+  readonly position: readonly [number, number, number];
+  readonly target: PMREMTarget | undefined;
+} {
+  if (!(scene instanceof Object3D))
+    throw new TypeError("Expected a Scene or Object3D for PMREM capture.");
+  if (!Number.isFinite(sigma) || sigma < 0)
+    throw new RangeError(
+      "PMREM sigma must be a finite nonnegative angle in radians.",
+    );
+  if (!(near > 0 && near < far && Number.isFinite(far)))
+    throw new RangeError(
+      "PMREM clipping distances must satisfy 0 < near < far.",
+    );
+  const size = options.size ?? 256;
+  if (
+    !Number.isSafeInteger(size) ||
+    size < 8 ||
+    size > 512 ||
+    (size & (size - 1)) !== 0
+  )
+    throw new RangeError(
+      "PMREM scene capture size must be a power of two between 8 and 512.",
+    );
+  let position: readonly [number, number, number] = [0, 0, 0];
+  if (options.position !== undefined) {
+    const raw =
+      "x" in options.position
+        ? [options.position.x, options.position.y, options.position.z]
+        : options.position;
+    if (
+      raw.length !== 3 ||
+      !raw.every((value) => typeof value === "number" && Number.isFinite(value))
+    )
+      throw new RangeError(
+        "PMREM capture position must have finite XYZ coordinates.",
+      );
+    position = [raw[0], raw[1], raw[2]];
+  }
+  const target = options.renderTarget ?? undefined;
+  if (target !== undefined) {
+    if (!(target instanceof FilteredTarget))
+      throw new TypeError("Reuse a target returned by the PMREM generator.");
+    target.texture.validate();
+    if (target.texture.native.width !== size)
+      throw new RangeError(
+        "Expected a distinct PMREM target of matching face size.",
+      );
+  }
+  return { size, position, target };
+}
 
 function readable(input: PanoramaInput, cube: boolean): NativeTexture {
   if (
@@ -200,6 +276,90 @@ export class PMREMGenerator<
   fromCubemap(input: CubeInput, target?: PMREMTarget | null): PMREMTarget {
     return this.#filter(input, true, target);
   }
+  /** Capture a scene into a linear HDR cube through WebGLRenderer and prefilter it. */
+  fromScene(
+    scene: Object3D,
+    sigma = 0,
+    near = 0.1,
+    far = 100,
+    options: PMREMFromSceneOptions = {},
+  ): PMREMTarget {
+    this.checkLive();
+    const { size, position, target } = parseSceneCapture(
+      scene,
+      sigma,
+      near,
+      far,
+      options,
+    );
+    const gpu =
+      this instanceof WebGPUPMREMGenerator ||
+      (this.renderer as { isWebGPURenderer?: boolean }).isWebGPURenderer ===
+        true ||
+      this.renderer.native?.capabilities?.backend === "webgpu";
+    if (gpu)
+      throw new Error(
+        "PMREMGenerator.fromScene requires fromSceneAsync on WebGPURenderer because WebGPU cube readback is asynchronous.",
+      );
+    const captureTarget = new WebGLCubeRenderTarget(size, {
+      type: HalfFloatType,
+    });
+    const camera = new CubeCamera(near, far, captureTarget);
+    camera.position.set(position[0], position[1], position[2]);
+    const savedClear = this.renderer.getClearColor(new Color());
+    const savedAlpha = this.renderer.getClearAlpha();
+    const savedAutoClear = this.renderer.autoClear;
+    const savedShadows = this.renderer.shadowMap.enabled;
+    try {
+      this.renderer.autoClear = true;
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.setClearColor(0x000000, 1);
+      camera.update(this.renderer as WebGLRenderer, scene);
+      return this.#prefilterCube(
+        captureTarget.texture.native,
+        size,
+        sigma,
+        target,
+      );
+    } finally {
+      this.renderer.setClearColor(savedClear, savedAlpha);
+      this.renderer.autoClear = savedAutoClear;
+      this.renderer.shadowMap.enabled = savedShadows;
+      captureTarget.dispose();
+    }
+  }
+  protected prefilterCaptured(
+    cube: NativeTexture,
+    size: number,
+    sigma: number,
+    target?: PMREMTarget,
+  ): PMREMTarget {
+    return this.#prefilterCube(cube, size, sigma, target);
+  }
+  #prefilterCube(
+    cube: NativeTexture,
+    size: number,
+    sigma: number,
+    target?: PMREMTarget,
+  ): PMREMTarget {
+    const filtered = createPrefilteredEnvironment(cube, {
+      faceSize: size,
+      samples: size === 512 ? 16 : 32,
+      sigma,
+      target: target?.texture.native,
+    });
+    if (!target) return new FilteredTarget(filtered);
+    target.texture.needsUpdate = true;
+    return target;
+  }
+  /** Validates generator liveness; native CPU prefiltering compiles no shader program. */
+  compileCubemapShader(): void {
+    this.checkLive();
+  }
+  /** Validates generator liveness; native CPU prefiltering compiles no shader program. */
+  compileEquirectangularShader(): void {
+    this.checkLive();
+  }
   /** Stop generation. Previously returned targets remain the caller's property. */
   dispose() {
     this.#disposed = true;
@@ -220,5 +380,50 @@ export class WebGPUPMREMGenerator extends PMREMGenerator<WebGPURenderer> {
     this.checkLive();
     await this.renderer.init();
     return this.fromCubemap(input, target);
+  }
+  async fromSceneAsync(
+    scene: Object3D,
+    sigma = 0,
+    near = 0.1,
+    far = 100,
+    options: PMREMFromSceneOptions = {},
+  ): Promise<PMREMTarget> {
+    this.checkLive();
+    const { size, position, target } = parseSceneCapture(
+      scene,
+      sigma,
+      near,
+      far,
+      options,
+    );
+    await this.renderer.init();
+    this.checkLive();
+    const captureTarget = new WebGLCubeRenderTarget(size, {
+      type: HalfFloatType,
+    });
+    const camera = new CubeCamera(near, far, captureTarget);
+    camera.position.set(position[0], position[1], position[2]);
+    const savedClear = this.renderer.getClearColor(new Color());
+    const savedAlpha = this.renderer.getClearAlpha();
+    const savedAutoClear = this.renderer.autoClear;
+    const savedShadows = this.renderer.shadowMap.enabled;
+    try {
+      this.renderer.autoClear = true;
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.setClearColor(0x000000, 1);
+      await camera.update(this.renderer, scene);
+      this.checkLive();
+      return this.prefilterCaptured(
+        captureTarget.texture.native,
+        size,
+        sigma,
+        target,
+      );
+    } finally {
+      this.renderer.setClearColor(savedClear, savedAlpha);
+      this.renderer.autoClear = savedAutoClear;
+      this.renderer.shadowMap.enabled = savedShadows;
+      captureTarget.dispose();
+    }
   }
 }

@@ -1,10 +1,14 @@
 import {
   validateEffectRenderPass,
+  resolveViewScissors,
+  type ScreenEffectRenderer,
   type EffectRenderPass,
   type ScreenEffect,
 } from "@fourjs/render";
 import type { WebglRenderer } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
+import { pixels, assertViewportFits } from "../../canvas-pixels.js";
+import { Vector2, Vector4 } from "../../math.js";
 import type { SceneRenderer } from "../../renderer.js";
 import type { WebGLRenderTarget } from "../../render-target.js";
 import { PlaneGeometry } from "../../geometry.js";
@@ -86,7 +90,43 @@ export function checkBuffers(
     throw new TypeError("Screen effects require two-dimensional buffers.");
 }
 
-/** Check resources and effect parameters before issuing a full-frame native draw. */
+/** Route only a pass's final canvas write through the renderer's canvas region.
+ * Scratch targets retain their own dimensions, even in multi-stage bloom. */
+export function effectDestination(
+  renderer: PassRenderer,
+  target: PassTarget | null,
+): ScreenEffectRenderer {
+  const backend = renderer.native;
+  // Existing custom pass hosts without canvas state use the full destination.
+  if (target || !("getViewport" in renderer)) return backend;
+  // A composer can present while the caller still has another target bound.
+  // getCurrentViewport() would describe that target instead of the canvas.
+  const ratio = renderer.getPixelRatio();
+  const rect = pixels(renderer.getViewport(new Vector4()), ratio);
+  const { x: width, y: height } = renderer.getDrawingBufferSize(new Vector2());
+  if (width && height && "isWebGPURenderer" in renderer)
+    assertViewportFits(rect, width, height);
+  const scissor = renderer.getScissorTest()
+    ? pixels(renderer.getScissor(new Vector4()), ratio)
+    : undefined;
+  const full =
+    !rect.x && !rect.y && rect.width === width && rect.height === height;
+  if (full && !scissor && width && height) return backend;
+  const { draw } = resolveViewScissors({ scissor }, rect, width, height);
+  return {
+    renderEffect(pass) {
+      if (pass.target) backend.renderEffect(pass);
+      else if (width && height && draw.width && draw.height)
+        backend.renderEffect({
+          ...pass,
+          ...(!full && { rect }),
+          ...(scissor && { scissor }),
+        });
+    },
+  };
+}
+
+/** Check resources and effect parameters before issuing a native draw. */
 export function drawEffect(
   renderer: PassRenderer,
   readBuffer: PassTarget,
@@ -101,7 +141,7 @@ export function drawEffect(
     effect,
   };
   validateEffectRenderPass(pass);
-  renderer.native.renderEffect(pass);
+  effectDestination(renderer, target).renderEffect(pass);
 }
 
 /** Snapshot public renderer state temporarily borrowed by a pass or pass chain. */
