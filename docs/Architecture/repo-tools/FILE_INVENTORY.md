@@ -3264,7 +3264,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/interaction/options.ts`                         | @fourjs/ui             | src        | reachable   |   379 |
 | `packages/ui/src/editor/language/auto-edit.ts`                          | @fourjs/ui             | src        | reachable   |  1064 |
 | `packages/ui/src/editor/language/brackets.ts`                           | @fourjs/ui             | src        | reachable   |   504 |
-| `packages/ui/src/editor/language/css-language-service.ts`               | @fourjs/ui             | src        | reachable   |  1191 |
+| `packages/ui/src/editor/language/css-language-service.ts`               | @fourjs/ui             | src        | reachable   |  1249 |
 | `packages/ui/src/editor/language/folding-indent.ts`                     | @fourjs/ui             | src        | reachable   |   427 |
 | `packages/ui/src/editor/language/folding.ts`                            | @fourjs/ui             | src        | reachable   |   982 |
 | `packages/ui/src/editor/language/json-language-service.ts`              | @fourjs/ui             | src        | reachable   |  1161 |
@@ -3338,7 +3338,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-brackets-indent.test.ts`                      | @fourjs/ui             | tests      | test        |  1741 |
 | `packages/ui/tests/editor-clipboard-ime.test.ts`                        | @fourjs/ui             | tests      | test        |  1002 |
 | `packages/ui/tests/editor-code-editor.test.ts`                          | @fourjs/ui             | tests      | test        |  2056 |
-| `packages/ui/tests/editor-css-service.test.ts`                          | @fourjs/ui             | tests      | test        |   335 |
+| `packages/ui/tests/editor-css-service.test.ts`                          | @fourjs/ui             | tests      | test        |   357 |
 | `packages/ui/tests/editor-cursor.test.ts`                               | @fourjs/ui             | tests      | test        |  1607 |
 | `packages/ui/tests/editor-decorations.test.ts`                          | @fourjs/ui             | tests      | test        |   897 |
 | `packages/ui/tests/editor-diff-algorithm.test.ts`                       | @fourjs/ui             | tests      | test        |  1141 |

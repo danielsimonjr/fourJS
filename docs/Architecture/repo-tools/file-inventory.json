@@ -22392,7 +22392,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1191
+      "loc": 1249
     },
     {
       "file": "packages/ui/src/editor/language/folding-indent.ts",
@@ -22910,7 +22910,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 335
+      "loc": 357
     },
     {
       "file": "packages/ui/tests/editor-cursor.test.ts",

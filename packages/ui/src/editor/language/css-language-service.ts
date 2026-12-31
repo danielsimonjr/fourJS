@@ -431,6 +431,8 @@ const NESTED_AT_RULES = new Set([
   "@document",
 ]);
 
+const MAX_NESTING_DEPTH = 64;
+
 function buildLineStarts(text: string): number[] {
   const starts = [0];
   for (let i = 0; i < text.length; i++) {
@@ -708,6 +710,7 @@ function parseRuleList(
   starts: readonly number[],
   markers: IMarkerData[],
   colors: ColorInformation[],
+  nestingDepth = 0,
 ): ParsedRule[] {
   const rules: ParsedRule[] = [];
   let i = start;
@@ -794,9 +797,26 @@ function parseRuleList(
     const atHead = /^@[a-zA-Z-]+/.exec(header)?.[0].toLowerCase();
     const isNestedContainer =
       atHead !== undefined && NESTED_AT_RULES.has(atHead);
-    const children = isNestedContainer
-      ? parseRuleList(text, brace + 1, blockEnd, starts, markers, colors)
-      : [];
+    let children: ParsedRule[] = [];
+    if (isNestedContainer) {
+      if (nestingDepth >= MAX_NESTING_DEPTH) {
+        markers.push({
+          severity: MarkerSeverity.Error,
+          message: `Maximum CSS nesting depth (${MAX_NESTING_DEPTH}) exceeded.`,
+          ...rangeFromOffsets(starts, headerStart, headerEnd),
+        });
+      } else {
+        children = parseRuleList(
+          text,
+          brace + 1,
+          blockEnd,
+          starts,
+          markers,
+          colors,
+          nestingDepth + 1,
+        );
+      }
+    }
     const declarations = isNestedContainer
       ? []
       : parseDeclarations(text, brace + 1, blockEnd, starts, markers, colors);
@@ -857,6 +877,33 @@ export function analyzeCssText(text: string): CssAnalysisResult {
   };
 }
 
+function findDeclarationColon(trimmed: string): number {
+  let parenDepth = 0;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      while (i < trimmed.length) {
+        if (trimmed[i] === "\\") i += 2;
+        else if (trimmed[i] === quote) break;
+        else i++;
+      }
+      continue;
+    }
+    if (ch === "/" && trimmed[i + 1] === "*") {
+      const close = trimmed.indexOf("*/", i + 2);
+      if (close < 0) return -1;
+      i = close + 1;
+      continue;
+    }
+    if (ch === "(") parenDepth++;
+    else if (ch === ")" && parenDepth > 0) parenDepth--;
+    else if (ch === ":" && parenDepth === 0) return i;
+  }
+  return -1;
+}
+
 /** Deterministically format valid CSS text. Returns `null` when syntax errors prevent formatting. */
 export function formatCssText(
   text: string,
@@ -872,17 +919,25 @@ export function formatCssText(
   let i = 0;
   let buf = "";
 
-  const flushDecl = () => {
+  const flushDecl = (terminatedBySemi = false) => {
     const trimmed = buf.trim();
     buf = "";
     if (!trimmed) return;
-    const colon = trimmed.indexOf(":");
+    if (depth === 0 || trimmed.startsWith("@")) {
+      out.push(
+        `${indentUnit.repeat(depth)}${trimmed}${terminatedBySemi ? ";" : ""}`,
+      );
+      return;
+    }
+    const colon = findDeclarationColon(trimmed);
     if (colon >= 0) {
       const prop = trimmed.slice(0, colon).trim();
       const val = trimmed.slice(colon + 1).trim();
       out.push(`${indentUnit.repeat(depth)}${prop}: ${val};`);
     } else {
-      out.push(`${indentUnit.repeat(depth)}${trimmed}`);
+      out.push(
+        `${indentUnit.repeat(depth)}${trimmed}${terminatedBySemi ? ";" : ""}`,
+      );
     }
   };
 
@@ -891,8 +946,11 @@ export function formatCssText(
     if (ch === "/" && text[i + 1] === "*") {
       const close = text.indexOf("*/", i + 2);
       const comment = text.slice(i, close + 2).trim();
-      if (buf.trim()) flushDecl();
-      out.push(`${indentUnit.repeat(depth)}${comment}`);
+      if (buf.trim().length > 0) {
+        buf += comment;
+      } else {
+        out.push(`${indentUnit.repeat(depth)}${comment}`);
+      }
       i = close + 2;
       continue;
     }
@@ -922,21 +980,21 @@ export function formatCssText(
       continue;
     }
     if (ch === "}") {
-      flushDecl();
+      flushDecl(false);
       depth = Math.max(0, depth - 1);
       out.push(`${indentUnit.repeat(depth)}}`);
       i++;
       continue;
     }
     if (ch === ";") {
-      flushDecl();
+      flushDecl(true);
       i++;
       continue;
     }
     buf += ch;
     i++;
   }
-  flushDecl();
+  flushDecl(false);
   return out.join("\n");
 }
 

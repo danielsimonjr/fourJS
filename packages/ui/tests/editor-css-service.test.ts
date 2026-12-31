@@ -263,8 +263,30 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     const fmtWithStr = formatCssText(
       '@import "x.css"; .a { content: "hi\\"there"; /* c */ color: #123456; }',
     );
+    expect(fmtWithStr).toContain('@import "x.css";');
     expect(fmtWithStr).toContain('content: "hi\\"there";');
     expect(fmtWithStr).toContain("/* c */");
+
+    const fmtImportUrl = formatCssText(
+      '@charset "UTF-8"; @import url("https://example.com/a.css"); .a { color: /* c */ blue; }',
+    );
+    expect(fmtImportUrl).toBe(
+      [
+        '@charset "UTF-8";',
+        '@import url("https://example.com/a.css");',
+        ".a {",
+        "  color: /* c */ blue;",
+        "}",
+      ].join("\n"),
+    );
+
+    const deepCss =
+      "@media screen { ".repeat(70) + ".a { color: red; }" + " }".repeat(70);
+    const deepRes = analyzeCssText(deepCss);
+    expect(deepRes.valid).toBe(false);
+    expect(deepRes.markers.some((m) => /nesting depth/i.test(m.message))).toBe(
+      true,
+    );
 
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
