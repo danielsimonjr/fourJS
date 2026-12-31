@@ -23,6 +23,29 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/lighting/ClusteredLighting.js":
+      prefix + "addons/lighting/ClusteredLighting.js",
+    "three/addons/lighting/DynamicLighting.js":
+      prefix + "addons/lighting/DynamicLighting.js",
+    "three/addons/lighting/LightMapper.js":
+      prefix + "addons/lighting/LightMapper.js",
+    "three/addons/lighting/vxgi/VXGIConeTracer.js":
+      prefix + "addons/lighting/vxgi/VXGIConeTracer.js",
+    "three/addons/lighting/vxgi/VXGIIrradiance.js":
+      prefix + "addons/lighting/vxgi/VXGIIrradiance.js",
+    "three/addons/lighting/vxgi/VXGINode.js":
+      prefix + "addons/lighting/vxgi/VXGINode.js",
+    "three/addons/lighting/vxgi/VXGISceneCollector.js":
+      prefix + "addons/lighting/vxgi/VXGISceneCollector.js",
+    "three/addons/lighting/vxgi/VXGIVolume.js":
+      prefix + "addons/lighting/vxgi/VXGIVolume.js",
+    "three/addons/gpgpu/BitonicSort.js": prefix + "addons/gpgpu/BitonicSort.js",
+    "three/addons/gpgpu/CountingSort.js":
+      prefix + "addons/gpgpu/CountingSort.js",
+    "three/addons/pipelines/MeshletDrawingPipeline.js":
+      prefix + "addons/pipelines/MeshletDrawingPipeline.js",
+    "three/addons/pipelines/VisibilityBufferDrawingPipeline.js":
+      prefix + "addons/pipelines/VisibilityBufferDrawingPipeline.js",
   });
 }
 

@@ -10,6 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat lighting, VXGI, GPGPU sorting & meshlet pipelines:** Added 12 native-backed `three/addons/*` routes (`lighting/{ClusteredLighting,DynamicLighting,LightMapper,vxgi/*}`, `gpgpu/{BitonicSort,CountingSort}`, `pipelines/{MeshletDrawingPipeline,VisibilityBufferDrawingPipeline}`) over `@fourjs/render` (`assignClusteredLights`, `packStandardLightClusters`, `LightMapper`, `VoxelConeTracer`), `@fourjs/geometry` (`buildMeshletLODs`), `@fourjs/core` (`radixSort`), and `fourJS` (`createSceneVoxelVolume`, `collectVoxelSceneTriangles`, `voxelSolidInterior`, `MeshletDraw`).
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

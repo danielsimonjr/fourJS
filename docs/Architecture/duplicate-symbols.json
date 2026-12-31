@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 61
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -734,6 +734,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LightMapper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/lighting/LightMapper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on accepts compat Object3D meshes and lights and wraps the native @fourjs/render LightMapper atlas baker."
+        },
+        {
+          "file": "packages/render/src/light-mapper.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on accepts compat Object3D meshes and lights and wraps the native @fourjs/render LightMapper atlas baker."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

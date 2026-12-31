@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 174,
+    "unusedExportCount": 194,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 162,
+    "referencedInModuleCount": 182,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -161,6 +161,48 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts": [
+      "BitonicPair",
+      "BitonicSortOptions",
+      "SortableKeyBuffer",
+      "SortableValueBuffer"
+    ],
+    "packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts": [
+      "BinExtractor",
+      "CountingSortOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts": [
+      "ClusteredLightNode",
+      "ClusteredLightingOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts": [
+      "DynamicLightsState"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/LightMapper.ts": [
+      "CompatLightMapperOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts": [
+      "VXGIGatherOptions",
+      "VXGIGatherResult"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts": [
+      "VXGIIrradianceHandle",
+      "VXGIIrradianceOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts": [
+      "VXGINodeOptions"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts": [
+      "CollectedSceneTriangles"
+    ],
+    "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts": [
+      "CachedMeshletAttributes",
+      "MeshletOcclusionState",
+      "PulledMeshletContext"
+    ],
+    "packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts": [
+      "VisibilityBufferView"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],

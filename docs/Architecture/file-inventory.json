@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3572,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 100,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1525,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 505,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5019,6 +5019,76 @@
       "loc": 320
     },
     {
+      "file": "packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 125
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 98
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 112
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 40
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/LightMapper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 123
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 129
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 57
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 131
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 110
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5082,11 +5152,25 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 365
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 70
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 61
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

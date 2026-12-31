@@ -19,6 +19,41 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { ClusteredLighting } from "three/addons/lighting/ClusteredLighting.js";
+import DynamicLightingDefault, {
+  DynamicLighting,
+} from "three/addons/lighting/DynamicLighting.js";
+import { LightMapper } from "three/addons/lighting/LightMapper.js";
+import {
+  createConeTracer,
+  gather,
+  intersectVolume,
+  sampleDirectional,
+} from "three/addons/lighting/vxgi/VXGIConeTracer.js";
+import { vxgiIrradiance } from "three/addons/lighting/vxgi/VXGIIrradiance.js";
+import VXGINode, { vxgi } from "three/addons/lighting/vxgi/VXGINode.js";
+import {
+  TRIANGLE_STRIDE,
+  collectSceneTriangles,
+  computeSceneBounds,
+  computeSolidVoxels,
+} from "three/addons/lighting/vxgi/VXGISceneCollector.js";
+import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
+import {
+  BitonicSort,
+  getBitonicDisperseIndices,
+  getBitonicFlipIndices,
+} from "three/addons/gpgpu/BitonicSort.js";
+import { CountingSort } from "three/addons/gpgpu/CountingSort.js";
+import {
+  MeshletBatch,
+  MeshletDrawingPipeline,
+  cacheAttributes,
+  createDebugMaterial,
+  createDrawMaterial,
+  createOcclusion,
+} from "three/addons/pipelines/MeshletDrawingPipeline.js";
+import { VisibilityBufferDrawingPipeline } from "three/addons/pipelines/VisibilityBufferDrawingPipeline.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -81,5 +116,47 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function checkLightingVxgiGpgpuPipelines() {
+  const scene = new Scene();
+  const clustered = new ClusteredLighting();
+  const dynamic = new DynamicLighting();
+  const mapper = new LightMapper(16);
+  const volume = new VXGIVolume({ resolution: 8 });
+  const node = vxgi(scene, { resolution: 8 });
+  const bitonic = new BitonicSort(new Float32Array([2, 1]));
+  const counting = new CountingSort({ count: 2, binCount: 4 });
+  const meshlet = new MeshletDrawingPipeline();
+  const visibility = new VisibilityBufferDrawingPipeline();
+  return {
+    clustered,
+    dynamic,
+    DynamicLightingDefault,
+    mapper,
+    volume,
+    node,
+    VXGINode,
+    TRIANGLE_STRIDE,
+    collectSceneTriangles,
+    computeSceneBounds,
+    computeSolidVoxels,
+    createConeTracer,
+    gather,
+    intersectVolume,
+    sampleDirectional,
+    vxgiIrradiance,
+    bitonic,
+    getBitonicDisperseIndices,
+    getBitonicFlipIndices,
+    counting,
+    meshlet,
+    MeshletBatch,
+    cacheAttributes,
+    createDebugMaterial,
+    createDrawMaterial,
+    createOcclusion,
+    visibility,
   };
 }

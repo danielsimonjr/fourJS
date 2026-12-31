@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1509,
+    "totalFiles": 1521,
     "totalModules": 33,
-    "totalExports": 9830
+    "totalExports": 9855
   },
   "entryPoints": [
     {
@@ -22097,6 +22097,330 @@
           "GLTFExporterPlugin"
         ]
       },
+      "packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts": {
+        "description": "Computes the partner index pair for a bitonic flip pass of block height `h`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [
+          "getBitonicFlipIndices",
+          "getBitonicDisperseIndices",
+          "BitonicSort"
+        ],
+        "classes": ["BitonicSort"],
+        "interfaces": ["BitonicPair", "BitonicSortOptions"],
+        "functions": ["getBitonicFlipIndices", "getBitonicDisperseIndices"]
+      },
+      "packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts": {
+        "description": "Stable linear-time counting and radix index sorter backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["radixSort"]
+          }
+        ],
+        "exports": ["CountingSort"],
+        "classes": ["CountingSort"],
+        "interfaces": ["CountingSortOptions"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts": {
+        "description": "Forward+ clustered light manager backed by native `@fourjs/render`",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "assignClusteredLights",
+              "packStandardLightClusters",
+              "StandardLightClusterOptions"
+            ]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["PunctualLight", "Viewport"]
+          }
+        ],
+        "exports": ["ClusteredLighting"],
+        "classes": ["ClusteredLighting"],
+        "interfaces": ["ClusteredLightNode", "ClusteredLightingOptions"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts": {
+        "description": "Dynamic lighting coordinator that creates and caches per-list lighting nodes",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["DynamicLighting"],
+        "classes": ["DynamicLighting"],
+        "interfaces": ["DynamicLightsState"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/LightMapper.ts": {
+        "description": "Progressive UV1 lightmap baker backed by native `@fourjs/render`",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["Material"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["LightMapper", "IrradianceSampler", "Mesh"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["DirectionalLight", "PointLight", "SpotLight"]
+          }
+        ],
+        "exports": ["LightMapper"],
+        "classes": ["LightMapper"],
+        "interfaces": ["CompatLightMapperOptions"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts": {
+        "description": "VXGIConeTracer module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../math.js",
+            "imports": ["Box3", "Vector3"]
+          },
+          {
+            "file": "./VXGIVolume.js",
+            "imports": ["VXGIVolume"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector3"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["VoxelConeTracer", "VoxelIrradianceVolume"]
+          }
+        ],
+        "exports": [
+          "createConeTracer",
+          "intersectVolume",
+          "sampleDirectional",
+          "gather"
+        ],
+        "interfaces": ["VXGIGatherOptions", "VXGIGatherResult"],
+        "functions": [
+          "createConeTracer",
+          "intersectVolume",
+          "sampleDirectional",
+          "gather"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts": {
+        "description": "Builds a cosine-weighted diffuse irradiance evaluator backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../math.js",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["vec3", "TslNode"]
+          },
+          {
+            "file": "./VXGIConeTracer.js",
+            "imports": ["createConeTracer"]
+          },
+          {
+            "file": "./VXGIVolume.js",
+            "imports": ["VXGIVolume"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector3"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["VoxelConeTracer", "VoxelIrradianceVolume"]
+          }
+        ],
+        "exports": ["vxgiIrradiance"],
+        "interfaces": ["VXGIIrradianceOptions", "VXGIIrradianceHandle"],
+        "functions": ["vxgiIrradiance"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts": {
+        "description": "Voxel Global Illumination node that manages a {@link VXGIVolume} and exposes",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "vec3", "TslNode"]
+          },
+          {
+            "file": "./VXGIVolume.js",
+            "imports": ["VXGIVolume", "VXGIVolumeOptions"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["vxgi"],
+        "interfaces": ["VXGINodeOptions"],
+        "functions": ["vxgi"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts": {
+        "description": "VXGISceneCollector module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../voxel-scene.js",
+            "imports": [
+              "collectVoxelSceneTriangles",
+              "voxelTriangleBounds",
+              "VoxelSceneOptions",
+              "VoxelSceneTriangle"
+            ]
+          },
+          {
+            "file": "../../../../voxel-solid.js",
+            "imports": ["voxelSolidInterior"]
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Box3", "Vector3"]
+          },
+          {
+            "file": "../../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector3"]
+          }
+        ],
+        "exports": [
+          "TRIANGLE_STRIDE",
+          "collectSceneTriangles",
+          "computeSceneBounds",
+          "computeSolidVoxels"
+        ],
+        "interfaces": ["CollectedSceneTriangles"],
+        "functions": [
+          "collectSceneTriangles",
+          "computeSceneBounds",
+          "computeSolidVoxels"
+        ],
+        "constants": ["TRIANGLE_STRIDE"]
+      },
+      "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts": {
+        "description": "World-space voxel opacity and radiance mipmap hierarchy backed by native",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../../scene-voxel-volume.js",
+            "imports": ["createSceneVoxelVolume", "SceneVoxelVolumeOptions"]
+          },
+          {
+            "file": "../../../math.js",
+            "imports": ["Box3", "Vector3"]
+          },
+          {
+            "file": "../../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../../tsl.js",
+            "imports": ["float", "TslNode"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Box3", "Vector3"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["VoxelIrradianceVolume"]
+          }
+        ],
+        "exports": ["VXGIVolume"],
+        "classes": ["VXGIVolume"],
+        "interfaces": ["VXGIVolumeOptions"]
+      },
       "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts": {
         "description": "geometry-loader module",
         "externalDependencies": [],
@@ -22430,6 +22754,117 @@
         ],
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
+      },
+      "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts": {
+        "description": "Meshlet draw batch backed by native `@fourjs/geometry` {@link buildMeshletLODs}",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../meshlet-draw.js",
+            "imports": ["MeshletDraw"]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["MeshBasicMaterial", "MeshBasicMaterialParameters"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["buildMeshletLODs", "MeshletLODs"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Frustum", "Matrix4", "Vector3"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["copyCameraProjection", "resolveWorldTransform"]
+          }
+        ],
+        "exports": [
+          "cacheAttributes",
+          "createDrawMaterial",
+          "createDebugMaterial",
+          "createOcclusion",
+          "MeshletBatch",
+          "MeshletDrawingPipeline"
+        ],
+        "classes": ["MeshletBatch", "MeshletDrawingPipeline"],
+        "interfaces": [
+          "CachedMeshletAttributes",
+          "MeshletOcclusionState",
+          "MeshletPipelineView",
+          "PulledMeshletContext",
+          "MeshletDrawingPipelineOptions"
+        ],
+        "functions": [
+          "cacheAttributes",
+          "createDrawMaterial",
+          "createDebugMaterial",
+          "createOcclusion"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts": {
+        "description": "Visibility-buffer meshlet drawing pipeline built atop {@link MeshletDrawingPipeline}",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["MeshBasicMaterial"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./MeshletDrawingPipeline.js",
+            "imports": [
+              "MeshletBatch",
+              "MeshletDrawingPipeline",
+              "MeshletDrawingPipelineOptions",
+              "MeshletPipelineView"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["VisibilityBufferDrawingPipeline"],
+        "classes": ["VisibilityBufferDrawingPipeline"],
+        "interfaces": ["VisibilityBufferView"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
@@ -78184,6 +78619,16 @@
           "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
           "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
           "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+          "packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts",
+          "packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts",
+          "packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts",
+          "packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts",
+          "packages/fourjs/src/compat/addons/lighting/LightMapper.ts",
+          "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts",
+          "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts",
+          "packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts",
+          "packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts",
+          "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts",
           "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
           "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
@@ -78193,6 +78638,8 @@
           "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
           "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
           "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+          "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts",
+          "packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts",
           "packages/fourjs/src/compat/aliases.ts",
           "packages/fourjs/src/compat/animation.ts",
           "packages/fourjs/src/compat/attributes.ts",
@@ -79293,18 +79740,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1509,
+    "totalTypeScriptFiles": 1521,
     "totalModules": 33,
-    "totalLinesOfCode": 475853,
-    "totalExports": 9830,
-    "totalClasses": 804,
-    "totalInterfaces": 1815,
-    "totalFunctions": 2631,
+    "totalLinesOfCode": 477325,
+    "totalExports": 9855,
+    "totalClasses": 813,
+    "totalInterfaces": 1835,
+    "totalFunctions": 2646,
     "totalTypeGuards": 70,
     "totalEnums": 25,
-    "totalConstants": 1174,
+    "totalConstants": 1175,
     "totalReExports": 5243,
-    "totalTypeOnlyImports": 1445,
+    "totalTypeOnlyImports": 1460,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

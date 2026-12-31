@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Lighting, VXGI, GPGPU sorting and meshlet pipelines compatibility add-ons
+
+- Add 12 native-backed `three/addons/*` routes: `lighting/{ClusteredLighting,DynamicLighting,LightMapper}`, `lighting/vxgi/{VXGIConeTracer,VXGIIrradiance,VXGINode,VXGISceneCollector,VXGIVolume}`, `gpgpu/{BitonicSort,CountingSort}`, and `pipelines/{MeshletDrawingPipeline,VisibilityBufferDrawingPipeline}` backed by `@fourjs/render`, `@fourjs/geometry`, `@fourjs/core`, and `fourJS` voxel/meshlet pipelines.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

@@ -193,6 +193,54 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/lighting/ClusteredLighting.js": {
+      "types": "./dist/compat/addons/lighting/ClusteredLighting.d.ts",
+      "import": "./dist/compat/addons/lighting/ClusteredLighting.js"
+    },
+    "./compat/addons/lighting/DynamicLighting.js": {
+      "types": "./dist/compat/addons/lighting/DynamicLighting.d.ts",
+      "import": "./dist/compat/addons/lighting/DynamicLighting.js"
+    },
+    "./compat/addons/lighting/LightMapper.js": {
+      "types": "./dist/compat/addons/lighting/LightMapper.d.ts",
+      "import": "./dist/compat/addons/lighting/LightMapper.js"
+    },
+    "./compat/addons/lighting/vxgi/VXGIConeTracer.js": {
+      "types": "./dist/compat/addons/lighting/vxgi/VXGIConeTracer.d.ts",
+      "import": "./dist/compat/addons/lighting/vxgi/VXGIConeTracer.js"
+    },
+    "./compat/addons/lighting/vxgi/VXGIIrradiance.js": {
+      "types": "./dist/compat/addons/lighting/vxgi/VXGIIrradiance.d.ts",
+      "import": "./dist/compat/addons/lighting/vxgi/VXGIIrradiance.js"
+    },
+    "./compat/addons/lighting/vxgi/VXGINode.js": {
+      "types": "./dist/compat/addons/lighting/vxgi/VXGINode.d.ts",
+      "import": "./dist/compat/addons/lighting/vxgi/VXGINode.js"
+    },
+    "./compat/addons/lighting/vxgi/VXGISceneCollector.js": {
+      "types": "./dist/compat/addons/lighting/vxgi/VXGISceneCollector.d.ts",
+      "import": "./dist/compat/addons/lighting/vxgi/VXGISceneCollector.js"
+    },
+    "./compat/addons/lighting/vxgi/VXGIVolume.js": {
+      "types": "./dist/compat/addons/lighting/vxgi/VXGIVolume.d.ts",
+      "import": "./dist/compat/addons/lighting/vxgi/VXGIVolume.js"
+    },
+    "./compat/addons/gpgpu/BitonicSort.js": {
+      "types": "./dist/compat/addons/gpgpu/BitonicSort.d.ts",
+      "import": "./dist/compat/addons/gpgpu/BitonicSort.js"
+    },
+    "./compat/addons/gpgpu/CountingSort.js": {
+      "types": "./dist/compat/addons/gpgpu/CountingSort.d.ts",
+      "import": "./dist/compat/addons/gpgpu/CountingSort.js"
+    },
+    "./compat/addons/pipelines/MeshletDrawingPipeline.js": {
+      "types": "./dist/compat/addons/pipelines/MeshletDrawingPipeline.d.ts",
+      "import": "./dist/compat/addons/pipelines/MeshletDrawingPipeline.js"
+    },
+    "./compat/addons/pipelines/VisibilityBufferDrawingPipeline.js": {
+      "types": "./dist/compat/addons/pipelines/VisibilityBufferDrawingPipeline.d.ts",
+      "import": "./dist/compat/addons/pipelines/VisibilityBufferDrawingPipeline.js"
     }
   },
   "files": [

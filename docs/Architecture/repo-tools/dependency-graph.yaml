@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4446
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14651
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13473,6 +13473,89 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-lighting-vxgi-gpgpu-pipelines.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - Box3
+            - BoxGeometry
+            - DirectionalLight
+            - Mesh
+            - MeshBasicMaterial
+            - MeshStandardMaterial
+            - PerspectiveCamera
+            - PointLight
+            - Scene
+            - SpotLight
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts
+          imports:
+            - ClusteredLighting
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts
+          imports:
+            - default
+            - DynamicLighting
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/LightMapper.ts
+          imports:
+            - LightMapper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts
+          imports:
+            - TRIANGLE_STRIDE
+            - collectSceneTriangles
+            - computeSceneBounds
+            - computeSolidVoxels
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts
+          imports:
+            - VXGIVolume
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts
+          imports:
+            - createConeTracer
+            - gather
+            - intersectVolume
+            - sampleDirectional
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts
+          imports:
+            - vxgiIrradiance
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts
+          imports:
+            - default
+            - vxgi
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts
+          imports:
+            - BitonicSort
+            - getBitonicDisperseIndices
+            - getBitonicFlipIndices
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts
+          imports:
+            - CountingSort
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts
+          imports:
+            - MeshletBatch
+            - MeshletDrawingPipeline
+            - cacheAttributes
+            - createDebugMaterial
+            - createDrawMaterial
+            - createOcclusion
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts
+          imports:
+            - VisibilityBufferDrawingPipeline
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-lights.test.mjs:
@@ -81686,6 +81769,265 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - SortableKeyBuffer
+        - SortableValueBuffer
+        - BitonicPair
+        - BitonicSortOptions
+        - getBitonicFlipIndices
+        - getBitonicDisperseIndices
+        - BitonicSort
+    packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/core/src/index.ts
+          imports:
+            - radixSort
+          typeOnly: false
+      exports:
+        - CountingSortOptions
+        - BinExtractor
+        - CountingSort
+    packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - assignClusteredLights
+            - packStandardLightClusters
+            - StandardLightClusterOptions
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - PunctualLight
+            - Viewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - ClusteredLightNode
+        - ClusteredLightingOptions
+        - ClusteredLighting
+    packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - DynamicLightsState
+        - DynamicLighting
+    packages/fourjs/src/compat/addons/lighting/LightMapper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - LightMapper
+            - IrradianceSampler
+            - Mesh
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - DirectionalLight
+            - PointLight
+            - SpotLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - CompatLightMapperOptions
+        - LightMapper
+    packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - VoxelConeTracer
+            - VoxelIrradianceVolume
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts
+          imports:
+            - VXGIVolume
+          typeOnly: false
+      exports:
+        - VXGIGatherOptions
+        - VXGIGatherResult
+        - createConeTracer
+        - intersectVolume
+        - sampleDirectional
+        - gather
+    packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - VoxelConeTracer
+            - VoxelIrradianceVolume
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - vec3
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts
+          imports:
+            - createConeTracer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts
+          imports:
+            - VXGIVolume
+          typeOnly: true
+      exports:
+        - VXGIIrradianceOptions
+        - VXGIIrradianceHandle
+        - vxgiIrradiance
+    packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - vec3
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts
+          imports:
+            - VXGIVolume
+            - VXGIVolumeOptions
+          typeOnly: false
+      exports:
+        - VXGINodeOptions
+        - vxgi
+    packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/voxel-scene.ts
+          imports:
+            - collectVoxelSceneTriangles
+            - voxelTriangleBounds
+            - VoxelSceneOptions
+            - VoxelSceneTriangle
+          typeOnly: false
+        - file: packages/fourjs/src/voxel-solid.ts
+          imports:
+            - voxelSolidInterior
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - TRIANGLE_STRIDE
+        - CollectedSceneTriangles
+        - collectSceneTriangles
+        - computeSceneBounds
+        - computeSolidVoxels
+    packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - VoxelIrradianceVolume
+          typeOnly: true
+        - file: packages/fourjs/src/scene-voxel-volume.ts
+          imports:
+            - createSceneVoxelVolume
+            - SceneVoxelVolumeOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - TslNode
+          typeOnly: false
+      exports:
+        - VXGIVolumeOptions
+        - VXGIVolume
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -81968,6 +82310,93 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - buildMeshletLODs
+            - MeshletLODs
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - Frustum
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - copyCameraProjection
+            - resolveWorldTransform
+          typeOnly: false
+        - file: packages/fourjs/src/meshlet-draw.ts
+          imports:
+            - MeshletDraw
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+            - MeshBasicMaterialParameters
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - CachedMeshletAttributes
+        - MeshletOcclusionState
+        - MeshletPipelineView
+        - PulledMeshletContext
+        - MeshletDrawingPipelineOptions
+        - cacheAttributes
+        - createDrawMaterial
+        - createDebugMaterial
+        - createOcclusion
+        - MeshletBatch
+        - MeshletDrawingPipeline
+    packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts
+          imports:
+            - MeshletBatch
+            - MeshletDrawingPipeline
+            - MeshletDrawingPipelineOptions
+            - MeshletPipelineView
+          typeOnly: false
+      exports:
+        - VisibilityBufferView
+        - VisibilityBufferDrawingPipeline
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +130174,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,32 +130929,32 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4446
+  totalSourceFiles: 4446
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1153071
+  totalExports: 14651
+  entryRoots: 94
+  reachableFiles: 1519
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2225
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 194
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalClasses: 836
+  totalInterfaces: 2008
+  totalFunctions: 3756
   totalTypeGuards: 75
   totalEnums: 25
-  totalConstants: 2083
+  totalConstants: 2084
   totalReExports: 5322
 reachability:
   roots:
@@ -130577,6 +131009,18 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts
+    - packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts
+    - packages/fourjs/src/compat/addons/lighting/LightMapper.ts
+    - packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts
+    - packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts
+    - packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts
+    - packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts
+    - packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts
+    - packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts
+    - packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts
+    - packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts
+    - packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +131052,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1519
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

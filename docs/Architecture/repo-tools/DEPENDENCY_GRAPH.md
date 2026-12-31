@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 62 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10655,6 +10655,215 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts` - Computes the partner index pair for a bitonic flip pass of block height `h`.
+
+**Exports:**
+
+- Classes: `BitonicSort`
+- Interfaces: `BitonicPair`, `BitonicSortOptions`
+- Types: `SortableKeyBuffer`, `SortableValueBuffer`
+- Functions: `getBitonicFlipIndices`, `getBitonicDisperseIndices`
+
+---
+
+### `packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts` - Stable linear-time counting and radix index sorter backed by native
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `radixSort` |
+
+**Exports:**
+
+- Classes: `CountingSort`
+- Interfaces: `CountingSortOptions`
+- Types: `BinExtractor`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts` - Forward+ clustered light manager backed by native `@fourjs/render`
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                          |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `@fourjs/render` | `assignClusteredLights, packStandardLightClusters, StandardLightClusterOptions` |
+| `@fourjs/scene`  | `PunctualLight, Viewport`                                                       |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../cameras.js`  | `Camera`   | Import (type-only) |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ClusteredLighting`
+- Interfaces: `ClusteredLightNode`, `ClusteredLightingOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts` - Dynamic lighting coordinator that creates and caches per-list lighting nodes
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../cameras.js`  | `Camera`   | Import (type-only) |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `DynamicLighting`
+- Interfaces: `DynamicLightsState`
+- Default: `default`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/LightMapper.ts` - Progressive UV1 lightmap baker backed by native `@fourjs/render`
+
+**Workspace Dependencies:**
+
+| Package             | Import                                    |
+| ------------------- | ----------------------------------------- |
+| `@fourjs/materials` | `Material`                                |
+| `@fourjs/render`    | `LightMapper, IrradianceSampler, Mesh`    |
+| `@fourjs/scene`     | `DirectionalLight, PointLight, SpotLight` |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../mesh.js`     | `Mesh`     | Import             |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `LightMapper`
+- Interfaces: `CompatLightMapperOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts` - VXGIConeTracer module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                   |
+| ---------------- | ---------------------------------------- |
+| `@fourjs/math`   | `Vector3`                                |
+| `@fourjs/render` | `VoxelConeTracer, VoxelIrradianceVolume` |
+
+**Internal Dependencies:**
+
+| File               | Imports         | Type   |
+| ------------------ | --------------- | ------ |
+| `../../../math.js` | `Box3, Vector3` | Import |
+| `./VXGIVolume.js`  | `VXGIVolume`    | Import |
+
+**Exports:**
+
+- Interfaces: `VXGIGatherOptions`, `VXGIGatherResult`
+- Functions: `createConeTracer`, `intersectVolume`, `sampleDirectional`, `gather`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts` - Builds a cosine-weighted diffuse irradiance evaluator backed by native
+
+**Workspace Dependencies:**
+
+| Package          | Import                                   |
+| ---------------- | ---------------------------------------- |
+| `@fourjs/math`   | `Vector3`                                |
+| `@fourjs/render` | `VoxelConeTracer, VoxelIrradianceVolume` |
+
+**Internal Dependencies:**
+
+| File                  | Imports            | Type               |
+| --------------------- | ------------------ | ------------------ |
+| `../../../math.js`    | `Vector3`          | Import (type-only) |
+| `../../../tsl.js`     | `vec3, TslNode`    | Import             |
+| `./VXGIConeTracer.js` | `createConeTracer` | Import             |
+| `./VXGIVolume.js`     | `VXGIVolume`       | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `VXGIIrradianceOptions`, `VXGIIrradianceHandle`
+- Functions: `vxgiIrradiance`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts` - Voxel Global Illumination node that manages a {@link VXGIVolume} and exposes
+
+**Internal Dependencies:**
+
+| File                   | Imports                         | Type               |
+| ---------------------- | ------------------------------- | ------------------ |
+| `../../../object3d.js` | `Object3D`                      | Import (type-only) |
+| `../../../tsl.js`      | `float, vec3, TslNode`          | Import             |
+| `./VXGIVolume.js`      | `VXGIVolume, VXGIVolumeOptions` | Import             |
+
+**Exports:**
+
+- Interfaces: `VXGINodeOptions`
+- Functions: `vxgi`
+- Default: `VXGINode`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts` - VXGISceneCollector module
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Vector3` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                                                  | Type               |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ------------------ |
+| `../../../../voxel-scene.js` | `collectVoxelSceneTriangles, voxelTriangleBounds, VoxelSceneOptions, VoxelSceneTriangle` | Import             |
+| `../../../../voxel-solid.js` | `voxelSolidInterior`                                                                     | Import             |
+| `../../../math.js`           | `Box3, Vector3`                                                                          | Import             |
+| `../../../mesh.js`           | `Mesh`                                                                                   | Import             |
+| `../../../object3d.js`       | `Object3D`                                                                               | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `CollectedSceneTriangles`
+- Functions: `collectSceneTriangles`, `computeSceneBounds`, `computeSolidVoxels`
+- Constants: `TRIANGLE_STRIDE`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts` - World-space voxel opacity and radiance mipmap hierarchy backed by native
+
+**Workspace Dependencies:**
+
+| Package          | Import                  |
+| ---------------- | ----------------------- |
+| `@fourjs/math`   | `Box3, Vector3`         |
+| `@fourjs/render` | `VoxelIrradianceVolume` |
+
+**Internal Dependencies:**
+
+| File                                | Imports                                           | Type               |
+| ----------------------------------- | ------------------------------------------------- | ------------------ |
+| `../../../../scene-voxel-volume.js` | `createSceneVoxelVolume, SceneVoxelVolumeOptions` | Import             |
+| `../../../math.js`                  | `Box3, Vector3`                                   | Import             |
+| `../../../mesh.js`                  | `Mesh`                                            | Import             |
+| `../../../object3d.js`              | `Object3D`                                        | Import (type-only) |
+| `../../../tsl.js`                   | `float, TslNode`                                  | Import             |
+
+**Exports:**
+
+- Classes: `VXGIVolume`
+- Interfaces: `VXGIVolumeOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts` - The native loader checks the probed size and expansion ratio before this
 
 **Workspace Dependencies:**
@@ -10853,6 +11062,54 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts` - Meshlet draw batch backed by native `@fourjs/geometry` {@link buildMeshletLODs}
+
+**Workspace Dependencies:**
+
+| Package            | Import                                        |
+| ------------------ | --------------------------------------------- |
+| `@fourjs/geometry` | `buildMeshletLODs, MeshletLODs`               |
+| `@fourjs/math`     | `Frustum, Matrix4, Vector3`                   |
+| `@fourjs/scene`    | `copyCameraProjection, resolveWorldTransform` |
+
+**Internal Dependencies:**
+
+| File                       | Imports                                          | Type               |
+| -------------------------- | ------------------------------------------------ | ------------------ |
+| `../../../meshlet-draw.js` | `MeshletDraw`                                    | Import             |
+| `../../basic.js`           | `MeshBasicMaterial, MeshBasicMaterialParameters` | Import             |
+| `../../cameras.js`         | `Camera`                                         | Import (type-only) |
+| `../../geometry.js`        | `BufferGeometry`                                 | Import             |
+| `../../math.js`            | `Vector3`                                        | Import             |
+| `../../mesh.js`            | `Mesh`                                           | Import             |
+| `../../object3d.js`        | `Object3D`                                       | Import (type-only) |
+
+**Exports:**
+
+- Classes: `MeshletBatch`, `MeshletDrawingPipeline`
+- Interfaces: `CachedMeshletAttributes`, `MeshletOcclusionState`, `MeshletPipelineView`, `PulledMeshletContext`, `MeshletDrawingPipelineOptions`
+- Functions: `cacheAttributes`, `createDrawMaterial`, `createDebugMaterial`, `createOcclusion`
+
+---
+
+### `packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts` - Visibility-buffer meshlet drawing pipeline built atop {@link MeshletDrawingPipeline}
+
+**Internal Dependencies:**
+
+| File                          | Imports                                                                                    | Type               |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | ------------------ |
+| `../../basic.js`              | `MeshBasicMaterial`                                                                        | Import (type-only) |
+| `../../cameras.js`            | `Camera`                                                                                   | Import (type-only) |
+| `../../geometry.js`           | `BufferGeometry`                                                                           | Import (type-only) |
+| `./MeshletDrawingPipeline.js` | `MeshletBatch, MeshletDrawingPipeline, MeshletDrawingPipelineOptions, MeshletPipelineView` | Import             |
+
+**Exports:**
+
+- Classes: `VisibilityBufferDrawingPipeline`
+- Interfaces: `VisibilityBufferView`
 
 ---
 
@@ -32749,12 +33006,12 @@ The codebase is organized into the following modules:
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/object3d`            | 5 files      | 20 files   |
 | `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
-| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -32876,13 +33133,13 @@ graph TD
         N56[OrbitControls]
         N57[TransformControls]
         N58[GLTFExporter]
-        N59[GLTFLoader]
-        N60[PLYLoader]
-        N61[STLLoader]
-        N62[XYZLoader]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...40 more]
+        N59[BitonicSort]
+        N60[CountingSort]
+        N61[ClusteredLighting]
+        N62[DynamicLighting]
+        N63[LightMapper]
+        N64[VXGIConeTracer]
+        N65[...52 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33235,10 +33492,6 @@ graph TD
     N41 --> N42
     N49 --> N48
     N55 --> N56
-    N59 --> N64
-    N60 --> N63
-    N61 --> N63
-    N62 --> N63
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -33283,6 +33536,10 @@ graph TD
     N134 --> N140
     N134 --> N142
     N134 --> N143
+    N135 --> N140
+    N135 --> N143
+    N136 --> N134
+    N136 --> N139
 ```
 
 ---
@@ -33293,17 +33550,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4446    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1153071 |
+| Total Exports               | 14651   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 836     |
+| Total Interfaces            | 2008    |
+| Total Functions             | 3756    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2225    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |
