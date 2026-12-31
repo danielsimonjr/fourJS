@@ -24,21 +24,33 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                           | Umbrella package subpath                        |
-| -------------------------------------------- | ----------------------------------------------- |
-| `three`                                      | `./compat/three`                                |
-| `three/webgpu`                               | `./compat/webgpu`                               |
-| `three/tsl`                                  | `./compat/tsl`                                  |
-| `three/addons/controls/OrbitControls.js`     | `./compat/addons/controls/OrbitControls.js`     |
-| `three/addons/controls/MapControls.js`       | `./compat/addons/controls/MapControls.js`       |
-| `three/addons/controls/TransformControls.js` | `./compat/addons/controls/TransformControls.js` |
-| `three/addons/loaders/GLTFLoader.js`         | `./compat/addons/loaders/GLTFLoader.js`         |
-| `three/addons/exporters/GLTFExporter.js`     | `./compat/addons/exporters/GLTFExporter.js`     |
-| `three/addons/loaders/PLYLoader.js`          | `./compat/addons/loaders/PLYLoader.js`          |
-| `three/addons/loaders/STLLoader.js`          | `./compat/addons/loaders/STLLoader.js`          |
-| `three/addons/loaders/XYZLoader.js`          | `./compat/addons/loaders/XYZLoader.js`          |
-| `three/addons/math/ImprovedNoise.js`         | `./compat/addons/math/ImprovedNoise.js`         |
-| `three/addons/math/SimplexNoise.js`          | `./compat/addons/math/SimplexNoise.js`          |
+| Application import                                  | Umbrella package subpath                               |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| `three`                                             | `./compat/three`                                       |
+| `three/webgpu`                                      | `./compat/webgpu`                                      |
+| `three/tsl`                                         | `./compat/tsl`                                         |
+| `three/addons/controls/OrbitControls.js`            | `./compat/addons/controls/OrbitControls.js`            |
+| `three/addons/controls/MapControls.js`              | `./compat/addons/controls/MapControls.js`              |
+| `three/addons/controls/TransformControls.js`        | `./compat/addons/controls/TransformControls.js`        |
+| `three/addons/loaders/GLTFLoader.js`                | `./compat/addons/loaders/GLTFLoader.js`                |
+| `three/addons/exporters/GLTFExporter.js`            | `./compat/addons/exporters/GLTFExporter.js`            |
+| `three/addons/loaders/PLYLoader.js`                 | `./compat/addons/loaders/PLYLoader.js`                 |
+| `three/addons/loaders/STLLoader.js`                 | `./compat/addons/loaders/STLLoader.js`                 |
+| `three/addons/loaders/XYZLoader.js`                 | `./compat/addons/loaders/XYZLoader.js`                 |
+| `three/addons/math/ImprovedNoise.js`                | `./compat/addons/math/ImprovedNoise.js`                |
+| `three/addons/math/SimplexNoise.js`                 | `./compat/addons/math/SimplexNoise.js`                 |
+| `three/addons/interaction/InteractionManager.js`    | `./compat/addons/interaction/InteractionManager.js`    |
+| `three/addons/lighting/LightProbeGrid.js`           | `./compat/addons/lighting/LightProbeGrid.js`           |
+| `three/addons/lighting/LightProbeGridWebGL.js`      | `./compat/addons/lighting/LightProbeGridWebGL.js`      |
+| `three/addons/lighting/LightProbeGridUtils.js`      | `./compat/addons/lighting/LightProbeGridUtils.js`      |
+| `three/addons/helpers/LightProbeGridHelper.js`      | `./compat/addons/helpers/LightProbeGridHelper.js`      |
+| `three/addons/helpers/LightProbeGridHelperWebGL.js` | `./compat/addons/helpers/LightProbeGridHelperWebGL.js` |
+| `three/addons/lights/RectAreaLightUniformsLib.js`   | `./compat/addons/lights/RectAreaLightUniformsLib.js`   |
+| `three/addons/lights/RectAreaLightTexturesLib.js`   | `./compat/addons/lights/RectAreaLightTexturesLib.js`   |
+| `three/addons/lights/SunLight.js`                   | `./compat/addons/lights/SunLight.js`                   |
+| `three/addons/lights/SunLightShadow.js`             | `./compat/addons/lights/SunLightShadow.js`             |
+| `three/addons/physics/RapierPhysics.js`             | `./compat/addons/physics/RapierPhysics.js`             |
+| `three/addons/helpers/RapierHelper.js`              | `./compat/addons/helpers/RapierHelper.js`              |
 
 On 2026-12-30 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The ten listed add-on modules expose their recorded named constructors. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 

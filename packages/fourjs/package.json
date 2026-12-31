@@ -193,6 +193,54 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/interaction/InteractionManager.js": {
+      "types": "./dist/compat/addons/interaction/InteractionManager.d.ts",
+      "import": "./dist/compat/addons/interaction/InteractionManager.js"
+    },
+    "./compat/addons/lighting/LightProbeGrid.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGrid.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGrid.js"
+    },
+    "./compat/addons/lighting/LightProbeGridWebGL.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGridWebGL.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGridWebGL.js"
+    },
+    "./compat/addons/lighting/LightProbeGridUtils.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGridUtils.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGridUtils.js"
+    },
+    "./compat/addons/helpers/LightProbeGridHelper.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeGridHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeGridHelper.js"
+    },
+    "./compat/addons/helpers/LightProbeGridHelperWebGL.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeGridHelperWebGL.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeGridHelperWebGL.js"
+    },
+    "./compat/addons/lights/RectAreaLightUniformsLib.js": {
+      "types": "./dist/compat/addons/lights/RectAreaLightUniformsLib.d.ts",
+      "import": "./dist/compat/addons/lights/RectAreaLightUniformsLib.js"
+    },
+    "./compat/addons/lights/RectAreaLightTexturesLib.js": {
+      "types": "./dist/compat/addons/lights/RectAreaLightTexturesLib.d.ts",
+      "import": "./dist/compat/addons/lights/RectAreaLightTexturesLib.js"
+    },
+    "./compat/addons/lights/SunLight.js": {
+      "types": "./dist/compat/addons/lights/SunLight.d.ts",
+      "import": "./dist/compat/addons/lights/SunLight.js"
+    },
+    "./compat/addons/lights/SunLightShadow.js": {
+      "types": "./dist/compat/addons/lights/SunLightShadow.d.ts",
+      "import": "./dist/compat/addons/lights/SunLightShadow.js"
+    },
+    "./compat/addons/physics/RapierPhysics.js": {
+      "types": "./dist/compat/addons/physics/RapierPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/RapierPhysics.js"
+    },
+    "./compat/addons/helpers/RapierHelper.js": {
+      "types": "./dist/compat/addons/helpers/RapierHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/RapierHelper.js"
     }
   },
   "files": [

@@ -7,15 +7,22 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 174,
-    "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 162,
+    "unusedExportCount": 194,
+    "unreferencedAnywhereCount": 15,
+    "referencedInModuleCount": 179,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
   "unreferencedAnywhere": {
     "packages/assets/src/jxl-vardct-dequant.ts": ["JXL_DEFAULT_M_LF"],
     "packages/assets/src/jxl-vardct-transforms.ts": ["JxlAcStrategyId"],
+    "packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts": [
+      "replaceSunLights",
+      "restoreSunLights"
+    ],
+    "packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts": [
+      "RectAreaLightTexturesLib"
+    ],
     "packages/render-webgl/src/gl-program.ts": [
       "JOINTS1_ATTRIBUTE_LOCATION",
       "WEIGHTS1_ATTRIBUTE_LOCATION"
@@ -47,6 +54,13 @@
     },
     "packages/assets/src/jxl-vardct-transforms.ts": {
       "JxlAcStrategyId": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
+    },
+    "packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts": {
+      "replaceSunLights": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'replaceSunLights' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
+      "restoreSunLights": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'restoreSunLights' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
+    },
+    "packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts": {
+      "RectAreaLightTexturesLib": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'RectAreaLightTexturesLib' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
     },
     "packages/render-webgl/src/gl-program.ts": {
       "JOINTS1_ATTRIBUTE_LOCATION": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
@@ -161,6 +175,43 @@
       "GLTFExporterOptions",
       "GLTFExporterPlugin",
       "GLTFWriter"
+    ],
+    "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts": [
+      "LightProbeGridHelperWebGL"
+    ],
+    "packages/fourjs/src/compat/addons/helpers/RapierHelper.ts": [
+      "RapierHelper",
+      "RapierHelperTarget"
+    ],
+    "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts": [
+      "InteractionCanvas",
+      "InteractionManager",
+      "InteractiveCameraInput",
+      "InteractiveMeshInput"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts": [
+      "LightProbeRendererInput",
+      "LightProbeSceneInput"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts": [
+      "ReplacedSunLightEntry"
+    ],
+    "packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts": [
+      "LightProbeGridWebGL"
+    ],
+    "packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts": [
+      "RectAreaLightTextures"
+    ],
+    "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts": [
+      "RectAreaLightUniforms"
+    ],
+    "packages/fourjs/src/compat/addons/lights/SunLightShadow.ts": [
+      "SunLightShadowTarget"
+    ],
+    "packages/fourjs/src/compat/addons/physics/RapierPhysics.ts": [
+      "MeshPhysicsUserData",
+      "PhysicsMesh",
+      "RapierPhysics"
     ],
     "packages/fourjs/src/compat/image-utils.ts": ["imageSurface"],
     "packages/fourjs/src/compat/json-resources.ts": ["JsonLibraries"],

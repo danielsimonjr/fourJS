@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 64
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -740,6 +740,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "InteractionManager",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on unwraps compatibility Mesh and Camera facades onto the native InteractionManager."
+        },
+        {
+          "file": "packages/fourjs/src/interaction-manager.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on unwraps compatibility Mesh and Camera facades onto the native InteractionManager."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -756,6 +778,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LightProbeGrid",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on exposes Object3D bounding-box and bake methods over the native LightProbeGrid node."
+        },
+        {
+          "file": "packages/scene/src/light-probe-grid.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on exposes Object3D bounding-box and bake methods over the native LightProbeGrid node."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LightProbeGridHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on wraps the native LightProbeGridHelper mesh in a compatibility Object3D facade."
+        },
+        {
+          "file": "packages/fourjs/src/light-probe-grid-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on wraps the native LightProbeGridHelper mesh in a compatibility Object3D facade."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1372,6 +1438,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "SunLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on extends the compatibility DirectionalLight with SunLightShadow and Three.js JSON serialization."
+        },
+        {
+          "file": "packages/scene/src/sun-light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on extends the compatibility DirectionalLight with SunLightShadow and Three.js JSON serialization."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

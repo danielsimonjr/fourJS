@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3572,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 100,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1525,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 505,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5019,6 +5019,83 @@
       "loc": 320
     },
     {
+      "file": "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 32
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 7
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/helpers/RapierHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 74
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 61
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 121
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 60
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 7
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 29
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 77
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 42
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/SunLightShadow.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 81
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5082,11 +5159,18 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/physics/RapierPhysics.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 286
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 61
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

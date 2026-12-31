@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
+    "f": 4446,
+    "e": 14629,
     "re": 5322
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
-    "fn": 3741,
+    "loc": 1152069,
+    "cls": 837,
+    "int": 1995,
+    "fn": 3744,
     "tg": 75,
     "en": 25,
     "co": 2083,
-    "toi": 2208
+    "toi": 2226
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 62,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -363,20 +363,20 @@
         "TransformControlsPlane",
         "TransformControls",
         "GLTFExporter",
+        "LightProbeGridHelper",
+        "LightProbeGridHelperWebGL",
+        "RapierHelper",
+        "InteractionManager",
+        "LightProbeGrid",
+        "replaceSunLights",
+        "restoreSunLights",
+        "LightProbeGridWebGL",
+        "RectAreaLightTexturesLib",
+        "RectAreaLightUniformsLib",
+        "SunLight",
+        "SunLightShadow",
         "GLTF",
-        "GLTFLoader",
-        "PLYLoader",
-        "STLLoader",
-        "XYZLoader",
-        "geometryWithRgb",
-        "convertGltf",
-        "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise",
-        "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "GLTFLoader"
       ],
       "cls": [
         "MapControls",
@@ -385,6 +385,16 @@
         "TransformControlsPlane",
         "TransformControls",
         "GLTFExporter",
+        "LightProbeGridHelper",
+        "LightProbeGridHelperWebGL",
+        "RapierHelper",
+        "InteractionManager",
+        "LightProbeGrid",
+        "LightProbeGridWebGL",
+        "RectAreaLightTexturesLib",
+        "RectAreaLightUniformsLib",
+        "SunLight",
+        "SunLightShadow",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
@@ -530,13 +540,13 @@
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
+        "InteractionCanvas",
+        "ReplacedSunLightEntry",
+        "RectAreaLightTextures",
+        "RectAreaLightUniforms",
+        "SunLightShadowTarget",
         "GLTF",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "MeshPhysicsUserData"
       ]
     },
     "packages/fourjs/exports": {

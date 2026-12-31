@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4446
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14629
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13473,6 +13473,16 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-lighting-physics-interaction.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - HTMLTexture
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-lights.test.mjs:
@@ -81686,6 +81696,240 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/light-probe-grid-helper.ts
+          imports:
+            - LightProbeGridHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts
+          imports:
+            - LightProbeGrid
+          typeOnly: true
+      exports:
+        - LightProbeGridHelper
+    packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts
+          imports:
+            - LightProbeGridHelper
+          typeOnly: false
+      exports:
+        - LightProbeGridHelperWebGL
+    packages/fourjs/src/compat/addons/helpers/RapierHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/diagnostics/src/index.ts
+          imports:
+            - DebugDrawBuffer
+            - debugDrawStreams
+          typeOnly: false
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: true
+        - file: packages/fourjs/src/collider-debug.ts
+          imports:
+            - collectColliderShapes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/physics/RapierPhysics.ts
+          imports:
+            - RapierPhysicsController
+          typeOnly: true
+      exports:
+        - RapierHelperTarget
+        - RapierHelper
+    packages/fourjs/src/compat/addons/interaction/InteractionManager.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/render/src/index.ts
+          imports:
+            - Mesh
+          typeOnly: true
+        - file: packages/scene/src/index.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/interaction-manager.ts
+          imports:
+            - InteractionManager
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: true
+      exports:
+        - InteractionCanvas
+        - InteractiveMeshInput
+        - InteractiveCameraInput
+        - InteractionManager
+    packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - bakeLightProbeGrid
+            - LightProbeBakeOptions
+            - Renderer
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - LightProbeGrid
+            - Node
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - LightProbeRendererInput
+        - LightProbeSceneInput
+        - LightProbeGrid
+    packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - DirectionalLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/lights/SunLight.ts
+          imports:
+            - SunLight
+          typeOnly: false
+      exports:
+        - ReplacedSunLightEntry
+        - replaceSunLights
+        - restoreSunLights
+    packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts
+          imports:
+            - LightProbeGrid
+          typeOnly: false
+      exports:
+        - LightProbeGridWebGL
+    packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - DataTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts
+          imports:
+            - RectAreaLightUniformsLib
+          typeOnly: false
+      exports:
+        - RectAreaLightTextures
+        - RectAreaLightTexturesLib
+    packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - DataTexture
+            - LinearFilter
+            - ClampToEdgeWrapping
+          typeOnly: false
+      exports:
+        - RectAreaLightUniforms
+        - RectAreaLightUniformsLib
+    packages/fourjs/src/compat/addons/lights/SunLight.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - ColorRepresentation
+          typeOnly: true
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - DirectionalLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lights/SunLightShadow.ts
+          imports:
+            - SunLightShadow
+          typeOnly: false
+      exports:
+        - SunLight
+    packages/fourjs/src/compat/addons/lights/SunLightShadow.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/scene/src/index.ts
+          imports:
+            - DirectionalLight
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - OrthographicCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Frustum
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/shadows.ts
+          imports:
+            - ShadowSettings
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - SunLightShadowTarget
+        - SunLightShadow
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -81968,6 +82212,51 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/physics/RapierPhysics.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/physics/src/index.ts
+          imports:
+            - Collider
+            - PhysicsWorld
+            - RigidBody
+            - CollisionShape
+          typeOnly: false
+        - file: packages/physics-rapier/src/index.ts
+          imports:
+            - Rapier3dAdapter
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Node
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - PhysicsMesh
+        - MeshPhysicsUserData
+        - RapierPhysicsController
+        - RapierPhysics
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130497,29 +130786,29 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4446
+  totalSourceFiles: 4446
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1152069
+  totalExports: 14629
+  entryRoots: 94
+  reachableFiles: 1519
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2226
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 194
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalClasses: 837
+  totalInterfaces: 1995
+  totalFunctions: 3744
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2083
@@ -130577,6 +130866,18 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/interaction/InteractionManager.ts
+    - packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts
+    - packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts
+    - packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts
+    - packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts
+    - packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts
+    - packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts
+    - packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts
+    - packages/fourjs/src/compat/addons/lights/SunLight.ts
+    - packages/fourjs/src/compat/addons/lights/SunLightShadow.ts
+    - packages/fourjs/src/compat/addons/physics/RapierPhysics.ts
+    - packages/fourjs/src/compat/addons/helpers/RapierHelper.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +130909,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1519
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

@@ -971,6 +971,38 @@
         "packages/input/src/transform-controls.ts"
       ],
       "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+    },
+    {
+      "names": ["InteractionManager"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+        "packages/fourjs/src/interaction-manager.ts"
+      ],
+      "reason": "The r187 add-on unwraps compatibility Mesh and Camera facades onto the native InteractionManager."
+    },
+    {
+      "names": ["LightProbeGrid"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+        "packages/scene/src/light-probe-grid.ts"
+      ],
+      "reason": "The r187 add-on exposes Object3D bounding-box and bake methods over the native LightProbeGrid node."
+    },
+    {
+      "names": ["LightProbeGridHelper"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+        "packages/fourjs/src/light-probe-grid-helper.ts"
+      ],
+      "reason": "The r187 add-on wraps the native LightProbeGridHelper mesh in a compatibility Object3D facade."
+    },
+    {
+      "names": ["SunLight"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+        "packages/scene/src/sun-light.ts"
+      ],
+      "reason": "The r187 add-on extends the compatibility DirectionalLight with SunLightShadow and Three.js JSON serialization."
     }
   ]
 }

@@ -23,6 +23,29 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/interaction/InteractionManager.js":
+      prefix + "addons/interaction/InteractionManager.js",
+    "three/addons/lighting/LightProbeGrid.js":
+      prefix + "addons/lighting/LightProbeGrid.js",
+    "three/addons/lighting/LightProbeGridWebGL.js":
+      prefix + "addons/lighting/LightProbeGridWebGL.js",
+    "three/addons/lighting/LightProbeGridUtils.js":
+      prefix + "addons/lighting/LightProbeGridUtils.js",
+    "three/addons/helpers/LightProbeGridHelper.js":
+      prefix + "addons/helpers/LightProbeGridHelper.js",
+    "three/addons/helpers/LightProbeGridHelperWebGL.js":
+      prefix + "addons/helpers/LightProbeGridHelperWebGL.js",
+    "three/addons/lights/RectAreaLightUniformsLib.js":
+      prefix + "addons/lights/RectAreaLightUniformsLib.js",
+    "three/addons/lights/RectAreaLightTexturesLib.js":
+      prefix + "addons/lights/RectAreaLightTexturesLib.js",
+    "three/addons/lights/SunLight.js": prefix + "addons/lights/SunLight.js",
+    "three/addons/lights/SunLightShadow.js":
+      prefix + "addons/lights/SunLightShadow.js",
+    "three/addons/physics/RapierPhysics.js":
+      prefix + "addons/physics/RapierPhysics.js",
+    "three/addons/helpers/RapierHelper.js":
+      prefix + "addons/helpers/RapierHelper.js",
   });
 }
 

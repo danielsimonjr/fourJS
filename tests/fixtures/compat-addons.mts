@@ -19,6 +19,21 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { InteractionManager } from "three/addons/interaction/InteractionManager.js";
+import { LightProbeGrid } from "three/addons/lighting/LightProbeGrid.js";
+import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
+import {
+  replaceSunLights,
+  restoreSunLights,
+} from "three/addons/lighting/LightProbeGridUtils.js";
+import { LightProbeGridHelper } from "three/addons/helpers/LightProbeGridHelper.js";
+import { LightProbeGridHelperWebGL } from "three/addons/helpers/LightProbeGridHelperWebGL.js";
+import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
+import { RectAreaLightTexturesLib } from "three/addons/lights/RectAreaLightTexturesLib.js";
+import { SunLight } from "three/addons/lights/SunLight.js";
+import type { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
+import { RapierPhysics } from "three/addons/physics/RapierPhysics.js";
+import { RapierHelper } from "three/addons/helpers/RapierHelper.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -81,5 +96,35 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+  const interaction = new InteractionManager().connect(canvas, camera);
+  const grid = new LightProbeGrid(4, 2, 4, 2, 2, 2);
+  const gridWebGL = new LightProbeGridWebGL(2, 2, 2, 1, 1, 1);
+  const gridHelper = new LightProbeGridHelper(grid, 0.1);
+  const gridHelperWebGL = new LightProbeGridHelperWebGL(gridWebGL, 0.1);
+  const sun = new SunLight(0xffffff, 2);
+  const sunShadow: SunLightShadow = sun.shadow;
+  sunShadow.updateMatrices(sun);
+  scene.add(grid, gridHelper, sun, sun.target);
+  const swapped = replaceSunLights(scene);
+  restoreSunLights(swapped);
+  const ltcUniforms = RectAreaLightUniformsLib.init();
+  const ltcTextures = RectAreaLightTexturesLib.init();
+  const physics = await RapierPhysics();
+  physics.addScene(scene);
+  const physicsHelper = new RapierHelper(physics);
+  physicsHelper.update();
+  return {
+    interaction,
+    gridHelperWebGL,
+    ltcUniforms,
+    ltcTextures,
+    physics,
+    physicsHelper,
   };
 }

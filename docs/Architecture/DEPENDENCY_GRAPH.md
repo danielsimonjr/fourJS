@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 62 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 345            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -181,13 +181,13 @@ graph LR
     P4 --> P9
     P4 --> P11
     P4 --> P6
+    P4 --> P14
     P4 --> P17
     P4 --> P19
     P4 --> P20
     P4 --> P10
     P4 --> P12
     P4 --> P13
-    P4 --> P14
     P4 --> P15
     P4 --> P22
     P4 --> P24
@@ -10446,6 +10446,214 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts` - LightProbeGridHelper module
+
+**Internal Dependencies:**
+
+| File                                  | Imports                | Type               |
+| ------------------------------------- | ---------------------- | ------------------ |
+| `../../../light-probe-grid-helper.js` | `LightProbeGridHelper` | Import             |
+| `../../object3d.js`                   | `Object3D`             | Import             |
+| `../lighting/LightProbeGrid.js`       | `LightProbeGrid`       | Import (type-only) |
+
+**Exports:**
+
+- Classes: `LightProbeGridHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts` - LightProbeGridHelperWebGL module
+
+**Internal Dependencies:**
+
+| File                        | Imports                | Type   |
+| --------------------------- | ---------------------- | ------ |
+| `./LightProbeGridHelper.js` | `LightProbeGridHelper` | Import |
+
+**Exports:**
+
+- Classes: `LightProbeGridHelperWebGL`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/RapierHelper.ts` - RapierHelper module
+
+**Workspace Dependencies:**
+
+| Package               | Import                              |
+| --------------------- | ----------------------------------- |
+| `@fourjs/diagnostics` | `DebugDrawBuffer, debugDrawStreams` |
+| `@fourjs/geometry`    | `BufferGeometry`                    |
+| `@fourjs/materials`   | `UnlitMaterial`                     |
+| `@fourjs/render`      | `Mesh`                              |
+| `@fourjs/scene`       | `Node`                              |
+
+**Internal Dependencies:**
+
+| File                          | Imports                   | Type               |
+| ----------------------------- | ------------------------- | ------------------ |
+| `../../../collider-debug.js`  | `collectColliderShapes`   | Import             |
+| `../../object3d.js`           | `Object3D`                | Import             |
+| `../physics/RapierPhysics.js` | `RapierPhysicsController` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `RapierHelper`
+- Types: `RapierHelperTarget`
+
+---
+
+### `packages/fourjs/src/compat/addons/interaction/InteractionManager.ts` - InteractionManager module
+
+**Workspace Dependencies:**
+
+| Package             | Import     |
+| ------------------- | ---------- |
+| `@fourjs/materials` | `Material` |
+| `@fourjs/render`    | `Mesh`     |
+| `@fourjs/scene`     | `Camera`   |
+
+**Internal Dependencies:**
+
+| File                              | Imports              | Type               |
+| --------------------------------- | -------------------- | ------------------ |
+| `../../../interaction-manager.js` | `InteractionManager` | Import             |
+| `../../cameras.js`                | `Camera`             | Import (type-only) |
+| `../../mesh.js`                   | `Mesh`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `InteractionManager`
+- Interfaces: `InteractionCanvas`
+- Types: `InteractiveMeshInput`, `InteractiveCameraInput`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts` - LightProbeGrid module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                |
+| ---------------- | ----------------------------------------------------- |
+| `@fourjs/render` | `bakeLightProbeGrid, LightProbeBakeOptions, Renderer` |
+| `@fourjs/scene`  | `LightProbeGrid, Node`                                |
+
+**Internal Dependencies:**
+
+| File                | Imports         | Type   |
+| ------------------- | --------------- | ------ |
+| `../../math.js`     | `Box3, Vector3` | Import |
+| `../../object3d.js` | `Object3D`      | Import |
+
+**Exports:**
+
+- Classes: `LightProbeGrid`
+- Types: `LightProbeRendererInput`, `LightProbeSceneInput`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts` - Replaces every {@link SunLight} in a scene subtree with an equivalent
+
+**Internal Dependencies:**
+
+| File                    | Imports            | Type               |
+| ----------------------- | ------------------ | ------------------ |
+| `../../lights.js`       | `DirectionalLight` | Import             |
+| `../../object3d.js`     | `Object3D`         | Import (type-only) |
+| `../lights/SunLight.js` | `SunLight`         | Import             |
+
+**Exports:**
+
+- Interfaces: `ReplacedSunLightEntry`
+- Functions: `replaceSunLights`, `restoreSunLights`
+
+---
+
+### `packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts` - LightProbeGridWebGL module
+
+**Internal Dependencies:**
+
+| File                  | Imports          | Type   |
+| --------------------- | ---------------- | ------ |
+| `./LightProbeGrid.js` | `LightProbeGrid` | Import |
+
+**Exports:**
+
+- Classes: `LightProbeGridWebGL`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts` - Compatibility initializer for WebGPU/node `RectAreaLight` LTC textures.
+
+**Internal Dependencies:**
+
+| File                            | Imports                    | Type               |
+| ------------------------------- | -------------------------- | ------------------ |
+| `../../texture.js`              | `DataTexture`              | Import (type-only) |
+| `./RectAreaLightUniformsLib.js` | `RectAreaLightUniformsLib` | Import             |
+
+**Exports:**
+
+- Classes: `RectAreaLightTexturesLib`
+- Interfaces: `RectAreaLightTextures`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts` - Compatibility initializer for `RectAreaLight` LTC shader tables.
+
+**Internal Dependencies:**
+
+| File               | Imports                                          | Type   |
+| ------------------ | ------------------------------------------------ | ------ |
+| `../../texture.js` | `DataTexture, LinearFilter, ClampToEdgeWrapping` | Import |
+
+**Exports:**
+
+- Classes: `RectAreaLightUniformsLib`
+- Interfaces: `RectAreaLightUniforms`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/SunLight.ts` - SunLight module
+
+**Internal Dependencies:**
+
+| File                  | Imports               | Type               |
+| --------------------- | --------------------- | ------------------ |
+| `../../basic.js`      | `ColorRepresentation` | Import (type-only) |
+| `../../lights.js`     | `DirectionalLight`    | Import             |
+| `./SunLightShadow.js` | `SunLightShadow`      | Import             |
+
+**Exports:**
+
+- Classes: `SunLight`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/SunLightShadow.ts` - SunLightShadow module
+
+**Workspace Dependencies:**
+
+| Package         | Import             |
+| --------------- | ------------------ |
+| `@fourjs/scene` | `DirectionalLight` |
+
+**Internal Dependencies:**
+
+| File                | Imports                     | Type               |
+| ------------------- | --------------------------- | ------------------ |
+| `../../cameras.js`  | `OrthographicCamera`        | Import (type-only) |
+| `../../math.js`     | `Frustum, Matrix4, Vector3` | Import             |
+| `../../shadows.js`  | `ShadowSettings`            | Import             |
+| `../../object3d.js` | `Object3D`                  | Import (type-only) |
+
+**Exports:**
+
+- Classes: `SunLightShadow`
+- Interfaces: `SunLightShadowTarget`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts` - geometry-loader module
 
 **Workspace Dependencies:**
@@ -10644,6 +10852,34 @@ graph LR
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Initializes a 3D Rapier physics simulation backed natively by
+
+**Workspace Dependencies:**
+
+| Package                  | Import                                              |
+| ------------------------ | --------------------------------------------------- |
+| `@fourjs/math`           | `Vector3`                                           |
+| `@fourjs/physics`        | `Collider, PhysicsWorld, RigidBody, CollisionShape` |
+| `@fourjs/physics-rapier` | `Rapier3dAdapter`                                   |
+| `@fourjs/scene`          | `Node`                                              |
+
+**Internal Dependencies:**
+
+| File                | Imports             | Type               |
+| ------------------- | ------------------- | ------------------ |
+| `../../geometry.js` | `BufferGeometry`    | Import (type-only) |
+| `../../math.js`     | `Vector3`           | Import (type-only) |
+| `../../mesh.js`     | `Mesh, MeshSurface` | Import             |
+| `../../object3d.js` | `Object3D`          | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `MeshPhysicsUserData`, `RapierPhysicsController`
+- Types: `PhysicsMesh`
+- Functions: `RapierPhysics`
 
 ---
 
@@ -30636,9 +30872,9 @@ graph LR
 | `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
+| `packages/fourjs/src/compat/object3d`            | 5 files      | 19 files   |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
-| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -30750,13 +30986,13 @@ graph TD
         N56[OrbitControls]
         N57[TransformControls]
         N58[GLTFExporter]
-        N59[geometry-loader]
-        N60[gltf-scene]
-        N61[gltf-surface]
-        N62[GLTFLoader]
-        N63[PLYLoader]
-        N64[STLLoader]
-        N65[...40 more]
+        N59[LightProbeGridHelper]
+        N60[LightProbeGridHelperWebGL]
+        N61[RapierHelper]
+        N62[InteractionManager]
+        N63[LightProbeGrid]
+        N64[LightProbeGridUtils]
+        N65[...52 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31103,10 +31339,8 @@ graph TD
     N42 --> N41
     N49 --> N48
     N55 --> N56
-    N60 --> N61
-    N62 --> N60
-    N63 --> N59
-    N64 --> N59
+    N59 --> N63
+    N60 --> N59
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -31148,6 +31382,8 @@ graph TD
     N121 --> N119
     N121 --> N120
     N129 --> N128
+    N134 --> N135
+    N134 --> N139
 ```
 
 ---
@@ -31158,17 +31394,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1509   |
+| Total TypeScript Files  | 1521   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475853 |
-| Total Exports           | 9830   |
+| Total Lines of Code     | 476753 |
+| Total Exports           | 9843   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 804    |
-| Total Interfaces        | 1815   |
-| Total Functions         | 2631   |
+| Total Classes           | 814    |
+| Total Interfaces        | 1822   |
+| Total Functions         | 2634   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1445   |
+| Type-only Imports       | 1457   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

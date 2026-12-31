@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 71,
-    "totalSymbols": 7073,
-    "runtimeDuplicates": 60,
+    "duplicateCount": 75,
+    "totalSymbols": 7095,
+    "runtimeDuplicates": 64,
     "typeDuplicates": 7,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 60,
+      "TRUE_DUPLICATE": 64,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -86,9 +86,21 @@
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
     ],
+    "InteractionManager": [
+      "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+      "packages/fourjs/src/interaction-manager.ts"
+    ],
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "LightProbeGrid": [
+      "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+      "packages/scene/src/light-probe-grid.ts"
+    ],
+    "LightProbeGridHelper": [
+      "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+      "packages/fourjs/src/light-probe-grid-helper.ts"
     ],
     "MapControls": [
       "packages/fourjs/src/compat/addons/controls/MapControls.ts",
@@ -219,6 +231,10 @@
     "SpotLight": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "SunLight": [
+      "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+      "packages/scene/src/sun-light.ts"
     ],
     "TRAIL_VERTEX_FLOATS": [
       "packages/particles/src/trail.ts",
@@ -919,6 +935,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "InteractionManager",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/interaction-manager.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -931,6 +967,46 @@
         {
           "file": "packages/scene/src/light.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LightProbeGrid",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/light-probe-grid.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LightProbeGridHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/light-probe-grid-helper.ts",
+          "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1330,6 +1406,26 @@
         },
         {
           "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "SunLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/scene/src/sun-light.ts",
           "package": "@fourjs/scene",
           "public": true,
           "tag": "PLAIN"
