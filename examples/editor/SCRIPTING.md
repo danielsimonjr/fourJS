@@ -22,7 +22,7 @@ Each script receives its object’s preview copy as `this`. Its `position`, `rot
 
 Use `FOUR` for fourJS vectors, matrices, colors, quaternions, Euler angles, common geometric primitives and `MathUtils`. The worker also exposes `Object3D`, `Group`, `Scene`, `PerspectiveCamera` and `OrthographicCamera` through the same namespace. The legacy spelling `THREE` points to that same set of fourJS constructors. The editor does not download a second engine.
 
-The global `camera` is the preview copy of the selected scene camera. It is `null` when using the editor view. The worker copies the scene hierarchy and lens at startup. The camera tracks the viewport aspect ratio unless you choose a custom frustum. Video export uses the output dimensions. Use `this.quaternion`, `this.translateZ()` or `this.lookAt()` to move an object. Creating extra objects, editing the lens or reparenting copies in the worker does not change the project or the rendered hierarchy.
+The global `camera` is the preview copy of the selected scene camera. It is `null` when using the editor view. The worker copies the scene hierarchy and lens at startup. The camera tracks the viewport aspect ratio unless you choose a custom frustum. Video export uses the output dimensions. Use `this.quaternion`, `this.translateZ()` or `this.lookAt()` to move an object. On a Perspective Camera, scripts can preview `this.fov` (1 to 179 degrees) and `this.zoom` (0.01 to 100); on an Orthographic Camera, scripts can preview `this.zoom`. Creating extra objects or reparenting copies in the worker does not change the project or the rendered hierarchy.
 
 For example, attach this script to a scene camera and choose that camera for playback. The camera turns toward the world origin and moves along its own viewing axis.
 
@@ -71,6 +71,10 @@ function update(event) {
 
 The color is a `FOUR.Color`. Use `setHex()` for packed sRGB or `setRGB(r, g, b)` for linear light. Each linear component and opacity must be a finite number from 0 through 1. The worker starts with the saved color and opacity. A different color overrides the whole keyed RGB value. A different opacity overrides only keyed opacity. Returning either property to its starting value restores its animation. Stopping discards the preview. A material with transparency explicitly disabled may appear opaque, and a custom shader graph can ignore the tint.
 
+## Animating lights and camera lenses
+
+On any Light object (`Ambient Light`, `Directional Light`, `Hemisphere Light`, `Point Light`, or `Spot Light`), scripts can animate `this.intensity` (finite `0` through `10000`) and `this.color` (a `FOUR.Color` with linear RGB channels in `0` through `1`). On a `Perspective Camera`, scripts can animate `this.fov` (`1` through `179`) and `this.zoom` (`0.01` through `100`); on an `Orthographic Camera`, scripts can animate `this.zoom`. The JavaScript editor dialog provides live syntax diagnostics, document symbols, folding, highlights, completions, and hover documentation for `this`, `FOUR`, `THREE`, `scene`, `camera`, and lifecycle handlers.
+
 ## Connecting objects
 
 Use `scene.getObjectByName("Ball")` to find the first preview object named Ball. The worker creates every object before installing its scripts. Each copy has `parent`, `children`, `name`, `id`, `uuid` and `type`. Use `getObjectById(id)`, `getObjectByProperty(key, value)` or `traverse(callback)` on the scene or a subtree. Transforms, visibility and supported material color and opacity affect rendering.
@@ -112,7 +116,7 @@ Edit the Glider script to change steering. The Pulse script controls collisions,
 
 ## Trust and limits
 
-Review scripts before allowing playback. The project runs in a dedicated worker created by an isolated, opaque-origin frame. Its content security policy blocks external resources and network requests. Scripts receive copies of object properties and playback events. They have no access to the editor DOM, browser storage or live renderer. The editor accepts only validated numeric transforms, visibility, linear RGB and opacity. Script exceptions, invalid values and timeouts stop script playback. A change to the script source during startup requires fresh approval. Abnormal termination may skip the stop callback.
+Review scripts before allowing playback. The project runs in a dedicated worker created by an isolated, opaque-origin frame. Its content security policy blocks external resources and network requests. Scripts receive copies of object properties and playback events. They have no access to the editor DOM, browser storage or live renderer. The editor accepts only validated numeric transforms, visibility, linear RGB, opacity, light intensity, camera FOV and zoom. Script exceptions, invalid values and timeouts stop script playback. A change to the script source during startup requires fresh approval. Abnormal termination may skip the stop callback.
 
 Each object can store eight scripts of up to 65,536 characters each. One preview can run up to 64 scripts totaling 524,288 characters. Browsers must permit a sandboxed frame and a blob worker for script playback.
 

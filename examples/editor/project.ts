@@ -154,6 +154,8 @@ const settingsRules = {
   backgroundColorSpace: ["none", "linear", "srgb"],
   backgroundBlur: [0, 1],
   backgroundRotation: [-180, 180],
+  backgroundRotationX: [-180, 180],
+  backgroundRotationZ: [-180, 180],
   backgroundIntensity: [0, 10],
   backgroundImage: "panorama",
   environment: [
@@ -168,6 +170,8 @@ const settingsRules = {
   environmentColorSpace: ["none", "linear", "srgb"],
   environmentIntensity: [0, 10],
   environmentRotation: [-180, 180],
+  environmentRotationX: [-180, 180],
+  environmentRotationZ: [-180, 180],
   shading: ["solid", "normals", "wireframe", "material", "realistic"],
   helpers: "toggle",
   lightHelpers: "toggle",

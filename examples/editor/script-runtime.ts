@@ -135,8 +135,16 @@ function capture(signal: AbortSignal, viewport: HTMLCanvasElement | null) {
 // Keep the fixed packet layout in sync with playback-worker.js and script-host.html.
 const stride = 14;
 type PreviewPaint = { rgb: Vec; opacity: number } | undefined;
+type PreviewLight = { rgb: Vec; intensity: number } | undefined;
+type PreviewCamera =
+  { perspective: boolean; fov: number; zoom: number } | undefined;
 
-function valid(data: unknown, paints: PreviewPaint[]): data is Float64Array {
+function valid(
+  data: unknown,
+  paints: PreviewPaint[],
+  lights: PreviewLight[],
+  cameras: PreviewCamera[],
+): data is Float64Array {
   return (
     data instanceof Float64Array &&
     data.length === paints.length * stride &&
@@ -148,9 +156,21 @@ function valid(data: unknown, paints: PreviewPaint[]): data is Float64Array {
       if (column < 6) return Math.abs(value) <= 1e6;
       if (column < 9) return value >= 0.001 && value <= 1000;
       if (column === 9) return value === 0 || value === 1;
-      return paints[Math.floor(index / stride)]
-        ? value >= 0 && value <= 1
-        : value === 0;
+      const row = Math.floor(index / stride);
+      if (paints[row]) return value >= 0 && value <= 1;
+      if (lights[row]) {
+        return column === 13
+          ? value >= 0 && value <= 10000
+          : value >= 0 && value <= 1;
+      }
+      const cam = cameras[row];
+      if (cam) {
+        if (column === 10)
+          return cam.perspective ? value >= 1 && value <= 179 : value === 0;
+        if (column === 11) return value >= 0.01 && value <= 100;
+        return value === 0;
+      }
+      return value === 0;
     })
   );
 }
@@ -162,6 +182,8 @@ function compose(
   data: Float64Array,
   index: number,
   paint: PreviewPaint,
+  light: PreviewLight,
+  camera: PreviewCamera,
 ): Item {
   const offset = index * stride;
   const vector = (read: (i: number) => number): Vec => [
@@ -217,6 +239,28 @@ function compose(
       result.color = paintHex(channels);
     }
     if (faded) result.opacity = data[offset + 13];
+  }
+  if (light) {
+    const lightTinted = light.rgb.some((v, i) => v !== data[offset + 10 + i]);
+    const lightScaled = light.intensity !== data[offset + 13];
+    if (lightTinted) {
+      const channels = vector((i) => data[offset + 10 + i]);
+      result.color = paintHex(channels);
+    }
+    if (lightScaled) {
+      result.light = { ...item.light, intensity: data[offset + 13] };
+    }
+  }
+  if (camera) {
+    const fovChanged = camera.perspective && camera.fov !== data[offset + 10];
+    const zoomChanged = camera.zoom !== data[offset + 11];
+    if (fovChanged || zoomChanged) {
+      result.camera = {
+        ...item.camera,
+        ...(fovChanged ? { fov: data[offset + 10] } : {}),
+        ...(zoomChanged ? { zoom: data[offset + 11] } : {}),
+      };
+    }
   }
   return result;
 }
@@ -278,6 +322,24 @@ export async function startScripts(
       ? { rgb: paintRGB(item), opacity: item.opacity ?? 1 }
       : undefined,
   );
+  const lightStates: PreviewLight[] = items.map((item) =>
+    item.kind.endsWith(" Light")
+      ? { rgb: paintRGB(item), intensity: item.light?.intensity ?? 1 }
+      : undefined,
+  );
+  const cameraStates: PreviewCamera[] = items.map((item) => {
+    if (
+      item.kind !== "Perspective Camera" &&
+      item.kind !== "Orthographic Camera"
+    )
+      return undefined;
+    const lens = cameraLens(item.camera, 1);
+    return {
+      perspective: item.kind === "Perspective Camera",
+      fov: lens.fov,
+      zoom: lens.zoom,
+    };
+  });
   let api: string | undefined;
   try {
     api = await loadApi(signal);
@@ -367,7 +429,15 @@ export async function startScripts(
     return animated.map((item) => {
       const i = indices.get(item.id);
       return result && i !== undefined
-        ? compose(item, items[i], result, i, paints[i])
+        ? compose(
+            item,
+            items[i],
+            result,
+            i,
+            paints[i],
+            lightStates[i],
+            cameraStates[i],
+          )
         : item;
     });
   }
@@ -378,7 +448,7 @@ export async function startScripts(
       else sendStop();
       return;
     }
-    if (!pending || !valid(event.data, paints)) {
+    if (!pending || !valid(event.data, paints, lightStates, cameraStates)) {
       fail(
         "Script playback stopped. Check your code, transform and material values.",
       );
@@ -426,6 +496,7 @@ export async function startScripts(
           index,
         ) => ({
           paint: paints[index],
+          light: lightStates[index],
           camera:
             kind === "Perspective Camera" || kind === "Orthographic Camera"
               ? cameraLens(camera, aspect)
