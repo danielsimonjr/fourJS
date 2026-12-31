@@ -32,6 +32,9 @@ export const ConvolutionShader = createTypedShaderDescriptor(
       readVec2Uniform(uniforms, "uImageIncrement", [0.001953125, 0.0]),
     ),
   {
+    /**
+     * Builds a normalised Gaussian kernel for a standard deviation in texels.
+     */
     buildKernel(sigma: number): number[] {
       return createGaussianKernel(sigma);
     },

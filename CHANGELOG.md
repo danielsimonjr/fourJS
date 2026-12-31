@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Document ConvolutionShader.buildKernel
+
+- Add the missing doc comment on `ConvolutionShader.buildKernel`, which failed the code documentation gate.
+
 ### 2026-12-31 — Compatibility `ShaderPass` and 33 native-backed screen-space shader descriptors
 
 - Add `three/addons/postprocessing/ShaderPass.js` (`ShaderPass`) backed by `@fourjs/render`'s closed screen-effect IR, rejecting arbitrary raw GLSL strings with `FourError("UNTRUSTED_INPUT_REJECTED")` per RFC 0012.
