@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4436,
-    "e": 14629,
+    "f": 4446,
+    "e": 14656,
     "re": 5335
   },
   "s": {
-    "loc": 1152722,
-    "cls": 827,
-    "int": 1996,
-    "fn": 3746,
+    "loc": 1154989,
+    "cls": 833,
+    "int": 2006,
+    "fn": 3751,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2213
+    "co": 2086,
+    "toi": 2219
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,14 +355,18 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 59,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTF",
         "GLTFLoader",
         "PLYLoader",
@@ -372,11 +376,7 @@
         "convertGltf",
         "gltfExtras",
         "gltfSurface",
-        "ImprovedNoise",
-        "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "ImprovedNoise"
       ],
       "cls": [
         "MapControls",
@@ -384,13 +384,19 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -527,16 +533,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTF",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike",
+        "GLTF"
       ]
     },
     "packages/fourjs/exports": {
