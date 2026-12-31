@@ -240,7 +240,9 @@ export abstract class MeshMaterialView<
     this.#map = value;
   }
   /** Validate and upload a transform before committing a new map. */
-  protected syncMapTransform(_map: Texture | RenderTargetTexture | null): void {}
+  protected syncMapTransform(
+    _map: Texture | RenderTargetTexture | null,
+  ): void {}
   get color(): Color {
     return this.#color;
   }
