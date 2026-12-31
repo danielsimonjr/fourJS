@@ -479,6 +479,25 @@ it("r187 parity, challenger: self-reference fails loudly instead of hanging", ()
     error = caught;
   }
   expect(error).toBeInstanceOf(RangeError);
+  expect(builder.tslFnMaterializeDepth()).toBe(0);
+});
+
+it("permits a rejected call to be built after leaving a saturated function stack", () => {
+  const builder = new NodeMaterialBuilder();
+  const result = shaderTslFn(builder, ({ x }) => x.add(1))(0.25);
+  for (let i = 0; i < 64; i++) builder.enterTslFnMaterialize();
+  expect(() => builder.typeOf(result)).toThrow(/recursive Fn/);
+  expect(builder.tslFnMaterializeDepth()).toBe(64);
+  for (let i = 0; i < 64; i++) builder.leaveTslFnMaterialize();
+  expect(builder.typeOf(result)).toBe("float");
+  expect(builder.tslFnMaterializeDepth()).toBe(0);
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>("constructor"),
+    ),
+  ).toThrow(/not a graph type/);
 });
 
 it("r187 parity, challenger: a declared layout ignores extra record keys, as r187 does", () => {
@@ -527,4 +546,22 @@ it("preserves destructuring defaults for omitted named layout inputs", () => {
     return: "float",
   });
   expect(fn({ y: 0.75 }).materialize().nodeId).toBe(fallback.nodeId);
+});
+
+it("preserves defaults for partially supplied positional layouts", () => {
+  const b = new NodeMaterialBuilder();
+  const fallback = b.constant(0.75);
+  const choose = shaderTslFn(b, ({ y = fallback }) => y, {
+    x: "float",
+    y: "float",
+    return: "float",
+  });
+  expect(choose(0.25).materialize()).toBe(fallback);
+  const provided = b.constant(0.125);
+  expect(choose(0.25, provided).materialize()).toBe(provided);
+  const alternate = shaderTslFn(b, ({ first }) => first, {
+    x: "float",
+    y: "float",
+  });
+  expect(alternate(provided).materialize()).toBe(provided);
 });

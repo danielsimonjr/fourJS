@@ -69,3 +69,15 @@ it("validates photometric types, tilt orientations and angle counts", async () =
     await expect(read(profile.replace(from, to))).rejects.toThrow(message);
   await expect(read(fixture("0 361", "1 2 3 4 5 6", 2))).rejects.toThrow(/360/);
 });
+
+it("parses decoded LM-63 text within the same limits as managed requests", async () => {
+  const input = fixture("0", "10 20 30");
+  const parser = createIesLoader();
+  expect(parser.parse(input)).toEqual(await read(input));
+  expect(() => createIesLoader({ maximumBytes: 10 }).parse(input)).toThrow(
+    /maximumBytes/,
+  );
+  expect(() =>
+    createIesLoader({ maximumDecodedBytes: 32 }).parse(input),
+  ).toThrow(/maximumDecodedBytes/);
+});

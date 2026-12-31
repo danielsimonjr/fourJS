@@ -53,6 +53,11 @@ export {
   RenderTarget,
   type RendererOptions,
 } from "./renderer.js";
+export {
+  RenderTarget3D,
+  WebGL3DRenderTarget,
+  WebGLArrayRenderTarget,
+} from "./layered-render-target.js";
 export { CubeCamera } from "./cube-camera.js";
 export { WebXRController } from "./xr-controller.js";
 export { Raycaster, type Intersection } from "./raycaster.js";
@@ -65,7 +70,11 @@ export {
   CompressedTextureLoader,
   type DecodedBlocks,
 } from "./compressed-loader.js";
-export { PMREMGenerator, type PMREMTarget } from "./pmrem.js";
+export {
+  PMREMGenerator,
+  type PMREMTarget,
+  type PMREMFromSceneOptions,
+} from "./pmrem.js";
 export {
   ObjectLoader,
   MaterialLoader,

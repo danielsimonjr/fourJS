@@ -1,7 +1,7 @@
 import type { NodeMaterial } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
 import { HemisphereLight, type Node } from "@fourjs/scene";
-import { setShaderDrawHooks } from "@fourjs/render";
+import { setShaderDrawHooks, type ShaderDrawContext } from "@fourjs/render";
 
 // One constant and three slopes describe the complete sky/ground contribution
 // for any number of hemispheres. Share the result only within one view of one
@@ -27,15 +27,18 @@ function collect(node: Node, mask: number) {
 
 /** Populate the opt-in diffuse hemisphere uniforms using this camera's visible scene lights. */
 export function bindHemispheres(graph: NodeMaterial) {
-  setShaderDrawHooks(graph, {
-    material({ frameId, viewIndex, scene, view }) {
-      if (lastFrame !== frameId || lastView !== viewIndex) {
-        coefficients.fill(0);
-        collect(scene, view.layerMask ?? view.camera.layers);
-        lastFrame = frameId;
-        lastView = viewIndex;
-      }
-      for (let i = 0; i < names.length; i++) graph.setUniform(names[i], rgb[i]);
-    },
-  });
+  setShaderDrawHooks(graph, { material: hemisphereHook(graph) });
+}
+
+/** Populate one graph's diffuse coefficients alongside its other draw hooks. */
+export function hemisphereHook(graph: NodeMaterial) {
+  return ({ frameId, viewIndex, scene, view }: ShaderDrawContext) => {
+    if (lastFrame !== frameId || lastView !== viewIndex) {
+      coefficients.fill(0);
+      collect(scene, view.layerMask ?? view.camera.layers);
+      lastFrame = frameId;
+      lastView = viewIndex;
+    }
+    for (let i = 0; i < names.length; i++) graph.setUniform(names[i], rgb[i]);
+  };
 }

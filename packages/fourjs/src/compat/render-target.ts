@@ -35,6 +35,8 @@ import {
   resolveDepth,
 } from "./depth-texture.js";
 
+import type { LayerColor } from "./layer-color.js";
+
 interface TargetOptions {
   depthTexture?: DepthAttachment | null;
   stencilBuffer?: boolean;
@@ -51,13 +53,14 @@ interface CubeOptions extends TargetOptions {
 }
 /** Color data accepted by compatibility target readback. */
 export type PixelBuffer = Uint8Array | Uint16Array;
-/** Either a rectangular target or the addressable faces of a cube. */
-export type Target = RenderTarget<CubeTexture>;
+/** A rectangular, layered or cube color destination. */
+export type Target = RenderTarget<Texture>;
 /** Private draw path shared by the renderer and the six-view camera. */
 export const cubeDraw = Symbol("cubeDraw");
 /** Resizable linear RGBA8 or half-float target, with optional depth attachment. */
-export class RenderTarget<T extends CubeTexture = never> {
+export class RenderTarget<T extends Texture = never> {
   readonly isRenderTarget = true;
+  readonly layers?: LayerColor;
   readonly native: NativeTarget;
   #depthTexture: DepthAttachment | null = null;
   constructor(width = 1, height = 1, options: TargetOptions = {}) {
@@ -89,6 +92,10 @@ export class RenderTarget<T extends CubeTexture = never> {
   #attach(texture: DepthAttachment | null, width: number, height: number) {
     if (texture === this.#depthTexture) return;
     if (texture !== null) {
+      if (this.layers)
+        throw new TypeError(
+          "Layered targets cannot attach 2D or cube depth textures.",
+        );
       const cube = this instanceof WebGLCubeRenderTarget;
       if (
         !(texture instanceof DepthTexture) ||
@@ -111,15 +118,20 @@ export class RenderTarget<T extends CubeTexture = never> {
     this.#depthTexture = texture;
   }
   get width() {
-    return this.native.width;
+    return this.layers?.texture.width ?? this.native.width;
   }
   get height() {
-    return this.native.height;
+    return this.layers?.texture.height ?? this.native.height;
   }
   get texture(): NativeTarget["colorTexture"] | T {
     return this.native.colorTexture;
   }
-  setSize(width: number, height: number) {
+  get depth() {
+    return this.layers?.texture.depth ?? 1;
+  }
+  setSize(width: number, height: number, layers = this.depth) {
+    if (this.layers)
+      return this.layers.resize(this.native, width, height, layers);
     const depth = this.#depthTexture;
     if (depth) {
       depth.validate();
@@ -134,12 +146,13 @@ export class RenderTarget<T extends CubeTexture = never> {
       this.#depthTexture.dispose();
       this.#depthTexture = null;
     }
+    this.layers?.texture.dispose();
     this.native.dispose();
   }
 }
 /** Resizable color attachment for WebGL rendering and readback. */
 export class WebGLRenderTarget<
-  T extends CubeTexture = never,
+  T extends Texture = never,
 > extends RenderTarget<T> {
   readonly isWebGLRenderTarget = true;
 }

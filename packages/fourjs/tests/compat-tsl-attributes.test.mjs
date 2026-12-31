@@ -291,3 +291,38 @@ it("binds live fields from strided storage in both captured and referenced TSL i
     },
   );
 });
+
+import { DirectionalLight } from "../src/compat/lights.js";
+import {
+  lightTargetDirection,
+  lightTargetPosition,
+} from "../src/compat/tsl-scene.js";
+
+it("refreshes light target transforms after reparenting and replacing the target", () => {
+  const emitter = new DirectionalLight(),
+    parent = new Object3D();
+  emitter.target.position.set(1, 0, 0);
+  parent.position.set(0, 2, 0);
+  parent.add(emitter.target);
+  draw(
+    lightTargetPosition(emitter).add(lightTargetDirection(emitter)),
+    ({ frame, items, viewport, material }) => {
+      frame.beforeDraw(items[0], viewport, 0, rect);
+      expect([...material.getUniform("fourTransform0_position")]).toEqual([
+        1, 2, 0,
+      ]);
+      expect([...material.getUniform("fourTransform2_viewPosition")]).toEqual([
+        1, 2, -3,
+      ]);
+      emitter.target = new Object3D();
+      emitter.target.position.set(4, 5, 6);
+      frame.beforeDraw(items[1], viewport, 0, rect);
+      expect([...material.getUniform("fourTransform0_position")]).toEqual([
+        4, 5, 6,
+      ]);
+      expect([...material.getUniform("fourTransform2_viewPosition")]).toEqual([
+        4, 5, 3,
+      ]);
+    },
+  );
+});
