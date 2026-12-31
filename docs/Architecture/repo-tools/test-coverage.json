@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1542,
-    "totalTestFiles": 2011,
-    "testedCount": 1333,
+    "totalSourceFiles": 1551,
+    "totalTestFiles": 2012,
+    "testedCount": 1342,
     "untestedCount": 209,
-    "coveragePercent": "86.4",
+    "coveragePercent": "86.5",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1542,
-      "testedActive": 1333,
+      "activeFiles": 1551,
+      "testedActive": 1342,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.4",
+      "percent": "86.5",
       "breakdown": {
         "active_untested": 209
       }
@@ -497,7 +497,11 @@
     "packages/fourjs/src/compat/addons/controls/MapControls.ts",
     "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
     "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+    "packages/fourjs/src/compat/addons/csm/CSM.ts",
+    "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+    "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+    "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -505,6 +509,8 @@
     "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
     "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+    "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+    "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
     "packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts",
     "packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts",
     "packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts",
@@ -526,6 +532,9 @@
     "packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts",
     "packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts",
     "packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts",
+    "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+    "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+    "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
     "packages/fourjs/src/compat/aliases.ts",
     "packages/fourjs/src/compat/animation.ts",
     "packages/fourjs/src/compat/attributes.ts",
@@ -32922,9 +32931,21 @@
     "packages/fourjs/src/compat/addons/controls/TransformControls.ts": [
       "packages/fourjs/tests/compat-transform-controls.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/csm/CSM.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSMHelper.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": [
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
@@ -32951,6 +32972,12 @@
     ],
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts": [
       "packages/fourjs/tests/compat-math.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts": [
       "packages/fourjs/tests/compat-tsl-display-remaining.test.mjs"
@@ -33015,6 +33042,15 @@
     "packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts": [
       "packages/fourjs/tests/compat-tsl-display-remaining.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/utils/UVsDebug.ts": [
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
       "packages/fourjs/tests/compat-aliases.test.mjs",
@@ -33025,6 +33061,7 @@
       "packages/fourjs/tests/compat-animation.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33050,6 +33087,7 @@
     "packages/fourjs/src/compat/attributes.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-loaders.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
@@ -33079,6 +33117,7 @@
       "packages/fourjs/tests/compat-audio.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33102,6 +33141,7 @@
       "packages/fourjs/tests/compat-basic.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
@@ -33131,6 +33171,7 @@
     "packages/fourjs/src/compat/cameras.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33157,6 +33198,7 @@
     "packages/fourjs/src/compat/constants.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33179,6 +33221,7 @@
     "packages/fourjs/src/compat/controls.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33201,6 +33244,7 @@
     "packages/fourjs/src/compat/curves.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
@@ -33223,6 +33267,7 @@
     "packages/fourjs/src/compat/events.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33244,6 +33289,7 @@
     "packages/fourjs/src/compat/file-loader.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
@@ -33268,6 +33314,7 @@
     "packages/fourjs/src/compat/fog.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33293,6 +33340,7 @@
     "packages/fourjs/src/compat/geometry.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-loaders.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
@@ -33321,6 +33369,7 @@
     "packages/fourjs/src/compat/image-loaders.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
@@ -33343,6 +33392,7 @@
     "packages/fourjs/src/compat/image-utils.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
@@ -33374,6 +33424,7 @@
       "packages/fourjs/tests/compat-animation.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33400,6 +33451,7 @@
     "packages/fourjs/src/compat/lights.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33425,6 +33477,7 @@
     "packages/fourjs/src/compat/loader-utils.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-image-loaders.test.mjs",
@@ -33448,6 +33501,7 @@
     "packages/fourjs/src/compat/loaders.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33477,6 +33531,7 @@
       "packages/fourjs/tests/compat-audio.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
@@ -33502,6 +33557,7 @@
     "packages/fourjs/src/compat/math.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
@@ -33530,6 +33586,7 @@
     "packages/fourjs/src/compat/mesh.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33559,6 +33616,7 @@
       "packages/fourjs/tests/compat-audio.test.mjs",
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33589,6 +33647,7 @@
     "packages/fourjs/src/compat/raycaster.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33612,6 +33671,7 @@
     "packages/fourjs/src/compat/renderer.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33635,6 +33695,7 @@
     "packages/fourjs/src/compat/shapes.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-curves.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
@@ -33658,6 +33719,7 @@
     "packages/fourjs/src/compat/standard.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
@@ -33683,6 +33745,7 @@
     "packages/fourjs/src/compat/texture.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
@@ -33712,6 +33775,7 @@
     "packages/fourjs/src/compat/three.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -33733,6 +33797,7 @@
     "packages/fourjs/src/compat/time.ts": [
       "packages/fourjs/tests/compat-cameras.test.mjs",
       "packages/fourjs/tests/compat-constants.test.mjs",
+      "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "packages/fourjs/tests/compat-geometry-streams.test.mjs",
       "packages/fourjs/tests/compat-geometry.test.mjs",
       "packages/fourjs/tests/compat-interpolants.test.mjs",
@@ -273904,6 +273969,46 @@
       "packages/fourjs/src/compat/interpolant.ts",
       "packages/fourjs/src/compat/webgpu.ts",
       "packages/fourjs/src/compat/webgpu-lights.ts"
+    ],
+    "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/UVsDebug.ts"
     ],
     "packages/fourjs/tests/compat-curves.test.mjs": [
       "packages/fourjs/src/compat/curves.ts",
