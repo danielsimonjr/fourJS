@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4427,
+    "totalFiles": 4430,
     "totalModules": 6,
-    "totalExports": 14638
+    "totalExports": 14646
   },
   "modules": {
     "benchmarks": {
@@ -4182,9 +4182,14 @@
               "CompletionItemKind",
               "Range",
               "getDefaultLanguageRegistry",
+              "getDefaultMarkerService",
+              "getDefaultModelRegistry",
+              "registerJsLanguageFeatures",
               "CompletionItem",
               "EditorDisposable",
-              "LanguageRegistry"
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry"
             ],
             "typeOnly": false
           }
@@ -50471,6 +50476,31 @@
         ],
         "exports": []
       },
+      "packages/ui/tests/editor-js-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "CompletionTriggerKind",
+              "DocumentHighlightKind",
+              "LanguageRegistry",
+              "MarkerService",
+              "MarkerSeverity",
+              "ModelRegistry",
+              "Position",
+              "SymbolKind",
+              "Uri",
+              "analyzeJsText",
+              "registerJsLanguageFeatures"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/ui/tests/editor-json-service.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -79922,6 +79952,49 @@
           {
             "file": "examples/editor/gltf-extension.ts",
             "imports": ["usesDraco"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry",
+              "Uri"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-intellisense.ts",
+            "imports": ["registerEditorScriptIntelliSense"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMesh", "TraceWorld"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "Vec", "ViewSettings"],
             "typeOnly": false
           }
         ],
@@ -147323,6 +147396,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/js-language-service.ts",
+            "imports": [
+              "analyzeJsText",
+              "registerJsLanguageFeatures",
+              "JsAnalysisResult",
+              "JsLanguageServiceOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -147873,6 +147956,10 @@
           "HtmlAnalysisResult",
           "HtmlFormatOptions",
           "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
           "editor"
         ]
       },
@@ -148808,6 +148895,73 @@
           "analyzeHtmlText",
           "formatHtmlText",
           "registerHtmlLanguageFeatures"
+        ]
+      },
+      "packages/ui/src/editor/language/js-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/model-registry.ts",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/language/json-language-service.ts": {
@@ -153496,19 +153650,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4427,
-    "totalSourceFiles": 4427,
+    "totalTypeScriptFiles": 4430,
+    "totalSourceFiles": 4430,
     "totalModules": 6,
-    "totalLinesOfCode": 1160392,
-    "totalExports": 14638,
+    "totalLinesOfCode": 1162055,
+    "totalExports": 14646,
     "entryRoots": 78,
-    "reachableFiles": 1493,
+    "reachableFiles": 1494,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2222,
+    "totalTypeOnlyImports": 2225,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -153517,12 +153671,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
-    "totalInterfaces": 1994,
-    "totalFunctions": 3809,
+    "totalInterfaces": 1996,
+    "totalFunctions": 3811,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,
-    "totalReExports": 5325
+    "totalReExports": 5329
   },
   "reachability": {
     "roots": [
@@ -153605,7 +153759,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1493,
+    "reachableCount": 1494,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

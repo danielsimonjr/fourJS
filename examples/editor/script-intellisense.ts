@@ -3,9 +3,14 @@ import {
   CompletionItemKind,
   Range,
   getDefaultLanguageRegistry,
+  getDefaultMarkerService,
+  getDefaultModelRegistry,
+  registerJsLanguageFeatures,
   type CompletionItem,
   type EditorDisposable,
   type LanguageRegistry,
+  type MarkerService,
+  type ModelRegistry,
 } from "fourJS/ui/editor";
 
 interface SymbolDoc {
@@ -316,12 +321,21 @@ function toCompletionItem(doc: SymbolDoc, range: Range): CompletionItem {
 }
 
 /**
- * Registers completion and hover providers for the isolated fourJS editor
- * script API in `@fourjs/ui/editor`.
+ * Registers live JavaScript language features (syntax diagnostics, document
+ * symbols, folding, highlights) plus completion and hover providers for the
+ * isolated fourJS editor script API in `@fourjs/ui/editor`.
  */
 export function registerEditorScriptIntelliSense(
   registry: LanguageRegistry = getDefaultLanguageRegistry(),
+  modelRegistry: ModelRegistry = getDefaultModelRegistry(),
+  markerService: MarkerService = getDefaultMarkerService(),
 ): EditorDisposable {
+  const jsFeatures = registerJsLanguageFeatures({
+    registry,
+    modelRegistry,
+    markerService,
+    languageIds: ["javascript"],
+  });
   const completion = registry.registerCompletionItemProvider("javascript", {
     triggerCharacters: ["."],
     provideCompletionItems(model, position) {
@@ -376,6 +390,7 @@ export function registerEditorScriptIntelliSense(
 
   return {
     dispose() {
+      jsFeatures.dispose();
       completion.dispose();
       hover.dispose();
     },

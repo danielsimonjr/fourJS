@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4427,
+  "totalFiles": 4430,
   "byDisposition": {
-    "reachable": 1414,
+    "reachable": 1415,
     "build-entry": 79,
     "test-only": 4,
     "orphan": 12,
-    "test": 2620,
+    "test": 2622,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,12 +15,12 @@
     "benchmarks": 33,
     "examples": 170,
     "config": 22,
-    "tests": 2620,
-    "src": 1509,
+    "tests": 2622,
+    "src": 1510,
     "tools": 73
   },
   "byPackage": {
-    "(root)": 1303,
+    "(root)": 1304,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 146,
+    "@fourjs/ui": 148,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -769,7 +769,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 705
+      "loc": 852
     },
     {
       "file": "examples/editor/playback-api.js",
@@ -881,7 +881,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 383
+      "loc": 398
     },
     {
       "file": "examples/editor/script-runtime.ts",
@@ -22287,7 +22287,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 697
+      "loc": 704
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22414,6 +22414,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 1034
+    },
+    {
+      "file": "packages/ui/src/editor/language/js-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 978
     },
     {
       "file": "packages/ui/src/editor/language/json-language-service.ts",
@@ -22981,6 +22988,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1512
+    },
+    {
+      "file": "packages/ui/tests/editor-js-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 359
     },
     {
       "file": "packages/ui/tests/editor-json-service.test.ts",
@@ -29470,6 +29484,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 563
+    },
+    {
+      "file": "tests/integration/editor-script-diagnostics-and-trace-parity.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 157
     },
     {
       "file": "tests/integration/editor-sprites.test.ts",

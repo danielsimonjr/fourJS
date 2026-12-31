@@ -72167,6 +72167,16 @@
             "reExport": true
           },
           {
+            "file": "./language/js-language-service.js",
+            "imports": [
+              "analyzeJsText",
+              "registerJsLanguageFeatures",
+              "JsAnalysisResult",
+              "JsLanguageServiceOptions"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./code-editor.js",
             "imports": ["createEditor"]
           },
@@ -72708,6 +72718,10 @@
           "HtmlAnalysisResult",
           "HtmlFormatOptions",
           "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions",
           "editor"
         ],
         "reExported": [
@@ -73181,7 +73195,11 @@
           "registerHtmlLanguageFeatures",
           "HtmlAnalysisResult",
           "HtmlFormatOptions",
-          "HtmlLanguageServiceOptions"
+          "HtmlLanguageServiceOptions",
+          "analyzeJsText",
+          "registerJsLanguageFeatures",
+          "JsAnalysisResult",
+          "JsLanguageServiceOptions"
         ],
         "constants": ["editor"]
       },
@@ -74240,6 +74258,65 @@
           "formatHtmlText",
           "registerHtmlLanguageFeatures"
         ]
+      },
+      "packages/ui/src/editor/language/js-language-service.ts": {
+        "description": "Built-in pure-TypeScript JavaScript/TypeScript language service for `@fourjs/ui/editor`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/model-registry.js",
+            "imports": ["getDefaultModelRegistry", "ModelRegistry"]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IRange"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["analyzeJsText", "registerJsLanguageFeatures"],
+        "interfaces": ["JsAnalysisResult", "JsLanguageServiceOptions"],
+        "functions": ["analyzeJsText", "registerJsLanguageFeatures"]
       },
       "packages/ui/src/editor/language/json-language-service.ts": {
         "description": "Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.",
@@ -79173,6 +79250,7 @@
         "packages/ui/src/editor/language/folding-indent.ts",
         "packages/ui/src/editor/language/folding.ts",
         "packages/ui/src/editor/language/html-language-service.ts",
+        "packages/ui/src/editor/language/js-language-service.ts",
         "packages/ui/src/editor/language/json-language-service.ts",
         "packages/ui/src/editor/language/language-config.ts",
         "packages/ui/src/editor/language/language-registry-store.ts",
