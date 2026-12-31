@@ -8,7 +8,7 @@ import {
 export const HorizontalTiltShiftShader = createTypedShaderDescriptor(
   "HorizontalTiltShiftShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     h: { value: 1.0 / 512.0 },
     r: { value: 0.35 },
   },

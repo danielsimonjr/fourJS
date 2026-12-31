@@ -8,7 +8,7 @@ import {
 export const VerticalBlurShader = createTypedShaderDescriptor(
   "VerticalBlurShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     v: { value: 1.0 / 512.0 },
   },
   (uniforms) =>

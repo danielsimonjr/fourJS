@@ -10,7 +10,7 @@ const MIRROR_SIDES: readonly MirrorSide[] = ["left", "right", "top", "bottom"];
 export const MirrorShader = createTypedShaderDescriptor(
   "MirrorShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     side: { value: 1 },
   },
   (uniforms) => {

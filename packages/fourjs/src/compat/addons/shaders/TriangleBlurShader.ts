@@ -9,7 +9,7 @@ import {
 export const TriangleBlurShader = createTypedShaderDescriptor(
   "TriangleBlurShader",
   {
-    texture: { value: null as unknown },
+    texture: { value: null },
     delta: { value: new Vector2(1, 1) },
   },
   (uniforms) =>

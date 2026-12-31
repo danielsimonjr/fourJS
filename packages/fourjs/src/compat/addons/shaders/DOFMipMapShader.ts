@@ -13,7 +13,7 @@ function isNative2DTexture(value: unknown): value is NativeTexture {
     typeof value === "object" &&
     value !== null &&
     "dimension" in value &&
-    (value as { dimension: unknown }).dimension === "2d"
+    value.dimension === "2d"
   );
 }
 
@@ -21,8 +21,8 @@ function isNative2DTexture(value: unknown): value is NativeTexture {
 export const DOFMipMapShader = createTypedShaderDescriptor(
   "DOFMipMapShader",
   {
-    tColor: { value: null as unknown },
-    tDepth: { value: null as unknown },
+    tColor: { value: null },
+    tDepth: { value: null },
     focus: { value: 1.0 },
     maxblur: { value: 1.0 },
   },

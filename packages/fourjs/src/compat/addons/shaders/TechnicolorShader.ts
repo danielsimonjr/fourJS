@@ -5,7 +5,7 @@ import { createTypedShaderDescriptor } from "./typed-shader-descriptor.js";
 export const TechnicolorShader = createTypedShaderDescriptor(
   "TechnicolorShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
   },
   () => createTechnicolorEffect(),
 );

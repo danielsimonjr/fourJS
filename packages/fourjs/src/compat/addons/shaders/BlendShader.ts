@@ -9,8 +9,8 @@ import {
 export const BlendShader = createTypedShaderDescriptor(
   "BlendShader",
   {
-    tDiffuse1: { value: null as unknown },
-    tDiffuse2: { value: null as unknown },
+    tDiffuse1: { value: null },
+    tDiffuse2: { value: null },
     mixRatio: { value: 0.5 },
     opacity: { value: 1.0 },
   },

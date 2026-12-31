@@ -8,7 +8,7 @@ import {
 export const BrightnessContrastShader = createTypedShaderDescriptor(
   "BrightnessContrastShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     brightness: { value: 0 },
     contrast: { value: 0 },
   },

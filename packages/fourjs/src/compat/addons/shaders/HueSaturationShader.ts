@@ -8,7 +8,7 @@ import {
 export const HueSaturationShader = createTypedShaderDescriptor(
   "HueSaturationShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     hue: { value: 0 },
     saturation: { value: 0 },
   },

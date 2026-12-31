@@ -18,7 +18,7 @@ function getLuminosityGraph(): ShaderGraph {
 export const LuminosityShader = createTypedShaderDescriptor(
   "LuminosityShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
   },
   () => ({
     kind: "graph",

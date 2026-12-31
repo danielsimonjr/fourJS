@@ -8,7 +8,7 @@ import {
 export const SepiaShader = createTypedShaderDescriptor(
   "SepiaShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     amount: { value: 1.0 },
   },
   (uniforms) => createSepiaEffect(readNumberUniform(uniforms, "amount", 1.0)),

@@ -10,7 +10,7 @@ import {
 export const LuminosityHighPassShader = createTypedShaderDescriptor(
   "LuminosityHighPassShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     luminosityThreshold: { value: 1.0 },
     smoothWidth: { value: 1.0 },
     defaultColor: { value: new Color(0x000000) },

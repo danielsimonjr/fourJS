@@ -7,7 +7,7 @@ import {
 export const OutputShader = createTypedShaderDescriptor(
   "OutputShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     toneMappingExposure: { value: 1 },
   },
   (uniforms, ctx) => ({

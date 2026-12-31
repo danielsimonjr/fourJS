@@ -7,7 +7,7 @@ import {
 export const ACESFilmicToneMappingShader = createTypedShaderDescriptor(
   "ACESFilmicToneMappingShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     exposure: { value: 1.0 },
   },
   (uniforms) => ({

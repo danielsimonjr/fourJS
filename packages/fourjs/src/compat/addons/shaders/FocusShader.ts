@@ -8,7 +8,7 @@ import {
 export const FocusShader = createTypedShaderDescriptor(
   "FocusShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     screenWidth: { value: 1024 },
     screenHeight: { value: 1024 },
     sampleDistance: { value: 0.94 },

@@ -9,7 +9,7 @@ import {
 export const ColorifyShader = createTypedShaderDescriptor(
   "ColorifyShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     color: { value: new Color(0xffffff) },
   },
   (uniforms) =>

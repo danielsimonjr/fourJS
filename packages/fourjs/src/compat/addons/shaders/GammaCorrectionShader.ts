@@ -5,7 +5,7 @@ import { createTypedShaderDescriptor } from "./typed-shader-descriptor.js";
 export const GammaCorrectionShader = createTypedShaderDescriptor(
   "GammaCorrectionShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
   },
   () => OUTPUT_TRANSFORM_EFFECT,
 );

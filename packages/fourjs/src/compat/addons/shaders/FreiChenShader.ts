@@ -9,7 +9,7 @@ import {
 export const FreiChenShader = createTypedShaderDescriptor(
   "FreiChenShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     aspect: { value: new Vector2(512, 512) },
   },
   (uniforms, ctx) => {

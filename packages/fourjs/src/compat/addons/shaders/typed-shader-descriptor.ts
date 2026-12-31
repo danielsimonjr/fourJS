@@ -177,7 +177,7 @@ function isRenderTargetTexture(value: unknown): value is RenderTargetTexture {
     typeof value === "object" &&
     value !== null &&
     "isRenderTargetTexture" in value &&
-    (value as { isRenderTargetTexture: unknown }).isRenderTargetTexture === true
+    value.isRenderTargetTexture === true
   );
 }
 
@@ -187,7 +187,7 @@ export function resolveRenderTargetTexture(
 ): RenderTargetTexture | null {
   if (typeof value !== "object" || value === null) return null;
   if ("native" in value) {
-    return resolveRenderTargetTexture((value as { native: unknown }).native);
+    return resolveRenderTargetTexture(value.native);
   }
   return isRenderTargetTexture(value) ? value : null;
 }
@@ -198,7 +198,7 @@ export function resolveNativeTexture(
 ): NativeTexture | RenderTargetTexture | null {
   if (typeof value !== "object" || value === null) return null;
   if ("native" in value) {
-    return resolveNativeTexture((value as { native: unknown }).native);
+    return resolveNativeTexture(value.native);
   }
   if (isRenderTargetTexture(value)) {
     return value;

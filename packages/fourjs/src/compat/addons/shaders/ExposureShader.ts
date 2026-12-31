@@ -8,7 +8,7 @@ import {
 export const ExposureShader = createTypedShaderDescriptor(
   "ExposureShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     exposure: { value: 1.0 },
   },
   (uniforms) =>

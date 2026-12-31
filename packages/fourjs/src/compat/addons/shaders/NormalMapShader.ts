@@ -10,7 +10,7 @@ import {
 export const NormalMapShader = createTypedShaderDescriptor(
   "NormalMapShader",
   {
-    heightMap: { value: null as unknown },
+    heightMap: { value: null },
     resolution: { value: new Vector2(512, 512) },
     scale: { value: new Vector2(1, 1) },
     height: { value: 0.05 },

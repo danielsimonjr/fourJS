@@ -8,7 +8,7 @@ import {
 export const VignetteShader = createTypedShaderDescriptor(
   "VignetteShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     offset: { value: 1.0 },
     darkness: { value: 1.0 },
   },

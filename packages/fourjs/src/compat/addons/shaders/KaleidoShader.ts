@@ -8,7 +8,7 @@ import {
 export const KaleidoShader = createTypedShaderDescriptor(
   "KaleidoShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     sides: { value: 6.0 },
     angle: { value: 0.0 },
   },

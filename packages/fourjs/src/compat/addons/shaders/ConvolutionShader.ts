@@ -22,7 +22,7 @@ function readKernel(raw: unknown): number[] {
 export const ConvolutionShader = createTypedShaderDescriptor(
   "ConvolutionShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     uImageIncrement: { value: new Vector2(0.001953125, 0.0) },
     cKernel: { value: [] as number[] },
   },

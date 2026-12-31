@@ -8,7 +8,7 @@ import {
 export const RGBShiftShader = createTypedShaderDescriptor(
   "RGBShiftShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     amount: { value: 0.005 },
     angle: { value: 0.0 },
   },

@@ -9,7 +9,7 @@ import {
 export const SobelOperatorShader = createTypedShaderDescriptor(
   "SobelOperatorShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     resolution: { value: new Vector2(512, 512) },
   },
   (uniforms, ctx) => {

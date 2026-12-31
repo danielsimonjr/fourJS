@@ -5,7 +5,7 @@ import { createTypedShaderDescriptor } from "./typed-shader-descriptor.js";
 export const FXAAShader = createTypedShaderDescriptor(
   "FXAAShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     resolution: { value: new Vector2(1 / 1024, 1 / 512) },
   },
   () => ({ kind: "fxaa" }),

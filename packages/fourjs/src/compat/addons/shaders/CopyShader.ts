@@ -8,7 +8,7 @@ import {
 export const CopyShader = createTypedShaderDescriptor(
   "CopyShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     opacity: { value: 1.0 },
   },
   (uniforms) => createCopyEffect(readNumberUniform(uniforms, "opacity", 1.0)),

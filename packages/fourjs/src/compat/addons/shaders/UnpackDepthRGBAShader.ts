@@ -8,7 +8,7 @@ import {
 export const UnpackDepthRGBAShader = createTypedShaderDescriptor(
   "UnpackDepthRGBAShader",
   {
-    tDiffuse: { value: null as unknown },
+    tDiffuse: { value: null },
     opacity: { value: 1.0 },
   },
   (uniforms) =>
