@@ -8,6 +8,42 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility WebGPU and TSL pipeline, storage, and physical accessor expansion
+
+- Expand `three/webgpu` (+18 exports to 485/637) and `three/tsl` (+82 exports to 574/819) backed by native `@fourjs/materials` and `@fourjs/render`: `PassNode`, `ToonOutlinePassNode`, `pass`, `depthPass`, `passTexture`, `toonOutlinePass`, `ReflectorNode`, `reflector`, `RTTNode`, `rtt`, `convertToTexture`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `InspectorBase`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray` (WebGPU-only per §82), `storageTexture`/`storageTexture3D`, `buffer`, `dynamicBufferAttribute`/`instancedBufferAttribute`/`instancedDynamicBufferAttribute`, `uniformTexture`/`uniformCubeTexture`, `userData`/`rendererReference`/`referenceBuffer`, `backgroundIntensity`/`backgroundBlurriness`/`backgroundRotation`, `velocity`/`positionPrevious`, `clipping`/`clippingAlpha`/`hardwareClipping`, `subBuild`, `vertexStage`, `property`/`varyingProperty`/`parameter`/`label`/`setName`/`inspect`/`uniformFlow`/`mergeContext`/`stack`/`replaceDefaultUV`, 21 remaining live physical `material*` accessors, `NodeError`, `StackTrace`, `ChainMap`, r187 node enums/constants (`NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`), and `Three_TSL`.
+- Memoize `uv(0)` and `uv(1)` in `tsl-core.ts` so `replaceDefaultUV` and `overrideNode(uv(), ...)` substitute default UV reads across expressions.
+
+### 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers, utilities and CurveModifier
+
+- Add 13 native-backed `three/addons/*` routes delegating to `fourJS` and `@fourjs/render`: `objects/Reflector`, `objects/Refractor`, `objects/Water`, `objects/Water2`, `objects/ReflectorForSSRPass`, `renderers/CSS2DRenderer` (`CSS2DObject`, `CSS2DRenderer`), `renderers/CSS3DRenderer` (`CSS3DObject`, `CSS3DSprite`, `CSS3DRenderer`), `effects/AsciiEffect`, `helpers/TextureHelper`, `helpers/LightProbeHelper`, `utils/ShadowMapViewer`, `utils/SceneOptimizer`, and `modifiers/CurveModifier` (`Flow`, `InstancedFlow`).
+
+### 2026-12-31 — Compatibility postprocessing passes (29 of 30 r187 routes)
+
+- Add 16 native-backed `three/addons/postprocessing/*` routes delegating to `@fourjs/render`: `SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, and `MaskPass` / `ClearMaskPass`.
+- Support `MaskPass` / `ClearMaskPass` coverage-mask scoping inside `EffectComposer`.
+
+### 2026-12-30 — Compatibility scene objects, helpers and core utilities
+
+- Export `marchingCubesCases` from `@fourjs/geometry`.
+- Add 14 native-backed `three/addons/*` routes: `objects/Sky`, `objects/GroundedSkybox`, `objects/ShadowMesh`, `objects/Lensflare`, `objects/MarchingCubes`, `helpers/PositionalAudioHelper`, `helpers/AnimationPathHelper`, `helpers/ViewHelper`, `utils/ColorUtils`, `utils/GeometryUtils`, `utils/CameraUtils`, `utils/SortUtils`, `utils/WorkerPool`, and `utils/unwrapUVs`.
+
+### 2026-12-30 — Compatibility DRACOExporter and remaining native-backed loaders
+
+- Add 12 `three/addons/*` routes backed by native `@fourjs/assets`, `@fourjs/geometry`, and `fourJS` codecs: `DRACOExporter` (completing `three/addons/exporters/*` 8/8), `3DMLoader` (`Rhino3dmLoader`), `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, and `GaussianSplatPLYLoader`.
+
+### 2026-12-30 — Compatibility scene loaders, USDZExporter and CurveExtras
+
+- Add 11 `three/addons/*` routes backed by native `@fourjs/assets` and `fourJS` scene decoders/exporters: `FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, and `CurveExtras` (all 14 r187 parametric curves, bringing `three/addons/curves/` to 5/5).
+
+### 2026-12-30 — Compatibility WebGPU and TSL core parity
+
+- Add `three/webgpu` exports: `TSL` namespace, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, and `NodeUtils`.
+- Add `three/tsl` exports: `Color4`, `CubeRenderTarget`, `NodeMaterial`, `QuadMesh`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `NodeMaterialObserver`, bounded `Loop`/`Break`/`Continue` and `Discard`, 22 live `material*` accessors, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters (`Basic*`, `PCF*`, `Point*`, `VSM*`), `sample`, `defined`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`, and `NodeUtils` helpers.
+
+### 2026-12-30 — Compatibility SkeletonUtils, SceneUtils, geometry modifiers and RectAreaLightHelper
+
+- Add `three/addons/utils/SkeletonUtils.js` (`clone`, `retarget`, `retargetClip`), `SceneUtils.js` (8 scene/instancing/traversal helpers), `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js` (backed by native `@fourjs/geometry`), and `helpers/RectAreaLightHelper.js`.
+
 ### 2026-12-30 — Compatibility DRACOLoader, KTX2Loader, PVRLoader, SVGLoader and glTF codec wiring
 
 - Add `three/addons/loaders/DRACOLoader.js`, `KTX2Loader.js`, `PVRLoader.js` and `SVGLoader.js` backed by native `@fourjs/assets` and `@fourjs/geometry` decoders, plus synchronous `parsePvr` in `@fourjs/assets`.
