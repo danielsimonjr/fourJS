@@ -16,7 +16,10 @@ import type { ClipboardController } from "./interaction/clipboard-ime.js";
 import type { Position, Range } from "./model/primitives.js";
 import type { ITextModel } from "./model/text-model-types.js";
 import type { EditorDisposable } from "./model/uri-events.js";
-import type { EditorDOMRenderer } from "./view/dom-renderer.js";
+import type {
+  EditorDOMElementLike,
+  EditorDOMRenderer,
+} from "./view/dom-renderer.js";
 import type { ContextMenuController } from "./widgets/context-menu.js";
 import type { EditorWidgetsHostCallbacks } from "./widgets/editor-widgets-host.js";
 import type {
@@ -102,6 +105,12 @@ export interface CodeEditorDOMBridgeHost {
   handleDOMCut(write: (text: string) => void): void;
   type(text: string): void;
   closeContextMenu(): void;
+  handleFoldGutterClick?(lineNumber: number): void;
+  handleStickyLineClick?(lineNumber: number): void;
+  handleMinimapScroll?(localY: number): void;
+  handleVerticalScrollbarScroll?(ratio: number): void;
+  handleHorizontalScrollbarScroll?(ratio: number): void;
+  handleLightbulbClick?(): void;
 }
 
 function toKeyEventLike(ev: DOMKeyboardEventLike): KeyEventLike {
@@ -117,6 +126,49 @@ function toKeyEventLike(ev: DOMKeyboardEventLike): KeyEventLike {
   };
 }
 
+type PointerDragMode =
+  "none" | "selection" | "minimap" | "v-scrollbar" | "h-scrollbar";
+
+function readStylePx(
+  el: EditorDOMElementLike,
+  prop: "top" | "left" | "width" | "height",
+): number {
+  const raw = el.style[prop];
+  if (typeof raw !== "string") return 0;
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function findChromeTarget(
+  target: unknown,
+  rootEl: EditorDOMElementLike,
+): { readonly role: string; readonly element: EditorDOMElementLike } | null {
+  let node = target as EditorDOMElementLike | null | undefined;
+  while (
+    node &&
+    typeof node === "object" &&
+    typeof node.getAttribute === "function"
+  ) {
+    const role = node.getAttribute("data-four-editor");
+    if (
+      role === "fold" ||
+      role === "sticky-line" ||
+      role === "lightbulb" ||
+      role === "minimap-slider" ||
+      role === "minimap" ||
+      role === "v-scrollbar-thumb" ||
+      role === "v-scrollbar" ||
+      role === "h-scrollbar-thumb" ||
+      role === "h-scrollbar"
+    ) {
+      return { role, element: node };
+    }
+    if (node === rootEl) return null;
+    node = node.parentElement ?? null;
+  }
+  return null;
+}
+
 /**
  * Attaches live DOM event listeners to an {@link EditorDOMRenderer} and tears
  * every listener down cleanly on {@link dispose}.
@@ -125,7 +177,8 @@ export class CodeEditorDOMBridge implements EditorDisposable {
   readonly #host: CodeEditorDOMBridgeHost;
   readonly #unsubs: (() => void)[] = [];
   #composing = false;
-  #dragging = false;
+  #dragMode: PointerDragMode = "none";
+  #dragGrabOffset = 0;
   #lastHoverLine = -1;
   #lastHoverCol = -1;
   #disposed = false;
@@ -136,6 +189,12 @@ export class CodeEditorDOMBridge implements EditorDisposable {
     const rootEl = renderer.getRootElement();
     const inputEl = renderer.getInputElement();
     const contentEl = renderer.getContentLayer();
+    const minimapEl = renderer.getMinimapLayer();
+    const minimapSliderEl = renderer.getMinimapSliderElement();
+    const vBarEl = renderer.getVerticalScrollbarLayer();
+    const vThumbEl = renderer.getVerticalScrollbarThumbElement();
+    const hBarEl = renderer.getHorizontalScrollbarLayer();
+    const hThumbEl = renderer.getHorizontalScrollbarThumbElement();
 
     const listen = (
       target: {
@@ -282,6 +341,38 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       }
     });
 
+    const applyVerticalScroll = (clientY: number): void => {
+      const rect = vBarEl.getBoundingClientRect?.();
+      const trackTop = rect ? rect.top : 0;
+      const trackHeight =
+        rect && rect.height > 0 ? rect.height : readStylePx(vBarEl, "height");
+      const thumbHeight = readStylePx(vThumbEl, "height");
+      const maxTravel = Math.max(0, trackHeight - thumbHeight);
+      if (maxTravel <= 0) return;
+      const desiredTop = clientY - trackTop - this.#dragGrabOffset;
+      const ratio = Math.max(0, Math.min(1, desiredTop / maxTravel));
+      this.#host.handleVerticalScrollbarScroll?.(ratio);
+    };
+
+    const applyHorizontalScroll = (clientX: number): void => {
+      const rect = hBarEl.getBoundingClientRect?.();
+      const trackLeft = rect ? rect.left : readStylePx(hBarEl, "left");
+      const trackWidth =
+        rect && rect.width > 0 ? rect.width : readStylePx(hBarEl, "width");
+      const thumbWidth = readStylePx(hThumbEl, "width");
+      const maxTravel = Math.max(0, trackWidth - thumbWidth);
+      if (maxTravel <= 0) return;
+      const desiredLeft = clientX - trackLeft - this.#dragGrabOffset;
+      const ratio = Math.max(0, Math.min(1, desiredLeft / maxTravel));
+      this.#host.handleHorizontalScrollbarScroll?.(ratio);
+    };
+
+    const applyMinimapScroll = (clientY: number): void => {
+      const rect = minimapEl.getBoundingClientRect?.();
+      const top = rect ? rect.top : 0;
+      this.#host.handleMinimapScroll?.(clientY - top - this.#dragGrabOffset);
+    };
+
     // Pointer / selection / hover / wheel / context menu on root
     listen(rootEl, "mousedown", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
@@ -292,14 +383,102 @@ export class CodeEditorDOMBridge implements EditorDisposable {
         return;
       }
       this.#host.closeContextMenu();
-      const { x, y } = relativeCoords(ev);
-      if ((ev.button ?? 0) === 0) {
+      const button = ev.button ?? 0;
+      if (button === 0) {
+        const chrome = findChromeTarget(ev.target, rootEl);
+        if (chrome !== null) {
+          if (chrome.role === "lightbulb") {
+            ev.preventDefault?.();
+            this.#host.handleLightbulbClick?.();
+            return;
+          }
+          if (chrome.role === "fold") {
+            const state = chrome.element.getAttribute("data-fold-state");
+            const line = Number.parseInt(
+              chrome.element.getAttribute("data-model-line") ?? "",
+              10,
+            );
+            if (
+              (state === "collapsed" || state === "expanded") &&
+              Number.isInteger(line) &&
+              line >= 1
+            ) {
+              ev.preventDefault?.();
+              this.#host.handleFoldGutterClick?.(line);
+              return;
+            }
+          }
+          if (chrome.role === "sticky-line") {
+            const line = Number.parseInt(
+              chrome.element.getAttribute("data-model-line") ?? "",
+              10,
+            );
+            if (Number.isInteger(line) && line >= 1) {
+              ev.preventDefault?.();
+              this.#host.handleStickyLineClick?.(line);
+              return;
+            }
+          }
+          if (chrome.role === "minimap" || chrome.role === "minimap-slider") {
+            ev.preventDefault?.();
+            const rect = minimapEl.getBoundingClientRect?.();
+            const localY = (ev.clientY ?? 0) - (rect ? rect.top : 0);
+            const sliderTop = readStylePx(minimapSliderEl, "top");
+            const sliderHeight = readStylePx(minimapSliderEl, "height");
+            this.#dragMode = "minimap";
+            if (chrome.role === "minimap-slider" && sliderHeight > 0) {
+              this.#dragGrabOffset = localY - (sliderTop + sliderHeight / 2);
+            } else {
+              this.#dragGrabOffset = 0;
+              applyMinimapScroll(ev.clientY ?? 0);
+            }
+            return;
+          }
+          if (
+            chrome.role === "v-scrollbar" ||
+            chrome.role === "v-scrollbar-thumb"
+          ) {
+            ev.preventDefault?.();
+            const rect = vBarEl.getBoundingClientRect?.();
+            const localY = (ev.clientY ?? 0) - (rect ? rect.top : 0);
+            const thumbTop = readStylePx(vThumbEl, "top");
+            const thumbHeight = readStylePx(vThumbEl, "height");
+            this.#dragMode = "v-scrollbar";
+            if (chrome.role === "v-scrollbar-thumb" && thumbHeight > 0) {
+              this.#dragGrabOffset = localY - thumbTop;
+            } else {
+              this.#dragGrabOffset = thumbHeight / 2;
+              applyVerticalScroll(ev.clientY ?? 0);
+            }
+            return;
+          }
+          if (
+            chrome.role === "h-scrollbar" ||
+            chrome.role === "h-scrollbar-thumb"
+          ) {
+            ev.preventDefault?.();
+            const rect = hBarEl.getBoundingClientRect?.();
+            const trackLeft = rect ? rect.left : readStylePx(hBarEl, "left");
+            const localX = (ev.clientX ?? 0) - trackLeft;
+            const thumbLeft = readStylePx(hThumbEl, "left");
+            const thumbWidth = readStylePx(hThumbEl, "width");
+            this.#dragMode = "h-scrollbar";
+            if (chrome.role === "h-scrollbar-thumb" && thumbWidth > 0) {
+              this.#dragGrabOffset = localX - thumbLeft;
+            } else {
+              this.#dragGrabOffset = thumbWidth / 2;
+              applyHorizontalScroll(ev.clientX ?? 0);
+            }
+            return;
+          }
+        }
         // Keep focus on the hidden textarea when the content itself is hit.
         ev.preventDefault?.();
-        this.#dragging = true;
+        this.#dragMode = "selection";
       }
+      const { x, y } = relativeCoords(ev);
       this.#host.handleMouseDown(x, y, {
-        button: ev.button ?? 0,
+        button,
         detail: ev.detail ?? 1,
         altKey: Boolean(ev.altKey),
         ctrlKey: Boolean(ev.ctrlKey),
@@ -308,10 +487,28 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       });
     });
 
+    const handleChromeMove = (ev: DOMMouseEventLike): boolean => {
+      if (this.#dragMode === "minimap") {
+        applyMinimapScroll(ev.clientY ?? 0);
+        return true;
+      }
+      if (this.#dragMode === "v-scrollbar") {
+        applyVerticalScroll(ev.clientY ?? 0);
+        return true;
+      }
+      if (this.#dragMode === "h-scrollbar") {
+        applyHorizontalScroll(ev.clientX ?? 0);
+        return true;
+      }
+      return false;
+    };
+
     listen(rootEl, "mousemove", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
       const ev = raw as DOMMouseEventLike;
-      if (!this.#dragging && this.#host.isWidgetTarget(ev.target)) {
+      if (handleChromeMove(ev)) return;
+      const dragging = this.#dragMode === "selection";
+      if (!dragging && this.#host.isWidgetTarget(ev.target)) {
         return;
       }
       const { x, y } = relativeCoords(ev);
@@ -323,7 +520,7 @@ export class CodeEditorDOMBridge implements EditorDisposable {
         metaKey: Boolean(ev.metaKey),
       });
       if (
-        !this.#dragging &&
+        !dragging &&
         this.#host.getOptions().hover.enabled &&
         res.position !== null
       ) {
@@ -338,11 +535,36 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       }
     });
 
+    listen(
+      renderer.getDocument() as Parameters<typeof listen>[0],
+      "mousemove",
+      (raw) => {
+        if (this.#disposed || this.#host.isDisposed()) return;
+        if (
+          this.#dragMode === "minimap" ||
+          this.#dragMode === "v-scrollbar" ||
+          this.#dragMode === "h-scrollbar"
+        ) {
+          handleChromeMove(raw as DOMMouseEventLike);
+        }
+      },
+    );
+
     const releaseMouse = (raw: unknown): void => {
       if (this.#disposed || this.#host.isDisposed()) return;
       const ev = raw as DOMMouseEventLike;
-      if (!this.#dragging && this.#host.isWidgetTarget(ev.target)) return;
-      this.#dragging = false;
+      if (
+        this.#dragMode === "minimap" ||
+        this.#dragMode === "v-scrollbar" ||
+        this.#dragMode === "h-scrollbar"
+      ) {
+        this.#dragMode = "none";
+        this.#dragGrabOffset = 0;
+        return;
+      }
+      const dragging = this.#dragMode === "selection";
+      if (!dragging && this.#host.isWidgetTarget(ev.target)) return;
+      this.#dragMode = "none";
       const { x, y } = relativeCoords(ev);
       this.#host.handleMouseUp(x, y, {
         button: ev.button ?? 0,
@@ -353,13 +575,13 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       });
     };
     listen(rootEl, "mouseup", releaseMouse);
-    // A selection drag can end outside the editor. Ignore events already
-    // handled by the root before they bubbled up to its owning document.
+    // A selection or scrollbar drag can end outside the editor. Ignore events
+    // already handled by the root before they bubbled up to its owning document.
     listen(
       renderer.getDocument() as Parameters<typeof listen>[0],
       "mouseup",
       (raw) => {
-        if (this.#dragging) releaseMouse(raw);
+        if (this.#dragMode !== "none") releaseMouse(raw);
       },
     );
 

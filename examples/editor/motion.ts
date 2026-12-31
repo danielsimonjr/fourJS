@@ -1,3 +1,4 @@
+import { checkCurves, cubicVector, cutTangents } from "./transform-curves.js";
 import { Euler, Quaternion, linearToSrgb, srgbToLinear } from "fourJS/math";
 import type { Item, Keyframe, KeyModes, Vec } from "./types.js";
 
@@ -18,6 +19,15 @@ export function outgoing(item: Item, time: number) {
   const frames = item.keyframes;
   const mode = frames?.length && frames[segment(frames, time)].interpolation;
   return mode ? { interpolation: { ...mode } } : {};
+}
+
+/** Preserve independent derivatives at a key or split a cubic interval exactly. */
+export function keyTangents(item: Item, time: number) {
+  const frames = item.keyframes;
+  if (!frames?.length) return {};
+  const i = segment(frames, time);
+  const tangents = cutTangents(frames[i], frames[i + 1], time);
+  return tangents ? { tangents } : {};
 }
 
 const rad = Math.PI / 180;
@@ -43,8 +53,44 @@ export function rotationQuaternion([x, y, z]: Vec) {
   });
 }
 
+/** Apply a weighted rotation delta in the current local frame. */
+export function addLocalRotation(
+  base: Vec,
+  reference: Vec,
+  sample: Vec,
+  weight: number,
+  frames?: readonly Keyframe[],
+  sourceStart = 0,
+): Vec {
+  if (reference.every((v, i) => v === sample[i]) || !weight) return base;
+  // Pick one convention for the entire source. Reducing an authored Euler turn
+  // to the shortest arc on each frame would reverse it halfway through.
+  const shortest =
+    !frames?.length ||
+    frames[segment(frames, sourceStart)].interpolation?.rotation ===
+      "spherical";
+  const target = shortest
+    ? sample
+    : (reference.map((a, i) => a + (sample[i] - a) * weight) as Vec);
+  const delta = rotationQuaternion(reference)
+    .invert()
+    .multiply(rotationQuaternion(target));
+  const result = rotationQuaternion(base).multiply(
+    shortest ? new Quaternion().slerp(delta, weight) : delta,
+  );
+  const { x, y, z } = new Euler().setFromQuaternion(result, "XYZ");
+  return [x, y, z].map((angle, i) => {
+    const degrees = angle / rad;
+    const guide = shortest
+      ? base[i]
+      : base[i] + (sample[i] - reference[i]) * weight;
+    const lifted = degrees + 360 * Math.round((guide - degrees) / 360);
+    return Math.abs(lifted) <= 36000 ? lifted : lifted % 360;
+  }) as Vec;
+}
+
 /** Keep authored multi-turn Euler tracks separate from imported shortest-arc rotation. */
-function spherical(a: Vec, b: Vec, u: number): Vec {
+export function spherical(a: Vec, b: Vec, u: number): Vec {
   if (u === 0 || u === 1) return [...(u === 0 ? a : b)];
   const q = rotationQuaternion(a).slerp(rotationQuaternion(b), u);
   const { x, y, z } = new Euler().setFromQuaternion(q, "XYZ");
@@ -70,12 +116,27 @@ export function hasPaint(item: Item) {
   );
 }
 
-function rgb(item: Item): Vec {
+/** Read the exact sampled linear RGB, or decode the static swatch. */
+export function paintRGB(item: Item): Vec {
   return (
     item.sampledAppearance?.rgb ??
     ([1, 3, 5].map((i) =>
       srgbToLinear(parseInt(item.color.slice(i, i + 2), 16) / 255),
     ) as Vec)
+  );
+}
+
+/** Map a bounded linear preview to the inspector’s sRGB swatch. */
+export function paintHex(channels: Vec) {
+  return (
+    "#" +
+    channels
+      .map((v) =>
+        Math.round(255 * linearToSrgb(v))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
   );
 }
 
@@ -87,7 +148,7 @@ export function appearanceKey(item: Item) {
     appearance: {
       ...(first.visible !== undefined && { visible: item.visible }),
       ...(first.opacity !== undefined && { opacity: item.opacity ?? 1 }),
-      ...(first.color && { color: rgb(item) }),
+      ...(first.color && { color: paintRGB(item) }),
     },
   };
 }
@@ -114,6 +175,12 @@ export function pose(item: Item, time: number): Item {
     const mode = a.interpolation?.[prop];
     if (prop === "rotation" && a.interpolation?.rotation === "spherical")
       return spherical(a.rotation, b.rotation, u);
+    if (prop !== "rotation") {
+      const left = a.tangents?.[prop]?.out;
+      const right = b.tangents?.[prop]?.in;
+      if (left && right)
+        return cubicVector(a[prop], b[prop], left, right, b.time - a.time, u);
+    }
     return a[prop].map((n, i) =>
       held(mode, i) ? n : n + (b[prop][i] - n) * u,
     ) as Vec;
@@ -142,15 +209,7 @@ export function pose(item: Item, time: number): Item {
         a.interpolation?.color === "step" ? v : v + (end.color![i] - v) * u,
       ) as Vec;
       result.sampledAppearance.rgb = channels;
-      result.color =
-        "#" +
-        channels
-          .map((v) =>
-            Math.round(255 * linearToSrgb(v))
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join("");
+      result.color = paintHex(channels);
     }
   }
   // A transform-only key in an older project retains the authored blend.
@@ -198,6 +257,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     rotation,
     scale,
     ...outgoing(item, at),
+    ...keyTangents(item, at),
     ...(item.keyframes?.[0]?.appearance &&
       appearanceKey(item.sampledAppearance ? item : pose(item, at))),
   };
@@ -210,6 +270,7 @@ export function keyed(item: Item, time: number, exact = false): Item {
     keyframes: [...rest, frame].sort((a, b) => a.time - b.time),
   };
   delete next.sampledWeights;
+  checkCurves(next.keyframes);
   return next;
 }
 
@@ -243,7 +304,7 @@ export function editAppearance(
         };
         const values = next.appearance!;
         if (edit.enable) {
-          if (key === "color") values.color ??= rgb(item);
+          if (key === "color") values.color ??= paintRGB(item);
           else if (key === "opacity") values.opacity ??= item.opacity ?? 1;
           else values.visible ??= item.visible;
         } else {
@@ -275,7 +336,7 @@ export function editAppearance(
     else delete frame.interpolation;
   } else if (edit.channel === "color") {
     if (!/^#[\da-f]{6}$/i.test(edit.value)) throw Error("Invalid color.");
-    frame.appearance.color = rgb({
+    frame.appearance.color = paintRGB({
       ...item,
       color: edit.value,
       sampledAppearance: undefined,

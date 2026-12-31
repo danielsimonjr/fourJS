@@ -25,8 +25,15 @@ import {
   buildImportedMesh,
 } from "../../examples/editor/imported-mesh.js";
 import { load, object, save } from "../../examples/editor/project.js";
+import { droppedFiles, located } from "../../examples/editor/model-folders.js";
 import { cameraLens } from "../../examples/editor/camera-lens.js";
-import type { ClipRange } from "../../examples/editor/types.js";
+import {
+  initialSettings,
+  type ClipRange,
+  type ClipLayer,
+} from "../../examples/editor/types.js";
+import { clipSampler } from "../../examples/editor/clip-layers.js";
+import { pose, rotationQuaternion } from "../../examples/editor/motion.js";
 
 const triangle =
   "mtllib shape.mtl\no Triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl red\nf 1 2 3\n";
@@ -217,6 +224,192 @@ describe("scene editor model interchange", () => {
       }
     },
   );
+  it.each(["glb", "gltf"])(
+    "bakes masked and reversed layer motion through a %s model with morph targets",
+    async (ext) => {
+      const item = object("Mesh", [0, 0, 0]);
+      item.mesh = {
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+        morphs: [
+          {
+            name: "Lip",
+            weight: 0.125,
+            positions: [0, 0, 0, 1, 0, 0, 0, 1, 1],
+          },
+        ],
+      };
+      item.keyframes = [0, 1, 2, 3, 4, 5, 6].map((time) => ({
+        time,
+        position: [time, time * 2, 0],
+        rotation: [0, 0, time >= 4 ? (time - 4) * 360 : 0],
+        scale: [1 + time / 10, 1, 1],
+        weights: [time / 8],
+        appearance: { visible: time < 2, opacity: time < 2 ? 1 : 0 },
+        ...(time === 2 || time === 3
+          ? { interpolation: { position: [1], weights: "step" as const } }
+          : {}),
+      }));
+      const rig = object("Group", [0, 0, 0]);
+      item.parentId = rig.id;
+      const items = [rig, item];
+      const layers: ClipLayer[] = [
+        {
+          source: "Reverse",
+          from: 1,
+          to: 0,
+          startWeight: 0.25,
+          endWeight: 1,
+          targetIds: [rig.id, "missing"],
+          includeDescendants: true,
+        },
+        {
+          source: "Spin",
+          from: 0,
+          to: 1,
+          startWeight: 0.5,
+          endWeight: 0.5,
+          additive: true,
+          targetId: rig.id,
+          includeDescendants: true,
+        },
+      ];
+      const clips = [
+        { name: "Base", start: 0, end: 1, layers },
+        { name: "Reverse", start: 2, end: 4 },
+        { name: "Spin", start: 4, end: 6 },
+      ];
+      const settings = {
+        ...initialSettings,
+        activeClip: "Base",
+        duration: 6,
+        clips,
+      };
+      const sample = clipSampler(settings, items);
+      const original = save({ name: "Layered", items, settings });
+      const root = new Group(),
+        branch = buildImportedMesh(item);
+      branch.metadata.editorId = item.id;
+      const parent = new Group();
+      parent.metadata.editorId = rig.id;
+      parent.add(branch);
+      root.add(parent);
+      const [mesh] = branch.children;
+      if (!(mesh instanceof Mesh)) throw Error("Missing mesh");
+      try {
+        const file = exportModel(root, ext + "-baked", items, undefined, clips);
+        const ranges: ClipRange[] = [];
+        const loaded = await importModels(
+          [new File([file], "baked." + ext)],
+          ranges,
+        );
+        expect(ranges.map((c) => c.name)).toEqual(["Base", "Reverse", "Spin"]);
+        const draw = loaded.find((i) => i.kind === "Mesh")!;
+        const transform = loaded.find((i) => i.id === draw.parentId)!;
+        for (const time of [0, 0.00001, 0.123, 0.4999, 0.5, 0.5001, 0.723, 1]) {
+          const expected = sample(item, time);
+          const actual = pose(transform, time);
+          expect(actual.position[0]).toBeCloseTo(expected.position[0], 3);
+          expect(actual.position[1]).toBeCloseTo(expected.position[1], 3);
+          expect(actual.scale[0]).toBeCloseTo(expected.scale[0], 3);
+          expect(
+            rotationQuaternion(actual.rotation).angleTo(
+              rotationQuaternion(expected.rotation),
+            ),
+          ).toBeLessThan(0.0011);
+          expect(pose(draw, time).sampledWeights![0]).toBeCloseTo(
+            expected.sampledWeights![0],
+            3,
+          );
+        }
+        expect(draw.keyframes?.some((k) => k.appearance)).toBe(false);
+        expect(transform.keyframes?.some((k) => k.appearance)).toBe(false);
+        expect(pose(transform, ranges[1].start).position[0]).toBeCloseTo(2);
+        expect(draw.mesh!.morphs![0].weight).toBe(0.125);
+        expect(Array.from(mesh.morphTargetWeights!)).toEqual([0.125]);
+        expect(save({ name: "Layered", items, settings })).toBe(original);
+      } finally {
+        if (mesh.material instanceof StandardMaterial) mesh.material.dispose();
+        mesh.bindGeometry.dispose();
+        mesh.dispose();
+      }
+    },
+  );
+
+  it("reopens additive GLB spin beyond 100 turns without overflowing editable angles", async () => {
+    const item = object("Mesh", [0, 0, 0]);
+    item.keyframes = [0, 1, 2, 3].map((time) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, time % 2 ? 21600 : 0],
+      scale: [1, 1, 1],
+    }));
+    const layers: ClipLayer[] = [
+      {
+        source: "Second",
+        from: 0,
+        to: 1,
+        startWeight: 1,
+        endWeight: 1,
+        additive: true,
+      },
+    ];
+    const clips = [
+      { name: "Both", start: 0, end: 1, layers },
+      { name: "Second", start: 2, end: 3 },
+    ];
+    const sample = clipSampler({ activeClip: "Both", clips });
+    const { root, dispose } = model();
+    root.children[0].metadata.editorId = item.id;
+    try {
+      const blob = exportModel(root, "glb-baked", [item], undefined, clips);
+      const items = await importModels([new File([blob], "long-spin.glb")]);
+      const target = items.find((i) => i.keyframes?.length)!;
+      expect(
+        target.keyframes!.every((k) =>
+          k.rotation.every((v) => Math.abs(v) <= 36000),
+        ),
+      ).toBe(true);
+      for (const time of [
+        0.00041, 0.123, 0.7, 0.829, 0.83333, 0.835, 0.9, 0.9765, 1,
+      ])
+        expect(
+          rotationQuaternion(pose(target, time).rotation).angleTo(
+            rotationQuaternion(sample(item, time).rotation),
+          ),
+        ).toBeLessThan(0.0011);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("explains when adjacent baked keys coincide on a long combined timeline", async () => {
+    const item = object("Mesh", [0, 0, 0]);
+    item.keyframes = [0, 5e-8, 1e-7, 1400, 2800].map((time) => ({
+      time,
+      position: [time < 1e-7 ? 0 : 1, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      interpolation: { position: "step" },
+    }));
+    const layers: ClipLayer[] = [
+      { source: "Source", from: 0, to: 1, startWeight: 1, endWeight: 1 },
+    ];
+    const clips = [
+      { name: "Source", start: 0, end: 1400 },
+      { name: "Later", start: 1400, end: 2800, layers },
+    ];
+    const { root, dispose } = model();
+    root.children[0].metadata.editorId = item.id;
+    try {
+      const blob = exportModel(root, "glb-baked", [item], undefined, clips);
+      await expect(
+        importModels([new File([blob], "submicrosecond.glb")]),
+      ).rejects.toThrow(/timeline precision/);
+    } finally {
+      dispose();
+    }
+  });
+
   function packedAnimation() {
     const streams = [
       [0, 0, 0, 1, 0, 0, 0, 1, 0], // bind triangle
@@ -766,7 +959,8 @@ describe("scene editor model interchange", () => {
       const { root, dispose } = model();
       try {
         const blob = exportModel(root, ext);
-        const name = "export." + ext.split("-")[0];
+        const name =
+          ext === "obj-mtl" ? "export.zip" : "export." + ext.split("-")[0];
         const items = await importModels([new File([blob], name)]);
         const restored = load(save({ name: "Edited", items }));
         const box = restored.items.find((it) => it.kind === "Mesh")!;
@@ -827,6 +1021,126 @@ describe("scene editor model interchange", () => {
     ).rejects.toThrow();
     await expect(importModels([gltf("data.bin")])).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps URL-encoded Unicode resource paths distinct across ZIP subfolders", async () => {
+    const source = await gltf("../buffers/t%C3%A9st%20file.bin").arrayBuffer();
+    const positions = (x: number) => [0, 0, 0, x, 0, 0, 0, 1, 0];
+    const zip = writeModelArchive(
+      ["A", "B"].flatMap((dir, i) => [
+        { name: dir + "/models/scene.gltf", data: new Uint8Array(source) },
+        {
+          name: dir + "/buffers/TE\u0301st file.bin",
+          data: new Uint8Array(new Float32Array(positions(i + 1)).buffer),
+        },
+      ]),
+    );
+    const items = await importModels([new File([zip], "scenes.zip")]);
+    expect(items.filter((i) => i.mesh).map((i) => i.mesh?.positions)).toEqual([
+      positions(1),
+      positions(2),
+    ]);
+    expect(save({ name: "Collection", items })).not.toContain("models/");
+  });
+
+  it("rejects malformed, ambiguous or escaping paths without searching other folders", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const file = (name: string) => located(new File([], "a.obj"), name);
+    await expect(
+      importModels([file("A/Café.obj"), file("a/cafe\u0301.OBJ")]),
+    ).rejects.toThrow(/distinct/);
+    for (const name of [
+      "a/../b.obj",
+      "a//b.obj",
+      "/b.obj",
+      "a/\ud800.obj",
+      "a/\u0000.obj",
+      "C:\\private\\b.obj",
+      "x".repeat(4097),
+      "é".repeat(2049),
+    ])
+      await expect(importModels([file(name)])).rejects.toThrow(/path|Unicode/);
+    const valid = new File(
+      [new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])],
+      "valid.bin",
+    );
+    for (const uri of [
+      "../../valid.bin",
+      "..%2fvalid.bin",
+      "%2E%2E/%2e%2E/valid.bin",
+      "nested/valid.bin",
+      "../%FF.bin",
+      "//host/valid.bin",
+      "https://example.com/valid.bin",
+    ]) {
+      await expect(
+        importModels([
+          located(gltf(uri), "set/model.gltf"),
+          located(valid, "valid.bin"),
+        ]),
+      ).rejects.toThrow();
+    }
+    await expect(
+      importModels([
+        located(gltf("\ud800.bin"), "set/model.gltf"),
+        located(valid, "set/\ufffd.bin"),
+      ]),
+    ).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reads every directory batch in a drop and resolves MTLs beside each model", async () => {
+    const child = (name: string, data: string) => ({
+      name,
+      isFile: true,
+      file: (resolve: (file: File) => void) => resolve(new File([data], name)),
+    });
+    const directory = (name: string, ...batches: unknown[][]) => ({
+      name,
+      isDirectory: true,
+      createReader: () => ({
+        readEntries: (resolve: (entries: unknown[]) => void) =>
+          resolve(batches.shift() ?? []),
+      }),
+    });
+    const transfer = (entry: unknown) =>
+      ({
+        files: [],
+        items: [{ kind: "file", webkitGetAsEntry: () => entry }],
+      }) as unknown as DataTransfer;
+    const model = child("shape.obj", triangle.replace("mtllib shape.mtl", ""));
+    const set = directory(
+      "Kit",
+      [directory("first", [model], [child("shape.mtl", red)])],
+      [
+        directory("second", [
+          model,
+          child("shape.mtl", red.replace("1 0 0", "0 1 0")),
+        ]),
+      ],
+      [directory(".hidden", [child("bad.js", "bad")])],
+    );
+    const items = await importModels(await droppedFiles(transfer(set)));
+    expect(items.filter((i) => i.mesh).map((i) => i.color)).toEqual([
+      "#ff0000",
+      "#00ff00",
+    ]);
+    await expect(
+      droppedFiles(transfer(directory("bad", [model], [null]))),
+    ).rejects.toThrow(/read/);
+    const many = (length: number) =>
+      transfer(
+        directory(
+          "many",
+          Array.from({ length }, () => model),
+        ),
+      );
+    await expect(droppedFiles(many(257))).rejects.toThrow(/256/);
+    await expect(droppedFiles(many(4096))).rejects.toThrow(/4096/);
+    let deep = directory("root");
+    for (let i = 0; i < 65; i++) deep = directory("child", [deep]);
+    await expect(droppedFiles(transfer(deep))).rejects.toThrow(/64/);
   });
 
   it("keeps scene data from Three editor files and leaves script records behind", async () => {

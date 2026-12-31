@@ -7,23 +7,37 @@ import { Vector3 } from "fourJS/math";
 import { action, byId, ui } from "./controls.js";
 import { clipEditor } from "./clip-editor.js";
 import { playbackRange } from "./clip-playback.js";
-import { held, outgoing, pose } from "./motion.js";
+import { exportCurves } from "./curve-interchange.js";
+import { held, keyTangents, outgoing, pose } from "./motion.js";
 import {
   initialSettings,
   type Session,
-  type Vec,
+  type Item,
   type KeyModes,
 } from "./types.js";
 
-// This guide draws straight segments in parent space. A unit interval per
-// segment puts samples on exact corners even for keys a millisecond apart.
-function positionPath(points: Vec[]) {
-  if (points.every((p) => p.every((v, i) => v === points[0][i]))) return;
+// Give each segment the same guide duration so all corners land on samples.
+// Only real keys and the two cuts receive markers, even on a dense curve.
+function positionPath(item: Item, times: number[]) {
+  const points = times.map((time) => {
+    const { position, rotation, scale } = pose(item, time);
+    return { time, position, rotation, scale, ...keyTangents(item, time) };
+  });
+  const curves = exportCurves(points, "position", 16);
+  if (
+    points.every((p) =>
+      p.position.every((v, i) => v === points[0].position[i]),
+    ) &&
+    !curves?.outTangents.some((v) => v.lengthSq()) &&
+    !curves?.inTangents.some((v) => v.lengthSq())
+  )
+    return;
   const track = new AnimationTrack({
     path: "position",
-    times: points.map((_, i) => i),
+    times: points.map((_, i) => i * (curves ? 16 : 1)),
     adapter: vector3Adapter,
-    values: points.map((p) => new Vector3(...p)),
+    values: points.map(({ position }) => new Vector3(...position)),
+    ...curves,
   });
   return new AnimationClip({ name: "Position", tracks: [track] });
 }
@@ -125,18 +139,21 @@ export function animationTracks(
       ...keys.filter((k) => k.time > start && k.time < end).map((k) => k.time),
       end,
     ];
-    // Subdivide spherical intervals for the Euler plot. Only actual keys
+    // Subdivide spherical and cubic intervals for the plot. Only actual keys
     // receive diamonds and participate in keyboard navigation.
     const display: number[] = [];
     for (const [i, t] of points.entries()) {
       display.push(t);
       const next = points[i + 1];
-      if (
-        next === undefined ||
-        outgoing(item, t).interpolation?.rotation !== "spherical"
-      )
+      if (next === undefined) continue;
+      const handles = keyTangents(item, t).tangents;
+      const curved = handles?.position?.out || handles?.scale?.out;
+      if (!curved && outgoing(item, t).interpolation?.rotation !== "spherical")
         continue;
-      const steps = Math.ceil((128 * (next - t)) / (end - start));
+      const steps = Math.max(
+        curved ? 4 : 1,
+        Math.ceil((128 * (next - t)) / (end - start)),
+      );
       for (let j = 1; j < steps; j++)
         display.push(t + ((next - t) * j) / steps);
     }
@@ -153,7 +170,7 @@ export function animationTracks(
           ),
       )
     )
-      clip = positionPath(points.map((time) => pose(item, time).position));
+      clip = positionPath(item, points);
     const heading = ui("div", "track-heading");
     const title = ui(
       "strong",
@@ -169,7 +186,11 @@ export function animationTracks(
     });
     path.ariaPressed = String(pinned);
     path.disabled = !clip;
-    heading.append(title, path);
+    if (range.layers?.length && !range.layersMuted) {
+      path.disabled = true;
+      clip = undefined;
+      heading.append(title, ui("span", "", "Base keys"));
+    } else heading.append(title, path);
     panel.append(heading);
     const x = (time: number) => 1000 * ((time - start) / (end - start));
     const xs = display.map(x);

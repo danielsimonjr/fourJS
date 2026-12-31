@@ -1,3 +1,4 @@
+import type { CurveEdit } from "./transform-curves.js";
 import type { Session } from "./types.ts";
 import { action, byId, input, row, ui } from "./controls.ts";
 import {
@@ -31,7 +32,7 @@ export function inspector(
   duplicate: () => void,
   remove: () => void,
   preview: (next: Item) => void,
-  appearance: (edit: AppearanceEdit) => void,
+  editTrack: (edit: AppearanceEdit | CurveEdit) => void,
   playhead: () => number,
 ) {
   const panel = byId("properties");
@@ -63,11 +64,11 @@ export function inspector(
     const first = session.selected?.keyframes?.[0]?.appearance;
     if (first && Object.keys(patch).length === 1) {
       if (patch.visible !== undefined && first.visible !== undefined)
-        return appearance({ channel: "visible", value: patch.visible });
+        return editTrack({ channel: "visible", value: patch.visible });
       if (patch.color !== undefined && first.color)
-        return appearance({ channel: "color", value: patch.color });
+        return editTrack({ channel: "color", value: patch.color });
       if (patch.opacity !== undefined && first.opacity !== undefined)
-        return appearance({ channel: "opacity", value: patch.opacity });
+        return editTrack({ channel: "opacity", value: patch.opacity });
     }
     if (session.selected)
       session.update(
@@ -173,6 +174,100 @@ export function inspector(
   numbers("position", "Position", -10000, 10000);
   numbers("rotation", "Rotation (°)", -36000, 36000);
   numbers("scale", "Scale", 0.001, 1000);
+  const curves = section("Transform curves", undefined, true);
+  const prompt = ui("p", "empty", "Choose a key on the timeline.");
+  curves.append(prompt);
+  let keyIndex = -1;
+  readers.push((item) => {
+    curves.parentElement!.hidden = (item.keyframes?.length ?? 0) < 2;
+    keyIndex = item.keyframes?.findIndex((k) => k.time === playhead()) ?? -1;
+    const last = keyIndex === (item.keyframes?.length ?? 0) - 1;
+    prompt.hidden =
+      keyIndex >= 0 && (!last || !!item.keyframes?.[keyIndex].tangents);
+    if (!prompt.hidden)
+      prompt.textContent =
+        keyIndex < 0
+          ? "Choose a key on the timeline."
+          : "Choose an earlier key to set interpolation.";
+  });
+  for (const [key, label] of [
+    ["position", "Position"],
+    ["scale", "Scale"],
+  ] as const) {
+    const mode = ui("select");
+    mode.ariaLabel = label + " interpolation";
+    for (const [value, title] of [
+      ["linear", "Linear"],
+      ["step", "Hold"],
+      ["cubic", "Cubic"],
+      ["partial", "Mixed hold"],
+    ]) {
+      const option = ui("option", "", title);
+      option.value = value;
+      option.disabled = value === "partial";
+      mode.append(option);
+    }
+    mode.onchange = () => {
+      const value = mode.value;
+      if (value === "linear" || value === "step" || value === "cubic")
+        editTrack({ key, mode: value });
+    };
+    const line = row(label, mode);
+    curves.append(line);
+    readers.push((item) => {
+      const frame = item.keyframes?.[keyIndex];
+      const hold = frame?.interpolation?.[key];
+      const last = keyIndex === (item.keyframes?.length ?? 0) - 1;
+      line.hidden = !frame || (last && !frame.tangents?.[key]?.in);
+      mode.hidden = last;
+      mode.value = frame?.tangents?.[key]?.out
+        ? "cubic"
+        : Array.isArray(hold)
+          ? "partial"
+          : hold === "step"
+            ? "step"
+            : "linear";
+    });
+    for (const side of ["in", "out"] as const) {
+      const text = side === "in" ? "incoming slope" : "outgoing slope";
+      const inputs: HTMLInputElement[] = [];
+      const axes = ["X", "Y", "Z"].map((axis, i) => {
+        const wrapper = ui("label", "axis");
+        const field = input(
+          label + " " + text + " " + axis,
+          "number",
+          "",
+          () => {
+            const value = field.valueAsNumber;
+            if (Number.isFinite(value))
+              editTrack({ key, side, axis: i, value });
+            else
+              field.value = String(
+                displayed?.keyframes?.[keyIndex]?.tangents?.[key]?.[side]?.[
+                  i
+                ] ?? "",
+              );
+          },
+        );
+        field.step = "any";
+        field.onfocus = () => field.select();
+        inputs.push(field);
+        wrapper.append(ui("b", axis, axis), field);
+        return wrapper;
+      });
+      const slopes = row(side === "in" ? "In / s" : "Out / s", ...axes);
+      slopes.classList.add("vector");
+      curves.append(slopes);
+      readers.push((item) => {
+        const values = item.keyframes?.[keyIndex]?.tangents?.[key]?.[side];
+        slopes.hidden = !values;
+        if (values)
+          inputs.forEach((field, i) => {
+            field.value = String(values[i]);
+          });
+      });
+    }
+  }
   const material = section("Material");
   const swatch = ui("div", "swatch");
   const color = input("Material color", "color", "#ffffff", (value) =>
@@ -248,7 +343,7 @@ export function inspector(
     ["opacity", "Animate opacity", "Hold opacity"],
   ] as const) {
     const active = toggle(label, false, (enable) =>
-      appearance({ channel, enable }),
+      editTrack({ channel, enable }),
     );
     const field = row(label, active);
     keys.append(field);
@@ -258,7 +353,7 @@ export function inspector(
     });
     if (channel === "visible") continue;
     const step = toggle(hold, false, (value) =>
-      appearance({ channel, hold: value }),
+      editTrack({ channel, hold: value }),
     );
     const interpolation = row(hold, step);
     keys.append(interpolation);
