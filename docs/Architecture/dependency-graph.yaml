@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1534
+  totalFiles: 1542
   totalModules: 33
-  totalExports: 9870
+  totalExports: 9904
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -21072,6 +21072,273 @@ modules:
         - FlakesTexture
       classes:
         - FlakesTexture
+    packages/fourjs/src/compat/addons/transpiler/AST.ts:
+      description: AST module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./TranspilerUtils.js
+          imports:
+            - isBuiltinType
+            - toFloatType
+      workspaceDependencies: []
+      exports:
+        - ASTNode
+        - Program
+        - Comment
+        - Expression
+        - Number
+        - String
+        - Accessor
+        - StaticElement
+        - DynamicElement
+        - AccessorElements
+        - Unary
+        - Operator
+        - Ternary
+        - VariableDeclaration
+        - Uniform
+        - Varying
+        - StructMember
+        - StructDefinition
+        - FunctionParameter
+        - FunctionDeclaration
+        - FunctionCall
+        - Return
+        - Conditional
+        - SwitchCase
+        - Switch
+        - For
+        - While
+        - Break
+        - Continue
+        - Discard
+      classes:
+        - ASTNode
+        - Program
+        - Comment
+        - Expression
+        - Number
+        - String
+        - Accessor
+        - StaticElement
+        - DynamicElement
+        - AccessorElements
+        - Unary
+        - Operator
+        - Ternary
+        - VariableDeclaration
+        - Uniform
+        - Varying
+        - StructMember
+        - StructDefinition
+        - FunctionParameter
+        - FunctionDeclaration
+        - FunctionCall
+        - Return
+        - Conditional
+        - SwitchCase
+        - Switch
+        - For
+        - While
+        - Break
+        - Continue
+        - Discard
+    packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts:
+      description: Recursive-descent GLSL preprocessor and parser producing a structured {@link Program} AST.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - FunctionParameter
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - StructMember
+            - Switch
+            - SwitchCase
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+        - file: ./TranspilerUtils.js
+          imports:
+            - isBuiltinType
+      workspaceDependencies: []
+      exports: []
+      interfaces:
+        - GLSLToken
+    packages/fourjs/src/compat/addons/transpiler/Linker.ts:
+      description: Lexical scope resolver linking identifiers and function calls to declarations
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Conditional
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Operator
+            - Program
+            - Return
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+      workspaceDependencies: []
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts:
+      description: GLSL decoder specialization for ShaderToy shaders (`mainImage(out vec4 fragColor, in vec2 fragCoord)`).
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - Accessor
+            - FunctionDeclaration
+            - Return
+            - VariableDeclaration
+        - file: ./GLSLDecoder.js
+          imports:
+            - GLSLDecoder
+      workspaceDependencies: []
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/Transpiler.ts:
+      description: Composable shader transpiler chaining a source decoder, lexical {@link Linker},
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - Program
+          typeOnly: true
+        - file: ./Linker.js
+          imports:
+            - Linker
+      workspaceDependencies: []
+      exports: []
+      interfaces:
+        - TranspilerDecoder
+        - TranspilerEncoder
+    packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts:
+      description: TranspilerUtils module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - isPrimitive
+        - isBuiltinType
+        - toFloatType
+        - isExpression
+      functions:
+        - isPrimitive
+        - isBuiltinType
+        - toFloatType
+        - isExpression
+    packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts:
+      description: Emits Three.js / fourJS TSL JavaScript source code from a parsed {@link Program} AST.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+        - file: ./TranspilerUtils.js
+          imports:
+            - isBuiltinType
+      workspaceDependencies: []
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts:
+      description: Emits WGSL shader source code from a parsed {@link Program} AST.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./AST.js
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+      workspaceDependencies: []
+      exports: []
     packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts:
       description: GeometryCompressionUtils module
       externalDependencies: []
@@ -71214,6 +71481,14 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
         - packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts
         - packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
+        - packages/fourjs/src/compat/addons/transpiler/AST.ts
+        - packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts
+        - packages/fourjs/src/compat/addons/transpiler/Linker.ts
+        - packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts
+        - packages/fourjs/src/compat/addons/transpiler/Transpiler.ts
+        - packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+        - packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts
+        - packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts
         - packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
         - packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
         - packages/fourjs/src/compat/addons/utils/UVsDebug.ts
@@ -72238,18 +72513,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1534
+  totalTypeScriptFiles: 1542
   totalModules: 33
-  totalLinesOfCode: 478770
-  totalExports: 9870
-  totalClasses: 825
-  totalInterfaces: 1834
-  totalFunctions: 2646
-  totalTypeGuards: 70
+  totalLinesOfCode: 481682
+  totalExports: 9904
+  totalClasses: 855
+  totalInterfaces: 1837
+  totalFunctions: 2650
+  totalTypeGuards: 73
   totalEnums: 25
   totalConstants: 1178
   totalReExports: 5243
-  totalTypeOnlyImports: 1452
+  totalTypeOnlyImports: 1453
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0

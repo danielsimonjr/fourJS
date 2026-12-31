@@ -2325,6 +2325,7 @@ test("links full PR verification to the exact immutable squash tree and protecte
 const workflowNames = [
   "benchmark-trends",
   "ci",
+  "ci-gate",
   "ci-work",
   "dependabot-bun-lock",
   "doc-gates",
@@ -2371,13 +2372,223 @@ test("every action is pinned to a full commit and only local workflows are reuse
         );
 });
 
-test("no workflow runs with the privileges of the base repository on pull request content", () => {
-  for (const name of workflowNames) {
-    const triggers = Object.keys(workflow(name).on);
-    assert.ok(!triggers.includes("pull_request_target"), name);
-    assert.ok(!triggers.includes("workflow_run"), name);
-    assert.ok(!triggers.includes("issue_comment"), name);
+/** Enumerate every key/value pair in a parsed workflow. */
+function workflowEntries(value, entries = []) {
+  if (Array.isArray(value)) {
+    for (const item of value) workflowEntries(item, entries);
+  } else if (value !== null && typeof value === "object") {
+    for (const [key, child] of Object.entries(value)) {
+      entries.push({ key, child, parent: value });
+      workflowEntries(child, entries);
+    }
   }
+  return entries;
+}
+
+/** The only workflow allowed to use workflow_run, and the limits on its privileges. */
+function assertTrustedCiGate(definition) {
+  const jobs = Object.entries(definition.jobs ?? {});
+  assert.ok(jobs.length > 0, "ci-gate has jobs");
+  const entries = workflowEntries(definition);
+
+  const checkouts = entries.filter(
+    ({ key, child }) =>
+      key === "uses" &&
+      String(child).toLowerCase().startsWith("actions/checkout@"),
+  );
+  assert.ok(checkouts.length > 0, "ci-gate checks out its trusted script");
+  for (const { parent } of checkouts) {
+    assert.equal(
+      parent.with?.ref,
+      "${{ github.event.repository.default_branch }}",
+      "ci-gate checks out only the default branch",
+    );
+    assert.equal(parent.with?.["persist-credentials"], false);
+    assert.equal(parent.with?.repository, undefined);
+  }
+  for (const { key, child } of entries) {
+    if (key !== "with" || child === null || typeof child !== "object") continue;
+    for (const field of ["ref", "repository"]) {
+      if (child[field] === undefined) continue;
+      assert.doesNotMatch(
+        String(child[field]),
+        /workflow_run|head_sha|head_branch|pull_request|pull\/|refs\/pull|head_ref|github\.sha/i,
+        "ci-gate must not check out the triggering workflow head or pull request content",
+      );
+    }
+  }
+
+  assert.doesNotMatch(
+    JSON.stringify(definition),
+    /artifact/i,
+    "ci-gate must not download artifacts",
+  );
+  for (const file of readdirSync(
+    new URL("../.github/scripts/", import.meta.url),
+  )) {
+    const script = readFileSync(
+      new URL("../.github/scripts/" + file, import.meta.url),
+      "utf8",
+    );
+    assert.doesNotMatch(
+      script,
+      /artifact/i,
+      "the ci-gate script must not download artifacts",
+    );
+  }
+
+  for (const [job, details] of jobs) {
+    assert.equal(
+      details.uses,
+      undefined,
+      "ci-gate." + job + " has its own steps",
+    );
+    for (const step of details.steps ?? []) {
+      if (step.uses !== undefined)
+        assert.match(
+          step.uses,
+          /^actions\/checkout@[0-9a-f]{40}$/,
+          "ci-gate uses only the trusted checkout action",
+        );
+    }
+  }
+
+  const granted = {
+    contents: "read",
+    actions: "read",
+    "pull-requests": "read",
+    statuses: "write",
+  };
+  assert.deepEqual(definition.permissions, granted);
+  const rank = { none: 0, read: 1, write: 2 };
+  for (const [job, details] of jobs) {
+    if (details.permissions === undefined) continue;
+    assert.ok(
+      details.permissions !== null &&
+        typeof details.permissions === "object" &&
+        !Array.isArray(details.permissions),
+      "ci-gate." + job + " permissions must be explicit",
+    );
+    for (const [scope, access] of Object.entries(details.permissions)) {
+      assert.ok(Object.hasOwn(rank, access), "ci-gate." + job + "." + scope);
+      const allowed = Object.hasOwn(granted, scope) ? rank[granted[scope]] : 0;
+      assert.ok(
+        rank[access] <= allowed,
+        "ci-gate." + job + " escalates " + scope,
+      );
+    }
+  }
+
+  if (Object.hasOwn(definition.on, "workflow_run")) {
+    const watched = definition.on.workflow_run?.workflows;
+    assert.ok(
+      Array.isArray(watched) && watched.length > 0,
+      "ci-gate workflow_run needs an explicit workflow list",
+    );
+    for (const name of watched) {
+      assert.equal(typeof name, "string");
+      assert.ok(name.trim().length > 0);
+      assert.ok(
+        !["*", "?", "+", "[", "]", "!", "{", "}"].some((char) =>
+          name.includes(char),
+        ),
+        "ci-gate workflow names must be literal, not patterns",
+      );
+    }
+  }
+
+  for (const match of JSON.stringify(definition).matchAll(
+    /\bsecrets\b(\s*\.\s*[\w-]+)?/gi,
+  ))
+    assert.match(
+      match[0],
+      /^secrets\s*\.\s*GITHUB_TOKEN$/i,
+      "ci-gate may use only the GITHUB_TOKEN secret",
+    );
+
+  for (const { key, child, parent } of entries) {
+    if (typeof child !== "string" || key === "workflow_run") continue;
+    if (key === "run") {
+      assert.ok(
+        !child.includes("${{"),
+        "ci-gate run scripts must not expand expressions",
+      );
+      assert.doesNotMatch(child, /github\s*\.\s*event/i);
+    }
+    if (
+      /head_sha|head_branch|github\s*\.\s*event\s*\.\s*workflow_run|github\s*\.\s*event\s*\.\s*pull_request/i.test(
+        child,
+      )
+    ) {
+      const parentIsEnv = entries.some(
+        (entry) => entry.key === "env" && entry.child === parent,
+      );
+      const isConcurrency =
+        parent === definition.concurrency ||
+        jobs.some(([, details]) => parent === details.concurrency);
+      assert.ok(
+        parentIsEnv || isConcurrency,
+        "ci-gate head data may reach scripts only through env: " + key,
+      );
+    }
+  }
+  const runSteps = jobs
+    .flatMap(([, details]) => details.steps ?? [])
+    .filter((step) => step.run !== undefined);
+  assert.ok(runSteps.length > 0);
+  for (const step of runSteps)
+    assert.equal(
+      step.env?.SHA,
+      "${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.event.workflow_run.head_sha }}",
+    );
+}
+
+function assertSafeTriggers(file, definition) {
+  const triggers =
+    typeof definition.on === "string"
+      ? [definition.on]
+      : Array.isArray(definition.on)
+        ? definition.on
+        : Object.keys(definition.on);
+  assert.ok(!triggers.includes("pull_request_target"), file);
+  assert.ok(!triggers.includes("issue_comment"), file);
+  if (file === "ci-gate.yml") {
+    assertTrustedCiGate(definition);
+  } else {
+    assert.ok(!triggers.includes("workflow_run"), file);
+  }
+}
+
+test("no workflow runs with the privileges of the base repository on pull request content", () => {
+  for (const name of workflowNames)
+    assertSafeTriggers(name + ".yml", workflow(name));
+});
+
+test("another workflow using workflow_run is rejected", () => {
+  const fixture = [
+    "name: Untrusted follow-up",
+    "on:",
+    "  workflow_run:",
+    "    workflows: [CI]",
+    "    types: [completed]",
+    "permissions:",
+    "  contents: read",
+    "jobs:",
+    "  follow-up:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: echo done",
+  ].join("\n");
+  const definition = parseYaml(fixture);
+  assert.throws(
+    () => assertSafeTriggers("other-gate.yml", definition),
+    assert.AssertionError,
+  );
+  // A copy of ci-gate under any other file name is rejected as well.
+  assert.throws(
+    () => assertSafeTriggers("other-gate.yml", workflow("ci-gate")),
+    assert.AssertionError,
+  );
 });
 
 test("shell steps receive event data through the environment, never by expression expansion", () => {
@@ -2395,8 +2606,17 @@ test("every workflow defaults to read access and only named jobs can write", () 
   for (const name of workflowNames) {
     const definition = workflow(name);
     assert.ok(definition.permissions, `${name} has no default permissions`);
-    for (const [scope, access] of Object.entries(definition.permissions))
-      assert.equal(access, "read", `${name} default ${scope}`);
+    if (name === "ci-gate") {
+      assert.deepEqual(definition.permissions, {
+        contents: "read",
+        actions: "read",
+        "pull-requests": "read",
+        statuses: "write",
+      });
+    } else {
+      for (const [scope, access] of Object.entries(definition.permissions))
+        assert.equal(access, "read", `${name} default ${scope}`);
+    }
     for (const [job, { permissions = {} }] of Object.entries(definition.jobs))
       for (const [scope, access] of Object.entries(permissions))
         if (access !== "read") writers.push(`${name}.${job}.${scope}`);

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4460,
+    "totalFiles": 4469,
     "totalModules": 6,
-    "totalExports": 14669
+    "totalExports": 14706
   },
   "modules": {
     "benchmarks": {
@@ -16614,6 +16614,89 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-transpiler.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "FunctionParameter",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "StructMember",
+              "Switch",
+              "SwitchCase",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": [
+              "isBuiltinType",
+              "isExpression",
+              "isPrimitive",
+              "toFloatType"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
+            "imports": ["default"],
             "typeOnly": false
           }
         ],
@@ -97875,6 +97958,263 @@
         ],
         "exports": ["FlakesTexture"]
       },
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType", "toFloatType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ASTNode",
+          "Program",
+          "Comment",
+          "Expression",
+          "Number",
+          "String",
+          "Accessor",
+          "StaticElement",
+          "DynamicElement",
+          "AccessorElements",
+          "Unary",
+          "Operator",
+          "Ternary",
+          "VariableDeclaration",
+          "Uniform",
+          "Varying",
+          "StructMember",
+          "StructDefinition",
+          "FunctionParameter",
+          "FunctionDeclaration",
+          "FunctionCall",
+          "Return",
+          "Conditional",
+          "SwitchCase",
+          "Switch",
+          "For",
+          "While",
+          "Break",
+          "Continue",
+          "Discard"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "FunctionParameter",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "StructMember",
+              "Switch",
+              "SwitchCase",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["GLSLToken"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Conditional",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Operator",
+              "Program",
+              "Return",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "Accessor",
+              "FunctionDeclaration",
+              "Return",
+              "VariableDeclaration"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+            "imports": ["isBuiltinType"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": ["Program"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TranspilerDecoder", "TranspilerEncoder"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "isPrimitive",
+          "isBuiltinType",
+          "toFloatType",
+          "isExpression"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -154474,30 +154814,30 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4460,
-    "totalSourceFiles": 4460,
+    "totalTypeScriptFiles": 4469,
+    "totalSourceFiles": 4469,
     "totalModules": 6,
-    "totalLinesOfCode": 1154855,
-    "totalExports": 14669,
-    "entryRoots": 107,
-    "reachableFiles": 1532,
+    "totalLinesOfCode": 1158357,
+    "totalExports": 14706,
+    "entryRoots": 115,
+    "reachableFiles": 1540,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2215,
+    "totalTypeOnlyImports": 2216,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 199,
+    "unusedExportsCount": 202,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 848,
-    "totalInterfaces": 2007,
-    "totalFunctions": 3756,
-    "totalTypeGuards": 75,
+    "totalClasses": 878,
+    "totalInterfaces": 2010,
+    "totalFunctions": 3760,
+    "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2087,
     "totalReExports": 5322
@@ -154564,6 +154904,14 @@
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
       "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
       "packages/fourjs/src/compat/addons/generators/CityGenerator.ts",
       "packages/fourjs/src/compat/addons/generators/ForestGenerator.ts",
       "packages/fourjs/src/compat/addons/generators/TerrainGenerator.ts",
@@ -154612,7 +154960,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1532,
+    "reachableCount": 1540,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
