@@ -60,6 +60,18 @@ import { SunLight } from "three/addons/lights/SunLight.js";
 import type { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
 import { RapierPhysics } from "three/addons/physics/RapierPhysics.js";
 import { RapierHelper } from "three/addons/helpers/RapierHelper.js";
+import { TTFLoader } from "three/addons/loaders/TTFLoader.js";
+import { GaussianSplat } from "three/addons/objects/GaussianSplat.js";
+import {
+  SH_C0,
+  createGaussianSplatGeometry,
+} from "three/addons/utils/GaussianSplatUtils.js";
+import { Projector } from "three/addons/renderers/Projector.js";
+import { SVGObject, SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { VRButton } from "three/addons/webxr/VRButton.js";
+import { ARButton } from "three/addons/webxr/ARButton.js";
+import { XRButton } from "three/addons/webxr/XRButton.js";
+import { createText } from "three/addons/webxr/Text2D.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -192,5 +204,28 @@ export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
     ltcTextures,
     physics,
     physicsHelper,
+  };
+}
+
+export function verifyWebxrSvgSplats() {
+  const ttf = new TTFLoader();
+  const splat = new GaussianSplat(
+    createGaussianSplatGeometry({ positions: new Float32Array([0, 0, 0]) }),
+  );
+  const projector = new Projector();
+  const svg = new SVGRenderer();
+  const svgObj = new SVGObject({ tagName: "g" });
+  const label = createText("XR", 0.2);
+  return {
+    ttf,
+    splat,
+    SH_C0,
+    projector,
+    svg,
+    svgObj,
+    VRButton,
+    ARButton,
+    XRButton,
+    label,
   };
 }
