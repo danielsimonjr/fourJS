@@ -355,3 +355,83 @@ aside {
     display: none;
   }
 }
+
+#timeline {
+  position: relative;
+}
+#timeline [aria-controls="tracks"][aria-expanded="true"],
+#timeline .track-heading button[aria-pressed="true"] {
+  color: var(--accent);
+  background: #eee8ff;
+}
+#tracks {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  padding: 8px 16px;
+  background: #fffffffa;
+  border-top: 1px solid var(--stroke);
+  box-shadow: 0 -2px 7px #27243f0c;
+  max-height: min(315px, 35dvh);
+  overflow: auto;
+  z-index: 1;
+}
+.track-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.track-heading strong,
+.track-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#timeline .track-heading button {
+  width: auto;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.track-row {
+  display: grid;
+  grid-template-columns: min(25%, 120px) minmax(0, 1fr);
+  align-items: center;
+  border-top: 1px solid #edeef4;
+  gap: 10px;
+  font-size: 12px;
+}
+#timeline .track-plot {
+  position: relative;
+  width: 100%;
+  cursor: crosshair;
+  border-radius: 0;
+  padding: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    #e8e7ee 0 1px,
+    transparent 1px 10%
+  );
+}
+#timeline .track-plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke-width: 1.5;
+}
+.track-plot::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--percent);
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+@media (max-width: 410px) {
+  #timeline .total {
+    display: none;
+  }
+}
