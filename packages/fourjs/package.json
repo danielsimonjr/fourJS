@@ -193,6 +193,46 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/webxr/OculusHandModel.js": {
+      "types": "./dist/compat/addons/webxr/OculusHandModel.d.ts",
+      "import": "./dist/compat/addons/webxr/OculusHandModel.js"
+    },
+    "./compat/addons/webxr/OculusHandPointerModel.js": {
+      "types": "./dist/compat/addons/webxr/OculusHandPointerModel.d.ts",
+      "import": "./dist/compat/addons/webxr/OculusHandPointerModel.js"
+    },
+    "./compat/addons/webxr/WebGLXRFallback.js": {
+      "types": "./dist/compat/addons/webxr/WebGLXRFallback.d.ts",
+      "import": "./dist/compat/addons/webxr/WebGLXRFallback.js"
+    },
+    "./compat/addons/webxr/XRControllerModelFactory.js": {
+      "types": "./dist/compat/addons/webxr/XRControllerModelFactory.d.ts",
+      "import": "./dist/compat/addons/webxr/XRControllerModelFactory.js"
+    },
+    "./compat/addons/webxr/XREstimatedLight.js": {
+      "types": "./dist/compat/addons/webxr/XREstimatedLight.d.ts",
+      "import": "./dist/compat/addons/webxr/XREstimatedLight.js"
+    },
+    "./compat/addons/webxr/XRHandMeshModel.js": {
+      "types": "./dist/compat/addons/webxr/XRHandMeshModel.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandMeshModel.js"
+    },
+    "./compat/addons/webxr/XRHandModelFactory.js": {
+      "types": "./dist/compat/addons/webxr/XRHandModelFactory.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandModelFactory.js"
+    },
+    "./compat/addons/webxr/XRHandPrimitiveModel.js": {
+      "types": "./dist/compat/addons/webxr/XRHandPrimitiveModel.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandPrimitiveModel.js"
+    },
+    "./compat/addons/webxr/XRPlanes.js": {
+      "types": "./dist/compat/addons/webxr/XRPlanes.d.ts",
+      "import": "./dist/compat/addons/webxr/XRPlanes.js"
+    },
+    "./compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js": {
+      "types": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.d.ts",
+      "import": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js"
     }
   },
   "files": [

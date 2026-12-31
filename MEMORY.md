@@ -10,6 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat WebXR & glTF Gaussian splat extension:** Added the remaining 9 `three/addons/webxr/*` routes (completing `webxr/*` 13/13 with #1971) and `loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

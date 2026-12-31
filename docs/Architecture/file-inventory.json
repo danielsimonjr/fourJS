@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3570,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 98,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1523,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 503,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5040,6 +5040,13 @@
       "loc": 171
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 173
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5082,11 +5089,74 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 138
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 53
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 129
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 98
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 64
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 105
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRPlanes.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 91
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 57
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

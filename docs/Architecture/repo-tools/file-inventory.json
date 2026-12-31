@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4433,
+  "totalFiles": 4444,
   "byDisposition": {
     "reachable": 1424,
-    "build-entry": 83,
+    "build-entry": 93,
     "test-only": 4,
     "orphan": 12,
-    "test": 2627,
+    "test": 2628,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2627,
-    "src": 1523,
+    "tests": 2628,
+    "src": 1533,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 694,
+    "fourJS": 705,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -5686,6 +5686,13 @@
       "loc": 319
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 172
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5749,11 +5756,74 @@
       "loc": 18
     },
     {
+      "file": "packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 88
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 137
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 52
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 128
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 97
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 63
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 113
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 104
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRPlanes.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 90
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 37
+      "loc": 56
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8295,6 +8365,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 96
+    },
+    {
+      "file": "packages/fourjs/tests/compat-webxr-and-gltf-splat-ext.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 334
     },
     {
       "file": "packages/fourjs/tests/composite-tube-reference.test.mjs",
@@ -30442,14 +30519,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -30946,7 +31023,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -30981,7 +31058,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -31044,7 +31121,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

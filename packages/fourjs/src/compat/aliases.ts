@@ -23,6 +23,25 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/webxr/OculusHandModel.js":
+      prefix + "addons/webxr/OculusHandModel.js",
+    "three/addons/webxr/OculusHandPointerModel.js":
+      prefix + "addons/webxr/OculusHandPointerModel.js",
+    "three/addons/webxr/WebGLXRFallback.js":
+      prefix + "addons/webxr/WebGLXRFallback.js",
+    "three/addons/webxr/XRControllerModelFactory.js":
+      prefix + "addons/webxr/XRControllerModelFactory.js",
+    "three/addons/webxr/XREstimatedLight.js":
+      prefix + "addons/webxr/XREstimatedLight.js",
+    "three/addons/webxr/XRHandMeshModel.js":
+      prefix + "addons/webxr/XRHandMeshModel.js",
+    "three/addons/webxr/XRHandModelFactory.js":
+      prefix + "addons/webxr/XRHandModelFactory.js",
+    "three/addons/webxr/XRHandPrimitiveModel.js":
+      prefix + "addons/webxr/XRHandPrimitiveModel.js",
+    "three/addons/webxr/XRPlanes.js": prefix + "addons/webxr/XRPlanes.js",
+    "three/addons/loaders/GLTFGaussianSplatLoaderExtension.js":
+      prefix + "addons/loaders/GLTFGaussianSplatLoaderExtension.js",
   });
 }
 

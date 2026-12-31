@@ -19,6 +19,16 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { OculusHandModel } from "three/addons/webxr/OculusHandModel.js";
+import { OculusHandPointerModel } from "three/addons/webxr/OculusHandPointerModel.js";
+import { setupWebGLXRFallback } from "three/addons/webxr/WebGLXRFallback.js";
+import { XRControllerModelFactory } from "three/addons/webxr/XRControllerModelFactory.js";
+import { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
+import { XRHandMeshModel } from "three/addons/webxr/XRHandMeshModel.js";
+import { XRHandModelFactory } from "three/addons/webxr/XRHandModelFactory.js";
+import { XRHandPrimitiveModel } from "three/addons/webxr/XRHandPrimitiveModel.js";
+import { XRPlanes } from "three/addons/webxr/XRPlanes.js";
+import { GLTFGaussianSplatLoaderExtension } from "three/addons/loaders/GLTFGaussianSplatLoaderExtension.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -81,5 +91,26 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function checkWebxrAndSplatExtension() {
+  const controller = new Scene();
+  return {
+    hand: new OculusHandModel(controller),
+    pointer: new OculusHandPointerModel(controller, controller),
+    fallback: setupWebGLXRFallback({}),
+    controllerFactory: new XRControllerModelFactory(),
+    estimatedLight: new XREstimatedLight({}),
+    handMesh: new XRHandMeshModel(controller, controller),
+    handFactory: new XRHandModelFactory(),
+    handPrimitive: new XRHandPrimitiveModel(
+      controller,
+      controller,
+      null,
+      "left",
+    ),
+    planes: new XRPlanes({}),
+    splatExt: GLTFGaussianSplatLoaderExtension,
   };
 }

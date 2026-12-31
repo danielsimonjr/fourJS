@@ -1,0 +1,334 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  BoxGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Vector3,
+} from "../src/compat/three.js";
+import { XRHandPrimitiveModel } from "../src/compat/addons/webxr/XRHandPrimitiveModel.js";
+import { XRHandMeshModel } from "../src/compat/addons/webxr/XRHandMeshModel.js";
+import { XRHandModelFactory } from "../src/compat/addons/webxr/XRHandModelFactory.js";
+import { OculusHandModel } from "../src/compat/addons/webxr/OculusHandModel.js";
+import { OculusHandPointerModel } from "../src/compat/addons/webxr/OculusHandPointerModel.js";
+import { XRControllerModelFactory } from "../src/compat/addons/webxr/XRControllerModelFactory.js";
+import { XREstimatedLight } from "../src/compat/addons/webxr/XREstimatedLight.js";
+import { XRPlanes } from "../src/compat/addons/webxr/XRPlanes.js";
+import { setupWebGLXRFallback } from "../src/compat/addons/webxr/WebGLXRFallback.js";
+import { GLTFGaussianSplatLoaderExtension } from "../src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js";
+
+function makeMockHandController() {
+  const controller = new Object3D();
+  const joints = {};
+  const names = [
+    "wrist",
+    "thumb-metacarpal",
+    "thumb-phalanx-proximal",
+    "thumb-phalanx-distal",
+    "thumb-tip",
+    "index-finger-metacarpal",
+    "index-finger-phalanx-proximal",
+    "index-finger-phalanx-intermediate",
+    "index-finger-phalanx-distal",
+    "index-finger-tip",
+    "middle-finger-tip",
+    "ring-finger-tip",
+    "pinky-finger-tip",
+  ];
+  for (const name of names) {
+    const joint = new Object3D();
+    joint.visible = true;
+    joint.jointRadius = 0.01;
+    joints[name] = joint;
+    controller.add(joint);
+  }
+  joints["thumb-tip"].position.set(0, 0, -0.5);
+  joints["index-finger-tip"].position.set(0, 0, -0.5);
+  controller.joints = joints;
+  return controller;
+}
+
+describe("three/addons/webxr/* (remaining 9 routes)", () => {
+  it("XRHandPrimitiveModel, XRHandMeshModel, and XRHandModelFactory sync hand joints", () => {
+    const controller = makeMockHandController();
+    const handModel = new Object3D();
+    const sphereModel = new XRHandPrimitiveModel(
+      handModel,
+      controller,
+      null,
+      "left",
+      { primitive: "sphere" },
+    );
+    sphereModel.updateMesh();
+    expect(handModel.children.length).toBeGreaterThan(0);
+
+    const boxParent = new Object3D();
+    const boxModel = new XRHandPrimitiveModel(
+      boxParent,
+      controller,
+      null,
+      "right",
+      { primitive: "box" },
+    );
+    boxModel.updateMesh();
+    expect(boxParent.children.length).toBeGreaterThan(0);
+
+    const meshParent = new Object3D();
+    const meshModel = new XRHandMeshModel(meshParent, controller, "", "left");
+    meshModel.updateMesh();
+    expect(meshParent.children.length).toBeGreaterThan(0);
+
+    const factory = new XRHandModelFactory().setPath("/models/hands/");
+    expect(factory.path).toBe("/models/hands/");
+    const model = factory.createHandModel(controller, "spheres");
+    controller.dispatchEvent({
+      type: "connected",
+      data: { handedness: "left", hand: controller.joints },
+    });
+    model.updateMatrixWorld(true);
+    expect(model.motionController).toBeTruthy();
+
+    const meshHand = factory.createHandModel(controller, "mesh");
+    controller.dispatchEvent({
+      type: "connected",
+      data: { handedness: "right", hand: controller.joints },
+    });
+    meshHand.updateMatrixWorld(true);
+    controller.dispatchEvent({ type: "disconnected" });
+    expect(meshHand.motionController).toBeNull();
+  });
+
+  it("OculusHandModel tracks index fingertip and detects button box intersections", () => {
+    const controller = makeMockHandController();
+    const oculusHand = new OculusHandModel(controller);
+    controller.dispatchEvent({
+      type: "connected",
+      data: { handedness: "right", hand: controller.joints },
+    });
+    oculusHand.updateMatrixWorld(true);
+
+    const tip = oculusHand.getPointerPosition();
+    expect(tip).toBeInstanceOf(Vector3);
+    expect(tip.z).toBeCloseTo(-0.5, 4);
+
+    const button = new Mesh(
+      new BoxGeometry(0.2, 0.2, 0.2),
+      new MeshBasicMaterial({ color: 0x00ff00 }),
+    );
+    button.position.set(0, 0, -0.5);
+    button.updateMatrixWorld(true);
+    const onPress = vi.fn();
+    button.action = onPress;
+
+    expect(oculusHand.intersectBoxObject(button)).toBe(true);
+    oculusHand.checkButton(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    const farButton = new Mesh(
+      new BoxGeometry(0.1, 0.1, 0.1),
+      new MeshBasicMaterial({ color: 0xff0000 }),
+    );
+    farButton.position.set(10, 10, 10);
+    farButton.updateMatrixWorld(true);
+    expect(oculusHand.intersectBoxObject(farButton)).toBe(false);
+  });
+
+  it("OculusHandPointerModel tracks pinch, cursor, and raycast intersections", () => {
+    const hand = makeMockHandController();
+    const controller = new Object3D();
+    controller.position.set(0, 0, 0);
+    const pointer = new OculusHandPointerModel(hand, controller);
+    pointer.createPointer();
+    expect(pointer.isAttached()).toBe(false);
+    pointer.setAttached(true);
+    expect(pointer.isAttached()).toBe(true);
+
+    pointer.setCursor(2.5);
+    expect(pointer.cursorObject.position.z).toBeCloseTo(-2.5, 5);
+
+    hand.dispatchEvent({ type: "pinchstart" });
+    expect(pointer.isPinched()).toBe(true);
+    hand.dispatchEvent({ type: "pinchend" });
+    expect(pointer.isPinched()).toBe(false);
+
+    // Proximity pinch hysteresis (thumb & index at identical position -> pinched)
+    pointer.updateMatrixWorld(true);
+    expect(pointer.isPinched()).toBe(true);
+
+    const target = new Mesh(
+      new BoxGeometry(1, 1, 1),
+      new MeshBasicMaterial({ color: 0x4488ff }),
+    );
+    target.position.set(0, 0, -3);
+    target.updateMatrixWorld(true);
+    const hits = pointer.intersectObject(target, false);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(pointer.intersectObjects([target], false).length).toBeGreaterThan(0);
+    expect(pointer.checkIntersections([target], false).length).toBeGreaterThan(
+      0,
+    );
+    pointer.dispose();
+  });
+
+  it("XRControllerModelFactory creates controller models and updates gamepad state", () => {
+    const factory = new XRControllerModelFactory().setPath("/profiles/");
+    expect(factory.path).toBe("/profiles/");
+
+    const controller = new Object3D();
+    const model = factory.createControllerModel(controller);
+    controller.dispatchEvent({
+      type: "connected",
+      data: {
+        handedness: "left",
+        profiles: ["generic-trigger-squeeze-thumbstick"],
+        gamepad: {
+          buttons: [{ pressed: true, touched: true, value: 0.75 }],
+          axes: [0.25, -0.5],
+        },
+      },
+    });
+    model.updateMatrixWorld(true);
+    expect(model.motionController).toBeTruthy();
+    expect(model.motionController.values.trigger).toBeCloseTo(0.75, 5);
+    controller.dispatchEvent({ type: "disconnected" });
+    expect(model.motionController).toBeNull();
+  });
+
+  it("XREstimatedLight updates directional light and spherical harmonics LightProbe", () => {
+    const xrEvents = new Object3D();
+    const mockRenderer = {
+      xr: {
+        addEventListener: (t, fn) => xrEvents.addEventListener(t, fn),
+        removeEventListener: (t, fn) => xrEvents.removeEventListener(t, fn),
+        getSession: () => null,
+      },
+    };
+    const light = new XREstimatedLight(mockRenderer, true);
+    expect(light.directionalLight).toBeTruthy();
+    expect(light.lightProbe).toBeTruthy();
+    const onStart = vi.fn();
+    const onEnd = vi.fn();
+    light.addEventListener("estimationstart", onStart);
+    light.addEventListener("estimationend", onEnd);
+    xrEvents.dispatchEvent({ type: "sessionstart" });
+    xrEvents.dispatchEvent({ type: "sessionend" });
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+
+    light.applyEstimate({
+      primaryLightDirection: { x: 0, y: 1, z: 0, w: 0 },
+      primaryLightIntensity: { x: 2, y: 1.5, z: 1, w: 1 },
+      sphericalHarmonicsCoefficients: new Float32Array(27).fill(0.2),
+    });
+    expect(light.directionalLight.intensity).toBeGreaterThan(0);
+    expect(light.lightProbe.sh.coefficients[0].x).toBeCloseTo(0.2, 5);
+    light.dispose();
+  });
+
+  it("XRPlanes builds triangulated meshes for detected planes and cleans up removed ones", () => {
+    const mockRenderer = { xr: {} };
+    const planes = new XRPlanes(mockRenderer);
+    const planeA = {
+      orientation: "horizontal",
+      semanticLabel: "floor",
+      polygon: [
+        { x: -1, y: 0, z: -1 },
+        { x: 1, y: 0, z: -1 },
+        { x: 1, y: 0, z: 1 },
+        { x: -1, y: 0, z: 1 },
+      ],
+    };
+    planes.updatePlanes([planeA]);
+    expect(planes.children).toHaveLength(1);
+    planes.updatePlanes([]);
+    expect(planes.children).toHaveLength(0);
+    planes.dispose();
+  });
+
+  it("setupWebGLXRFallback configures stereo/inline fallback cleanly", () => {
+    const renderCalls = [];
+    const mockRenderer = {
+      xr: { enabled: false },
+      setSize: vi.fn(),
+      render: (scene, camera) => renderCalls.push({ scene, camera }),
+    };
+    const handle = setupWebGLXRFallback(mockRenderer, {
+      width: 640,
+      height: 360,
+    });
+    expect(handle.enabled).toBe(true);
+    handle.resize(800, 600);
+    expect(mockRenderer.setSize).toHaveBeenCalledWith(800, 600);
+    handle.render({}, {});
+    expect(renderCalls).toHaveLength(1);
+    handle.dispose();
+    expect(handle.enabled).toBe(false);
+  });
+});
+
+describe("three/addons/loaders/GLTFGaussianSplatLoaderExtension", () => {
+  it("loads KHR_gaussian_splatting primitives into a Gaussian splat object", async () => {
+    const parser = {
+      json: {
+        meshes: [
+          {
+            name: "SplatCloud",
+            primitives: [
+              {
+                mode: 0,
+                extensions: { KHR_gaussian_splatting: {} },
+                attributes: {
+                  POSITION: 0,
+                  ROTATION: 1,
+                  SCALE: 2,
+                  COLOR_0: 3,
+                  OPACITY: 4,
+                },
+              },
+            ],
+          },
+          {
+            name: "PlainMesh",
+            primitives: [{ mode: 4, attributes: { POSITION: 0 } }],
+          },
+        ],
+      },
+      getDependency: async (_type, index) => {
+        if (index === 0) {
+          return { array: new Float32Array([0, 0, 0, 1, 2, 3]), count: 2 };
+        }
+        if (index === 1) {
+          return {
+            array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]),
+            count: 2,
+          };
+        }
+        if (index === 2) {
+          return {
+            array: new Float32Array([0.1, 0.1, 0.1, 0.2, 0.2, 0.2]),
+            count: 2,
+          };
+        }
+        if (index === 3) {
+          return {
+            array: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]),
+            count: 2,
+          };
+        }
+        return { array: new Float32Array([0.9, 0.8]), count: 2 };
+      },
+    };
+
+    const ext = new GLTFGaussianSplatLoaderExtension(parser);
+    expect(ext.name).toBe("KHR_gaussian_splatting");
+
+    const splatObj = await ext.loadMesh(0);
+    expect(splatObj).toBeInstanceOf(Object3D);
+    expect(splatObj.name).toBe("SplatCloud");
+    expect(splatObj.userData.gaussianSplatCount).toBe(2);
+    expect(splatObj.userData.gaussianSplatCloud).toBeTruthy();
+
+    const plain = await ext.loadMesh(1);
+    expect(plain).toBeNull();
+  });
+});

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 60 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10655,6 +10655,27 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts` - `GLTFLoader` plugin implementing `KHR_gaussian_splatting` over native
+
+**Workspace Dependencies:**
+
+| Package          | Import                                    |
+| ---------------- | ----------------------------------------- |
+| `@fourjs/render` | `GaussianSplatMesh, GaussianRasterSource` |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type   |
+| ------------------- | ---------- | ------ |
+| `../../object3d.js` | `Object3D` | Import |
+
+**Exports:**
+
+- Classes: `GLTFGaussianSplatLoaderExtension`
+- Interfaces: `GLTFAccessorBufferLike`, `GLTFSplatPrimitiveDef`, `GLTFSplatParserLike`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts` - The native loader checks the probed size and expansion ratio before this
 
 **Workspace Dependencies:**
@@ -10853,6 +10874,160 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts` - Oculus/Meta Quest WebXR hand model with index-fingertip pointer queries and
+
+**Internal Dependencies:**
+
+| File                        | Imports                | Type               |
+| --------------------------- | ---------------------- | ------------------ |
+| `../../math.js`             | `Box3, Vector3`        | Import             |
+| `../../object3d.js`         | `Object3D`             | Import             |
+| `./XRHandMeshModel.js`      | `XRHandMeshModel`      | Import             |
+| `./XRHandPrimitiveModel.js` | `XRHandControllerLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `OculusHandModel`
+- Interfaces: `OculusHandButtonLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts` - WebXR hand pinch-ray pointer model with cursor placement, pinch hysteresis,
+
+**Internal Dependencies:**
+
+| File                        | Imports                   | Type               |
+| --------------------------- | ------------------------- | ------------------ |
+| `../../basic.js`            | `MeshBasicMaterial`       | Import             |
+| `../../geometry.js`         | `SphereGeometry`          | Import             |
+| `../../math.js`             | `Matrix4, Vector3`        | Import             |
+| `../../mesh.js`             | `Mesh`                    | Import             |
+| `../../object3d.js`         | `Object3D`                | Import             |
+| `../../raycaster.js`        | `Raycaster, Intersection` | Import             |
+| `./XRHandPrimitiveModel.js` | `XRHandControllerLike`    | Import (type-only) |
+
+**Exports:**
+
+- Classes: `OculusHandPointerModel`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts` - Configures a deterministic inline WebGL fallback path when native WebGPU XR
+
+**Exports:**
+
+- Interfaces: `WebGLXRFallbackRendererLike`, `WebGLXRFallbackOptions`, `WebGLXRFallbackHandle`
+- Functions: `setupWebGLXRFallback`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts` - Factory creating tracked WebXR controller models bound to controller
+
+**Internal Dependencies:**
+
+| File                | Imports                         | Type   |
+| ------------------- | ------------------------------- | ------ |
+| `../../basic.js`    | `MeshBasicMaterial`             | Import |
+| `../../geometry.js` | `BoxGeometry, CylinderGeometry` | Import |
+| `../../mesh.js`     | `Mesh`                          | Import |
+| `../../object3d.js` | `Group, Object3D`               | Import |
+
+**Exports:**
+
+- Classes: `XRControllerModelFactory`
+- Interfaces: `XRGamepadButtonLike`, `XRGamepadLike`, `XRControllerInputSourceLike`, `XRControllerMotionState`
+- Types: `XRControllerModel`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts` - WebXR estimated lighting rig combining a directional primary light and a
+
+**Internal Dependencies:**
+
+| File                | Imports                        | Type   |
+| ------------------- | ------------------------------ | ------ |
+| `../../lights.js`   | `DirectionalLight, LightProbe` | Import |
+| `../../object3d.js` | `Group`                        | Import |
+
+**Exports:**
+
+- Classes: `XREstimatedLight`
+- Interfaces: `XRLightEstimateLike`, `XREstimatedLightRendererLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts` - Articulated WebXR hand mesh model that synchronizes named hand bone nodes
+
+**Internal Dependencies:**
+
+| File                        | Imports                | Type               |
+| --------------------------- | ---------------------- | ------------------ |
+| `../../basic.js`            | `MeshBasicMaterial`    | Import             |
+| `../../geometry.js`         | `BoxGeometry`          | Import             |
+| `../../mesh.js`             | `Mesh`                 | Import             |
+| `../../object3d.js`         | `Group, Object3D`      | Import             |
+| `./XRHandPrimitiveModel.js` | `XRHandControllerLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `XRHandMeshModel`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts` - Factory creating tracked WebXR hand models (`spheres`, `boxes`, or `mesh`)
+
+**Internal Dependencies:**
+
+| File                        | Imports                                      | Type   |
+| --------------------------- | -------------------------------------------- | ------ |
+| `../../object3d.js`         | `Object3D`                                   | Import |
+| `./XRHandMeshModel.js`      | `XRHandMeshModel`                            | Import |
+| `./XRHandPrimitiveModel.js` | `XRHandPrimitiveModel, XRHandControllerLike` | Import |
+
+**Exports:**
+
+- Classes: `XRHandModelFactory`
+- Interfaces: `XRHandMotionController`
+- Types: `XRHandProfile`, `XRHandModel`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts` - Primitive WebXR hand joint model rendering a box or sphere per tracked
+
+**Internal Dependencies:**
+
+| File                | Imports                       | Type               |
+| ------------------- | ----------------------------- | ------------------ |
+| `../../basic.js`    | `MeshBasicMaterial`           | Import             |
+| `../../geometry.js` | `BoxGeometry, SphereGeometry` | Import             |
+| `../../mesh.js`     | `Mesh`                        | Import             |
+| `../../object3d.js` | `Object3D`                    | Import (type-only) |
+
+**Exports:**
+
+- Classes: `XRHandPrimitiveModel`
+- Interfaces: `XRHandJointLike`, `XRHandControllerLike`, `XRHandPrimitiveModelOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRPlanes.ts` - Tracks detected WebXR planar surfaces and maintains triangulated compat
+
+**Internal Dependencies:**
+
+| File                | Imports                           | Type   |
+| ------------------- | --------------------------------- | ------ |
+| `../../basic.js`    | `DoubleSide, MeshBasicMaterial`   | Import |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| `../../mesh.js`     | `Mesh`                            | Import |
+| `../../object3d.js` | `Object3D`                        | Import |
+
+**Exports:**
+
+- Classes: `XRPlanes`
+- Interfaces: `XRPlaneLike`
 
 ---
 
@@ -32748,13 +32923,13 @@ The codebase is organized into the following modules:
 | `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
+| `packages/fourjs/src/compat/object3d`            | 5 files      | 22 files   |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
 | `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
-| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -32876,13 +33051,13 @@ graph TD
         N56[OrbitControls]
         N57[TransformControls]
         N58[GLTFExporter]
-        N59[GLTFLoader]
-        N60[PLYLoader]
-        N61[STLLoader]
-        N62[XYZLoader]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...40 more]
+        N59[GLTFGaussianSplatLoaderExtension]
+        N60[GLTFLoader]
+        N61[PLYLoader]
+        N62[STLLoader]
+        N63[XYZLoader]
+        N64[geometry-loader]
+        N65[...50 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33235,10 +33410,9 @@ graph TD
     N41 --> N42
     N49 --> N48
     N55 --> N56
-    N59 --> N64
-    N60 --> N63
-    N61 --> N63
-    N62 --> N63
+    N61 --> N64
+    N62 --> N64
+    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -33283,6 +33457,7 @@ graph TD
     N134 --> N140
     N134 --> N142
     N134 --> N143
+    N135 --> N140
 ```
 
 ---
@@ -33293,17 +33468,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4444    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1152651 |
+| Total Exports               | 14634   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 836     |
+| Total Interfaces            | 2006    |
+| Total Functions             | 3742    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2212    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

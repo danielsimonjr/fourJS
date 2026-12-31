@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4444
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14634
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14121,6 +14121,60 @@ modules:
         - file: packages/fourjs/src/compat/aliases.ts
           imports:
             - threeAliases
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-webxr-and-gltf-splat-ext.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - Mesh
+            - MeshBasicMaterial
+            - Object3D
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+          imports:
+            - XRHandPrimitiveModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts
+          imports:
+            - XRHandMeshModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts
+          imports:
+            - XRHandModelFactory
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts
+          imports:
+            - OculusHandModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts
+          imports:
+            - OculusHandPointerModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts
+          imports:
+            - XRControllerModelFactory
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts
+          imports:
+            - XREstimatedLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRPlanes.ts
+          imports:
+            - XRPlanes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts
+          imports:
+            - setupWebGLXRFallback
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts
+          imports:
+            - GLTFGaussianSplatLoaderExtension
           typeOnly: false
       exports: []
     packages/fourjs/tests/composite-tube-reference.test.mjs:
@@ -81686,6 +81740,24 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - GaussianSplatMesh
+            - GaussianRasterSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - GLTFAccessorBufferLike
+        - GLTFSplatPrimitiveDef
+        - GLTFSplatParserLike
+        - GLTFGaussianSplatLoaderExtension
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -81968,6 +82040,221 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts
+          imports:
+            - XRHandMeshModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+          imports:
+            - XRHandControllerLike
+          typeOnly: true
+      exports:
+        - OculusHandButtonLike
+        - OculusHandModel
+    packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - SphereGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - Raycaster
+            - Intersection
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+          imports:
+            - XRHandControllerLike
+          typeOnly: true
+      exports:
+        - OculusHandPointerModel
+    packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - WebGLXRFallbackRendererLike
+        - WebGLXRFallbackOptions
+        - WebGLXRFallbackHandle
+        - setupWebGLXRFallback
+    packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BoxGeometry
+            - CylinderGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: false
+      exports:
+        - XRGamepadButtonLike
+        - XRGamepadLike
+        - XRControllerInputSourceLike
+        - XRControllerMotionState
+        - XRControllerModel
+        - XRControllerModelFactory
+    packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - DirectionalLight
+            - LightProbe
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+      exports:
+        - XRLightEstimateLike
+        - XREstimatedLightRendererLike
+        - XREstimatedLight
+    packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BoxGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+          imports:
+            - XRHandControllerLike
+          typeOnly: true
+      exports:
+        - XRHandMeshModel
+    packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts
+          imports:
+            - XRHandMeshModel
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+          imports:
+            - XRHandPrimitiveModel
+            - XRHandControllerLike
+          typeOnly: false
+      exports:
+        - XRHandProfile
+        - XRHandMotionController
+        - XRHandModel
+        - XRHandModelFactory
+    packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BoxGeometry
+            - SphereGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - XRHandJointLike
+        - XRHandControllerLike
+        - XRHandPrimitiveModelOptions
+        - XRHandPrimitiveModel
+    packages/fourjs/src/compat/addons/webxr/XRPlanes.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - DoubleSide
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - XRPlaneLike
+        - XRPlanes
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +130032,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,29 +130787,29 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4444
+  totalSourceFiles: 4444
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1152651
+  totalExports: 14634
+  entryRoots: 92
+  reachableFiles: 1517
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2212
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 194
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalClasses: 836
+  totalInterfaces: 2006
+  totalFunctions: 3742
   totalTypeGuards: 75
   totalEnums: 25
   totalConstants: 2083
@@ -130577,6 +130867,16 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/webxr/OculusHandModel.ts
+    - packages/fourjs/src/compat/addons/webxr/OculusHandPointerModel.ts
+    - packages/fourjs/src/compat/addons/webxr/WebGLXRFallback.ts
+    - packages/fourjs/src/compat/addons/webxr/XRControllerModelFactory.ts
+    - packages/fourjs/src/compat/addons/webxr/XREstimatedLight.ts
+    - packages/fourjs/src/compat/addons/webxr/XRHandMeshModel.ts
+    - packages/fourjs/src/compat/addons/webxr/XRHandModelFactory.ts
+    - packages/fourjs/src/compat/addons/webxr/XRHandPrimitiveModel.ts
+    - packages/fourjs/src/compat/addons/webxr/XRPlanes.ts
+    - packages/fourjs/src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +130908,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1517
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
