@@ -93,6 +93,38 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/postprocessing/DotScreenPass.js",
     "three/addons/postprocessing/FilmPass.js":
       prefix + "addons/postprocessing/FilmPass.js",
+    "three/addons/postprocessing/SMAAPass.js":
+      prefix + "addons/postprocessing/SMAAPass.js",
+    "three/addons/postprocessing/GlitchPass.js":
+      prefix + "addons/postprocessing/GlitchPass.js",
+    "three/addons/postprocessing/LUTPass.js":
+      prefix + "addons/postprocessing/LUTPass.js",
+    "three/addons/postprocessing/HalftonePass.js":
+      prefix + "addons/postprocessing/HalftonePass.js",
+    "three/addons/postprocessing/BokehPass.js":
+      prefix + "addons/postprocessing/BokehPass.js",
+    "three/addons/postprocessing/OutlinePass.js":
+      prefix + "addons/postprocessing/OutlinePass.js",
+    "three/addons/postprocessing/RenderPixelatedPass.js":
+      prefix + "addons/postprocessing/RenderPixelatedPass.js",
+    "three/addons/postprocessing/SSAARenderPass.js":
+      prefix + "addons/postprocessing/SSAARenderPass.js",
+    "three/addons/postprocessing/TAARenderPass.js":
+      prefix + "addons/postprocessing/TAARenderPass.js",
+    "three/addons/postprocessing/SSAOPass.js":
+      prefix + "addons/postprocessing/SSAOPass.js",
+    "three/addons/postprocessing/GTAOPass.js":
+      prefix + "addons/postprocessing/GTAOPass.js",
+    "three/addons/postprocessing/SAOPass.js":
+      prefix + "addons/postprocessing/SAOPass.js",
+    "three/addons/postprocessing/SSRPass.js":
+      prefix + "addons/postprocessing/SSRPass.js",
+    "three/addons/postprocessing/RenderTransitionPass.js":
+      prefix + "addons/postprocessing/RenderTransitionPass.js",
+    "three/addons/postprocessing/CubeTexturePass.js":
+      prefix + "addons/postprocessing/CubeTexturePass.js",
+    "three/addons/postprocessing/MaskPass.js":
+      prefix + "addons/postprocessing/MaskPass.js",
     "three/addons/loaders/DDSLoader.js": prefix + "addons/loaders/DDSLoader.js",
     "three/addons/loaders/DRACOLoader.js":
       prefix + "addons/loaders/DRACOLoader.js",
@@ -209,6 +241,69 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/exporters/DRACOExporter.js":
+      prefix + "addons/exporters/DRACOExporter.js",
+    "three/addons/loaders/3DMLoader.js": prefix + "addons/loaders/3DMLoader.js",
+    "three/addons/loaders/LDrawLoader.js":
+      prefix + "addons/loaders/LDrawLoader.js",
+    "three/addons/loaders/LWOLoader.js": prefix + "addons/loaders/LWOLoader.js",
+    "three/addons/loaders/MaterialXLoader.js":
+      prefix + "addons/loaders/MaterialXLoader.js",
+    "three/addons/loaders/NRRDLoader.js":
+      prefix + "addons/loaders/NRRDLoader.js",
+    "three/addons/loaders/UltraHDRLoader.js":
+      prefix + "addons/loaders/UltraHDRLoader.js",
+    "three/addons/loaders/JXLLoader.js": prefix + "addons/loaders/JXLLoader.js",
+    "three/addons/loaders/SPLATLoader.js":
+      prefix + "addons/loaders/SPLATLoader.js",
+    "three/addons/loaders/KSPLATLoader.js":
+      prefix + "addons/loaders/KSPLATLoader.js",
+    "three/addons/loaders/SPZLoader.js": prefix + "addons/loaders/SPZLoader.js",
+    "three/addons/loaders/GaussianSplatPLYLoader.js":
+      prefix + "addons/loaders/GaussianSplatPLYLoader.js",
+    "three/addons/objects/Sky.js": prefix + "addons/objects/Sky.js",
+    "three/addons/objects/GroundedSkybox.js":
+      prefix + "addons/objects/GroundedSkybox.js",
+    "three/addons/objects/ShadowMesh.js":
+      prefix + "addons/objects/ShadowMesh.js",
+    "three/addons/objects/Lensflare.js": prefix + "addons/objects/Lensflare.js",
+    "three/addons/objects/MarchingCubes.js":
+      prefix + "addons/objects/MarchingCubes.js",
+    "three/addons/helpers/PositionalAudioHelper.js":
+      prefix + "addons/helpers/PositionalAudioHelper.js",
+    "three/addons/helpers/AnimationPathHelper.js":
+      prefix + "addons/helpers/AnimationPathHelper.js",
+    "three/addons/helpers/ViewHelper.js":
+      prefix + "addons/helpers/ViewHelper.js",
+    "three/addons/utils/ColorUtils.js": prefix + "addons/utils/ColorUtils.js",
+    "three/addons/utils/GeometryUtils.js":
+      prefix + "addons/utils/GeometryUtils.js",
+    "three/addons/utils/CameraUtils.js": prefix + "addons/utils/CameraUtils.js",
+    "three/addons/utils/SortUtils.js": prefix + "addons/utils/SortUtils.js",
+    "three/addons/utils/WorkerPool.js": prefix + "addons/utils/WorkerPool.js",
+    "three/addons/utils/unwrapUVs.js": prefix + "addons/utils/unwrapUVs.js",
+    "three/addons/objects/Reflector.js": prefix + "addons/objects/Reflector.js",
+    "three/addons/objects/Refractor.js": prefix + "addons/objects/Refractor.js",
+    "three/addons/objects/Water.js": prefix + "addons/objects/Water.js",
+    "three/addons/objects/Water2.js": prefix + "addons/objects/Water2.js",
+    "three/addons/objects/ReflectorForSSRPass.js":
+      prefix + "addons/objects/ReflectorForSSRPass.js",
+    "three/addons/renderers/CSS2DRenderer.js":
+      prefix + "addons/renderers/CSS2DRenderer.js",
+    "three/addons/renderers/CSS3DRenderer.js":
+      prefix + "addons/renderers/CSS3DRenderer.js",
+    "three/addons/effects/AsciiEffect.js":
+      prefix + "addons/effects/AsciiEffect.js",
+    "three/addons/helpers/TextureHelper.js":
+      prefix + "addons/helpers/TextureHelper.js",
+    "three/addons/helpers/LightProbeHelper.js":
+      prefix + "addons/helpers/LightProbeHelper.js",
+    "three/addons/utils/ShadowMapViewer.js":
+      prefix + "addons/utils/ShadowMapViewer.js",
+    "three/addons/utils/SceneOptimizer.js":
+      prefix + "addons/utils/SceneOptimizer.js",
+    "three/addons/modifiers/CurveModifier.js":
+      prefix + "addons/modifiers/CurveModifier.js",
   });
 }
 
