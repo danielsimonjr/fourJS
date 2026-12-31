@@ -193,6 +193,42 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/physics/AmmoPhysics.js": {
+      "types": "./dist/compat/addons/physics/AmmoPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/AmmoPhysics.js"
+    },
+    "./compat/addons/physics/JoltPhysics.js": {
+      "types": "./dist/compat/addons/physics/JoltPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/JoltPhysics.js"
+    },
+    "./compat/addons/modifiers/CurveModifierGPU.js": {
+      "types": "./dist/compat/addons/modifiers/CurveModifierGPU.d.ts",
+      "import": "./dist/compat/addons/modifiers/CurveModifierGPU.js"
+    },
+    "./compat/addons/lights/SunLightNode.js": {
+      "types": "./dist/compat/addons/lights/SunLightNode.d.ts",
+      "import": "./dist/compat/addons/lights/SunLightNode.js"
+    },
+    "./compat/addons/lights/SunShadowNode.js": {
+      "types": "./dist/compat/addons/lights/SunShadowNode.d.ts",
+      "import": "./dist/compat/addons/lights/SunShadowNode.js"
+    },
+    "./compat/addons/csm/CSMShadowNode.js": {
+      "types": "./dist/compat/addons/csm/CSMShadowNode.d.ts",
+      "import": "./dist/compat/addons/csm/CSMShadowNode.js"
+    },
+    "./compat/addons/offscreen/jank.js": {
+      "types": "./dist/compat/addons/offscreen/jank.d.ts",
+      "import": "./dist/compat/addons/offscreen/jank.js"
+    },
+    "./compat/addons/offscreen/offscreen.js": {
+      "types": "./dist/compat/addons/offscreen/offscreen.d.ts",
+      "import": "./dist/compat/addons/offscreen/offscreen.js"
+    },
+    "./compat/addons/offscreen/scene.js": {
+      "types": "./dist/compat/addons/offscreen/scene.d.ts",
+      "import": "./dist/compat/addons/offscreen/scene.js"
     }
   },
   "files": [

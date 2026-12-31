@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4444,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14620
   },
   "modules": {
     "benchmarks": {
@@ -16008,6 +16008,94 @@
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/materials/src/index.ts",
+            "imports": ["NodeMaterialBuilder"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgl/src/index.ts",
+            "imports": ["emitShaderGraphGlsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/render-webgpu/src/index.ts",
+            "imports": ["emitShaderGraphWgsl"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "BoxGeometry",
+              "CapsuleGeometry",
+              "CatmullRomCurve3",
+              "ConeGeometry",
+              "CylinderGeometry",
+              "DirectionalLight",
+              "Group",
+              "Mesh",
+              "MeshBasicMaterial",
+              "MeshStandardMaterial",
+              "PerspectiveCamera",
+              "PlaneGeometry",
+              "Scene",
+              "SphereGeometry",
+              "Vector3"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
+            "imports": ["AmmoPhysics"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
+            "imports": ["JoltPhysics"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
+            "imports": ["Flow"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
+            "imports": ["SunLightNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
+            "imports": ["SunShadowNode", "sunShadow"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
+            "imports": ["CSMShadowNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/offscreen/jank.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/offscreen/scene.ts",
+            "imports": ["default"],
             "typeOnly": false
           }
         ],
@@ -96491,6 +96579,28 @@
           "TransformControls"
         ]
       },
+      "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSMShadowSplitMode", "CSMShadowNodeData", "CSMShadowNode"]
+      },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -96556,6 +96666,55 @@
           "GLTFExporterPlugin",
           "GLTFExporter"
         ]
+      },
+      "packages/fourjs/src/compat/addons/lights/SunLightNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "vec3", "TslNode"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
+            "imports": ["SunShadowNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SunLightNode"]
+      },
+      "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["DirectionalLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/renderer.ts",
+            "imports": ["WebGLRenderTarget"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/shadows.ts",
+            "imports": ["ShadowSettings"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["clamp", "float", "TslNode"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SunShadowNode", "sunShadow"]
       },
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": {
         "externalDependencies": [],
@@ -96882,6 +97041,180 @@
           }
         ],
         "exports": ["SimplexNoise"]
+      },
+      "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/curve-flow.ts",
+            "imports": ["CurveFlow"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/curves.ts",
+            "imports": ["Curve"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["Flow"]
+      },
+      "packages/fourjs/src/compat/addons/offscreen/jank.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["JankOptions", "JankHandle"]
+      },
+      "packages/fourjs/src/compat/addons/offscreen/offscreen.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/offscreen/scene.ts",
+            "imports": ["default", "OffscreenSceneHandle"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/offscreen/scene.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["PerspectiveCamera"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BoxGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group", "Scene"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/standard.ts",
+            "imports": ["MeshStandardMaterial"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["OffscreenSceneOptions", "OffscreenSceneHandle"]
+      },
+      "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
+            "imports": [
+              "createNativePhysicsController",
+              "NativePhysicsController"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["AmmoPhysics"]
+      },
+      "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
+            "imports": [
+              "createNativePhysicsController",
+              "NativePhysicsController"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["JoltPhysics"]
+      },
+      "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/physics/src/index.ts",
+            "imports": [
+              "Collider",
+              "PhysicsWorld",
+              "RigidBody",
+              "CollisionShape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/physics-rapier/src/index.ts",
+            "imports": ["Rapier3dAdapter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["Node"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "PhysicsMesh",
+          "MeshPhysicsUserData",
+          "NativePhysicsController",
+          "createNativePhysicsController"
+        ]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
@@ -152605,7 +152938,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153394,29 +153732,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4444,
+    "totalSourceFiles": 4444,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
-    "entryRoots": 82,
-    "reachableFiles": 1507,
+    "totalLinesOfCode": 1152354,
+    "totalExports": 14620,
+    "entryRoots": 91,
+    "reachableFiles": 1517,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2218,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 174,
+    "unusedExportsCount": 181,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalClasses": 831,
+    "totalInterfaces": 1995,
+    "totalFunctions": 3745,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2083,
@@ -153475,6 +153813,15 @@
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
+      "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
+      "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
+      "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
+      "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
+      "packages/fourjs/src/compat/addons/offscreen/jank.ts",
+      "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
+      "packages/fourjs/src/compat/addons/offscreen/scene.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153507,7 +153854,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1517,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

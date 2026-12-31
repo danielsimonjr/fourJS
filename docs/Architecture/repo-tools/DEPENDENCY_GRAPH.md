@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 60 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10626,6 +10626,24 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts` - CSMShadowNode module
+
+**Internal Dependencies:**
+
+| File               | Imports             | Type               |
+| ------------------ | ------------------- | ------------------ |
+| `../../cameras.js` | `PerspectiveCamera` | Import (type-only) |
+| `../../lights.js`  | `DirectionalLight`  | Import             |
+| `../../tsl.js`     | `float, TslNode`    | Import             |
+
+**Exports:**
+
+- Classes: `CSMShadowNode`
+- Interfaces: `CSMShadowNodeData`
+- Types: `CSMShadowSplitMode`
+
+---
+
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -10652,6 +10670,40 @@ The codebase is organized into the following modules:
 
 - Classes: `GLTFExporter`
 - Interfaces: `GLTFExporterOptions`, `GLTFWriter`, `GLTFExporterPlugin`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/SunLightNode.ts` - SunLightNode module
+
+**Internal Dependencies:**
+
+| File                 | Imports                | Type               |
+| -------------------- | ---------------------- | ------------------ |
+| `../../lights.js`    | `DirectionalLight`     | Import (type-only) |
+| `../../tsl.js`       | `float, vec3, TslNode` | Import             |
+| `./SunShadowNode.js` | `SunShadowNode`        | Import             |
+
+**Exports:**
+
+- Classes: `SunLightNode`
+
+---
+
+### `packages/fourjs/src/compat/addons/lights/SunShadowNode.ts` - SunShadowNode module
+
+**Internal Dependencies:**
+
+| File                | Imports                 | Type               |
+| ------------------- | ----------------------- | ------------------ |
+| `../../lights.js`   | `DirectionalLight`      | Import (type-only) |
+| `../../renderer.js` | `WebGLRenderTarget`     | Import             |
+| `../../shadows.js`  | `ShadowSettings`        | Import (type-only) |
+| `../../tsl.js`      | `clamp, float, TslNode` | Import             |
+
+**Exports:**
+
+- Classes: `SunShadowNode`
+- Functions: `sunShadow`
 
 ---
 
@@ -10853,6 +10905,124 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts` - CurveModifierGPU module
+
+**Workspace Dependencies:**
+
+| Package        | Import    |
+| -------------- | --------- |
+| `@fourjs/math` | `Vector3` |
+
+**Internal Dependencies:**
+
+| File                     | Imports             | Type               |
+| ------------------------ | ------------------- | ------------------ |
+| `../../../curve-flow.js` | `CurveFlow`         | Import             |
+| `../../curves.js`        | `Curve`             | Import (type-only) |
+| `../../geometry.js`      | `BufferGeometry`    | Import             |
+| `../../math.js`          | `Vector3`           | Import             |
+| `../../mesh.js`          | `Mesh, MeshSurface` | Import             |
+
+**Exports:**
+
+- Classes: `Flow`
+
+---
+
+### `packages/fourjs/src/compat/addons/offscreen/jank.ts` - Compatibility helper mirroring `three/addons/offscreen/jank.js` for testing
+
+**Exports:**
+
+- Interfaces: `JankOptions`, `JankHandle`
+- Default: `initJank`
+
+---
+
+### `packages/fourjs/src/compat/addons/offscreen/offscreen.ts` - offscreen module
+
+**Internal Dependencies:**
+
+| File         | Imports                         | Type   |
+| ------------ | ------------------------------- | ------ |
+| `./scene.js` | `default, OffscreenSceneHandle` | Import |
+
+---
+
+### `packages/fourjs/src/compat/addons/offscreen/scene.ts` - Initializes a lightweight fourJS compatibility scene graph matching the
+
+**Internal Dependencies:**
+
+| File                | Imports                | Type   |
+| ------------------- | ---------------------- | ------ |
+| `../../cameras.js`  | `PerspectiveCamera`    | Import |
+| `../../geometry.js` | `BoxGeometry`          | Import |
+| `../../mesh.js`     | `Mesh`                 | Import |
+| `../../object3d.js` | `Group, Scene`         | Import |
+| `../../standard.js` | `MeshStandardMaterial` | Import |
+
+**Exports:**
+
+- Interfaces: `OffscreenSceneOptions`, `OffscreenSceneHandle`
+- Default: `initOffscreenScene`
+
+---
+
+### `packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts` - Compatibility `AmmoPhysics` initializer backed natively by `@fourjs/physics`
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                  | Type   |
+| ---------------------------- | -------------------------------------------------------- | ------ |
+| `./native-physics-bridge.js` | `createNativePhysicsController, NativePhysicsController` | Import |
+
+**Exports:**
+
+- Functions: `AmmoPhysics`
+
+---
+
+### `packages/fourjs/src/compat/addons/physics/JoltPhysics.ts` - Compatibility `JoltPhysics` initializer backed natively by `@fourjs/physics`
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                  | Type   |
+| ---------------------------- | -------------------------------------------------------- | ------ |
+| `./native-physics-bridge.js` | `createNativePhysicsController, NativePhysicsController` | Import |
+
+**Exports:**
+
+- Functions: `JoltPhysics`
+
+---
+
+### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts` - Initializes a 3D physics controller backed natively by `@fourjs/physics`
+
+**Workspace Dependencies:**
+
+| Package                  | Import                                              |
+| ------------------------ | --------------------------------------------------- |
+| `@fourjs/math`           | `Vector3`                                           |
+| `@fourjs/physics`        | `Collider, PhysicsWorld, RigidBody, CollisionShape` |
+| `@fourjs/physics-rapier` | `Rapier3dAdapter`                                   |
+| `@fourjs/scene`          | `Node`                                              |
+
+**Internal Dependencies:**
+
+| File                | Imports             | Type               |
+| ------------------- | ------------------- | ------------------ |
+| `../../geometry.js` | `BufferGeometry`    | Import (type-only) |
+| `../../math.js`     | `Vector3`           | Import (type-only) |
+| `../../mesh.js`     | `Mesh, MeshSurface` | Import             |
+| `../../object3d.js` | `Object3D`          | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `MeshPhysicsUserData`, `NativePhysicsController`
+- Types: `PhysicsMesh`
+- Functions: `createNativePhysicsController`
 
 ---
 
@@ -32875,14 +33045,14 @@ graph TD
         N55[MapControls]
         N56[OrbitControls]
         N57[TransformControls]
-        N58[GLTFExporter]
-        N59[GLTFLoader]
-        N60[PLYLoader]
-        N61[STLLoader]
-        N62[XYZLoader]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...40 more]
+        N58[CSMShadowNode]
+        N59[GLTFExporter]
+        N60[SunLightNode]
+        N61[SunShadowNode]
+        N62[GLTFLoader]
+        N63[PLYLoader]
+        N64[STLLoader]
+        N65[...50 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33235,10 +33405,7 @@ graph TD
     N41 --> N42
     N49 --> N48
     N55 --> N56
-    N59 --> N64
-    N60 --> N63
-    N61 --> N63
-    N62 --> N63
+    N60 --> N61
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -33283,6 +33450,9 @@ graph TD
     N134 --> N140
     N134 --> N142
     N134 --> N143
+    N135 --> N140
+    N135 --> N143
+    N136 --> N134
 ```
 
 ---
@@ -33293,17 +33463,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4444    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1152354 |
+| Total Exports               | 14620   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 831     |
+| Total Interfaces            | 1995    |
+| Total Functions             | 3745    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2218    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

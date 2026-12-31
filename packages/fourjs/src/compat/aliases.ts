@@ -23,6 +23,21 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/physics/AmmoPhysics.js":
+      prefix + "addons/physics/AmmoPhysics.js",
+    "three/addons/physics/JoltPhysics.js":
+      prefix + "addons/physics/JoltPhysics.js",
+    "three/addons/modifiers/CurveModifierGPU.js":
+      prefix + "addons/modifiers/CurveModifierGPU.js",
+    "three/addons/lights/SunLightNode.js":
+      prefix + "addons/lights/SunLightNode.js",
+    "three/addons/lights/SunShadowNode.js":
+      prefix + "addons/lights/SunShadowNode.js",
+    "three/addons/csm/CSMShadowNode.js": prefix + "addons/csm/CSMShadowNode.js",
+    "three/addons/offscreen/jank.js": prefix + "addons/offscreen/jank.js",
+    "three/addons/offscreen/offscreen.js":
+      prefix + "addons/offscreen/offscreen.js",
+    "three/addons/offscreen/scene.js": prefix + "addons/offscreen/scene.js",
   });
 }
 

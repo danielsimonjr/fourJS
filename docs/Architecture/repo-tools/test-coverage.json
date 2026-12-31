@@ -1,19 +1,19 @@
 {
   "metadata": {
-    "totalSourceFiles": 1521,
-    "totalTestFiles": 2010,
-    "testedCount": 1312,
-    "untestedCount": 209,
+    "totalSourceFiles": 1531,
+    "totalTestFiles": 2011,
+    "testedCount": 1321,
+    "untestedCount": 210,
     "coveragePercent": "86.3",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1521,
-      "testedActive": 1312,
-      "activeUntested": 209,
+      "activeFiles": 1531,
+      "testedActive": 1321,
+      "activeUntested": 210,
       "excludedTotal": 0,
       "percent": "86.3",
       "breakdown": {
-        "active_untested": 209
+        "active_untested": 210
       }
     }
   },
@@ -56,6 +56,7 @@
     "packages/fourjs/src/collada-optics.ts",
     "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
     "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+    "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
     "packages/fourjs/src/compat/json-resources.ts",
     "packages/fourjs/src/compat/material-id.ts",
     "packages/fourjs/src/compat/shadow-map.ts",
@@ -497,7 +498,10 @@
     "packages/fourjs/src/compat/addons/controls/MapControls.ts",
     "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
     "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+    "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+    "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
+    "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -505,6 +509,12 @@
     "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
     "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+    "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
+    "packages/fourjs/src/compat/addons/offscreen/jank.ts",
+    "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
+    "packages/fourjs/src/compat/addons/offscreen/scene.ts",
+    "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
+    "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
     "packages/fourjs/src/compat/aliases.ts",
     "packages/fourjs/src/compat/animation.ts",
     "packages/fourjs/src/compat/attributes.ts",
@@ -32901,9 +32911,18 @@
     "packages/fourjs/src/compat/addons/controls/TransformControls.ts": [
       "packages/fourjs/tests/compat-transform-controls.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/lights/SunLightNode.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": [
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
@@ -32931,6 +32950,25 @@
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts": [
       "packages/fourjs/tests/compat-math.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/offscreen/jank.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/offscreen/offscreen.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/offscreen/scene.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts": [],
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
       "packages/fourjs/tests/compat-aliases.test.mjs",
@@ -32954,6 +32992,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -32980,6 +33019,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33003,6 +33043,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33027,6 +33068,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33056,6 +33098,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33079,6 +33122,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33099,6 +33143,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33121,6 +33166,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33141,6 +33187,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33164,6 +33211,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33187,6 +33235,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-scene-json.test.mjs",
@@ -33213,6 +33262,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33236,6 +33286,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33261,6 +33312,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33289,6 +33341,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33314,6 +33367,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-scene-json.test.mjs",
@@ -33337,6 +33391,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33360,6 +33415,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-resource-loaders.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33388,6 +33444,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33413,6 +33470,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33439,6 +33497,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33468,6 +33527,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33493,6 +33553,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-raycaster.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
@@ -33515,6 +33576,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33538,6 +33600,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33561,6 +33624,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33588,6 +33652,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33611,6 +33676,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -33631,6 +33697,7 @@
       "packages/fourjs/tests/compat-orbit-controls.test.mjs",
       "packages/fourjs/tests/compat-orbit-input.test.mjs",
       "packages/fourjs/tests/compat-paths.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
       "packages/fourjs/tests/compat-serialization.test.mjs",
@@ -82986,6 +83053,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -83350,6 +83418,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -83714,6 +83783,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -84078,6 +84148,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -84442,6 +84513,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -84807,6 +84879,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -85172,6 +85245,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -85537,6 +85611,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -85901,6 +85976,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -86265,6 +86341,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -86630,6 +86707,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -86994,6 +87072,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -87358,6 +87437,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -87722,6 +87802,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -88086,6 +88167,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -88450,6 +88532,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -88814,6 +88897,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -89186,6 +89270,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -89551,6 +89636,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -89918,6 +90004,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -90282,6 +90369,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -90646,6 +90734,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -91011,6 +91100,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -91375,6 +91465,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -91739,6 +91830,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -92103,6 +92195,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -92467,6 +92560,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -92831,6 +92925,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -93195,6 +93290,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -93559,6 +93655,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -93923,6 +94020,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -94287,6 +94385,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -94651,6 +94750,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -95015,6 +95115,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -95379,6 +95480,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -95744,6 +95846,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -96108,6 +96211,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -96472,6 +96576,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -96837,6 +96942,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -97201,6 +97307,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -97567,6 +97674,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -97935,6 +98043,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -98300,6 +98409,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -98664,6 +98774,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -99028,6 +99139,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -99392,6 +99504,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -99756,6 +99869,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -100120,6 +100234,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -100484,6 +100599,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -100848,6 +100964,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -101212,6 +101329,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -101577,6 +101695,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -101941,6 +102060,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -102305,6 +102425,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -102669,6 +102790,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -103034,6 +103156,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -103398,6 +103521,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -103763,6 +103887,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -104127,6 +104252,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -104492,6 +104618,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -104857,6 +104984,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -105222,6 +105350,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -105586,6 +105715,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -105950,6 +106080,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -106315,6 +106446,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -106679,6 +106811,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -107043,6 +107176,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -107407,6 +107541,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -107771,6 +107906,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -108136,6 +108272,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -108500,6 +108637,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -108864,6 +109002,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -109229,6 +109368,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -109594,6 +109734,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -109958,6 +110099,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -110323,6 +110465,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -110688,6 +110831,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -111052,6 +111196,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -111416,6 +111561,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -111780,6 +111926,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -112144,6 +112291,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -112508,6 +112656,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -112872,6 +113021,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -113236,6 +113386,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -113601,6 +113752,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -113966,6 +114118,7 @@
       "packages/fourjs/tests/clip-serialization.test.ts",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs",
       "packages/fourjs/tests/compat-math.test.mjs",
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/export-mesh-scene.test.ts",
       "packages/fourjs/tests/glb-instances.test.ts",
@@ -219116,6 +219269,7 @@
     ],
     "packages/render-webgl/src/alpha-hash.ts": [],
     "packages/render-webgl/src/async-pixel-read.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219195,6 +219349,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/bounds-visibility.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219274,6 +219429,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/clear-attachments.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219353,6 +219509,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/color-attachments.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219432,6 +219589,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/depth-cube.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219511,6 +219669,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/external-buffer-attribute.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219593,6 +219752,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/external-texture.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219673,6 +219833,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/framebuffer-copy.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219755,6 +219916,7 @@
       "packages/render-webgl/tests/r187-shader-outputs.test.mjs"
     ],
     "packages/render-webgl/src/gl-batch.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219844,6 +220006,7 @@
     ],
     "packages/render-webgl/src/gl-cutout.ts": [],
     "packages/render-webgl/src/gl-effect-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -219923,6 +220086,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-effect.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220002,6 +220166,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-geometry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220095,6 +220260,7 @@
       "packages/render-webgl/tests/gl-ies.test.ts"
     ],
     "packages/render-webgl/src/gl-ies.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220180,6 +220346,7 @@
       "packages/render-webgl/tests/r187-raster-state.test.mjs"
     ],
     "packages/render-webgl/src/gl-morph-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220259,6 +220426,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-morph-targets.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220345,6 +220513,7 @@
       "packages/render-webgl/tests/r187-attribute-publication.test.mjs"
     ],
     "packages/render-webgl/src/gl-node-program.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220428,6 +220597,7 @@
       "packages/render-webgl/tests/r187-uniform-block.test.mjs"
     ],
     "packages/render-webgl/src/gl-particles-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220507,6 +220677,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-particles.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220586,6 +220757,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-picking-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220665,6 +220837,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-picking.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220751,6 +220924,7 @@
     ],
     "packages/render-webgl/src/gl-probe-grid-shader.ts": [],
     "packages/render-webgl/src/gl-probe-grid.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220831,6 +221005,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-program.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -220932,6 +221107,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-render-target.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221017,6 +221193,7 @@
       "packages/render-webgl/tests/gl-reversed-depth.test.ts"
     ],
     "packages/render-webgl/src/gl-shadow-atlas-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221096,6 +221273,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-shadow-atlas.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221176,6 +221354,7 @@
     ],
     "packages/render-webgl/src/gl-shadow-cutout.ts": [],
     "packages/render-webgl/src/gl-shadow-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221255,6 +221434,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-shadow.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221335,6 +221515,7 @@
     ],
     "packages/render-webgl/src/gl-skinning-glsl.ts": [],
     "packages/render-webgl/src/gl-skinning-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221414,6 +221595,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-skinning.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221493,6 +221675,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-standard-clusters.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221573,6 +221756,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-standard-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221652,6 +221836,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/gl-standard.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221734,6 +221919,7 @@
       "packages/render-webgl/tests/cube-background.test.ts"
     ],
     "packages/render-webgl/src/gl-texture.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221823,6 +222009,7 @@
       "packages/render-webgl/tests/gl-variance-shadows.test.ts"
     ],
     "packages/render-webgl/src/gl-variance-shadows.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221902,6 +222089,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/index.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -221981,6 +222169,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/node-pipeline-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222060,6 +222249,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/register.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222145,6 +222335,7 @@
       "packages/render-webgl/tests/r187-shader-outputs.test.mjs"
     ],
     "packages/render-webgl/src/scalar-volume.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222232,6 +222423,7 @@
       "packages/render-webgl/tests/texture-slice.test.ts"
     ],
     "packages/render-webgl/src/texture-region-copy.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222312,6 +222504,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/texture-slice.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222391,6 +222584,7 @@
       "tests/integration/webgpu-shapes.test.ts"
     ],
     "packages/render-webgl/src/webgl-renderer.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222472,6 +222666,7 @@
     ],
     "packages/render-webgpu/src/alpha-hash.ts": [],
     "packages/render-webgpu/src/bounds-visibility.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222568,6 +222763,7 @@
     ],
     "packages/render-webgpu/src/camera-depth.ts": [],
     "packages/render-webgpu/src/clear-attachments.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222663,6 +222859,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/color-attachments.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222758,6 +222955,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/counted-compute-kernel.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222854,6 +223052,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/depth-cube.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -222949,6 +223148,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/external-texture.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223045,6 +223245,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/framebuffer-copy.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223143,6 +223344,7 @@
       "packages/render-webgpu/tests/r187-shader-outputs.test.mjs"
     ],
     "packages/render-webgpu/src/gpu-sort.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223239,6 +223441,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/index.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223334,6 +223537,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/register.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223432,6 +223636,7 @@
       "packages/render-webgpu/tests/r187-shader-outputs.test.mjs"
     ],
     "packages/render-webgpu/src/scalar-volume.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223527,6 +223732,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/shader-compute-class.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223624,6 +223830,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/shader-compute-dispatch.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223721,6 +223928,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/skinning-compute.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223825,6 +224033,7 @@
       "packages/render-webgpu/tests/texture-slice.test.ts"
     ],
     "packages/render-webgpu/src/texture-region-copy.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -223921,6 +224130,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/texture-slice.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224017,6 +224227,7 @@
     ],
     "packages/render-webgpu/src/visibility-target.ts": [],
     "packages/render-webgpu/src/webgpu-device.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224115,6 +224326,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/webgpu-renderer.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224215,6 +224427,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-batch.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224310,6 +224523,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-bindings.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224410,6 +224624,7 @@
       "packages/render-webgpu/tests/wgpu-compute.test.ts"
     ],
     "packages/render-webgpu/src/wgpu-compute.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224516,6 +224731,7 @@
     ],
     "packages/render-webgpu/src/wgpu-cutout.ts": [],
     "packages/render-webgpu/src/wgpu-depth-bias.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224612,6 +224828,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-effect.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224710,6 +224927,7 @@
       "packages/render-webgpu/tests/webgpu-renderer.test.ts"
     ],
     "packages/render-webgpu/src/wgpu-geometry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224818,6 +225036,7 @@
       "packages/render-webgpu/tests/wgpu-standard-clusters.test.ts"
     ],
     "packages/render-webgpu/src/wgpu-ies.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -224915,6 +225134,7 @@
     ],
     "packages/render-webgpu/src/wgpu-iridescence.ts": [],
     "packages/render-webgpu/src/wgpu-lights.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225012,6 +225232,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-lit.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225111,6 +225332,7 @@
     ],
     "packages/render-webgpu/src/wgpu-multisample.ts": [],
     "packages/render-webgpu/src/wgpu-node-program.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225207,6 +225429,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-node-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225302,6 +225525,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-particle-simulation.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225398,6 +225622,7 @@
     ],
     "packages/render-webgpu/src/wgpu-particle-trails.ts": [],
     "packages/render-webgpu/src/wgpu-particles.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225493,6 +225718,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-picking-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225588,6 +225814,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-picking.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225683,6 +225910,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-pipeline-cache.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225784,6 +226012,7 @@
     ],
     "packages/render-webgpu/src/wgpu-probe-grid-shader.ts": [],
     "packages/render-webgpu/src/wgpu-probe-grid.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225880,6 +226109,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-readback-buffer.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -225975,6 +226205,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-readback.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226070,6 +226301,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-render-target.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226165,6 +226397,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-shadow.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226260,6 +226493,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-skinning-registry.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226355,6 +226589,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-skinning.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226450,6 +226685,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-sprite.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226545,6 +226781,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-staging.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226640,6 +226877,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-standard-clusters.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226736,6 +226974,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-standard.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226837,6 +227076,7 @@
       "packages/render-webgpu/tests/wgpu-static-bundle.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-stencil.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -226932,6 +227172,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-storage-texture.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -227027,6 +227268,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-surface-group.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -227122,6 +227364,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-texture.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -227223,6 +227466,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-unlit.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -227318,6 +227562,7 @@
       "tools/reference/babylon/particles.test.mjs"
     ],
     "packages/render-webgpu/src/wgpu-variance-shadows.ts": [
+      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs",
       "packages/fourjs/tests/compat-renderer.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/r187-backend-shaders.test.mjs",
@@ -275264,6 +275509,224 @@
       "packages/fourjs/src/compat/attributes.ts",
       "packages/fourjs/src/compat/fog.ts",
       "packages/fourjs/src/compat/interpolant.ts"
+    ],
+    "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
+      "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
+      "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
+      "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
+      "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
+      "packages/fourjs/src/compat/addons/offscreen/jank.ts",
+      "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
+      "packages/fourjs/src/compat/addons/offscreen/scene.ts",
+      "packages/materials/src/index.ts",
+      "packages/materials/src/shader-clipping.ts",
+      "packages/materials/src/graph-surface-normal.ts",
+      "packages/materials/src/shader-front-facing.ts",
+      "packages/materials/src/shader-mesh-tangents.ts",
+      "packages/materials/src/shader-mesh-normals.ts",
+      "packages/materials/src/shader-mesh-positions.ts",
+      "packages/materials/src/shader-texture-accessors.ts",
+      "packages/materials/src/shader-bsdf.ts",
+      "packages/materials/src/shader-viewport-texture.ts",
+      "packages/materials/src/capabilities.ts",
+      "packages/materials/src/shader-operators.ts",
+      "packages/materials/src/subsurface-material.ts",
+      "packages/materials/src/lit-material.ts",
+      "packages/materials/src/shadow-material.ts",
+      "packages/materials/src/material.ts",
+      "packages/materials/src/node-material.ts",
+      "packages/materials/src/clone-node-material.ts",
+      "packages/materials/src/node-material-observer.ts",
+      "packages/materials/src/shader-range.ts",
+      "packages/materials/src/shader-reference.ts",
+      "packages/materials/src/shader-struct.ts",
+      "packages/materials/src/shader-diagnostics.ts",
+      "packages/materials/src/shader-uniform-array.ts",
+      "packages/materials/src/shader-pmrem.ts",
+      "packages/materials/src/node-material-builder.ts",
+      "packages/materials/src/shader-graph.ts",
+      "packages/materials/src/shader-storage.ts",
+      "packages/materials/src/sprite-material.ts",
+      "packages/materials/src/stencil-state.ts",
+      "packages/materials/src/standard-material.ts",
+      "packages/materials/src/toon-material.ts",
+      "packages/materials/src/texture.ts",
+      "packages/materials/src/texture-uv-transform.ts",
+      "packages/materials/src/unlit-material.ts",
+      "packages/materials/src/fit-texture-uv.ts",
+      "packages/materials/src/map-texture-uv.ts",
+      "packages/materials/src/resource-memory.ts",
+      "packages/materials/src/shader-fragment-scope.ts",
+      "packages/materials/src/shader-sub-builds.ts",
+      "packages/materials/src/shader-function.ts",
+      "packages/materials/src/shader-constructors.ts",
+      "packages/materials/src/shader-tsl-authoring.ts",
+      "packages/materials/src/shader-structural.ts",
+      "packages/materials/src/shader-loop-utils.ts",
+      "packages/materials/src/shader-variants.ts",
+      "packages/materials/src/shader-source-map.ts",
+      "packages/materials/src/hull-outline-material.ts",
+      "packages/materials/src/matcap-material.ts",
+      "packages/materials/src/custom-blending.ts",
+      "packages/materials/src/shader-line-dash.ts",
+      "packages/materials/src/point-material.ts",
+      "packages/materials/src/shader-input-overrides.ts",
+      "packages/materials/src/uniform-group.ts",
+      "packages/materials/src/toon-shader-material.ts",
+      "packages/materials/src/wood-field.ts",
+      "packages/materials/src/wood-presets.ts",
+      "packages/materials/src/distance-material.ts",
+      "packages/materials/src/normal-material.ts",
+      "packages/materials/src/depth-material.ts",
+      "packages/materials/src/shader-blend.ts",
+      "packages/materials/src/shader-color-adjustment.ts",
+      "packages/materials/src/shader-display-reference.ts",
+      "packages/materials/src/shader-bicubic.ts",
+      "packages/materials/src/shader-tangent-frame.ts",
+      "packages/materials/src/shader-color-space.ts",
+      "packages/materials/src/shader-triangle-noise.ts",
+      "packages/materials/src/shader-uv.ts",
+      "packages/materials/src/shader-billboard.ts",
+      "packages/materials/src/shader-curves.ts",
+      "packages/materials/src/shader-screen.ts",
+      "packages/materials/src/shader-projection.ts",
+      "packages/materials/src/shader-fog.ts",
+      "packages/materials/src/materialx-coordinates.ts",
+      "packages/materials/src/materialx-numeric.ts",
+      "packages/materials/src/materialx-noise.ts",
+      "packages/materials/src/shader-math-nodes.ts",
+      "packages/materials/src/shader-code-nodes.ts",
+      "packages/materials/src/shader-js.ts",
+      "packages/materials/src/shader-ltc.ts",
+      "packages/materials/src/shader-time-rtt.ts",
+      "packages/materials/src/shader-code-wrappers.ts",
+      "packages/materials/src/shader-eon-sh.ts",
+      "packages/materials/src/shader-shadow-basic.ts",
+      "packages/materials/src/shader-shadow-pcf.ts",
+      "packages/materials/src/shader-screen-bindings.ts",
+      "packages/render-webgl/src/index.ts",
+      "packages/render-webgl/src/gl-batch.ts",
+      "packages/render-webgl/src/gl-effect-registry.ts",
+      "packages/render-webgl/src/gl-effect.ts",
+      "packages/render-webgl/src/gl-geometry.ts",
+      "packages/render-webgl/src/gl-particles-registry.ts",
+      "packages/render-webgl/src/gl-particles.ts",
+      "packages/render-webgl/src/gl-program.ts",
+      "packages/render-webgl/src/gl-picking-registry.ts",
+      "packages/render-webgl/src/gl-picking.ts",
+      "packages/render-webgl/src/gl-render-target.ts",
+      "packages/render-webgl/src/gl-skinning-registry.ts",
+      "packages/render-webgl/src/gl-skinning.ts",
+      "packages/render-webgl/src/node-pipeline-registry.ts",
+      "packages/render-webgl/src/gl-node-program.ts",
+      "packages/render-webgl/src/gl-shadow-registry.ts",
+      "packages/render-webgl/src/gl-shadow.ts",
+      "packages/render-webgl/src/gl-shadow-atlas-registry.ts",
+      "packages/render-webgl/src/gl-shadow-atlas.ts",
+      "packages/render-webgl/src/gl-morph-registry.ts",
+      "packages/render-webgl/src/gl-morph-targets.ts",
+      "packages/render-webgl/src/gl-standard-registry.ts",
+      "packages/render-webgl/src/gl-standard.ts",
+      "packages/render-webgl/src/gl-texture.ts",
+      "packages/render-webgl/src/register.ts",
+      "packages/render-webgl/src/webgl-renderer.ts",
+      "packages/render-webgl/src/bounds-visibility.ts",
+      "packages/render-webgl/src/gl-ies.ts",
+      "packages/render-webgl/src/color-attachments.ts",
+      "packages/render-webgl/src/texture-slice.ts",
+      "packages/render-webgl/src/gl-variance-shadows.ts",
+      "packages/render-webgl/src/gl-standard-clusters.ts",
+      "packages/render-webgl/src/gl-probe-grid.ts",
+      "packages/render-webgl/src/external-texture.ts",
+      "packages/render-webgl/src/scalar-volume.ts",
+      "packages/render-webgl/src/external-buffer-attribute.ts",
+      "packages/render-webgl/src/depth-cube.ts",
+      "packages/render-webgl/src/texture-region-copy.ts",
+      "packages/render-webgl/src/async-pixel-read.ts",
+      "packages/render-webgl/src/framebuffer-copy.ts",
+      "packages/render-webgl/src/clear-attachments.ts",
+      "packages/render-webgpu/src/index.ts",
+      "packages/render-webgpu/src/webgpu-device.ts",
+      "packages/render-webgpu/src/webgpu-renderer.ts",
+      "packages/render-webgpu/src/register.ts",
+      "packages/render-webgpu/src/wgpu-bindings.ts",
+      "packages/render-webgpu/src/wgpu-surface-group.ts",
+      "packages/render-webgpu/src/wgpu-geometry.ts",
+      "packages/render-webgpu/src/wgpu-staging.ts",
+      "packages/render-webgpu/src/wgpu-pipeline-cache.ts",
+      "packages/render-webgpu/src/wgpu-batch.ts",
+      "packages/render-webgpu/src/wgpu-sprite.ts",
+      "packages/render-webgpu/src/wgpu-texture.ts",
+      "packages/render-webgpu/src/wgpu-unlit.ts",
+      "packages/render-webgpu/src/wgpu-lights.ts",
+      "packages/render-webgpu/src/wgpu-lit.ts",
+      "packages/render-webgpu/src/wgpu-render-target.ts",
+      "packages/render-webgpu/src/wgpu-effect.ts",
+      "packages/render-webgpu/src/wgpu-readback.ts",
+      "packages/render-webgpu/src/counted-compute-kernel.ts",
+      "packages/render-webgpu/src/wgpu-storage-texture.ts",
+      "packages/render-webgpu/src/wgpu-compute.ts",
+      "packages/render-webgpu/src/wgpu-readback-buffer.ts",
+      "packages/render-webgpu/src/wgpu-particles.ts",
+      "packages/render-webgpu/src/wgpu-particle-simulation.ts",
+      "packages/render-webgpu/src/wgpu-shadow.ts",
+      "packages/render-webgpu/src/wgpu-stencil.ts",
+      "packages/render-webgpu/src/wgpu-standard.ts",
+      "packages/render-webgpu/src/wgpu-node-registry.ts",
+      "packages/render-webgpu/src/wgpu-node-program.ts",
+      "packages/render-webgpu/src/wgpu-picking-registry.ts",
+      "packages/render-webgpu/src/wgpu-picking.ts",
+      "packages/render-webgpu/src/wgpu-skinning-registry.ts",
+      "packages/render-webgpu/src/wgpu-skinning.ts",
+      "packages/render-webgpu/src/bounds-visibility.ts",
+      "packages/render-webgpu/src/wgpu-ies.ts",
+      "packages/render-webgpu/src/color-attachments.ts",
+      "packages/render-webgpu/src/texture-slice.ts",
+      "packages/render-webgpu/src/wgpu-variance-shadows.ts",
+      "packages/render-webgpu/src/wgpu-standard-clusters.ts",
+      "packages/render-webgpu/src/wgpu-probe-grid.ts",
+      "packages/render-webgpu/src/wgpu-depth-bias.ts",
+      "packages/render-webgpu/src/external-texture.ts",
+      "packages/render-webgpu/src/scalar-volume.ts",
+      "packages/render-webgpu/src/gpu-sort.ts",
+      "packages/render-webgpu/src/depth-cube.ts",
+      "packages/render-webgpu/src/texture-region-copy.ts",
+      "packages/render-webgpu/src/framebuffer-copy.ts",
+      "packages/render-webgpu/src/clear-attachments.ts",
+      "packages/render-webgpu/src/skinning-compute.ts",
+      "packages/render-webgpu/src/shader-compute-class.ts",
+      "packages/render-webgpu/src/shader-compute-dispatch.ts"
     ],
     "packages/fourjs/tests/compat-raycaster.test.mjs": [
       "packages/fourjs/src/compat/raycaster.ts",
@@ -496218,6 +496681,10 @@
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+      "category": null
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
       "category": null
     },
     {

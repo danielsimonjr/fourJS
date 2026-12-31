@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3570,
   "byDisposition": {
-    "reachable": 1421,
-    "build-entry": 88,
+    "reachable": 1422,
+    "build-entry": 97,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1523,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 503,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5012,11 +5012,32 @@
       "loc": 472
     },
     {
+      "file": "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 143
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 320
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 32
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 85
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -5082,11 +5103,60 @@
       "loc": 19
     },
     {
-      "file": "packages/fourjs/src/compat/aliases.ts",
+      "file": "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 92
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/offscreen/jank.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 53
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 38
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/offscreen/scene.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 85
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 13
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 13
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 256
+    },
+    {
+      "file": "packages/fourjs/src/compat/aliases.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 54
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

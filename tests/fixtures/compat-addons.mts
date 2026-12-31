@@ -19,6 +19,15 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { AmmoPhysics } from "three/addons/physics/AmmoPhysics.js";
+import { JoltPhysics } from "three/addons/physics/JoltPhysics.js";
+import { Flow } from "three/addons/modifiers/CurveModifierGPU.js";
+import { SunLightNode } from "three/addons/lights/SunLightNode.js";
+import { SunShadowNode, sunShadow } from "three/addons/lights/SunShadowNode.js";
+import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
+import initJank from "three/addons/offscreen/jank.js";
+import "three/addons/offscreen/offscreen.js";
+import initOffscreenScene from "three/addons/offscreen/scene.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -81,5 +90,19 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function checkPhysicsModifiersOffscreenAndSunNodes() {
+  return {
+    AmmoPhysics,
+    JoltPhysics,
+    Flow,
+    SunLightNode,
+    SunShadowNode,
+    sunShadow,
+    CSMShadowNode,
+    initJank,
+    initOffscreenScene,
   };
 }

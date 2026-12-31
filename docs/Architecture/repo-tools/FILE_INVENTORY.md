@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4433
+**Total files**: 4444
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1424 | A `src`-area file that an entry root reaches.                                                |
-| `build-entry` |       83 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
+| `reachable`   |     1425 | A `src`-area file that an entry root reaches.                                                |
+| `build-entry` |       92 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2627 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2628 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       73 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      155 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4433** |                                                                                              |
+| **Total**     | **4444** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   155 |
-| `src`        |  1523 |
-| `tests`      |  2627 |
+| `src`        |  1533 |
+| `tests`      |  2628 |
 | `tools`      |    73 |
 
 ## Per-package counts
@@ -67,7 +67,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/text`           |    90 |
 | `@fourjs/ui`             |   139 |
 | `@fourjs/wasm-kernels`   |    25 |
-| `fourJS`                 |   694 |
+| `fourJS`                 |   705 |
 
 ## All files
 
@@ -877,7 +877,10 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/controls/MapControls.ts`             | fourJS                 | src        | build-entry |    48 |
 | `packages/fourjs/src/compat/addons/controls/OrbitControls.ts`           | fourJS                 | src        | build-entry |   539 |
 | `packages/fourjs/src/compat/addons/controls/TransformControls.ts`       | fourJS                 | src        | build-entry |   471 |
+| `packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts`                | fourJS                 | src        | build-entry |   142 |
 | `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`           | fourJS                 | src        | build-entry |   319 |
+| `packages/fourjs/src/compat/addons/lights/SunLightNode.ts`              | fourJS                 | src        | build-entry |    31 |
+| `packages/fourjs/src/compat/addons/lights/SunShadowNode.ts`             | fourJS                 | src        | build-entry |    84 |
 | `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts`               | fourJS                 | src        | build-entry |   218 |
 | `packages/fourjs/src/compat/addons/loaders/PLYLoader.ts`                | fourJS                 | src        | build-entry |    47 |
 | `packages/fourjs/src/compat/addons/loaders/STLLoader.ts`                | fourJS                 | src        | build-entry |    24 |
@@ -887,7 +890,14 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/loaders/gltf-surface.ts`             | fourJS                 | src        | reachable   |   170 |
 | `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts`               | fourJS                 | src        | build-entry |     8 |
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                | fourJS                 | src        | build-entry |    18 |
-| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    37 |
+| `packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts`       | fourJS                 | src        | build-entry |    91 |
+| `packages/fourjs/src/compat/addons/offscreen/jank.ts`                   | fourJS                 | src        | build-entry |    52 |
+| `packages/fourjs/src/compat/addons/offscreen/offscreen.ts`              | fourJS                 | src        | build-entry |    37 |
+| `packages/fourjs/src/compat/addons/offscreen/scene.ts`                  | fourJS                 | src        | build-entry |    84 |
+| `packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts`              | fourJS                 | src        | build-entry |    12 |
+| `packages/fourjs/src/compat/addons/physics/JoltPhysics.ts`              | fourJS                 | src        | build-entry |    12 |
+| `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts`    | fourJS                 | src        | reachable   |   255 |
+| `packages/fourjs/src/compat/aliases.ts`                                 | fourJS                 | src        | build-entry |    53 |
 | `packages/fourjs/src/compat/animation.ts`                               | fourJS                 | src        | reachable   |   933 |
 | `packages/fourjs/src/compat/attributes.ts`                              | fourJS                 | src        | reachable   |   411 |
 | `packages/fourjs/src/compat/audio.ts`                                   | fourJS                 | src        | reachable   |   632 |
@@ -1237,6 +1247,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-orbit-controls.test.mjs`                  | fourJS                 | tests      | test        |   182 |
 | `packages/fourjs/tests/compat-orbit-input.test.mjs`                     | fourJS                 | tests      | test        |   198 |
 | `packages/fourjs/tests/compat-paths.test.mjs`                           | fourJS                 | tests      | test        |   242 |
+| `packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs` | fourJS                 | tests      | test        |   284 |
 | `packages/fourjs/tests/compat-raycaster.test.mjs`                       | fourJS                 | tests      | test        |   121 |
 | `packages/fourjs/tests/compat-renderer.test.mjs`                        | fourJS                 | tests      | test        |   236 |
 | `packages/fourjs/tests/compat-resource-loaders.test.mjs`                | fourJS                 | tests      | test        |   260 |
@@ -4414,8 +4425,8 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/ci/parity-ledgers.mjs`                                           | (root)                 | tools      | tool        |   241 |
 | `tools/ci/preview-examples.mjs`                                         | (root)                 | tools      | tool        |    23 |
 | `tools/ci/preview-host.mjs`                                             | (root)                 | tools      | tool        |    18 |
-| `tools/ci/preview-merges.mjs`                                           | (root)                 | tools      | tool        |    94 |
-| `tools/ci/preview-merges.test.mjs`                                      | (root)                 | tests      | test        |    68 |
+| `tools/ci/preview-merges.mjs`                                           | (root)                 | tools      | tool        |   209 |
+| `tools/ci/preview-merges.test.mjs`                                      | (root)                 | tests      | test        |    72 |
 | `tools/ci/release-pr-tree.mjs`                                          | (root)                 | tools      | tool        |   166 |
 | `tools/ci/verified-pr.mjs`                                              | (root)                 | tools      | tool        |   271 |
 | `tools/create-dependency-graph/build.mjs`                               | (root)                 | tools      | tool        |    25 |
@@ -4486,12 +4497,12 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2506 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2567 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |
 | `tools/rerecord-rapier-0.20-goldens.mjs`                                | (root)                 | tools      | tool        |    63 |
-| `tools/run-in-packages.mjs`                                             | (root)                 | tools      | tool        |   142 |
+| `tools/run-in-packages.mjs`                                             | (root)                 | tools      | tool        |   170 |
 | `tools/size-budgets.mjs`                                                | (root)                 | tools      | tool        |   327 |
 | `tools/strip-comments.mjs`                                              | (root)                 | tools      | tool        |   186 |
 | `tools/strip-comments.test.mjs`                                         | (root)                 | tests      | test        |   136 |
@@ -4500,7 +4511,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/workflow-expressions.mjs`                                        | (root)                 | tools      | tool        |   216 |
 | `tools/workflow-expressions.test.mjs`                                   | (root)                 | tests      | test        |   147 |
 | `tools/workspace-packages.mjs`                                          | (root)                 | tools      | tool        |    35 |
-| `tools/workspace-packages.test.mjs`                                     | (root)                 | tests      | test        |   166 |
+| `tools/workspace-packages.test.mjs`                                     | (root)                 | tests      | test        |   252 |
 | `tools/yaml.mjs`                                                        | (root)                 | tools      | tool        |    85 |
 | `tools/yaml.test.mjs`                                                   | (root)                 | tests      | test        |   123 |
 | `types/wasm/index.d.ts`                                                 | (root)                 | src        | build-entry |   115 |
