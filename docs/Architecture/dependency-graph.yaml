@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1510
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9849
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -63286,6 +63286,25 @@ modules:
             - Gauge
             - GaugeOptions
           reExport: true
+        - file: ./workbench-widgets.js
+          imports:
+            - ContextMenu
+            - DockTabs
+            - PropertyGrid
+            - ContextMenuBounds
+            - ContextMenuOptions
+            - ContextMenuSelectEvent
+            - WorkbenchContextMenuItem
+            - WorkbenchContextMenuItemType
+            - DockTabInit
+            - DockTabItem
+            - DockTabsOptions
+            - PropertyDescriptor
+            - PropertyGridChangeEvent
+            - PropertyGridOptions
+            - PropertyRowType
+            - PropertyValue
+          reExport: true
       workspaceDependencies: []
       exports:
         - ChoiceDialog
@@ -63404,6 +63423,22 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - ContextMenu
+        - DockTabs
+        - PropertyGrid
+        - ContextMenuBounds
+        - ContextMenuOptions
+        - ContextMenuSelectEvent
+        - WorkbenchContextMenuItem
+        - WorkbenchContextMenuItemType
+        - DockTabInit
+        - DockTabItem
+        - DockTabsOptions
+        - PropertyDescriptor
+        - PropertyGridChangeEvent
+        - PropertyGridOptions
+        - PropertyRowType
+        - PropertyValue
         - PACKAGE_NAME
       reExported:
         - ChoiceDialog
@@ -63522,6 +63557,22 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - ContextMenu
+        - DockTabs
+        - PropertyGrid
+        - ContextMenuBounds
+        - ContextMenuOptions
+        - ContextMenuSelectEvent
+        - WorkbenchContextMenuItem
+        - WorkbenchContextMenuItemType
+        - DockTabInit
+        - DockTabItem
+        - DockTabsOptions
+        - PropertyDescriptor
+        - PropertyGridChangeEvent
+        - PropertyGridOptions
+        - PropertyRowType
+        - PropertyValue
       constants:
         - PACKAGE_NAME
     packages/ui/src/keyboard.ts:
@@ -63813,6 +63864,39 @@ modules:
       constants:
         - UI_LAYOUT_AUTHORITY
         - UI_STAGED
+    packages/ui/src/workbench-widgets.ts:
+      description: "Workbench authoring widgets for `@fourjs/ui`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+      workspaceDependencies:
+        - package: "@fourjs/input"
+          directory: packages/input
+          imports:
+            - SceneKeyEvent
+      exports:
+        - DockTabs
+        - ContextMenu
+        - PropertyGrid
+      classes:
+        - DockTabs
+        - ContextMenu
+        - PropertyGrid
+      interfaces:
+        - DockTabItem
+        - DockTabInit
+        - DockTabsOptions
+        - WorkbenchContextMenuItem
+        - ContextMenuSelectEvent
+        - ContextMenuBounds
+        - ContextMenuOptions
+        - PropertyDescriptor
+        - PropertyGridChangeEvent
+        - PropertyGridOptions
   packages/ui/editor:
     packages/ui/src/editor/code-editor-actions.ts:
       description: Default Monaco-compatible editor action and keybinding registrations for
@@ -71367,6 +71451,7 @@ dependencyGraph:
         - packages/ui/src/slider.ts
         - packages/ui/src/theme.ts
         - packages/ui/src/widget.ts
+        - packages/ui/src/workbench-widgets.ts
     - name: Packages/ui/editor
       files:
         - packages/ui/src/editor/code-editor-actions.ts
@@ -71459,17 +71544,17 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1510
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
+  totalLinesOfCode: 476649
+  totalExports: 9849
+  totalClasses: 807
+  totalInterfaces: 1825
   totalFunctions: 2631
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1174
-  totalReExports: 5243
+  totalReExports: 5259
   totalTypeOnlyImports: 1445
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17

@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **`@fourjs/ui` workbench widgets:** Added `DockTabs`, `ContextMenu`, and `PropertyGrid` in `packages/ui/src/workbench-widgets.ts` (tree-shakeable, 0 bytes added to `ui-demo`, >=95% package coverage).
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

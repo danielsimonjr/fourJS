@@ -70876,6 +70876,28 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./workbench-widgets.js",
+            "imports": [
+              "ContextMenu",
+              "DockTabs",
+              "PropertyGrid",
+              "ContextMenuBounds",
+              "ContextMenuOptions",
+              "ContextMenuSelectEvent",
+              "WorkbenchContextMenuItem",
+              "WorkbenchContextMenuItemType",
+              "DockTabInit",
+              "DockTabItem",
+              "DockTabsOptions",
+              "PropertyDescriptor",
+              "PropertyGridChangeEvent",
+              "PropertyGridOptions",
+              "PropertyRowType",
+              "PropertyValue"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70996,7 +71018,23 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "ContextMenu",
+          "DockTabs",
+          "PropertyGrid",
+          "ContextMenuBounds",
+          "ContextMenuOptions",
+          "ContextMenuSelectEvent",
+          "WorkbenchContextMenuItem",
+          "WorkbenchContextMenuItemType",
+          "DockTabInit",
+          "DockTabItem",
+          "DockTabsOptions",
+          "PropertyDescriptor",
+          "PropertyGridChangeEvent",
+          "PropertyGridOptions",
+          "PropertyRowType",
+          "PropertyValue"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71114,7 +71152,23 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "ContextMenu",
+          "DockTabs",
+          "PropertyGrid",
+          "ContextMenuBounds",
+          "ContextMenuOptions",
+          "ContextMenuSelectEvent",
+          "WorkbenchContextMenuItem",
+          "WorkbenchContextMenuItemType",
+          "DockTabInit",
+          "DockTabItem",
+          "DockTabsOptions",
+          "PropertyDescriptor",
+          "PropertyGridChangeEvent",
+          "PropertyGridOptions",
+          "PropertyRowType",
+          "PropertyValue"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -71423,6 +71477,38 @@
           "collectPickables"
         ],
         "constants": ["UI_LAYOUT_AUTHORITY", "UI_STAGED"]
+      },
+      "packages/ui/src/workbench-widgets.ts": {
+        "description": "Workbench authoring widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["DockTabs", "ContextMenu", "PropertyGrid"],
+        "classes": ["DockTabs", "ContextMenu", "PropertyGrid"],
+        "interfaces": [
+          "DockTabItem",
+          "DockTabInit",
+          "DockTabsOptions",
+          "WorkbenchContextMenuItem",
+          "ContextMenuSelectEvent",
+          "ContextMenuBounds",
+          "ContextMenuOptions",
+          "PropertyDescriptor",
+          "PropertyGridChangeEvent",
+          "PropertyGridOptions"
+        ]
       }
     },
     "packages/ui/editor": {
@@ -79886,7 +79972,8 @@
         "packages/ui/src/selection.ts",
         "packages/ui/src/slider.ts",
         "packages/ui/src/theme.ts",
-        "packages/ui/src/widget.ts"
+        "packages/ui/src/widget.ts",
+        "packages/ui/src/workbench-widgets.ts"
       ]
     },
     {
