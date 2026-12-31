@@ -141,6 +141,7 @@ it("reads class records and restores the version around user data", () => {
   expect(open(nil).object(() => 1)).toBeUndefined();
 });
 
+// Flakes at the 5 s default on loaded runners (5514 ms observed on #2007); normal runs take about 0.9 s plain and about 14 s under coverage.
 it("expands compressed buffers within their declared size and the caller's limit", () => {
   let seed = 1;
   const noise = () => (seed = (seed * 48271) % 2147483647) & 255;
@@ -196,7 +197,7 @@ it("expands compressed buffers within their declared size and the caller's limit
       ),
     ).toThrow(/3DM/);
   }
-});
+}, 15000);
 
 it("refuses deflate streams that zlib never writes", () => {
   /** Packs bits, first bit lowest, behind a zlib header. */
