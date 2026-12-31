@@ -43,6 +43,7 @@ export interface SnippetExpansionContext {
   readonly selectedText?: string;
   readonly currentLine?: string;
   readonly lineNumber?: number;
+  readonly column?: number;
   readonly lineComment?: string;
   /** Optional explicit clock instant for deterministic `$CURRENT_*` variables. */
   readonly now?: Date;
@@ -107,7 +108,14 @@ export function expandUserSnippet(
     CURRENT_SECOND: pad2(now.getUTCSeconds()),
     ...(context.extraVariables ?? {}),
   };
-  return parseSnippet(normalizeBody(snippet.body), variables);
+  return parseSnippet(
+    normalizeBody(snippet.body),
+    {
+      lineNumber: context.lineNumber ?? 1,
+      column: context.column ?? 1,
+    },
+    variables,
+  );
 }
 
 /** Per-language storage, JSON import/export, and completion provider for user snippets. */
