@@ -41,8 +41,11 @@ import {
 } from "../../primitive-materials.js";
 import { Matrix4, Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
-import type { DataTexture } from "../../texture.js";
-import { gltfExtras, gltfSurface } from "./gltf-surface.js";
+import {
+  gltfExtras,
+  gltfSurface,
+  type GltfCompatTexture,
+} from "./gltf-surface.js";
 
 /** Editable compatibility objects with shared geometry and material resources. */
 export interface GLTF {
@@ -149,7 +152,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
     StandardMaterial,
     Map<string, ReturnType<typeof gltfSurface>>
   >();
-  const textures = new Set<DataTexture>();
+  const textures = new Set<GltfCompatTexture>();
   const generated = new Set<{ dispose(): void }>();
   const skins = new Map<NativeSkeleton, SurfaceMesh[]>();
   const morphMeshes = new Map<Float32Array, Object3D[]>();
