@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 262 files
+- **packages/fourjs/compat**: 276 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -11497,6 +11497,31 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts` - AnimationPathHelper module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                          |
+| ------------------- | ----------------------------------------------- |
+| `@fourjs/animation` | `AnimationClip, AnimationTrack, vector3Adapter` |
+| `@fourjs/math`      | `Vector3`                                       |
+
+**Internal Dependencies:**
+
+| File                               | Imports                    | Type               |
+| ---------------------------------- | -------------------------- | ------------------ |
+| `../../../animation-path-guide.js` | `createAnimationPathGuide` | Import             |
+| `../../animation.js`               | `AnimationClip`            | Import (type-only) |
+| `../../basic.js`                   | `Color`                    | Import             |
+| `../../object3d.js`                | `Group, Object3D`          | Import             |
+
+**Exports:**
+
+- Classes: `AnimationPathHelper`
+- Interfaces: `AnimationPathHelperOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts` - OctreeHelper module
 
 **Internal Dependencies:**
@@ -11514,6 +11539,31 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `OctreeHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts` - PositionalAudioHelper module
+
+**Workspace Dependencies:**
+
+| Package               | Import            |
+| --------------------- | ----------------- |
+| `@fourjs/diagnostics` | `DebugDrawBuffer` |
+| `@fourjs/scene`       | `Node`            |
+
+**Internal Dependencies:**
+
+| File                           | Imports                           | Type   |
+| ------------------------------ | --------------------------------- | ------ |
+| `../../../audio-cone-guide.js` | `collectAudioConeGuide`           | Import |
+| `../../geometry.js`            | `BufferAttribute, BufferGeometry` | Import |
+| `../../primitive-materials.js` | `LineBasicMaterial`               | Import |
+| `../../primitives.js`          | `LineSegments`                    | Import |
+
+**Exports:**
+
+- Classes: `PositionalAudioHelper`
+- Interfaces: `PositionalAudioLike`
 
 ---
 
@@ -11564,6 +11614,30 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `VertexTangentsHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/ViewHelper.ts` - ViewHelper module
+
+**Workspace Dependencies:**
+
+| Package          | Import     |
+| ---------------- | ---------- |
+| `@fourjs/render` | `Renderer` |
+
+**Internal Dependencies:**
+
+| File                      | Imports      | Type               |
+| ------------------------- | ------------ | ------------------ |
+| `../../../view-helper.js` | `ViewHelper` | Import             |
+| `../../cameras.js`        | `Camera`     | Import (type-only) |
+| `../../math.js`           | `Vector3`    | Import             |
+| `../../object3d.js`       | `Object3D`   | Import             |
+
+**Exports:**
+
+- Classes: `ViewHelper`
+- Interfaces: `ViewHelperSurface`
 
 ---
 
@@ -13406,6 +13480,112 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts` - GroundedSkybox module
+
+**Internal Dependencies:**
+
+| File                          | Imports                | Type               |
+| ----------------------------- | ---------------------- | ------------------ |
+| `../../../grounded-skybox.js` | `createGroundedSkybox` | Import             |
+| `../../basic.js`              | `MeshBasicMaterial`    | Import             |
+| `../../geometry.js`           | `BufferGeometry`       | Import             |
+| `../../mesh.js`               | `Mesh`                 | Import             |
+| `../../texture.js`            | `Texture`              | Import (type-only) |
+
+**Exports:**
+
+- Classes: `GroundedSkybox`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Lensflare.ts` - Lensflare module
+
+**Workspace Dependencies:**
+
+| Package          | Import                        |
+| ---------------- | ----------------------------- |
+| `@fourjs/render` | `Lensflare, LensflareElement` |
+
+**Internal Dependencies:**
+
+| File                | Imports   | Type               |
+| ------------------- | --------- | ------------------ |
+| `../../basic.js`    | `Color`   | Import             |
+| `../../object3d.js` | `Group`   | Import             |
+| `../../texture.js`  | `Texture` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `LensflareElement`, `Lensflare`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/MarchingCubes.ts` - MarchingCubes module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                   |
+| ------------------ | ---------------------------------------- |
+| `@fourjs/geometry` | `MarchingCubesField, marchingCubesCases` |
+
+**Internal Dependencies:**
+
+| File                | Imports                           | Type               |
+| ------------------- | --------------------------------- | ------------------ |
+| `../../basic.js`    | `Color`                           | Import (type-only) |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import             |
+| `../../mesh.js`     | `Mesh, MeshSurface`               | Import             |
+
+**Exports:**
+
+- Classes: `MarchingCubes`
+- Constants: `edgeTable`, `triTable`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/ShadowMesh.ts` - ShadowMesh module
+
+**Internal Dependencies:**
+
+| File                | Imports                    | Type               |
+| ------------------- | -------------------------- | ------------------ |
+| `../../basic.js`    | `Color, MeshBasicMaterial` | Import             |
+| `../../geometry.js` | `BufferGeometry`           | Import (type-only) |
+| `../../material.js` | `DoubleSide`               | Import             |
+| `../../math.js`     | `Matrix4, Plane, Vector4`  | Import             |
+| `../../mesh.js`     | `Mesh`                     | Import             |
+
+**Exports:**
+
+- Classes: `ShadowMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Sky.ts` - Sky module
+
+**Workspace Dependencies:**
+
+| Package          | Import                    |
+| ---------------- | ------------------------- |
+| `@fourjs/render` | `AtmosphericSky, Texture` |
+
+**Internal Dependencies:**
+
+| File                | Imports             | Type   |
+| ------------------- | ------------------- | ------ |
+| `../../basic.js`    | `MeshBasicMaterial` | Import |
+| `../../material.js` | `BackSide`          | Import |
+| `../../math.js`     | `Vector3`           | Import |
+| `../../mesh.js`     | `Mesh`              | Import |
+| `../../geometry.js` | `BoxGeometry`       | Import |
+
+**Exports:**
+
+- Classes: `Sky`
+- Interfaces: `SkyUniforms`
+
+---
+
 ### `packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts` - AfterimagePass module
 
 **Workspace Dependencies:**
@@ -13721,6 +13901,61 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/CameraUtils.ts` - Configure a PerspectiveCamera's off-axis projection matrix and orientation so
+
+**Internal Dependencies:**
+
+| File               | Imports               | Type               |
+| ------------------ | --------------------- | ------------------ |
+| `../../cameras.js` | `PerspectiveCamera`   | Import (type-only) |
+| `../../math.js`    | `Quaternion, Vector3` | Import             |
+
+**Exports:**
+
+- Functions: `frameCorners`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/ColorUtils.ts` - ColorUtils module
+
+**Workspace Dependencies:**
+
+| Package        | Import              |
+| -------------- | ------------------- |
+| `@fourjs/math` | `kelvinToLinearRGB` |
+
+**Internal Dependencies:**
+
+| File             | Imports | Type               |
+| ---------------- | ------- | ------------------ |
+| `../../basic.js` | `Color` | Import (type-only) |
+
+**Exports:**
+
+- Functions: `setKelvin`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/GeometryUtils.ts` - GeometryUtils module
+
+**Workspace Dependencies:**
+
+| Package            | Import                            |
+| ------------------ | --------------------------------- |
+| `@fourjs/geometry` | `gosperGeometry, hilbertGeometry` |
+
+**Internal Dependencies:**
+
+| File            | Imports   | Type   |
+| --------------- | --------- | ------ |
+| `../../math.js` | `Vector3` | Import |
+
+**Exports:**
+
+- Functions: `hilbert2D`, `hilbert3D`, `gosper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/SceneUtils.ts` - Sorts active instances of an {@link InstancedMesh} in place using native
 
 **Workspace Dependencies:**
@@ -13764,6 +13999,30 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/SortUtils.ts` - SortUtils module
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `radixSort` |
+
+**Exports:**
+
+- Interfaces: `ThreeRadixSortOptions`
+- Functions: `radixSort`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/WorkerPool.ts` - WorkerPool module
+
+**Exports:**
+
+- Classes: `WorkerPool`
+- Interfaces: `CompatPoolWorker`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/attribute-utils.ts` - attribute-utils module
 
 **Workspace Dependencies:**
@@ -13787,6 +14046,29 @@ The codebase is organized into the following modules:
   readable, compatible, deepCloneAttribute, deinterleaveAttribute, deinterleaveGeometry,
   estimateBytesUsed, remapAttribute, mergeAttributes, interleaveAttributes
   ```
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/unwrapUVs.ts` - unwrapUVs module
+
+**Workspace Dependencies:**
+
+| Package            | Import           |
+| ------------------ | ---------------- |
+| `@fourjs/geometry` | `UvAtlasOptions` |
+
+**Internal Dependencies:**
+
+| File                          | Imports                           | Type               |
+| ----------------------------- | --------------------------------- | ------------------ |
+| `../../../unwrap-mesh-uvs.js` | `unwrapMeshUVs, SceneUvAtlas`     | Import             |
+| `../../geometry.js`           | `BufferAttribute, BufferGeometry` | Import             |
+| `../../mesh.js`               | `Mesh`                            | Import             |
+| `../../object3d.js`           | `Object3D`                        | Import (type-only) |
+
+**Exports:**
+
+- Functions: `unwrapUVs`
 
 ---
 
@@ -17972,6 +18254,7 @@ The codebase is organized into the following modules:
 | `./simplify-meshopt.js`         | `simplifyGeometryByVertexCount`                                                                                                                                                                                                                                                               | Re-export             |
 | `./simplify.js`                 | `simplifyGeometry`                                                                                                                                                                                                                                                                            | Re-export             |
 | `./marching-cubes.js`           | `MarchingCubesField`                                                                                                                                                                                                                                                                          | Re-export             |
+| `./marching-cubes-cases.js`     | `marchingCubesCases`                                                                                                                                                                                                                                                                          | Re-export             |
 | `./parametric.js`               | `parametricGeometry`                                                                                                                                                                                                                                                                          | Re-export             |
 | `./parametric-surfaces.js`      | `planeSurface, kleinSurface, mobiusSurface, mobiusTubeSurface`                                                                                                                                                                                                                                | Re-export             |
 | `./convex-hull.js`              | `ConvexHull, convexGeometry, ConvexHullFace`                                                                                                                                                                                                                                                  | Re-export             |
@@ -18065,27 +18348,28 @@ The codebase is organized into the following modules:
   UvAtlasOptions, UvAtlas, UvAtlasMesh, splitMeshEdges, creasedNormalsGeometry, computeTangents,
   transformGeometry, centerGeometry, orientGeometry, computeMorphBoundingBox,
   computeMorphBoundingSphere, simplifyGeometryByVertexCount, simplifyGeometry, MarchingCubesField,
-  parametricGeometry, planeSurface, kleinSurface, mobiusSurface, mobiusTubeSurface, ConvexHull,
-  convexGeometry, ConvexHullFace, applyExtrusionUVs, ExtrusionUVMapper, mergeAttributes,
-  mergeGeometries, shapeGeometry, tessellateMesh, mergeVertices, rollerCoasterShadowGeometry,
-  rollerCoasterSkyGeometry, rollerCoasterTreesGeometry, rollerCoasterTrackGeometry,
-  rollerCoasterSupportsGeometry, selectSculptSurface, TubeBrush, WaveDeformer, WaveOptions,
-  sculptGeometry, SculptDeformation, fractureConvexHull, splitConvexHull, measureConvexHull,
-  ConvexCut, ConvexSolid, teapotGeometry, TeapotGeometryOptions, loftGeometry, LoftOptions,
-  packOctNormals, unpackOctNormals, interleaveAttributes, deinterleaveAttribute, remapVertexStream,
-  InterleavedVertices, VertexArray, VertexField, VertexStream, withMikkTangents, MikkTSpaceGenerator,
-  expandDrawIndices, ConnectedTopology, Float16BufferAttribute, BufferAttribute, GeometryAttributes,
-  AttributeArray, AttributeRate, AttributeSize, worldWideLineGeometry, WorldWideLineOptions,
-  parseThreeBufferGeometry, ThreeGeometryAsset, markAttributeRangesDirty, setAttributeElement,
-  copyAttributeElement, transformAttribute, InterleavedStream, deinterleaveGeometry,
-  skyscraperGeometry, SkyscraperOptions, treeGeometry, TreeGeometryOptions, placeForest,
-  ForestTerrain, ForestPlacement, ForestPlacementOptions, forestCanopyGeometry, generateTerrain,
-  TerrainOptions, GeneratedTerrain, generateCity, CityOptions, subdivideSculptGeometry,
-  decimateSculptGeometry, projectedExtrusionGeometry, ExtrusionPath, extractPathShapes,
-  appendRelativePathEllipse, RelativePathEllipseOptions, serializeThreePath, serializeThreeShape,
-  signedContourArea, isContourClockwise, svgGradientPaint, SvgGradient, SvgGradientStop,
-  curveTubeGeometry, setMorphColorTargets, StorageBufferAttribute, StorageInstancedBufferAttribute,
-  StorageTypeClass, tiledGroundGeometry, TiledGroundGeometryOptions, GeometryWorkLimitError
+  marchingCubesCases, parametricGeometry, planeSurface, kleinSurface, mobiusSurface,
+  mobiusTubeSurface, ConvexHull, convexGeometry, ConvexHullFace, applyExtrusionUVs, ExtrusionUVMapper,
+  mergeAttributes, mergeGeometries, shapeGeometry, tessellateMesh, mergeVertices,
+  rollerCoasterShadowGeometry, rollerCoasterSkyGeometry, rollerCoasterTreesGeometry,
+  rollerCoasterTrackGeometry, rollerCoasterSupportsGeometry, selectSculptSurface, TubeBrush,
+  WaveDeformer, WaveOptions, sculptGeometry, SculptDeformation, fractureConvexHull, splitConvexHull,
+  measureConvexHull, ConvexCut, ConvexSolid, teapotGeometry, TeapotGeometryOptions, loftGeometry,
+  LoftOptions, packOctNormals, unpackOctNormals, interleaveAttributes, deinterleaveAttribute,
+  remapVertexStream, InterleavedVertices, VertexArray, VertexField, VertexStream, withMikkTangents,
+  MikkTSpaceGenerator, expandDrawIndices, ConnectedTopology, Float16BufferAttribute, BufferAttribute,
+  GeometryAttributes, AttributeArray, AttributeRate, AttributeSize, worldWideLineGeometry,
+  WorldWideLineOptions, parseThreeBufferGeometry, ThreeGeometryAsset, markAttributeRangesDirty,
+  setAttributeElement, copyAttributeElement, transformAttribute, InterleavedStream,
+  deinterleaveGeometry, skyscraperGeometry, SkyscraperOptions, treeGeometry, TreeGeometryOptions,
+  placeForest, ForestTerrain, ForestPlacement, ForestPlacementOptions, forestCanopyGeometry,
+  generateTerrain, TerrainOptions, GeneratedTerrain, generateCity, CityOptions,
+  subdivideSculptGeometry, decimateSculptGeometry, projectedExtrusionGeometry, ExtrusionPath,
+  extractPathShapes, appendRelativePathEllipse, RelativePathEllipseOptions, serializeThreePath,
+  serializeThreeShape, signedContourArea, isContourClockwise, svgGradientPaint, SvgGradient,
+  SvgGradientStop, curveTubeGeometry, setMorphColorTargets, StorageBufferAttribute,
+  StorageInstancedBufferAttribute, StorageTypeClass, tiledGroundGeometry, TiledGroundGeometryOptions,
+  GeometryWorkLimitError
   ```
 
 ---
@@ -37792,20 +38076,20 @@ The codebase is organized into the following modules:
 | ----------------------------------------------------------- | ------------ | ---------- |
 | `packages/render/src/index`                                 | 175 files    | 0 files    |
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
-| `packages/geometry/src/index`                               | 97 files     | 0 files    |
+| `packages/geometry/src/index`                               | 98 files     | 0 files    |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
-| `packages/fourjs/src/compat/geometry`                       | 10 files     | 65 files   |
+| `packages/fourjs/src/compat/geometry`                       | 10 files     | 71 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 74 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 69 files   |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 61 files   |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 65 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 63 files   |
 | `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
 | `packages/render/src/render-target`                         | 3 files      | 60 files   |
-| `packages/fourjs/src/compat/basic`                          | 5 files      | 56 files   |
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 50 files   |
 | `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
 | `packages/render/src/texture`                               | 3 files      | 53 files   |
-| `packages/fourjs/src/compat/texture`                        | 7 files      | 48 files   |
 | `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
 | `packages/assets/src/model-package`                         | 0 files      | 52 files   |
 | `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
@@ -37813,12 +38097,12 @@ The codebase is organized into the following modules:
 | `packages/render-webgpu/src/index`                          | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-renderer`                | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`                  | 0 files      | 48 files   |
+| `packages/fourjs/src/compat/mesh`                           | 7 files      | 38 files   |
 | `packages/assets/src/bounded-body`                          | 0 files      | 44 files   |
 | `packages/math/src/index`                                   | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`                        | 40 files     | 3 files    |
 | `packages/assets/src/mesh-loader-support`                   | 2 files      | 38 files   |
 | `packages/fourjs/src/compat/constants`                      | 1 file       | 39 files   |
-| `packages/fourjs/src/compat/mesh`                           | 7 files      | 33 files   |
 | `packages/render-webgl/src/index`                           | 40 files     | 0 files    |
 | `packages/ui/src/editor/model/text-model-types`             | 4 files      | 36 files   |
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 34 files   |
@@ -37964,7 +38248,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...252 more]
+        N65[...266 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -38375,17 +38659,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4799    |
+| Total Source Files          | 4814    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1211190 |
-| Total Exports               | 15792   |
-| Total Re-exports            | 5577    |
-| Total Classes               | 1078    |
-| Total Interfaces            | 2065    |
-| Total Functions             | 4077    |
+| Total Lines of Code         | 1212362 |
+| Total Exports               | 15818   |
+| Total Re-exports            | 5578    |
+| Total Classes               | 1088    |
+| Total Interfaces            | 2071    |
+| Total Functions             | 4084    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2379    |
+| Type-only Imports           | 2391    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |

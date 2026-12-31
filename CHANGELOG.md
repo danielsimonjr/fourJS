@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility scene objects, helpers and core utilities
+
+- Export `marchingCubesCases` from `@fourjs/geometry`.
+- Add 14 native-backed `three/addons/*` routes: `objects/Sky`, `objects/GroundedSkybox`, `objects/ShadowMesh`, `objects/Lensflare`, `objects/MarchingCubes`, `helpers/PositionalAudioHelper`, `helpers/AnimationPathHelper`, `helpers/ViewHelper`, `utils/ColorUtils`, `utils/GeometryUtils`, `utils/CameraUtils`, `utils/SortUtils`, `utils/WorkerPool`, and `utils/unwrapUVs`.
+
 ### 2026-12-30 — Compatibility DRACOExporter and remaining native-backed loaders
 
 - Add 12 `three/addons/*` routes backed by native `@fourjs/assets`, `@fourjs/geometry`, and `fourJS` codecs: `DRACOExporter` (completing `three/addons/exporters/*` 8/8), `3DMLoader` (`Rhino3dmLoader`), `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, and `GaussianSplatPLYLoader`.

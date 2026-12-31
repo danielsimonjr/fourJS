@@ -1355,6 +1355,46 @@
         "packages/fourjs/src/debug-environment.ts"
       ],
       "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+    },
+    {
+      "names": ["Lensflare", "LensflareElement"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+        "packages/render/src/lensflare.ts"
+      ],
+      "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+    },
+    {
+      "names": ["ViewHelper"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+        "packages/fourjs/src/view-helper.ts"
+      ],
+      "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+    },
+    {
+      "names": ["unwrapUVs"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+        "packages/geometry/src/unwrap-uvs.ts"
+      ],
+      "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
+    },
+    {
+      "names": ["radixSort"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+        "packages/core/src/radix-sort.ts"
+      ],
+      "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
+    },
+    {
+      "names": ["WorkerPool"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
+        "packages/core/src/worker-pool.ts"
+      ],
+      "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
     }
   ]
 }

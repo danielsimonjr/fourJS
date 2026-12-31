@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4799,
+  "totalFiles": 4814,
   "byDisposition": {
     "reachable": 1515,
-    "build-entry": 205,
+    "build-entry": 219,
     "test-only": 4,
     "orphan": 12,
-    "test": 2785,
+    "test": 2786,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2785,
-    "src": 1736,
+    "tests": 2786,
+    "src": 1750,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 987,
+    "fourJS": 1002,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5938,11 +5938,25 @@
       "loc": 32
     },
     {
+      "file": "packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 126
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 63
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 65
     },
     {
       "file": "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
@@ -5964,6 +5978,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 15
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 65
     },
     {
       "file": "packages/fourjs/src/compat/addons/helpers/vertex-guide.ts",
@@ -6554,6 +6575,41 @@
       "loc": 25
     },
     {
+      "file": "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 28
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 59
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/objects/MarchingCubes.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 142
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/objects/ShadowMesh.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 72
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/objects/Sky.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 68
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
       "package": "fourJS",
       "area": "src",
@@ -6659,6 +6715,27 @@
       "loc": 329
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/CameraUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 59
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/ColorUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 8
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 77
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
       "package": "fourJS",
       "area": "src",
@@ -6673,6 +6750,20 @@
       "loc": 312
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 21
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 96
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
       "package": "fourJS",
       "area": "src",
@@ -6680,11 +6771,18 @@
       "loc": 210
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 32
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 243
+      "loc": 264
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -10096,6 +10194,13 @@
       "loc": 281
     },
     {
+      "file": "packages/fourjs/tests/compat-scene-objects-helpers.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 232
+    },
+    {
       "file": "packages/fourjs/tests/compat-science-loaders.test.mjs",
       "package": "fourJS",
       "area": "tests",
@@ -12515,7 +12620,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 401
+      "loc": 402
     },
     {
       "file": "packages/geometry/src/interleave-attributes.ts",

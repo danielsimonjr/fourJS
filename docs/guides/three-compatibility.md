@@ -136,15 +136,29 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/math/Lut.js`                       | `./compat/addons/math/Lut.js`                       |
 | `three/addons/math/MeshSurfaceSampler.js`        | `./compat/addons/math/MeshSurfaceSampler.js`        |
 | `three/addons/math/OBB.js`                       | `./compat/addons/math/OBB.js`                       |
+| `three/addons/helpers/AnimationPathHelper.js`    | `./compat/addons/helpers/AnimationPathHelper.js`    |
+| `three/addons/helpers/OctreeHelper.js`           | `./compat/addons/helpers/OctreeHelper.js`           |
+| `three/addons/helpers/PositionalAudioHelper.js`  | `./compat/addons/helpers/PositionalAudioHelper.js`  |
+| `three/addons/helpers/RectAreaLightHelper.js`    | `./compat/addons/helpers/RectAreaLightHelper.js`    |
 | `three/addons/helpers/VertexNormalsHelper.js`    | `./compat/addons/helpers/VertexNormalsHelper.js`    |
 | `three/addons/helpers/VertexTangentsHelper.js`   | `./compat/addons/helpers/VertexTangentsHelper.js`   |
-| `three/addons/helpers/OctreeHelper.js`           | `./compat/addons/helpers/OctreeHelper.js`           |
-| `three/addons/helpers/RectAreaLightHelper.js`    | `./compat/addons/helpers/RectAreaLightHelper.js`    |
+| `three/addons/helpers/ViewHelper.js`             | `./compat/addons/helpers/ViewHelper.js`             |
 | `three/addons/modifiers/EdgeSplitModifier.js`    | `./compat/addons/modifiers/EdgeSplitModifier.js`    |
 | `three/addons/modifiers/SimplifyModifier.js`     | `./compat/addons/modifiers/SimplifyModifier.js`     |
 | `three/addons/modifiers/TessellateModifier.js`   | `./compat/addons/modifiers/TessellateModifier.js`   |
+| `three/addons/objects/GroundedSkybox.js`         | `./compat/addons/objects/GroundedSkybox.js`         |
+| `three/addons/objects/Lensflare.js`              | `./compat/addons/objects/Lensflare.js`              |
+| `three/addons/objects/MarchingCubes.js`          | `./compat/addons/objects/MarchingCubes.js`          |
+| `three/addons/objects/ShadowMesh.js`             | `./compat/addons/objects/ShadowMesh.js`             |
+| `three/addons/objects/Sky.js`                    | `./compat/addons/objects/Sky.js`                    |
+| `three/addons/utils/CameraUtils.js`              | `./compat/addons/utils/CameraUtils.js`              |
+| `three/addons/utils/ColorUtils.js`               | `./compat/addons/utils/ColorUtils.js`               |
+| `three/addons/utils/GeometryUtils.js`            | `./compat/addons/utils/GeometryUtils.js`            |
 | `three/addons/utils/SceneUtils.js`               | `./compat/addons/utils/SceneUtils.js`               |
 | `three/addons/utils/SkeletonUtils.js`            | `./compat/addons/utils/SkeletonUtils.js`            |
+| `three/addons/utils/SortUtils.js`                | `./compat/addons/utils/SortUtils.js`                |
+| `three/addons/utils/WorkerPool.js`               | `./compat/addons/utils/WorkerPool.js`               |
+| `three/addons/utils/unwrapUVs.js`                | `./compat/addons/utils/unwrapUVs.js`                |
 | `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
 | `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
 | `three/addons/postprocessing/AfterimagePass.js`  | `./compat/addons/postprocessing/AfterimagePass.js`  |
@@ -162,7 +176,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/postprocessing/UnrealBloomPass.js` | `./compat/addons/postprocessing/UnrealBloomPass.js` |
 | `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
 
-On 2026-12-30 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 467 of 637 on `three/webgpu` and 492 of 819 on `three/tsl`. All 120 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 467 of 637 on `three/webgpu` and 492 of 819 on `three/tsl`. All 146 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 `three/webgpu` also exports `TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, and `NodeUtils`. `three/tsl` includes bounded `Loop`/`Break`/`Continue` (unrolled up to 256 iterations per dimension inside `Fn`), `Discard` (via native fragment coverage), live `material*` property accessors, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_Uv`/`LTC_Evaluate`/`LTC_Evaluate_Volume`, planar and point shadow filters (`BasicShadowFilter`, `BasicPointShadowFilter`, `PCFShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`), `sample`, `defined`, `Color4`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, and `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`.
 

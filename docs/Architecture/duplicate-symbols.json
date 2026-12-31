@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 112
+      "ALLOWLISTED": 118
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -1356,6 +1356,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Lensflare",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LensflareElement",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -1972,6 +2016,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "radixSort",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/core/src/radix-sort.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "RectAreaLight",
       "category": "class",
       "definers": [
@@ -2566,6 +2632,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "unwrapUVs",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
+        },
+        {
+          "file": "packages/geometry/src/unwrap-uvs.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Vector2",
       "category": "class",
       "definers": [
@@ -2676,6 +2764,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ViewHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+        },
+        {
+          "file": "packages/fourjs/src/view-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "vogelDiskSample",
       "category": "function",
       "definers": [
@@ -2714,6 +2824,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "WorkerPool",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/core/src/worker-pool.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

@@ -1400,3 +1400,79 @@ export async function remainingLoadersAndDracoExporter(
     plySplat,
   };
 }
+
+import { Sky } from "three/addons/objects/Sky.js";
+import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
+import { ShadowMesh } from "three/addons/objects/ShadowMesh.js";
+import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
+import {
+  MarchingCubes,
+  edgeTable,
+  triTable,
+} from "three/addons/objects/MarchingCubes.js";
+import { PositionalAudioHelper } from "three/addons/helpers/PositionalAudioHelper.js";
+import { AnimationPathHelper } from "three/addons/helpers/AnimationPathHelper.js";
+import { ViewHelper } from "three/addons/helpers/ViewHelper.js";
+import { setKelvin } from "three/addons/utils/ColorUtils.js";
+import {
+  gosper,
+  hilbert2D,
+  hilbert3D,
+} from "three/addons/utils/GeometryUtils.js";
+import { frameCorners } from "three/addons/utils/CameraUtils.js";
+import { radixSort } from "three/addons/utils/SortUtils.js";
+import { WorkerPool } from "three/addons/utils/WorkerPool.js";
+import { unwrapUVs } from "three/addons/utils/unwrapUVs.js";
+
+export function sceneObjectsHelpersAndUtils(
+  scene: Scene,
+  mesh: Mesh,
+  tex: Texture,
+  cam: PerspectiveCamera,
+  clip: AnimationClip,
+  dom: {
+    getBoundingClientRect(): {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+    };
+  },
+) {
+  const sky = new Sky();
+  const ground = new GroundedSkybox(tex, 15, 100);
+  const shadow = new ShadowMesh(mesh);
+  const flare = new Lensflare();
+  flare.addElement(new LensflareElement(tex, 64, 0));
+  const mc = new MarchingCubes(16, new MeshStandardMaterial());
+  const pathHelper = new AnimationPathHelper(mesh, clip);
+  const vh = new ViewHelper(cam, dom);
+  const k = setKelvin(new Color(), 6500);
+  const pts = [hilbert2D(), hilbert3D(), gosper()];
+  frameCorners(
+    cam,
+    new Vector3(-1, -1, 0),
+    new Vector3(1, -1, 0),
+    new Vector3(-1, 1, 0),
+  );
+  const sorted = radixSort([3, 1, 2], { get: (v) => v });
+  const pool = new WorkerPool(2);
+  const atlas = unwrapUVs(scene);
+  return {
+    sky,
+    ground,
+    shadow,
+    flare,
+    mc,
+    edgeTable,
+    triTable,
+    PositionalAudioHelper,
+    pathHelper,
+    vh,
+    k,
+    pts,
+    sorted,
+    pool,
+    atlas,
+  };
+}

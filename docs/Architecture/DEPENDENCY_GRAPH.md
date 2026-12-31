@@ -64,7 +64,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 262 files
+- **packages/fourjs/compat**: 276 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -104,7 +104,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`) | `@fourjs/core`, `@fourjs/math` | 192 | 0 |
 | `@fourjs/core` (`packages/core/`) | (none) | 22 | 0 |
 | `@fourjs/diagnostics` (`packages/diagnostics/`) | `@fourjs/core`, `@fourjs/math` | 14 | 1 |
-| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 545 | 0 |
+| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 559 | 0 |
 | `@fourjs/geometry` (`packages/geometry/`) | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core` | 112 | 1 |
 | `@fourjs/input` (`packages/input/`) | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry` | 24 | 0 |
 | `@fourjs/materials` (`packages/materials/`) | `@fourjs/core`, `@fourjs/math` | 92 | 0 |
@@ -9973,6 +9973,28 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts` - AnimationPathHelper module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/animation` | `AnimationClip, AnimationTrack, vector3Adapter` |
+| `@fourjs/math` | `Vector3` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../animation-path-guide.js` | `createAnimationPathGuide` | Import |
+| `../../animation.js` | `AnimationClip` | Import (type-only) |
+| `../../basic.js` | `Color` | Import |
+| `../../object3d.js` | `Group, Object3D` | Import |
+
+**Exports:**
+- Classes: `AnimationPathHelper`
+- Interfaces: `AnimationPathHelperOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts` - OctreeHelper module
 
 **Internal Dependencies:**
@@ -9988,6 +10010,28 @@ graph LR
 
 **Exports:**
 - Classes: `OctreeHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts` - PositionalAudioHelper module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/diagnostics` | `DebugDrawBuffer` |
+| `@fourjs/scene` | `Node` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../audio-cone-guide.js` | `collectAudioConeGuide` | Import |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| `../../primitive-materials.js` | `LineBasicMaterial` | Import |
+| `../../primitives.js` | `LineSegments` | Import |
+
+**Exports:**
+- Classes: `PositionalAudioHelper`
+- Interfaces: `PositionalAudioLike`
 
 ---
 
@@ -10055,6 +10099,27 @@ graph LR
 
 **Exports:**
 - Classes: `VertexTangentsHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/ViewHelper.ts` - ViewHelper module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/render` | `Renderer` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../view-helper.js` | `ViewHelper` | Import |
+| `../../cameras.js` | `Camera` | Import (type-only) |
+| `../../math.js` | `Vector3` | Import |
+| `../../object3d.js` | `Object3D` | Import |
+
+**Exports:**
+- Classes: `ViewHelper`
+- Interfaces: `ViewHelperSurface`
 
 ---
 
@@ -11643,6 +11708,99 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts` - GroundedSkybox module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../grounded-skybox.js` | `createGroundedSkybox` | Import |
+| `../../basic.js` | `MeshBasicMaterial` | Import |
+| `../../geometry.js` | `BufferGeometry` | Import |
+| `../../mesh.js` | `Mesh` | Import |
+| `../../texture.js` | `Texture` | Import (type-only) |
+
+**Exports:**
+- Classes: `GroundedSkybox`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Lensflare.ts` - Lensflare module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/render` | `Lensflare, LensflareElement` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `Color` | Import |
+| `../../object3d.js` | `Group` | Import |
+| `../../texture.js` | `Texture` | Import (type-only) |
+
+**Exports:**
+- Classes: `LensflareElement`, `Lensflare`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/MarchingCubes.ts` - MarchingCubes module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `MarchingCubesField, marchingCubesCases` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `Color` | Import (type-only) |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| `../../mesh.js` | `Mesh, MeshSurface` | Import |
+
+**Exports:**
+- Classes: `MarchingCubes`
+- Constants: `edgeTable`, `triTable`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/ShadowMesh.ts` - ShadowMesh module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `Color, MeshBasicMaterial` | Import |
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `../../material.js` | `DoubleSide` | Import |
+| `../../math.js` | `Matrix4, Plane, Vector4` | Import |
+| `../../mesh.js` | `Mesh` | Import |
+
+**Exports:**
+- Classes: `ShadowMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Sky.ts` - Sky module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/render` | `AtmosphericSky, Texture` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `MeshBasicMaterial` | Import |
+| `../../material.js` | `BackSide` | Import |
+| `../../math.js` | `Vector3` | Import |
+| `../../mesh.js` | `Mesh` | Import |
+| `../../geometry.js` | `BoxGeometry` | Import |
+
+**Exports:**
+- Classes: `Sky`
+- Interfaces: `SkyUniforms`
+
+---
+
 ### `packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts` - AfterimagePass module
 
 **Workspace Dependencies:**
@@ -11937,6 +12095,53 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/CameraUtils.ts` - Configure a PerspectiveCamera's off-axis projection matrix and orientation so
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../cameras.js` | `PerspectiveCamera` | Import (type-only) |
+| `../../math.js` | `Quaternion, Vector3` | Import |
+
+**Exports:**
+- Functions: `frameCorners`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/ColorUtils.ts` - ColorUtils module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/math` | `kelvinToLinearRGB` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `Color` | Import (type-only) |
+
+**Exports:**
+- Functions: `setKelvin`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/GeometryUtils.ts` - GeometryUtils module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `gosperGeometry, hilbertGeometry` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../math.js` | `Vector3` | Import |
+
+**Exports:**
+- Functions: `hilbert2D`, `hilbert3D`, `gosper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/SceneUtils.ts` - Sorts active instances of an {@link InstancedMesh} in place using native
 
 **Workspace Dependencies:**
@@ -11972,6 +12177,47 @@ graph LR
 **Exports:**
 - Interfaces: `SkeletonRetargetOptions`
 - Functions: `clone`, `retarget`, `retargetClip`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/SortUtils.ts` - SortUtils module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/core` | `radixSort` |
+
+**Exports:**
+- Interfaces: `ThreeRadixSortOptions`
+- Functions: `radixSort`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/unwrapUVs.ts` - unwrapUVs module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `UvAtlasOptions` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../../unwrap-mesh-uvs.js` | `unwrapMeshUVs, SceneUvAtlas` | Import |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| `../../mesh.js` | `Mesh` | Import |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+- Functions: `unwrapUVs`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/WorkerPool.ts` - WorkerPool module
+
+**Exports:**
+- Classes: `WorkerPool`
+- Interfaces: `CompatPoolWorker`
 
 ---
 
@@ -15305,6 +15551,7 @@ graph LR
 | `./simplify-meshopt.js` | `simplifyGeometryByVertexCount` | Re-export |
 | `./simplify.js` | `simplifyGeometry` | Re-export |
 | `./marching-cubes.js` | `MarchingCubesField` | Re-export |
+| `./marching-cubes-cases.js` | `marchingCubesCases` | Re-export |
 | `./parametric.js` | `parametricGeometry` | Re-export |
 | `./parametric-surfaces.js` | `planeSurface, kleinSurface, mobiusSurface, mobiusTubeSurface` | Re-export |
 | `./convex-hull.js` | `ConvexHull, convexGeometry, ConvexHullFace` | Re-export |
@@ -15352,7 +15599,7 @@ graph LR
 
 **Exports:**
 - Constants: `PACKAGE_NAME`
-- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `BoundingVolume`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `TorusKnotGeometryOptions`, `torusKnotGeometry`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `groupPathRings`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `GeometryWorkLimitError`
+- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `BoundingVolume`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `TorusKnotGeometryOptions`, `torusKnotGeometry`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `groupPathRings`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `marchingCubesCases`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `GeometryWorkLimitError`
 
 ---
 
@@ -31379,20 +31626,20 @@ graph LR
 |------|--------------|------------|
 | `packages/render/src/index` | 175 files | 0 files |
 | `packages/assets/src/index` | 101 files | 0 files |
-| `packages/geometry/src/index` | 97 files | 0 files |
+| `packages/geometry/src/index` | 98 files | 0 files |
 | `packages/materials/src/index` | 85 files | 0 files |
-| `packages/fourjs/src/compat/geometry` | 10 files | 65 files |
+| `packages/fourjs/src/compat/geometry` | 10 files | 71 files |
+| `packages/fourjs/src/compat/math` | 2 files | 74 files |
 | `packages/geometry/src/buffer-geometry` | 4 files | 70 files |
-| `packages/fourjs/src/compat/math` | 2 files | 69 files |
-| `packages/fourjs/src/compat/object3d` | 6 files | 61 files |
+| `packages/fourjs/src/compat/object3d` | 6 files | 65 files |
+| `packages/fourjs/src/compat/basic` | 5 files | 63 files |
 | `packages/materials/src/node-material-builder` | 5 files | 59 files |
 | `packages/render/src/render-target` | 3 files | 60 files |
-| `packages/fourjs/src/compat/basic` | 5 files | 56 files |
 | `packages/render-webgl/src/gl-program` | 7 files | 52 files |
 | `packages/assets/src/asset-manager` | 5 files | 53 files |
+| `packages/fourjs/src/compat/texture` | 7 files | 50 files |
 | `packages/fourjs/src/compat/three` | 56 files | 1 file |
 | `packages/render/src/texture` | 3 files | 53 files |
-| `packages/fourjs/src/compat/texture` | 7 files | 48 files |
 | `packages/ui/src/editor/index` | 53 files | 0 files |
 | `packages/assets/src/model-package` | 0 files | 52 files |
 | `packages/ui/src/editor/model/uri-events` | 1 file | 51 files |
@@ -31400,12 +31647,12 @@ graph LR
 | `packages/render-webgpu/src/index` | 50 files | 0 files |
 | `packages/render-webgpu/src/webgpu-renderer` | 37 files | 12 files |
 | `packages/render-webgpu/src/webgpu-device` | 0 files | 48 files |
+| `packages/fourjs/src/compat/mesh` | 7 files | 38 files |
 | `packages/assets/src/bounded-body` | 0 files | 44 files |
 | `packages/math/src/index` | 44 files | 0 files |
 | `packages/ui/src/editor/code-editor` | 40 files | 3 files |
 | `packages/assets/src/mesh-loader-support` | 2 files | 38 files |
 | `packages/fourjs/src/compat/constants` | 1 file | 39 files |
-| `packages/fourjs/src/compat/mesh` | 7 files | 33 files |
 | `packages/render-webgl/src/index` | 40 files | 0 files |
 | `packages/ui/src/editor/model/text-model-types` | 4 files | 36 files |
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files | 34 files |
@@ -31538,7 +31785,7 @@ graph TD
         N62[FlyControls]
         N63[gestures]
         N64[MapControls]
-        N65[...252 more]
+        N65[...266 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31939,17 +32186,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total TypeScript Files | 1722 |
+| Total TypeScript Files | 1736 |
 | Total Modules | 33 |
-| Total Lines of Code | 511146 |
-| Total Exports | 10919 |
-| Total Re-exports | 5519 |
-| Total Classes | 1055 |
-| Total Interfaces | 1897 |
-| Total Functions | 2967 |
+| Total Lines of Code | 512100 |
+| Total Exports | 10939 |
+| Total Re-exports | 5520 |
+| Total Classes | 1065 |
+| Total Interfaces | 1903 |
+| Total Functions | 2974 |
 | Total Type Guards | 74 |
 | Total Enums | 25 |
-| Type-only Imports | 1577 |
+| Type-only Imports | 1586 |
 | Runtime Circular Deps | 1 |
 | Type-only Circular Deps | 25 |
 

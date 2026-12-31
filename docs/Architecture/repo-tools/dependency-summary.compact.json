@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4799,
-    "e": 15792,
-    "re": 5577
+    "f": 4814,
+    "e": 15818,
+    "re": 5578
   },
   "s": {
-    "loc": 1211190,
-    "cls": 1078,
-    "int": 2065,
-    "fn": 4077,
+    "loc": 1212362,
+    "cls": 1088,
+    "int": 2071,
+    "fn": 4084,
     "tg": 79,
     "en": 25,
-    "co": 2328,
-    "toi": 2379
+    "co": 2330,
+    "toi": 2391
   },
   "c": {
     "rtc": 1,
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 262,
+      "f": 276,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -438,10 +438,13 @@
         "RoundedBoxGeometry",
         "TeapotGeometry",
         "TextGeometry",
+        "AnimationPathHelper",
         "OctreeHelper",
+        "PositionalAudioHelper",
         "RectAreaLightHelper",
         "VertexNormalsHelper",
         "VertexTangentsHelper",
+        "ViewHelper",
         "Line2",
         "LineGeometry",
         "LineMaterial",
@@ -518,6 +521,12 @@
         "EdgeSplitModifier",
         "SimplifyModifier",
         "TessellateModifier",
+        "GroundedSkybox",
+        "LensflareElement",
+        "Lensflare",
+        "MarchingCubes",
+        "ShadowMesh",
+        "Sky",
         "AfterimagePass",
         "BloomPass",
         "ClearPass",
@@ -532,6 +541,7 @@
         "SavePass",
         "TexturePass",
         "UnrealBloomPass",
+        "WorkerPool",
         "ColorKeyframeTrack",
         "BooleanKeyframeTrack",
         "StringKeyframeTrack",
@@ -2151,17 +2161,17 @@
   "hp": [
     { "p": "src/index.ts", "i": 209, "o": 0 },
     { "p": "src/index.ts", "i": 124, "o": 0 },
-    { "p": "src/index.ts", "i": 107, "o": 0 },
+    { "p": "src/index.ts", "i": 108, "o": 0 },
     { "p": "src/index.ts", "i": 104, "o": 0 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 65 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 71 },
+    { "p": "compat/math.ts", "i": 2, "o": 74 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
-    { "p": "compat/math.ts", "i": 2, "o": 69 },
+    { "p": "compat/object3d.ts", "i": 6, "o": 65 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
-    { "p": "compat/object3d.ts", "i": 6, "o": 61 },
+    { "p": "compat/basic.ts", "i": 6, "o": 63 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "editor/index.ts", "i": 63, "o": 0 },
-    { "p": "compat/basic.ts", "i": 6, "o": 56 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 }
   ]

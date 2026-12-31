@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 132,
-    "totalSymbols": 7974,
-    "runtimeDuplicates": 112,
+    "duplicateCount": 138,
+    "totalSymbols": 7993,
+    "runtimeDuplicates": 118,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 112,
+      "TRUE_DUPLICATE": 118,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -183,6 +183,14 @@
     "LODLevel": [
       "packages/fourjs/src/compat/lod.ts",
       "packages/scene/src/lod.ts"
+    ],
+    "Lensflare": [
+      "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+      "packages/render/src/lensflare.ts"
+    ],
+    "LensflareElement": [
+      "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+      "packages/render/src/lensflare.ts"
     ],
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
@@ -438,6 +446,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/host-texture.ts"
     ],
+    "ViewHelper": [
+      "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+      "packages/fourjs/src/view-helper.ts"
+    ],
     "WASM_BASE64": [
       "packages/wasm-kernels/src/geometry-normals-binary.ts",
       "packages/wasm-kernels/src/geometry-skinning-binary.ts",
@@ -469,6 +481,10 @@
     "Wireframe": [
       "packages/fourjs/src/compat/addons/lines/Wireframe.ts",
       "packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts"
+    ],
+    "WorkerPool": [
+      "packages/core/src/worker-pool.ts",
+      "packages/fourjs/src/compat/addons/utils/WorkerPool.ts"
     ],
     "clamp": [
       "packages/fourjs/src/city-surface-color.ts",
@@ -538,6 +554,10 @@
       "packages/render-webgl/src/index.ts",
       "packages/render-webgpu/src/index.ts"
     ],
+    "radixSort": [
+      "packages/core/src/radix-sort.ts",
+      "packages/fourjs/src/compat/addons/utils/SortUtils.ts"
+    ],
     "reference": [
       "packages/fourjs/src/compat/json-resources.ts",
       "packages/fourjs/src/compat/tsl-extensions.ts"
@@ -569,6 +589,10 @@
     "setSkinningPipelineFactory": [
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
+    ],
+    "unwrapUVs": [
+      "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+      "packages/geometry/src/unwrap-uvs.ts"
     ],
     "vogelDiskSample": [
       "packages/fourjs/src/compat/tsl-uv.ts",
@@ -1621,6 +1645,46 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "Lensflare",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LensflareElement",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -2541,6 +2605,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "ViewHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/view-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "WebXRController",
       "category": "class",
       "definers": [
@@ -2552,6 +2636,26 @@
         },
         {
           "file": "packages/fourjs/src/webxr-input.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "WorkerPool",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/core/src/worker-pool.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
@@ -2861,6 +2965,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "radixSort",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/core/src/radix-sort.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "registerPickingPipeline",
       "category": "function",
       "definers": [
@@ -2998,6 +3122,26 @@
         }
       ],
       "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "unwrapUVs",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/unwrap-uvs.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
       "tag": "TRUE_DUPLICATE"
     },
     {

@@ -229,6 +229,27 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/SPZLoader.js": prefix + "addons/loaders/SPZLoader.js",
     "three/addons/loaders/GaussianSplatPLYLoader.js":
       prefix + "addons/loaders/GaussianSplatPLYLoader.js",
+    "three/addons/objects/Sky.js": prefix + "addons/objects/Sky.js",
+    "three/addons/objects/GroundedSkybox.js":
+      prefix + "addons/objects/GroundedSkybox.js",
+    "three/addons/objects/ShadowMesh.js":
+      prefix + "addons/objects/ShadowMesh.js",
+    "three/addons/objects/Lensflare.js": prefix + "addons/objects/Lensflare.js",
+    "three/addons/objects/MarchingCubes.js":
+      prefix + "addons/objects/MarchingCubes.js",
+    "three/addons/helpers/PositionalAudioHelper.js":
+      prefix + "addons/helpers/PositionalAudioHelper.js",
+    "three/addons/helpers/AnimationPathHelper.js":
+      prefix + "addons/helpers/AnimationPathHelper.js",
+    "three/addons/helpers/ViewHelper.js":
+      prefix + "addons/helpers/ViewHelper.js",
+    "three/addons/utils/ColorUtils.js": prefix + "addons/utils/ColorUtils.js",
+    "three/addons/utils/GeometryUtils.js":
+      prefix + "addons/utils/GeometryUtils.js",
+    "three/addons/utils/CameraUtils.js": prefix + "addons/utils/CameraUtils.js",
+    "three/addons/utils/SortUtils.js": prefix + "addons/utils/SortUtils.js",
+    "three/addons/utils/WorkerPool.js": prefix + "addons/utils/WorkerPool.js",
+    "three/addons/utils/unwrapUVs.js": prefix + "addons/utils/unwrapUVs.js",
   });
 }
 

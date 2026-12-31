@@ -681,6 +681,62 @@
     "./compat/addons/loaders/GaussianSplatPLYLoader.js": {
       "types": "./dist/compat/addons/loaders/GaussianSplatPLYLoader.d.ts",
       "import": "./dist/compat/addons/loaders/GaussianSplatPLYLoader.js"
+    },
+    "./compat/addons/objects/Sky.js": {
+      "types": "./dist/compat/addons/objects/Sky.d.ts",
+      "import": "./dist/compat/addons/objects/Sky.js"
+    },
+    "./compat/addons/objects/GroundedSkybox.js": {
+      "types": "./dist/compat/addons/objects/GroundedSkybox.d.ts",
+      "import": "./dist/compat/addons/objects/GroundedSkybox.js"
+    },
+    "./compat/addons/objects/ShadowMesh.js": {
+      "types": "./dist/compat/addons/objects/ShadowMesh.d.ts",
+      "import": "./dist/compat/addons/objects/ShadowMesh.js"
+    },
+    "./compat/addons/objects/Lensflare.js": {
+      "types": "./dist/compat/addons/objects/Lensflare.d.ts",
+      "import": "./dist/compat/addons/objects/Lensflare.js"
+    },
+    "./compat/addons/objects/MarchingCubes.js": {
+      "types": "./dist/compat/addons/objects/MarchingCubes.d.ts",
+      "import": "./dist/compat/addons/objects/MarchingCubes.js"
+    },
+    "./compat/addons/helpers/PositionalAudioHelper.js": {
+      "types": "./dist/compat/addons/helpers/PositionalAudioHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/PositionalAudioHelper.js"
+    },
+    "./compat/addons/helpers/AnimationPathHelper.js": {
+      "types": "./dist/compat/addons/helpers/AnimationPathHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/AnimationPathHelper.js"
+    },
+    "./compat/addons/helpers/ViewHelper.js": {
+      "types": "./dist/compat/addons/helpers/ViewHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/ViewHelper.js"
+    },
+    "./compat/addons/utils/ColorUtils.js": {
+      "types": "./dist/compat/addons/utils/ColorUtils.d.ts",
+      "import": "./dist/compat/addons/utils/ColorUtils.js"
+    },
+    "./compat/addons/utils/GeometryUtils.js": {
+      "types": "./dist/compat/addons/utils/GeometryUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GeometryUtils.js"
+    },
+    "./compat/addons/utils/CameraUtils.js": {
+      "types": "./dist/compat/addons/utils/CameraUtils.d.ts",
+      "import": "./dist/compat/addons/utils/CameraUtils.js"
+    },
+    "./compat/addons/utils/SortUtils.js": {
+      "types": "./dist/compat/addons/utils/SortUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SortUtils.js"
+    },
+    "./compat/addons/utils/WorkerPool.js": {
+      "types": "./dist/compat/addons/utils/WorkerPool.d.ts",
+      "import": "./dist/compat/addons/utils/WorkerPool.js"
+    },
+    "./compat/addons/utils/unwrapUVs.js": {
+      "types": "./dist/compat/addons/utils/unwrapUVs.d.ts",
+      "import": "./dist/compat/addons/utils/unwrapUVs.js"
     }
   },
   "files": [
