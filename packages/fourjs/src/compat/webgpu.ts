@@ -66,3 +66,43 @@ export {
   Line2NodeMaterial,
   type Line2NodeMaterialParameters,
 } from "./wide-line-material.js";
+export { NodeMaterialObserver } from "@fourjs/materials";
+export { NodeUtils } from "./tsl-utils.js";
+export {
+  InspectorBase,
+  NodeError,
+  StackTrace,
+  NodeAccess,
+  NodeShaderStage,
+  NodeType,
+  NodeUpdateType,
+  defaultBuildStages,
+  defaultShaderStages,
+  shaderStages,
+  vectorComponents,
+  RendererUtils,
+  type SavedRendererState,
+} from "./tsl-node-meta.js";
+export {
+  PassNode,
+  ToonOutlinePassNode,
+  ReflectorNode,
+  RTTNode,
+  RenderOutputNode,
+  type CompatReflectorOptions,
+} from "./tsl-pipeline.js";
+export {
+  QuadMesh,
+  PostProcessing,
+  RenderPipeline,
+  ClippingGroup,
+  BundleGroup,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  IndirectStorageBufferAttribute,
+  StorageTexture,
+  Storage3DTexture,
+  StorageArrayTexture,
+  type QuadRenderHost,
+} from "./webgpu-core.js";
+export * as TSL from "./tsl.js";

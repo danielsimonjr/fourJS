@@ -70,7 +70,11 @@ export {
   CompressedTextureLoader,
   type DecodedBlocks,
 } from "./compressed-loader.js";
-export { PMREMGenerator, type PMREMTarget } from "./pmrem.js";
+export {
+  PMREMGenerator,
+  type PMREMTarget,
+  type PMREMFromSceneOptions,
+} from "./pmrem.js";
 export {
   ObjectLoader,
   MaterialLoader,
