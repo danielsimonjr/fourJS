@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29",
+  "generated": "2026-12-31",
   "note": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name — distinct dispatch surfaces, Bucket C delegation candidates, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body — excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: hot-path is* guards, AssemblyScript mirrors, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration — a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
     "runtimeDuplicates": 0,
@@ -8,13 +8,13 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 54
+      "ALLOWLISTED": 83
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 8
+      "ALLOWLISTED": 9
     }
   },
   "runtime": [
@@ -411,6 +411,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "BatchedMesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/batched-mesh.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 mesh facade owns editable geometry reservations, reusable instance IDs and Object JSON. It delegates draw packing, visibility and picking to the native BatchedMesh whose constructor accepts one native material and options."
+        },
+        {
+          "file": "packages/render/src/batched-mesh.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 mesh facade owns editable geometry reservations, reusable instance IDs and Object JSON. It delegates draw packing, visibility and picking to the native BatchedMesh whose constructor accepts one native material and options."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Bone",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/skeleton.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 views expose editable Object3D hierarchies, bind inverses and a palette texture over native scene bones and skeletons."
+        },
+        {
+          "file": "packages/scene/src/skeleton.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 views expose editable Object3D hierarchies, bind inverses and a palette texture over native scene bones and skeletons."
+        }
+      ],
+      "canonicalHint": "packages/scene/src/skeleton.ts",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Box3",
       "category": "class",
       "definers": [
@@ -437,11 +481,10 @@
       "category": "class",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/geometry.ts",
+          "file": "packages/fourjs/src/compat/attributes.ts",
           "package": "fourJS",
           "public": true,
-          "tag": "ALLOWLISTED",
-          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+          "tag": "PLAIN"
         },
         {
           "file": "packages/geometry/src/buffer-attribute.ts",
@@ -477,6 +520,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "CameraHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/camera-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility frustum attaches to an Object3D camera and edits LineSegments geometry. The native helper consumes scene cameras directly."
+        },
+        {
+          "file": "packages/fourjs/src/compat/camera-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility frustum attaches to an Object3D camera and edits LineSegments geometry. The native helper consumes scene cameras directly."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CanvasTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+        },
+        {
+          "file": "packages/render/src/raster.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "clamp",
       "category": "constant+function",
       "definers": [
@@ -488,14 +575,14 @@
           "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
         },
         {
-          "file": "packages/fourjs/src/compat/tsl.ts",
+          "file": "packages/fourjs/src/compat/tsl-core.ts",
           "package": "fourJS",
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
         }
       ],
-      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "canonicalHint": "packages/fourjs/src/compat/tsl-core.ts",
       "tag": "ALLOWLISTED"
     },
     {
@@ -543,6 +630,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ColorManagement",
+      "category": "class+constant",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/color-management.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility singleton exposes the r187 working space and transfer API over the native color conversion class."
+        },
+        {
+          "file": "packages/math/src/color-management.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility singleton exposes the r187 working space and transfer API over the native color conversion class."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "DirectionalLight",
       "category": "class",
       "definers": [
@@ -565,6 +674,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "DirectionalLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 DirectionalLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        },
+        {
+          "file": "packages/fourjs/src/directional-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 DirectionalLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Euler",
       "category": "class",
       "definers": [
@@ -581,6 +712,72 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "FirstPersonControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/FirstPersonControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The exact add-on constructor binds a compatibility camera and a browser element to the native first-person input controller."
+        },
+        {
+          "file": "packages/input/src/first-person-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The exact add-on constructor binds a compatibility camera and a browser element to the native first-person input controller."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Float16BufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/attributes.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
+        },
+        {
+          "file": "packages/geometry/src/float16-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "FlyControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/FlyControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on adapts an Object3D and browser events to the native flight controls and forwards movement settings."
+        },
+        {
+          "file": "packages/input/src/fly-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on adapts an Object3D and browser events to the native flight controls and forwards movement settings."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -653,6 +850,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "FrustumArray",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility cameras expose ordered, editable planes through individual Frustum objects. Native render views keep packed culling coefficients in their own pool."
+        },
+        {
+          "file": "packages/render/src/frustum-array.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility cameras expose ordered, editable planes through individual Frustum objects. Native render views keep packed culling coefficients in their own pool."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Group",
       "category": "class",
       "definers": [
@@ -697,6 +916,50 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "HemisphereLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 HemisphereLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        },
+        {
+          "file": "packages/fourjs/src/hemisphere-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 HemisphereLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "interleavedGradientNoise",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-uv.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+        },
+        {
+          "file": "packages/materials/src/shader-uv.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "LightProbe",
       "category": "class",
       "definers": [
@@ -713,6 +976,94 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Line",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/primitives.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A compatible Line expands a 3D strip from editable buffer attributes. The native shape Line is a different drawing primitive."
+        },
+        {
+          "file": "packages/render/src/shape.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A compatible Line expands a 3D strip from editable buffer attributes. The native shape Line is a different drawing primitive."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LOD",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lod.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 object and its editable levels use one shared visibility selection for eyes and shadow passes. The native node selects per view."
+        },
+        {
+          "file": "packages/scene/src/lod.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 object and its editable levels use one shared visibility selection for eyes and shadow passes. The native node selects per view."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "log",
+      "category": "constant+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/console.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The core console function emits a diagnostic. The TSL module exposes the natural logarithm of a shader expression. Exact module imports distinguish the two functions."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl-core.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The core console function emits a diagnostic. The TSL module exposes the natural logarithm of a shader expression. Exact module imports distinguish the two functions."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "MapControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
+        },
+        {
+          "file": "packages/fourjs/src/map-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -767,7 +1118,7 @@
       "category": "function",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/tsl.ts",
+          "file": "packages/fourjs/src/compat/tsl-core.ts",
           "package": "fourJS",
           "public": true,
           "tag": "ALLOWLISTED",
@@ -781,7 +1132,7 @@
           "reason": "The TSL function builds a deferred shader expression. The palette function interpolates numeric CPU colors."
         }
       ],
-      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "canonicalHint": "packages/fourjs/src/compat/tsl-core.ts",
       "tag": "ALLOWLISTED"
     },
     {
@@ -983,6 +1334,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "PointerLockControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/PointerLockControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The camera add-on implements the lock and event API for the opt-in imports. The native input wrapper operates on native nodes."
+        },
+        {
+          "file": "packages/fourjs/src/pointer-lock-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The camera add-on implements the lock and event API for the opt-in imports. The native input wrapper operates on native nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "PointLight",
       "category": "class",
       "definers": [
@@ -999,6 +1372,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "PointLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 PointLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        },
+        {
+          "file": "packages/fourjs/src/point-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 PointLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1247,6 +1642,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "ShadowMaterial",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/shadow-material.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The optional material adapter edits receiver tint, tracks lifecycle events and writes JSON. It delegates the shadow-only rendering to the native material."
+        },
+        {
+          "file": "packages/materials/src/shadow-material.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The optional material adapter edits receiver tint, tracks lifecycle events and writes JSON. It delegates the shadow-only rendering to the native material."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "SimplexNoise",
       "category": "class",
       "definers": [
@@ -1266,6 +1683,28 @@
         }
       ],
       "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Skeleton",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/skeleton.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 views expose editable Object3D hierarchies, bind inverses and a palette texture over native scene bones and skeletons."
+        },
+        {
+          "file": "packages/scene/src/skeleton.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 views expose editable Object3D hierarchies, bind inverses and a palette texture over native scene bones and skeletons."
+        }
+      ],
+      "canonicalHint": "packages/scene/src/skeleton.ts",
       "tag": "ALLOWLISTED"
     },
     {
@@ -1313,6 +1752,94 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "SpotLightHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/light-helpers.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SpotLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        },
+        {
+          "file": "packages/fourjs/src/spot-light-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SpotLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Sprite",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/sprite.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Object3D owns camera-facing geometry and ray queries. The native render sprite retains its independent quad and anchor API."
+        },
+        {
+          "file": "packages/render/src/sprite.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility Object3D owns camera-facing geometry and ray queries. The native render sprite retains its independent quad and anchor API."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "SpriteMaterial",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/sprite.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
+        },
+        {
+          "file": "packages/materials/src/sprite-material.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "StereoCamera",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/cameras.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 stereo rig publishes two persistent perspective camera views with layer masks, viewport rectangles and stereo lens shifts."
+        },
+        {
+          "file": "packages/scene/src/stereo-camera.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 stereo rig publishes two persistent perspective camera views with layer masks, viewport rectangles and stereo lens shifts."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Texture",
       "category": "class",
       "definers": [
@@ -1351,6 +1878,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: deliberate duck-typed cross-package contract for CPU particle trail ribbon vertices (position xyz + rgba), same matrix constraint as PARTICLE_INSTANCE_FLOATS — @fourjs/particles builds the mesh and @fourjs/render types the render-item stride without a forbidden particles↔render dependency edge; drift is caught by shared tests. 2026-09-06 trail tier gate wiring."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "TransformControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+        },
+        {
+          "file": "packages/input/src/transform-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1443,6 +1992,94 @@
       ],
       "canonicalHint": "AMBIGUOUS",
       "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "VideoFrameTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "VideoTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "vogelDiskSample",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl-uv.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+        },
+        {
+          "file": "packages/materials/src/shader-uv.ts",
+          "package": "@fourjs/materials",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The public deferred TSL builders convert inputs and call the native typed shader expressions when the target graph is known."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "WebXRController",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/xr-controller.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+        },
+        {
+          "file": "packages/fourjs/src/webxr-input.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
     }
   ],
   "types": [
@@ -1463,6 +2100,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: backend-local structural view of the geometry a resource cache consumes (types only, no runtime body) — the PARTICLE_INSTANCE_FLOATS class of deliberate per-backend duck typing. Each backend declares the narrowed shape it reads so the cache's requirements live in the file that enforces them and neither backend names the other; the shared render-list consumption harness catches drift. 2026-08-21, WP-R1.1 gate wiring."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LODLevel",
+      "category": "interface",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lod.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 object and its editable levels use one shared visibility selection for eyes and shadow passes. The native node selects per view."
+        },
+        {
+          "file": "packages/scene/src/lod.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 object and its editable levels use one shared visibility selection for eyes and shadow passes. The native node selects per view."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

@@ -11,97 +11,75 @@ for (const api of [
   Object.defineProperty(globalThis, api, { value: undefined });
 }
 
-function vector([x, y, z]) {
-  return {
-    x,
-    y,
-    z,
-    set(x, y, z) {
-      Object.assign(this, { x, y, z });
-      return this;
-    },
-    setScalar(s) {
-      return this.set(s, s, s);
-    },
-    multiplyScalar(s) {
-      return this.set(this.x * s, this.y * s, this.z * s);
-    },
+// Both script spellings resolve to the same allowlisted fourJS constructors.
+const THREE = FOUR;
+const scene = new FOUR.Scene();
+let camera = null;
+
+let aspect;
+const autoSized = [];
+function preview(item) {
+  const lens = item.camera;
+  let target;
+  if (item.kind === "Perspective Camera") {
+    target = new FOUR.PerspectiveCamera(lens.fov, aspect, lens.near, lens.far);
+    autoSized.push(target);
+  } else if (item.kind === "Orthographic Camera") {
+    target = new FOUR.OrthographicCamera(
+      lens.left,
+      lens.right,
+      lens.top,
+      lens.bottom,
+      lens.near,
+      lens.far,
+    );
+    if (!lens.customFrustum) autoSized.push(target);
+  } else {
+    target = item.kind === "Group" ? new FOUR.Group() : new FOUR.Object3D();
+  }
+  if (target.isCamera) {
+    target.zoom = lens.zoom;
+    target.updateProjectionMatrix();
+  }
+  target.id = target.uuid = item.id;
+  target.name = item.name;
+  target.type = item.kind;
+  target.visible = item.visible;
+  target.position.fromArray(item.position);
+  target.scale.fromArray(item.scale);
+  target.rotation.set(
+    ...item.rotation.map((deg) => (deg * Math.PI) / 180),
+    "XYZ",
+  );
+  // Existing editor scripts also use the two scalar helpers on rotation.
+  target.rotation.setScalar = function (s) {
+    return this.set(s, s, s);
   };
+  target.rotation.multiplyScalar = function (s) {
+    return this.set(this.x * s, this.y * s, this.z * s);
+  };
+  return target;
 }
 
-// Event targets and the scene hierarchy exist only in the worker. No renderer,
-// user data, file contents or native DOM events cross the isolation boundary.
-function objectNode(fields) {
-  const listeners = new Map();
-  return {
-    ...fields,
-    parent: null,
-    children: [],
-    getObjectByProperty(key, value) {
-      if (this[key] === value) return this;
-      for (const child of this.children) {
-        const found = child.getObjectByProperty(key, value);
-        if (found) return found;
-      }
-    },
-    getObjectByName(name) {
-      return this.getObjectByProperty("name", name);
-    },
-    getObjectById(id) {
-      return this.getObjectByProperty("id", id);
-    },
-    traverse(visit) {
-      visit(this);
-      for (const child of this.children) child.traverse(visit);
-    },
-    addEventListener(type, listener) {
-      if (typeof listener !== "function")
-        throw TypeError("Expected an event listener.");
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type).add(listener);
-    },
-    hasEventListener(type, listener) {
-      return listeners.get(type)?.has(listener) ?? false;
-    },
-    removeEventListener(type, listener) {
-      listeners.get(type)?.delete(listener);
-    },
-    dispatchEvent(event) {
-      const handlers = listeners.get(event.type);
-      if (!handlers?.size) return;
-      const packet = { ...event, target: this };
-      for (const fn of [...handlers]) fn.call(this, packet);
-    },
-  };
-}
-
-const scene = objectNode({ name: "", type: "Scene" });
 const targets = [];
 function dispatch(event) {
-  scene.dispatchEvent(event);
-  for (const target of targets) target.dispatchEvent(event);
+  // Listeners can modify their own packet without changing later recipients.
+  scene.dispatchEvent({ ...event });
+  for (const target of targets) target.dispatchEvent({ ...event });
 }
 
 globalThis.onmessage = ({ data }) => {
   if (data.objects) {
+    aspect = data.aspect;
     const ids = new Map();
     for (const item of data.objects) {
-      const target = objectNode({
-        name: item.name,
-        id: item.id,
-        uuid: item.id,
-        type: item.kind,
-        visible: item.visible,
-        position: vector(item.position),
-        rotation: vector(item.rotation.map((deg) => (deg * Math.PI) / 180)),
-        scale: vector(item.scale),
-      });
+      const target = preview(item);
+      if (target.isCamera && item.id === data.cameraId) camera = target;
       targets.push(target);
       ids.set(item.id, target);
     }
     for (const [i, target] of targets.entries()) {
-      target.parent = ids.get(data.objects[i].parentId) ?? scene;
-      target.parent.children.push(target);
+      (ids.get(data.objects[i].parentId) ?? scene).add(target);
     }
     for (const [i, target] of targets.entries()) {
       for (const create of behaviors[i]) {
@@ -118,6 +96,17 @@ globalThis.onmessage = ({ data }) => {
     send(new Float64Array());
     return;
   } else {
+    if (aspect !== data.aspect) {
+      aspect = data.aspect;
+      for (const lens of autoSized) {
+        if (lens.isPerspectiveCamera) lens.aspect = aspect;
+        else {
+          lens.right = lens.top * aspect;
+          lens.left = -lens.right;
+        }
+        lens.updateProjectionMatrix();
+      }
+    }
     for (const input of data.input) dispatch(input);
     dispatch({ type: "update", time: data.time, delta: data.delta });
   }
@@ -125,7 +114,11 @@ globalThis.onmessage = ({ data }) => {
   const result = new Float64Array(targets.length * 10);
   let i = 0;
   for (const item of targets) {
-    for (const v of [item.position, item.rotation, item.scale]) {
+    const rotation =
+      item.rotation.order === "XYZ"
+        ? item.rotation
+        : new FOUR.Euler().setFromQuaternion(item.quaternion, "XYZ");
+    for (const v of [item.position, rotation, item.scale]) {
       result[i++] = v.x;
       result[i++] = v.y;
       result[i++] = v.z;
