@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4450,
-    "e": 14642,
+    "f": 4460,
+    "e": 14669,
     "re": 5322
   },
   "s": {
-    "loc": 1152888,
-    "cls": 842,
-    "int": 1997,
-    "fn": 3751,
+    "loc": 1154855,
+    "cls": 848,
+    "int": 2007,
+    "fn": 3756,
     "tg": 75,
     "en": 25,
-    "co": 2084,
-    "toi": 2209
+    "co": 2087,
+    "toi": 2215
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,13 +355,16 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 66,
+      "f": 75,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "createBuildingMaterial",
         "createRoadMaterial",
@@ -373,10 +376,7 @@
         "TreeGenerator",
         "BenchGenerator",
         "CarGenerator",
-        "part",
-        "bumpNormal",
-        "HydrantGenerator",
-        "updateInstances"
+        "part"
       ],
       "cls": [
         "MapControls",
@@ -384,6 +384,9 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
         "CityGenerator",
         "ForestGenerator",
@@ -400,12 +403,15 @@
         "StreetlightGenerator",
         "TrafficlightGenerator",
         "TrashcanGenerator",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -542,6 +548,8 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
@@ -549,9 +557,7 @@
         "CarPlacement",
         "HydrantGeneratorOptions",
         "InstancedMeshBatch",
-        "SidewalkGeneratorOptions",
-        "StreetTreeGeneratorOptions",
-        "StreetlightGeneratorOptions"
+        "SidewalkGeneratorOptions"
       ]
     },
     "packages/fourjs/exports": {
