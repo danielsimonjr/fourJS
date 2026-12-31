@@ -44777,6 +44777,7 @@
       "tests/integration/editor-clips.test.ts",
       "tests/integration/editor-lines.test.ts",
       "tests/integration/editor-morphs.test.ts",
+      "tests/integration/editor-playback.test.ts",
       "tests/integration/editor-project.test.ts"
     ],
     "packages/fourjs/src/ui.ts": [
@@ -468497,7 +468498,8 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/compat/controls.ts",
-      "packages/fourjs/src/compat/fog.ts"
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/ui/editor.ts"
     ],
     "tests/integration/editor-primitives.test.ts": [],
     "tests/integration/editor-project.test.ts": [

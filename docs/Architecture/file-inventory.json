@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3561,
   "byDisposition": {
     "reachable": 1409,
     "build-entry": 84,
@@ -9,17 +9,17 @@
     "test": 1882,
     "tool": 6,
     "config": 19,
-    "example": 156
+    "example": 157
   },
   "byArea": {
     "tools": 6,
-    "examples": 156,
+    "examples": 157,
     "config": 19,
     "src": 1497,
     "tests": 1882
   },
   "byPackage": {
-    "(root)": 892,
+    "(root)": 893,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -567,18 +567,25 @@
       "loc": 284
     },
     {
+      "file": "examples/editor/script-intellisense.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 384
+    },
+    {
       "file": "examples/editor/script-runtime.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 478
+      "loc": 549
     },
     {
       "file": "examples/editor/scripts.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 133
+      "loc": 136
     },
     {
       "file": "examples/editor/sprite-display.ts",
@@ -24224,7 +24231,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 413
+      "loc": 609
     },
     {
       "file": "tests/integration/editor-primitives.test.ts",

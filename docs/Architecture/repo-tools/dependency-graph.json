@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4417,
+    "totalFiles": 4418,
     "totalModules": 6,
-    "totalExports": 14610
+    "totalExports": 14611
   },
   "modules": {
     "benchmarks": {
@@ -4076,6 +4076,26 @@
           "lighting"
         ]
       },
+      "examples/editor/script-intellisense.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "Range",
+              "getDefaultLanguageRegistry",
+              "CompletionItem",
+              "EditorDisposable",
+              "LanguageRegistry"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["registerEditorScriptIntelliSense"]
+      },
       "examples/editor/script-runtime.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -4110,6 +4130,11 @@
           {
             "file": "examples/editor/controls.ts",
             "imports": ["action", "ui"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-intellisense.ts",
+            "imports": ["registerEditorScriptIntelliSense"],
             "typeOnly": false
           },
           {
@@ -79590,6 +79615,23 @@
             "file": "examples/editor/script-runtime.ts",
             "imports": ["startScripts"],
             "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-intellisense.ts",
+            "imports": ["registerEditorScriptIntelliSense"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": [
+              "CancellationTokenSource",
+              "CompletionTriggerKind",
+              "LanguageRegistry",
+              "ModelRegistry",
+              "Position",
+              "Uri"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -152952,11 +152994,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4417,
-    "totalSourceFiles": 4417,
+    "totalTypeScriptFiles": 4418,
+    "totalSourceFiles": 4418,
     "totalModules": 6,
-    "totalLinesOfCode": 1154687,
-    "totalExports": 14610,
+    "totalLinesOfCode": 1155365,
+    "totalExports": 14611,
     "entryRoots": 78,
     "reachableFiles": 1491,
     "dormantFiles": 16,
@@ -152974,7 +153016,7 @@
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
     "totalInterfaces": 1988,
-    "totalFunctions": 3799,
+    "totalFunctions": 3800,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,
