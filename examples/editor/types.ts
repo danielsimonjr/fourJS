@@ -67,6 +67,8 @@ export interface ViewSettings {
   backgroundColorSpace: "none" | "linear" | "srgb";
   backgroundBlur: number;
   backgroundRotation: number;
+  backgroundRotationX?: number;
+  backgroundRotationZ?: number;
   backgroundIntensity: number;
   environment:
     "studio" | "none" | "room" | "outdoor" | "background" | "equirectangular";
@@ -74,6 +76,8 @@ export interface ViewSettings {
   environmentColorSpace?: "none" | "linear" | "srgb";
   environmentIntensity: number;
   environmentRotation: number;
+  environmentRotationX?: number;
+  environmentRotationZ?: number;
   fog: "none" | "linear" | "exp2";
   fogColor: string;
   fogNear: number;
