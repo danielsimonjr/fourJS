@@ -207,14 +207,42 @@ test("both documentation tools run independently with the original pins and posi
   assert.deepEqual(Object.keys(jobs), ["documentation"]);
   const job = jobs.documentation;
   assert.equal(job.name, "Documentation checks");
+  const repository = "owner/fourJS";
   for (const [event, runner] of [
     ["pull_request", "ubuntu-24.04-arm"],
     ["push", "ubuntu-slim"],
     ["workflow_dispatch", "ubuntu-slim"],
   ]) {
-    const github = { event_name: event };
-    assert.equal(evaluateExpression(job["runs-on"], { github }), runner);
+    const github = {
+      repository,
+      event_name: event,
+      event: { pull_request: { head: { repo: { full_name: repository } } } },
+    };
+    // Without CI_RUNNER the hosted ARM and slim runners stay in use.
+    assert.equal(evaluateExpression(job["runs-on"], { github, vars: {} }), runner);
+    // With CI_RUNNER every event uses the configured runner.
+    assert.equal(
+      evaluateExpression(job["runs-on"], {
+        github,
+        vars: { CI_RUNNER: "evo-x2" },
+      }),
+      "evo-x2",
+    );
   }
+  // Fork pull requests stay on the hosted ARM runner.
+  assert.equal(
+    evaluateExpression(job["runs-on"], {
+      github: {
+        repository,
+        event_name: "pull_request",
+        event: {
+          pull_request: { head: { repo: { full_name: "elsewhere/fourJS" } } },
+        },
+      },
+      vars: { CI_RUNNER: "evo-x2" },
+    }),
+    "ubuntu-24.04-arm",
+  );
   const [checkout, node, architecture, code, confirm] = job.steps;
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -619,7 +647,21 @@ test("limit simultaneous software rendering and adjust build time on shared runn
 
 test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
   const { checks, runtime } = work.jobs;
-  assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
+  const repository = "owner/fourJS";
+  const selectChecks = (name, vars) =>
+    evaluateExpression(checks["runs-on"], {
+      github: {
+        repository,
+        event_name: "pull_request",
+        event: {
+          pull_request: { head: { repo: { full_name: name, fork: true } } },
+        },
+      },
+      vars,
+    });
+  assert.equal(selectChecks(repository, { CI_RUNNER: "evo-x2" }), "evo-x2");
+  assert.equal(selectChecks(repository, {}), "ubuntu-24.04-arm");
+  assert.equal(selectChecks("elsewhere/fourJS", { CI_RUNNER: "evo-x2" }), "ubuntu-24.04-arm");
   assert.equal(runtime.strategy["fail-fast"], false);
   assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
   const confirm = checks.steps.find(

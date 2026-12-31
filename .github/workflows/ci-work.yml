@@ -98,7 +98,9 @@ jobs:
       verified: ${{ steps.tip.outputs.verified }}
       superseded: ${{ steps.tip.outputs.superseded }}
     name: Build and static checks
-    runs-on: ubuntu-24.04-arm
+    # Uses the CI_RUNNER label when the repository variable is set, and ubuntu-24.04-arm otherwise.
+    # Pull requests from forks stay on ubuntu-24.04-arm.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04-arm' || vars.CI_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 30
     steps:
       # A queued release runner may start minutes after the candidate check.
