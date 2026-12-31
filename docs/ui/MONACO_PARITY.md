@@ -29,10 +29,10 @@ This document tracks feature and API parity between `@fourjs/ui/editor` (`packag
 
 | Status                  |  Count |
 | ----------------------- | -----: |
-| `have`                  |     53 |
+| `have`                  |     54 |
 | `partial`               |      0 |
 | `missing`               |      0 |
-| **Total tracked items** | **53** |
+| **Total tracked items** | **54** |
 
 > See Section 4 ("Remaining Scope & Honest Limitations") for capabilities outside `@fourjs/ui/editor`'s core library boundary (such as external language-server workers and canvas/WebGPU visual skins).
 
@@ -109,6 +109,7 @@ Status key:
 | Language registry & provider APIs                             | `monaco.languages.register`, `getLanguages`, `registerCompletionItemProvider`, `registerHoverProvider`, `registerSignatureHelpProvider`, `registerCodeActionProvider`, `registerCodeLensProvider`, `registerInlayHintsProvider`, `registerDefinitionProvider`, `registerReferenceProvider`, `registerRenameProvider`, `registerDocumentSymbolProvider`, `registerDocumentHighlightProvider`, `registerColorProvider`, `registerLinkProvider` | `have` | `LanguageRegistry` & exported `languages` namespace implementing all 22 provider families & query fan-out with `CancellationToken`       | `editor/language/provider-types.ts`, `editor/language/language-registry-store.ts`, `editor/language/language-registry.ts`, `editor/language/languages-facade.ts` |
 | Snippet expansion                                             | `CompletionItemInsertTextRule.InsertAsSnippet` (`$1`, `${1:placeholder}`, `$0`, `$TM_SELECTED_TEXT`)                                                                                                                                                                                                                                                                                                                                         | `have` | `SnippetController` (snippet parser, placeholder expansion, Tab/Shift+Tab tabstop navigation)                                            | `editor/language/snippets.ts`                                                                                                                                    |
 | Built-in WGSL & GLSL shader language service                  | Live syntax diagnostics, document symbols, folding, formatting, hover docs, and completions for WGSL & GLSL                                                                                                                                                                                                                                                                                                                                  | `have` | `analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`                                                                | `editor/language/shader-language-service.ts`                                                                                                                     |
+| Built-in Markdown & Python language services                  | Live diagnostics, nested outline symbols, folding, links, hover docs, highlights, completions, and formatting for Markdown and Python                                                                                                                                                                                                                                                                                                        | `have` | `analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`, `analyzePythonText`, `registerPythonLanguageFeatures`   | `editor/language/markdown-language-service.ts`, `editor/language/python-language-service.ts`                                                                     |
 
 ### 3.6 Interactive Widgets, CodeEditor, DiffEditor & Accessibility (`packages/ui/src/editor/widgets/`)
 
