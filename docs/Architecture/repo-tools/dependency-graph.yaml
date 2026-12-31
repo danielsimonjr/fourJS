@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4443
+  totalFiles: 4453
   totalModules: 6
-  totalExports: 14636
+  totalExports: 14663
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13101,6 +13101,67 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-csm-lights-geometry.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - BufferGeometry
+            - Mesh
+            - MeshStandardMaterial
+            - PerspectiveCamera
+            - Plane
+            - Scene
+            - SphereGeometry
+            - SRGBColorSpace
+            - Vector3
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
+          imports:
+            - FlakesTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts
+          imports:
+            - LightProbeGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+          imports:
+            - CSMFrustum
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSM.ts
+          imports:
+            - CSM
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSMHelper.ts
+          imports:
+            - CSMHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts
+          imports:
+            - ConvexObjectBreaker
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
+          imports:
+            - compressNormals
+            - compressPositions
+            - compressUvs
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
+          imports:
+            - MAX_LODS
+            - MESHLET_SIZE
+            - createMeshlets
+            - ready
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/UVsDebug.ts
+          imports:
+            - UVsDebug
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-curves.test.mjs:
@@ -81699,6 +81760,85 @@ modules:
         - TransformControlsGizmo
         - TransformControlsPlane
         - TransformControls
+    packages/fourjs/src/compat/addons/csm/CSM.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+            - OrthographicCamera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - DirectionalLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+          imports:
+            - CSMFrustum
+          typeOnly: false
+      exports:
+        - CSMSplitMode
+        - CSMParameters
+        - CSM
+    packages/fourjs/src/compat/addons/csm/CSMFrustum.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+      exports:
+        - CSMFrustumParameters
+        - CSMFrustum
+    packages/fourjs/src/compat/addons/csm/CSMHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - OrthographicCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/csm/CSM.ts
+          imports:
+            - CSM
+          typeOnly: true
+      exports:
+        - CSMHelper
     packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -81757,6 +81897,33 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - SphericalHarmonics3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - LightProbe
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - SRGBColorSpace
+          typeOnly: false
+      exports:
+        - CubeFaceImage
+        - CubeTextureLike
+        - CubePixelReader
+        - CubeRenderTargetLike
+        - LightProbeGenerator
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82059,6 +82226,43 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - ConvexHull
+            - convexGeometry
+            - fractureConvexHull
+            - measureConvexHull
+            - splitConvexHull
+            - ConvexSolid
+            - Point3D
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - createMulberry32
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Plane
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: false
+      exports:
+        - BreakableMesh
+        - CutByPlaneOutput
+        - ConvexObjectBreaker
     packages/fourjs/src/compat/addons/objects/GaussianSplat.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82158,6 +82362,17 @@ modules:
         - SvgElementLike
         - SVGObject
         - SVGRenderer
+    packages/fourjs/src/compat/addons/textures/FlakesTexture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createFlakeNormalMap
+            - FlakeSurface
+          typeOnly: false
+      exports:
+        - FlakesTexture
     packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -82182,6 +82397,71 @@ modules:
         - writeColorBytesFromSH0
         - writeCovariance
         - createGaussianSplatGeometry
+    packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - dequantizeAttribute
+            - packOctNormals
+            - packUnsignedNormals
+            - quantizeAttribute
+            - quantizeUvs
+            - unpackOctNormals
+            - unpackUnsignedNormals
+            - QuantizedAttribute
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - Int8BufferAttribute
+            - Int16BufferAttribute
+            - Uint8BufferAttribute
+            - Uint16BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+      exports:
+        - NormalCompressionEncoding
+        - compressNormals
+        - compressPositions
+        - compressUvs
+    packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - buildMeshletLODs
+            - buildMeshlets
+            - MeshletLevel
+            - MeshletSet
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+      exports:
+        - MAX_LODS
+        - MESHLET_SIZE
+        - ready
+        - CreateMeshletsOptions
+        - MeshletResult
+        - createMeshlets
+    packages/fourjs/src/compat/addons/utils/UVsDebug.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - uvLayoutSvg
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+      exports:
+        - UVsDebugCanvas
+        - UVsDebug
     packages/fourjs/src/compat/addons/webxr/ARButton.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -130015,6 +130295,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130767,32 +131050,32 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4443
-  totalSourceFiles: 4443
+  totalTypeScriptFiles: 4453
+  totalSourceFiles: 4453
   totalModules: 6
-  totalLinesOfCode: 1152386
-  totalExports: 14636
-  entryRoots: 91
-  reachableFiles: 1516
+  totalLinesOfCode: 1154834
+  totalExports: 14663
+  entryRoots: 100
+  reachableFiles: 1525
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2217
+  totalTypeOnlyImports: 2223
   noImporterFileCount: 12
-  unusedExportsCount: 177
+  unusedExportsCount: 190
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 840
-  totalInterfaces: 1994
-  totalFunctions: 3752
+  totalClasses: 846
+  totalInterfaces: 2004
+  totalFunctions: 3757
   totalTypeGuards: 75
   totalEnums: 25
-  totalConstants: 2086
+  totalConstants: 2089
   totalReExports: 5322
 reachability:
   roots:
@@ -130847,6 +131130,15 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
+    - packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts
+    - packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+    - packages/fourjs/src/compat/addons/csm/CSM.ts
+    - packages/fourjs/src/compat/addons/csm/CSMHelper.ts
+    - packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts
+    - packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
+    - packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
+    - packages/fourjs/src/compat/addons/utils/UVsDebug.ts
     - packages/fourjs/src/compat/addons/loaders/TTFLoader.ts
     - packages/fourjs/src/compat/addons/objects/GaussianSplat.ts
     - packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts
@@ -130887,7 +131179,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1516
+  reachableCount: 1525
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

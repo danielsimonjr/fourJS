@@ -26,7 +26,10 @@ bun run coverage --shard=1/2 --list
   list. A package filter preserves that assignment. Empty selections fail.
 
 [The runner](run-in-packages.mjs) launches up to four packages at once for these
-root scripts. Use `--sequential` for one at a time. [Package discovery](workspace-packages.mjs)
+root scripts. Use `--sequential` for one at a time. On self-hosted runners, each
+package's Vitest process uses at most four workers, and plain tests allow 30 seconds
+per test and hook because several jobs share the CPU. Hosted and local runs keep
+their existing settings. Explicit Vitest options override these defaults. [Package discovery](workspace-packages.mjs)
 includes direct children of `packages/` with a `package.json`. Lint, documentation,
 compatibility checks and release staging use the same rule. Staging also reads
 explicit workspace entries such as `tools/docs`. Run `bun run lint:test` to check the
@@ -36,7 +39,7 @@ runner and lint startup decisions.
 
 The **Build, test, and checks** job shows **Skipped** when the CI workflow
 has already verified that revision. Open the CI run from the pull request's
-Checks tab to inspect its evidence. A full run uses one Arm worker for static checks, both coverage partitions
+Checks tab to inspect its evidence. A full run uses one worker for static checks, both coverage partitions
 and both complementary plain package partitions. Two x64 workers run every
 browser lane at its original worker count. The first runs lanes one and three
 and checks bundle size. The second runs lanes two and four and the remaining
@@ -48,8 +51,11 @@ jobs are skipped. Missing verification evidence, canceled runs and failed checks
 prevent a checked merge.
 
 The **Documentation checks** job runs the architecture drift check and the code
-comment check on one runner. Pull requests use `ubuntu-24.04-arm` and main pushes
-and manual runs use `ubuntu-slim`. Each check installs its pinned version of
+comment check on one runner. When `CI_RUNNER` is set, both the build and static
+checks and the documentation checks use that label, except for pull requests from
+forks. Otherwise, build and static checks use `ubuntu-24.04-arm`; documentation
+checks use `ubuntu-24.04-arm` for pull requests and `ubuntu-slim` for main pushes
+and manual runs. Each check installs its pinned version of
 `repo-tools` in a separate directory. The code comment check also runs when the
 architecture check fails, so both results are visible in the job log.
 
