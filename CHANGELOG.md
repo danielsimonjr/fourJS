@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`
+
+- Add `EditorBookmarkManager` (wrap-around next/prev navigation, line-edit tracking, validated JSON persistence) and pure TypeScript Shell (`analyzeShellText`, `registerShellLanguage`, `registerShellLanguageFeatures`) and SQL (`analyzeSqlText`, `formatSqlText`, `registerSqlLanguage`, `registerSqlLanguageFeatures`) language services to `@fourjs/ui/editor`.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

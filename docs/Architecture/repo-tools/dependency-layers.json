@@ -73996,6 +73996,43 @@
             "reExport": true
           },
           {
+            "file": "./workspace/editor-bookmarks.js",
+            "imports": ["EditorBookmarkManager", "EditorBookmark"],
+            "reExport": true
+          },
+          {
+            "file": "./language/shell-language-service.js",
+            "imports": [
+              "SHELL_LANGUAGE_CONFIGURATION",
+              "SHELL_MONARCH_LANGUAGE",
+              "analyzeShellText",
+              "registerShellLanguage",
+              "registerShellLanguageFeatures",
+              "ShellAnalysisResult",
+              "ShellFunctionDecl",
+              "ShellLanguageFeaturesHandle",
+              "ShellLanguageFeaturesOptions",
+              "ShellVariableDecl"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./language/sql-language-service.js",
+            "imports": [
+              "SQL_LANGUAGE_CONFIGURATION",
+              "SQL_MONARCH_LANGUAGE",
+              "analyzeSqlText",
+              "formatSqlText",
+              "registerSqlLanguage",
+              "registerSqlLanguageFeatures",
+              "SqlAnalysisResult",
+              "SqlLanguageFeaturesHandle",
+              "SqlLanguageFeaturesOptions",
+              "SqlSchemaObject"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./code-editor.js",
             "imports": ["createEditor"]
           },
@@ -74529,6 +74566,28 @@
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
           "PythonLanguageFeaturesOptions",
+          "EditorBookmarkManager",
+          "EditorBookmark",
+          "SHELL_LANGUAGE_CONFIGURATION",
+          "SHELL_MONARCH_LANGUAGE",
+          "analyzeShellText",
+          "registerShellLanguage",
+          "registerShellLanguageFeatures",
+          "ShellAnalysisResult",
+          "ShellFunctionDecl",
+          "ShellLanguageFeaturesHandle",
+          "ShellLanguageFeaturesOptions",
+          "ShellVariableDecl",
+          "SQL_LANGUAGE_CONFIGURATION",
+          "SQL_MONARCH_LANGUAGE",
+          "analyzeSqlText",
+          "formatSqlText",
+          "registerSqlLanguage",
+          "registerSqlLanguageFeatures",
+          "SqlAnalysisResult",
+          "SqlLanguageFeaturesHandle",
+          "SqlLanguageFeaturesOptions",
+          "SqlSchemaObject",
           "editor"
         ],
         "reExported": [
@@ -74994,7 +75053,29 @@
           "PythonAnalysisResult",
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
-          "PythonLanguageFeaturesOptions"
+          "PythonLanguageFeaturesOptions",
+          "EditorBookmarkManager",
+          "EditorBookmark",
+          "SHELL_LANGUAGE_CONFIGURATION",
+          "SHELL_MONARCH_LANGUAGE",
+          "analyzeShellText",
+          "registerShellLanguage",
+          "registerShellLanguageFeatures",
+          "ShellAnalysisResult",
+          "ShellFunctionDecl",
+          "ShellLanguageFeaturesHandle",
+          "ShellLanguageFeaturesOptions",
+          "ShellVariableDecl",
+          "SQL_LANGUAGE_CONFIGURATION",
+          "SQL_MONARCH_LANGUAGE",
+          "analyzeSqlText",
+          "formatSqlText",
+          "registerSqlLanguage",
+          "registerSqlLanguageFeatures",
+          "SqlAnalysisResult",
+          "SqlLanguageFeaturesHandle",
+          "SqlLanguageFeaturesOptions",
+          "SqlSchemaObject"
         ],
         "constants": ["editor"]
       },
@@ -76574,6 +76655,87 @@
           "SemanticLineToken"
         ]
       },
+      "packages/ui/src/editor/language/shell-language-service.ts": {
+        "description": "Pure TypeScript built-in Shell (`sh` / `bash` / `zsh`) language registration",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["LanguageConfiguration"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./monarch-tokenizer.js",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "SHELL_MONARCH_LANGUAGE",
+          "SHELL_LANGUAGE_CONFIGURATION",
+          "registerShellLanguage",
+          "analyzeShellText",
+          "registerShellLanguageFeatures"
+        ],
+        "interfaces": [
+          "ShellFunctionDecl",
+          "ShellVariableDecl",
+          "ShellAnalysisResult",
+          "ShellLanguageFeaturesOptions",
+          "ShellLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "registerShellLanguage",
+          "analyzeShellText",
+          "registerShellLanguageFeatures"
+        ],
+        "constants": ["SHELL_MONARCH_LANGUAGE", "SHELL_LANGUAGE_CONFIGURATION"]
+      },
       "packages/ui/src/editor/language/snippets.ts": {
         "description": "TextMate-style Snippet Parser and Session Controller (`parseSnippet`,",
         "externalDependencies": [],
@@ -76599,6 +76761,88 @@
         "classes": ["SnippetController"],
         "interfaces": ["SnippetVariables", "SnippetTabstop", "ParsedSnippet"],
         "functions": ["parseSnippet"]
+      },
+      "packages/ui/src/editor/language/sql-language-service.ts": {
+        "description": "Pure TypeScript built-in SQL language registration and language service for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["LanguageConfiguration", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./monarch-tokenizer.js",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "SQL_MONARCH_LANGUAGE",
+          "SQL_LANGUAGE_CONFIGURATION",
+          "registerSqlLanguage",
+          "analyzeSqlText",
+          "formatSqlText",
+          "registerSqlLanguageFeatures"
+        ],
+        "interfaces": [
+          "SqlSchemaObject",
+          "SqlAnalysisResult",
+          "SqlLanguageFeaturesOptions",
+          "SqlLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "registerSqlLanguage",
+          "analyzeSqlText",
+          "formatSqlText",
+          "registerSqlLanguageFeatures"
+        ],
+        "constants": ["SQL_MONARCH_LANGUAGE", "SQL_LANGUAGE_CONFIGURATION"]
       },
       "packages/ui/src/editor/language/themes.ts": {
         "description": "Monaco-compatible editor themes (`vs`, `vs-dark`, `hc-black`, `hc-light`),",
@@ -78460,6 +78704,22 @@
           "ContentWidgetPositionPreference",
           "OverlayWidgetPositionPreference"
         ]
+      },
+      "packages/ui/src/editor/workspace/editor-bookmarks.ts": {
+        "description": "Cross-file line bookmark manager for `@fourjs/ui/editor` with wrap-around",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["EditorDisposable"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["EditorBookmarkManager"],
+        "classes": ["EditorBookmarkManager"],
+        "interfaces": ["EditorBookmark"]
       }
     },
     "packages/wasm-kernels": {
@@ -80963,7 +81223,9 @@
         "packages/ui/src/editor/language/provider-types.ts",
         "packages/ui/src/editor/language/python-language-service.ts",
         "packages/ui/src/editor/language/semantic-tokens.ts",
+        "packages/ui/src/editor/language/shell-language-service.ts",
         "packages/ui/src/editor/language/snippets.ts",
+        "packages/ui/src/editor/language/sql-language-service.ts",
         "packages/ui/src/editor/language/themes.ts",
         "packages/ui/src/editor/language/tokenization-controller.ts",
         "packages/ui/src/editor/model/decorations.ts",
@@ -80995,7 +81257,8 @@
         "packages/ui/src/editor/widgets/editor-widgets-host.ts",
         "packages/ui/src/editor/widgets/intellisense-controllers.ts",
         "packages/ui/src/editor/widgets/navigation-controllers.ts",
-        "packages/ui/src/editor/widgets/widget-managers.ts"
+        "packages/ui/src/editor/widgets/widget-managers.ts",
+        "packages/ui/src/editor/workspace/editor-bookmarks.ts"
       ]
     },
     {

@@ -729,5 +729,5 @@ These totals count exports across files. A symbol can appear in several barrels.
 
 | Claim          | Value | Source                                                    |
 | -------------- | ----- | --------------------------------------------------------- |
-| totalExports   | 14726 | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| totalReExports | 5335  | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalExports   | 14770 | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalReExports | 5357  | [dependency-graph.json](repo-tools/dependency-graph.json) |

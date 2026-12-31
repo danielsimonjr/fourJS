@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4465
+  totalFiles: 4469
   totalModules: 6
-  totalExports: 14726
+  totalExports: 14770
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -42399,6 +42399,37 @@ modules:
         - file: packages/ui/src/panel.ts
           imports:
             - Panel
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-bookmarks-shell-sql.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CompletionTriggerKind
+            - EditorBookmarkManager
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - SHELL_LANGUAGE_CONFIGURATION
+            - SHELL_MONARCH_LANGUAGE
+            - SQL_LANGUAGE_CONFIGURATION
+            - SQL_MONARCH_LANGUAGE
+            - TextModel
+            - analyzeShellText
+            - analyzeSqlText
+            - formatSqlText
+            - registerShellLanguage
+            - registerShellLanguageFeatures
+            - registerSqlLanguage
+            - registerSqlLanguageFeatures
+          typeOnly: false
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - CancellationTokenSource
           typeOnly: false
       exports: []
     packages/ui/tests/editor-brackets-indent.test.ts:
@@ -126145,6 +126176,37 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           typeOnly: false
+        - file: packages/ui/src/editor/workspace/editor-bookmarks.ts
+          imports:
+            - EditorBookmarkManager
+            - EditorBookmark
+          typeOnly: false
+        - file: packages/ui/src/editor/language/shell-language-service.ts
+          imports:
+            - SHELL_LANGUAGE_CONFIGURATION
+            - SHELL_MONARCH_LANGUAGE
+            - analyzeShellText
+            - registerShellLanguage
+            - registerShellLanguageFeatures
+            - ShellAnalysisResult
+            - ShellFunctionDecl
+            - ShellLanguageFeaturesHandle
+            - ShellLanguageFeaturesOptions
+            - ShellVariableDecl
+          typeOnly: false
+        - file: packages/ui/src/editor/language/sql-language-service.ts
+          imports:
+            - SQL_LANGUAGE_CONFIGURATION
+            - SQL_MONARCH_LANGUAGE
+            - analyzeSqlText
+            - formatSqlText
+            - registerSqlLanguage
+            - registerSqlLanguageFeatures
+            - SqlAnalysisResult
+            - SqlLanguageFeaturesHandle
+            - SqlLanguageFeaturesOptions
+            - SqlSchemaObject
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -126667,6 +126729,28 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - EditorBookmarkManager
+        - EditorBookmark
+        - SHELL_LANGUAGE_CONFIGURATION
+        - SHELL_MONARCH_LANGUAGE
+        - analyzeShellText
+        - registerShellLanguage
+        - registerShellLanguageFeatures
+        - ShellAnalysisResult
+        - ShellFunctionDecl
+        - ShellLanguageFeaturesHandle
+        - ShellLanguageFeaturesOptions
+        - ShellVariableDecl
+        - SQL_LANGUAGE_CONFIGURATION
+        - SQL_MONARCH_LANGUAGE
+        - analyzeSqlText
+        - formatSqlText
+        - registerSqlLanguage
+        - registerSqlLanguageFeatures
+        - SqlAnalysisResult
+        - SqlLanguageFeaturesHandle
+        - SqlLanguageFeaturesOptions
+        - SqlSchemaObject
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -127876,6 +127960,69 @@ modules:
         - SemanticTokensEdits
         - SemanticLineToken
         - SemanticTokensController
+    packages/ui/src/editor/language/shell-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - LanguageConfiguration
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/monarch-tokenizer.ts
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - SHELL_MONARCH_LANGUAGE
+        - SHELL_LANGUAGE_CONFIGURATION
+        - ShellFunctionDecl
+        - ShellVariableDecl
+        - ShellAnalysisResult
+        - ShellLanguageFeaturesOptions
+        - ShellLanguageFeaturesHandle
+        - registerShellLanguage
+        - analyzeShellText
+        - registerShellLanguageFeatures
     packages/ui/src/editor/language/snippets.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -127903,6 +128050,70 @@ modules:
         - ParsedSnippet
         - parseSnippet
         - SnippetController
+    packages/ui/src/editor/language/sql-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - LanguageConfiguration
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/monarch-tokenizer.ts
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - SQL_MONARCH_LANGUAGE
+        - SQL_LANGUAGE_CONFIGURATION
+        - SqlSchemaObject
+        - SqlAnalysisResult
+        - SqlLanguageFeaturesOptions
+        - SqlLanguageFeaturesHandle
+        - registerSqlLanguage
+        - analyzeSqlText
+        - formatSqlText
+        - registerSqlLanguageFeatures
     packages/ui/src/editor/language/themes.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129298,6 +129509,17 @@ modules:
         - ManagedViewZone
         - ViewZoneManager
         - applyWorkspaceEdit
+    packages/ui/src/editor/workspace/editor-bookmarks.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - EditorDisposable
+          typeOnly: true
+      exports:
+        - EditorBookmark
+        - EditorBookmarkManager
     packages/ui/src/feedback.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131516,19 +131738,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4465
-  totalSourceFiles: 4465
+  totalTypeScriptFiles: 4469
+  totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1160326
-  totalExports: 14726
+  totalLinesOfCode: 1162151
+  totalExports: 14770
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1538
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2238
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131536,13 +131758,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3766
+  totalClasses: 877
+  totalInterfaces: 2025
+  totalFunctions: 3773
   totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2089
-  totalReExports: 5335
+  totalConstants: 2093
+  totalReExports: 5357
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131653,7 +131875,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1538
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

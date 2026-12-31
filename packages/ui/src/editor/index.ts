@@ -611,6 +611,37 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  EditorBookmarkManager,
+  type EditorBookmark,
+} from "./workspace/editor-bookmarks.js";
+
+export {
+  SHELL_LANGUAGE_CONFIGURATION,
+  SHELL_MONARCH_LANGUAGE,
+  analyzeShellText,
+  registerShellLanguage,
+  registerShellLanguageFeatures,
+  type ShellAnalysisResult,
+  type ShellFunctionDecl,
+  type ShellLanguageFeaturesHandle,
+  type ShellLanguageFeaturesOptions,
+  type ShellVariableDecl,
+} from "./language/shell-language-service.js";
+
+export {
+  SQL_LANGUAGE_CONFIGURATION,
+  SQL_MONARCH_LANGUAGE,
+  analyzeSqlText,
+  formatSqlText,
+  registerSqlLanguage,
+  registerSqlLanguageFeatures,
+  type SqlAnalysisResult,
+  type SqlLanguageFeaturesHandle,
+  type SqlLanguageFeaturesOptions,
+  type SqlSchemaObject,
+} from "./language/sql-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

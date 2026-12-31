@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4465,
+  "totalFiles": 4469,
   "byDisposition": {
-    "reachable": 1426,
+    "reachable": 1429,
     "build-entry": 109,
     "test-only": 4,
     "orphan": 12,
-    "test": 2631,
+    "test": 2632,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2631,
-    "src": 1551,
+    "tests": 2632,
+    "src": 1554,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -4388,7 +4388,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 246
+      "loc": 273
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -8497,7 +8497,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 561
+      "loc": 554
     },
     {
       "file": "packages/fourjs/tests/composite-tube-reference.test.mjs",
@@ -22623,7 +22623,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 686
+      "loc": 717
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22808,11 +22808,25 @@
       "loc": 389
     },
     {
+      "file": "packages/ui/src/editor/language/shell-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 567
+    },
+    {
       "file": "packages/ui/src/editor/language/snippets.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
       "loc": 905
+    },
+    {
+      "file": "packages/ui/src/editor/language/sql-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 660
     },
     {
       "file": "packages/ui/src/editor/language/themes.ts",
@@ -23039,6 +23053,13 @@
       "loc": 747
     },
     {
+      "file": "packages/ui/src/editor/workspace/editor-bookmarks.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 204
+    },
+    {
       "file": "packages/ui/src/feedback.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -23219,6 +23240,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 842
+    },
+    {
+      "file": "packages/ui/tests/editor-bookmarks-shell-sql.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 343
     },
     {
       "file": "packages/ui/tests/editor-brackets-indent.test.ts",

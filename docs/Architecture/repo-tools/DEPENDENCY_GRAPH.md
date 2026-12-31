@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 67 files
+- **packages/ui/editor**: 70 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -31479,6 +31479,9 @@ The codebase is organized into the following modules:
 | `./diff-editor.js`                        | `DiffEditor, createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./language/markdown-language-service.js` | `analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult, MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
 | `./language/python-language-service.js`   | `analyzePythonText, registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration, PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
+| `./workspace/editor-bookmarks.js`         | `EditorBookmarkManager, EditorBookmark`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
+| `./language/shell-language-service.js`    | `SHELL_LANGUAGE_CONFIGURATION, SHELL_MONARCH_LANGUAGE, analyzeShellText, registerShellLanguage, registerShellLanguageFeatures, ShellAnalysisResult, ShellFunctionDecl, ShellLanguageFeaturesHandle, ShellLanguageFeaturesOptions, ShellVariableDecl`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
+| `./language/sql-language-service.js`      | `SQL_LANGUAGE_CONFIGURATION, SQL_MONARCH_LANGUAGE, analyzeSqlText, formatSqlText, registerSqlLanguage, registerSqlLanguageFeatures, SqlAnalysisResult, SqlLanguageFeaturesHandle, SqlLanguageFeaturesOptions, SqlSchemaObject`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./code-editor.js`                        | `createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
 | `./diff-editor.js`                        | `createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
 | `./interaction/cursor-helpers.js`         | `CursorChangeReason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Import                |
@@ -31599,7 +31602,12 @@ The codebase is organized into the following modules:
   analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult,
   MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions, analyzePythonText,
   registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration,
-  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions
+  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions, EditorBookmarkManager, EditorBookmark,
+  SHELL_LANGUAGE_CONFIGURATION, SHELL_MONARCH_LANGUAGE, analyzeShellText, registerShellLanguage,
+  registerShellLanguageFeatures, ShellAnalysisResult, ShellFunctionDecl, ShellLanguageFeaturesHandle,
+  ShellLanguageFeaturesOptions, ShellVariableDecl, SQL_LANGUAGE_CONFIGURATION, SQL_MONARCH_LANGUAGE,
+  analyzeSqlText, formatSqlText, registerSqlLanguage, registerSqlLanguageFeatures, SqlAnalysisResult,
+  SqlLanguageFeaturesHandle, SqlLanguageFeaturesOptions, SqlSchemaObject
   ```
 
 ---
@@ -32157,6 +32165,31 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/ui/src/editor/language/shell-language-service.ts` - Pure TypeScript built-in Shell (`sh` / `bash` / `zsh`) language registration
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                          | Type               |
+| ------------------------------ | ---------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`            | Import             |
+| `../model/primitives.js`       | `Range, IPosition`                                               | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                     | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                               | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                 | Import             |
+| `./language-config.js`         | `LanguageConfiguration`                                          | Import (type-only) |
+| `./language-registry.js`       | `LanguageRegistry`                                               | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                     | Import             |
+| `./monarch-tokenizer.js`       | `IMonarchLanguage`                                               | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `ShellFunctionDecl`, `ShellVariableDecl`, `ShellAnalysisResult`, `ShellLanguageFeaturesOptions`, `ShellLanguageFeaturesHandle`
+- Functions: `registerShellLanguage`, `analyzeShellText`, `registerShellLanguageFeatures`
+- Constants: `SHELL_MONARCH_LANGUAGE`, `SHELL_LANGUAGE_CONFIGURATION`
+
+---
+
 ### `packages/ui/src/editor/language/snippets.ts` - TextMate-style Snippet Parser and Session Controller (`parseSnippet`,
 
 **Internal Dependencies:**
@@ -32172,6 +32205,31 @@ The codebase is organized into the following modules:
 - Classes: `SnippetController`
 - Interfaces: `SnippetVariables`, `SnippetTabstop`, `ParsedSnippet`
 - Functions: `parseSnippet`
+
+---
+
+### `packages/ui/src/editor/language/sql-language-service.ts` - Pure TypeScript built-in SQL language registration and language service for
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                          | Type               |
+| ------------------------------ | ---------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`            | Import             |
+| `../model/primitives.js`       | `Range, IPosition`                                               | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                     | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                               | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                 | Import             |
+| `./language-config.js`         | `LanguageConfiguration, TextEdit`                                | Import (type-only) |
+| `./language-registry.js`       | `LanguageRegistry`                                               | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                     | Import             |
+| `./monarch-tokenizer.js`       | `IMonarchLanguage`                                               | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `SqlSchemaObject`, `SqlAnalysisResult`, `SqlLanguageFeaturesOptions`, `SqlLanguageFeaturesHandle`
+- Functions: `registerSqlLanguage`, `analyzeSqlText`, `formatSqlText`, `registerSqlLanguageFeatures`
+- Constants: `SQL_MONARCH_LANGUAGE`, `SQL_LANGUAGE_CONFIGURATION`
 
 ---
 
@@ -32881,6 +32939,21 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/ui/src/editor/workspace/editor-bookmarks.ts` - Cross-file line bookmark manager for `@fourjs/ui/editor` with wrap-around
+
+**Internal Dependencies:**
+
+| File                     | Imports            | Type               |
+| ------------------------ | ------------------ | ------------------ |
+| `../model/uri-events.js` | `EditorDisposable` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `EditorBookmarkManager`
+- Interfaces: `EditorBookmark`
+
+---
+
 <a id="packages-wasm-kernels-dependencies"></a>
 
 ## Packages/wasm kernels Dependencies
@@ -33234,9 +33307,9 @@ The codebase is organized into the following modules:
 | `packages/render/src/render-target`             | 3 files      | 60 files   |
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
+| `packages/ui/src/editor/index`                  | 58 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`       | 1 file       | 56 files   |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 55 files     | 0 files    |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 53 files   |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
@@ -33244,11 +33317,11 @@ The codebase is organized into the following modules:
 | `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
+| `packages/ui/src/editor/model/text-model-types` | 4 files      | 40 files   |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 38 files   |
+| `packages/ui/src/editor/model/primitives`       | 0 files      | 42 files   |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
@@ -33697,7 +33770,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...57 more]
+        N292[...60 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -33803,17 +33876,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4465    |
+| Total Source Files          | 4469    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1160326 |
-| Total Exports               | 14726   |
-| Total Re-exports            | 5335    |
-| Total Classes               | 876     |
-| Total Interfaces            | 2015    |
-| Total Functions             | 3766    |
+| Total Lines of Code         | 1162151 |
+| Total Exports               | 14770   |
+| Total Re-exports            | 5357    |
+| Total Classes               | 877     |
+| Total Interfaces            | 2025    |
+| Total Functions             | 3773    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2229    |
+| Type-only Imports           | 2238    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |
