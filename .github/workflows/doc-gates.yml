@@ -28,7 +28,9 @@ permissions:
 jobs:
   documentation:
     name: Documentation checks
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-slim' }}
+    # Uses the CI_RUNNER label when the repository variable is set; otherwise pull requests use
+    # ubuntu-24.04-arm and main pushes and manual runs use ubuntu-slim. Fork pull requests stay hosted.
+    runs-on: ${{ vars.CI_RUNNER && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNNER || (github.event_name == 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-slim') }}
     timeout-minutes: 22
     steps:
       - name: Checkout
