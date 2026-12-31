@@ -4,6 +4,32 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify compatibility WebGPU/TSL pipeline, storage, background/velocity/clipping, and extended physical `material*` accessors (`PassNode`, `ToonOutlinePassNode`, `ReflectorNode`, `RTTNode`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `storage*`, `bufferAttribute*`, `background*`, `velocity`, `clipping*`, `subBuild`, `Three_TSL`, node enums/constants) against native `@fourjs/materials` and `@fourjs/render`.
+
+- [x] Verify compatibility `Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, and `CurveModifier` (`Flow`, `InstancedFlow`) against native implementations.
+
+- [x] Verify compatibility postprocessing passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) against native `@fourjs/render` passes and `EffectComposer` coverage masking.
+
+- [x] Verify compatibility `SkeletonUtils`, `SceneUtils`, `SimplifyModifier`, `TessellateModifier`, `EdgeSplitModifier` and `RectAreaLightHelper` against native `@fourjs/geometry` and compatibility rig/instancing APIs.
+
+- [x] Verify compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader` and `GLTFLoader.setDRACOLoader`/`setKTX2Loader` against native codecs and recorded r187 PVR fixtures.
+
+- [x] Verify `RoomEnvironment`, `DebugEnvironment`, `ColorEnvironment`, `PMREMGenerator.fromScene`/`fromSceneAsync` and WebGL/WebGPU capability helpers against recorded r187 fixtures and browser backends.
+
+- [x] Check clipping, projection and color output in WebGL2 and WebGPU with fractional pixel ratios, multiple cameras, offscreen targets and nested mesh regions.
+
+- [x] Compare geometry edits, morph bounds, tangent frames and decal cloning with native and recorded cases.
+
+- [x] Check all 36 recorded Color operations on both renderer import paths, including typed arrays, interpolation and live color updates.
+
+- [x] Verify cube orientation, individual face refresh, HDR mip levels, readback limits and target restoration on both graphics backends.
+
+- [x] Verify independent HTML paint listeners, live rendering, resource disposal and WebGL format conversion in a browser.
+
+- [x] Check packed source slots, selection, culling, deleted ID reuse and single-draw output on WebGL2 and WebGPU.
+
+- [x] Verify point attributes, linear travel and extrusion paths, vertex alpha and canceled geometry imports.
+
 - [x] Simulate XR session setup, stereo camera updates, input changes and loop handoff with a recording WebGL context.
 - [ ] Validate stereo output, device color and hand input on an XR headset.
 

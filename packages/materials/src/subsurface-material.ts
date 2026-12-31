@@ -68,6 +68,12 @@ export interface ClassicLightingOptions
    * Omitted or false keeps the graph and uniform layout unchanged.
    */
   hemisphereLighting?: boolean;
+  /**
+   * Build this many leading positional light slots. Useful for expensive
+   * authored BRDFs within the graph node limit. All directional slots remain
+   * available. Defaults to SHADER_POSITIONAL_LIGHT_SLOTS.
+   */
+  maxPositionalLights?: number;
   /** Authors indirect lighting for this opaque surface. Transparent variants skip the callback. */
   indirectLighting?: (builder: NodeMaterialBuilder) => IndirectLightingInputs;
   /** Red-channel toon irradiance across the signed incoming light angle. */
@@ -260,6 +266,13 @@ export function createClassicLightingMaterial(
     throw new RangeError(
       "A specular map requires Phong lighting or an environment map.",
     );
+  const count = options.maxPositionalLights ?? SHADER_POSITIONAL_LIGHT_SLOTS;
+  if (
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > SHADER_POSITIONAL_LIGHT_SLOTS
+  )
+    throw new RangeError("Invalid positional light slot count.");
   return buildLighting(options, options, buildInputs);
 }
 
@@ -568,7 +581,10 @@ function buildLighting(
         )
       : radiance;
   }
+  const positional =
+    classic?.maxPositionalLights ?? SHADER_POSITIONAL_LIGHT_SLOTS;
   for (let i = 0; i < SHADER_LIGHT_SLOTS; i++) {
+    if (i >= positional && i < SHADER_POSITIONAL_LIGHT_SLOTS) continue;
     const idx = g.constant(i);
     if (i >= SHADER_POSITIONAL_LIGHT_SLOTS) {
       // The collector reserves these tail slots for extra directionals; they have no positional falloff.

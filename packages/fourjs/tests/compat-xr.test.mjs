@@ -292,6 +292,9 @@ it("hands a single animation loop to the compositor, draws both eyes into its fr
     expect(xr.getFrame()).toBe(frame);
     renderer.render(scene, camera);
   });
+  renderer.setViewport(1, 2, 8, 8);
+  renderer.setScissor(2, 2, 4, 4);
+  renderer.setScissorTest(true);
   renderer.setAnimationLoop(callback);
   xr.setFramebufferScaleFactor(0.8);
   xr.setFoveation(0.45);
@@ -342,6 +345,10 @@ it("hands a single animation loop to the compositor, draws both eyes into its fr
     recorder.callsOf("bindFramebuffer").map((call) => call.args[1]),
   ).toEqual([layer.framebuffer, null]);
   expect(recorder.callsOf("viewport").map((call) => call.args)).toEqual([
+    [0, 0, 400, 400],
+    [400, 0, 400, 400],
+  ]);
+  expect(recorder.callsOf("scissor").map((call) => call.args)).toEqual([
     [0, 0, 400, 400],
     [400, 0, 400, 400],
   ]);

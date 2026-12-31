@@ -176,7 +176,7 @@ export interface RenderTargetOptions {
    * depth attachment that something reads back, and a renderbuffer is by
    * definition the attachment nothing reads. The two are the same surface to
    * the pass writing it and different objects to the driver, which is why the
-   * choice is fixed at construction rather than discovered.
+   * choice is explicit. A later change invalidates the complete framebuffer.
    *
    * Requires {@link RenderTargetOptions.depth}; `{ depth: false, depthTexture:
    * true }` is refused (§85) rather than quietly promoted, because the two
@@ -454,8 +454,8 @@ class RenderTargetColorTexture implements RenderTargetTexture {
  * `id` plus `version` is the cache contract every fourJS GPU resource offers
  * (`BufferGeometry`, `Texture`), and a render target offers it for the same
  * reason: a backend keyed on the pair compares one number per frame instead of
- * holding a subscription per target. {@link RenderTarget.resize} and
- * {@link RenderTarget.dispose} are the only mutations, and both bump the
+ * holding a subscription per target. {@link RenderTarget.resize},
+ * {@link RenderTarget.setDepthTextureEnabled} and {@link RenderTarget.dispose} bump the
  * version — so the backend's framebuffer is re-allocated at the new size on the
  * next frame that draws into it, with nothing for the application to call.
  *
@@ -500,7 +500,7 @@ export class RenderTarget implements Disposable {
 
   readonly #depth: boolean;
 
-  readonly #depthTexture: boolean;
+  #depthTexture: boolean;
 
   readonly #stencil: boolean;
 
@@ -573,19 +573,37 @@ export class RenderTarget implements Disposable {
 
   /**
    * Whether the depth attachment is a samplable texture rather than a
-   * renderbuffer (§69) — see {@link RenderTargetOptions.depthTexture}. Fixed
-   * at construction, exactly as {@link RenderTarget.depth} is: the two are one
-   * decision about what the framebuffer *is*.
+   * renderbuffer (§69) — see {@link RenderTargetOptions.depthTexture}.
    */
   get depthTexture(): boolean {
     return this.#depthTexture;
   }
 
   /**
+   * Switch a depth buffer between attachment-only and sampleable storage.
+   * As with resize, a change discards framebuffer contents on the next bind.
+   * The target and its color sampler retain their identities.
+   */
+  setDepthTextureEnabled(enabled: boolean): void {
+    if (this.#disposed)
+      throw new Error("Cannot reconfigure a disposed render target.");
+    if (typeof enabled !== "boolean")
+      throw new TypeError("Expected a depth texture flag.");
+    if (enabled === this.#depthTexture) return;
+    validateDepthAttachment(this.#depth, enabled, this.#stencil);
+    if (enabled && this.samples > 1)
+      throw new RangeError(
+        "Multisample targets require attachment-only depth.",
+      );
+    const before = this.byteLength;
+    this.#depthTexture = enabled;
+    noteRenderTarget(0, this.byteLength - before);
+    this.#version++;
+  }
+
+  /**
    * Whether the target carries a stencil buffer (§67) — see
-   * {@link RenderTargetOptions.stencil}. Fixed at construction, exactly as
-   * {@link RenderTarget.depth} and {@link RenderTarget.depthTexture} are: the
-   * three are one decision about what the framebuffer *is*.
+   * {@link RenderTargetOptions.stencil}. Fixed at construction like {@link RenderTarget.depth}.
    */
   get stencil(): boolean {
     return this.#stencil;

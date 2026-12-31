@@ -17,6 +17,7 @@ import {
   Texture,
   buildRenderList,
   intersectScissor,
+  resolveViewScissors,
   scissorsEqual,
 } from "../src/index.js";
 
@@ -65,6 +66,52 @@ describe("intersectScissor / scissorsEqual", () => {
         { x: 20, y: 20, width: 5, height: 5 },
       ),
     ).toEqual({ x: 20, y: 20, width: 0, height: 0 });
+  });
+});
+
+describe("resolveViewScissors", () => {
+  const rect = { x: 3, y: 8, width: 8, height: 4 };
+  const scissor = { x: -1, y: 9, width: 7, height: 40 };
+  it("keeps projection dimensions independent of the clear and draw clips", () => {
+    expect(resolveViewScissors({}, rect, 16, 16)).toEqual({
+      clear: rect,
+      draw: rect,
+    });
+    expect(resolveViewScissors({ clearSurface: true }, rect, 16, 16)).toEqual({
+      clear: { x: 0, y: 0, width: 16, height: 16 },
+      draw: rect,
+    });
+    const draw = { x: 3, y: 9, width: 3, height: 3 };
+    expect(resolveViewScissors({ scissor }, rect, 16, 16)).toEqual({
+      clear: draw,
+      draw,
+    });
+    expect(
+      resolveViewScissors({ scissor, clearSurface: true }, rect, 16, 16),
+    ).toEqual({
+      clear: { x: 0, y: 9, width: 6, height: 7 },
+      draw,
+    });
+    expect(rect).toEqual({ x: 3, y: 8, width: 8, height: 4 });
+  });
+  it("rejects invalid native pixel clips", () => {
+    for (const invalid of [
+      { x: 0.5 },
+      { y: NaN },
+      { width: Infinity },
+      { height: 1.5 },
+      { width: -1 },
+      { height: -1 },
+    ]) {
+      expect(() =>
+        resolveViewScissors(
+          { scissor: { ...scissor, ...invalid } },
+          rect,
+          16,
+          16,
+        ),
+      ).toThrow(/integer coordinates/);
+    }
   });
 });
 

@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 184
-  - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 172
+- **Potentially unused exports**: 241
+  - **Unreferenced anywhere**: 14
+  - **Referenced in their own module**: 227
   - **Not classified**: 0
 
 ## Caveats
@@ -72,6 +72,8 @@ No other file imports these names, and their own module does not use them.
 
 - `packages/assets/src/jxl-vardct-dequant.ts`: `JXL_DEFAULT_M_LF`
 - `packages/assets/src/jxl-vardct-transforms.ts`: `JxlAcStrategyId`
+- `packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts`: `LoftGeometryOptions`
+- `packages/fourjs/src/compat/addons/lines/LineMaterial.ts`: `LineMaterialParameters`
 - `packages/render-webgl/src/gl-program.ts`: `JOINTS1_ATTRIBUTE_LOCATION`, `WEIGHTS1_ATTRIBUTE_LOCATION`
 - `packages/wasm-kernels/assembly/geometry-normals.ts`: `computeVertexNormalsF64Acc`
 - `packages/wasm-kernels/assembly/geometry-skinning.ts`: `batchVertexSkinningF32`
@@ -84,6 +86,8 @@ No other file imports these names, and their own module does not use them.
 
 - `packages/assets/src/jxl-vardct-dequant.ts` `JXL_DEFAULT_M_LF`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-dequant.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JXL_DEFAULT_M_LF' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/assets/src/jxl-vardct-transforms.ts` `JxlAcStrategyId`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
+- `packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts` `LoftGeometryOptions`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/geometries/LoftGeometry.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'LoftGeometryOptions' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
+- `packages/fourjs/src/compat/addons/lines/LineMaterial.ts` `LineMaterialParameters`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/lines/LineMaterial.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'LineMaterialParameters' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/render-webgl/src/gl-program.ts` `JOINTS1_ATTRIBUTE_LOCATION`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/render-webgl/src/gl-program.ts` `WEIGHTS1_ATTRIBUTE_LOCATION`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'WEIGHTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `packages/wasm-kernels/assembly/geometry-normals.ts` `computeVertexNormalsF64Acc`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/wasm-kernels/assembly/geometry-normals.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'computeVertexNormalsF64Acc' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
@@ -125,10 +129,52 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/rhino-subd-level.ts`: `SubDSavedPoints`
 - `packages/assets/src/rhino-tables.ts`: `RhinoColor`, `RhinoLayerRecord`, `RhinoTables`
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
+- `packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts`: `IK`, `IKLink`
+- `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`: `Control`
+- `packages/fourjs/src/compat/addons/effects/AsciiEffect.ts`: `AsciiDomElement`, `CompatAsciiEffectOptions`
+- `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts`: `DRACOExporterOptions`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`: `PLYExporterOptions`, `PLYExporterOptionsBinary`, `PLYExporterOptionsString`
 - `packages/fourjs/src/compat/addons/exporters/STLExporter.ts`: `STLExporterOptions`, `STLExporterOptionsBinary`, `STLExporterOptionsString`
+- `packages/fourjs/src/compat/addons/exporters/USDZExporter.ts`: `USDZExporterOptions`
+- `packages/fourjs/src/compat/addons/geometries/ParametricFunctions.ts`: `klein`, `mobius`, `mobius3d`, `plane`
+- `packages/fourjs/src/compat/addons/geometries/ParametricGeometry.ts`: `ParametricFunction`
+- `packages/fourjs/src/compat/addons/geometries/TextGeometry.ts`: `TextGeometryParameters`
+- `packages/fourjs/src/compat/addons/helpers/AnimationPathHelper.ts`: `AnimationPathHelperOptions`
+- `packages/fourjs/src/compat/addons/helpers/PositionalAudioHelper.ts`: `PositionalAudioLike`
+- `packages/fourjs/src/compat/addons/helpers/ViewHelper.ts`: `ViewHelperSurface`
+- `packages/fourjs/src/compat/addons/loaders/BVHLoader.ts`: `BVH`
+- `packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts`: `ColladaResult`
+- `packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts`: `DracoDecoderConfig`, `DracoTaskConfig`
+- `packages/fourjs/src/compat/addons/loaders/FontLoader.ts`: `FontData`
+- `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts`: `KMZResult`
+- `packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts`: `KTX2Texture`, `Ktx2TranscoderConfig`
+- `packages/fourjs/src/compat/addons/loaders/LWOLoader.ts`: `LWOLoaderResult`
+- `packages/fourjs/src/compat/addons/loaders/MD2Loader.ts`: `MD2Geometry`
+- `packages/fourjs/src/compat/addons/loaders/MDDLoader.ts`: `MDD`
 - `packages/fourjs/src/compat/addons/loaders/MTLLoader.ts`: `WavefrontMaterialOptions`
+- `packages/fourjs/src/compat/addons/loaders/MaterialXLoader.ts`: `MaterialXLoaderResult`
+- `packages/fourjs/src/compat/addons/loaders/NRRDLoader.ts`: `NRRDVolume`, `NRRDVolumeSlice`
+- `packages/fourjs/src/compat/addons/loaders/PDBLoader.ts`: `PDB`, `PDBAtom`
+- `packages/fourjs/src/compat/addons/loaders/SVGLoader.ts`: `SVGResult`, `SVGStrokeStyle`
+- `packages/fourjs/src/compat/addons/loaders/VOXLoader.ts`: `Chunk`, `VOXLoaderResult`
+- `packages/fourjs/src/compat/addons/loaders/splat-geometry.ts`: `SplatAssetWithHarmonics`
+- `packages/fourjs/src/compat/addons/objects/Reflector.ts`: `ReflectorOptions`
+- `packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts`: `ReflectorForSSRPassOptions`
+- `packages/fourjs/src/compat/addons/objects/Refractor.ts`: `RefractorOptions`
+- `packages/fourjs/src/compat/addons/objects/Sky.ts`: `SkyUniforms`
+- `packages/fourjs/src/compat/addons/objects/Water.ts`: `WaterOptions`
+- `packages/fourjs/src/compat/addons/objects/Water2.ts`: `Water2Options`
+- `packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts`: `BokehPassParams`
+- `packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts`: `GTAODenoiseParameters`, `GTAOMaterialParameters`
+- `packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts`: `HalftonePassParams`
+- `packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts`: `LUTPassOptions`, `LUTPassTexture`
+- `packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts`: `RenderPixelatedPassOptions`
+- `packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts`: `SSRPassOptions`
+- `packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts`: `SceneOptimizerOptions`
+- `packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts`: `ShadowMapViewerRectPair`, `ShadowMapViewerSizePair`
+- `packages/fourjs/src/compat/addons/utils/SortUtils.ts`: `ThreeRadixSortOptions`
+- `packages/fourjs/src/compat/addons/utils/WorkerPool.ts`: `CompatPoolWorker`
 - `packages/fourjs/src/compat/image-utils.ts`: `imageSurface`
 - `packages/fourjs/src/compat/json-resources.ts`: `JsonLibraries`
 - `packages/fourjs/src/compat/surface-materials.ts`: `SurfaceParameters`
@@ -167,7 +213,6 @@ No other file imports these names, but their own module uses them.
 - `packages/render-webgpu/src/wgpu-skinning.ts`: `JOINT_TEXTURE_BINDING`, `JOINT_TEXTURE_INFO_BINDING`, `JOINT_TEXTURE_INFO_STRIDE`, `createJointPaletteTextureBindGroupLayout`
 - `packages/render-webgpu/src/wgpu-texture.ts`: `compressedFeature`
 - `packages/render-webgpu/src/wgpu-unlit.ts`: `morphNormalShaderLocation`, `morphPositionShaderLocation`
-- `packages/render/src/texture.ts`: `textureChainBytes`
 - `packages/render/src/wood-shader-registration.ts`: `WoodShaderRegistration`
 - `packages/serialization/src/four-binary-writer.ts`: `assertWellFormedKey`
 - `packages/text/src/bidi/embedding-levels.d.ts`: `EmbeddingLevelsResult`
