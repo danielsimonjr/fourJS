@@ -16,7 +16,7 @@ permissions:
 jobs:
   candidate:
     name: Check release candidate
-    runs-on: ubuntu-slim
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-slim' }}
     timeout-minutes: 12
     permissions:
       contents: read
