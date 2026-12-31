@@ -52,6 +52,40 @@ declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`
 
 The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
+## Canvas viewports and scissors
+
+`WebGLRenderer` and `WebGPURenderer` accept logical pixels measured from the lower left.
+Use a viewport to place the camera image. Enable a scissor to limit both the draw and the automatic clear.
+
+```ts
+renderer.setDrawingBufferSize(800, 600, 2);
+renderer.setViewport(100, 80, 480, 320);
+renderer.setScissor(100, 80, 240, 320);
+renderer.setScissorTest(true);
+renderer.render(scene, camera);
+renderer.setScissorTest(false);
+```
+
+This draws the left half of the camera image at full scale. Without a scissor,
+the automatic clear spans the entire canvas even for an inset viewport.
+Both rectangle setters also accept a `Vector4`. Use `getViewport(out)` and
+`getScissor(out)` to read logical values. `getCurrentViewport(out)` reports
+physical pixels for the active target or the canvas.
+
+Changing the size or pixel ratio resets the viewport and keeps an explicit
+scissor. `setDrawingBufferSize` leaves CSS dimensions alone. Coordinates and
+extents round down after scaling, and each drawing-buffer edge supports up
+to 16,384 pixels. Keep WebGPU viewports inside the drawing buffer. Scissors
+may extend outside it. Array cameras, XR views and offscreen targets use
+their own rectangles. Array camera viewports are physical pixels. With
+`autoClear = false`, only nonempty eyes receive the output transform, which
+keeps the gaps between them unchanged even if exposure changes.
+At the native WebGL2 and WebGPU layer, supply
+`Viewport.scissor` in integer drawing-buffer pixels to clip a specific view.
+For a native screen effect, `rect` scales the source to the destination
+rectangle and `scissor` limits writes while preserving the source mapping.
+On WebGPU, effect rectangles outside the destination write no pixels.
+
 ## Compose screen effects
 
 The [compatibility guide](../../docs/guides/three-compatibility.md#compose-screen-effects) shows how to chain `RenderPass`, `FXAAPass` and `OutputPass` on WebGL2 and WebGPU. The exact `./compat/addons/postprocessing/Pass.js` entry exports `Pass` and `FullScreenQuad` for your own typed steps. The composer keeps offscreen targets linear and transfers to sRGB on presentation through `OutputPass`.
@@ -1055,6 +1089,19 @@ The compatibility renderer draws directly to the WebGL base layer with each eye'
 
 ### Buffer geometry utilities
 
+`BufferGeometry` supports in-place `applyMatrix4`, `applyQuaternion`, `translate`,
+`scale`, `rotateX`, `rotateY`, `rotateZ`, `lookAt` and `center`. These methods
+edit base positions, normals and tangent directions and refresh any computed
+bounds. They preserve interleaved storage, tangent handedness and authored
+morph streams. A transformed primitive exports its actual vertex streams
+in Object JSON. Use a model format with morph targets to save a morph palette.
+
+`computeBoundingBox()` includes absolute poses or accumulates the negative and
+positive extents of each relative offset. `computeBoundingSphere()` measures
+the furthest base or individual pose vertex from that box's center. Recompute
+these bounds after editing attributes directly. `computeTangents()` uses triangle
+groups, positions, normals and UVs. It also accepts unindexed triangles.
+
 Use `fourJS/compat/addons/utils/BufferGeometryUtils.js` directly or map
 `three/addons/utils/BufferGeometryUtils.js` with the exact aliases. The add-on
 accepts compatibility geometries and attributes.
@@ -1162,6 +1209,8 @@ scene.add(new Mesh(ribbon, material), caption);
 - `DecalGeometry(mesh, position, orientation, size)` clips the mesh's base
   triangles in world space. Recreate the decal after moving the mesh.
   Projection uses the base pose and excludes per-instance transforms.
+  The same module exports `DecalVertex(position, normal)`. Its `clone()` copies
+  the position and the optional normal independently.
 - `FontLoader` reads typeface JSON. Use `font.generateShapes(text, size)` for
   editable contours. `TextGeometry` uses the native extruder and returns a
   buffer geometry with separate cap and wall groups. The default size is 100

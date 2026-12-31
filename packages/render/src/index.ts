@@ -185,7 +185,11 @@ export {
 
 export { type PixelRect, resolveViewRect } from "./viewport-pixels.js";
 export type { ScissorRect } from "./scissor.js";
-export { intersectScissor, scissorsEqual } from "./scissor.js";
+export {
+  intersectScissor,
+  resolveViewScissors,
+  scissorsEqual,
+} from "./scissor.js";
 
 export type {
   ComputeBinding,

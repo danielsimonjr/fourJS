@@ -166,6 +166,7 @@ import {
   isSkinnedLitItem,
   isSkinnedUnlitItem,
   intersectScissor,
+  resolveViewScissors,
   resolveViewRect,
   type PixelRect,
   validateReadbackRegion,
@@ -229,6 +230,7 @@ import type { WgpuRenderBatching } from "./wgpu-batch.js";
 import {
   EFFECT_BIND_GROUP_INDEX,
   EFFECT_PASS_VERTEX_COUNT,
+  setEffectRegion,
   EFFECT_UNIFORM_BYTES,
   createEffectBindGroupLayout,
   type WgpuEffectKind,
@@ -1965,15 +1967,25 @@ export class WebgpuRenderer implements Renderer {
         surfaceHeight,
         this.#rect,
       );
-      const empty = rect.width === 0 || rect.height === 0;
-      if (empty && !view.clearSurface) continue;
+      // Draw hooks may retain the viewport after the scratch rect is reused.
+      const viewRect = { ...rect };
+      const { clear, draw: viewScissor } = resolveViewScissors(
+        view,
+        viewRect,
+        surfaceWidth,
+        surfaceHeight,
+      );
+      const empty = viewScissor.width === 0 || viewScissor.height === 0;
+      if (!clear.width || !clear.height) continue;
       // §48's rectangle is bottom-left with +Y up; WebGPU's pass rectangles are
       // top-left. The flip happens here and never leaks into `Viewport` — the
       // clause §61 writes for "a backend whose native scissor rectangle is
       // top-left based".
       const top = Math.max(0, surfaceHeight - (rect.y + rect.height));
-      // Draw hooks may retain this view after the scratch rect is reused.
-      const viewScissor = { ...rect };
+      const scissorTop = Math.max(
+        0,
+        surfaceHeight - (viewScissor.y + viewScissor.height),
+      );
       let itemScissorActive = false;
       // The clear primitive always writes far depth. Collapse its depth range
       // for an explicit §48 clear, then restore it before drawing scene items.
@@ -1995,7 +2007,12 @@ export class WebgpuRenderer implements Renderer {
         clearDepth ?? 0,
         clearDepth ?? 1,
       );
-      pass.setScissorRect(clearX, clearY, clearWidth, clearHeight);
+      pass.setScissorRect(
+        clear.x,
+        Math.max(0, surfaceHeight - (clear.y + clear.height)),
+        clear.width,
+        clear.height,
+      );
 
       const camera = view.camera;
       const range = this.#reversedDepth
@@ -2091,7 +2108,12 @@ export class WebgpuRenderer implements Renderer {
       if (view.clearSurface || clearDepth !== undefined)
         pass.setViewport(rect.x, top, rect.width, rect.height, 0, 1);
       if (view.clearSurface)
-        pass.setScissorRect(rect.x, top, rect.width, rect.height);
+        pass.setScissorRect(
+          viewScissor.x,
+          scissorTop,
+          viewScissor.width,
+          viewScissor.height,
+        );
 
       if (screen && image) {
         this.#screenBackground ??= new WgpuCubeBackground(
@@ -2170,7 +2192,7 @@ export class WebgpuRenderer implements Renderer {
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
-            top,
+            scissorTop,
             viewScissor.width,
             viewScissor.height,
           );
@@ -2352,7 +2374,7 @@ export class WebgpuRenderer implements Renderer {
             item,
             view,
             shaderViewIndex,
-            viewScissor,
+            viewRect,
             this.#reversedDepth ? "reversed-zero-to-one" : "zero-to-one",
           );
           stencilReference = nodeFrame.draw(pass, item, state, afterDraw);
@@ -3301,7 +3323,7 @@ export class WebgpuRenderer implements Renderer {
       if (itemScissorActive) {
         pass.setScissorRect(
           viewScissor.x,
-          top,
+          scissorTop,
           viewScissor.width,
           viewScissor.height,
         );
@@ -3352,9 +3374,8 @@ export class WebgpuRenderer implements Renderer {
    *   rectangles, the depth test and a texture unit inside a `try`/`finally`;
    *   here the effect is its own render pass in its own command encoder, and
    *   a WebGPU pass has no ambient state to corrupt — the one place this
-   *   backend is structurally safer, restated for §70. No scissor or viewport
-   *   is set: a pass's defaults are the whole attachment, which is exactly
-   *   what "an effect covers its destination surface" means.
+   *   backend is structurally safer, restated for §70. An effect with no
+   *   viewport or scissor uses the whole attachment by default.
    * - **The effect kind is pipeline identity, not uniform state** — a lazy
    *   per-(kind × format) pipeline (`wgpu-effect.ts` carries the inverted
    *   R-19 argument), so a chain that only ever copies compiles one module
@@ -3549,6 +3570,13 @@ export class WebgpuRenderer implements Renderer {
         targetColorAttachment(colorView, destinationRecord?.multisampleView),
       ],
     });
+    setEffectRegion(
+      renderPass,
+      pass.rect,
+      pass.scissor,
+      destination?.width ?? Math.round(this.#width * this.#resolution),
+      destination?.height ?? Math.round(this.#height * this.#resolution),
+    );
     renderPass.setPipeline(
       targetPipeline(device, pipeline, destination?.samples ?? 1),
     );

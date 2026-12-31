@@ -4,13 +4,22 @@ import {
   type ShaderExpression,
 } from "@fourjs/materials";
 import {
+  float,
   fromExpression,
+  int,
   node,
   snapshot,
+  uint,
   type TslInput,
   type TslNode,
 } from "./tsl-core.js";
-import { branch, current } from "./tsl-scope.js";
+import {
+  activeCondition,
+  branch,
+  current,
+  enterLoop,
+  signalLoop,
+} from "./tsl-scope.js";
 
 type Result = TslInput | void;
 type Complete<R extends Result> = [R] extends [TslInput] ? TslNode : void;
@@ -155,4 +164,142 @@ export function Switch(selector: TslInput): TslSwitch {
 /** Capture a read at the current point in an Fn body, before any later assignments. */
 export function Stack(value: TslInput): TslNode {
   return fromExpression(shaderStack(snapshot(value)(current().builder)));
+}
+
+/** Configuration for a bounded TSL Loop dimension. */
+export interface TslLoopParam {
+  readonly start?: number;
+  readonly end?: number;
+  readonly type?: "int" | "uint" | "float";
+  readonly condition?: "<" | "<=" | ">" | ">=" | "!=";
+  readonly update?: "++" | "--" | number;
+  readonly name?: string;
+}
+
+type LoopArg = number | TslLoopParam;
+const DEFAULT_LOOP_NAMES = ["i", "j", "k", "l", "m", "n"] as const;
+const MAX_UNROLLED_ITERATIONS = 256;
+
+interface ResolvedLoopSpec {
+  readonly name: string;
+  readonly type: "int" | "uint" | "float";
+  readonly values: readonly number[];
+}
+
+function resolveLoopSpec(arg: LoopArg, axis: number): ResolvedLoopSpec {
+  const defaultName = DEFAULT_LOOP_NAMES[axis] ?? `i${axis}`;
+  if (typeof arg === "number") {
+    if (!Number.isSafeInteger(arg) || arg < 0 || arg > MAX_UNROLLED_ITERATIONS)
+      throw new RangeError(
+        `TSL Loop requires a bounded integer count between 0 and ${MAX_UNROLLED_ITERATIONS}.`,
+      );
+    const values = Array.from({ length: arg }, (_, k) => k);
+    return { name: defaultName, type: "float", values };
+  }
+  if (!arg || typeof arg !== "object")
+    throw new TypeError(
+      "TSL Loop expects a bounded integer or parameter object.",
+    );
+  const start = arg.start ?? 0;
+  const end = arg.end ?? 0;
+  const type = arg.type ?? "int";
+  const name = arg.name ?? defaultName;
+  if (!Number.isFinite(start) || !Number.isFinite(end))
+    throw new RangeError("TSL Loop bounds must be finite numbers.");
+  const step =
+    typeof arg.update === "number" ? arg.update : arg.update === "--" ? -1 : 1;
+  if (!Number.isFinite(step) || step === 0)
+    throw new RangeError(
+      "TSL Loop update step must be a nonzero finite number.",
+    );
+  const cond = arg.condition ?? (step > 0 ? "<" : ">");
+  const test = (v: number) => {
+    switch (cond) {
+      case "<":
+        return v < end;
+      case "<=":
+        return v <= end;
+      case ">":
+        return v > end;
+      case ">=":
+        return v >= end;
+      case "!=":
+        return v !== end;
+    }
+  };
+  const values: number[] = [];
+  for (let v = start; test(v); v += step) {
+    if (values.length >= MAX_UNROLLED_ITERATIONS)
+      throw new RangeError(
+        `TSL Loop exceeds the bounded iteration ceiling of ${MAX_UNROLLED_ITERATIONS}.`,
+      );
+    values.push(v);
+  }
+  return { name, type, values };
+}
+
+function loopIndexNode(type: "int" | "uint" | "float", value: number): TslNode {
+  if (type === "int") return int(Math.trunc(value));
+  if (type === "uint") return uint(Math.max(0, Math.trunc(value)));
+  return float(value);
+}
+
+/** Run a bounded synchronous loop inside an Fn body, supporting Break and Continue. */
+export function Loop(
+  ...args: [...LoopArg[], (indices: Record<string, TslNode>) => void]
+): void {
+  current();
+  const body = args.pop();
+  if (typeof body !== "function")
+    throw new TypeError("TSL Loop expects a synchronous callback.");
+  if (!args.length)
+    throw new RangeError("TSL Loop requires at least one loop bound.");
+  const specs = (args as LoopArg[]).map((arg, index) =>
+    resolveLoopSpec(arg, index),
+  );
+  let totalIterations = 1;
+  for (const spec of specs) {
+    totalIterations *= spec.values.length;
+    if (totalIterations > MAX_UNROLLED_ITERATIONS)
+      throw new RangeError(
+        `TSL Loop total unrolled iterations exceed the bounded ceiling of ${MAX_UNROLLED_ITERATIONS}.`,
+      );
+  }
+  const runAxis = (depth: number, indices: Record<string, TslNode>) => {
+    const spec = specs[depth];
+    enterLoop((nextIteration) => {
+      for (const value of spec.values) {
+        nextIteration();
+        indices[spec.name] = loopIndexNode(spec.type, value);
+        if (depth + 1 < specs.length) runAxis(depth + 1, indices);
+        else body({ ...indices });
+      }
+    });
+  };
+  runAxis(0, Object.create(null) as Record<string, TslNode>);
+}
+
+/** Stop subsequent writes in the current and remaining iterations of the active Loop. */
+export function Break(): void {
+  signalLoop("break");
+}
+
+/** Skip subsequent writes in the remainder of the current Loop iteration. */
+export function Continue(): void {
+  signalLoop("continue");
+}
+
+/** Discard fragments unconditionally in the active branch, or whenever `conditional` is true. */
+export function Discard(conditional?: TslInput): void {
+  const scope = current();
+  const branchCond = activeCondition();
+  const cond =
+    conditional === undefined
+      ? (branchCond ?? scope.builder.constant(1))
+      : branchCond
+        ? branchCond.and(predicate(conditional))
+        : predicate(conditional);
+  const keep = cond.not();
+  const existing = scope.builder.output.coverage;
+  scope.builder.output.coverage = existing ? existing.multiply(keep) : keep;
 }
