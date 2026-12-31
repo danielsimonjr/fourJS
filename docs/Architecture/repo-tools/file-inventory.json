@@ -5774,21 +5774,21 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 26
+      "loc": 27
     },
     {
       "file": "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 56
+      "loc": 57
     },
     {
       "file": "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 103
+      "loc": 104
     },
     {
       "file": "packages/fourjs/src/compat/addons/exporters/EXRExporter.ts",
@@ -9407,7 +9407,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 440
+      "loc": 445
     },
     {
       "file": "packages/fourjs/tests/compat-float-panorama.test.mjs",
