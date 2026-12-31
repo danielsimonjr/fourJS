@@ -13,6 +13,7 @@ import {
   Int16BufferAttribute,
   Uint8BufferAttribute,
   Uint16BufferAttribute,
+  GLBufferAttribute,
   type BufferGeometry,
 } from "../../geometry.js";
 
@@ -33,6 +34,11 @@ function readFloat32Stream(
   if (!attr) {
     throw new Error(
       `GeometryCompressionUtils: geometry is missing '${attributeName}' attribute.`,
+    );
+  }
+  if (attr instanceof GLBufferAttribute) {
+    throw new TypeError(
+      "GLBufferAttribute requires a named custom input. Standard geometry streams require CPU access.",
     );
   }
   const source = attr.toFloat32();

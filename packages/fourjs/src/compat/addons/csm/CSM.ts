@@ -196,7 +196,7 @@ export class CSM {
 
     for (let i = 0; i < frustums.length; i++) {
       const light = this.lights[i];
-      const shadowCam = light.shadow.camera as OrthographicCamera;
+      const shadowCam = light.shadow.camera;
       const texelWidth =
         (shadowCam.right - shadowCam.left) / this.shadowMapSize;
       const texelHeight =

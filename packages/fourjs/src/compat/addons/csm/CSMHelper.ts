@@ -3,7 +3,6 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh as NativeMesh } from "@fourjs/render";
 import { Vector3 } from "../../math.js";
 import { Group, Object3D } from "../../object3d.js";
-import type { OrthographicCamera } from "../../cameras.js";
 import type { CSM } from "./CSM.js";
 
 const BOX_EDGES = [
@@ -130,7 +129,7 @@ export class CSMHelper extends Group {
 
       const light = csm.lights[i];
       if (!light) continue;
-      const cam = light.shadow.camera as OrthographicCamera;
+      const cam = light.shadow.camera;
       const pos = this.#shadowLineGeometries[i].positions;
       const corners: [Vector3, Vector3, Vector3, Vector3] = [
         new Vector3(cam.right, cam.top, -cam.near),
