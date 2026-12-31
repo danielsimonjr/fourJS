@@ -761,28 +761,41 @@ test("browser preparation waits for the build and requires the browser install t
   const prepare = work.jobs.runtime.steps.find(
     (step) => step.name === "Build examples and install Playwright Chromium",
   );
-  const mocks = [
-    'bun() { if [[ "$*" == "run build" ]]; then return "$BUILD"; fi; [[ "$*" == "run examples:build" ]] || return 99; echo examples; return "$EXAMPLES"; }',
-    'bunx() { [[ "$*" == "playwright install --with-deps --only-shell chromium" ]] || return 99; return "$INSTALL"; }',
-  ].join("\n");
-  for (const [build, examples, install, expected] of [
-    [0, 0, 0, 0],
-    [3, 0, 0, 3],
-    [0, 4, 0, 4],
-    [0, 0, 5, 5],
-    [3, 0, 5, 3],
-  ]) {
-    const result = spawnSync("bash", ["-e", "-c", mocks + "\n" + prepare.run], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        BUILD: String(build),
-        EXAMPLES: String(examples),
-        INSTALL: String(install),
-      },
-    });
-    assert.equal(result.status, expected);
-    assert.equal(result.stdout.includes("examples"), build === 0);
+  for (const environment of [undefined, "github-hosted", "self-hosted"]) {
+    const installCommand =
+      environment === "self-hosted"
+        ? "playwright install --only-shell chromium"
+        : "playwright install --with-deps --only-shell chromium";
+    const mocks = [
+      'bun() { if [[ "$*" == "run build" ]]; then return "$BUILD"; fi; [[ "$*" == "run examples:build" ]] || return 99; echo examples; return "$EXAMPLES"; }',
+      'bunx() { [[ "$*" == "$INSTALL_COMMAND" ]] || return 99; return "$INSTALL"; }',
+    ].join("\n");
+    const env = { ...process.env, INSTALL_COMMAND: installCommand };
+    if (environment === undefined) delete env.RUNNER_ENVIRONMENT;
+    else env.RUNNER_ENVIRONMENT = environment;
+    for (const [build, examples, install, expected] of [
+      [0, 0, 0, 0],
+      [3, 0, 0, 3],
+      [0, 4, 0, 4],
+      [0, 0, 5, 5],
+      [3, 0, 5, 3],
+    ]) {
+      const result = spawnSync(
+        "bash",
+        ["-e", "-c", mocks + "\n" + prepare.run],
+        {
+          encoding: "utf8",
+          env: {
+            ...env,
+            BUILD: String(build),
+            EXAMPLES: String(examples),
+            INSTALL: String(install),
+          },
+        },
+      );
+      assert.equal(result.status, expected);
+      assert.equal(result.stdout.includes("examples"), build === 0);
+    }
   }
 });
 

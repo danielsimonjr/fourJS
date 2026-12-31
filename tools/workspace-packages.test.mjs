@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { readWorkspacePackages } from "./apply-publish-names.mjs";
@@ -163,4 +163,90 @@ test("real test and coverage lists keep the two complementary CI partitions", ()
       all.filter((_, i) => i % 2 === index),
     );
   }
+});
+
+test("self-hosted package tests limit workers and allow time for shared CPU load", (t) => {
+  const { root, probe } = fixture(t);
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  for (const command of ["vitest", "bun"]) {
+    writeFileSync(
+      join(bin, command),
+      "#!" +
+        process.execPath +
+        "\n" +
+        "console.log(JSON.stringify(process.argv.slice(2)));\n",
+      { mode: 0o755 },
+    );
+  }
+  writeFileSync(
+    join(root, "packages/a/package.json"),
+    JSON.stringify({
+      name: "@fourjs/a",
+      scripts: { test: "vitest run --passWithNoTests" },
+    }),
+  );
+  const invoke = (environment, args, extra = {}) => {
+    const env = {
+      ...process.env,
+      PATH: bin + delimiter + (process.env.PATH || ""),
+      RUNNER_ENVIRONMENT: environment,
+      VITEST_MAX_WORKERS: "",
+      ...extra,
+    };
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(root, "tools/run-in-packages.mjs"),
+        ...args.slice(0, args[0] === "--script" ? 2 : 1),
+        "--package=a",
+        ...args.slice(args[0] === "--script" ? 2 : 1),
+      ],
+      { encoding: "utf8", env },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout.trim().split("\n").at(-1));
+  };
+  const coverage = ["vitest", "run", "--coverage"];
+  const plain = ["--script", "test"];
+  for (const environment of ["", "github-hosted"]) {
+    assert.deepEqual(invoke(environment, coverage), ["run", "--coverage"]);
+    assert.deepEqual(invoke(environment, plain), ["run", "--silent", "test"]);
+  }
+  assert.deepEqual(invoke("self-hosted", coverage), [
+    "run",
+    "--coverage",
+    "--maxWorkers=4",
+  ]);
+  assert.deepEqual(invoke("self-hosted", plain), [
+    "run",
+    "--silent",
+    "test",
+    "--maxWorkers=4",
+    "--testTimeout=30000",
+    "--hookTimeout=30000",
+  ]);
+  assert.deepEqual(
+    invoke("self-hosted", [
+      ...plain,
+      "--",
+      "--maxWorkers",
+      "2",
+      "--testTimeout=60000",
+    ]),
+    [
+      "run",
+      "--silent",
+      "test",
+      "--maxWorkers",
+      "2",
+      "--testTimeout=60000",
+      "--hookTimeout=30000",
+    ],
+  );
+  assert.deepEqual(
+    invoke("self-hosted", coverage, { VITEST_MAX_WORKERS: "2" }),
+    ["run", "--coverage"],
+  );
+  assert.deepEqual(invoke("self-hosted", [process.execPath, probe]), ["a"]);
 });
