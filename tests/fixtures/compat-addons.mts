@@ -1087,3 +1087,543 @@ export async function lightTables(text: string, url: string) {
   const ies = new IESLoader().setDataType(UnsignedByteType).parse(text);
   return [cube.domainMax.x, dl.texture3D.depth, image.size, ies.image?.width];
 }
+
+import { PMREMGenerator as WebGLPMREM } from "three";
+import { PMREMGenerator as WebGPUPMREM } from "three/webgpu";
+import WebGL from "three/addons/capabilities/WebGL.js";
+import WebGPU from "three/addons/capabilities/WebGPU.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { DebugEnvironment } from "three/addons/environments/DebugEnvironment.js";
+import { ColorEnvironment } from "three/addons/environments/ColorEnvironment.js";
+
+export async function studioEnvironment(
+  renderer: WebGLRenderer,
+  gpu: WebGPURenderer,
+) {
+  const glOk: boolean =
+    WebGL.isWebGL2Available() && WebGL.isColorSpaceAvailable("display-p3");
+  const gpuOk: boolean = WebGPU.isAvailable();
+  const room = new RoomEnvironment();
+  const debug = new DebugEnvironment();
+  const tinted = new ColorEnvironment(0x88aaff);
+  const glPmrem = new WebGLPMREM(renderer);
+  glPmrem.compileCubemapShader();
+  glPmrem.compileEquirectangularShader();
+  const glTarget = glPmrem.fromScene(room, 0.04, 0.1, 100, { size: 64 });
+  const gpuPmrem = new WebGPUPMREM(gpu);
+  const gpuTarget = await gpuPmrem.fromSceneAsync(debug, 0.04, 0.1, 100, {
+    size: 64,
+  });
+  return {
+    glOk,
+    gpuOk,
+    glError: WebGL.getWebGL2ErrorMessage(),
+    gpuError: WebGPU.getErrorMessage(),
+    room,
+    debug,
+    tinted,
+    glTarget,
+    gpuTarget,
+  };
+}
+
+import {
+  DRACOLoader,
+  DRACO_GLTF_CONFIG,
+} from "three/addons/loaders/DRACOLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { PVRLoader } from "three/addons/loaders/PVRLoader.js";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+
+export async function loadAssetCodecs(
+  renderer: WebGLRenderer,
+  url: string,
+  svg: string,
+) {
+  const draco = new DRACOLoader().setDecoderPath("/draco/").preload();
+  const ktx2 = new KTX2Loader()
+    .setTranscoderPath("/basis/")
+    .detectSupport(renderer);
+  const gltf = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2);
+  const pvr = new PVRLoader();
+  const svgResult = new SVGLoader().parse(svg);
+  const shapes = SVGLoader.createShapes(svgResult.paths[0]);
+  const style = SVGLoader.getStrokeStyle(2, "#ffffff");
+  const stroke = SVGLoader.pointsToStroke(
+    [new Vector2(0, 0), new Vector2(1, 0)],
+    style,
+  );
+  return {
+    config: DRACO_GLTF_CONFIG,
+    gltf: await gltf.loadAsync(url),
+    pvr: await pvr.loadAsync(url),
+    ktx2: await ktx2.loadAsync(url),
+    shapes,
+    stroke,
+    fillMat: SVGLoader.createFillMaterial(style),
+    strokeMat: SVGLoader.createStrokeMaterial(style),
+  };
+}
+
+import {
+  clone as cloneRig,
+  retarget as retargetRig,
+  retargetClip as retargetRigClip,
+} from "three/addons/utils/SkeletonUtils.js";
+import {
+  createMeshesFromInstancedMesh,
+  createMeshesFromMultiMaterialMesh,
+  createMultiMaterialObject,
+  reduceVertices,
+  sortInstancedMesh,
+  traverseAncestorsGenerator,
+  traverseGenerator,
+  traverseVisibleGenerator,
+} from "three/addons/utils/SceneUtils.js";
+import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
+import { TessellateModifier } from "three/addons/modifiers/TessellateModifier.js";
+import { EdgeSplitModifier } from "three/addons/modifiers/EdgeSplitModifier.js";
+import { RectAreaLightHelper } from "three/addons/helpers/RectAreaLightHelper.js";
+import { InstancedMesh, RectAreaLight } from "three";
+
+export function utilsAndModifiers(
+  rig: SkinnedMesh,
+  clip: AnimationClip,
+  inst: InstancedMesh,
+  mesh: Mesh,
+  light: RectAreaLight,
+) {
+  const copy = cloneRig(rig);
+  retargetRig(copy, rig, { hip: "hips", scale: 1 });
+  const baked = retargetRigClip(copy, rig, clip, { fps: 30 });
+  sortInstancedMesh(inst, (a, b) => a - b);
+  const fromInst = createMeshesFromInstancedMesh(inst);
+  const fromMulti = createMeshesFromMultiMaterialMesh(mesh);
+  const layered = createMultiMaterialObject(mesh.geometry, [
+    new MeshBasicMaterial(),
+  ]);
+  const maxY = reduceVertices(mesh, (acc, v) => Math.max(acc, v.y), -Infinity);
+  const all = [...traverseGenerator(fromInst)];
+  const vis = [...traverseVisibleGenerator(fromMulti)];
+  const anc = [...traverseAncestorsGenerator(rig)];
+  const simplified = new SimplifyModifier().modify(mesh.geometry, 2);
+  const tessellated = new TessellateModifier(0.5, 2).modify(mesh.geometry);
+  const split = new EdgeSplitModifier().modify(mesh.geometry, Math.PI / 4);
+  const helper = new RectAreaLightHelper(light, 0xffffff);
+  helper.updateMatrixWorld(true);
+  return {
+    copy,
+    baked,
+    fromInst,
+    fromMulti,
+    layered,
+    maxY,
+    all,
+    vis,
+    anc,
+    simplified,
+    tessellated,
+    split,
+    helper,
+  };
+}
+
+import {
+  BundleGroup,
+  ClippingGroup,
+  IndirectStorageBufferAttribute,
+  NodeMaterialObserver,
+  NodeUtils,
+  PostProcessing,
+  QuadMesh,
+  Storage3DTexture,
+  StorageArrayTexture,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  StorageTexture,
+  TSL,
+} from "three/webgpu";
+import {
+  Break,
+  Color4,
+  Continue,
+  Discard,
+  Loop,
+  billboarding,
+  fog,
+  materialColor,
+  materialRoughness,
+  range,
+  reference,
+  refractView,
+  uniformGroup,
+  vec4,
+  viewportLinearDepth,
+} from "three/tsl";
+
+export function webgpuAndTslCore(renderer: WebGPURenderer) {
+  const tint = new Color4(0.2, 0.4, 0.6, 0.8);
+  const quad = new QuadMesh();
+  const pp = new PostProcessing(
+    renderer,
+    Fn(() => {
+      const acc = TSL.float(0).toVar();
+      Loop(4, ({ i }) => {
+        If(i.equal(2), () => {
+          Continue();
+        });
+        If(i.equal(3), () => {
+          Break();
+        });
+        acc.addAssign(i);
+      });
+      Discard(acc.lessThan(0));
+      return vec4(materialColor, materialRoughness.add(acc));
+    })(),
+  );
+  const clip = new ClippingGroup();
+  const bundle = new BundleGroup();
+  const storage = new StorageBufferAttribute(4, 3);
+  const instStorage = new StorageInstancedBufferAttribute(4, 4);
+  const indirect = new IndirectStorageBufferAttribute(4, 1);
+  const tex2d = new StorageTexture(8, 8);
+  const tex3d = new Storage3DTexture(4, 4, 4);
+  const texArr = new StorageArrayTexture(4, 4, 2);
+  const observer = new NodeMaterialObserver();
+  const f = fog(tint, 0.5);
+  const bill = billboarding();
+  const grp = uniformGroup("custom");
+  const ref = reference("opacity", "float", quad.material);
+  const rng = range(0, 1);
+  const hash = NodeUtils.hashString("fourjs");
+  return {
+    tint,
+    quad,
+    pp,
+    clip,
+    bundle,
+    storage,
+    instStorage,
+    indirect,
+    tex2d,
+    tex3d,
+    texArr,
+    observer,
+    f,
+    bill,
+    grp,
+    ref,
+    rng,
+    refractView,
+    viewportLinearDepth,
+    hash,
+  };
+}
+
+import {
+  GrannyKnot,
+  HeartCurve,
+  HelixCurve,
+  TorusKnot,
+} from "three/addons/curves/CurveExtras.js";
+import { USDZExporter } from "three/addons/exporters/USDZExporter.js";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { ColladaLoader } from "three/addons/loaders/ColladaLoader.js";
+import { KMZLoader } from "three/addons/loaders/KMZLoader.js";
+import { USDLoader } from "three/addons/loaders/USDLoader.js";
+import { USDZLoader } from "three/addons/loaders/USDZLoader.js";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { AMFLoader } from "three/addons/loaders/AMFLoader.js";
+import { TDSLoader } from "three/addons/loaders/TDSLoader.js";
+import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
+
+export async function sceneLoadersAndCurveExtras(
+  scene: Scene,
+  bytes: ArrayBuffer,
+  text: string,
+) {
+  const curves = [
+    new GrannyKnot(),
+    new HeartCurve(),
+    new HelixCurve(),
+    new TorusKnot(),
+  ];
+  const usdz = await new USDZExporter().parseAsync(scene);
+  const fbx = await new FBXLoader().parseAsync(text);
+  const dae = await new ColladaLoader().parseAsync(text);
+  const kmz = await new KMZLoader().parseAsync(bytes);
+  const usd = await new USDLoader().parseAsync(text);
+  const usdzLoaded = await new USDZLoader().parseAsync(bytes);
+  const threeMf = await new ThreeMFLoader().parseAsync(bytes);
+  const amf = await new AMFLoader().parseAsync(text);
+  const tds = new TDSLoader().parse(bytes);
+  const vrml = new VRMLLoader().parse(text);
+  return {
+    curves,
+    usdz,
+    fbx,
+    dae,
+    kmz,
+    usd,
+    usdzLoaded,
+    threeMf,
+    amf,
+    tds,
+    vrml,
+  };
+}
+
+import { DRACOExporter } from "three/addons/exporters/DRACOExporter.js";
+import { Rhino3dmLoader } from "three/addons/loaders/3DMLoader.js";
+import { LDrawLoader } from "three/addons/loaders/LDrawLoader.js";
+import { LWOLoader } from "three/addons/loaders/LWOLoader.js";
+import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
+import { NRRDLoader } from "three/addons/loaders/NRRDLoader.js";
+import { UltraHDRLoader } from "three/addons/loaders/UltraHDRLoader.js";
+import { JXLLoader } from "three/addons/loaders/JXLLoader.js";
+import { SPLATLoader } from "three/addons/loaders/SPLATLoader.js";
+import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
+import { SPZLoader } from "three/addons/loaders/SPZLoader.js";
+import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
+
+export async function remainingLoadersAndDracoExporter(
+  mesh: Mesh,
+  bytes: ArrayBuffer,
+  text: string,
+) {
+  const draco = new DRACOExporter().parse(mesh);
+  const rhino = await new Rhino3dmLoader().parseAsync(bytes);
+  const ldraw = await new LDrawLoader().parseAsync(text);
+  const lwo = await new LWOLoader().parse(bytes);
+  const mtlx = await new MaterialXLoader().parse(text);
+  const nrrd = await new NRRDLoader().parse(bytes);
+  const uhdr = new UltraHDRLoader();
+  const jxl = await new JXLLoader().parseAsync(bytes);
+  const splat = await new SPLATLoader().parse(bytes);
+  const ksplat = await new KSPLATLoader().parse(bytes);
+  const spz = await new SPZLoader().parse(bytes);
+  const plySplat = await new GaussianSplatPLYLoader().parse(bytes);
+  return {
+    draco,
+    rhino,
+    ldraw,
+    lwo,
+    mtlx,
+    nrrd,
+    uhdr,
+    jxl,
+    splat,
+    ksplat,
+    spz,
+    plySplat,
+  };
+}
+
+import { Sky } from "three/addons/objects/Sky.js";
+import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
+import { ShadowMesh } from "three/addons/objects/ShadowMesh.js";
+import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
+import {
+  MarchingCubes,
+  edgeTable,
+  triTable,
+} from "three/addons/objects/MarchingCubes.js";
+import { PositionalAudioHelper } from "three/addons/helpers/PositionalAudioHelper.js";
+import { AnimationPathHelper } from "three/addons/helpers/AnimationPathHelper.js";
+import { ViewHelper } from "three/addons/helpers/ViewHelper.js";
+import { setKelvin } from "three/addons/utils/ColorUtils.js";
+import {
+  gosper,
+  hilbert2D,
+  hilbert3D,
+} from "three/addons/utils/GeometryUtils.js";
+import { frameCorners } from "three/addons/utils/CameraUtils.js";
+import { radixSort } from "three/addons/utils/SortUtils.js";
+import { WorkerPool } from "three/addons/utils/WorkerPool.js";
+import { unwrapUVs } from "three/addons/utils/unwrapUVs.js";
+
+export function sceneObjectsHelpersAndUtils(
+  scene: Scene,
+  mesh: Mesh,
+  tex: Texture,
+  cam: PerspectiveCamera,
+  clip: AnimationClip,
+  dom: {
+    getBoundingClientRect(): {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+    };
+  },
+) {
+  const sky = new Sky();
+  const ground = new GroundedSkybox(tex, 15, 100);
+  const shadow = new ShadowMesh(mesh);
+  const flare = new Lensflare();
+  flare.addElement(new LensflareElement(tex, 64, 0));
+  const mc = new MarchingCubes(16, new MeshStandardMaterial());
+  const pathHelper = new AnimationPathHelper(mesh, clip);
+  const vh = new ViewHelper(cam, dom);
+  const k = setKelvin(new Color(), 6500);
+  const pts = [hilbert2D(), hilbert3D(), gosper()];
+  frameCorners(
+    cam,
+    new Vector3(-1, -1, 0),
+    new Vector3(1, -1, 0),
+    new Vector3(-1, 1, 0),
+  );
+  const sorted = radixSort([3, 1, 2], { get: (v) => v });
+  const pool = new WorkerPool(2);
+  const atlas = unwrapUVs(scene);
+  return {
+    sky,
+    ground,
+    shadow,
+    flare,
+    mc,
+    edgeTable,
+    triTable,
+    PositionalAudioHelper,
+    pathHelper,
+    vh,
+    k,
+    pts,
+    sorted,
+    pool,
+    atlas,
+  };
+}
+
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { GlitchPass } from "three/addons/postprocessing/GlitchPass.js";
+import { LUTPass } from "three/addons/postprocessing/LUTPass.js";
+import { HalftonePass } from "three/addons/postprocessing/HalftonePass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
+import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
+import { RenderPixelatedPass } from "three/addons/postprocessing/RenderPixelatedPass.js";
+import { SSAARenderPass } from "three/addons/postprocessing/SSAARenderPass.js";
+import { TAARenderPass } from "three/addons/postprocessing/TAARenderPass.js";
+import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { SAOPass } from "three/addons/postprocessing/SAOPass.js";
+import { SSRPass } from "three/addons/postprocessing/SSRPass.js";
+import { RenderTransitionPass } from "three/addons/postprocessing/RenderTransitionPass.js";
+import { CubeTexturePass } from "three/addons/postprocessing/CubeTexturePass.js";
+import {
+  ClearMaskPass,
+  MaskPass,
+} from "three/addons/postprocessing/MaskPass.js";
+
+export function nativePostprocessingPasses(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  mesh: Mesh,
+  cube: CubeTexture,
+) {
+  const smaa = new SMAAPass(64, 64);
+  const glitch = new GlitchPass(64);
+  const lut = new LUTPass({ intensity: 0.5 });
+  const halftone = new HalftonePass(64, 64, { radius: 4 });
+  const bokeh = new BokehPass(scene, camera, { focus: 2 });
+  const outline = new OutlinePass(new Vector2(64, 64), scene, camera, [mesh]);
+  const pixel = new RenderPixelatedPass(6, scene, camera);
+  const ssaa = new SSAARenderPass(scene, camera);
+  const taa = new TAARenderPass(scene, camera);
+  const ssao = new SSAOPass(scene, camera, 64, 64);
+  const gtao = new GTAOPass(scene, camera, 64, 64);
+  const sao = new SAOPass(scene, camera);
+  const ssr = new SSRPass({ scene, camera, width: 64, height: 64 });
+  const transition = new RenderTransitionPass(scene, camera, scene, camera);
+  const cubePass = new CubeTexturePass(camera, cube, 1);
+  const mask = new MaskPass(scene, camera);
+  const clearMask = new ClearMaskPass();
+  return {
+    smaa,
+    glitch,
+    lut,
+    halftone,
+    bokeh,
+    outline,
+    pixel,
+    ssaa,
+    taa,
+    ssao,
+    gtao,
+    sao,
+    ssr,
+    transition,
+    cubePass,
+    mask,
+    clearMask,
+  };
+}
+
+import { LightProbe } from "three";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { Refractor } from "three/addons/objects/Refractor.js";
+import { Water } from "three/addons/objects/Water.js";
+import { Water as FlowWater } from "three/addons/objects/Water2.js";
+import { ReflectorForSSRPass } from "three/addons/objects/ReflectorForSSRPass.js";
+import {
+  CSS2DObject,
+  CSS2DRenderer,
+} from "three/addons/renderers/CSS2DRenderer.js";
+import {
+  CSS3DObject,
+  CSS3DRenderer,
+  CSS3DSprite,
+} from "three/addons/renderers/CSS3DRenderer.js";
+import { AsciiEffect } from "three/addons/effects/AsciiEffect.js";
+import { TextureHelper } from "three/addons/helpers/TextureHelper.js";
+import { LightProbeHelper } from "three/addons/helpers/LightProbeHelper.js";
+import { ShadowMapViewer } from "three/addons/utils/ShadowMapViewer.js";
+import { SceneOptimizer } from "three/addons/utils/SceneOptimizer.js";
+import { Flow, InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
+
+export function surfacesRenderersAndUtils(
+  scene: Scene,
+  mesh: Mesh,
+  tex: Texture,
+  probe: LightProbe,
+  light: DirectionalLight,
+  renderer: WebGLRenderer,
+) {
+  const plane = new PlaneGeometry(4, 4);
+  const reflector = new Reflector(plane);
+  const refractor = new Refractor(plane);
+  const water = new Water(plane, { waterNormals: tex });
+  const flowWater = new FlowWater(plane, { normalMap0: tex, normalMap1: tex });
+  const ssrRef = new ReflectorForSSRPass(plane);
+  const css2d = new CSS2DRenderer();
+  const css2dObj = new CSS2DObject();
+  const css3d = new CSS3DRenderer();
+  const css3dObj = new CSS3DObject();
+  const css3dSpr = new CSS3DSprite();
+  const ascii = new AsciiEffect(renderer);
+  const texHelper = new TextureHelper(tex);
+  const probeHelper = new LightProbeHelper(probe);
+  const smv = new ShadowMapViewer(light);
+  const opt = new SceneOptimizer(scene);
+  const flow = new Flow(mesh);
+  const instFlow = new InstancedFlow(2, 1, plane, new MeshStandardMaterial());
+  return {
+    reflector,
+    refractor,
+    water,
+    flowWater,
+    ssrRef,
+    css2d,
+    css2dObj,
+    css3d,
+    css3dObj,
+    css3dSpr,
+    ascii,
+    texHelper,
+    probeHelper,
+    smv,
+    opt,
+    flow,
+    instFlow,
+  };
+}
