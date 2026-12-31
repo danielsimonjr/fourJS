@@ -8,8 +8,8 @@ import {
 } from "fourJS";
 import { sceneJson } from "./model-json.js";
 import type { Group, Node } from "fourJS/scene";
-import { sceneAnimation } from "./model-animation.js";
-import type { Item } from "./types.js";
+import { sceneAnimations } from "./model-animation.js";
+import type { ClipRange, Item } from "./types.js";
 
 /** Primary model files. Supply their local buffers, images and material libraries alongside them. */
 export const modelExtensions: string[] = [
@@ -57,9 +57,12 @@ export const exportExtensions: string[] = [
 ];
 
 /** Load all selected models as editable snapshots with no remote resource access. */
-export async function importModels(files: File[]): Promise<Item[]> {
+export async function importModels(
+  files: File[],
+  ranges?: ClipRange[],
+): Promise<Item[]> {
   const { readModels } = await import("./model-readers.js");
-  return readModels(files, modelExtensions);
+  return readModels(files, modelExtensions, ranges);
 }
 
 /** Serialize the native scene while the viewport exposes its original materials. */
@@ -68,13 +71,14 @@ export function exportModel(
   extension: string,
   items: readonly Item[] = [],
   selectedId?: string,
+  clips?: readonly ClipRange[],
 ): Blob {
   const format = extension.toLowerCase().replace(/^\./, "");
-  const animation = ["glb", "gltf", "usdz"].includes(format)
-    ? sceneAnimation(scene, items)
-    : undefined;
   const options = {
-    animations: animation ? [animation] : undefined,
+    animations:
+      format === "glb" || format === "gltf"
+        ? sceneAnimations(scene, items, clips)
+        : undefined,
     materials: true,
     onlyVisible: true,
     trs: true,
@@ -117,7 +121,12 @@ export function exportModel(
       });
     case "usdz":
       return new Blob(
-        [exportMeshSceneUsdz(scene, { onlyVisible: true, animation })],
+        [
+          exportMeshSceneUsdz(scene, {
+            onlyVisible: true,
+            animation: sceneAnimations(scene, items)[0],
+          }),
+        ],
         {
           type: "model/vnd.usdz+zip",
         },
@@ -126,7 +135,13 @@ export function exportModel(
       return new Blob(
         [
           JSON.stringify(
-            sceneJson(scene, sceneAnimation(scene, items, true)?.clip, items),
+            sceneJson(
+              scene,
+              sceneAnimations(scene, items, clips, true).map(
+                ({ clip }) => clip,
+              ),
+              items,
+            ),
           ),
         ],
         {

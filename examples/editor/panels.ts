@@ -6,6 +6,7 @@ import { preference, remember, type openSession } from "./preferences.ts";
 import { initialSettings, type EditorSettings, type Item } from "./types.ts";
 import { fold, numeric, options, refreshSections, swatch } from "./widgets.ts";
 import { checkCapacity } from "./project.ts";
+import { playbackRange, saveClip } from "./clip-playback.js";
 
 const keyDefaults = {
   Select: "q",
@@ -139,6 +140,76 @@ function resource(source: Item, selected: Item, geometry: boolean): Item {
   };
 }
 
+function clipControls(
+  settings: EditorSettings,
+  set: (patch: Partial<EditorSettings>) => void,
+) {
+  const clips = settings.clips ?? [];
+  const current = playbackRange(settings);
+  const select = ui("select");
+  select.ariaLabel = "Clip";
+  select.append(new Option("Full timeline", ""));
+  for (const { name } of clips) {
+    const option = new Option(name, name);
+    option.translate = false;
+    select.append(option);
+  }
+  select.value = current.name;
+  select.onchange = () => set({ activeClip: select.value || undefined });
+  const name = input("Clip name", "text", current.name, () => {});
+  name.maxLength = 128;
+  function boundary(label: string, value: number) {
+    const field = input(label, "number", String(value), () => {});
+    field.min = "0";
+    field.max = String(settings.duration);
+    field.step = "any";
+    field.required = true;
+    return field;
+  }
+  const start = boundary("Start (s)", current.start);
+  const end = boundary("End (s)", current.end);
+  function submit(replace: boolean) {
+    if (!start.reportValidity() || !end.reportValidity()) return;
+    try {
+      set(
+        saveClip(
+          settings,
+          {
+            name: name.value,
+            start: start.valueAsNumber,
+            end: end.valueAsNumber,
+          },
+          replace,
+        ),
+      );
+    } catch (error) {
+      notify(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const buttons = ui("div", "inline");
+  buttons.style.flexWrap = "wrap";
+  const add = action("Add clip", () => submit(false));
+  add.disabled = clips.length >= 64;
+  buttons.append(add);
+  if (current.name)
+    buttons.append(
+      action("Update clip", () => submit(true)),
+      action("Delete clip", () =>
+        set({
+          activeClip: undefined,
+          clips: clips.filter((clip) => clip.name !== current.name),
+        }),
+      ),
+    );
+  return [
+    row("Clip", select),
+    row("Clip name", name),
+    row("Start (s)", start),
+    row("End (s)", end),
+    buttons,
+  ];
+}
+
 /** Mount project, renderer, resource, history and local preference controls. */
 export function panels(storage: Storage, actions: Actions) {
   const { session } = storage;
@@ -199,13 +270,16 @@ export function panels(storage: Storage, actions: Actions) {
     render.append(...rendererControls(session));
     const animation = fold("Animation", true);
     animation.append(
-      numeric("Duration (s)", s.duration, 0.1, 3600, (duration) =>
-        set({ duration }),
+      numeric(
+        "Duration (s)",
+        s.duration,
+        Math.max(0.1, ...(s.clips ?? []).map((clip) => clip.end)),
+        3600,
+        (duration) => set({ duration }),
       ),
-      numeric("Speed", s.timeScale, 0.01, 10, (timeScale) =>
-        set({ timeScale }),
-      ),
+      numeric("Speed", s.timeScale, -10, 10, (timeScale) => set({ timeScale })),
       flag("Loop", s.loop, (loop) => set({ loop })),
+      ...clipControls(s, set),
     );
     const sources = fold("Resources");
     const choices = session.items.filter(surfaces);
@@ -232,6 +306,15 @@ export function panels(storage: Storage, actions: Actions) {
               (target.mesh?.skin || source.mesh?.skin)
             ) {
               notify("A skinned mesh needs its original geometry.");
+              refresh();
+              return;
+            }
+            if (
+              kind === "Geometry" &&
+              target.keyframes?.some((frame) => frame.weights) &&
+              source.mesh !== target.mesh
+            ) {
+              notify("Remove morph keyframes before replacing this geometry.");
               refresh();
               return;
             }

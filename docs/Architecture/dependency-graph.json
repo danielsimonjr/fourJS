@@ -2,10 +2,10 @@
   "metadata": {
     "name": "fourjs-monorepo",
     "version": "0.0.0",
-    "lastUpdated": "2026-12-30",
-    "totalFiles": 1492,
+    "lastUpdated": "2026-12-31",
+    "totalFiles": 1509,
     "totalModules": 33,
-    "totalExports": 9748
+    "totalExports": 9830
   },
   "entryPoints": [
     {
@@ -13778,6 +13778,7 @@
             "imports": [
               "prepareMeshHierarchyGlb",
               "geometryPrimitiveRange",
+              "BufferGeometry",
               "GlbPunctualLight",
               "GlbCamera",
               "GlbMeshNode",
@@ -14167,7 +14168,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["FourError", "JsonValue"]
+            "imports": ["disposeAll", "FourError", "Disposable", "JsonValue"]
           },
           {
             "package": "@fourjs/geometry",
@@ -14179,6 +14180,7 @@
             "directory": "packages/materials",
             "imports": [
               "StandardMaterial",
+              "StandardMaterialOptions",
               "StandardTextureSlot",
               "TextureUvTransform"
             ]
@@ -14211,9 +14213,9 @@
             ]
           }
         ],
-        "exports": ["instantiateGltf"],
+        "exports": ["instantiateGltf", "instantiateEditableGltf"],
         "interfaces": ["GltfInstance"],
-        "functions": ["instantiateGltf"]
+        "functions": ["instantiateGltf", "instantiateEditableGltf"]
       },
       "packages/fourjs/src/graphics-availability-message.ts": {
         "description": "graphics-availability-message module",
@@ -21905,6 +21907,34 @@
       }
     },
     "packages/fourjs/compat": {
+      "packages/fourjs/src/compat/addons/controls/MapControls.ts": {
+        "description": "MapControls module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../constants.js",
+            "imports": ["MOUSE", "TOUCH"]
+          },
+          {
+            "file": "./OrbitControls.js",
+            "imports": ["OrbitControls"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["createPickRay"]
+          }
+        ],
+        "exports": ["MapControls"],
+        "classes": ["MapControls"]
+      },
       "packages/fourjs/src/compat/addons/controls/OrbitControls.ts": {
         "description": "OrbitControls module",
         "externalDependencies": [],
@@ -21927,6 +21957,146 @@
         "exports": ["OrbitControls"],
         "classes": ["OrbitControls"]
       },
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts": {
+        "description": "Keep the native input and its handle bindings alive when the host canvas changes.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../transform-gizmo.js",
+            "imports": ["TransformGizmo"]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["Color", "ColorRepresentation"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["PerspectiveCamera", "Camera"]
+          },
+          {
+            "file": "../../controls.js",
+            "imports": ["Controls"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Box3", "Plane", "Quaternion", "Vector3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"]
+          },
+          {
+            "file": "../../raycaster.js",
+            "imports": ["Raycaster", "Intersection"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": [
+              "PointerInput",
+              "TransformControls",
+              "SurfacePointerListener",
+              "SurfacePointerEvent",
+              "SurfaceRect",
+              "TransformAxis",
+              "TransformMode",
+              "TransformSpace"
+            ]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["UnlitMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Mesh"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["resolveWorldTransform"]
+          }
+        ],
+        "exports": [
+          "TransformControlsGizmo",
+          "TransformControlsPlane",
+          "TransformControls"
+        ],
+        "classes": [
+          "TransformControlsGizmo",
+          "TransformControlsPlane",
+          "TransformControls"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
+        "description": "Serialize loose roots in one additional scene without reparenting them or",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../export-mesh-scene.js",
+            "imports": [
+              "exportMeshSceneGlbAsync",
+              "exportMeshSceneGltfAsync",
+              "MeshSceneGlbAsyncOptions"
+            ]
+          },
+          {
+            "file": "../../../export-texture-pixels.js",
+            "imports": ["DecompressTexture"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../animation.js",
+            "imports": ["AnimationClip", "KeyframeTrack"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["DirectionalLight", "SpotLight"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Quaternion", "Vector3"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D", "Scene"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/animation",
+            "directory": "packages/animation",
+            "imports": ["parseThreeAnimationClip", "parseThreeTrackPath"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["Group", "Node"]
+          }
+        ],
+        "exports": ["GLTFExporter"],
+        "classes": ["GLTFExporter"],
+        "interfaces": [
+          "GLTFExporterOptions",
+          "GLTFWriter",
+          "GLTFExporterPlugin"
+        ]
+      },
       "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts": {
         "description": "geometry-loader module",
         "externalDependencies": [],
@@ -21935,13 +22105,22 @@
           {
             "file": "../../geometry.js",
             "imports": ["BufferAttribute", "BufferGeometry"]
+          },
+          {
+            "file": "../../file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "../../loading-manager.js",
+            "imports": ["LoadingHooks"],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/assets",
             "directory": "packages/assets",
-            "imports": ["AssetManager", "binaryLoader", "AssetRequestOptions"]
+            "imports": ["binaryLoader", "AssetManager", "AssetLoadOptions"]
           },
           {
             "package": "@fourjs/geometry",
@@ -21950,8 +22129,190 @@
           }
         ],
         "exports": ["geometryWithRgb"],
-        "interfaces": ["GeometryLoadingManager"],
         "functions": ["geometryWithRgb"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts": {
+        "description": "gltf-scene module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../gltf.js",
+            "imports": ["instantiateEditableGltf"]
+          },
+          {
+            "file": "../../animation.js",
+            "imports": [
+              "AnimationClip",
+              "InterpolateDiscrete",
+              "InterpolateLinear",
+              "QuaternionKeyframeTrack",
+              "VectorKeyframeTrack"
+            ]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera", "OrthographicCamera", "PerspectiveCamera"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["DirectionalLight", "PointLight", "SpotLight"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group", "Object3D"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["DataTexture"],
+            "typeOnly": true
+          },
+          {
+            "file": "./gltf-surface.js",
+            "imports": ["gltfExtras", "gltfSurface"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["GltfAsset"]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["StandardMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Mesh"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": [
+              "DirectionalLight",
+              "OrthographicCamera",
+              "PerspectiveCamera",
+              "PointLight",
+              "SpotLight",
+              "Node"
+            ]
+          }
+        ],
+        "exports": ["convertGltf"],
+        "interfaces": ["GLTF"],
+        "functions": ["convertGltf"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts": {
+        "description": "gltf-surface module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../three-texture-sampling.js",
+            "imports": ["filters", "wraps"]
+          },
+          {
+            "file": "../../basic.js",
+            "imports": ["Color", "DoubleSide", "FrontSide", "MeshBasicMaterial"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": ["MeshPhysicalMaterial", "MeshStandardMaterial"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": [
+              "DataTexture",
+              "NearestFilter",
+              "RepeatWrapping",
+              "SRGBColorSpace"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["GltfMaterialRecord"]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["STANDARD_TEXTURE_SLOTS", "StandardMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Texture"]
+          }
+        ],
+        "exports": ["gltfExtras", "gltfSurface"],
+        "functions": ["gltfExtras", "gltfSurface"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": {
+        "description": "The native loader checks the probed size and expansion ratio before this",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "./gltf-scene.js",
+            "imports": ["convertGltf", "GLTF"]
+          },
+          {
+            "file": "./gltf-scene.js",
+            "imports": ["GLTF"],
+            "reExport": true,
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "AssetManager",
+              "binaryLoader",
+              "createGltfLoader",
+              "DEFAULT_MAXIMUM_BYTES",
+              "probeImage",
+              "AssetLoadOptions",
+              "AssetRequestOptions",
+              "GltfMeshoptDecoder",
+              "TexelDecodeLike"
+            ]
+          }
+        ],
+        "exports": ["GLTF", "GLTFLoader"],
+        "reExported": ["GLTF"],
+        "classes": ["GLTFLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts": {
         "description": "PLYLoader module",
@@ -22085,6 +22446,22 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./interpolant.js",
+            "imports": [
+              "BezierInterpolant",
+              "BezierSettings",
+              "CubicInterpolant",
+              "DiscreteInterpolant",
+              "LinearInterpolant",
+              "QuaternionLinearInterpolant",
+              "Interpolant"
+            ]
+          },
+          {
+            "file": "./constants.js",
+            "imports": ["InterpolateBezier", "InterpolateSmooth"]
+          },
+          {
             "file": "../three-object-data.js",
             "imports": ["doc", "finite", "id", "records"]
           },
@@ -22094,12 +22471,17 @@
           },
           {
             "file": "./math.js",
-            "imports": ["MathUtils"]
+            "imports": ["MathUtils", "Quaternion"]
           },
           {
             "file": "./object3d.js",
             "imports": ["Object3D"],
             "typeOnly": true
+          },
+          {
+            "file": "./interpolant.js",
+            "imports": ["*"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -22111,7 +22493,10 @@
               "AnimationAction",
               "parseThreeAnimationClip",
               "flattenThreeKeyframes",
-              "parseThreeTrackPath"
+              "parseThreeTrackPath",
+              "keyframeOrder",
+              "reorderKeyframeValues",
+              "PackedSample"
             ]
           }
         ],
@@ -22123,14 +22508,17 @@
           "NumberKeyframeTrack",
           "QuaternionKeyframeTrack",
           "AnimationClip",
+          "AnimationUtils",
           "AnimationAction",
           "AnimationMixer"
         ],
+        "reExported": ["* from ./interpolant.js"],
         "classes": [
           "VectorKeyframeTrack",
           "NumberKeyframeTrack",
           "QuaternionKeyframeTrack",
           "AnimationClip",
+          "AnimationUtils",
           "AnimationAction",
           "AnimationMixer"
         ],
@@ -22138,6 +22526,126 @@
           "LoopOnce",
           "InterpolateDiscrete",
           "NormalAnimationBlendMode"
+        ]
+      },
+      "packages/fourjs/src/compat/attributes.ts": {
+        "description": "attributes module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["decodeFloat16"]
+          },
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "BufferAttribute",
+              "Float16BufferAttribute",
+              "AttributeArray",
+              "AttributeSize",
+              "AttributeRate",
+              "WebglBufferUsage"
+            ]
+          }
+        ],
+        "exports": [
+          "BufferAttribute",
+          "Int8BufferAttribute",
+          "Uint8BufferAttribute",
+          "Int16BufferAttribute",
+          "Uint16BufferAttribute",
+          "Int32BufferAttribute",
+          "Uint32BufferAttribute",
+          "Float32BufferAttribute",
+          "Float16BufferAttribute",
+          "DataUtils",
+          "InstancedBufferAttribute",
+          "Uint8ClampedBufferAttribute"
+        ],
+        "classes": [
+          "BufferAttribute",
+          "Int8BufferAttribute",
+          "Uint8BufferAttribute",
+          "Int16BufferAttribute",
+          "Uint16BufferAttribute",
+          "Int32BufferAttribute",
+          "Uint32BufferAttribute",
+          "Float32BufferAttribute",
+          "Float16BufferAttribute",
+          "DataUtils",
+          "InstancedBufferAttribute",
+          "Uint8ClampedBufferAttribute"
+        ]
+      },
+      "packages/fourjs/src/compat/audio.ts": {
+        "description": "Browser clients see their Web Audio types. Without DOM declarations a host",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../audio-bus.js",
+            "imports": ["AudioBus", "AudioRouteNode"]
+          },
+          {
+            "file": "../audio-loader.js",
+            "imports": ["createAudioBufferLoader"]
+          },
+          {
+            "file": "../buffer-audio.js",
+            "imports": [
+              "AudioBufferPlayer",
+              "AudioFrequencyAnalyser",
+              "AudioSpectrumNode",
+              "BufferPlaybackContext"
+            ]
+          },
+          {
+            "file": "../scene-audio.js",
+            "imports": [
+              "SpatialAudioPlugin",
+              "SpatialListener",
+              "SpatialEmitter"
+            ]
+          },
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "./math.js",
+            "imports": ["Vector3"]
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Object3D"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": [
+          "AudioContext",
+          "AudioListener",
+          "Audio",
+          "PositionalAudio",
+          "AudioAnalyser",
+          "AudioLoader"
+        ],
+        "classes": [
+          "AudioContext",
+          "AudioListener",
+          "Audio",
+          "PositionalAudio",
+          "AudioAnalyser",
+          "AudioLoader"
         ]
       },
       "packages/fourjs/src/compat/basic.ts": {
@@ -22352,6 +22860,60 @@
         "exports": ["Controls"],
         "classes": ["Controls"]
       },
+      "packages/fourjs/src/compat/curves.ts": {
+        "description": "Native vector clone preserves the concrete compatibility subclass.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./math.js",
+            "imports": ["Vector2", "Vector3"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": [
+              "catmullRom",
+              "computePathFrames",
+              "cubicBezier",
+              "quadraticBezier"
+            ]
+          },
+          {
+            "package": "@fourjs/motion",
+            "directory": "packages/motion",
+            "imports": ["cardinalSplineTrajectory"]
+          }
+        ],
+        "exports": [
+          "LineCurve",
+          "LineCurve3",
+          "QuadraticBezierCurve",
+          "QuadraticBezierCurve3",
+          "CubicBezierCurve",
+          "CubicBezierCurve3",
+          "EllipseCurve",
+          "ArcCurve",
+          "SplineCurve",
+          "CatmullRomCurve3",
+          "CurvePath"
+        ],
+        "classes": [
+          "LineCurve",
+          "LineCurve3",
+          "QuadraticBezierCurve",
+          "QuadraticBezierCurve3",
+          "CubicBezierCurve",
+          "CubicBezierCurve3",
+          "EllipseCurve",
+          "ArcCurve",
+          "SplineCurve",
+          "CatmullRomCurve3",
+          "CurvePath"
+        ]
+      },
       "packages/fourjs/src/compat/events.ts": {
         "description": "events module",
         "externalDependencies": [],
@@ -22367,6 +22929,43 @@
         "exports": ["EventDispatcher", "Layers"],
         "classes": ["EventDispatcher", "Layers"],
         "interfaces": ["Event"]
+      },
+      "packages/fourjs/src/compat/file-loader.ts": {
+        "description": "Hosts without the DOM (including Node) still receive the three byte counters.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./loading-manager.js",
+            "imports": [
+              "DefaultLoadingManager",
+              "LoadingHooks",
+              "LoadingManager"
+            ]
+          },
+          {
+            "file": "./loader-utils.js",
+            "imports": ["Cache"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "AssetManager",
+              "binaryLoader",
+              "createTextLoader",
+              "jsonLoader",
+              "textLoader",
+              "AssetLoadOptions",
+              "AssetLoader",
+              "AssetRequestOptions"
+            ]
+          }
+        ],
+        "exports": ["Loader", "FileLoader"],
+        "classes": ["Loader", "FileLoader"]
       },
       "packages/fourjs/src/compat/fog.ts": {
         "description": "fog module",
@@ -22404,12 +23003,38 @@
             "imports": ["parseObjectGeometry"]
           },
           {
+            "file": "../three-primitive-surface.js",
+            "imports": ["reserve", "segments"]
+          },
+          {
+            "file": "../three-tube.js",
+            "imports": ["curvePath"]
+          },
+          {
+            "file": "./curves.js",
+            "imports": ["Curve"]
+          },
+          {
             "file": "./events.js",
             "imports": ["EventDispatcher"]
           },
           {
             "file": "./math.js",
             "imports": ["MathUtils", "Sphere", "Box3", "Vector3"]
+          },
+          {
+            "file": "./attributes.js",
+            "imports": [
+              "BufferAttribute",
+              "Float16BufferAttribute",
+              "InstancedBufferAttribute",
+              "GeometryAttribute"
+            ]
+          },
+          {
+            "file": "./attributes.js",
+            "imports": ["*"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -22419,19 +23044,22 @@
             "imports": [
               "BufferGeometry",
               "BufferAttribute",
-              "AttributeArray",
               "AttributeSize",
               "GeometryIndexArray",
               "WebglBufferUsage",
+              "curveTubeGeometry",
               "edgesGeometry",
               "setWebglGeometryUsage",
               "wireframeGeometry"
             ]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["PathFrames"]
           }
         ],
         "exports": [
-          "BufferAttribute",
-          "Float32BufferAttribute",
           "BufferGeometry",
           "BoxGeometry",
           "PlaneGeometry",
@@ -22453,9 +23081,8 @@
           "PolyhedronGeometry",
           "TubeGeometry"
         ],
+        "reExported": ["* from ./attributes.js"],
         "classes": [
-          "BufferAttribute",
-          "Float32BufferAttribute",
           "BufferGeometry",
           "BoxGeometry",
           "PlaneGeometry",
@@ -22478,6 +23105,143 @@
           "TubeGeometry"
         ],
         "interfaces": ["PrimitiveConstructor"]
+      },
+      "packages/fourjs/src/compat/image-loaders.ts": {
+        "description": "Probe the encoded bytes before invoking the browser's decoder. The caller",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["DataTexture", "Texture", "ByteImage"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "AssetManager",
+              "AssetLoadOptions",
+              "ImageBitmapLike",
+              "binaryLoader",
+              "createImageLoader",
+              "probeImage",
+              "DEFAULT_MAXIMUM_DECODED_BYTES"
+            ]
+          }
+        ],
+        "exports": [
+          "ImageLoader",
+          "ImageBitmapLoader",
+          "TextureLoader",
+          "DataTextureLoader"
+        ],
+        "classes": [
+          "ImageLoader",
+          "ImageBitmapLoader",
+          "TextureLoader",
+          "DataTextureLoader"
+        ],
+        "interfaces": ["BitmapDecodeOptions", "DecodedTexture"]
+      },
+      "packages/fourjs/src/compat/image-utils.ts": {
+        "description": "image-utils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["RgbaPixelBuffer"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": [
+              "DEFAULT_RASTER_MAXIMUM_BYTES",
+              "ImageBitmapTexture",
+              "ImageReadSurface",
+              "VideoTextureSource"
+            ]
+          },
+          {
+            "package": "@fourjs/render-canvas",
+            "directory": "packages/render-canvas",
+            "imports": [
+              "drawLinearImage",
+              "imageDataUrl",
+              "linearizeImageData",
+              "CanvasImageSourceData",
+              "PackedImage"
+            ]
+          }
+        ],
+        "exports": [
+          "imageSize",
+          "checkRaster",
+          "imageSurface",
+          "videoSurface",
+          "imagePixels",
+          "ImageUtils"
+        ],
+        "classes": ["ImageUtils"],
+        "interfaces": ["BrowserImage", "FrameImage", "ByteImage", "Pixels"],
+        "functions": [
+          "imageSize",
+          "checkRaster",
+          "imageSurface",
+          "videoSurface",
+          "imagePixels"
+        ]
+      },
+      "packages/fourjs/src/compat/interpolant.ts": {
+        "description": "interpolant module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./constants.js",
+            "imports": [
+              "WrapAroundEnding",
+              "ZeroCurvatureEnding",
+              "ZeroSlopeEnding"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/animation",
+            "directory": "packages/animation",
+            "imports": [
+              "PackedKeyframeInterpolant",
+              "PackedInterpolationOptions",
+              "PackedSample",
+              "SmoothTrackEnding"
+            ]
+          }
+        ],
+        "exports": [
+          "Interpolant",
+          "DiscreteInterpolant",
+          "LinearInterpolant",
+          "QuaternionLinearInterpolant",
+          "CubicInterpolant",
+          "BezierInterpolant"
+        ],
+        "classes": [
+          "Interpolant",
+          "DiscreteInterpolant",
+          "LinearInterpolant",
+          "QuaternionLinearInterpolant",
+          "CubicInterpolant",
+          "BezierInterpolant"
+        ]
       },
       "packages/fourjs/src/compat/json-resources.ts": {
         "description": "json-resources module",
@@ -22570,11 +23334,31 @@
           "LightProbe"
         ]
       },
+      "packages/fourjs/src/compat/loader-utils.ts": {
+        "description": "loader-utils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["assetDirectory", "resolveAssetUri"]
+          }
+        ],
+        "exports": ["Cache", "LoaderUtils"],
+        "classes": ["LoaderUtils"],
+        "constants": ["Cache"]
+      },
       "packages/fourjs/src/compat/loaders.ts": {
-        "description": "Path keeps the native curve records. Copy the controls once so an imported",
+        "description": "The bounded native parser has already validated the layout and every",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"]
+          },
           {
             "file": "../hierarchy-limit.js",
             "imports": ["requireHierarchyDepth"]
@@ -22647,7 +23431,7 @@
           },
           {
             "file": "./shapes.js",
-            "imports": ["Path", "Shape", "ShapeGeometry", "ExtrudeGeometry"]
+            "imports": ["Shape", "ShapeGeometry", "ExtrudeGeometry"]
           },
           {
             "file": "./object3d.js",
@@ -22666,7 +23450,7 @@
           {
             "package": "@fourjs/assets",
             "directory": "packages/assets",
-            "imports": ["AssetManager", "jsonLoader"]
+            "imports": ["jsonLoader", "AssetManager", "AssetLoadOptions"]
           },
           {
             "package": "@fourjs/geometry",
@@ -22676,6 +23460,29 @@
         ],
         "exports": ["BufferGeometryLoader", "AnimationLoader", "ObjectLoader"],
         "classes": ["BufferGeometryLoader", "AnimationLoader", "ObjectLoader"]
+      },
+      "packages/fourjs/src/compat/loading-manager.ts": {
+        "description": "loading-manager module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["AssetLoadingLifecycle", "AssetLoadingCallbacks"]
+          }
+        ],
+        "exports": ["DefaultLoadingManager", "LoadingManager"],
+        "classes": ["LoadingManager"],
+        "interfaces": ["LoadingHooks"],
+        "constants": ["DefaultLoadingManager"]
       },
       "packages/fourjs/src/compat/material-id.ts": {
         "description": "Isolate serializable material and texture identities from simulation draws.",
@@ -22990,7 +23797,20 @@
           },
           {
             "file": "./mesh.js",
-            "imports": ["Mesh"]
+            "imports": ["Mesh", "MeshSurface"]
+          },
+          {
+            "file": "./texture.js",
+            "imports": ["VideoTexture"]
+          },
+          {
+            "file": "./shadow-map.js",
+            "imports": [
+              "ShadowMap",
+              "castsShadow",
+              "drawWithShadows",
+              "ShadowLight"
+            ]
           },
           {
             "file": "./object3d.js",
@@ -23036,6 +23856,8 @@
             "directory": "packages/render-webgl",
             "imports": [
               "registerEffectPipeline",
+              "registerGlShadowAtlas",
+              "registerShadowPipeline",
               "registerStandardPipeline",
               "registerNodeMaterialPipeline",
               "WebglRenderer"
@@ -23050,6 +23872,31 @@
         "exports": ["RenderTarget", "WebGLRenderTarget", "WebGLRenderer"],
         "classes": ["RenderTarget", "WebGLRenderTarget", "WebGLRenderer"],
         "interfaces": ["RendererOptions"]
+      },
+      "packages/fourjs/src/compat/shadow-map.ts": {
+        "description": "shadow-map module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./constants.js",
+            "imports": ["PCFShadowMap", "PCFSoftShadowMap"]
+          },
+          {
+            "file": "./lights.js",
+            "imports": ["DirectionalLight", "PointLight", "SpotLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "./object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["castsShadow", "drawWithShadows", "ShadowMap"],
+        "classes": ["ShadowMap"],
+        "functions": ["castsShadow", "drawWithShadows"]
       },
       "packages/fourjs/src/compat/shadows.ts": {
         "description": "The native renderer owns its atlas. Explicitly assigned map handles belong",
@@ -23095,17 +23942,62 @@
             "imports": ["parseObjectGeometry"]
           },
           {
+            "file": "../three-object-data.js",
+            "imports": ["doc", "id", "records", "vector"]
+          },
+          {
             "file": "./geometry.js",
             "imports": ["BufferGeometry"]
           },
           {
             "file": "./math.js",
             "imports": ["MathUtils", "Vector2"]
+          },
+          {
+            "file": "./basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "./curves.js",
+            "imports": [
+              "Curve",
+              "CurvePath",
+              "LineCurve",
+              "QuadraticBezierCurve",
+              "CubicBezierCurve",
+              "SplineCurve",
+              "EllipseCurve"
+            ]
           }
         ],
-        "workspaceDependencies": [],
-        "exports": ["Path", "Shape", "ShapeGeometry", "ExtrudeGeometry"],
-        "classes": ["Path", "Shape", "ShapeGeometry", "ExtrudeGeometry"]
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": [
+              "groupPathRings",
+              "isContourClockwise",
+              "signedContourArea",
+              "triangulatePolygon"
+            ]
+          }
+        ],
+        "exports": [
+          "Path",
+          "Shape",
+          "ShapeUtils",
+          "ShapePath",
+          "ShapeGeometry",
+          "ExtrudeGeometry"
+        ],
+        "classes": [
+          "Path",
+          "Shape",
+          "ShapeUtils",
+          "ShapePath",
+          "ShapeGeometry",
+          "ExtrudeGeometry"
+        ]
       },
       "packages/fourjs/src/compat/standard.ts": {
         "description": "standard module",
@@ -23163,6 +24055,32 @@
           {
             "file": "./material-id.js",
             "imports": ["materialResourceUuid"]
+          },
+          {
+            "file": "./image-utils.js",
+            "imports": [
+              "checkRaster",
+              "ImageUtils",
+              "imagePixels",
+              "imageSize",
+              "videoSurface",
+              "BrowserImage",
+              "ByteImage",
+              "FrameImage",
+              "Pixels",
+              "TextureImage"
+            ]
+          },
+          {
+            "file": "./image-utils.js",
+            "imports": [
+              "ImageUtils",
+              "BrowserImage",
+              "ByteImage",
+              "FrameImage",
+              "TextureImage"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -23179,10 +24097,23 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["Texture", "markTextureUpdateRanges"]
+            "imports": [
+              "Texture",
+              "VideoTexture",
+              "VideoFrameTexture",
+              "VideoTextureSource",
+              "DEFAULT_RASTER_MAXIMUM_BYTES",
+              "markTextureUpdateRanges"
+            ]
           }
         ],
         "exports": [
+          "ImageUtils",
+          "BrowserImage",
+          "ByteImage",
+          "FrameImage",
+          "TextureImage",
+          "Source",
           "UVMapping",
           "RepeatWrapping",
           "NearestFilter",
@@ -23191,10 +24122,27 @@
           "NoColorSpace",
           "TextureSource",
           "Texture",
-          "DataTexture"
+          "DataTexture",
+          "CanvasTexture",
+          "VideoTexture",
+          "VideoFrameTexture"
         ],
-        "classes": ["TextureSource", "Texture", "DataTexture"],
-        "interfaces": ["ByteImage", "TextureMeta"],
+        "reExported": [
+          "ImageUtils",
+          "BrowserImage",
+          "ByteImage",
+          "FrameImage",
+          "TextureImage"
+        ],
+        "classes": [
+          "TextureSource",
+          "Texture",
+          "DataTexture",
+          "CanvasTexture",
+          "VideoTexture",
+          "VideoFrameTexture"
+        ],
+        "interfaces": ["TextureMeta"],
         "constants": [
           "UVMapping",
           "RepeatWrapping",
@@ -23225,6 +24173,11 @@
             "reExport": true
           },
           {
+            "file": "./curves.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
             "file": "./shapes.js",
             "imports": ["*"],
             "reExport": true
@@ -23251,6 +24204,26 @@
           },
           {
             "file": "./texture.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./image-loaders.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./audio.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./time.js",
+            "imports": ["*"],
+            "reExport": true
+          },
+          {
+            "file": "./loader-utils.js",
             "imports": ["*"],
             "reExport": true
           },
@@ -23310,6 +24283,16 @@
             "file": "./controls.js",
             "imports": ["Controls"],
             "reExport": true
+          },
+          {
+            "file": "./loading-manager.js",
+            "imports": ["LoadingManager", "DefaultLoadingManager"],
+            "reExport": true
+          },
+          {
+            "file": "./file-loader.js",
+            "imports": ["Loader", "FileLoader"],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -23339,18 +24322,27 @@
           "ObjectLoader",
           "BufferGeometryLoader",
           "AnimationLoader",
-          "Controls"
+          "Controls",
+          "LoadingManager",
+          "DefaultLoadingManager",
+          "Loader",
+          "FileLoader"
         ],
         "reExported": [
           "* from ./constants.js",
           "* from ./math.js",
           "* from ./geometry.js",
+          "* from ./curves.js",
           "* from ./shapes.js",
           "* from ./lights.js",
           "* from ./mesh.js",
           "* from ./animation.js",
           "* from ./standard.js",
           "* from ./texture.js",
+          "* from ./image-loaders.js",
+          "* from ./audio.js",
+          "* from ./time.js",
+          "* from ./loader-utils.js",
           "EventDispatcher",
           "Layers",
           "Event",
@@ -23376,8 +24368,32 @@
           "ObjectLoader",
           "BufferGeometryLoader",
           "AnimationLoader",
-          "Controls"
+          "Controls",
+          "LoadingManager",
+          "DefaultLoadingManager",
+          "Loader",
+          "FileLoader"
         ]
+      },
+      "packages/fourjs/src/compat/time.ts": {
+        "description": "time module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../frame-timer.js",
+            "imports": ["FrameTimer"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["DEV", "devWarn"]
+          }
+        ],
+        "exports": ["Timer", "Clock"],
+        "classes": ["Timer", "Clock"]
       },
       "packages/fourjs/src/compat/tsl.ts": {
         "description": "Deferred TSL authoring over the closed fourJS graph. No ambient builder,",
@@ -25864,7 +26880,7 @@
           {
             "package": "@fourjs/math",
             "directory": "packages/math",
-            "imports": ["computePathFrames", "Vector3"]
+            "imports": ["computePathFrames", "PathFrames", "Vector3"]
           }
         ],
         "exports": ["curveTubeGeometry"],
@@ -26636,7 +27652,8 @@
               "MAX_SUBDIVISION_DEPTH",
               "Path",
               "PathStrokeSegments",
-              "booleanOp"
+              "booleanOp",
+              "groupPathRings"
             ],
             "reExport": true
           },
@@ -27264,6 +28281,7 @@
           "Path",
           "PathStrokeSegments",
           "booleanOp",
+          "groupPathRings",
           "appendPathSpline",
           "samplePathContours",
           "sampleSpacedPathPoints",
@@ -27572,6 +28590,7 @@
           "Path",
           "PathStrokeSegments",
           "booleanOp",
+          "groupPathRings",
           "appendPathSpline",
           "samplePathContours",
           "sampleSpacedPathPoints",
@@ -76515,6 +77534,11 @@
           "packages/animation/src/controller.ts"
         ],
         [
+          "packages/fourjs/src/compat/file-loader.ts",
+          "packages/fourjs/src/compat/loading-manager.ts",
+          "packages/fourjs/src/compat/file-loader.ts"
+        ],
+        [
           "packages/geometry/src/path.ts",
           "packages/geometry/src/path-boolean.ts",
           "packages/geometry/src/path.ts"
@@ -76593,9 +77617,9 @@
           "packages/scene/src/node.ts"
         ]
       ],
-      "total": 16,
+      "total": 17,
       "runtimeCount": 0,
-      "typeOnlyCount": 16
+      "typeOnlyCount": 17
     },
     "layers": [
       {
@@ -77156,8 +78180,14 @@
       {
         "name": "Packages/fourjs/compat",
         "files": [
+          "packages/fourjs/src/compat/addons/controls/MapControls.ts",
           "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+          "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+          "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
           "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+          "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+          "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+          "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
           "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
           "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
           "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
@@ -77165,27 +78195,38 @@
           "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
           "packages/fourjs/src/compat/aliases.ts",
           "packages/fourjs/src/compat/animation.ts",
+          "packages/fourjs/src/compat/attributes.ts",
+          "packages/fourjs/src/compat/audio.ts",
           "packages/fourjs/src/compat/basic.ts",
           "packages/fourjs/src/compat/cameras.ts",
           "packages/fourjs/src/compat/constants.ts",
           "packages/fourjs/src/compat/controls.ts",
+          "packages/fourjs/src/compat/curves.ts",
           "packages/fourjs/src/compat/events.ts",
+          "packages/fourjs/src/compat/file-loader.ts",
           "packages/fourjs/src/compat/fog.ts",
           "packages/fourjs/src/compat/geometry.ts",
+          "packages/fourjs/src/compat/image-loaders.ts",
+          "packages/fourjs/src/compat/image-utils.ts",
+          "packages/fourjs/src/compat/interpolant.ts",
           "packages/fourjs/src/compat/json-resources.ts",
           "packages/fourjs/src/compat/lights.ts",
+          "packages/fourjs/src/compat/loader-utils.ts",
           "packages/fourjs/src/compat/loaders.ts",
+          "packages/fourjs/src/compat/loading-manager.ts",
           "packages/fourjs/src/compat/material-id.ts",
           "packages/fourjs/src/compat/math.ts",
           "packages/fourjs/src/compat/mesh.ts",
           "packages/fourjs/src/compat/object3d.ts",
           "packages/fourjs/src/compat/raycaster.ts",
           "packages/fourjs/src/compat/renderer.ts",
+          "packages/fourjs/src/compat/shadow-map.ts",
           "packages/fourjs/src/compat/shadows.ts",
           "packages/fourjs/src/compat/shapes.ts",
           "packages/fourjs/src/compat/standard.ts",
           "packages/fourjs/src/compat/texture.ts",
           "packages/fourjs/src/compat/three.ts",
+          "packages/fourjs/src/compat/time.ts",
           "packages/fourjs/src/compat/tsl.ts",
           "packages/fourjs/src/compat/webgpu-lights.ts",
           "packages/fourjs/src/compat/webgpu.ts"
@@ -78252,21 +79293,21 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1492,
+    "totalTypeScriptFiles": 1509,
     "totalModules": 33,
-    "totalLinesOfCode": 470351,
-    "totalExports": 9748,
-    "totalClasses": 747,
-    "totalInterfaces": 1806,
-    "totalFunctions": 2620,
+    "totalLinesOfCode": 475853,
+    "totalExports": 9830,
+    "totalClasses": 804,
+    "totalInterfaces": 1815,
+    "totalFunctions": 2631,
     "totalTypeGuards": 70,
     "totalEnums": 25,
-    "totalConstants": 1172,
-    "totalReExports": 5225,
-    "totalTypeOnlyImports": 1437,
+    "totalConstants": 1174,
+    "totalReExports": 5243,
+    "totalTypeOnlyImports": 1445,
     "runtimeCircularDeps": 0,
-    "typeOnlyCircularDeps": 16,
+    "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,
-    "unusedExportsCount": 174
+    "unusedExportsCount": 175
   }
 }

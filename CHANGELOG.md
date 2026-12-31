@@ -28,6 +28,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add compatibility imports for map and transform controls, glTF loading and export, shared loading managers and file requests. Enable PCF shadows through renderer settings. The [migration guide](docs/guides/three-compatibility.md) covers the supported operations.
 - Preserve target directions, material metadata, pivoted resources and translucent surfaces in compatible glTF exports. Native exporters accept optional metadata and mesh resource callbacks.
 
+### 2026-12-30 — Editor animation
+
+- Skip clips belonging to other glTF scenes. Release temporary geometry, textures and materials after successful and rejected imports. Applications can call `dispose()` on each glTF instance after detaching it.
+
+- Preserve step interpolation and shortest-arc rotation on imported animation channels. Show jumps on the track graph and preserve holds when trimming a clip.
+
+- Create and edit named clips, preview motion paths and scrub individual track graphs. Play a clip in either direction or render it to video.
+- Key morph weights alongside transforms. Exchange named animation clips and animated blends through GLB, glTF and Object JSON.
+- Script camera motion and object transforms using fourJS math and scene objects in the isolated preview worker. Include environment lighting, backgrounds and distance fog in path-traced stills.
+
 ### 2026-12-30 — Installable fourJS Editor
 
 - Install the [web editor](https://danielsimonjr.com/fourJS/editor/) for offline editing and website exports. Complete updates wait for open editor windows to close.
