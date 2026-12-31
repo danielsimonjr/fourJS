@@ -7,29 +7,29 @@ import {
   MeshPhysicalMaterial,
   MirroredRepeatWrapping,
   RepeatWrapping,
-} from "../dist/compat/three.js";
-import { float, greaterThan, vec2, vec3, vec4 } from "../dist/compat/tsl.js";
+} from "../src/compat/three.js";
+import { float, greaterThan, vec2, vec3, vec4 } from "../src/compat/tsl.js";
 import {
   createArchiveResolver,
   isZipBuffer,
   readMtlxArchive,
-} from "../dist/compat/addons/loaders/materialx/MaterialXArchive.js";
-import { MaterialXDocument } from "../dist/compat/addons/loaders/materialx/MaterialXDocument.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXArchive.js";
+import { MaterialXDocument } from "../src/compat/addons/loaders/materialx/MaterialXDocument.js";
 import {
   mxHextileComputeBlendWeights,
   mxHextileCoord,
-} from "../dist/compat/addons/loaders/materialx/MaterialXHextile.js";
-import { createStrictInterfaceValidator } from "../dist/compat/addons/loaders/materialx/MaterialXInterfaceValidation.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXHextile.js";
+import { createStrictInterfaceValidator } from "../src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.js";
 import {
   MaterialXLog,
   MaterialXLogCodes,
-} from "../dist/compat/addons/loaders/materialx/MaterialXLog.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXLog.js";
 import {
   getNodeDefNames,
   resolveNodeDef,
-} from "../dist/compat/addons/loaders/materialx/MaterialXNodeDefs.js";
-import MaterialXNodeInterfaceRegistry from "../dist/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js";
-import { MtlXLibrary } from "../dist/compat/addons/loaders/materialx/MaterialXNodeLibrary.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXNodeDefs.js";
+import MaterialXNodeInterfaceRegistry from "../src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js";
+import { MtlXLibrary } from "../src/compat/addons/loaders/materialx/MaterialXNodeLibrary.js";
 import {
   MaterialXSurfaceMappings,
   applyDisplacement,
@@ -43,7 +43,7 @@ import {
   mappedOpenPbrInputs,
   mappedStandardSurfaceInputs,
   surfaceMapperRegistry,
-} from "../dist/compat/addons/loaders/materialx/MaterialXSurfaceMappings.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.js";
 import {
   TEXTURE_ADDRESS_MODE_WRAPPING,
   getComponentCountForType,
@@ -52,15 +52,15 @@ import {
   resolveTextureAddressMode,
   toBooleanNode,
   toVec3Channels,
-} from "../dist/compat/addons/loaders/materialx/MaterialXUtils.js";
+} from "../src/compat/addons/loaders/materialx/MaterialXUtils.js";
 import {
   compileNodeFromRegistry,
   createMaterialXCompileRegistry,
-} from "../dist/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js";
+} from "../src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js";
 import {
   parseMaterialXNodeTree,
   parseMaterialXText,
-} from "../dist/compat/addons/loaders/materialx/parse/MaterialXParser.js";
+} from "../src/compat/addons/loaders/materialx/parse/MaterialXParser.js";
 
 function buildType(node) {
   const builder = new ShaderGraphBuilder();

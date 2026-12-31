@@ -31,10 +31,14 @@ export interface MaterialXHextileResult {
   readonly uv3: TslNode;
 }
 
+function isNumberArray(value: unknown): value is readonly number[] {
+  return Array.isArray(value);
+}
+
 function asVec2(value: TslInput | readonly number[]): TslNode {
-  if (Array.isArray(value)) return vec2(value[0] ?? 0, value[1] ?? 0);
+  if (isNumberArray(value)) return vec2(value[0] ?? 0, value[1] ?? 0);
   if (typeof value === "number") return vec2(value, value);
-  return vec2(value as TslNode);
+  return vec2(value);
 }
 
 function hashVertex(vertex: TslNode): TslNode {
@@ -108,9 +112,9 @@ export function mxHextileComputeBlendWeights(
   weights: TslInput | readonly number[],
   contrast: TslInput = 0.5,
 ): TslNode {
-  const w = Array.isArray(weights)
+  const w = isNumberArray(weights)
     ? vec3(weights[0] ?? 0, weights[1] ?? 0, weights[2] ?? 0)
-    : vec3(weights as TslNode);
+    : vec3(weights);
   const exponent = add(float(1), mul(clamp(float(contrast), 0, 1), 7));
   const powered = pow(
     max(w, vec3(1e-5, 1e-5, 1e-5)),

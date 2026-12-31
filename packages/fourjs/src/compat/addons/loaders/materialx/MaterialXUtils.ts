@@ -112,6 +112,10 @@ export function toBooleanNode(value: TslInput | TslNode): TslNode {
   return cmp;
 }
 
+function isNumberArray(value: unknown): value is readonly number[] {
+  return Array.isArray(value);
+}
+
 /** Promotes a scalar, vector array, or TSL node into a 3-channel TSL vec3 node. */
 export function toVec3Channels(
   value: TslInput | readonly number[] | TslNode,
@@ -121,11 +125,11 @@ export function toVec3Channels(
     const s = value ? 1 : 0;
     return vec3(s, s, s);
   }
-  if (Array.isArray(value)) {
+  if (isNumberArray(value)) {
     const x = value[0] ?? 0;
     const y = value.length >= 2 ? value[1] : x;
     const z = value.length >= 3 ? value[2] : value.length === 2 ? 0 : x;
     return vec3(x, y, z);
   }
-  return vec3(value as TslNode);
+  return vec3(value);
 }

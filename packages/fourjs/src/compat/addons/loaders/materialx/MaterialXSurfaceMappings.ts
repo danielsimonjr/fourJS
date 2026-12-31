@@ -104,6 +104,10 @@ export const mappedGltfPbrInputs: readonly string[] = Object.freeze([
   "anisotropy_rotation",
 ]);
 
+function isNumberArray(value: unknown): value is readonly number[] {
+  return Array.isArray(value);
+}
+
 function readScalar(
   inputs: MaterialXSurfaceInputs,
   key: string,
@@ -112,7 +116,7 @@ function readScalar(
   const value = inputs[key];
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "boolean") return value ? 1 : 0;
-  if (Array.isArray(value) && typeof value[0] === "number") return value[0];
+  if (isNumberArray(value) && typeof value[0] === "number") return value[0];
   return fallback;
 }
 
@@ -122,7 +126,7 @@ function readRgb(
   fallback: number,
 ): [number, number, number] {
   const value = inputs[key];
-  if (Array.isArray(value) && value.length >= 3) {
+  if (isNumberArray(value) && value.length >= 3) {
     return [value[0], value[1], value[2]];
   }
   if (typeof value === "number" && Number.isFinite(value)) {
