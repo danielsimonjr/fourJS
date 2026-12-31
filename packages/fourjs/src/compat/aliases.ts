@@ -282,6 +282,28 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/SortUtils.js": prefix + "addons/utils/SortUtils.js",
     "three/addons/utils/WorkerPool.js": prefix + "addons/utils/WorkerPool.js",
     "three/addons/utils/unwrapUVs.js": prefix + "addons/utils/unwrapUVs.js",
+    "three/addons/objects/Reflector.js": prefix + "addons/objects/Reflector.js",
+    "three/addons/objects/Refractor.js": prefix + "addons/objects/Refractor.js",
+    "three/addons/objects/Water.js": prefix + "addons/objects/Water.js",
+    "three/addons/objects/Water2.js": prefix + "addons/objects/Water2.js",
+    "three/addons/objects/ReflectorForSSRPass.js":
+      prefix + "addons/objects/ReflectorForSSRPass.js",
+    "three/addons/renderers/CSS2DRenderer.js":
+      prefix + "addons/renderers/CSS2DRenderer.js",
+    "three/addons/renderers/CSS3DRenderer.js":
+      prefix + "addons/renderers/CSS3DRenderer.js",
+    "three/addons/effects/AsciiEffect.js":
+      prefix + "addons/effects/AsciiEffect.js",
+    "three/addons/helpers/TextureHelper.js":
+      prefix + "addons/helpers/TextureHelper.js",
+    "three/addons/helpers/LightProbeHelper.js":
+      prefix + "addons/helpers/LightProbeHelper.js",
+    "three/addons/utils/ShadowMapViewer.js":
+      prefix + "addons/utils/ShadowMapViewer.js",
+    "three/addons/utils/SceneOptimizer.js":
+      prefix + "addons/utils/SceneOptimizer.js",
+    "three/addons/modifiers/CurveModifier.js":
+      prefix + "addons/modifiers/CurveModifier.js",
   });
 }
 

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 293 files
+- **packages/fourjs/compat**: 306 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 576            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 589            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10767,6 +10767,31 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/effects/AsciiEffect.ts` - AsciiEffect module
+
+**Workspace Dependencies:**
+
+| Package          | Import                     |
+| ---------------- | -------------------------- |
+| `@fourjs/render` | `RenderTarget`             |
+| `@fourjs/scene`  | `createFullscreenViewport` |
+
+**Internal Dependencies:**
+
+| File                        | Imports                                   | Type               |
+| --------------------------- | ----------------------------------------- | ------------------ |
+| `../../../ascii-effect.js`  | `renderTargetToAscii, AsciiEffectOptions` | Import             |
+| `../../cameras.js`          | `Camera`                                  | Import (type-only) |
+| `../../object3d.js`         | `Object3D`                                | Import (type-only) |
+| `../postprocessing/Pass.js` | `PassRenderer`                            | Import (type-only) |
+
+**Exports:**
+
+- Classes: `AsciiEffect`
+- Interfaces: `AsciiDomElement`, `CompatAsciiEffectOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts` - ColorEnvironment module
 
 **Internal Dependencies:**
@@ -11301,6 +11326,28 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts` - LightProbeHelper module
+
+**Workspace Dependencies:**
+
+| Package         | Import           |
+| --------------- | ---------------- |
+| `@fourjs/scene` | `LightProbeGrid` |
+
+**Internal Dependencies:**
+
+| File                                  | Imports                | Type               |
+| ------------------------------------- | ---------------------- | ------------------ |
+| `../../../light-probe-grid-helper.js` | `LightProbeGridHelper` | Import             |
+| `../../lights.js`                     | `LightProbe`           | Import (type-only) |
+| `../../object3d.js`                   | `Object3D`             | Import             |
+
+**Exports:**
+
+- Classes: `LightProbeHelper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts` - OctreeHelper module
 
 **Internal Dependencies:**
@@ -11363,6 +11410,22 @@ graph LR
 **Exports:**
 
 - Classes: `RectAreaLightHelper`
+
+---
+
+### `packages/fourjs/src/compat/addons/helpers/TextureHelper.ts` - TextureHelper module
+
+**Internal Dependencies:**
+
+| File                         | Imports         | Type               |
+| ---------------------------- | --------------- | ------------------ |
+| `../../../texture-helper.js` | `TextureHelper` | Import             |
+| `../../object3d.js`          | `Object3D`      | Import             |
+| `../../texture.js`           | `Texture`       | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TextureHelper`
 
 ---
 
@@ -13199,6 +13262,33 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts` - CurveModifier module
+
+**Workspace Dependencies:**
+
+| Package            | Import           |
+| ------------------ | ---------------- |
+| `@fourjs/geometry` | `BufferGeometry` |
+| `@fourjs/math`     | `Vector3`        |
+
+**Internal Dependencies:**
+
+| File                     | Imports             | Type               |
+| ------------------------ | ------------------- | ------------------ |
+| `../../../curve-flow.js` | `CurveFlow`         | Import             |
+| `../../curves.js`        | `Curve`             | Import (type-only) |
+| `../../geometry.js`      | `BufferGeometry`    | Import             |
+| `../../material.js`      | `Material`          | Import (type-only) |
+| `../../math.js`          | `Vector3`           | Import (type-only) |
+| `../../mesh.js`          | `Mesh, MeshSurface` | Import             |
+| `../../object3d.js`      | `Group`             | Import             |
+
+**Exports:**
+
+- Classes: `Flow`, `InstancedFlow`
+
+---
+
 ### `packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts` - Splits sharp shading seams above a cutoff dihedral angle using native
 
 **Workspace Dependencies:**
@@ -13322,6 +13412,85 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/objects/Reflector.ts` - Reflector module
+
+**Workspace Dependencies:**
+
+| Package          | Import         |
+| ---------------- | -------------- |
+| `@fourjs/render` | `RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                      | Type               |
+| ---------------------------- | ---------------------------- | ------------------ |
+| `../../../planar-surface.js` | `PlanarSurface`              | Import             |
+| `../../basic.js`             | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`           | `Camera`                     | Import (type-only) |
+| `../../geometry.js`          | `BufferGeometry`             | Import (type-only) |
+| `../../object3d.js`          | `Object3D`                   | Import             |
+| `../postprocessing/Pass.js`  | `PassRenderer`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Reflector`
+- Interfaces: `ReflectorOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts` - ReflectorForSSRPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import         |
+| ---------------- | -------------- |
+| `@fourjs/render` | `RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                               | Imports                      | Type               |
+| ---------------------------------- | ---------------------------- | ------------------ |
+| `../../../ssr-ground-reflector.js` | `SsrGroundReflector`         | Import             |
+| `../../basic.js`                   | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`                 | `Camera`                     | Import (type-only) |
+| `../../geometry.js`                | `BufferGeometry`             | Import (type-only) |
+| `../../object3d.js`                | `Object3D`                   | Import             |
+| `../postprocessing/Pass.js`        | `PassRenderer`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ReflectorForSSRPass`
+- Interfaces: `ReflectorForSSRPassOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Refractor.ts` - Refractor module
+
+**Workspace Dependencies:**
+
+| Package          | Import         |
+| ---------------- | -------------- |
+| `@fourjs/render` | `RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                      | Type               |
+| ---------------------------- | ---------------------------- | ------------------ |
+| `../../../planar-surface.js` | `PlanarSurface`              | Import             |
+| `../../basic.js`             | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`           | `Camera`                     | Import (type-only) |
+| `../../geometry.js`          | `BufferGeometry`             | Import (type-only) |
+| `../../object3d.js`          | `Object3D`                   | Import             |
+| `../../texture.js`           | `Texture`                    | Import (type-only) |
+| `../postprocessing/Pass.js`  | `PassRenderer`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Refractor`
+- Interfaces: `RefractorOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/objects/ShadowMesh.ts` - ShadowMesh module
 
 **Internal Dependencies:**
@@ -13362,6 +13531,62 @@ graph LR
 
 - Classes: `Sky`
 - Interfaces: `SkyUniforms`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Water.ts` - Water module
+
+**Workspace Dependencies:**
+
+| Package          | Import    |
+| ---------------- | --------- |
+| `@fourjs/render` | `Texture` |
+
+**Internal Dependencies:**
+
+| File                        | Imports                      | Type               |
+| --------------------------- | ---------------------------- | ------------------ |
+| `../../../water.js`         | `WaterSurface`               | Import             |
+| `../../basic.js`            | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`          | `Camera`                     | Import (type-only) |
+| `../../geometry.js`         | `BufferGeometry`             | Import (type-only) |
+| `../../math.js`             | `Vector3`                    | Import             |
+| `../../object3d.js`         | `Object3D`                   | Import             |
+| `../../texture.js`          | `Texture`                    | Import (type-only) |
+| `../postprocessing/Pass.js` | `PassRenderer`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Water`
+- Interfaces: `WaterOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/Water2.ts` - Water2 module
+
+**Workspace Dependencies:**
+
+| Package          | Import    |
+| ---------------- | --------- |
+| `@fourjs/render` | `Texture` |
+
+**Internal Dependencies:**
+
+| File                        | Imports                      | Type               |
+| --------------------------- | ---------------------------- | ------------------ |
+| `../../../water.js`         | `WaterSurface`               | Import             |
+| `../../basic.js`            | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`          | `Camera`                     | Import (type-only) |
+| `../../geometry.js`         | `BufferGeometry`             | Import (type-only) |
+| `../../math.js`             | `Vector2`                    | Import (type-only) |
+| `../../object3d.js`         | `Object3D`                   | Import             |
+| `../../texture.js`          | `Texture`                    | Import (type-only) |
+| `../postprocessing/Pass.js` | `PassRenderer`               | Import (type-only) |
+
+**Exports:**
+
+- Classes: `Water`
+- Interfaces: `Water2Options`
 
 ---
 
@@ -14067,6 +14292,45 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts` - CSS2DRenderer module
+
+**Internal Dependencies:**
+
+| File                       | Imports                                                      | Type               |
+| -------------------------- | ------------------------------------------------------------ | ------------------ |
+| `../../../css-renderer.js` | `CSS2DObject, CSS2DRenderer, CssElement, CssRendererOptions` | Import             |
+| `../../cameras.js`         | `Camera`                                                     | Import (type-only) |
+| `../../math.js`            | `Vector2`                                                    | Import             |
+| `../../object3d.js`        | `Object3D`                                                   | Import             |
+
+**Exports:**
+
+- Classes: `CSS2DObject`, `CSS2DRenderer`
+
+---
+
+### `packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts` - CSS3DRenderer module
+
+**Workspace Dependencies:**
+
+| Package         | Import                                  |
+| --------------- | --------------------------------------- |
+| `@fourjs/scene` | `OrthographicCamera, PerspectiveCamera` |
+
+**Internal Dependencies:**
+
+| File                       | Imports                                                                   | Type               |
+| -------------------------- | ------------------------------------------------------------------------- | ------------------ |
+| `../../../css-renderer.js` | `CSS3DObject, CSS3DRenderer, CSS3DSprite, CssElement, CssRendererOptions` | Import             |
+| `../../cameras.js`         | `Camera`                                                                  | Import (type-only) |
+| `../../object3d.js`        | `Object3D`                                                                | Import             |
+
+**Exports:**
+
+- Classes: `CSS3DObject`, `CSS3DSprite`, `CSS3DRenderer`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/attribute-utils.ts` - attribute-utils module
 
 **Workspace Dependencies:**
@@ -14170,6 +14434,27 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts` - SceneOptimizer module
+
+**Workspace Dependencies:**
+
+| Package          | Import           |
+| ---------------- | ---------------- |
+| `@fourjs/render` | `SceneOptimizer` |
+
+**Internal Dependencies:**
+
+| File                | Imports    | Type               |
+| ------------------- | ---------- | ------------------ |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `SceneOptimizer`
+- Interfaces: `SceneOptimizerOptions`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/SceneUtils.ts` - Sorts active instances of an {@link InstancedMesh} in place using native
 
 **Workspace Dependencies:**
@@ -14192,6 +14477,28 @@ graph LR
 **Exports:**
 
 - Functions: `createMeshesFromInstancedMesh`, `createMeshesFromMultiMaterialMesh`, `createMultiMaterialObject`, `reduceVertices`, `sortInstancedMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts` - ShadowMapViewer module
+
+**Workspace Dependencies:**
+
+| Package          | Import            |
+| ---------------- | ----------------- |
+| `@fourjs/render` | `ShadowMapViewer` |
+
+**Internal Dependencies:**
+
+| File                        | Imports        | Type               |
+| --------------------------- | -------------- | ------------------ |
+| `../../lights.js`           | `Light`        | Import (type-only) |
+| `../postprocessing/Pass.js` | `PassRenderer` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ShadowMapViewer`
+- Interfaces: `ShadowMapViewerRectPair`, `ShadowMapViewerSizePair`
 
 ---
 
@@ -36171,15 +36478,15 @@ graph LR
 | `packages/render/src/index`                                 | 175 files    | 0 files    |
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
 | `packages/geometry/src/index`                               | 98 files     | 0 files    |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 88 files   |
+| `packages/fourjs/src/compat/geometry`                       | 10 files     | 77 files   |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 76 files   |
-| `packages/fourjs/src/compat/geometry`                       | 10 files     | 71 files   |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 77 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 81 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 72 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/basic`                          | 5 files      | 67 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 57 files   |
 | `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
 | `packages/render/src/render-target`                         | 3 files      | 60 files   |
-| `packages/fourjs/src/compat/texture`                        | 7 files      | 53 files   |
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
 | `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
@@ -36189,13 +36496,14 @@ graph LR
 | `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
 | `packages/render/src/effect-pass`                           | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`                          | 50 files     | 0 files    |
+| `packages/fourjs/src/compat/cameras`                        | 2 files      | 47 files   |
 | `packages/render-webgpu/src/webgpu-renderer`                | 37 files     | 12 files   |
 | `packages/render-webgpu/src/webgpu-device`                  | 0 files      | 48 files   |
-| `packages/fourjs/src/compat/mesh`                           | 7 files      | 38 files   |
+| `packages/fourjs/src/compat/mesh`                           | 7 files      | 39 files   |
 | `packages/assets/src/bounded-body`                          | 0 files      | 44 files   |
+| `packages/fourjs/src/compat/addons/postprocessing/Pass`     | 7 files      | 37 files   |
 | `packages/math/src/index`                                   | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`                        | 40 files     | 3 files    |
-| `packages/fourjs/src/compat/cameras`                        | 2 files      | 39 files   |
 | `packages/assets/src/mesh-loader-support`                   | 2 files      | 38 files   |
 | `packages/fourjs/src/compat/constants`                      | 1 file       | 39 files   |
 | `packages/render-webgl/src/index`                           | 40 files     | 0 files    |
@@ -36203,7 +36511,6 @@ graph LR
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 34 files   |
 | `packages/render-webgl/src/webgl-renderer`                  | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`                   | 0 files      | 38 files   |
-| `packages/fourjs/src/compat/addons/postprocessing/Pass`     | 7 files      | 30 files   |
 | `packages/scene/src/index`                                  | 36 files     | 0 files    |
 | `packages/fourjs/src/compat/loaders`                        | 33 files     | 1 file     |
 | `packages/animation/src/index`                              | 33 files     | 0 files    |
@@ -36235,7 +36542,7 @@ These cycles only involve type imports and are safe (erased at runtime):
 - packages/fourjs/src/compat/math.ts -> packages/fourjs/src/compat/cameras.ts -> packages/fourjs/src/compat/object3d.ts -> packages/fourjs/src/compat/math.ts
 - packages/fourjs/src/compat/geometry.ts -> packages/fourjs/src/compat/gl-buffer-attribute.ts -> packages/fourjs/src/compat/geometry.ts
 - packages/fourjs/src/compat/depth-texture.ts -> packages/fourjs/src/compat/render-target.ts -> packages/fourjs/src/compat/depth-texture.ts
-- packages/fourjs/src/compat/lights.ts -> packages/fourjs/src/compat/shadows.ts -> packages/fourjs/src/compat/shadow-map.ts -> packages/fourjs/src/compat/lights.ts
+- packages/fourjs/src/compat/shadow-map.ts -> packages/fourjs/src/compat/lights.ts -> packages/fourjs/src/compat/shadows.ts -> packages/fourjs/src/compat/shadow-map.ts
 - packages/fourjs/src/compat/file-loader.ts -> packages/fourjs/src/compat/loading-manager.ts -> packages/fourjs/src/compat/file-loader.ts
 - packages/fourjs/src/compat/pmrem.ts -> packages/fourjs/src/compat/webgpu.ts -> packages/fourjs/src/compat/three.ts -> packages/fourjs/src/compat/pmrem.ts
 - packages/fourjs/src/compat/pmrem.ts -> packages/fourjs/src/compat/webgpu.ts -> packages/fourjs/src/compat/pmrem.ts
@@ -36331,7 +36638,7 @@ graph TD
         N62[FlyControls]
         N63[gestures]
         N64[MapControls]
-        N65[...283 more]
+        N65[...296 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -36733,17 +37040,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1753   |
+| Total TypeScript Files  | 1766   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 514162 |
-| Total Exports           | 10963  |
+| Total Lines of Code     | 515239 |
+| Total Exports           | 10980  |
 | Total Re-exports        | 5520   |
-| Total Classes           | 1082   |
-| Total Interfaces        | 1910   |
+| Total Classes           | 1099   |
+| Total Interfaces        | 1920   |
 | Total Functions         | 2981   |
 | Total Type Guards       | 74     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1617   |
+| Type-only Imports       | 1649   |
 | Runtime Circular Deps   | 1      |
 | Type-only Circular Deps | 25     |
 

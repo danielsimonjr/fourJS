@@ -7085,3 +7085,7 @@ Base transforms update the existing attributes and leave authored morph streams 
 ## 2026-12-31 — Compatibility postprocessing passes
 
 Sixteen additional `three/addons/postprocessing/*` passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) delegate directly to native `@fourjs/render` passes. Depth-backed passes reuse `readBuffer.native` when it already carries a depth texture and lazily capture `(scene, camera)` otherwise. `EffectComposer` scopes swapping passes between `MaskPass` and `ClearMaskPass` using native coverage-texture compositing so masking works identically on WebGL2 and WebGPU. Raw GLSL `ShaderPass` strings remain an RFC 0012 non-goal.
+
+## 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers and CurveModifier
+
+Thirteen additional `three/addons/*` routes (`Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveModifier`) wrap existing native implementations (`PlanarSurface`, `WaterSurface`, `SsrGroundReflector`, `css-renderer.ts`, `renderTargetToAscii`, `TextureHelper`, `LightProbeGridHelper`, `ShadowMapViewer`, `SceneOptimizer`, `CurveFlow`), raising live runtime add-on coverage to 175 of 483 routes with zero missing names or type differences.

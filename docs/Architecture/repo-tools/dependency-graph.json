@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4832,
+    "totalFiles": 4846,
     "totalModules": 6,
-    "totalExports": 15850
+    "totalExports": 15877
   },
   "modules": {
     "benchmarks": {
@@ -18605,6 +18605,93 @@
           {
             "file": "packages/fourjs/src/compat/three.ts",
             "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-surfaces-renderers-utils.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["liveRenderTargetCount", "renderTargetMemoryBytes"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/aliases.ts",
+            "imports": ["threeAliases"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/Reflector.ts",
+            "imports": ["Reflector"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/Refractor.ts",
+            "imports": ["Refractor"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/Water.ts",
+            "imports": ["Water"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/Water2.ts",
+            "imports": ["Water"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts",
+            "imports": ["ReflectorForSSRPass"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+            "imports": ["CSS2DObject", "CSS2DRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+            "imports": ["CSS3DObject", "CSS3DRenderer", "CSS3DSprite"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts",
+            "imports": ["AsciiEffect"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+            "imports": ["TextureHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts",
+            "imports": ["LightProbeHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+            "imports": ["ShadowMapViewer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+            "imports": ["SceneOptimizer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
+            "imports": ["Flow", "InstancedFlow"],
             "typeOnly": false
           }
         ],
@@ -101573,6 +101660,47 @@
           "checkResult"
         ]
       },
+      "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["RenderTarget"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["createFullscreenViewport"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/ascii-effect.ts",
+            "imports": ["renderTargetToAscii", "AsciiEffectOptions"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "AsciiDomElement",
+          "CompatAsciiEffectOptions",
+          "AsciiEffect"
+        ]
+      },
       "packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -102382,6 +102510,33 @@
         ],
         "exports": ["AnimationPathHelperOptions", "AnimationPathHelper"]
       },
+      "packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["LightProbeGrid"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/light-probe-grid-helper.ts",
+            "imports": ["LightProbeGridHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["LightProbe"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["LightProbeHelper"]
+      },
       "packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -102507,6 +102662,28 @@
           }
         ],
         "exports": ["RectAreaLightHelper"]
+      },
+      "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/texture-helper.ts",
+            "imports": ["TextureHelper"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["TextureHelper"]
       },
       "packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts": {
         "externalDependencies": [],
@@ -105419,6 +105596,58 @@
         ],
         "exports": ["worldPoints"]
       },
+      "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/curve-flow.ts",
+            "imports": ["CurveFlow"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/curves.ts",
+            "imports": ["Curve"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/material.ts",
+            "imports": ["Material"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["Flow", "InstancedFlow"]
+      },
       "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -105556,6 +105785,137 @@
         ],
         "exports": ["edgeTable", "triTable", "MarchingCubes"]
       },
+      "packages/fourjs/src/compat/addons/objects/Reflector.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["RenderTarget"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/planar-surface.ts",
+            "imports": ["PlanarSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["ReflectorOptions", "Reflector"]
+      },
+      "packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["RenderTarget"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/ssr-ground-reflector.ts",
+            "imports": ["SsrGroundReflector"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["ReflectorForSSRPassOptions", "ReflectorForSSRPass"]
+      },
+      "packages/fourjs/src/compat/addons/objects/Refractor.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["RenderTarget"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/planar-surface.ts",
+            "imports": ["PlanarSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["RefractorOptions", "Refractor"]
+      },
       "packages/fourjs/src/compat/addons/objects/ShadowMesh.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -105624,6 +105984,110 @@
           }
         ],
         "exports": ["SkyUniforms", "Sky"]
+      },
+      "packages/fourjs/src/compat/addons/objects/Water.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/water.ts",
+            "imports": ["WaterSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["WaterOptions", "Water"]
+      },
+      "packages/fourjs/src/compat/addons/objects/Water2.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/water.ts",
+            "imports": ["WaterSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["Texture"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["Water2Options", "Water"]
       },
       "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts": {
         "externalDependencies": [],
@@ -106834,6 +107298,71 @@
           "presentToScreen"
         ]
       },
+      "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/css-renderer.ts",
+            "imports": [
+              "CSS2DObject",
+              "CSS2DRenderer",
+              "CssElement",
+              "CssRendererOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSS2DObject", "CSS2DRenderer"]
+      },
+      "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["OrthographicCamera", "PerspectiveCamera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/css-renderer.ts",
+            "imports": [
+              "CSS3DObject",
+              "CSS3DRenderer",
+              "CSS3DSprite",
+              "CssElement",
+              "CssRendererOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["CSS3DObject", "CSS3DSprite", "CSS3DRenderer"]
+      },
       "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -106978,6 +107507,23 @@
         ],
         "exports": ["hilbert2D", "hilbert3D", "gosper"]
       },
+      "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["SceneOptimizer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["SceneOptimizerOptions", "SceneOptimizer"]
+      },
       "packages/fourjs/src/compat/addons/utils/SceneUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -107024,6 +107570,32 @@
           "createMultiMaterialObject",
           "reduceVertices",
           "sortInstancedMesh"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["ShadowMapViewer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["Light"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/postprocessing/Pass.ts",
+            "imports": ["PassRenderer"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "ShadowMapViewerRectPair",
+          "ShadowMapViewerSizePair",
+          "ShadowMapViewer"
         ]
       },
       "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts": {
@@ -169569,28 +170141,28 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4832,
-    "totalSourceFiles": 4832,
+    "totalTypeScriptFiles": 4846,
+    "totalSourceFiles": 4846,
     "totalModules": 6,
-    "totalLinesOfCode": 1214892,
-    "totalExports": 15850,
-    "entryRoots": 235,
-    "reachableFiles": 1751,
+    "totalLinesOfCode": 1216302,
+    "totalExports": 15877,
+    "entryRoots": 248,
+    "reachableFiles": 1764,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 1,
     "typeOnlyCircularDeps": 32,
-    "totalTypeOnlyImports": 2430,
+    "totalTypeOnlyImports": 2467,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 231,
+    "unusedExportsCount": 241,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 1,
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 2,
     "typeOnlyFilesInCycles": 43,
-    "totalClasses": 1105,
-    "totalInterfaces": 2078,
+    "totalClasses": 1122,
+    "totalInterfaces": 2088,
     "totalFunctions": 4091,
     "totalTypeGuards": 79,
     "totalEnums": 25,
@@ -169802,6 +170374,19 @@
       "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
       "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
       "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+      "packages/fourjs/src/compat/addons/objects/Reflector.ts",
+      "packages/fourjs/src/compat/addons/objects/Refractor.ts",
+      "packages/fourjs/src/compat/addons/objects/Water.ts",
+      "packages/fourjs/src/compat/addons/objects/Water2.ts",
+      "packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts",
+      "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+      "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+      "packages/fourjs/src/compat/addons/effects/AsciiEffect.ts",
+      "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+      "packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts",
+      "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+      "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+      "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -169835,7 +170420,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1751,
+    "reachableCount": 1764,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

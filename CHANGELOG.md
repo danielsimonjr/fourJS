@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility planar surfaces, CSS renderers, ASCII effect, helpers, utilities and CurveModifier
+
+- Add 13 native-backed `three/addons/*` routes delegating to `fourJS` and `@fourjs/render`: `objects/Reflector`, `objects/Refractor`, `objects/Water`, `objects/Water2`, `objects/ReflectorForSSRPass`, `renderers/CSS2DRenderer` (`CSS2DObject`, `CSS2DRenderer`), `renderers/CSS3DRenderer` (`CSS3DObject`, `CSS3DSprite`, `CSS3DRenderer`), `effects/AsciiEffect`, `helpers/TextureHelper`, `helpers/LightProbeHelper`, `utils/ShadowMapViewer`, `utils/SceneOptimizer`, and `modifiers/CurveModifier` (`Flow`, `InstancedFlow`).
+
 ### 2026-12-31 — Compatibility postprocessing passes (29 of 30 r187 routes)
 
 - Add 16 native-backed `three/addons/postprocessing/*` routes delegating to `@fourjs/render`: `SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, and `MaskPass` / `ClearMaskPass`.
