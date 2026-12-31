@@ -1,5 +1,6 @@
 import type { Session } from "./types.ts";
 import { action, byId, input, row, ui } from "./controls.ts";
+import { authoredPose } from "./motion.ts";
 import type { Item, Vec } from "./types.ts";
 
 type Transform = "position" | "rotation" | "scale";
@@ -101,12 +102,7 @@ export function inspector(
           value !== next[i]
         ) {
           next[i] = value;
-          edit({
-            position: item.position,
-            rotation: item.rotation,
-            scale: item.scale,
-            [key]: next,
-          });
+          edit(authoredPose({ ...item, [key]: next }));
         }
         field.value = next[i].toFixed(3);
       });
