@@ -101,6 +101,18 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/loaders/KTX2Loader.js",
     "three/addons/loaders/PVRLoader.js": prefix + "addons/loaders/PVRLoader.js",
     "three/addons/loaders/SVGLoader.js": prefix + "addons/loaders/SVGLoader.js",
+    "three/addons/loaders/FBXLoader.js": prefix + "addons/loaders/FBXLoader.js",
+    "three/addons/loaders/ColladaLoader.js":
+      prefix + "addons/loaders/ColladaLoader.js",
+    "three/addons/loaders/KMZLoader.js": prefix + "addons/loaders/KMZLoader.js",
+    "three/addons/loaders/USDLoader.js": prefix + "addons/loaders/USDLoader.js",
+    "three/addons/loaders/USDZLoader.js":
+      prefix + "addons/loaders/USDZLoader.js",
+    "three/addons/loaders/3MFLoader.js": prefix + "addons/loaders/3MFLoader.js",
+    "three/addons/loaders/AMFLoader.js": prefix + "addons/loaders/AMFLoader.js",
+    "three/addons/loaders/TDSLoader.js": prefix + "addons/loaders/TDSLoader.js",
+    "three/addons/loaders/VRMLLoader.js":
+      prefix + "addons/loaders/VRMLLoader.js",
     "three/addons/loaders/GLTFLoader.js":
       prefix + "addons/loaders/GLTFLoader.js",
     "three/addons/exporters/GLTFExporter.js":
@@ -115,7 +127,11 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/exporters/PLYExporter.js",
     "three/addons/exporters/STLExporter.js":
       prefix + "addons/exporters/STLExporter.js",
+    "three/addons/exporters/USDZExporter.js":
+      prefix + "addons/exporters/USDZExporter.js",
     "three/tsl": prefix + "tsl",
+    "three/addons/curves/CurveExtras.js":
+      prefix + "addons/curves/CurveExtras.js",
     "three/addons/curves/NURBSCurve.js": prefix + "addons/curves/NURBSCurve.js",
     "three/addons/curves/NURBSSurface.js":
       prefix + "addons/curves/NURBSSurface.js",

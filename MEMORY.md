@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Compat scene loaders, USDZExporter & CurveExtras**:
+  Added 11 `three/addons/*` routes (`FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, `CurveExtras` with all 14 curves), lifting live compat routes to 123 (`three/addons` 120/483, 0 `missingNames`, 0 `typeDifferences`). Scene loaders share `packages/fourjs/src/compat/addons/loaders/native-scene.ts` to convert instantiated native `@fourjs/scene` hierarchies into editable compat `Group`/`Mesh`/`LineSegments`/`Points` trees without external dependencies.
+
 - 2026-12-30 — **Compat WebGPU & TSL core parity**:
   Expanded `three/webgpu` to 467/637 (+13: `TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, storage buffer attributes/textures, `NodeMaterialObserver`, `NodeUtils`) and `three/tsl` to 492/819 (+68: `Color4`, bounded `Loop`/`Break`/`Continue` up to 256 iterations per axis, `Discard` via native coverage, 22 live `material*` accessors via a leaf compilation context, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters, `sample`, `defined`, uniform groups, builtin lighting contexts, `NodeUtils`), with 0 `typeDifferences`.
 

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 237 files
+- **packages/fourjs/compat**: 249 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10870,6 +10870,27 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/curves/CurveExtras.ts` - CurveExtras module
+
+**Internal Dependencies:**
+
+| File              | Imports   | Type   |
+| ----------------- | --------- | ------ |
+| `../../curves.js` | `Curve`   | Import |
+| `../../math.js`   | `Vector3` | Import |
+
+**Exports:**
+
+- Classes:
+
+  ```text
+  GrannyKnot, HeartCurve, VivianiCurve, KnotCurve, HelixCurve, TrefoilKnot, TorusKnot, CinquefoilKnot,
+  TrefoilPolynomialKnot, FigureEightPolynomialKnot, DecoratedTorusKnot4a, DecoratedTorusKnot4b,
+  DecoratedTorusKnot5a, DecoratedTorusKnot5c
+  ```
+
+---
+
 ### `packages/fourjs/src/compat/addons/curves/NURBSCurve.ts` - NURBSCurve module
 
 **Internal Dependencies:**
@@ -11172,6 +11193,22 @@ The codebase is organized into the following modules:
 
 - Classes: `STLExporter`
 - Interfaces: `STLExporterOptions`, `STLExporterOptionsBinary`, `STLExporterOptionsString`
+
+---
+
+### `packages/fourjs/src/compat/addons/exporters/USDZExporter.ts` - USDZExporter module
+
+**Internal Dependencies:**
+
+| File                | Imports               | Type               |
+| ------------------- | --------------------- | ------------------ |
+| `../../../usdz.js`  | `exportMeshSceneUsdz` | Import             |
+| `../../object3d.js` | `Object3D`            | Import (type-only) |
+
+**Exports:**
+
+- Classes: `USDZExporter`
+- Interfaces: `USDZExporterOptions`
 
 ---
 
@@ -11715,6 +11752,52 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/3MFLoader.ts` - 3MFLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                |
+| ---------------- | ----------------------------------------------------- |
+| `@fourjs/assets` | `createThreeMfLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../three-mf.js` | `instantiateThreeMf`                                    | Import             |
+| `../../object3d.js`    | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `ThreeMFLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/AMFLoader.ts` - AMFLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                            |
+| ---------------- | ------------------------------------------------- |
+| `@fourjs/assets` | `createAmfLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../amf.js`      | `instantiateAmf`                                        | Import             |
+| `../../object3d.js`    | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `AMFLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/BVHLoader.ts` - BVHLoader module
 
 **Workspace Dependencies:**
@@ -11737,6 +11820,30 @@ The codebase is organized into the following modules:
 
 - Classes: `BVHLoader`
 - Interfaces: `BVH`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts` - ColladaLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/assets` | `AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                 | Type               |
+| ---------------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../collada-images.js` | `createNativeColladaLoader`                             | Import             |
+| `../../object3d.js`          | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js`       | `ModelLoader`                                           | Import             |
+| `./native-scene.js`          | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `ColladaLoader`
+- Interfaces: `ColladaResult`
 
 ---
 
@@ -11803,6 +11910,29 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `EXRLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/FBXLoader.ts` - FBXLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                            |
+| ---------------- | ------------------------------------------------- |
+| `@fourjs/assets` | `createFbxLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../fbx.js`      | `instantiateFbx`                                        | Import             |
+| `../../object3d.js`    | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `FBXLoader`
 
 ---
 
@@ -11944,6 +12074,30 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `IESLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts` - KMZLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/assets` | `AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                         | Imports                                                 | Type               |
+| ---------------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../collada-images.js` | `createKmzSceneLoader`                                  | Import             |
+| `../../object3d.js`          | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js`       | `ModelLoader`                                           | Import             |
+| `./native-scene.js`          | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `KMZLoader`
+- Interfaces: `KMZResult`
 
 ---
 
@@ -12312,6 +12466,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/TDSLoader.ts` - TDSLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                            |
+| ---------------- | ------------------------------------------------- |
+| `@fourjs/assets` | `createTdsLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                 | Type               |
+| ---------------------- | ------------------------------------------------------- | ------------------ |
+| `../../../tds.js`      | `instantiateTds`                                        | Import             |
+| `../../object3d.js`    | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `TDSLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/TGALoader.ts` - TGALoader module
 
 **Workspace Dependencies:**
@@ -12352,6 +12529,44 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/USDLoader.ts` - USDLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/assets` | `AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                     | Imports                                                 | Type               |
+| ------------------------ | ------------------------------------------------------- | ------------------ |
+| `../../../usd-loader.js` | `createUsdSceneLoader`                                  | Import             |
+| `../../object3d.js`      | `Group`                                                 | Import (type-only) |
+| `./geometry-loader.js`   | `ModelLoader`                                           | Import             |
+| `./native-scene.js`      | `convertNativeScene, disposeCompatTree, toResponseBody` | Import             |
+
+**Exports:**
+
+- Classes: `USDLoader`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/USDZLoader.ts` - USDZLoader module
+
+**Internal Dependencies:**
+
+| File                | Imports     | Type               |
+| ------------------- | ----------- | ------------------ |
+| `./USDLoader.js`    | `USDLoader` | Import             |
+| `../../object3d.js` | `Group`     | Import (type-only) |
+
+**Exports:**
+
+- Classes: `USDZLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/VOXLoader.ts` - VOXLoader module
 
 **Workspace Dependencies:**
@@ -12379,6 +12594,29 @@ The codebase is organized into the following modules:
 - Classes: `VOXMesh`, `VOXData3DTexture`, `VOXLoader`
 - Interfaces: `Chunk`, `VOXLoaderResult`
 - Functions: `buildMesh`, `buildData3DTexture`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts` - VRMLLoader module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                             |
+| ---------------- | -------------------------------------------------- |
+| `@fourjs/assets` | `createVrmlLoader, AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                 | Type               |
+| ---------------------- | --------------------------------------- | ------------------ |
+| `../../../vrml.js`     | `instantiateVrml`                       | Import             |
+| `../../object3d.js`    | `Group`                                 | Import (type-only) |
+| `./geometry-loader.js` | `ModelLoader`                           | Import             |
+| `./native-scene.js`    | `convertNativeScene, disposeCompatTree` | Import             |
+
+**Exports:**
+
+- Classes: `VRMLLoader`
 
 ---
 
@@ -12539,6 +12777,41 @@ The codebase is organized into the following modules:
 
 - Types: `GltfCompatTexture`
 - Functions: `gltfExtras`, `gltfSurface`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/native-scene.ts` - Convert an instantiated native fourJS scene tree into an editable
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry`  | `BufferGeometry`                                                                             |
+| `@fourjs/materials` | `Material, StandardMaterial, UnlitMaterial`                                                  |
+| `@fourjs/render`    | `Line, Mesh, PointCloud`                                                                     |
+| `@fourjs/scene`     | `Bone, DirectionalLight, OrthographicCamera, PerspectiveCamera, PointLight, SpotLight, Node` |
+
+**Internal Dependencies:**
+
+| File                           | Imports                                     | Type   |
+| ------------------------------ | ------------------------------------------- | ------ |
+| `../../basic.js`               | `Color, MeshBasicMaterial`                  | Import |
+| `../../cameras.js`             | `OrthographicCamera, PerspectiveCamera`     | Import |
+| `../../geometry.js`            | `BufferGeometry`                            | Import |
+| `../../lights.js`              | `DirectionalLight, PointLight, SpotLight`   | Import |
+| `../../material.js`            | `DoubleSide, FrontSide, BackSide`           | Import |
+| `../../mesh.js`                | `Mesh`                                      | Import |
+| `../../object3d.js`            | `Group, Object3D`                           | Import |
+| `../../primitive-materials.js` | `LineBasicMaterial, PointsMaterial`         | Import |
+| `../../primitives.js`          | `LineSegments, Points`                      | Import |
+| `../../skinning.js`            | `Bone`                                      | Import |
+| `../../standard.js`            | `MeshStandardMaterial`                      | Import |
+| `../../texture.js`             | `DataTexture, RGBAFormat, UnsignedByteType` | Import |
+| `./geometry-loader.js`         | `geometryWithVertexColors`                  | Import |
+
+**Exports:**
+
+- Functions: `convertNativeScene`, `disposeCompatTree`, `toResponseBody`
 
 ---
 
@@ -37207,48 +37480,48 @@ The codebase is organized into the following modules:
 
 ### File Import/Export Matrix
 
-| File                                            | Imports From | Exports To |
-| ----------------------------------------------- | ------------ | ---------- |
-| `packages/render/src/index`                     | 175 files    | 0 files    |
-| `packages/assets/src/index`                     | 101 files    | 0 files    |
-| `packages/geometry/src/index`                   | 97 files     | 0 files    |
-| `packages/materials/src/index`                  | 85 files     | 0 files    |
-| `packages/geometry/src/buffer-geometry`         | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/math`               | 2 files      | 67 files   |
-| `packages/fourjs/src/compat/geometry`           | 10 files     | 58 files   |
-| `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
-| `packages/render/src/render-target`             | 3 files      | 60 files   |
-| `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
-| `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
-| `packages/fourjs/src/compat/basic`              | 5 files      | 53 files   |
-| `packages/fourjs/src/compat/three`              | 56 files     | 1 file     |
-| `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/fourjs/src/compat/object3d`           | 6 files      | 48 files   |
-| `packages/fourjs/src/compat/texture`            | 7 files      | 46 files   |
-| `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
-| `packages/assets/src/model-package`             | 0 files      | 52 files   |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
-| `packages/render/src/effect-pass`               | 3 files      | 47 files   |
-| `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/render-webgpu/src/webgpu-renderer`    | 37 files     | 12 files   |
-| `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
-| `packages/math/src/index`                       | 44 files     | 0 files    |
-| `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
-| `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
-| `packages/fourjs/src/compat/constants`          | 1 file       | 37 files   |
-| `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
-| `packages/fourjs/src/compat/mesh`               | 7 files      | 29 files   |
-| `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/fourjs/src/compat/loaders`            | 33 files     | 1 file     |
-| `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
-| `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
+| File                                                        | Imports From | Exports To |
+| ----------------------------------------------------------- | ------------ | ---------- |
+| `packages/render/src/index`                                 | 175 files    | 0 files    |
+| `packages/assets/src/index`                                 | 101 files    | 0 files    |
+| `packages/geometry/src/index`                               | 97 files     | 0 files    |
+| `packages/materials/src/index`                              | 85 files     | 0 files    |
+| `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 68 files   |
+| `packages/fourjs/src/compat/geometry`                       | 10 files     | 59 files   |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 59 files   |
+| `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
+| `packages/render/src/render-target`                         | 3 files      | 60 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 54 files   |
+| `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
+| `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
+| `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
+| `packages/render/src/texture`                               | 3 files      | 53 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 47 files   |
+| `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
+| `packages/assets/src/model-package`                         | 0 files      | 52 files   |
+| `packages/ui/src/editor/model/uri-events`                   | 1 file       | 51 files   |
+| `packages/render/src/effect-pass`                           | 3 files      | 47 files   |
+| `packages/render-webgpu/src/index`                          | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-renderer`                | 37 files     | 12 files   |
+| `packages/render-webgpu/src/webgpu-device`                  | 0 files      | 48 files   |
+| `packages/assets/src/bounded-body`                          | 0 files      | 44 files   |
+| `packages/math/src/index`                                   | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`                        | 40 files     | 3 files    |
+| `packages/assets/src/mesh-loader-support`                   | 2 files      | 38 files   |
+| `packages/render-webgl/src/index`                           | 40 files     | 0 files    |
+| `packages/ui/src/editor/model/text-model-types`             | 4 files      | 36 files   |
+| `packages/fourjs/src/compat/constants`                      | 1 file       | 37 files   |
+| `packages/render-webgl/src/webgl-renderer`                  | 27 files     | 11 files   |
+| `packages/ui/src/editor/model/primitives`                   | 0 files      | 38 files   |
+| `packages/fourjs/src/compat/mesh`                           | 7 files      | 30 files   |
+| `packages/scene/src/index`                                  | 36 files     | 0 files    |
+| `packages/fourjs/src/compat/loaders`                        | 33 files     | 1 file     |
+| `packages/animation/src/index`                              | 33 files     | 0 files    |
+| `packages/render/src/renderer`                              | 7 files      | 26 files   |
+| `packages/ui/src/editor/code-editor-session`                | 29 files     | 2 files    |
+| `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 26 files   |
+| `packages/fourjs/src/exports/importers`                     | 28 files     | 1 file     |
 
 ---
 
@@ -37383,7 +37656,7 @@ graph TD
         N62[FlyControls]
         N63[MapControls]
         N64[OrbitControls]
-        N65[...227 more]
+        N65[...239 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -37794,17 +38067,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4772    |
+| Total Source Files          | 4785    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1208157 |
-| Total Exports               | 15743   |
+| Total Lines of Code         | 1209528 |
+| Total Exports               | 15773   |
 | Total Re-exports            | 5577    |
-| Total Classes               | 1042    |
-| Total Interfaces            | 2056    |
-| Total Functions             | 4073    |
+| Total Classes               | 1066    |
+| Total Interfaces            | 2059    |
+| Total Functions             | 4076    |
 | Total Type Guards           | 79      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2352    |
+| Type-only Imports           | 2366    |
 | Runtime Cyclic Components   | 1       |
 | Type-only Cyclic Components | 18      |
 | Files in Runtime Cycles     | 2       |

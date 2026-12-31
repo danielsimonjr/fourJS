@@ -10,21 +10,21 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3811
+**Total files**: 3823
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 1510 | A `src/` file in the module graph, reachable from a root. |
-| `build-entry` | 187 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
+| `reachable` | 1511 | A `src/` file in the module graph, reachable from a root. |
+| `build-entry` | 198 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only` | 4 | A `src/` file not reachable from src roots but imported by a test. |
 | `orphan` | 0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate). |
 | `test` | 1945 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`). |
 | `tool` | 6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements. |
 | `config` | 19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root). |
 | `example` | 140 | An `examples/` or `docs/` reference/illustration source. |
-| **Total** | **3811** | |
+| **Total** | **3823** | |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | --- | --: |
 | `config` | 19 |
 | `examples` | 140 |
-| `src` | 1701 |
+| `src` | 1713 |
 | `tests` | 1945 |
 | `tools` | 6 |
 
@@ -66,7 +66,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/text` | 74 |
 | `@fourjs/ui` | 139 |
 | `@fourjs/wasm-kernels` | 24 |
-| `fourJS` | 681 |
+| `fourJS` | 693 |
 
 ## All files
 
@@ -790,6 +790,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/controls/PointerLockControls.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/controls/TrackballControls.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/controls/TransformControls.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/curves/CurveExtras.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/curves/nurbs-support.ts` | fourJS | src | reachable |
 | `packages/fourjs/src/compat/addons/curves/NURBSCurve.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/curves/NURBSSurface.ts` | fourJS | src | build-entry |
@@ -806,6 +807,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/exporters/STLExporter.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/exporters/texture-read.ts` | fourJS | src | reachable |
+| `packages/fourjs/src/compat/addons/exporters/USDZExporter.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/geometries/BoxLineGeometry.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/geometries/ConvexGeometry.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/geometries/DecalGeometry.ts` | fourJS | src | build-entry |
@@ -832,11 +834,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/lines/Wireframe.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/lines/WireframeGeometry2.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/3MFLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/AMFLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/BVHLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/color-tables.ts` | fourJS | src | reachable |
 | `packages/fourjs/src/compat/addons/loaders/DDSLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/EXRLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/FBXLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/FontLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts` | fourJS | src | reachable |
@@ -846,6 +852,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/HDRLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/IESLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/KMZLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/KTXLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts` | fourJS | src | build-entry |
@@ -854,6 +861,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/loaders/MD2Loader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/MDDLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/MTLLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/native-scene.ts` | fourJS | src | reachable |
 | `packages/fourjs/src/compat/addons/loaders/numeric-texture.ts` | fourJS | src | reachable |
 | `packages/fourjs/src/compat/addons/loaders/OBJLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/PCDLoader.ts` | fourJS | src | build-entry |
@@ -863,9 +871,13 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/fourjs/src/compat/addons/loaders/RGBELoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/STLLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/SVGLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/TDSLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/TGALoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/USDLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/USDZLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/VOXLoader.ts` | fourJS | src | build-entry |
+| `packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/VTKLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts` | fourJS | src | build-entry |
 | `packages/fourjs/src/compat/addons/math/Capsule.ts` | fourJS | src | build-entry |

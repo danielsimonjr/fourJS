@@ -589,6 +589,50 @@
     "./compat/addons/helpers/RectAreaLightHelper.js": {
       "types": "./dist/compat/addons/helpers/RectAreaLightHelper.d.ts",
       "import": "./dist/compat/addons/helpers/RectAreaLightHelper.js"
+    },
+    "./compat/addons/curves/CurveExtras.js": {
+      "types": "./dist/compat/addons/curves/CurveExtras.d.ts",
+      "import": "./dist/compat/addons/curves/CurveExtras.js"
+    },
+    "./compat/addons/exporters/USDZExporter.js": {
+      "types": "./dist/compat/addons/exporters/USDZExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/USDZExporter.js"
+    },
+    "./compat/addons/loaders/FBXLoader.js": {
+      "types": "./dist/compat/addons/loaders/FBXLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/FBXLoader.js"
+    },
+    "./compat/addons/loaders/ColladaLoader.js": {
+      "types": "./dist/compat/addons/loaders/ColladaLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/ColladaLoader.js"
+    },
+    "./compat/addons/loaders/KMZLoader.js": {
+      "types": "./dist/compat/addons/loaders/KMZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/KMZLoader.js"
+    },
+    "./compat/addons/loaders/USDLoader.js": {
+      "types": "./dist/compat/addons/loaders/USDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/USDLoader.js"
+    },
+    "./compat/addons/loaders/USDZLoader.js": {
+      "types": "./dist/compat/addons/loaders/USDZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/USDZLoader.js"
+    },
+    "./compat/addons/loaders/3MFLoader.js": {
+      "types": "./dist/compat/addons/loaders/3MFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/3MFLoader.js"
+    },
+    "./compat/addons/loaders/AMFLoader.js": {
+      "types": "./dist/compat/addons/loaders/AMFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/AMFLoader.js"
+    },
+    "./compat/addons/loaders/TDSLoader.js": {
+      "types": "./dist/compat/addons/loaders/TDSLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TDSLoader.js"
+    },
+    "./compat/addons/loaders/VRMLLoader.js": {
+      "types": "./dist/compat/addons/loaders/VRMLLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VRMLLoader.js"
     }
   },
   "files": [

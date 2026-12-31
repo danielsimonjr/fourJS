@@ -22660,6 +22660,54 @@
         "exports": ["forward"],
         "functions": ["forward"]
       },
+      "packages/fourjs/src/compat/addons/curves/CurveExtras.ts": {
+        "description": "CurveExtras module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../curves.js",
+            "imports": ["Curve"]
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Vector3"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "GrannyKnot",
+          "HeartCurve",
+          "VivianiCurve",
+          "KnotCurve",
+          "HelixCurve",
+          "TrefoilKnot",
+          "TorusKnot",
+          "CinquefoilKnot",
+          "TrefoilPolynomialKnot",
+          "FigureEightPolynomialKnot",
+          "DecoratedTorusKnot4a",
+          "DecoratedTorusKnot4b",
+          "DecoratedTorusKnot5a",
+          "DecoratedTorusKnot5c"
+        ],
+        "classes": [
+          "GrannyKnot",
+          "HeartCurve",
+          "VivianiCurve",
+          "KnotCurve",
+          "HelixCurve",
+          "TrefoilKnot",
+          "TorusKnot",
+          "CinquefoilKnot",
+          "TrefoilPolynomialKnot",
+          "FigureEightPolynomialKnot",
+          "DecoratedTorusKnot4a",
+          "DecoratedTorusKnot4b",
+          "DecoratedTorusKnot5a",
+          "DecoratedTorusKnot5c"
+        ]
+      },
       "packages/fourjs/src/compat/addons/curves/NURBSCurve.ts": {
         "description": "NURBSCurve module",
         "externalDependencies": [],
@@ -23223,6 +23271,26 @@
           "STLExporterOptionsBinary",
           "STLExporterOptionsString"
         ]
+      },
+      "packages/fourjs/src/compat/addons/exporters/USDZExporter.ts": {
+        "description": "USDZExporter module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../usdz.js",
+            "imports": ["exportMeshSceneUsdz"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["USDZExporter"],
+        "classes": ["USDZExporter"],
+        "interfaces": ["USDZExporterOptions"]
       },
       "packages/fourjs/src/compat/addons/exporters/mesh-export.ts": {
         "description": "mesh-export module",
@@ -24032,6 +24100,84 @@
         "workspaceDependencies": [],
         "exports": ["Wireframe"]
       },
+      "packages/fourjs/src/compat/addons/loaders/3MFLoader.ts": {
+        "description": "3MFLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../three-mf.js",
+            "imports": ["instantiateThreeMf"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": [
+              "createThreeMfLoader",
+              "AssetLoadOptions",
+              "AssetManager"
+            ]
+          }
+        ],
+        "exports": ["ThreeMFLoader"],
+        "classes": ["ThreeMFLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/AMFLoader.ts": {
+        "description": "AMFLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../amf.js",
+            "imports": ["instantiateAmf"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createAmfLoader", "AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["AMFLoader"],
+        "classes": ["AMFLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts": {
         "description": "BVHLoader module",
         "externalDependencies": [],
@@ -24079,6 +24225,44 @@
         "exports": ["BVHLoader"],
         "classes": ["BVHLoader"],
         "interfaces": ["BVH"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts": {
+        "description": "ColladaLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../collada-images.js",
+            "imports": ["createNativeColladaLoader"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["ColladaLoader"],
+        "classes": ["ColladaLoader"],
+        "interfaces": ["ColladaResult"]
       },
       "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts": {
         "description": "DDSLoader module",
@@ -24167,6 +24351,43 @@
         ],
         "exports": ["EXRLoader"],
         "classes": ["EXRLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/FBXLoader.ts": {
+        "description": "FBXLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../fbx.js",
+            "imports": ["instantiateFbx"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createFbxLoader", "AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["FBXLoader"],
+        "classes": ["FBXLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/FontLoader.ts": {
         "description": "FontLoader module",
@@ -24405,6 +24626,44 @@
         ],
         "exports": ["IESLoader"],
         "classes": ["IESLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/KMZLoader.ts": {
+        "description": "KMZLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../collada-images.js",
+            "imports": ["createKmzSceneLoader"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["KMZLoader"],
+        "classes": ["KMZLoader"],
+        "interfaces": ["KMZResult"]
       },
       "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts": {
         "description": "Loads raw Vulkan-format, GPU block-compressed (BC/ETC2/ASTC), and Basis Universal",
@@ -24985,6 +25244,43 @@
         "classes": ["SVGLoader"],
         "interfaces": ["SVGStrokeStyle", "SVGResult"]
       },
+      "packages/fourjs/src/compat/addons/loaders/TDSLoader.ts": {
+        "description": "TDSLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tds.js",
+            "imports": ["instantiateTds"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createTdsLoader", "AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["TDSLoader"],
+        "classes": ["TDSLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/TGALoader.ts": {
         "description": "TGALoader module",
         "externalDependencies": [],
@@ -25024,6 +25320,62 @@
         ],
         "exports": ["TIFFLoader"],
         "classes": ["TIFFLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/USDLoader.ts": {
+        "description": "USDLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../usd-loader.js",
+            "imports": ["createUsdSceneLoader"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": [
+              "convertNativeScene",
+              "disposeCompatTree",
+              "toResponseBody"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["USDLoader"],
+        "classes": ["USDLoader"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/USDZLoader.ts": {
+        "description": "USDZLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./USDLoader.js",
+            "imports": ["USDLoader"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["USDZLoader"],
+        "classes": ["USDZLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts": {
         "description": "VOXLoader module",
@@ -25093,6 +25445,39 @@
         "classes": ["VOXMesh", "VOXData3DTexture", "VOXLoader"],
         "interfaces": ["Chunk", "VOXLoaderResult"],
         "functions": ["buildMesh", "buildData3DTexture"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts": {
+        "description": "VRMLLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../vrml.js",
+            "imports": ["instantiateVrml"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group"],
+            "typeOnly": true
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["ModelLoader"]
+          },
+          {
+            "file": "./native-scene.js",
+            "imports": ["convertNativeScene", "disposeCompatTree"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["createVrmlLoader", "AssetLoadOptions", "AssetManager"]
+          }
+        ],
+        "exports": ["VRMLLoader"],
+        "classes": ["VRMLLoader"]
       },
       "packages/fourjs/src/compat/addons/loaders/VTKLoader.ts": {
         "description": "VTKLoader module",
@@ -25414,6 +25799,105 @@
         ],
         "exports": ["gltfExtras", "gltfSurface"],
         "functions": ["gltfExtras", "gltfSurface"]
+      },
+      "packages/fourjs/src/compat/addons/loaders/native-scene.ts": {
+        "description": "Convert an instantiated native fourJS scene tree into an editable",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color", "MeshBasicMaterial"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["OrthographicCamera", "PerspectiveCamera"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "file": "../../lights.js",
+            "imports": ["DirectionalLight", "PointLight", "SpotLight"]
+          },
+          {
+            "file": "../../material.js",
+            "imports": ["DoubleSide", "FrontSide", "BackSide"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Group", "Object3D"]
+          },
+          {
+            "file": "../../primitive-materials.js",
+            "imports": ["LineBasicMaterial", "PointsMaterial"]
+          },
+          {
+            "file": "../../primitives.js",
+            "imports": ["LineSegments", "Points"]
+          },
+          {
+            "file": "../../skinning.js",
+            "imports": ["Bone"]
+          },
+          {
+            "file": "../../standard.js",
+            "imports": ["MeshStandardMaterial"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["DataTexture", "RGBAFormat", "UnsignedByteType"]
+          },
+          {
+            "file": "./geometry-loader.js",
+            "imports": ["geometryWithVertexColors"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/geometry",
+            "directory": "packages/geometry",
+            "imports": ["BufferGeometry"]
+          },
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": ["Material", "StandardMaterial", "UnlitMaterial"]
+          },
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["Line", "Mesh", "PointCloud"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": [
+              "Bone",
+              "DirectionalLight",
+              "OrthographicCamera",
+              "PerspectiveCamera",
+              "PointLight",
+              "SpotLight",
+              "Node"
+            ]
+          }
+        ],
+        "exports": [
+          "convertNativeScene",
+          "disposeCompatTree",
+          "toResponseBody"
+        ],
+        "functions": [
+          "convertNativeScene",
+          "disposeCompatTree",
+          "toResponseBody"
+        ]
       },
       "packages/fourjs/src/compat/addons/loaders/numeric-texture.ts": {
         "description": "numeric-texture module",
@@ -89009,6 +89493,7 @@
         "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
         "packages/fourjs/src/compat/addons/controls/gestures.ts",
         "packages/fourjs/src/compat/addons/controls/navigation.ts",
+        "packages/fourjs/src/compat/addons/curves/CurveExtras.ts",
         "packages/fourjs/src/compat/addons/curves/NURBSCurve.ts",
         "packages/fourjs/src/compat/addons/curves/NURBSSurface.ts",
         "packages/fourjs/src/compat/addons/curves/NURBSUtils.ts",
@@ -89023,6 +89508,7 @@
         "packages/fourjs/src/compat/addons/exporters/OBJExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/PLYExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/STLExporter.ts",
+        "packages/fourjs/src/compat/addons/exporters/USDZExporter.ts",
         "packages/fourjs/src/compat/addons/exporters/mesh-export.ts",
         "packages/fourjs/src/compat/addons/exporters/texture-read.ts",
         "packages/fourjs/src/compat/addons/geometries/BoxLineGeometry.ts",
@@ -89051,16 +89537,21 @@
         "packages/fourjs/src/compat/addons/lines/webgpu/Line2.ts",
         "packages/fourjs/src/compat/addons/lines/webgpu/LineSegments2.ts",
         "packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts",
+        "packages/fourjs/src/compat/addons/loaders/3MFLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/AMFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/DDSLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/DRACOLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/EXRLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/FBXLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/FontLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/GCodeLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/HDRCubeTextureLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/HDRLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/IESLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/KMZLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
         "packages/fourjs/src/compat/addons/loaders/KTXLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/LUT3dlLoader.ts",
@@ -89077,15 +89568,20 @@
         "packages/fourjs/src/compat/addons/loaders/RGBELoader.ts",
         "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/TDSLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/USDLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/USDZLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/VTKLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/color-tables.ts",
         "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+        "packages/fourjs/src/compat/addons/loaders/native-scene.ts",
         "packages/fourjs/src/compat/addons/loaders/numeric-texture.ts",
         "packages/fourjs/src/compat/addons/math/Capsule.ts",
         "packages/fourjs/src/compat/addons/math/ColorConverter.ts",

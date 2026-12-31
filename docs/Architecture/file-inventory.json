@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3811,
+  "totalFiles": 3823,
   "byDisposition": {
-    "reachable": 1510,
-    "build-entry": 187,
+    "reachable": 1511,
+    "build-entry": 198,
     "test-only": 4,
     "orphan": 0,
     "test": 1945,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1701,
+    "src": 1713,
     "tests": 1945
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 681,
+    "fourJS": 693,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5075,6 +5075,13 @@
       "loc": 472
     },
     {
+      "file": "packages/fourjs/src/compat/addons/curves/CurveExtras.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 293
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/curves/nurbs-support.ts",
       "package": "fourJS",
       "area": "src",
@@ -5185,6 +5192,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 81
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/exporters/USDZExporter.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 49
     },
     {
       "file": "packages/fourjs/src/compat/addons/geometries/BoxLineGeometry.ts",
@@ -5369,11 +5383,32 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/3MFLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 49
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/AMFLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 58
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/BVHLoader.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 126
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/ColladaLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 65
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/color-tables.ts",
@@ -5402,6 +5437,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 54
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/FBXLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 60
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/FontLoader.ts",
@@ -5467,6 +5509,13 @@
       "loc": 56
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/KMZLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 58
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5521,6 +5570,13 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 124
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/native-scene.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 295
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/numeric-texture.ts",
@@ -5586,6 +5642,13 @@
       "loc": 355
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/TDSLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 45
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5600,11 +5663,32 @@
       "loc": 20
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/USDLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 53
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/USDZLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 20
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/VOXLoader.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 190
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/loaders/VRMLLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 41
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/VTKLoader.ts",
@@ -5849,7 +5933,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 208
+      "loc": 224
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

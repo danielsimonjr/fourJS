@@ -42,6 +42,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/controls/PointerLockControls.js`   | `./compat/addons/controls/PointerLockControls.js`   |
 | `three/addons/controls/TrackballControls.js`     | `./compat/addons/controls/TrackballControls.js`     |
 | `three/addons/controls/TransformControls.js`     | `./compat/addons/controls/TransformControls.js`     |
+| `three/addons/curves/CurveExtras.js`             | `./compat/addons/curves/CurveExtras.js`             |
 | `three/addons/curves/NURBSCurve.js`              | `./compat/addons/curves/NURBSCurve.js`              |
 | `three/addons/curves/NURBSSurface.js`            | `./compat/addons/curves/NURBSSurface.js`            |
 | `three/addons/curves/NURBSUtils.js`              | `./compat/addons/curves/NURBSUtils.js`              |
@@ -55,6 +56,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/exporters/OBJExporter.js`          | `./compat/addons/exporters/OBJExporter.js`          |
 | `three/addons/exporters/PLYExporter.js`          | `./compat/addons/exporters/PLYExporter.js`          |
 | `three/addons/exporters/STLExporter.js`          | `./compat/addons/exporters/STLExporter.js`          |
+| `three/addons/exporters/USDZExporter.js`         | `./compat/addons/exporters/USDZExporter.js`         |
 | `three/addons/geometries/BoxLineGeometry.js`     | `./compat/addons/geometries/BoxLineGeometry.js`     |
 | `three/addons/geometries/ConvexGeometry.js`      | `./compat/addons/geometries/ConvexGeometry.js`      |
 | `three/addons/geometries/DecalGeometry.js`       | `./compat/addons/geometries/DecalGeometry.js`       |
@@ -74,16 +76,21 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/lines/webgpu/Line2.js`             | `./compat/addons/lines/webgpu/Line2.js`             |
 | `three/addons/lines/webgpu/LineSegments2.js`     | `./compat/addons/lines/webgpu/LineSegments2.js`     |
 | `three/addons/lines/webgpu/Wireframe.js`         | `./compat/addons/lines/webgpu/Wireframe.js`         |
+| `three/addons/loaders/3MFLoader.js`              | `./compat/addons/loaders/3MFLoader.js`              |
+| `three/addons/loaders/AMFLoader.js`              | `./compat/addons/loaders/AMFLoader.js`              |
 | `three/addons/loaders/BVHLoader.js`              | `./compat/addons/loaders/BVHLoader.js`              |
+| `three/addons/loaders/ColladaLoader.js`          | `./compat/addons/loaders/ColladaLoader.js`          |
 | `three/addons/loaders/DDSLoader.js`              | `./compat/addons/loaders/DDSLoader.js`              |
 | `three/addons/loaders/DRACOLoader.js`            | `./compat/addons/loaders/DRACOLoader.js`            |
 | `three/addons/loaders/EXRLoader.js`              | `./compat/addons/loaders/EXRLoader.js`              |
+| `three/addons/loaders/FBXLoader.js`              | `./compat/addons/loaders/FBXLoader.js`              |
 | `three/addons/loaders/FontLoader.js`             | `./compat/addons/loaders/FontLoader.js`             |
 | `three/addons/loaders/GCodeLoader.js`            | `./compat/addons/loaders/GCodeLoader.js`            |
 | `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
 | `three/addons/loaders/HDRCubeTextureLoader.js`   | `./compat/addons/loaders/HDRCubeTextureLoader.js`   |
 | `three/addons/loaders/HDRLoader.js`              | `./compat/addons/loaders/HDRLoader.js`              |
 | `three/addons/loaders/IESLoader.js`              | `./compat/addons/loaders/IESLoader.js`              |
+| `three/addons/loaders/KMZLoader.js`              | `./compat/addons/loaders/KMZLoader.js`              |
 | `three/addons/loaders/KTXLoader.js`              | `./compat/addons/loaders/KTXLoader.js`              |
 | `three/addons/loaders/KTX2Loader.js`             | `./compat/addons/loaders/KTX2Loader.js`             |
 | `three/addons/loaders/LUT3dlLoader.js`           | `./compat/addons/loaders/LUT3dlLoader.js`           |
@@ -98,6 +105,10 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/loaders/PDBLoader.js`              | `./compat/addons/loaders/PDBLoader.js`              |
 | `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
 | `three/addons/loaders/PVRLoader.js`              | `./compat/addons/loaders/PVRLoader.js`              |
+| `three/addons/loaders/TDSLoader.js`              | `./compat/addons/loaders/TDSLoader.js`              |
+| `three/addons/loaders/USDLoader.js`              | `./compat/addons/loaders/USDLoader.js`              |
+| `three/addons/loaders/USDZLoader.js`             | `./compat/addons/loaders/USDZLoader.js`             |
+| `three/addons/loaders/VRMLLoader.js`             | `./compat/addons/loaders/VRMLLoader.js`             |
 | `three/addons/loaders/RGBELoader.js`             | `./compat/addons/loaders/RGBELoader.js`             |
 | `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
 | `three/addons/loaders/SVGLoader.js`              | `./compat/addons/loaders/SVGLoader.js`              |
@@ -139,7 +150,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/postprocessing/UnrealBloomPass.js` | `./compat/addons/postprocessing/UnrealBloomPass.js` |
 | `three/addons/utils/BufferGeometryUtils.js`      | `./compat/addons/utils/BufferGeometryUtils.js`      |
 
-On 2026-12-30 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 467 of 637 on `three/webgpu` and 492 of 819 on `three/tsl`. All 109 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-30 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 467 of 637 on `three/webgpu` and 492 of 819 on `three/tsl`. All 120 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 `three/webgpu` also exports `TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, and `NodeUtils`. `three/tsl` includes bounded `Loop`/`Break`/`Continue` (unrolled up to 256 iterations per dimension inside `Fn`), `Discard` (via native fragment coverage), live `material*` property accessors, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_Uv`/`LTC_Evaluate`/`LTC_Evaluate_Volume`, planar and point shadow filters (`BasicShadowFilter`, `BasicPointShadowFilter`, `PCFShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`), `sample`, `defined`, `Color4`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, and `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`.
 

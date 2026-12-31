@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility scene loaders, USDZExporter and CurveExtras
+
+- Add 11 `three/addons/*` routes backed by native `@fourjs/assets` and `fourJS` scene decoders/exporters: `FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, and `CurveExtras` (all 14 r187 parametric curves, bringing `three/addons/curves/` to 5/5).
+
 ### 2026-12-30 — Compatibility WebGPU and TSL core parity
 
 - Add `three/webgpu` exports: `TSL` namespace, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, and `NodeUtils`.

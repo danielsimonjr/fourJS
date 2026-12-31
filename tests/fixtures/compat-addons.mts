@@ -1301,3 +1301,56 @@ export function webgpuAndTslCore(renderer: WebGPURenderer) {
     hash,
   };
 }
+
+import {
+  GrannyKnot,
+  HeartCurve,
+  HelixCurve,
+  TorusKnot,
+} from "three/addons/curves/CurveExtras.js";
+import { USDZExporter } from "three/addons/exporters/USDZExporter.js";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { ColladaLoader } from "three/addons/loaders/ColladaLoader.js";
+import { KMZLoader } from "three/addons/loaders/KMZLoader.js";
+import { USDLoader } from "three/addons/loaders/USDLoader.js";
+import { USDZLoader } from "three/addons/loaders/USDZLoader.js";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { AMFLoader } from "three/addons/loaders/AMFLoader.js";
+import { TDSLoader } from "three/addons/loaders/TDSLoader.js";
+import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
+
+export async function sceneLoadersAndCurveExtras(
+  scene: Scene,
+  bytes: ArrayBuffer,
+  text: string,
+) {
+  const curves = [
+    new GrannyKnot(),
+    new HeartCurve(),
+    new HelixCurve(),
+    new TorusKnot(),
+  ];
+  const usdz = await new USDZExporter().parseAsync(scene);
+  const fbx = await new FBXLoader().parseAsync(text);
+  const dae = await new ColladaLoader().parseAsync(text);
+  const kmz = await new KMZLoader().parseAsync(bytes);
+  const usd = await new USDLoader().parseAsync(text);
+  const usdzLoaded = await new USDZLoader().parseAsync(bytes);
+  const threeMf = await new ThreeMFLoader().parseAsync(bytes);
+  const amf = await new AMFLoader().parseAsync(text);
+  const tds = new TDSLoader().parse(bytes);
+  const vrml = new VRMLLoader().parse(text);
+  return {
+    curves,
+    usdz,
+    fbx,
+    dae,
+    kmz,
+    usd,
+    usdzLoaded,
+    threeMf,
+    amf,
+    tds,
+    vrml,
+  };
+}
