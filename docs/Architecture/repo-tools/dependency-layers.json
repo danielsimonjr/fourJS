@@ -73996,6 +73996,35 @@
             "reExport": true
           },
           {
+            "file": "./language/toml-language-service.js",
+            "imports": [
+              "TOML_LANGUAGE_CONFIGURATION",
+              "TOML_MONARCH_LANGUAGE",
+              "analyzeTomlText",
+              "formatTomlText",
+              "registerTomlLanguage",
+              "registerTomlLanguageFeatures",
+              "TomlAnalysisResult",
+              "TomlLanguageFeaturesHandle",
+              "TomlLanguageFeaturesOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./workspace/editor-tabs.js",
+            "imports": [
+              "EditorTabGroupModel",
+              "EditorWorkbenchLayout",
+              "CloseAllTabsOptions",
+              "EditorTabEntry",
+              "EditorTabGroupChangeEvent",
+              "EditorTabGroupChangeReason",
+              "EditorWorkbenchChangeEvent",
+              "OpenEditorTabInput"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./code-editor.js",
             "imports": ["createEditor"]
           },
@@ -74529,6 +74558,23 @@
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
           "PythonLanguageFeaturesOptions",
+          "TOML_LANGUAGE_CONFIGURATION",
+          "TOML_MONARCH_LANGUAGE",
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures",
+          "TomlAnalysisResult",
+          "TomlLanguageFeaturesHandle",
+          "TomlLanguageFeaturesOptions",
+          "EditorTabGroupModel",
+          "EditorWorkbenchLayout",
+          "CloseAllTabsOptions",
+          "EditorTabEntry",
+          "EditorTabGroupChangeEvent",
+          "EditorTabGroupChangeReason",
+          "EditorWorkbenchChangeEvent",
+          "OpenEditorTabInput",
           "editor"
         ],
         "reExported": [
@@ -74994,7 +75040,24 @@
           "PythonAnalysisResult",
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
-          "PythonLanguageFeaturesOptions"
+          "PythonLanguageFeaturesOptions",
+          "TOML_LANGUAGE_CONFIGURATION",
+          "TOML_MONARCH_LANGUAGE",
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures",
+          "TomlAnalysisResult",
+          "TomlLanguageFeaturesHandle",
+          "TomlLanguageFeaturesOptions",
+          "EditorTabGroupModel",
+          "EditorWorkbenchLayout",
+          "CloseAllTabsOptions",
+          "EditorTabEntry",
+          "EditorTabGroupChangeEvent",
+          "EditorTabGroupChangeReason",
+          "EditorWorkbenchChangeEvent",
+          "OpenEditorTabInput"
         ],
         "constants": ["editor"]
       },
@@ -76676,6 +76739,89 @@
           "ITokensChangedEvent",
           "RevalidationResult"
         ]
+      },
+      "packages/ui/src/editor/language/toml-language-service.ts": {
+        "description": "Pure TypeScript built-in TOML language registration and language service for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["LanguageConfiguration", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./monarch-tokenizer.js",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "TOML_MONARCH_LANGUAGE",
+          "TOML_LANGUAGE_CONFIGURATION",
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures"
+        ],
+        "interfaces": [
+          "TomlAnalysisResult",
+          "TomlLanguageFeaturesOptions",
+          "TomlLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures"
+        ],
+        "constants": ["TOML_MONARCH_LANGUAGE", "TOML_LANGUAGE_CONFIGURATION"]
       },
       "packages/ui/src/editor/model/decorations.ts": {
         "description": "Model and editor decoration storage with edit-tracked range stickiness for",
@@ -78459,6 +78605,32 @@
         "enums": [
           "ContentWidgetPositionPreference",
           "OverlayWidgetPositionPreference"
+        ]
+      },
+      "packages/ui/src/editor/workspace/editor-tabs.ts": {
+        "description": "Multi-tab editor group and split workbench layout models for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../code-editor-types.js",
+            "imports": ["ICodeEditorViewState"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["EventSignal", "Uri", "EditorDisposable", "IEvent"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["EditorTabGroupModel", "EditorWorkbenchLayout"],
+        "classes": ["EditorTabGroupModel", "EditorWorkbenchLayout"],
+        "interfaces": [
+          "OpenEditorTabInput",
+          "EditorTabEntry",
+          "EditorTabGroupChangeEvent",
+          "CloseAllTabsOptions",
+          "EditorWorkbenchChangeEvent"
         ]
       }
     },
@@ -80966,6 +81138,7 @@
         "packages/ui/src/editor/language/snippets.ts",
         "packages/ui/src/editor/language/themes.ts",
         "packages/ui/src/editor/language/tokenization-controller.ts",
+        "packages/ui/src/editor/language/toml-language-service.ts",
         "packages/ui/src/editor/model/decorations.ts",
         "packages/ui/src/editor/model/diff-algorithm.ts",
         "packages/ui/src/editor/model/markers.ts",
@@ -80995,7 +81168,8 @@
         "packages/ui/src/editor/widgets/editor-widgets-host.ts",
         "packages/ui/src/editor/widgets/intellisense-controllers.ts",
         "packages/ui/src/editor/widgets/navigation-controllers.ts",
-        "packages/ui/src/editor/widgets/widget-managers.ts"
+        "packages/ui/src/editor/widgets/widget-managers.ts",
+        "packages/ui/src/editor/workspace/editor-tabs.ts"
       ]
     },
     {

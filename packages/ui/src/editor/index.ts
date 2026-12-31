@@ -611,6 +611,29 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  TOML_LANGUAGE_CONFIGURATION,
+  TOML_MONARCH_LANGUAGE,
+  analyzeTomlText,
+  formatTomlText,
+  registerTomlLanguage,
+  registerTomlLanguageFeatures,
+  type TomlAnalysisResult,
+  type TomlLanguageFeaturesHandle,
+  type TomlLanguageFeaturesOptions,
+} from "./language/toml-language-service.js";
+
+export {
+  EditorTabGroupModel,
+  EditorWorkbenchLayout,
+  type CloseAllTabsOptions,
+  type EditorTabEntry,
+  type EditorTabGroupChangeEvent,
+  type EditorTabGroupChangeReason,
+  type EditorWorkbenchChangeEvent,
+  type OpenEditorTabInput,
+} from "./workspace/editor-tabs.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";

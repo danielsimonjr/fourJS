@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4465,
+  "totalFiles": 4468,
   "byDisposition": {
-    "reachable": 1426,
+    "reachable": 1428,
     "build-entry": 109,
     "test-only": 4,
     "orphan": 12,
-    "test": 2631,
+    "test": 2632,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2631,
-    "src": 1551,
+    "tests": 2632,
+    "src": 1553,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 145,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -4388,7 +4388,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 246
+      "loc": 273
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -8497,7 +8497,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 561
+      "loc": 554
     },
     {
       "file": "packages/fourjs/tests/composite-tube-reference.test.mjs",
@@ -22623,7 +22623,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 686
+      "loc": 709
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22827,6 +22827,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 366
+    },
+    {
+      "file": "packages/ui/src/editor/language/toml-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 889
     },
     {
       "file": "packages/ui/src/editor/model/decorations.ts",
@@ -23037,6 +23044,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 747
+    },
+    {
+      "file": "packages/ui/src/editor/workspace/editor-tabs.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 641
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -23394,6 +23408,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 1922
+    },
+    {
+      "file": "packages/ui/tests/editor-workbench-tabs-toml-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 363
     },
     {
       "file": "packages/ui/tests/feedback.test.ts",

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1537
+  totalFiles: 1539
   totalModules: 33
-  totalExports: 9923
+  totalExports: 9948
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -66058,6 +66058,29 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           reExport: true
+        - file: ./language/toml-language-service.js
+          imports:
+            - TOML_LANGUAGE_CONFIGURATION
+            - TOML_MONARCH_LANGUAGE
+            - analyzeTomlText
+            - formatTomlText
+            - registerTomlLanguage
+            - registerTomlLanguageFeatures
+            - TomlAnalysisResult
+            - TomlLanguageFeaturesHandle
+            - TomlLanguageFeaturesOptions
+          reExport: true
+        - file: ./workspace/editor-tabs.js
+          imports:
+            - EditorTabGroupModel
+            - EditorWorkbenchLayout
+            - CloseAllTabsOptions
+            - EditorTabEntry
+            - EditorTabGroupChangeEvent
+            - EditorTabGroupChangeReason
+            - EditorWorkbenchChangeEvent
+            - OpenEditorTabInput
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -66523,6 +66546,23 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - TOML_LANGUAGE_CONFIGURATION
+        - TOML_MONARCH_LANGUAGE
+        - analyzeTomlText
+        - formatTomlText
+        - registerTomlLanguage
+        - registerTomlLanguageFeatures
+        - TomlAnalysisResult
+        - TomlLanguageFeaturesHandle
+        - TomlLanguageFeaturesOptions
+        - EditorTabGroupModel
+        - EditorWorkbenchLayout
+        - CloseAllTabsOptions
+        - EditorTabEntry
+        - EditorTabGroupChangeEvent
+        - EditorTabGroupChangeReason
+        - EditorWorkbenchChangeEvent
+        - OpenEditorTabInput
         - editor
       reExported:
         - SceneEditorSession
@@ -66988,6 +67028,23 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - TOML_LANGUAGE_CONFIGURATION
+        - TOML_MONARCH_LANGUAGE
+        - analyzeTomlText
+        - formatTomlText
+        - registerTomlLanguage
+        - registerTomlLanguageFeatures
+        - TomlAnalysisResult
+        - TomlLanguageFeaturesHandle
+        - TomlLanguageFeaturesOptions
+        - EditorTabGroupModel
+        - EditorWorkbenchLayout
+        - CloseAllTabsOptions
+        - EditorTabEntry
+        - EditorTabGroupChangeEvent
+        - EditorTabGroupChangeReason
+        - EditorWorkbenchChangeEvent
+        - OpenEditorTabInput
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -68485,6 +68542,76 @@ modules:
         - ITokensChangedRange
         - ITokensChangedEvent
         - RevalidationResult
+    packages/ui/src/editor/language/toml-language-service.ts:
+      description: Pure TypeScript built-in TOML language registration and language service for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-config.js
+          imports:
+            - LanguageConfiguration
+            - TextEdit
+          typeOnly: true
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./monarch-tokenizer.js
+          imports:
+            - IMonarchLanguage
+          typeOnly: true
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+      workspaceDependencies: []
+      exports:
+        - TOML_MONARCH_LANGUAGE
+        - TOML_LANGUAGE_CONFIGURATION
+        - analyzeTomlText
+        - formatTomlText
+        - registerTomlLanguage
+        - registerTomlLanguageFeatures
+      interfaces:
+        - TomlAnalysisResult
+        - TomlLanguageFeaturesOptions
+        - TomlLanguageFeaturesHandle
+      functions:
+        - analyzeTomlText
+        - formatTomlText
+        - registerTomlLanguage
+        - registerTomlLanguageFeatures
+      constants:
+        - TOML_MONARCH_LANGUAGE
+        - TOML_LANGUAGE_CONFIGURATION
     packages/ui/src/editor/model/decorations.ts:
       description: Model and editor decoration storage with edit-tracked range stickiness for
       externalDependencies: []
@@ -70072,6 +70199,34 @@ modules:
       enums:
         - ContentWidgetPositionPreference
         - OverlayWidgetPositionPreference
+    packages/ui/src/editor/workspace/editor-tabs.ts:
+      description: Multi-tab editor group and split workbench layout models for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../code-editor-types.js
+          imports:
+            - ICodeEditorViewState
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - EventSignal
+            - Uri
+            - EditorDisposable
+            - IEvent
+      workspaceDependencies: []
+      exports:
+        - EditorTabGroupModel
+        - EditorWorkbenchLayout
+      classes:
+        - EditorTabGroupModel
+        - EditorWorkbenchLayout
+      interfaces:
+        - OpenEditorTabInput
+        - EditorTabEntry
+        - EditorTabGroupChangeEvent
+        - CloseAllTabsOptions
+        - EditorWorkbenchChangeEvent
   packages/wasm-kernels:
     packages/wasm-kernels/src/arena.ts:
       description: Decodes a base64-encoded WebAssembly binary into a fresh `Uint8Array`.
@@ -72350,6 +72505,7 @@ dependencyGraph:
         - packages/ui/src/editor/language/snippets.ts
         - packages/ui/src/editor/language/themes.ts
         - packages/ui/src/editor/language/tokenization-controller.ts
+        - packages/ui/src/editor/language/toml-language-service.ts
         - packages/ui/src/editor/model/decorations.ts
         - packages/ui/src/editor/model/diff-algorithm.ts
         - packages/ui/src/editor/model/markers.ts
@@ -72380,6 +72536,7 @@ dependencyGraph:
         - packages/ui/src/editor/widgets/intellisense-controllers.ts
         - packages/ui/src/editor/widgets/navigation-controllers.ts
         - packages/ui/src/editor/widgets/widget-managers.ts
+        - packages/ui/src/editor/workspace/editor-tabs.ts
     - name: Packages/wasm-kernels
       files:
         - packages/wasm-kernels/src/arena.ts
@@ -72405,18 +72562,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1537
+  totalTypeScriptFiles: 1539
   totalModules: 33
-  totalLinesOfCode: 483013
-  totalExports: 9923
-  totalClasses: 853
-  totalInterfaces: 1842
-  totalFunctions: 2656
+  totalLinesOfCode: 484568
+  totalExports: 9948
+  totalClasses: 855
+  totalInterfaces: 1850
+  totalFunctions: 2660
   totalTypeGuards: 73
   totalEnums: 25
-  totalConstants: 1180
-  totalReExports: 5256
-  totalTypeOnlyImports: 1466
+  totalConstants: 1182
+  totalReExports: 5273
+  totalTypeOnlyImports: 1471
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0

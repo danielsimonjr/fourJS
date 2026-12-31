@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Multi-tab editor workbench layout and built-in TOML language service in `@fourjs/ui/editor`
+
+- Add `EditorTabGroupModel` and `EditorWorkbenchLayout` to `@fourjs/ui/editor` for preview/permanent/pinned tab management, MRU activation history, per-tab `ICodeEditorViewState` preservation, closed-tab reopen stack, bulk close actions, and split editor groups.
+- Add built-in pure TypeScript TOML language registration and language service (`TOML_MONARCH_LANGUAGE`, `TOML_LANGUAGE_CONFIGURATION`, `registerTomlLanguage`, `analyzeTomlText`, `formatTomlText`, `registerTomlLanguageFeatures`) with live diagnostics (duplicate keys/tables, empty/unclosed table headers, missing `=`, unclosed strings, unmatched inline brackets, §96 64-level nesting cap), nested outline symbols, folding ranges, canonical formatting, hover, key highlights, and completions without external workers.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

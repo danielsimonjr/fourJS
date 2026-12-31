@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4468,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14760
   },
   "modules": {
     "benchmarks": {
@@ -51016,6 +51016,34 @@
               "IContentWidget",
               "IOverlayWidget",
               "IViewZone"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/editor-workbench-tabs-toml-service.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/index.ts",
+            "imports": [
+              "CompletionTriggerKind",
+              "EditorTabGroupModel",
+              "EditorWorkbenchLayout",
+              "LanguageRegistry",
+              "MarkerService",
+              "ModelRegistry",
+              "Position",
+              "SymbolKind",
+              "TOML_LANGUAGE_CONFIGURATION",
+              "TOML_MONARCH_LANGUAGE",
+              "Uri",
+              "analyzeTomlText",
+              "formatTomlText",
+              "registerTomlLanguage",
+              "registerTomlLanguageFeatures"
             ],
             "typeOnly": false
           }
@@ -148471,6 +148499,35 @@
             "typeOnly": false
           },
           {
+            "file": "packages/ui/src/editor/language/toml-language-service.ts",
+            "imports": [
+              "TOML_LANGUAGE_CONFIGURATION",
+              "TOML_MONARCH_LANGUAGE",
+              "analyzeTomlText",
+              "formatTomlText",
+              "registerTomlLanguage",
+              "registerTomlLanguageFeatures",
+              "TomlAnalysisResult",
+              "TomlLanguageFeaturesHandle",
+              "TomlLanguageFeaturesOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/workspace/editor-tabs.ts",
+            "imports": [
+              "EditorTabGroupModel",
+              "EditorWorkbenchLayout",
+              "CloseAllTabsOptions",
+              "EditorTabEntry",
+              "EditorTabGroupChangeEvent",
+              "EditorTabGroupChangeReason",
+              "EditorWorkbenchChangeEvent",
+              "OpenEditorTabInput"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/editor/code-editor.ts",
             "imports": ["createEditor"],
             "typeOnly": false
@@ -149013,6 +149070,23 @@
           "PythonDeclaration",
           "PythonLanguageFeaturesHandle",
           "PythonLanguageFeaturesOptions",
+          "TOML_LANGUAGE_CONFIGURATION",
+          "TOML_MONARCH_LANGUAGE",
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures",
+          "TomlAnalysisResult",
+          "TomlLanguageFeaturesHandle",
+          "TomlLanguageFeaturesOptions",
+          "EditorTabGroupModel",
+          "EditorWorkbenchLayout",
+          "CloseAllTabsOptions",
+          "EditorTabEntry",
+          "EditorTabGroupChangeEvent",
+          "EditorTabGroupChangeReason",
+          "EditorWorkbenchChangeEvent",
+          "OpenEditorTabInput",
           "editor"
         ]
       },
@@ -150512,6 +150586,84 @@
           "ITokensChangedEvent",
           "RevalidationResult",
           "TokenizationController"
+        ]
+      },
+      "packages/ui/src/editor/language/toml-language-service.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/model/markers.ts",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/primitives.ts",
+            "imports": ["Range", "IPosition"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/model/text-model-types.ts",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["MarkerSeverity", "EditorDisposable"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/folding-indent.ts",
+            "imports": ["FoldingRangeKind", "FoldingRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-config.ts",
+            "imports": ["LanguageConfiguration", "TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/language-registry.ts",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/languages-facade.ts",
+            "imports": ["getDefaultLanguageRegistry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/editor/language/monarch-tokenizer.ts",
+            "imports": ["IMonarchLanguage"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/language/provider-types.ts",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "TomlAnalysisResult",
+          "TomlLanguageFeaturesOptions",
+          "TomlLanguageFeaturesHandle",
+          "TOML_MONARCH_LANGUAGE",
+          "TOML_LANGUAGE_CONFIGURATION",
+          "analyzeTomlText",
+          "formatTomlText",
+          "registerTomlLanguage",
+          "registerTomlLanguageFeatures"
         ]
       },
       "packages/ui/src/editor/model/decorations.ts": {
@@ -152114,6 +152266,32 @@
           "ManagedViewZone",
           "ViewZoneManager",
           "applyWorkspaceEdit"
+        ]
+      },
+      "packages/ui/src/editor/workspace/editor-tabs.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/ui/src/editor/code-editor-types.ts",
+            "imports": ["ICodeEditorViewState"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/editor/model/uri-events.ts",
+            "imports": ["EventSignal", "Uri", "EditorDisposable", "IEvent"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "OpenEditorTabInput",
+          "EditorTabEntry",
+          "EditorTabGroupChangeReason",
+          "EditorTabGroupChangeEvent",
+          "CloseAllTabsOptions",
+          "EditorWorkbenchChangeEvent",
+          "EditorTabGroupModel",
+          "EditorWorkbenchLayout"
         ]
       },
       "packages/ui/src/feedback.ts": {
@@ -154576,19 +154754,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4468,
+    "totalSourceFiles": 4468,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
+    "totalLinesOfCode": 1162262,
+    "totalExports": 14760,
     "entryRoots": 108,
-    "reachableFiles": 1535,
+    "reachableFiles": 1537,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2229,
+    "totalTypeOnlyImports": 2234,
     "noImporterFileCount": 12,
     "unusedExportsCount": 193,
     "circularDepsTruncated": false,
@@ -154596,13 +154774,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 876,
-    "totalInterfaces": 2015,
-    "totalFunctions": 3766,
+    "totalClasses": 878,
+    "totalInterfaces": 2023,
+    "totalFunctions": 3770,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2089,
-    "totalReExports": 5335
+    "totalConstants": 2091,
+    "totalReExports": 5352
   },
   "reachability": {
     "roots": [
@@ -154715,7 +154893,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1537,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",
