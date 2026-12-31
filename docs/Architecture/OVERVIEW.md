@@ -205,5 +205,5 @@ The graph includes tools, examples and tests. Run `bun run check-docs` to verify
 
 | Claim                | Value | Source                                                    |
 | -------------------- | ----- | --------------------------------------------------------- |
-| totalTypeScriptFiles | 4799  | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| entryRoots           | 205   | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalTypeScriptFiles | 4852  | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| entryRoots           | 248   | [dependency-graph.json](repo-tools/dependency-graph.json) |

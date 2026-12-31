@@ -641,11 +641,14 @@ export function fromExpression(value: ShaderExpression): TslNode {
   return node((b) => b.expression(value));
 }
 
+const uv0Node = /* @__PURE__ */ node((b) => b.attribute("uv"));
+const uv1Node = /* @__PURE__ */ node((b) => b.attribute("uv1"));
+
 /** Select a mesh UV channel or the screen UV on channel zero. */
 export function uv(index = 0): TslNode {
-  if (index !== 0 && index !== 1)
-    throw new RangeError("Only uv(0) and uv(1) are supported.");
-  return node((b) => b.attribute(index === 0 ? "uv" : "uv1"));
+  if (index === 0) return uv0Node;
+  if (index === 1) return uv1Node;
+  throw new RangeError("Only uv(0) and uv(1) are supported.");
 }
 
 /** A floating-point scalar, truncating a supplied vector to its first lane. */

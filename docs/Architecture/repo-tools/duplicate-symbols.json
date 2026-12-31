@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 132,
-    "totalSymbols": 7974,
-    "runtimeDuplicates": 112,
+    "duplicateCount": 155,
+    "totalSymbols": 8125,
+    "runtimeDuplicates": 130,
     "typeDuplicates": 8,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 112,
+      "TRUE_DUPLICATE": 130,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -61,6 +61,26 @@
       "packages/fourjs/src/compat/webgpu-core.ts",
       "packages/scene/src/group.ts"
     ],
+    "CSS2DObject": [
+      "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+      "packages/fourjs/src/css-renderer.ts"
+    ],
+    "CSS2DRenderer": [
+      "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+      "packages/fourjs/src/css-renderer.ts"
+    ],
+    "CSS3DObject": [
+      "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+      "packages/fourjs/src/css-renderer.ts"
+    ],
+    "CSS3DRenderer": [
+      "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+      "packages/fourjs/src/css-renderer.ts"
+    ],
+    "CSS3DSprite": [
+      "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+      "packages/fourjs/src/css-renderer.ts"
+    ],
     "CacheableGeometry": [
       "packages/render-webgl/src/gl-geometry.ts",
       "packages/render-webgpu/src/wgpu-geometry.ts"
@@ -103,7 +123,7 @@
       "packages/render/src/cube-camera.ts"
     ],
     "CubeRenderTarget": [
-      "packages/fourjs/src/compat/tsl.ts",
+      "packages/fourjs/src/compat/tsl-exports.ts",
       "packages/fourjs/src/compat/webgpu.ts",
       "packages/render/src/shader-quad-cube.ts"
     ],
@@ -163,6 +183,10 @@
       "packages/fourjs/src/compat/math.ts",
       "packages/render/src/frustum-array.ts"
     ],
+    "GlitchPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+      "packages/render/src/glitch-pass.ts"
+    ],
     "Group": [
       "packages/fourjs/src/compat/object3d.ts",
       "packages/scene/src/group.ts"
@@ -183,6 +207,14 @@
     "LODLevel": [
       "packages/fourjs/src/compat/lod.ts",
       "packages/scene/src/lod.ts"
+    ],
+    "Lensflare": [
+      "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+      "packages/render/src/lensflare.ts"
+    ],
+    "LensflareElement": [
+      "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+      "packages/render/src/lensflare.ts"
     ],
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
@@ -215,6 +247,10 @@
     "NodeMaterial": [
       "packages/fourjs/src/compat/node-material.ts",
       "packages/materials/src/node-material.ts"
+    ],
+    "NodeType": [
+      "packages/fourjs/src/compat/tsl-node-meta.ts",
+      "packages/scene/src/node.ts"
     ],
     "OrbitControls": [
       "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
@@ -268,7 +304,7 @@
     ],
     "PMREMGenerator": [
       "packages/fourjs/src/compat/pmrem.ts",
-      "packages/fourjs/src/compat/tsl.ts"
+      "packages/fourjs/src/compat/tsl-exports.ts"
     ],
     "Path": [
       "packages/fourjs/src/compat/shapes.ts",
@@ -322,6 +358,10 @@
       "packages/fourjs/src/compat/addons/postprocessing/RenderPass.ts",
       "packages/render/src/render-graph.ts"
     ],
+    "RenderPixelatedPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+      "packages/render/src/pixelated-pass.ts"
+    ],
     "RenderTarget": [
       "packages/fourjs/src/compat/render-target.ts",
       "packages/render/src/render-target.ts"
@@ -334,9 +374,21 @@
       "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
       "packages/fourjs/src/room-environment.ts"
     ],
+    "SSAARenderPass": [
+      "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+      "packages/render/src/spatial-supersampling.ts"
+    ],
     "Scene": [
       "packages/fourjs/src/compat/object3d.ts",
       "packages/scene/src/scene.ts"
+    ],
+    "SceneOptimizer": [
+      "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+      "packages/render/src/scene-optimizer.ts"
+    ],
+    "ShadowMapViewer": [
+      "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+      "packages/render/src/shadow-map-viewer.ts"
     ],
     "ShadowMaterial": [
       "packages/fourjs/src/compat/shadow-material.ts",
@@ -402,6 +454,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/texture.ts"
     ],
+    "TextureHelper": [
+      "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+      "packages/fourjs/src/texture-helper.ts"
+    ],
     "TextureSource": [
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/texture.ts"
@@ -438,6 +494,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/host-texture.ts"
     ],
+    "ViewHelper": [
+      "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+      "packages/fourjs/src/view-helper.ts"
+    ],
     "WASM_BASE64": [
       "packages/wasm-kernels/src/geometry-normals-binary.ts",
       "packages/wasm-kernels/src/geometry-skinning-binary.ts",
@@ -462,6 +522,10 @@
       "packages/wasm-kernels/src/physics-soft-binary.ts",
       "packages/wasm-kernels/src/render-binary.ts"
     ],
+    "Water": [
+      "packages/fourjs/src/compat/addons/objects/Water.ts",
+      "packages/fourjs/src/compat/addons/objects/Water2.ts"
+    ],
     "WebXRController": [
       "packages/fourjs/src/compat/xr-controller.ts",
       "packages/fourjs/src/webxr-input.ts"
@@ -469,6 +533,10 @@
     "Wireframe": [
       "packages/fourjs/src/compat/addons/lines/Wireframe.ts",
       "packages/fourjs/src/compat/addons/lines/webgpu/Wireframe.ts"
+    ],
+    "WorkerPool": [
+      "packages/core/src/worker-pool.ts",
+      "packages/fourjs/src/compat/addons/utils/WorkerPool.ts"
     ],
     "clamp": [
       "packages/fourjs/src/city-surface-color.ts",
@@ -497,6 +565,10 @@
     "deinterleaveGeometry": [
       "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
       "packages/geometry/src/interleaved-stream.ts"
+    ],
+    "depthPass": [
+      "packages/fourjs/src/compat/tsl-pipeline.ts",
+      "packages/render/src/pass-node.ts"
     ],
     "hash": [
       "packages/fourjs/src/compat/tsl-integers.ts",
@@ -534,9 +606,21 @@
       "packages/fourjs/src/compat/tsl-core.ts",
       "packages/fourjs/src/skyscraper-palette.ts"
     ],
+    "pass": [
+      "packages/fourjs/src/compat/tsl-pipeline.ts",
+      "packages/render/src/pass-node.ts"
+    ],
+    "passTexture": [
+      "packages/fourjs/src/compat/tsl-pipeline.ts",
+      "packages/render/src/pass-node.ts"
+    ],
     "queryBoundsVisibility": [
       "packages/render-webgl/src/index.ts",
       "packages/render-webgpu/src/index.ts"
+    ],
+    "radixSort": [
+      "packages/core/src/radix-sort.ts",
+      "packages/fourjs/src/compat/addons/utils/SortUtils.ts"
     ],
     "reference": [
       "packages/fourjs/src/compat/json-resources.ts",
@@ -569,6 +653,14 @@
     "setSkinningPipelineFactory": [
       "packages/render-webgl/src/gl-skinning-registry.ts",
       "packages/render-webgpu/src/wgpu-skinning-registry.ts"
+    ],
+    "toonOutlinePass": [
+      "packages/fourjs/src/compat/tsl-pipeline.ts",
+      "packages/render/src/pass-node.ts"
+    ],
+    "unwrapUVs": [
+      "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+      "packages/geometry/src/unwrap-uvs.ts"
     ],
     "vogelDiskSample": [
       "packages/fourjs/src/compat/tsl-uv.ts",
@@ -1081,6 +1173,106 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "CSS2DObject",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "CSS2DRenderer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "CSS3DObject",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "CSS3DRenderer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "CSS3DSprite",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/css-renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "CameraHelper",
       "category": "class",
       "definers": [
@@ -1521,6 +1713,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "GlitchPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/glitch-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Group",
       "category": "class",
       "definers": [
@@ -1613,6 +1825,46 @@
         {
           "file": "packages/scene/src/lod.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Lensflare",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "LensflareElement",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/lensflare.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -2061,6 +2313,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "RenderPixelatedPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/pixelated-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "RenderTarget",
       "category": "class",
       "definers": [
@@ -2101,6 +2373,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "SSAARenderPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/spatial-supersampling.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Scene",
       "category": "class",
       "definers": [
@@ -2113,6 +2405,46 @@
         {
           "file": "packages/scene/src/scene.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "SceneOptimizer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/scene-optimizer.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "ShadowMapViewer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/shadow-map-viewer.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -2381,6 +2713,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "TextureHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/texture-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "TrackballControls",
       "category": "class",
       "definers": [
@@ -2541,6 +2893,46 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "ViewHelper",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/view-helper.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Water",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Water.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/objects/Water2.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "WebXRController",
       "category": "class",
       "definers": [
@@ -2552,6 +2944,26 @@
         },
         {
           "file": "packages/fourjs/src/webxr-input.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "WorkerPool",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/core/src/worker-pool.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
@@ -2861,6 +3273,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "radixSort",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/core/src/radix-sort.ts",
+          "package": "@fourjs/core",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "registerPickingPipeline",
       "category": "function",
       "definers": [
@@ -2998,6 +3430,26 @@
         }
       ],
       "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "unwrapUVs",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/unwrap-uvs.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
       "tag": "TRUE_DUPLICATE"
     },
     {
