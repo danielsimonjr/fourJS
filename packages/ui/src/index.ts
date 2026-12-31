@@ -183,3 +183,35 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  TexturePreviewWidget,
+  type TextureChannelMode,
+  type TexturePixelSample,
+  type TexturePreviewChangeEvent,
+  type TexturePreviewChangeReason,
+  type TexturePreviewMetadata,
+  type TexturePreviewOptions,
+} from "./texture-preview.js";
+export {
+  MATERIAL_SWATCH_PRESETS,
+  MaterialSwatchWidget,
+  type MaterialAlphaMode,
+  type MaterialRgbTuple,
+  type MaterialSwatchChangeEvent,
+  type MaterialSwatchChangeReason,
+  type MaterialSwatchOptions,
+  type MaterialSwatchParameters,
+  type MaterialSwatchPresetName,
+} from "./material-swatch.js";
+export {
+  CameraRigWidget,
+  focalLengthToVerticalFovDeg,
+  verticalFovDegToFocalLength,
+  type CameraAspectPreset,
+  type CameraBookmark,
+  type CameraBookmarkInput,
+  type CameraProjectionKind,
+  type CameraRigChangeEvent,
+  type CameraRigChangeReason,
+  type CameraRigOptions,
+} from "./camera-rig.js";

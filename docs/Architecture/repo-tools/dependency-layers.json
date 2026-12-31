@@ -71037,6 +71037,45 @@
         "exports": ["Button"],
         "classes": ["Button"]
       },
+      "packages/ui/src/camera-rig.ts": {
+        "description": "Interactive camera lens, projection, aspect preset, and view bookmark",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": [
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength",
+          "CameraRigWidget"
+        ],
+        "classes": ["CameraRigWidget"],
+        "interfaces": [
+          "CameraBookmark",
+          "CameraBookmarkInput",
+          "CameraRigChangeEvent",
+          "CameraRigOptions"
+        ],
+        "functions": [
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength"
+        ]
+      },
       "packages/ui/src/canvas-view.ts": {
         "description": "`CanvasViewWidget` (\u00a773's \"canvas view\"; RFC 0004, accepted 2026-08-21) \u2014 a",
         "externalDependencies": [],
@@ -71701,6 +71740,50 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./texture-preview.js",
+            "imports": [
+              "TexturePreviewWidget",
+              "TextureChannelMode",
+              "TexturePixelSample",
+              "TexturePreviewChangeEvent",
+              "TexturePreviewChangeReason",
+              "TexturePreviewMetadata",
+              "TexturePreviewOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./material-swatch.js",
+            "imports": [
+              "MATERIAL_SWATCH_PRESETS",
+              "MaterialSwatchWidget",
+              "MaterialAlphaMode",
+              "MaterialRgbTuple",
+              "MaterialSwatchChangeEvent",
+              "MaterialSwatchChangeReason",
+              "MaterialSwatchOptions",
+              "MaterialSwatchParameters",
+              "MaterialSwatchPresetName"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./camera-rig.js",
+            "imports": [
+              "CameraRigWidget",
+              "focalLengthToVerticalFovDeg",
+              "verticalFovDegToFocalLength",
+              "CameraAspectPreset",
+              "CameraBookmark",
+              "CameraBookmarkInput",
+              "CameraProjectionKind",
+              "CameraRigChangeEvent",
+              "CameraRigChangeReason",
+              "CameraRigOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -71821,7 +71904,33 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "TexturePreviewWidget",
+          "TextureChannelMode",
+          "TexturePixelSample",
+          "TexturePreviewChangeEvent",
+          "TexturePreviewChangeReason",
+          "TexturePreviewMetadata",
+          "TexturePreviewOptions",
+          "MATERIAL_SWATCH_PRESETS",
+          "MaterialSwatchWidget",
+          "MaterialAlphaMode",
+          "MaterialRgbTuple",
+          "MaterialSwatchChangeEvent",
+          "MaterialSwatchChangeReason",
+          "MaterialSwatchOptions",
+          "MaterialSwatchParameters",
+          "MaterialSwatchPresetName",
+          "CameraRigWidget",
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength",
+          "CameraAspectPreset",
+          "CameraBookmark",
+          "CameraBookmarkInput",
+          "CameraProjectionKind",
+          "CameraRigChangeEvent",
+          "CameraRigChangeReason",
+          "CameraRigOptions"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71939,7 +72048,33 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "TexturePreviewWidget",
+          "TextureChannelMode",
+          "TexturePixelSample",
+          "TexturePreviewChangeEvent",
+          "TexturePreviewChangeReason",
+          "TexturePreviewMetadata",
+          "TexturePreviewOptions",
+          "MATERIAL_SWATCH_PRESETS",
+          "MaterialSwatchWidget",
+          "MaterialAlphaMode",
+          "MaterialRgbTuple",
+          "MaterialSwatchChangeEvent",
+          "MaterialSwatchChangeReason",
+          "MaterialSwatchOptions",
+          "MaterialSwatchParameters",
+          "MaterialSwatchPresetName",
+          "CameraRigWidget",
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength",
+          "CameraAspectPreset",
+          "CameraBookmark",
+          "CameraBookmarkInput",
+          "CameraProjectionKind",
+          "CameraRigChangeEvent",
+          "CameraRigChangeReason",
+          "CameraRigOptions"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -72016,6 +72151,37 @@
         "exports": ["Label"],
         "classes": ["Label"],
         "interfaces": ["LabelOptions"]
+      },
+      "packages/ui/src/material-swatch.ts": {
+        "description": "Interactive PBR material swatch and channel editor widget for `@fourjs/ui`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["MATERIAL_SWATCH_PRESETS", "MaterialSwatchWidget"],
+        "classes": ["MaterialSwatchWidget"],
+        "interfaces": [
+          "MaterialSwatchParameters",
+          "MaterialSwatchChangeEvent",
+          "MaterialSwatchOptions"
+        ],
+        "constants": ["MATERIAL_SWATCH_PRESETS"]
       },
       "packages/ui/src/numbers.ts": {
         "description": "Numeric guards and range arithmetic shared by the \u00a773 controls that carry a",
@@ -72172,6 +72338,37 @@
         "exports": ["Slider"],
         "classes": ["Slider"],
         "interfaces": ["SliderOptions"]
+      },
+      "packages/ui/src/texture-preview.ts": {
+        "description": "Interactive texture inspector & channel isolation widget for `@fourjs/ui`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["Unsubscribe"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["TexturePreviewWidget"],
+        "classes": ["TexturePreviewWidget"],
+        "interfaces": [
+          "TexturePreviewMetadata",
+          "TexturePixelSample",
+          "TexturePreviewChangeEvent",
+          "TexturePreviewOptions"
+        ]
       },
       "packages/ui/src/theme.ts": {
         "description": "Scoped stylesheet for the optional browser skin. Set --four-accent,",
@@ -80901,6 +81098,7 @@
         "packages/ui/src/accessibility.ts",
         "packages/ui/src/browser.ts",
         "packages/ui/src/button.ts",
+        "packages/ui/src/camera-rig.ts",
         "packages/ui/src/canvas-view.ts",
         "packages/ui/src/capabilities.ts",
         "packages/ui/src/chart.ts",
@@ -80916,12 +81114,14 @@
         "packages/ui/src/index.ts",
         "packages/ui/src/keyboard.ts",
         "packages/ui/src/label.ts",
+        "packages/ui/src/material-swatch.ts",
         "packages/ui/src/numbers.ts",
         "packages/ui/src/panel.ts",
         "packages/ui/src/progress.ts",
         "packages/ui/src/radio.ts",
         "packages/ui/src/selection.ts",
         "packages/ui/src/slider.ts",
+        "packages/ui/src/texture-preview.ts",
         "packages/ui/src/theme.ts",
         "packages/ui/src/widget.ts"
       ]

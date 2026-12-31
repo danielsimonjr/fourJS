@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4465,
+    "totalFiles": 4469,
     "totalModules": 6,
-    "totalExports": 14726
+    "totalExports": 14778
   },
   "modules": {
     "benchmarks": {
@@ -51188,6 +51188,30 @@
           {
             "file": "packages/ui/src/panel.ts",
             "imports": ["Panel"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/material-texture-camera-widgets.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "CameraRigWidget",
+              "MATERIAL_SWATCH_PRESETS",
+              "MaterialSwatchWidget",
+              "TexturePreviewWidget",
+              "focalLengthToVerticalFovDeg",
+              "verticalFovDegToFocalLength"
+            ],
             "typeOnly": false
           }
         ],
@@ -146510,6 +146534,39 @@
         ],
         "exports": ["ButtonOptions", "Button"]
       },
+      "packages/ui/src/camera-rig.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["Unsubscribe"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "CameraProjectionKind",
+          "CameraAspectPreset",
+          "CameraBookmark",
+          "CameraBookmarkInput",
+          "CameraRigChangeReason",
+          "CameraRigChangeEvent",
+          "CameraRigOptions",
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength",
+          "CameraRigWidget"
+        ]
+      },
       "packages/ui/src/canvas-view.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -152543,6 +152600,50 @@
             "file": "packages/ui/src/gauge.ts",
             "imports": ["Gauge", "GaugeOptions"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/texture-preview.ts",
+            "imports": [
+              "TexturePreviewWidget",
+              "TextureChannelMode",
+              "TexturePixelSample",
+              "TexturePreviewChangeEvent",
+              "TexturePreviewChangeReason",
+              "TexturePreviewMetadata",
+              "TexturePreviewOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/material-swatch.ts",
+            "imports": [
+              "MATERIAL_SWATCH_PRESETS",
+              "MaterialSwatchWidget",
+              "MaterialAlphaMode",
+              "MaterialRgbTuple",
+              "MaterialSwatchChangeEvent",
+              "MaterialSwatchChangeReason",
+              "MaterialSwatchOptions",
+              "MaterialSwatchParameters",
+              "MaterialSwatchPresetName"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/camera-rig.ts",
+            "imports": [
+              "CameraRigWidget",
+              "focalLengthToVerticalFovDeg",
+              "verticalFovDegToFocalLength",
+              "CameraAspectPreset",
+              "CameraBookmark",
+              "CameraBookmarkInput",
+              "CameraProjectionKind",
+              "CameraRigChangeEvent",
+              "CameraRigChangeReason",
+              "CameraRigOptions"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -152662,7 +152763,33 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "TexturePreviewWidget",
+          "TextureChannelMode",
+          "TexturePixelSample",
+          "TexturePreviewChangeEvent",
+          "TexturePreviewChangeReason",
+          "TexturePreviewMetadata",
+          "TexturePreviewOptions",
+          "MATERIAL_SWATCH_PRESETS",
+          "MaterialSwatchWidget",
+          "MaterialAlphaMode",
+          "MaterialRgbTuple",
+          "MaterialSwatchChangeEvent",
+          "MaterialSwatchChangeReason",
+          "MaterialSwatchOptions",
+          "MaterialSwatchParameters",
+          "MaterialSwatchPresetName",
+          "CameraRigWidget",
+          "focalLengthToVerticalFovDeg",
+          "verticalFovDegToFocalLength",
+          "CameraAspectPreset",
+          "CameraBookmark",
+          "CameraBookmarkInput",
+          "CameraProjectionKind",
+          "CameraRigChangeEvent",
+          "CameraRigChangeReason",
+          "CameraRigOptions"
         ]
       },
       "packages/ui/src/keyboard.ts": {
@@ -152727,6 +152854,38 @@
           }
         ],
         "exports": ["LabelOptions", "Label"]
+      },
+      "packages/ui/src/material-swatch.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["Unsubscribe"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "MaterialAlphaMode",
+          "MaterialRgbTuple",
+          "MaterialSwatchParameters",
+          "MaterialSwatchPresetName",
+          "MATERIAL_SWATCH_PRESETS",
+          "MaterialSwatchChangeReason",
+          "MaterialSwatchChangeEvent",
+          "MaterialSwatchOptions",
+          "MaterialSwatchWidget"
+        ]
       },
       "packages/ui/src/numbers.ts": {
         "externalDependencies": [],
@@ -152872,6 +153031,36 @@
           }
         ],
         "exports": ["SliderOrientation", "SliderOptions", "Slider"]
+      },
+      "packages/ui/src/texture-preview.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/core/src/index.ts",
+            "imports": ["Unsubscribe"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "TextureChannelMode",
+          "TexturePreviewMetadata",
+          "TexturePixelSample",
+          "TexturePreviewChangeReason",
+          "TexturePreviewChangeEvent",
+          "TexturePreviewOptions",
+          "TexturePreviewWidget"
+        ]
       },
       "packages/ui/src/theme.ts": {
         "externalDependencies": [],
@@ -154576,19 +154765,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4465,
-    "totalSourceFiles": 4465,
+    "totalTypeScriptFiles": 4469,
+    "totalSourceFiles": 4469,
     "totalModules": 6,
-    "totalLinesOfCode": 1160326,
-    "totalExports": 14726,
+    "totalLinesOfCode": 1161756,
+    "totalExports": 14778,
     "entryRoots": 108,
-    "reachableFiles": 1535,
+    "reachableFiles": 1538,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2229,
+    "totalTypeOnlyImports": 2235,
     "noImporterFileCount": 12,
     "unusedExportsCount": 193,
     "circularDepsTruncated": false,
@@ -154596,13 +154785,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 876,
-    "totalInterfaces": 2015,
-    "totalFunctions": 3766,
+    "totalClasses": 879,
+    "totalInterfaces": 2026,
+    "totalFunctions": 3768,
     "totalTypeGuards": 78,
     "totalEnums": 25,
-    "totalConstants": 2089,
-    "totalReExports": 5335
+    "totalConstants": 2090,
+    "totalReExports": 5361
   },
   "reachability": {
     "roots": [
@@ -154715,7 +154904,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1535,
+    "reachableCount": 1538,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

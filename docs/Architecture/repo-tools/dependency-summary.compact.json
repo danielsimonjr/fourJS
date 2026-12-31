@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4465,
-    "e": 14726,
-    "re": 5335
+    "f": 4469,
+    "e": 14778,
+    "re": 5361
   },
   "s": {
-    "loc": 1160326,
-    "cls": 876,
-    "int": 2015,
-    "fn": 3766,
+    "loc": 1161756,
+    "cls": 879,
+    "int": 2026,
+    "fn": 3768,
     "tg": 78,
     "en": 25,
-    "co": 2089,
-    "toi": 2229
+    "co": 2090,
+    "toi": 2235
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -1722,7 +1722,7 @@
       ]
     },
     "packages/ui": {
-      "f": 26,
+      "f": 29,
       "exp": [
         "prefersReducedMotion",
         "installAccessibilityMirror",
@@ -1730,6 +1730,9 @@
         "WidgetAccessibility",
         "mountUI",
         "Button",
+        "focalLengthToVerticalFovDeg",
+        "verticalFovDegToFocalLength",
+        "CameraRigWidget",
         "CanvasViewWidget",
         "UI_CONTROLS",
         "Chart",
@@ -1740,13 +1743,11 @@
         "GridPanel",
         "UIControlRegistry",
         "TextInput",
-        "ScrollView",
-        "VirtualList",
-        "List",
-        "Menu"
+        "ScrollView"
       ],
       "cls": [
         "Button",
+        "CameraRigWidget",
         "CanvasViewWidget",
         "Chart",
         "Toggle",
@@ -1772,12 +1773,14 @@
         "Gauge",
         "ImageWidget",
         "Label",
+        "MaterialSwatchWidget",
         "Panel",
         "ProgressIndicator",
         "RadioButton",
         "OptionGroup",
         "Tabs",
         "Slider",
+        "TexturePreviewWidget",
         "Insets"
       ],
       "int": [
@@ -1790,7 +1793,7 @@
         "BrowserElement",
         "BrowserOptions",
         "BrowserView",
-        "CanvasViewWidgetOptions"
+        "CameraBookmark"
       ]
     },
     "packages/ui/editor": {

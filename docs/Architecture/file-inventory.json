@@ -1,12 +1,12 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3589,
+  "totalFiles": 3593,
   "byDisposition": {
-    "reachable": 1423,
+    "reachable": 1426,
     "build-entry": 114,
     "test-only": 4,
     "orphan": 0,
-    "test": 1879,
+    "test": 1880,
     "tool": 6,
     "config": 19,
     "example": 144
@@ -15,8 +15,8 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1541,
-    "tests": 1879
+    "src": 1544,
+    "tests": 1880
   },
   "byPackage": {
     "(root)": 877,
@@ -44,7 +44,7 @@
     "@fourjs/scene": 76,
     "@fourjs/serialization": 25,
     "@fourjs/text": 74,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 24
   },
   "files": [
@@ -3819,7 +3819,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 247
+      "loc": 274
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -19040,6 +19040,13 @@
       "loc": 187
     },
     {
+      "file": "packages/ui/src/camera-rig.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 324
+    },
+    {
       "file": "packages/ui/src/canvas-view.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -19597,7 +19604,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 186
+      "loc": 218
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -19612,6 +19619,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 474
+    },
+    {
+      "file": "packages/ui/src/material-swatch.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 399
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -19654,6 +19668,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 388
+    },
+    {
+      "file": "packages/ui/src/texture-preview.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 360
     },
     {
       "file": "packages/ui/src/theme.ts",
@@ -19955,6 +19976,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 263
+    },
+    {
+      "file": "packages/ui/tests/material-texture-camera-widgets.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 299
     },
     {
       "file": "packages/ui/tests/panel.test.ts",
