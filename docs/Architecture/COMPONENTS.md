@@ -526,4 +526,4 @@ The graph counts declarations across the repository. Use [export surfaces](repo-
 | Claim           | Value | Source                                                    |
 | --------------- | ----- | --------------------------------------------------------- |
 | totalClasses    | 1126  | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| totalInterfaces | 2092  | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalInterfaces | 2097  | [dependency-graph.json](repo-tools/dependency-graph.json) |

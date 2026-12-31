@@ -1,10 +1,16 @@
 import { rayIndex, type SurfaceHit } from "./ray-index.js";
-import type { TraceLight, TraceScene } from "./trace-types.js";
+import {
+  fogOpacity,
+  incidentLight,
+  sampleTraceMap,
+} from "./trace-environment.js";
+import type { TraceLight, TraceScene, TraceWorld } from "./trace-types.js";
 import type { Vec, ViewSettings } from "./types.js";
 
 /** A bounded still image request, with no DOM or renderer state. */
 export interface TraceJob {
   scene: TraceScene;
+  world?: TraceWorld;
   background: Vec;
   width: number;
   height: number;
@@ -112,6 +118,7 @@ function display(value: number, mode: ViewSettings["toneMapping"]) {
 export function traceImage(job: TraceJob, progress?: (done: number) => void) {
   const {
     scene,
+    world,
     background,
     width,
     height,
@@ -128,7 +135,21 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
   )
     throw Error("Invalid path tracing resolution or sample count.");
   const { camera } = scene;
-  const lights = scene.lights.length ? scene.lights : [fallback];
+  // Keep standalone jobs compatible. An explicit world, including a dark
+  // scene, owns the lighting instead of an unconditional fallback sun.
+  const lights =
+    world || scene.lights.length ? scene.lights.slice() : [fallback];
+  if (world?.sun && !lights.some((light) => light.kind === "directional"))
+    lights.push({
+      ...fallback,
+      direction: unit([-4, -8, -5]),
+      color: white,
+      intensity: world.sun,
+    });
+  const backdropSum: Vec = [0, 0, 0];
+  let backdropWeight = 0,
+    fogWeight = 0;
+  const black: Vec = [0, 0, 0];
   const hit = rayIndex(scene.meshes);
   let seed = 14931;
   function random() {
@@ -176,13 +197,36 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         covered,
       );
       if (!target) {
-        const sky = depth
-          ? scale(background, 0.28 + 0.36 * (direction[1] + 1))
-          : background;
+        if (!depth) {
+          if (!world?.backdrop) return background;
+          const backdrop = sampleTraceMap(world.backdrop, direction, x, y);
+          for (let i = 0; i < 3; i++) backdropSum[i] += clamp(backdrop[i]);
+          backdropWeight++;
+          return black;
+        }
+        const sky = world
+          ? incidentLight(world, direction)
+          : scale(background, 0.28 + 0.36 * (direction[1] + 1));
         return plus(radiance, mul(gain, sky));
       }
       const { distance, mesh } = target;
       origin = plus(origin, direction, distance);
+      if (!depth && world?.fog) {
+        // Orthographic rays start on a plane, so their distance to the eye
+        // also includes the perpendicular offset of the individual ray.
+        const eye = camera.eye;
+        const range = eye
+          ? Math.hypot(
+              origin[0] - eye[0],
+              origin[1] - eye[1],
+              origin[2] - eye[2],
+            )
+          : distance;
+        const opacity = fogOpacity(world.fog, range);
+        fogWeight += opacity;
+        if (opacity >= 1) return black;
+        gain = scale(gain, 1 - opacity);
+      }
       const epsilon = Math.max(1e-5, distance * 1e-6);
       let n = mesh.normals ? vertex(mesh.normals, target, 3) : target.normal;
       if (dot(n, n) < 1e-14) n = target.normal;
@@ -261,7 +305,12 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
           (cosine * power) / Math.PI,
         );
       }
-      const probability = Math.min(0.95, Math.max(0.05, Math.max(...fresnel)));
+      // Pure metals have no diffuse lobe. Spending samples on it only adds
+      // variance to reflections and can make a mirror black at one sample.
+      const probability =
+        mesh.metalness === 1
+          ? 1
+          : Math.min(0.95, Math.max(0.05, Math.max(...fresnel)));
       if (random() < probability) {
         const reflected = plus(direction, n, -2 * dot(direction, n));
         const mix = mesh.roughness ** 2;
@@ -279,17 +328,26 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let light: Vec = [0, 0, 0];
+      backdropWeight = fogWeight = 0;
+      backdropSum.fill(0);
       for (let i = 0; i < samples; i++)
         light = plus(
           light,
           path((x + random()) / width, (y + random()) / height),
         );
       const index = (y * width + x) * 4;
-      for (let i = 0; i < 3; i++)
-        pixels[index + i] = display(
-          (exposure * light[i]) / samples,
-          toneMapping,
-        );
+      // The viewport composites fog and texture backgrounds in display
+      // space. Normalize visible radiance before applying exposure and tone
+      // mapping so these overlays retain their color at anti-aliased edges.
+      const visible = Math.max(0, samples - backdropWeight - fogWeight);
+      for (let i = 0; i < 3; i++) {
+        const color = visible
+          ? display((exposure * light[i]) / visible, toneMapping)
+          : 0;
+        const overlay =
+          backdropSum[i] + fogWeight * (world?.fog?.color[i] ?? 0);
+        pixels[index + i] = (visible * color + 255 * overlay) / samples;
+      }
       pixels[index + 3] = 255;
     }
     if (y % 4 === 0 || y + 1 === height) progress?.(y + 1);
