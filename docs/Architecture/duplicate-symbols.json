@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 60
+      "ALLOWLISTED": 62
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -558,6 +558,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "decompress",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The WebGL utility returns a DataTexture synchronously while the WebGPU utility returns a Promise per Three.js r187."
+        },
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The WebGL utility returns a DataTexture synchronously while the WebGPU utility returns a Promise per Three.js r187."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1394,6 +1416,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "TileCreasedNormalsPlugin",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on unwraps compatibility Object3D trees onto the native TileCreasedNormalsPlugin."
+        },
+        {
+          "file": "packages/fourjs/src/tile-creased-normals.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on unwraps compatibility Object3D trees onto the native TileCreasedNormalsPlugin."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

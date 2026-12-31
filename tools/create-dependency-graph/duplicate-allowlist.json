@@ -971,6 +971,22 @@
         "packages/input/src/transform-controls.ts"
       ],
       "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+    },
+    {
+      "names": ["TileCreasedNormalsPlugin"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+        "packages/fourjs/src/tile-creased-normals.ts"
+      ],
+      "reason": "The r187 add-on unwraps compatibility Object3D trees onto the native TileCreasedNormalsPlugin."
+    },
+    {
+      "names": ["decompress"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts"
+      ],
+      "reason": "The WebGL utility returns a DataTexture synchronously while the WebGPU utility returns a Promise per Three.js r187."
     }
   ]
 }

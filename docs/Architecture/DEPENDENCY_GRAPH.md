@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 60 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 343            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10619,6 +10619,58 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts` - LDrawConditionalLineMaterial module
+
+**Internal Dependencies:**
+
+| File             | Imports                                          | Type   |
+| ---------------- | ------------------------------------------------ | ------ |
+| `../../basic.js` | `MeshBasicMaterial, MeshBasicMaterialParameters` | Import |
+
+**Exports:**
+
+- Classes: `LDrawConditionalLineMaterial`
+
+---
+
+### `packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts` - LDrawConditionalLineNodeMaterial module
+
+**Internal Dependencies:**
+
+| File                                | Imports                        | Type      |
+| ----------------------------------- | ------------------------------ | --------- |
+| `./LDrawConditionalLineMaterial.js` | `LDrawConditionalLineMaterial` | Re-export |
+
+**Exports:**
+
+- Re-exports: `LDrawConditionalLineMaterial`
+
+---
+
+### `packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts` - WoodNodeMaterial module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                        |
+| ------------------- | ------------------------------------------------------------- |
+| `@fourjs/materials` | `createWoodSampler, woodPresets, WoodParameters, WoodSpecies` |
+| `@fourjs/math`      | `ColorRGB`                                                    |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                | Type   |
+| ------------------- | ------------------------------------------------------ | ------ |
+| `../../standard.js` | `MeshPhysicalMaterial, MeshPhysicalMaterialParameters` | Import |
+
+**Exports:**
+
+- Classes: `WoodNodeMaterial`
+- Types: `WoodFinish`, `WoodPresetParameters`, `WoodNodeMaterialParameters`
+- Functions: `GetWoodPreset`
+- Constants: `WoodGenuses`, `Finishes`
+
+---
+
 ### `packages/fourjs/src/compat/addons/math/ImprovedNoise.ts` - ImprovedNoise module
 
 **Workspace Dependencies:**
@@ -10644,6 +10696,125 @@ graph LR
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts` - MorphAnimMesh module
+
+**Internal Dependencies:**
+
+| File                         | Imports                             | Type               |
+| ---------------------------- | ----------------------------------- | ------------------ |
+| `../../../morph-playback.js` | `advanceMorphActions, morphActions` | Import             |
+| `../../geometry.js`          | `BufferGeometry`                    | Import (type-only) |
+| `../../mesh.js`              | `Mesh, MeshSurface`                 | Import             |
+
+**Exports:**
+
+- Classes: `MorphAnimMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts` - MorphBlendMesh module
+
+**Internal Dependencies:**
+
+| File                         | Imports              | Type               |
+| ---------------------------- | -------------------- | ------------------ |
+| `../../../morph-playback.js` | `MorphBlendPlayback` | Import             |
+| `../../geometry.js`          | `BufferGeometry`     | Import (type-only) |
+| `../../mesh.js`              | `Mesh, MeshSurface`  | Import             |
+
+**Exports:**
+
+- Classes: `MorphBlendMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts` - TileCreasedNormalsPlugin module
+
+**Workspace Dependencies:**
+
+| Package         | Import |
+| --------------- | ------ |
+| `@fourjs/scene` | `Node` |
+
+**Internal Dependencies:**
+
+| File                               | Imports                    | Type               |
+| ---------------------------------- | -------------------------- | ------------------ |
+| `../../../tile-creased-normals.js` | `TileCreasedNormalsPlugin` | Import             |
+| `../../object3d.js`                | `Object3D`                 | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TileCreasedNormalsPlugin`
+- Interfaces: `TileCreasedNormalsOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/Volume.ts` - Volume module
+
+**Internal Dependencies:**
+
+| File               | Imports       | Type   |
+| ------------------ | ------------- | ------ |
+| `../../math.js`    | `Matrix4`     | Import |
+| `./VolumeSlice.js` | `VolumeSlice` | Import |
+
+**Exports:**
+
+- Classes: `Volume`
+- Interfaces: `VolumePerpendicularPlane`
+- Types: `VolumeAxis`
+
+---
+
+### `packages/fourjs/src/compat/addons/misc/VolumeSlice.ts` - VolumeSlice module
+
+**Internal Dependencies:**
+
+| File                | Imports                         | Type               |
+| ------------------- | ------------------------------- | ------------------ |
+| `../../basic.js`    | `DoubleSide, MeshBasicMaterial` | Import             |
+| `../../geometry.js` | `PlaneGeometry`                 | Import             |
+| `../../mesh.js`     | `Mesh`                          | Import             |
+| `../../texture.js`  | `DataTexture, RGBAFormat`       | Import             |
+| `./Volume.js`       | `Volume, VolumeAxis`            | Import (type-only) |
+
+**Exports:**
+
+- Classes: `VolumeSlice`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts` - Produces an uncompressed RGBA8 {@link DataTexture} from a texture, optionally
+
+**Internal Dependencies:**
+
+| File                       | Imports                            | Type   |
+| -------------------------- | ---------------------------------- | ------ |
+| `../../../resize-rgba8.js` | `resizeRgba8`                      | Import |
+| `../../texture.js`         | `DataTexture, RGBAFormat, Texture` | Import |
+
+**Exports:**
+
+- Functions: `decompress`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts` - Asynchronously produces an uncompressed RGBA8 {@link DataTexture} for WebGPU
+
+**Internal Dependencies:**
+
+| File                     | Imports                | Type               |
+| ------------------------ | ---------------------- | ------------------ |
+| `../../texture.js`       | `DataTexture, Texture` | Import (type-only) |
+| `./WebGLTextureUtils.js` | `decompress`           | Import             |
+
+**Exports:**
+
+- Functions: `decompress`
 
 ---
 
@@ -30646,10 +30817,10 @@ graph LR
 
 ## Circular Dependency Analysis
 
-**17 circular dependencies detected:**
+**18 circular dependencies detected:**
 
 - **Runtime cycles**: 0 (require attention)
-- **Type-only cycles**: 17 (safe, no runtime impact)
+- **Type-only cycles**: 18 (safe, no runtime impact)
 
 ### Type-Only Circular Dependencies
 
@@ -30657,6 +30828,7 @@ These cycles only involve type imports and are safe (erased at runtime):
 
 - packages/animation/src/controller.ts -> packages/animation/src/when.ts -> packages/animation/src/controller.ts
 - packages/fourjs/src/compat/file-loader.ts -> packages/fourjs/src/compat/loading-manager.ts -> packages/fourjs/src/compat/file-loader.ts
+- packages/fourjs/src/compat/addons/misc/Volume.ts -> packages/fourjs/src/compat/addons/misc/VolumeSlice.ts -> packages/fourjs/src/compat/addons/misc/Volume.ts
 - packages/geometry/src/path.ts -> packages/geometry/src/path-boolean.ts -> packages/geometry/src/path.ts
 - packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts -> packages/math/src/vector3.ts -> packages/math/src/quaternion.ts -> packages/math/src/matrix4.ts
 - packages/math/src/vector3.ts -> packages/math/src/quaternion.ts -> packages/math/src/vector3.ts
@@ -30664,8 +30836,7 @@ These cycles only involve type imports and are safe (erased at runtime):
 - packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts -> packages/math/src/vector3.ts -> packages/math/src/matrix4.ts
 - packages/math/src/matrix3.ts -> packages/math/src/vector2.ts -> packages/math/src/matrix3.ts
 - packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts -> packages/math/src/matrix4.ts
-- packages/physics/src/solver-registry.ts -> packages/physics/src/world.ts -> packages/physics/src/solver-registry.ts
-- ... and 7 more
+- ... and 8 more
 
 ---
 
@@ -30756,7 +30927,7 @@ graph TD
         N62[GLTFLoader]
         N63[PLYLoader]
         N64[STLLoader]
-        N65[...40 more]
+        N65[...50 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31158,19 +31329,19 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1509   |
+| Total TypeScript Files  | 1519   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 475853 |
-| Total Exports           | 9830   |
-| Total Re-exports        | 5243   |
-| Total Classes           | 804    |
-| Total Interfaces        | 1815   |
-| Total Functions         | 2631   |
+| Total Lines of Code     | 476660 |
+| Total Exports           | 9843   |
+| Total Re-exports        | 5244   |
+| Total Classes           | 811    |
+| Total Interfaces        | 1817   |
+| Total Functions         | 2634   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1445   |
+| Type-only Imports       | 1450   |
 | Runtime Circular Deps   | 0      |
-| Type-only Circular Deps | 17     |
+| Type-only Circular Deps | 18     |
 
 ---
 

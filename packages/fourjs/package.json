@@ -193,6 +193,46 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/misc/Volume.js": {
+      "types": "./dist/compat/addons/misc/Volume.d.ts",
+      "import": "./dist/compat/addons/misc/Volume.js"
+    },
+    "./compat/addons/misc/VolumeSlice.js": {
+      "types": "./dist/compat/addons/misc/VolumeSlice.d.ts",
+      "import": "./dist/compat/addons/misc/VolumeSlice.js"
+    },
+    "./compat/addons/misc/MorphAnimMesh.js": {
+      "types": "./dist/compat/addons/misc/MorphAnimMesh.d.ts",
+      "import": "./dist/compat/addons/misc/MorphAnimMesh.js"
+    },
+    "./compat/addons/misc/MorphBlendMesh.js": {
+      "types": "./dist/compat/addons/misc/MorphBlendMesh.d.ts",
+      "import": "./dist/compat/addons/misc/MorphBlendMesh.js"
+    },
+    "./compat/addons/misc/TileCreasedNormalsPlugin.js": {
+      "types": "./dist/compat/addons/misc/TileCreasedNormalsPlugin.d.ts",
+      "import": "./dist/compat/addons/misc/TileCreasedNormalsPlugin.js"
+    },
+    "./compat/addons/materials/WoodNodeMaterial.js": {
+      "types": "./dist/compat/addons/materials/WoodNodeMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/WoodNodeMaterial.js"
+    },
+    "./compat/addons/materials/LDrawConditionalLineMaterial.js": {
+      "types": "./dist/compat/addons/materials/LDrawConditionalLineMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/LDrawConditionalLineMaterial.js"
+    },
+    "./compat/addons/materials/LDrawConditionalLineNodeMaterial.js": {
+      "types": "./dist/compat/addons/materials/LDrawConditionalLineNodeMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/LDrawConditionalLineNodeMaterial.js"
+    },
+    "./compat/addons/utils/WebGLTextureUtils.js": {
+      "types": "./dist/compat/addons/utils/WebGLTextureUtils.d.ts",
+      "import": "./dist/compat/addons/utils/WebGLTextureUtils.js"
+    },
+    "./compat/addons/utils/WebGPUTextureUtils.js": {
+      "types": "./dist/compat/addons/utils/WebGPUTextureUtils.d.ts",
+      "import": "./dist/compat/addons/utils/WebGPUTextureUtils.js"
     }
   },
   "files": [

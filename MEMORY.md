@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Compat Volume, Morph, WoodNodeMaterial, LDraw & TextureUtils add-ons:** Added 10 native-backed `three/addons/*` routes (`Volume`, `VolumeSlice`, `MorphAnimMesh`, `MorphBlendMesh`, `TileCreasedNormalsPlugin`, `WoodNodeMaterial`, `LDrawConditionalLineMaterial`, `LDrawConditionalLineNodeMaterial`, `WebGLTextureUtils`, `WebGPUTextureUtils`). `VolumeSlice` imports `Volume` as a type-only import to avoid runtime circular dependencies.
+
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

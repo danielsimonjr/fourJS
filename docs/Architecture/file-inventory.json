@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3570,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 98,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1523,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 503,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5068,6 +5068,27 @@
       "loc": 14
     },
     {
+      "file": "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 15
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 2
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 135
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
       "package": "fourJS",
       "area": "src",
@@ -5082,11 +5103,60 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 119
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 39
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/misc/Volume.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 191
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 123
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 61
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 15
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 56
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

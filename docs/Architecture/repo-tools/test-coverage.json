@@ -1,14 +1,14 @@
 {
   "metadata": {
-    "totalSourceFiles": 1521,
-    "totalTestFiles": 2010,
-    "testedCount": 1312,
+    "totalSourceFiles": 1531,
+    "totalTestFiles": 2011,
+    "testedCount": 1322,
     "untestedCount": 209,
     "coveragePercent": "86.3",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1521,
-      "testedActive": 1312,
+      "activeFiles": 1531,
+      "testedActive": 1322,
       "activeUntested": 209,
       "excludedTotal": 0,
       "percent": "86.3",
@@ -503,8 +503,18 @@
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+    "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts",
+    "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts",
+    "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts",
     "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+    "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts",
+    "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts",
+    "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+    "packages/fourjs/src/compat/addons/misc/Volume.ts",
+    "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",
+    "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+    "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts",
     "packages/fourjs/src/compat/aliases.ts",
     "packages/fourjs/src/compat/animation.ts",
     "packages/fourjs/src/compat/attributes.ts",
@@ -32925,11 +32935,41 @@
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts": [],
+    "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts": [
       "packages/fourjs/tests/compat-math.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/math/SimplexNoise.ts": [
       "packages/fourjs/tests/compat-math.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/Volume.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts": [
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs"
     ],
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
@@ -32959,6 +32999,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -32986,6 +33027,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33008,6 +33050,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/basic.ts": [
@@ -33036,6 +33079,7 @@
       "packages/fourjs/tests/compat-standard.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33063,6 +33107,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/constants.ts": [
@@ -33084,6 +33129,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/controls.ts": [
@@ -33104,6 +33150,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/r187-controls-base.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33126,6 +33173,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/events.ts": [
@@ -33146,6 +33194,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/file-loader.ts": [
@@ -33169,6 +33218,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/fog.ts": [
@@ -33193,6 +33243,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/geometry.ts": [
@@ -33219,6 +33270,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33241,6 +33293,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/image-utils.ts": [
@@ -33267,6 +33320,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33294,6 +33348,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33320,6 +33375,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loader-utils.ts": [
@@ -33342,6 +33398,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/loaders.ts": [
@@ -33367,6 +33424,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-shape-loaders.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hierarchy-depth-limit.test.ts",
       "packages/fourjs/tests/three-primitive-budget.test.ts",
       "tests/integration/editor-playback.test.ts"
@@ -33393,6 +33451,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/material-id.ts": [],
@@ -33420,6 +33479,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33445,6 +33505,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33476,6 +33537,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-transform-controls.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33499,6 +33561,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
@@ -33520,6 +33583,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/shadow-map.ts": [],
@@ -33544,6 +33608,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-shape-loaders.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/standard.ts": [
@@ -33568,6 +33633,7 @@
       "packages/fourjs/tests/compat-standard.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/texture.ts": [
@@ -33594,6 +33660,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-texture.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
       "packages/fourjs/tests/three-observer-methods.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -33616,6 +33683,7 @@
       "packages/fourjs/tests/compat-serialization.test.mjs",
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/time.ts": [
@@ -33637,6 +33705,7 @@
       "packages/fourjs/tests/compat-shadow-map.test.mjs",
       "packages/fourjs/tests/compat-time.test.mjs",
       "packages/fourjs/tests/compat-typed-attributes.test.mjs",
+      "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
     "packages/fourjs/src/compat/tsl.ts": [
@@ -276012,6 +276081,47 @@
     ],
     "packages/fourjs/tests/compat-types.test.mjs": [
       "packages/fourjs/src/compat/aliases.ts"
+    ],
+    "packages/fourjs/tests/compat-volume-morph-wood-tiles.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/misc/Volume.ts",
+      "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",
+      "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts",
+      "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts",
+      "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+      "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts",
+      "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts",
+      "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts",
+      "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts"
     ],
     "packages/fourjs/tests/composite-tube-reference.test.mjs": [
       "packages/fourjs/src/three-tube.ts",

@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1519
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9843
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20373,6 +20373,67 @@ modules:
         - XYZLoader
       classes:
         - XYZLoader
+    packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts:
+      description: LDrawConditionalLineMaterial module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - MeshBasicMaterial
+            - MeshBasicMaterialParameters
+      workspaceDependencies: []
+      exports:
+        - LDrawConditionalLineMaterial
+      classes:
+        - LDrawConditionalLineMaterial
+    packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts:
+      description: LDrawConditionalLineNodeMaterial module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./LDrawConditionalLineMaterial.js
+          imports:
+            - LDrawConditionalLineMaterial
+          reExport: true
+      workspaceDependencies: []
+      exports:
+        - LDrawConditionalLineMaterial
+      reExported:
+        - LDrawConditionalLineMaterial
+    packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts:
+      description: WoodNodeMaterial module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../standard.js
+          imports:
+            - MeshPhysicalMaterial
+            - MeshPhysicalMaterialParameters
+      workspaceDependencies:
+        - package: "@fourjs/materials"
+          directory: packages/materials
+          imports:
+            - createWoodSampler
+            - woodPresets
+            - WoodParameters
+            - WoodSpecies
+        - package: "@fourjs/math"
+          directory: packages/math
+          imports:
+            - ColorRGB
+      exports:
+        - WoodGenuses
+        - Finishes
+        - GetWoodPreset
+        - WoodNodeMaterial
+      classes:
+        - WoodNodeMaterial
+      functions:
+        - GetWoodPreset
+      constants:
+        - WoodGenuses
+        - Finishes
     packages/fourjs/src/compat/addons/math/ImprovedNoise.ts:
       description: ImprovedNoise module
       externalDependencies: []
@@ -20401,6 +20462,155 @@ modules:
         - SimplexNoise
       classes:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts:
+      description: MorphAnimMesh module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../morph-playback.js
+          imports:
+            - advanceMorphActions
+            - morphActions
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+            - MeshSurface
+      workspaceDependencies: []
+      exports:
+        - MorphAnimMesh
+      classes:
+        - MorphAnimMesh
+    packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts:
+      description: MorphBlendMesh module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../morph-playback.js
+          imports:
+            - MorphBlendPlayback
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+            - MeshSurface
+      workspaceDependencies: []
+      exports:
+        - MorphBlendMesh
+      classes:
+        - MorphBlendMesh
+    packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts:
+      description: TileCreasedNormalsPlugin module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../tile-creased-normals.js
+          imports:
+            - TileCreasedNormalsPlugin
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+          typeOnly: true
+      workspaceDependencies:
+        - package: "@fourjs/scene"
+          directory: packages/scene
+          imports:
+            - Node
+      exports:
+        - TileCreasedNormalsPlugin
+      classes:
+        - TileCreasedNormalsPlugin
+      interfaces:
+        - TileCreasedNormalsOptions
+    packages/fourjs/src/compat/addons/misc/Volume.ts:
+      description: Volume module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../math.js
+          imports:
+            - Matrix4
+        - file: ./VolumeSlice.js
+          imports:
+            - VolumeSlice
+      workspaceDependencies: []
+      exports:
+        - Volume
+      classes:
+        - Volume
+      interfaces:
+        - VolumePerpendicularPlane
+    packages/fourjs/src/compat/addons/misc/VolumeSlice.ts:
+      description: VolumeSlice module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - DoubleSide
+            - MeshBasicMaterial
+        - file: ../../geometry.js
+          imports:
+            - PlaneGeometry
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+        - file: ../../texture.js
+          imports:
+            - DataTexture
+            - RGBAFormat
+        - file: ./Volume.js
+          imports:
+            - Volume
+            - VolumeAxis
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - VolumeSlice
+      classes:
+        - VolumeSlice
+    packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts:
+      description: Produces an uncompressed RGBA8 {@link DataTexture} from a texture, optionally
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../../resize-rgba8.js
+          imports:
+            - resizeRgba8
+        - file: ../../texture.js
+          imports:
+            - DataTexture
+            - RGBAFormat
+            - Texture
+      workspaceDependencies: []
+      exports:
+        - decompress
+      functions:
+        - decompress
+    packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts:
+      description: Asynchronously produces an uncompressed RGBA8 {@link DataTexture} for WebGPU
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../texture.js
+          imports:
+            - DataTexture
+            - Texture
+          typeOnly: true
+        - file: ./WebGLTextureUtils.js
+          imports:
+            - decompress
+      workspaceDependencies: []
+      exports:
+        - decompress
+      functions:
+        - decompress
     packages/fourjs/src/compat/aliases.ts:
       description: aliases module
       externalDependencies: []
@@ -69831,6 +70041,9 @@ dependencyGraph:
       - - packages/fourjs/src/compat/file-loader.ts
         - packages/fourjs/src/compat/loading-manager.ts
         - packages/fourjs/src/compat/file-loader.ts
+      - - packages/fourjs/src/compat/addons/misc/Volume.ts
+        - packages/fourjs/src/compat/addons/misc/VolumeSlice.ts
+        - packages/fourjs/src/compat/addons/misc/Volume.ts
       - - packages/geometry/src/path.ts
         - packages/geometry/src/path-boolean.ts
         - packages/geometry/src/path.ts
@@ -69879,9 +70092,9 @@ dependencyGraph:
       - - packages/scene/src/node.ts
         - packages/scene/src/world-transforms.ts
         - packages/scene/src/node.ts
-    total: 17
+    total: 18
     runtimeCount: 0
-    typeOnlyCount: 17
+    typeOnlyCount: 18
   layers:
     - name: Packages/animation
       files:
@@ -70436,8 +70649,18 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/loaders/PLYLoader.ts
         - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
         - packages/fourjs/src/compat/addons/loaders/XYZLoader.ts
+        - packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts
+        - packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts
+        - packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts
         - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
         - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
+        - packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts
+        - packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts
+        - packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts
+        - packages/fourjs/src/compat/addons/misc/Volume.ts
+        - packages/fourjs/src/compat/addons/misc/VolumeSlice.ts
+        - packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts
+        - packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts
         - packages/fourjs/src/compat/aliases.ts
         - packages/fourjs/src/compat/animation.ts
         - packages/fourjs/src/compat/attributes.ts
@@ -71459,19 +71682,19 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1519
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
-  totalFunctions: 2631
+  totalLinesOfCode: 476660
+  totalExports: 9843
+  totalClasses: 811
+  totalInterfaces: 1817
+  totalFunctions: 2634
   totalTypeGuards: 70
   totalEnums: 25
-  totalConstants: 1174
-  totalReExports: 5243
-  totalTypeOnlyImports: 1445
+  totalConstants: 1176
+  totalReExports: 5244
+  totalTypeOnlyImports: 1450
   runtimeCircularDeps: 0
-  typeOnlyCircularDeps: 17
+  typeOnlyCircularDeps: 18
   unusedFilesCount: 0
   unusedExportsCount: 175

@@ -19,6 +19,21 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { Volume } from "three/addons/misc/Volume.js";
+import { VolumeSlice } from "three/addons/misc/VolumeSlice.js";
+import { MorphAnimMesh } from "three/addons/misc/MorphAnimMesh.js";
+import { MorphBlendMesh } from "three/addons/misc/MorphBlendMesh.js";
+import { TileCreasedNormalsPlugin } from "three/addons/misc/TileCreasedNormalsPlugin.js";
+import {
+  Finishes,
+  GetWoodPreset,
+  WoodGenuses,
+  WoodNodeMaterial,
+} from "three/addons/materials/WoodNodeMaterial.js";
+import { LDrawConditionalLineMaterial } from "three/addons/materials/LDrawConditionalLineMaterial.js";
+import { LDrawConditionalLineMaterial as LDrawNodeMaterial } from "three/addons/materials/LDrawConditionalLineNodeMaterial.js";
+import { decompress as decompressGl } from "three/addons/utils/WebGLTextureUtils.js";
+import { decompress as decompressGpu } from "three/addons/utils/WebGPUTextureUtils.js";
 
 export async function loadSound(listener: AudioListener, url: string) {
   const buffer: AudioBuffer = await new AudioLoader().loadAsync(url);
@@ -81,5 +96,31 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export async function volumeMorphWoodAndTiles() {
+  const volume = new Volume(2, 2, 2, "float32", new Float32Array(8));
+  const slice: VolumeSlice = volume.extractSlice("z", 0);
+  const anim = new MorphAnimMesh();
+  const blend = new MorphBlendMesh();
+  const plugin = new TileCreasedNormalsPlugin();
+  const wood = WoodNodeMaterial.fromPreset(WoodGenuses[0], Finishes[0]);
+  const preset = GetWoodPreset("walnut", "gloss");
+  const ldraw = new LDrawConditionalLineMaterial();
+  const ldrawNode = new LDrawNodeMaterial();
+  const glTex = decompressGl(slice.texture, 64);
+  const gpuTex = await decompressGpu(slice.texture, 64);
+  return {
+    slice,
+    anim,
+    blend,
+    plugin,
+    wood,
+    preset,
+    ldraw,
+    ldrawNode,
+    glTex,
+    gpuTex,
   };
 }

@@ -22553,6 +22553,75 @@
         "exports": ["gltfExtras", "gltfSurface"],
         "functions": ["gltfExtras", "gltfSurface"]
       },
+      "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts": {
+        "description": "LDrawConditionalLineMaterial module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["MeshBasicMaterial", "MeshBasicMaterialParameters"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LDrawConditionalLineMaterial"],
+        "classes": ["LDrawConditionalLineMaterial"]
+      },
+      "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts": {
+        "description": "LDrawConditionalLineNodeMaterial module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./LDrawConditionalLineMaterial.js",
+            "imports": ["LDrawConditionalLineMaterial"],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["LDrawConditionalLineMaterial"],
+        "reExported": ["LDrawConditionalLineMaterial"]
+      },
+      "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts": {
+        "description": "WoodNodeMaterial module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../standard.js",
+            "imports": [
+              "MeshPhysicalMaterial",
+              "MeshPhysicalMaterialParameters"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/materials",
+            "directory": "packages/materials",
+            "imports": [
+              "createWoodSampler",
+              "woodPresets",
+              "WoodParameters",
+              "WoodSpecies"
+            ]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["ColorRGB"]
+          }
+        ],
+        "exports": [
+          "WoodGenuses",
+          "Finishes",
+          "GetWoodPreset",
+          "WoodNodeMaterial"
+        ],
+        "classes": ["WoodNodeMaterial"],
+        "functions": ["GetWoodPreset"],
+        "constants": ["WoodGenuses", "Finishes"]
+      },
       "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts": {
         "description": "ImprovedNoise module",
         "externalDependencies": [],
@@ -22582,6 +22651,165 @@
         ],
         "exports": ["SimplexNoise"],
         "classes": ["SimplexNoise"]
+      },
+      "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts": {
+        "description": "MorphAnimMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../morph-playback.js",
+            "imports": ["advanceMorphActions", "morphActions"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["MorphAnimMesh"],
+        "classes": ["MorphAnimMesh"]
+      },
+      "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts": {
+        "description": "MorphBlendMesh module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../morph-playback.js",
+            "imports": ["MorphBlendPlayback"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh", "MeshSurface"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["MorphBlendMesh"],
+        "classes": ["MorphBlendMesh"]
+      },
+      "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts": {
+        "description": "TileCreasedNormalsPlugin module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../tile-creased-normals.js",
+            "imports": ["TileCreasedNormalsPlugin"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["Node"]
+          }
+        ],
+        "exports": ["TileCreasedNormalsPlugin"],
+        "classes": ["TileCreasedNormalsPlugin"],
+        "interfaces": ["TileCreasedNormalsOptions"]
+      },
+      "packages/fourjs/src/compat/addons/misc/Volume.ts": {
+        "description": "Volume module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4"]
+          },
+          {
+            "file": "./VolumeSlice.js",
+            "imports": ["VolumeSlice"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["Volume"],
+        "classes": ["Volume"],
+        "interfaces": ["VolumePerpendicularPlane"]
+      },
+      "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts": {
+        "description": "VolumeSlice module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["DoubleSide", "MeshBasicMaterial"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["PlaneGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["DataTexture", "RGBAFormat"]
+          },
+          {
+            "file": "./Volume.js",
+            "imports": ["Volume", "VolumeAxis"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["VolumeSlice"],
+        "classes": ["VolumeSlice"]
+      },
+      "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts": {
+        "description": "Produces an uncompressed RGBA8 {@link DataTexture} from a texture, optionally",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../../resize-rgba8.js",
+            "imports": ["resizeRgba8"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["DataTexture", "RGBAFormat", "Texture"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["decompress"],
+        "functions": ["decompress"]
+      },
+      "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts": {
+        "description": "Asynchronously produces an uncompressed RGBA8 {@link DataTexture} for WebGPU",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../texture.js",
+            "imports": ["DataTexture", "Texture"],
+            "typeOnly": true
+          },
+          {
+            "file": "./WebGLTextureUtils.js",
+            "imports": ["decompress"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["decompress"],
+        "functions": ["decompress"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
@@ -78178,6 +78406,17 @@
       },
       {
         "members": [
+          "packages/fourjs/src/compat/addons/misc/Volume.ts",
+          "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts"
+        ],
+        "cycle": [
+          "packages/fourjs/src/compat/addons/misc/Volume.ts",
+          "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",
+          "packages/fourjs/src/compat/addons/misc/Volume.ts"
+        ]
+      },
+      {
+        "members": [
           "packages/fourjs/src/compat/file-loader.ts",
           "packages/fourjs/src/compat/loading-manager.ts"
         ],
@@ -78873,8 +79112,18 @@
         "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
         "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+        "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineMaterial.ts",
+        "packages/fourjs/src/compat/addons/materials/LDrawConditionalLineNodeMaterial.ts",
+        "packages/fourjs/src/compat/addons/materials/WoodNodeMaterial.ts",
         "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
         "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+        "packages/fourjs/src/compat/addons/misc/MorphAnimMesh.ts",
+        "packages/fourjs/src/compat/addons/misc/MorphBlendMesh.ts",
+        "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+        "packages/fourjs/src/compat/addons/misc/Volume.ts",
+        "packages/fourjs/src/compat/addons/misc/VolumeSlice.ts",
+        "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts",
         "packages/fourjs/src/compat/aliases.ts",
         "packages/fourjs/src/compat/animation.ts",
         "packages/fourjs/src/compat/attributes.ts",
