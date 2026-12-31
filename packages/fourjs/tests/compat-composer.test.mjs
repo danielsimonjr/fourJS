@@ -1,8 +1,10 @@
 import { afterEach, it, expect, vi } from "vitest";
 import { liveRenderTargetCount } from "@fourjs/render";
+import { WebglRenderer } from "@fourjs/render-webgl";
 import * as F from "../src/compat/webgpu.js";
 import { EffectComposer } from "../src/compat/addons/postprocessing/EffectComposer.js";
 import { BloomPass } from "../src/compat/addons/postprocessing/BloomPass.js";
+import { UnrealBloomPass } from "../src/compat/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "../src/compat/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "../src/compat/addons/postprocessing/RenderPass.js";
 import { FXAAPass } from "../src/compat/addons/postprocessing/FXAAPass.js";
@@ -26,7 +28,10 @@ async function pipeline(half = true) {
     maxTextureSize: 8192,
   });
   vi.spyOn(backend, "initialize").mockResolvedValue();
-  vi.spyOn(backend, "resize").mockImplementation(() => {});
+  vi.spyOn(backend, "resize").mockImplementation((width, height, ratio = 1) => {
+    renderer.domElement.width = Math.max(1, Math.round(width * ratio));
+    renderer.domElement.height = Math.max(1, Math.round(height * ratio));
+  });
   vi.spyOn(backend, "nativeDevice", "get").mockReturnValue({});
   const render = vi.spyOn(backend, "render").mockImplementation(() => {});
   const effect = vi.spyOn(backend, "renderEffect").mockImplementation(() => {});
@@ -97,6 +102,130 @@ it("routes live passes, delta seconds and linear targets in order, presenting on
   expect(output.disposed).toBe(false);
   expect(() => composer.reset()).toThrow(/disposed/);
   composer.dispose();
+});
+
+it.each([OutputPass, BloomPass, UnrealBloomPass])(
+  "applies physical canvas bounds only to the final %s draw",
+  async (Effect) => {
+    const { composer, renderer, effect } = await pipeline();
+    const previous = new F.WebGLRenderTarget(2, 2);
+    const fx = new FXAAPass(),
+      output = new Effect();
+    composer.addPass(fx);
+    composer.addPass(output);
+    renderer.setRenderTarget(previous);
+    renderer.setViewport(2, 1, 10, 6);
+    renderer.setScissor(4, 2, 5, 3);
+    renderer.setScissorTest(true);
+    const rect = { x: 3, y: 1, width: 15, height: 9 };
+    try {
+      composer.render();
+      const draws = effect.mock.calls.map(([pass]) => pass);
+      expect(draws.length).toBeGreaterThan(1);
+      for (const stage of draws.slice(0, -1)) {
+        expect(stage.target).toBeTruthy();
+        expect(stage.rect).toBeUndefined();
+        expect(stage.scissor).toBeUndefined();
+      }
+      expect(draws.at(-1)).toMatchObject({
+        target: null,
+        rect,
+        scissor: { x: 6, y: 3, width: 7, height: 4 },
+      });
+      expect(renderer.getRenderTarget()).toBe(previous);
+      expect(renderer.getViewport(new F.Vector4()).toArray()).toEqual([
+        2, 1, 10, 6,
+      ]);
+      expect(renderer.getScissor(new F.Vector4()).toArray()).toEqual([
+        4, 2, 5, 3,
+      ]);
+      renderer.setScissorTest(false);
+      composer.render();
+      const presented = effect.mock.lastCall[0];
+      expect(presented.rect).toEqual(rect);
+      expect(presented.scissor).toBeUndefined();
+      composer.renderToScreen = false;
+      effect.mockClear();
+      composer.render();
+      for (const [stage] of effect.mock.calls) {
+        expect(stage.target).toBeTruthy();
+        expect(stage.rect).toBeUndefined();
+        expect(stage.scissor).toBeUndefined();
+      }
+    } finally {
+      renderer.setRenderTarget(null);
+      previous.dispose();
+      fx.dispose();
+      output.dispose();
+      composer.dispose();
+      renderer.dispose();
+    }
+  },
+);
+
+it("keeps a partly offscreen WebGL viewport distinct from its scissor", () => {
+  const backend = WebglRenderer.prototype;
+  vi.spyOn(backend, "initialized", "get").mockReturnValue(true);
+  vi.spyOn(backend, "initialize").mockResolvedValue();
+  const renderer = new F.WebGLRenderer({
+    canvas: { width: 16, height: 8, getContext: () => null },
+  });
+  const effect = vi
+    .spyOn(renderer.native, "renderEffect")
+    .mockImplementation(() => {});
+  const input = new F.WebGLRenderTarget(6, 6);
+  const output = new OutputPass();
+  output.renderToScreen = true;
+  try {
+    renderer.setViewport(-2, 1, 12, 5);
+    renderer.setScissor(0, 2, 4, 2);
+    renderer.setScissorTest(true);
+    output.render(renderer, input, input);
+    expect(effect.mock.lastCall[0]).toMatchObject({
+      target: null,
+      rect: { x: -2, y: 1, width: 12, height: 5 },
+      scissor: { x: 0, y: 2, width: 4, height: 2 },
+    });
+  } finally {
+    input.dispose();
+    output.dispose();
+    renderer.dispose();
+  }
+});
+
+it("clips full canvas output independently and avoids empty or invalid GPU draws", async () => {
+  const { composer, renderer, effect } = await pipeline();
+  const output = new OutputPass();
+  composer.addPass(output);
+  try {
+    renderer.setScissor(1, 1, 5, 3);
+    renderer.setScissorTest(true);
+    composer.render();
+    expect(effect.mock.lastCall[0].rect).toBeUndefined();
+    expect(effect.mock.lastCall[0].scissor).toEqual({
+      x: 1,
+      y: 1,
+      width: 7,
+      height: 4,
+    });
+    effect.mockClear();
+    renderer.setViewport(9, 1, 1, 1);
+    composer.render();
+    renderer.setScissorTest(false);
+    renderer.setViewport(1, 1, 0, 2);
+    composer.render();
+    renderer.setViewport(-1, 1, 3, 2);
+    expect(() => composer.render()).toThrow(/WebGPU/);
+    renderer.setViewport(2, 2, 14, 4);
+    expect(() => composer.render()).toThrow(/WebGPU/);
+    renderer.setDrawingBufferSize(0, 9, 1);
+    composer.render();
+    expect(effect).not.toHaveBeenCalled();
+  } finally {
+    output.dispose();
+    composer.dispose();
+    renderer.dispose();
+  }
 });
 
 it("resizes, preserves a supplied target and reclaims only owned surfaces", async () => {

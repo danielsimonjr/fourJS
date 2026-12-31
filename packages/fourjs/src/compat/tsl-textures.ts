@@ -312,3 +312,15 @@ export function filteredSource(input: Image | TslTextureNode) {
     level: sample?.level,
   };
 }
+
+/** Resolve any supported compatibility texture or TSL texture node to its bound sampler name. */
+export function textureBindingSlot(input: Image | TslTextureNode) {
+  const sample = images.get(input as TslTextureNode);
+  const image = sample?.image ?? (input as Image);
+  const kind = dimension(image);
+  return {
+    image,
+    dimension: kind,
+    name: (builder: ShaderGraphBuilder) => slot(builder, image),
+  };
+}

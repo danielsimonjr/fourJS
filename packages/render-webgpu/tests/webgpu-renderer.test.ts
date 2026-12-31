@@ -995,6 +995,50 @@ describe("WebgpuRenderer.render", () => {
     ]);
   });
 
+  it("flips clipped clears, item draws and restores without resizing the viewport", () => {
+    const { renderer, gpu } = harness;
+    const root = createRoot();
+    const child = renderable(triangle());
+    child.scissor = { x: 12, y: 0, width: 10, height: 9 };
+    root.add(child);
+    const view = createView({
+      x: 4,
+      y: 3,
+      width: 14,
+      height: 9,
+      normalized: false,
+      clearSurface: true,
+      clearColor: [1, 0, 0, 1],
+      scissor: { x: 1, y: 6, width: 17, height: 10 },
+    });
+    renderer.resize(30, 20);
+    renderer.render(root, [view]);
+    expect(gpu.callsOf("pass.setViewport").map((c) => c.args)).toEqual([
+      [0, 0, 30, 20, 0, 1],
+      [4, 8, 14, 9, 0, 1],
+    ]);
+    expect(gpu.callsOf("pass.setScissorRect").map((c) => c.args)).toEqual([
+      [1, 4, 17, 10],
+      [4, 8, 14, 6],
+      [12, 11, 6, 3],
+      [4, 8, 14, 6],
+    ]);
+    renderer.render(root, [{ ...view, clearSurface: false }]);
+    expect(gpu.callsOf("pass.setScissorRect")[4]?.args).toEqual([4, 8, 14, 6]);
+    const count = gpu.countOf("pass.draw");
+    renderer.render(root, [
+      { ...view, scissor: { x: 40, y: 0, width: 8, height: 8 } },
+    ]);
+    expect(gpu.countOf("pass.draw")).toBe(count);
+    renderer.render(root, [
+      { ...view, scissor: { x: 24, y: 0, width: 20, height: 8 } },
+    ]);
+    expect(gpu.countOf("pass.draw")).toBe(count + 1);
+    expect(gpu.callsOf("pass.setScissorRect").at(-1)?.args).toEqual([
+      24, 12, 6, 8,
+    ]);
+  });
+
   it("honors an explicit surface clear even when the first eye clips to zero", () => {
     const root = createRoot();
     root.add(renderable(triangle()));
