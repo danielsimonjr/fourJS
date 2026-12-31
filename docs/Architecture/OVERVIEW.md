@@ -203,7 +203,7 @@ references before removing anything.
 
 The graph includes tools, examples and tests. Run `bun run check-docs` to verify the package and guide catalogs.
 
-| Claim                | Value | Source                                                    |
-| -------------------- | ----- | --------------------------------------------------------- |
-| totalTypeScriptFiles | 4443  | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| entryRoots           | 91    | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| Claim                | Value     | Source                                                    |
+| -------------------- | --------- | --------------------------------------------------------- |
+| totalTypeScriptFiles | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| entryRoots           | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |

@@ -39,7 +39,7 @@ Run `bun run tools:deps:full` to refresh the [source inventory](Architecture/rep
 
 Run `bun run docs` to generate the full TypeDoc API reference. The
 [dependency graph](Architecture/DEPENDENCY_GRAPH.md) and [export inventory](Architecture/package-export-surfaces.json)
-are snapshots. Regenerate them with `bun run graph` and `bun run graph:query`.
+are generated and ignored by Git. Regenerate them with `bun run graph` and `bun run graph:query`.
 Edit the source files to change the results.
 
 The [implementation plan](plans/IMPLEMENTATION_PLAN.md) describes completed work.
