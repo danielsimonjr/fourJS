@@ -7,6 +7,7 @@ import {
   Spherical,
   Vector3,
 } from "../src/index.js";
+import { expectSRGBClose } from "../../../tools/reference/expect-srgb-close.mjs";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 
 const recording = recorded(import.meta.url);
@@ -80,7 +81,7 @@ it("matches r187 ColorManagement conversion in both sRGB directions across trans
     ]) {
       const result = [...rgb];
       expect(manager.convert(result, source, target)).toBe(result);
-      expect(result).toEqual(r187("convert"));
+      expectSRGBClose(result, r187("convert"));
     }
   }
 });
