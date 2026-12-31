@@ -52,6 +52,7 @@ export function drawWithShadows(
         light.native.castShadow = false;
         continue;
       }
+      light.shadow.updateMatrices(light);
       // The adapter stores an inverted bias. Both native backends now add
       // the authored value directly to the receiver's window-space depth.
       const shadow = light.native.shadow;

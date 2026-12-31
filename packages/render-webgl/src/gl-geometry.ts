@@ -82,6 +82,7 @@ import {
   morphPositionLocation,
   type WebglContext,
 } from "./gl-program.js";
+import type { InstanceGlContext } from "./gl-batch.js";
 import type { GlBuffer, GlVertexArray } from "./gl-program.js";
 
 /**
@@ -1123,13 +1124,26 @@ export function drawGeometryRange(
 ): void {
   const start = item.drawStart ?? 0,
     count = item.drawCount ?? record.count;
+  const instances = item.geometry.drawRange?.instanceCount;
+  const offset = start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4);
+  if (instances !== undefined && instances !== Infinity) {
+    if (instances === 0) return;
+    const context = gl as WebglContext & InstanceGlContext;
+    if (record.indexType === null)
+      context.drawArraysInstanced(record.mode, start, count, instances);
+    else
+      context.drawElementsInstanced(
+        record.mode,
+        count,
+        record.indexType,
+        offset,
+        instances,
+      );
+    if (statistics)
+      countDraw(statistics, record.mode === GL.TRIANGLES, count, instances);
+    return;
+  }
   if (record.indexType === null) gl.drawArrays(record.mode, start, count);
-  else
-    gl.drawElements(
-      record.mode,
-      count,
-      record.indexType,
-      start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4),
-    );
+  else gl.drawElements(record.mode, count, record.indexType, offset);
   if (statistics) countDraw(statistics, record.mode === GL.TRIANGLES, count);
 }

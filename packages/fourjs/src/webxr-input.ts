@@ -7,6 +7,9 @@ import type {
   WebXRInputSource,
 } from "./webxr-types.js";
 
+/** Internal session ownership shared by native and compatibility presentation loops. */
+export const presenting = /* @__PURE__ */ new WeakSet<object>();
+
 /** The six WebXR action events relayed by the presentation. */
 export type WebXRAction =
   | "selectstart"

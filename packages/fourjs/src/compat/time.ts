@@ -1,4 +1,5 @@
-import { DEV, devWarn } from "@fourjs/core";
+import { DEV } from "@fourjs/core";
+import { warn } from "./console.js";
 import { FrameTimer } from "../frame-timer.js";
 
 function finite(value: number): number {
@@ -43,7 +44,7 @@ export class Clock {
   elapsedTime = 0;
   running = false;
   constructor(public autoStart = true) {
-    if (DEV) devWarn("Clock is deprecated. Use Timer instead.");
+    if (DEV) warn("Clock is deprecated. Use Timer instead.");
   }
   /** Start a new measurement from zero elapsed seconds. */
   start(): void {

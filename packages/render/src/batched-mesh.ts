@@ -27,6 +27,8 @@ export type BatchSortMode =
   "none" | "automatic" | "front-to-back" | "back-to-front";
 /** Shared material state and instance sorting for a persistent batch. */
 export interface BatchedMeshOptions extends RenderableOptions {
+  /** Allow the caller to reassign a vacant numeric ID. Automatic IDs still increase. */
+  readonly reuseDeletedIds?: boolean;
   readonly sortMode?: BatchSortMode;
   readonly perObjectFrustumCulled?: boolean;
 }
@@ -113,8 +115,8 @@ function requireHandle<T>(
     throw new RangeError("Unknown batch " + kind + " handle: " + handle);
   return value;
 }
-function validateId(id: number, next: number) {
-  if (!Number.isSafeInteger(id) || id < next)
+function validateId(id: number, next: number, reusable: boolean) {
+  if (!Number.isSafeInteger(id) || id < (reusable ? 0 : next))
     throw new RangeError("Batch IDs must advance monotonically.");
 }
 function emptyGeometry() {
@@ -133,6 +135,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   readonly #shapes = new Map<number, BufferGeometry>();
   readonly #instances = new Map<number, Instance>();
   readonly #views = new Map<Camera, CameraBatch>();
+  readonly #reuseDeletedIds: boolean;
   #nextGeometry = 0;
   #nextInstance = 0;
   #layoutDirty = false;
@@ -160,6 +163,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   perObjectFrustumCulled: boolean;
   constructor(material: M, options: BatchedMeshOptions = {}) {
     super(emptyGeometry(), material, options);
+    this.#reuseDeletedIds = options.reuseDeletedIds ?? false;
     this.perObjectFrustumCulled = options.perObjectFrustumCulled ?? false;
     this.sortMode = options.sortMode ?? "automatic";
   }
@@ -204,9 +208,13 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
 
   /** Copies a rigid shape and returns its persistent geometry ID. */
   addGeometry(source: BufferGeometry, id = this.#nextGeometry): number {
-    validateId(id, this.#nextGeometry);
+    validateId(
+      id,
+      this.#nextGeometry,
+      this.#reuseDeletedIds && !this.#shapes.has(id),
+    );
     const snapshot = this.#snapshot(source);
-    this.#nextGeometry = id + 1;
+    this.#nextGeometry = Math.max(this.#nextGeometry, id + 1);
     this.#shapes.set(id, snapshot);
     return id;
   }
@@ -321,10 +329,14 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   }
   /** Adds one identity-transformed instance of a registered geometry. */
   addInstance(geometryId: number, id = this.#nextInstance): number {
-    validateId(id, this.#nextInstance);
+    validateId(
+      id,
+      this.#nextInstance,
+      this.#reuseDeletedIds && !this.#instances.has(id),
+    );
     const source = requireHandle(this.#shapes, geometryId, "geometry");
     const baked = source.clone();
-    this.#nextInstance = id + 1;
+    this.#nextInstance = Math.max(this.#nextInstance, id + 1);
     this.#instances.set(id, {
       id,
       geometryId,

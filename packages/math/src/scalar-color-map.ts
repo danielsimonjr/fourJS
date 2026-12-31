@@ -54,6 +54,13 @@ export class ScalarColorMap {
   constructor(palette: ScalarColorPalette = "rainbow", intervals = 32) {
     this.setPalette(palette, intervals);
   }
+  /** Validate and snapshot supplied or registered stops without sharing the live palette. */
+  static paletteStops(
+    palette: ScalarColorPalette,
+  ): ScalarColorStop[] | undefined {
+    if (typeof palette !== "string") return [...captureStops(palette)];
+    return named.get(palette)?.map(([t, rgb]) => [t, rgb] as const);
+  }
   /** Registers or replaces a named palette for subsequent table configurations. */
   static registerPalette(
     name: string,

@@ -2,10 +2,13 @@ import { EventDispatcher } from "./events.js";
 
 /** Base for controls managing a camera or other object. Subclasses install
  * their own listeners and release them in disconnect. */
-export class Controls<TObject = unknown> extends EventDispatcher {
+export class Controls<
+  TObject = unknown,
+  TKeys = Record<string, string | number>,
+> extends EventDispatcher {
   enabled = true;
   state = -1;
-  keys: Record<string, string | number> = {};
+  keys: TKeys = {} as TKeys;
   mouseButtons: {
     LEFT: number | null;
     MIDDLE: number | null;

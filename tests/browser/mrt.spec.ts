@@ -105,3 +105,6 @@ test("issues instanced GL draws and refreshes edited matrices, tints and active 
 
 import { registerViewClearsTest } from "./fixtures/compat-view-clears-check.js";
 registerViewClearsTest(false);
+
+import { registerSurfaceTest } from "./fixtures/compat-surface-check.js";
+registerSurfaceTest(false);

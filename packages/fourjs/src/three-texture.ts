@@ -419,15 +419,23 @@ export function textureSource(
   image: ImagePixels,
   doc: RecordData,
 ): TextureSource {
-  const source = storage(image, doc);
+  return sampledSource(storage(image, doc), doc, image.host);
+}
+
+/** Apply the same validated sampler to decoded pixels and authored block levels. */
+export function sampledSource(
+  source: TextureSource,
+  doc: RecordData,
+  host = false,
+): TextureSource {
   const [s, t] = pair(doc.wrap, 1001);
   const min = integer(
-    doc.minFilter ?? (image.host ? 1008 : 1003),
+    doc.minFilter ?? (host ? 1008 : 1003),
     1003,
     1008,
     "minFilter",
   );
-  const mag = doc.magFilter ?? (image.host ? 1006 : 1003);
+  const mag = doc.magFilter ?? (host ? 1006 : 1003);
   const color = doc.colorSpace;
   const options: TextureSource = {
     ...source,
@@ -437,7 +445,7 @@ export function textureSource(
     minFilter: filters[min - 1003],
     filter:
       mag === 1006 ? "linear" : mag === 1003 ? "nearest" : bad("magFilter"),
-    mipmaps: flag(doc.generateMipmaps, image.host),
+    mipmaps: flag(doc.generateMipmaps, host),
     anisotropy: finite(doc.anisotropy ?? 1),
     premultiplyAlpha: flag(doc.premultiplyAlpha, false),
     mipmapsAutoUpdate: flag(doc.mipmapsAutoUpdate, true),

@@ -30,7 +30,8 @@ function fit<T extends Texture>(
 // Use the same block dimensions as native uploads, including rectangular
 // ASTC footprints. Install the optional table only for compressed queries.
 let blockNames: Map<number, TextureBlockFormat> | undefined;
-function blocks(format: number) {
+/** Map the recorded texture identifier to the registered native block layout. */
+export function blockTextureFormat(format: number) {
   if (!blockNames) {
     registerExtendedTextureFormats();
     blockNames = new Map();
@@ -122,7 +123,7 @@ function levelBytes(
       );
   }
   if (format >= C.RGB_S3TC_DXT1_Format) {
-    const name = blocks(format);
+    const name = blockTextureFormat(format);
     if (name) return compressedLevelBytes(width, height, name);
   }
   return width * height * texelBytes(format, type);

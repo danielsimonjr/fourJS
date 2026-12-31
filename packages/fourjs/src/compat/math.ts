@@ -27,6 +27,7 @@ import {
 import { refreshInstanceBounds } from "./instance-batching.js";
 import { setBoxFromObject, expandBoxByObject } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
+import type { ArrayCamera } from "./cameras.js";
 interface SceneObject {
   readonly native: Node;
 }
@@ -216,6 +217,26 @@ interface Bounded {
   computeBoundingSphere(): void;
 }
 type FrustumPlanes = [Plane, Plane, Plane, Plane, Plane, Plane];
+type FrustumObject = { matrixWorld: Matrix4 } & (
+  Bounded | { geometry: Bounded }
+);
+type FrustumSprite = { center: NativeVector2; matrixWorld: Matrix4 };
+
+function objectSphere(object: FrustumObject, out: NativeSphere) {
+  const target = "boundingSphere" in object ? object : object.geometry;
+  if (!target.boundingSphere) target.computeBoundingSphere();
+  return (
+    target.boundingSphere &&
+    out.copy(target.boundingSphere).applyMatrix4(object.matrixWorld)
+  );
+}
+
+function spriteSphere(sprite: FrustumSprite, out: NativeSphere) {
+  out.center.set(0, 0, 0);
+  out.radius =
+    Math.SQRT1_2 + Math.hypot(sprite.center.x - 0.5, sprite.center.y - 0.5);
+  return out.applyMatrix4(sprite.matrixWorld);
+}
 /** Mutable Three planes retain their public ordering. The native frustum uses packed coefficients. */
 export class Frustum {
   readonly isFrustum = true;
@@ -282,24 +303,79 @@ export class Frustum {
   intersectsBox(box: NativeBox3): boolean {
     return this.#native.set(...this.planes).intersectsBox(box.min, box.max);
   }
-  intersectsObject(
-    object: { matrixWorld: Matrix4 } & (Bounded | { geometry: Bounded }),
-  ): boolean {
-    const target = "boundingSphere" in object ? object : object.geometry;
-    if (!target.boundingSphere) target.computeBoundingSphere();
-    if (!target.boundingSphere) return false;
-    return this.intersectsSphere(
-      target.boundingSphere.clone().applyMatrix4(object.matrixWorld),
-    );
+  intersectsObject(object: FrustumObject): boolean {
+    const bound = objectSphere(object, new Sphere());
+    return bound !== null && this.intersectsSphere(bound);
   }
-  intersectsSprite(sprite: {
-    center: NativeVector2;
-    matrixWorld: Matrix4;
-  }): boolean {
-    const radius =
-      Math.SQRT1_2 + Math.hypot(sprite.center.x - 0.5, sprite.center.y - 0.5);
-    return this.intersectsSphere(
-      new Sphere(new Vector3(), radius).applyMatrix4(sprite.matrixWorld),
+  intersectsSprite(sprite: FrustumSprite): boolean {
+    return this.intersectsSphere(spriteSphere(sprite, new Sphere()));
+  }
+}
+
+/** A union of camera views. Public frusta keep editable planes in compatibility order. */
+export class FrustumArray {
+  readonly isFrustumArray = true;
+  readonly #views: Frustum[] = [];
+  readonly #matrix = new Matrix4();
+  readonly #sphere = new Sphere();
+  #count = 0;
+
+  get count() {
+    return this.#count;
+  }
+  getFrustum(index: number): Frustum | undefined {
+    return this.#views[index];
+  }
+  setFromArrayCamera(camera: ArrayCamera): this {
+    const views = camera.cameras;
+    for (const [i, eye] of views.entries()) {
+      eye.updateWorldMatrix(true, false);
+      this.#matrix.multiplyMatrices(
+        eye.projectionMatrix,
+        eye.matrixWorldInverse,
+      );
+      (this.#views[i] ??= new Frustum()).setFromProjectionMatrix(
+        this.#matrix,
+        eye.coordinateSystem,
+        eye.reversedDepth,
+      );
+    }
+    this.#count = views.length;
+    return this;
+  }
+  copy(source: FrustumArray): this {
+    for (let i = 0; i < source.#count; i++)
+      (this.#views[i] ??= new Frustum()).copy(source.#views[i]);
+    this.#count = source.#count;
+    return this;
+  }
+  clone(): FrustumArray {
+    return new FrustumArray().copy(this);
+  }
+  containsPoint(point: NativeVector3): boolean {
+    for (let i = 0; i < this.#count; i++)
+      if (this.#views[i].containsPoint(point)) return true;
+    return false;
+  }
+  intersectsSphere(sphere: NativeSphere): boolean {
+    for (let i = 0; i < this.#count; i++)
+      if (this.#views[i].intersectsSphere(sphere)) return true;
+    return false;
+  }
+  intersectsBox(box: NativeBox3): boolean {
+    for (let i = 0; i < this.#count; i++)
+      if (this.#views[i].intersectsBox(box)) return true;
+    return false;
+  }
+  intersectsObject(object: FrustumObject): boolean {
+    if (!this.#count) return false;
+    const bound = objectSphere(object, this.#sphere);
+    return bound !== null && this.intersectsSphere(bound);
+  }
+  intersectsSprite(sprite: FrustumSprite): boolean {
+    return (
+      this.#count > 0 &&
+      this.intersectsSphere(spriteSphere(sprite, this.#sphere))
     );
   }
 }

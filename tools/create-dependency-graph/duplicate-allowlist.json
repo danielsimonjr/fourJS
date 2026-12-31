@@ -22,6 +22,78 @@
       "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
     },
     {
+      "names": ["createMultiMaterialObject"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+        "packages/fourjs/src/material-mesh-groups.ts"
+      ],
+      "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
+    },
+    {
+      "names": [
+        "BundleGroup",
+        "ClippingGroup",
+        "QuadMesh",
+        "StorageBufferAttribute",
+        "StorageInstancedBufferAttribute"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/webgpu-core.ts",
+        "packages/geometry/src/storage-buffer-attribute.ts",
+        "packages/render/src/clipping-group.ts",
+        "packages/render/src/shader-quad-cube.ts",
+        "packages/scene/src/group.ts"
+      ],
+      "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
+    },
+    {
+      "names": [
+        "CSS2DObject",
+        "CSS2DRenderer",
+        "CSS3DObject",
+        "CSS3DSprite",
+        "CSS3DRenderer",
+        "TextureHelper",
+        "ShadowMapViewer",
+        "SceneOptimizer",
+        "Water"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+        "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+        "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+        "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+        "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+        "packages/fourjs/src/compat/addons/objects/Water.ts",
+        "packages/fourjs/src/compat/addons/objects/Water2.ts",
+        "packages/fourjs/src/css-renderer.ts",
+        "packages/fourjs/src/texture-helper.ts",
+        "packages/render/src/shadow-map-viewer.ts",
+        "packages/render/src/scene-optimizer.ts"
+      ],
+      "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+    },
+    {
+      "names": ["GlitchPass", "RenderPixelatedPass", "SSAARenderPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+        "packages/render/src/glitch-pass.ts",
+        "packages/render/src/pixelated-pass.ts",
+        "packages/render/src/spatial-supersampling.ts"
+      ],
+      "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+    },
+    {
+      "names": ["Color4"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/tsl-utils.ts",
+        "packages/render/src/renderer-common-host.ts"
+      ],
+      "reason": "The compatibility Color4 extends compat Color with working-space color management and an alpha channel; the render host helper stores raw RGBA floats."
+    },
+    {
       "names": ["OrbitControls"],
       "filesGlob": [
         "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
@@ -135,13 +207,28 @@
       "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
     },
     {
-      "names": ["RenderTarget", "RendererOptions"],
+      "names": ["RendererOptions"],
       "filesGlob": [
         "packages/fourjs/src/compat/renderer.ts",
-        "packages/render/src/render-target.ts",
         "packages/render/src/renderer.ts"
       ],
       "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
+    },
+    {
+      "names": ["RenderTarget"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/render-target.ts",
+        "packages/render/src/render-target.ts"
+      ],
+      "reason": "The r187 target accepts dimensions and options and owns a native attachment set. The native target handles allocation, resizing and resource lifetime."
+    },
+    {
+      "names": ["CubeCamera"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/cube-camera.ts",
+        "packages/render/src/cube-camera.ts"
+      ],
+      "reason": "The r187 camera provides six child cameras and a caller-provided cube target. The native CubeCamera owns a capture atlas and returns a native texture."
     },
     {
       "names": ["Path"],
@@ -1099,6 +1186,254 @@
         "packages/materials/src/sprite-material.ts"
       ],
       "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
+    },
+    {
+      "names": ["FrustumArray"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/math.ts",
+        "packages/render/src/frustum-array.ts"
+      ],
+      "reason": "Compatibility cameras expose ordered, editable planes through individual Frustum objects. Native render views keep packed culling coefficients in their own pool."
+    },
+    {
+      "names": ["log"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/console.ts",
+        "packages/fourjs/src/compat/tsl-core.ts"
+      ],
+      "reason": "The core console function emits a diagnostic. The TSL module exposes the natural logarithm of a shader expression. Exact module imports distinguish the two functions."
+    },
+    {
+      "names": ["ShadowMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/shadow-material.ts",
+        "packages/materials/src/shadow-material.ts"
+      ],
+      "reason": "The optional material adapter edits receiver tint, tracks lifecycle events and writes JSON. It delegates the shadow-only rendering to the native material."
+    },
+    {
+      "names": ["WebXRController"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/xr-controller.ts",
+        "packages/fourjs/src/webxr-input.ts"
+      ],
+      "reason": "The r187 constructor exposes persistent compatibility Group objects and reconnects them across input sources. The native controller owns groups tied to a single input source passed at construction. Both public entry points name their respective contract WebXRController."
+    },
+    {
+      "names": ["BatchedMesh"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/batched-mesh.ts",
+        "packages/render/src/batched-mesh.ts"
+      ],
+      "reason": "The r187 mesh facade owns editable geometry reservations, reusable instance IDs and Object JSON. It delegates draw packing, visibility and picking to the native BatchedMesh whose constructor accepts one native material and options."
+    },
+    {
+      "names": ["HTMLTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/html-texture.ts",
+        "packages/render/src/html-texture.ts"
+      ],
+      "reason": "The r187 adapter handles Source sharing, copy and compatibility sampler values. The native renderer owns the drawable paint snapshots. The public modules each expose their own HTMLTexture contract."
+    },
+    {
+      "names": ["ExternalTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/external-texture.ts",
+        "packages/render/src/external-texture.ts"
+      ],
+      "reason": "The r187 adapter accepts handles and provides a stable material sampler. The native ExternalTexture holds the context-checked borrowing record and leaves the GPU allocation with the caller."
+    },
+    {
+      "names": ["NodeMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/node-material.ts",
+        "packages/materials/src/node-material.ts"
+      ],
+      "reason": "The compatibility NodeMaterial binds editable r187 inputs and per-draw values. Native NodeMaterial owns the resulting immutable typed graph and pipeline, shared by both backends."
+    },
+    {
+      "names": ["computeMorphedAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/render/src/morphed-attributes.ts"
+      ],
+      "reason": "The add-on maps a compatibility mesh and its current pose to the native draw-range evaluator and returns compatibility attributes."
+    },
+    {
+      "names": ["deinterleaveAttribute"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleave-attributes.ts"
+      ],
+      "reason": "The add-on detaches a compatibility attribute with its typed scalar codec and divisor. Native deinterleaveAttribute accepts geometry stream descriptors."
+    },
+    {
+      "names": ["deinterleaveGeometry"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleaved-stream.ts"
+      ],
+      "reason": "The add-on mutates the named and morph attributes of a compatibility BufferGeometry. The native API consumes an interleaved stream."
+    },
+    {
+      "names": ["interleaveAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/interleave-attributes.ts"
+      ],
+      "reason": "The compatibility entry point returns typed shared InterleavedBufferAttribute views and preserves the instance divisor and GPU type. The native API returns packed geometry data."
+    },
+    {
+      "names": ["mergeAttributes"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
+        "packages/geometry/src/merge-geometries.ts"
+      ],
+      "reason": "The add-on joins typed compatibility attributes, preserving GPU metadata and the signed or normalized representation, with a nullable outcome for incompatible layouts."
+    },
+    {
+      "names": ["mergeGeometries"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-geometries.ts"
+      ],
+      "reason": "The compatibility BufferGeometry adapter validates authored layouts, manages groups and morph fields and uses native mergeGeometries for geometry assembly."
+    },
+    {
+      "names": ["mergeGroups"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-groups.ts"
+      ],
+      "reason": "The add-on updates a caller's mutable BufferGeometry using native group consolidation."
+    },
+    {
+      "names": ["mergeVertices"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
+        "packages/geometry/src/merge-vertices.ts"
+      ],
+      "reason": "The compatibility wrapper selects r187 truncation and maps native welded streams into a compatibility BufferGeometry. Native welding retains its default nearest-grid behavior."
+    },
+    {
+      "names": ["Capsule"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/Capsule.ts",
+        "packages/math/src/capsule.ts"
+      ],
+      "reason": "Expose start and end as live axis aliases and return compatibility vectors from clones while retaining native capsule intersection tests."
+    },
+    {
+      "names": ["MeshSurfaceSampler"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/MeshSurfaceSampler.ts",
+        "packages/geometry/src/surface-sampler.ts"
+      ],
+      "reason": "The add-on takes a mutable compatibility mesh and positional destinations. Native MeshSurfaceSampler owns the cumulative distribution and interpolates the decoded streams."
+    },
+    {
+      "names": ["ArcballControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/ArcballControls.ts",
+        "packages/fourjs/src/arcball-controls.ts"
+      ],
+      "reason": "The add-on maps compatibility cameras, scene picks, events and gizmos onto the native arcball rig with its own gesture state and animation clock."
+    },
+    {
+      "names": ["TrackballControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/TrackballControls.ts",
+        "packages/fourjs/src/trackball-controls.ts"
+      ],
+      "reason": "The add-on exposes the r187 gesture lifecycle, camera settings and reset state using the native TrackballControls input driver."
+    },
+    {
+      "names": ["ConvexHull"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/ConvexHull.ts",
+        "packages/geometry/src/convex-hull.ts"
+      ],
+      "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
+    },
+    {
+      "names": ["FilmPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts",
+        "packages/render/src/dot-film.ts"
+      ],
+      "reason": "The FilmPass add-on adapts composer buffers and time uniforms to the native render FilmPass. The native class owns the grain effect."
+    },
+    {
+      "names": ["DotScreenPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts",
+        "packages/render/src/dot-film.ts"
+      ],
+      "reason": "The DotScreenPass add-on adapts composer targets and mutable uniforms to the native render DotScreenPass. Only the native class computes the halftone effect."
+    },
+    {
+      "names": ["AfterimagePass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
+        "packages/render/src/afterimage.ts"
+      ],
+      "reason": "The AfterimagePass add-on adapts the composer buffers, reset and damp uniform to the native AfterimagePass. The native class owns the history surfaces and render kernel."
+    },
+    {
+      "names": ["RoomEnvironment"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/environments/RoomEnvironment.ts",
+        "packages/fourjs/src/room-environment.ts"
+      ],
+      "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+    },
+    {
+      "names": ["DebugEnvironment"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/environments/DebugEnvironment.ts",
+        "packages/fourjs/src/debug-environment.ts"
+      ],
+      "reason": "The compatibility add-on constructs a compatibility Scene and meshes for PMREMGenerator.fromScene. The native class builds a native fourJS Scene."
+    },
+    {
+      "names": ["Lensflare", "LensflareElement"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
+        "packages/render/src/lensflare.ts"
+      ],
+      "reason": "The compatibility add-on wraps native @fourjs/render Lensflare and LensflareElement with compatibility Group, Texture, and Color adapters."
+    },
+    {
+      "names": ["ViewHelper"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/helpers/ViewHelper.ts",
+        "packages/fourjs/src/view-helper.ts"
+      ],
+      "reason": "The compatibility add-on adapts compatibility Camera, Renderer, and Object3D to the native fourJS ViewHelper."
+    },
+    {
+      "names": ["unwrapUVs"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+        "packages/geometry/src/unwrap-uvs.ts"
+      ],
+      "reason": "The compatibility add-on accepts a compatibility Object3D tree and delegates UV atlas generation to native unwrapMeshUVs and @fourjs/geometry unwrapUVs."
+    },
+    {
+      "names": ["radixSort"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/SortUtils.ts",
+        "packages/core/src/radix-sort.ts"
+      ],
+      "reason": "The compatibility SortUtils.radixSort adapts Three.js r187 { get, aux, reversed } options and return value to native @fourjs/core radixSort."
+    },
+    {
+      "names": ["WorkerPool"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
+        "packages/core/src/worker-pool.ts"
+      ],
+      "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
     }
   ]
 }

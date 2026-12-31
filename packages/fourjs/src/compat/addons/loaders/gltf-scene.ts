@@ -4,6 +4,7 @@ import type { StandardMaterial } from "@fourjs/materials";
 import { Mesh as NativeMesh } from "@fourjs/render";
 import {
   Bone as NativeBone,
+  MorphWeights,
   DirectionalLight as NativeDirectional,
   OrthographicCamera as NativeOrtho,
   PerspectiveCamera as NativePerspective,
@@ -15,12 +16,15 @@ import {
 import { instantiateEditableGltf } from "../../../gltf.js";
 import {
   AnimationClip,
+  NumberKeyframeTrack,
+  type KeyframeTrack,
   InterpolateDiscrete,
   InterpolateLinear,
   QuaternionKeyframeTrack,
   VectorKeyframeTrack,
 } from "../../animation.js";
 import { Color } from "../../basic.js";
+import { gltfMorphs } from "../../morph-targets.js";
 import {
   Camera,
   OrthographicCamera,
@@ -37,8 +41,11 @@ import {
 } from "../../primitive-materials.js";
 import { Matrix4, Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
-import type { DataTexture } from "../../texture.js";
-import { gltfExtras, gltfSurface } from "./gltf-surface.js";
+import {
+  gltfExtras,
+  gltfSurface,
+  type GltfCompatTexture,
+} from "./gltf-surface.js";
 
 /** Editable compatibility objects with shared geometry and material resources. */
 export interface GLTF {
@@ -95,13 +102,15 @@ function optics(node: Node): Object3D {
 function checkFeatures(asset: GltfAsset) {
   if (!asset.scenes.length) throw new Error("No glTF scene to load.");
   if (
-    asset.meshes.some(
-      (mesh) =>
-        mesh.morphTargetCount || mesh.primitives.some((p) => p.gaussianSplats),
+    asset.meshes.some((mesh) =>
+      mesh.primitives.some(
+        (p) =>
+          p.gaussianSplats || (mesh.morphTargetCount && p.mode !== "triangles"),
+      ),
     )
   )
     throw new Error(
-      "Use instantiateGltf for morph targets or Gaussian splats.",
+      "Use instantiateGltf for non-triangle morph targets or Gaussian splats.",
     );
   for (const node of asset.nodes) {
     if (node.skin === null) continue;
@@ -143,17 +152,20 @@ export function convertGltf(asset: GltfAsset): GLTF {
     StandardMaterial,
     Map<string, ReturnType<typeof gltfSurface>>
   >();
-  const textures = new Set<DataTexture>();
+  const textures = new Set<GltfCompatTexture>();
   const generated = new Set<{ dispose(): void }>();
   const skins = new Map<NativeSkeleton, SurfaceMesh[]>();
+  const morphMeshes = new Map<Float32Array, Object3D[]>();
   function draw(source: NativeMesh<StandardMaterial>) {
     const buffer = source.bindGeometry;
     const primitive = records.get(buffer)!;
     const authored = primitive.authoredLine;
+    const morphs = source.getComponent(MorphWeights);
     let geom = geometry.get(buffer);
     if (!geom) {
       geom = new BufferGeometry(buffer);
       geometry.set(buffer, geom);
+      if (morphs) geom.morphAttributes = gltfMorphs(buffer, morphs.targetNames);
       // Reuse the decoded pre-expansion accessor. A sequential strip or
       // loop has no authored index, even though its native draw uses pairs.
       if (authored)
@@ -196,16 +208,23 @@ export function convertGltf(asset: GltfAsset): GLTF {
       generated.add(object);
       return object;
     }
-    if (source.skeleton) {
-      const mesh = new SkinnedMesh(geom, material);
-      generated.add(mesh);
+    const mesh = source.skeleton
+      ? new SkinnedMesh(geom, material)
+      : new Mesh(geom, material);
+    if (morphs || source.skeleton) generated.add(mesh);
+    if (morphs) {
+      mesh.morphTargetInfluences = morphs.weights;
+      let parts = morphMeshes.get(morphs.weights);
+      if (!parts) morphMeshes.set(morphs.weights, (parts = []));
+      parts.push(mesh);
+    }
+    if (source.skeleton && mesh instanceof SkinnedMesh) {
       mesh.frustumCulled = source.frustumCulled;
       let meshes = skins.get(source.skeleton);
       if (!meshes) skins.set(source.skeleton, (meshes = []));
       meshes.push(mesh);
-      return mesh;
     }
-    return new Mesh(geom, material);
+    return mesh;
   }
   function convert(node: Node): Object3D {
     const object =
@@ -264,9 +283,32 @@ export function convertGltf(asset: GltfAsset): GLTF {
       for (const mesh of meshes) mesh.bind(skeleton, frame);
     }
     const scene = scenes[asset.defaultScene ?? 0];
+    let morphValues = 0;
     const animations = asset.animations.map((clip, index) => {
-      const tracks = clip.channels.map(
+      const tracks = clip.channels.flatMap<KeyframeTrack>(
         ({ node, path, interpolation, times, values }) => {
+          if (path === "weights") {
+            const weights = instance.morphWeights[node];
+            const parts = weights && morphMeshes.get(weights);
+            if (!parts?.length)
+              throw new TypeError("Missing morph animation target.");
+            morphValues += values.length * parts.length;
+            if (morphValues > 4194304)
+              throw new RangeError(
+                "Expanded morph clips exceed 4,194,304 values.",
+              );
+            return parts.map(
+              (mesh) =>
+                new NumberKeyframeTrack(
+                  mesh.uuid + ".morphTargetInfluences",
+                  times,
+                  values,
+                  interpolation === "step"
+                    ? InterpolateDiscrete
+                    : InterpolateLinear,
+                ),
+            );
+          }
           const object = objects.get(instance.nodes[node]);
           if (!object)
             throw new Error(
@@ -290,6 +332,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
       );
       return new AnimationClip(instance.animations[index].name, -1, tracks);
     });
+    scene.animations = animations.slice();
     for (const group of scenes) group.updateMatrixWorld(true);
     return {
       scene,

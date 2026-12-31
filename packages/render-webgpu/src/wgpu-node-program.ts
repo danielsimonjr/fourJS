@@ -19,6 +19,7 @@ import {
   countDraw,
   resolveShaderVertexColor,
   resolveShaderAttributeReference,
+  usesGeometryAttributeRate,
 } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
@@ -180,7 +181,7 @@ import {
   SHADOW_FACTOR_WGSL,
   SHADOW_LIGHT_UNIFORM_WGSL,
 } from "./wgpu-shadow.js";
-import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
+import { EFFECT_PASS_VERTEX_COUNT, setEffectRegion } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
   blendStateFor,
@@ -1515,6 +1516,7 @@ interface NodeTextureGroup {
 
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
+  readonly instanceSlots?: number;
   readonly face?: number;
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
@@ -1564,6 +1566,7 @@ function nodePipelineKey(state: NodePipelineState): string {
     state.depthFormat ?? "-",
   ].join("|");
   key += biasKey(state.polygonOffset);
+  if (state.instanceSlots) key += "|instances:" + state.instanceSlots;
   const stencil = state.stencil;
   if (stencil !== null) {
     key +=
@@ -1905,6 +1908,9 @@ export class WgpuNodePipelineStore
       }
       return frame.stencilReference;
     }
+    // A single graph may draw both ordinary and instanced geometries. Each
+    // inferred instance stream changes a vertex layout, never the shader.
+    let instanceSlots = 0;
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
       const reference = resolveShaderAttributeReference(item, input.name);
@@ -1916,14 +1922,22 @@ export class WgpuNodePipelineStore
           : item.geometry.getAttribute(input.name));
       if (
         !source ||
-        source.rate !== input.rate ||
+        (source.rate !== input.rate &&
+          !(
+            source.rate === "instance" &&
+            usesGeometryAttributeRate(item.material, input.name)
+          )) ||
         source.itemSize !== CUSTOM_WIDTH[input.type] ||
         source.count === 0 ||
         (source.rate === "vertex" && source.count !== item.geometry.vertexCount)
       )
         return frame.stencilReference;
-      if (source.rate === "instance")
+      if (source.rate === "instance") {
+        if (input.rate !== source.rate)
+          instanceSlots |=
+            1 << (record.emitted.vertexStreams.length + namedBuffers.length);
         instances = Math.min(instances ?? source.count, source.count);
+      }
       let entry: NamedStreamRecord;
       if (reference) {
         let versions = this.#referenceBuffers.get(source);
@@ -1968,6 +1982,7 @@ export class WgpuNodePipelineStore
         : material.stencil
       : undefined;
     const pipeline = this.#pipelineFor(record, {
+      instanceSlots,
       blend: materialBlend(material),
       polygonOffset: polygonBias(
         material.polygonOffset,
@@ -2202,21 +2217,15 @@ export class WgpuNodePipelineStore
         ) ?? []),
       ],
     });
-    if (rect) {
-      const x = Math.round(rect.x),
-        y =
-          (destinationHeight ?? 0) -
-          Math.round(rect.y) -
-          Math.round(rect.height);
-      renderPass.setViewport(
-        x,
-        y,
-        Math.round(rect.width),
-        Math.round(rect.height),
-        0,
-        1,
-      );
-    }
+    // Legacy direct store callers supply only the Y-flip height. The public
+    // renderer always supplies both destination dimensions.
+    setEffectRegion(
+      renderPass,
+      rect,
+      pass?.scissor,
+      destination?.width ?? destinationWidth ?? source.width,
+      destination?.height ?? destinationHeight ?? source.height,
+    );
     renderPass.setPipeline(
       targetPipeline(device, pipeline, destination?.samples ?? 1),
     );
@@ -2803,13 +2812,19 @@ export class WgpuNodePipelineStore
       return existing;
     }
     const blend = blendStateFor(state.blend);
+    const mask = state.instanceSlots;
+    const buffers = mask
+      ? record.vertexLayouts.map((layout, i): GpuVertexBufferLayout =>
+          mask & (1 << i) ? { ...layout, stepMode: "instance" } : layout,
+        )
+      : record.vertexLayouts;
     const pipeline = createTargetPipeline(this.#host.device, {
       label: `fourJS:node|${key}`,
       layout: record.pipelineLayout,
       vertex: {
         module: record.module,
         entryPoint: VERTEX_ENTRY_POINT,
-        buffers: record.vertexLayouts,
+        buffers,
       },
       fragment: {
         module: record.module,
