@@ -1,4 +1,10 @@
-import { channel, colorMap, detailNormal, hitUV } from "./trace-material.js";
+import {
+  channel,
+  colorMap,
+  detailNormal,
+  hitUV,
+  hitUVLod,
+} from "./trace-material.js";
 import { rayIndex, type SurfaceHit } from "./ray-index.js";
 import {
   fogOpacity,
@@ -125,7 +131,7 @@ function coverage(hit: SurfaceHit) {
   if (alphaCutoff && alpha < alphaCutoff) return 0;
   return transparent === false ? 1 : clamp(alpha);
 }
-function albedo(hit: SurfaceHit) {
+function albedo(hit: SurfaceHit, dpdx: Vec, dpdy: Vec, lodBias: number) {
   const { colors, positions, texture } = hit.mesh;
   let color = hit.mesh.color;
   if (colors)
@@ -133,19 +139,145 @@ function albedo(hit: SurfaceHit) {
       color,
       vertex(colors, hit, (3 * colors.length) / positions.length),
     );
-  if (texture) color = mul(color, colorMap(texture, ...hitUV(hit, texture)));
+  if (texture) {
+    const lod = hitUVLod(hit, texture, dpdx, dpdy, lodBias);
+    color = mul(color, colorMap(texture, ...hitUV(hit, texture), lod));
+  }
   return color;
 }
-function display(value: number, mode: ViewSettings["toneMapping"]) {
-  let x = Math.max(0, value);
-  if (mode === "reinhard") x /= 1 + x;
-  else if (mode === "aces")
-    x = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-  else if (mode !== "linear" && mode !== "none") x = 1 - Math.exp(-x);
+function srgbChannelToLinear(c: number): number {
+  const x = clamp(c);
+  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+}
+
+function linearToByte(value: number): number {
+  const x = clamp(value);
   return (
-    255 *
-    clamp(x < 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)
+    255 * (x < 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)
   );
+}
+
+// Column-major 3x3 matrices matching native @fourjs/render filmicMatrices (r187 AgX).
+const AGX_TO_2020: readonly (readonly number[])[] = [
+  [0.6274, 0.0691, 0.0164],
+  [0.3293, 0.9195, 0.088],
+  [0.0433, 0.0113, 0.8956],
+];
+const AGX_INSET: readonly (readonly number[])[] = [
+  [0.8566271533, 0.1373189729, 0.111898213],
+  [0.0951212405, 0.7612419906, 0.0767994186],
+  [0.0482516061, 0.1014390365, 0.8113023684],
+];
+const AGX_OUTSET: readonly (readonly number[])[] = [
+  [1.1271005818, -0.1413297635, -0.1413297635],
+  [-0.1106066431, 1.1578237022, -0.1106066431],
+  [-0.0164939387, -0.0164939387, 1.2519364066],
+];
+const AGX_TO_SRGB: readonly (readonly number[])[] = [
+  [1.6605, -0.1246, -0.0182],
+  [-0.5876, 1.1329, -0.1006],
+  [-0.0728, -0.0083, 1.1187],
+];
+
+function mulMat3Col(m: readonly (readonly number[])[], v: Vec): Vec {
+  return [
+    m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+    m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+    m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+  ];
+}
+
+function displayRgb(rgb: Vec, mode: ViewSettings["toneMapping"]): Vec {
+  const r0 = Math.max(0, rgb[0]);
+  const g0 = Math.max(0, rgb[1]);
+  const b0 = Math.max(0, rgb[2]);
+  if (mode === "linear" || mode === "none") {
+    return [linearToByte(r0), linearToByte(g0), linearToByte(b0)];
+  }
+  if (mode === "reinhard") {
+    return [
+      linearToByte(r0 / (1 + r0)),
+      linearToByte(g0 / (1 + g0)),
+      linearToByte(b0 / (1 + b0)),
+    ];
+  }
+  if (mode === "cineon") {
+    const mapCineon = (v: number) => {
+      const x = Math.max(0, v - 0.004);
+      const s = x * 6.2;
+      return Math.pow((x * (s + 0.5)) / (x * (s + 1.7) + 0.06), 2.2);
+    };
+    return [
+      linearToByte(mapCineon(r0)),
+      linearToByte(mapCineon(g0)),
+      linearToByte(mapCineon(b0)),
+    ];
+  }
+  if (mode === "aces") {
+    const mapAces = (x: number) =>
+      (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+    return [
+      linearToByte(mapAces(r0)),
+      linearToByte(mapAces(g0)),
+      linearToByte(mapAces(b0)),
+    ];
+  }
+  if (mode === "agx") {
+    const inset = mulMat3Col(AGX_INSET, mulMat3Col(AGX_TO_2020, [r0, g0, b0]));
+    const poly = (v: number) => {
+      const x = clamp((Math.log2(Math.max(v, 1e-10)) + 12.47393) / 16.499999);
+      const x2 = x * x;
+      const x4 = x2 * x2;
+      return (
+        15.5 * x4 * x2 -
+        40.14 * x4 * x +
+        31.96 * x4 -
+        6.868 * x2 * x +
+        0.4298 * x2 +
+        0.1191 * x -
+        0.00232
+      );
+    };
+    const contrast: Vec = [poly(inset[0]), poly(inset[1]), poly(inset[2])];
+    const out = mulMat3Col(AGX_OUTSET, contrast);
+    const wide: Vec = [
+      Math.pow(Math.max(0, out[0]), 2.2),
+      Math.pow(Math.max(0, out[1]), 2.2),
+      Math.pow(Math.max(0, out[2]), 2.2),
+    ];
+    const mapped = mulMat3Col(AGX_TO_SRGB, wide);
+    return [
+      linearToByte(mapped[0]),
+      linearToByte(mapped[1]),
+      linearToByte(mapped[2]),
+    ];
+  }
+  if (mode === "neutral") {
+    const minC = Math.min(r0, g0, b0);
+    const offset = minC < 0.08 ? minC - 6.25 * minC * minC : 0.04;
+    let r = r0 - offset;
+    let g = g0 - offset;
+    let b = b0 - offset;
+    const peak = Math.max(r, g, b);
+    if (peak >= 0.76) {
+      const d = 1 - 0.76;
+      const newPeak = 1 - (d * d) / (peak + d - 0.76);
+      const ratio = newPeak / peak;
+      r *= ratio;
+      g *= ratio;
+      b *= ratio;
+      const weight = 1 - 1 / (0.15 * (peak - newPeak) + 1);
+      r += (newPeak - r) * weight;
+      g += (newPeak - g) * weight;
+      b += (newPeak - b) * weight;
+    }
+    return [linearToByte(r), linearToByte(g), linearToByte(b)];
+  }
+  return [
+    linearToByte(1 - Math.exp(-r0)),
+    linearToByte(1 - Math.exp(-g0)),
+    linearToByte(1 - Math.exp(-b0)),
+  ];
 }
 
 /** Deterministic CPU path tracer with direct light sampling and four surface bounces. */
@@ -224,7 +356,42 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       y,
     );
     let gain: Vec = white,
-      radiance: Vec = [0, 0, 0];
+      radiance: Vec = [0, 0, 0],
+      lodBias = 0;
+    const zeroVec: Vec = [0, 0, 0];
+    const pixelStep = (
+      dOrig: Vec,
+      dDir: Vec,
+      invRes: number,
+      dist: number,
+      nrm: Vec,
+    ): Vec => {
+      const ox = dOrig[0] * invRes;
+      const oy = dOrig[1] * invRes;
+      const oz = dOrig[2] * invRes;
+      const px = dDir[0] * invRes;
+      const py = dDir[1] * invRes;
+      const pz = dDir[2] * invRes;
+      if (ox === 0 && oy === 0 && oz === 0 && px === 0 && py === 0 && pz === 0)
+        return zeroVec;
+      const proj = direction[0] * px + direction[1] * py + direction[2] * pz;
+      const invScale = 1 / Math.max(1e-18, clipScale);
+      const ddx = (px - direction[0] * proj) * invScale;
+      const ddy = (py - direction[1] * proj) * invScale;
+      const ddz = (pz - direction[2] * proj) * invScale;
+      const rx = ox + dist * ddx;
+      const ry = oy + dist * ddy;
+      const rz = oz + dist * ddz;
+      const dn =
+        direction[0] * nrm[0] + direction[1] * nrm[1] + direction[2] * nrm[2];
+      const denom = Math.abs(dn) < 0.05 ? (dn < 0 ? -0.05 : 0.05) : dn;
+      const dt = -(rx * nrm[0] + ry * nrm[1] + rz * nrm[2]) / denom;
+      return [
+        rx + dt * direction[0],
+        ry + dt * direction[1],
+        rz + dt * direction[2],
+      ];
+    };
     for (let depth = 0; depth < 4; depth++) {
       const target = hit(
         origin,
@@ -248,21 +415,37 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       }
       const { distance, mesh } = target;
       origin = plus(origin, direction, distance);
-      if (!depth && world?.fog) {
-        // Orthographic rays start on a plane, so their distance to the eye
-        // also includes the perpendicular offset of the individual ray.
-        const eye = camera.eye;
-        const range = eye
-          ? Math.hypot(
-              origin[0] - eye[0],
-              origin[1] - eye[1],
-              origin[2] - eye[2],
-            )
-          : distance;
-        const opacity = fogOpacity(world.fog, range);
-        fogWeight += opacity;
-        if (opacity >= 1) return black;
-        gain = scale(gain, 1 - opacity);
+      if (world?.fog) {
+        if (!depth) {
+          // Orthographic rays start on a plane, so their distance to the eye
+          // also includes the perpendicular offset of the individual ray.
+          const eye = camera.eye;
+          const range = eye
+            ? Math.hypot(
+                origin[0] - eye[0],
+                origin[1] - eye[1],
+                origin[2] - eye[2],
+              )
+            : distance;
+          const opacity = fogOpacity(world.fog, range);
+          fogWeight += opacity;
+          if (opacity >= 1) return black;
+          gain = scale(gain, 1 - opacity);
+        } else {
+          // Apply Beer-Lambert distance fog along secondary bounces (mirrors,
+          // glossy reflections, refractions) in linear working space.
+          const segOpacity = fogOpacity(world.fog, distance);
+          if (segOpacity > 0) {
+            const fogLinear: Vec = [
+              srgbChannelToLinear(world.fog.color[0]),
+              srgbChannelToLinear(world.fog.color[1]),
+              srgbChannelToLinear(world.fog.color[2]),
+            ];
+            radiance = plus(radiance, mul(gain, fogLinear), segOpacity);
+            if (segOpacity >= 1) return radiance;
+            gain = scale(gain, 1 - segOpacity);
+          }
+        }
       }
       const epsilon = Math.max(1e-5, distance * 1e-6);
       const surfacePoint = origin;
@@ -272,24 +455,35 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       const frontFace = dot(n, direction) <= 0;
       if (!frontFace) n = scale(n, -1);
       const { maps } = mesh;
-      const paint = albedo(target);
+      const dpdx = !depth
+        ? pixelStep(camera.originX, camera.directionX, 1 / width, distance, n)
+        : zeroVec;
+      const dpdy = !depth
+        ? pixelStep(camera.originY, camera.directionY, 1 / height, distance, n)
+        : zeroVec;
+      const paint = albedo(target, dpdx, dpdy, lodBias);
       const emission = maps?.emissive
         ? mul(
             mesh.emission,
-            colorMap(maps.emissive, ...hitUV(target, maps.emissive)),
+            colorMap(
+              maps.emissive,
+              ...hitUV(target, maps.emissive),
+              hitUVLod(target, maps.emissive, dpdx, dpdy, lodBias),
+            ),
           )
         : mesh.emission;
       radiance = plus(radiance, mul(gain, emission));
       if (maps?.light) {
         const coords = hitUV(target, maps.light);
+        const lightLod = hitUVLod(target, maps.light, dpdx, dpdy, lodBias);
         radiance = plus(
           radiance,
           mul(
             gain,
             mul(paint, [
-              channel(maps.light, ...coords, 0),
-              channel(maps.light, ...coords, 1),
-              channel(maps.light, ...coords, 2),
+              channel(maps.light, ...coords, 0, false, lightLod),
+              channel(maps.light, ...coords, 1, false, lightLod),
+              channel(maps.light, ...coords, 2, false, lightLod),
             ]),
           ),
           mesh.lightIntensity ?? 1,
@@ -299,7 +493,14 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         ? clamp(
             1 -
               (mesh.aoIntensity ?? 1) *
-                (1 - channel(maps.ao, ...hitUV(target, maps.ao), 0)),
+                (1 -
+                  channel(
+                    maps.ao,
+                    ...hitUV(target, maps.ao),
+                    0,
+                    false,
+                    hitUVLod(target, maps.ao, dpdx, dpdy, lodBias),
+                  )),
           )
         : 1;
       if (mesh.unlit) return plus(radiance, mul(gain, paint), occlusion);
@@ -317,13 +518,26 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       const metalness =
         mesh.metalness *
         (maps?.metalness
-          ? channel(maps.metalness, ...hitUV(target, maps.metalness), 2)
+          ? channel(
+              maps.metalness,
+              ...hitUV(target, maps.metalness),
+              2,
+              false,
+              hitUVLod(target, maps.metalness, dpdx, dpdy, lodBias),
+            )
           : 1);
       const roughness =
         mesh.roughness *
         (maps?.roughness
-          ? channel(maps.roughness, ...hitUV(target, maps.roughness), 1)
+          ? channel(
+              maps.roughness,
+              ...hitUV(target, maps.roughness),
+              1,
+              false,
+              hitUVLod(target, maps.roughness, dpdx, dpdy, lodBias),
+            )
           : 1);
+      lodBias = Math.min(4, lodBias + roughness * 2);
       const ior = mesh.ior ?? 1.5;
       const ndotv = clamp(-dot(n, direction));
       const dielectric =
@@ -614,13 +828,20 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
       // space. Normalize visible radiance before applying exposure and tone
       // mapping so these overlays retain their color at anti-aliased edges.
       const visible = Math.max(0, samples - backdropWeight - fogWeight);
+      const mapped = visible
+        ? displayRgb(
+            [
+              (exposure * light[0]) / visible,
+              (exposure * light[1]) / visible,
+              (exposure * light[2]) / visible,
+            ],
+            toneMapping,
+          )
+        : ([0, 0, 0] as Vec);
       for (let i = 0; i < 3; i++) {
-        const color = visible
-          ? display((exposure * light[i]) / visible, toneMapping)
-          : 0;
         const overlay =
           backdropSum[i] + fogWeight * (world?.fog?.color[i] ?? 0);
-        pixels[index + i] = (visible * color + 255 * overlay) / samples;
+        pixels[index + i] = (visible * mapped[i] + 255 * overlay) / samples;
       }
       pixels[index + 3] = 255;
     }
