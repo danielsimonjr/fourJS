@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { parseOpenTypeTypeface } from "../src/opentype.js";
+import {
+  parseOpenTypeTypeface,
+  parseOpenTypeTypefaceData,
+} from "../src/opentype.js";
 import { TypefaceFont, textGeometry } from "../src/index.js";
 
 import { recorded } from "../../../tools/reference/recorded.mjs";
@@ -63,4 +66,7 @@ it("respects byte views, the configured byte limit and invalid font data", () =>
     }),
   ).toThrow(/limit/);
   expect(() => parseOpenTypeTypeface(new Uint8Array([0, 1, 2]))).toThrow();
+  const data = parseOpenTypeTypefaceData(bytes);
+  expect(data.resolution).toBe(1000);
+  expect(Object.keys(data.glyphs).length).toBeGreaterThan(0);
 });

@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4433,
+    "totalFiles": 4443,
     "totalModules": 6,
-    "totalExports": 14603
+    "totalExports": 14636
   },
   "modules": {
     "benchmarks": {
@@ -16435,6 +16435,91 @@
           {
             "file": "packages/fourjs/src/compat/aliases.ts",
             "imports": ["threeAliases"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": ["node:fs"],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "BoxGeometry",
+              "Mesh",
+              "MeshBasicMaterial",
+              "PerspectiveCamera",
+              "Raycaster",
+              "Scene",
+              "Vector3"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+            "imports": ["VRButton"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+            "imports": ["ARButton"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
+            "imports": ["XRButton"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+            "imports": ["createText"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+            "imports": [
+              "Projector",
+              "RenderableFace",
+              "RenderableLine",
+              "RenderableObject",
+              "RenderableSprite",
+              "RenderableVertex"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+            "imports": ["SVGObject", "SVGRenderer"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+            "imports": ["GaussianSplat"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+            "imports": [
+              "SH_BAND_COMPONENTS",
+              "SH_BAND_WORDS",
+              "SH_C0",
+              "createGaussianSplatGeometry",
+              "createPackedSphericalHarmonicsBand",
+              "getSphericalHarmonicsDegree",
+              "linearToSH0",
+              "sh0ToLinear",
+              "sigmoid",
+              "writeColorBytes",
+              "writeColorBytesFromSH0",
+              "writeCovariance"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
+            "imports": ["TTFLoader"],
             "typeOnly": false
           }
         ],
@@ -48816,7 +48901,7 @@
         "internalDependencies": [
           {
             "file": "packages/text/src/opentype.ts",
-            "imports": ["parseOpenTypeTypeface"],
+            "imports": ["parseOpenTypeTypeface", "parseOpenTypeTypefaceData"],
             "typeOnly": false
           },
           {
@@ -96648,6 +96733,28 @@
         ],
         "exports": ["STLLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/text/src/opentype.ts",
+            "imports": ["parseOpenTypeTypefaceData", "OpenTypeTypefaceData"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/file-loader.ts",
+            "imports": ["FileLoader", "Loader"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/loading-manager.ts",
+            "imports": ["LoadingManager"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["TTFLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -96882,6 +96989,202 @@
           }
         ],
         "exports": ["SimplexNoise"]
+      },
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/render/src/index.ts",
+            "imports": ["GaussianSplatMesh", "GaussianRasterSource"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Box3", "Sphere", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/raycaster.ts",
+            "imports": ["Intersection", "Raycaster"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+            "imports": ["writeCovariance"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["GaussianSplat"]
+      },
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector2", "Vector3", "Vector4"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "RenderableObject",
+          "RenderableFace",
+          "RenderableVertex",
+          "RenderableLine",
+          "RenderableSprite",
+          "ProjectedRenderData",
+          "Projector"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color", "ColorRepresentation"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/cameras.ts",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+            "imports": ["Projector", "RenderableFace"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SvgElementLike", "SVGObject", "SVGRenderer"]
+      },
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": [
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "Uint8BufferAttribute"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "SH_C0",
+          "SH_BAND_COMPONENTS",
+          "SH_BAND_WORDS",
+          "GaussianSplatGeometryInput",
+          "sigmoid",
+          "sh0ToLinear",
+          "linearToSH0",
+          "getSphericalHarmonicsDegree",
+          "createPackedSphericalHarmonicsBand",
+          "writeColorBytes",
+          "writeColorBytesFromSH0",
+          "writeCovariance",
+          "createGaussianSplatGeometry"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+            "imports": ["XRButtonElement", "XRRendererLike"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["ARButton"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["MeshBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["PlaneGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/texture.ts",
+            "imports": ["CanvasTexture", "DataTexture", "RGBAFormat"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["createText"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/VRButton.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["XRButtonElement", "XRRendererLike", "VRButton"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+            "imports": ["XRButtonElement", "XRRendererLike"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["XRButton"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "externalDependencies": [],
@@ -144585,6 +144888,8 @@
           "TexelSegment",
           "DEFAULT_MAXIMUM_ATLAS_FIELD_WORK",
           "curveSubdivisionsForPixelsPerEm",
+          "OpenTypeTypefaceData",
+          "parseOpenTypeTypefaceData",
           "parseOpenTypeTypeface",
           "edgeSubsets",
           "OpenTypeGlyphOutline",
@@ -153394,32 +153699,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4433,
-    "totalSourceFiles": 4433,
+    "totalTypeScriptFiles": 4443,
+    "totalSourceFiles": 4443,
     "totalModules": 6,
-    "totalLinesOfCode": 1150960,
-    "totalExports": 14603,
-    "entryRoots": 82,
-    "reachableFiles": 1507,
+    "totalLinesOfCode": 1152386,
+    "totalExports": 14636,
+    "entryRoots": 91,
+    "reachableFiles": 1516,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2208,
+    "totalTypeOnlyImports": 2217,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 174,
+    "unusedExportsCount": 177,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 827,
-    "totalInterfaces": 1988,
-    "totalFunctions": 3741,
+    "totalClasses": 840,
+    "totalInterfaces": 1994,
+    "totalFunctions": 3752,
     "totalTypeGuards": 75,
     "totalEnums": 25,
-    "totalConstants": 2083,
+    "totalConstants": 2086,
     "totalReExports": 5322
   },
   "reachability": {
@@ -153475,6 +153780,15 @@
       "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -153507,7 +153821,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1507,
+    "reachableCount": 1516,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

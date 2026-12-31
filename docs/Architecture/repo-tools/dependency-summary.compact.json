@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4433,
-    "e": 14603,
+    "f": 4443,
+    "e": 14636,
     "re": 5322
   },
   "s": {
-    "loc": 1150960,
-    "cls": 827,
-    "int": 1988,
-    "fn": 3741,
+    "loc": 1152386,
+    "cls": 840,
+    "int": 1994,
+    "fn": 3752,
     "tg": 75,
     "en": 25,
-    "co": 2083,
-    "toi": 2208
+    "co": 2086,
+    "toi": 2217
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 50,
+      "f": 59,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -367,6 +367,7 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
@@ -374,9 +375,8 @@
         "gltfSurface",
         "ImprovedNoise",
         "SimplexNoise",
-        "threeAliases",
-        "threeViteAliases",
-        "LoopOnce"
+        "GaussianSplat",
+        "RenderableObject"
       ],
       "cls": [
         "MapControls",
@@ -388,9 +388,22 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "GaussianSplat",
+        "RenderableObject",
+        "RenderableFace",
+        "RenderableVertex",
+        "RenderableLine",
+        "RenderableSprite",
+        "Projector",
+        "SVGObject",
+        "SVGRenderer",
+        "ARButton",
+        "VRButton",
+        "XRButton",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -531,12 +544,12 @@
         "GLTFWriter",
         "GLTFExporterPlugin",
         "GLTF",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor",
-        "BitmapDecodeOptions",
-        "DecodedTexture",
-        "BrowserImage"
+        "ProjectedRenderData",
+        "SvgElementLike",
+        "GaussianSplatGeometryInput",
+        "XRButtonElement",
+        "XRRendererLike",
+        "MeshBasicMaterialParameters"
       ]
     },
     "packages/fourjs/exports": {

@@ -6981,3 +6981,5 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 ### 2026-12-30 — Editable glTF resources
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
+
+- 2026-12-31 — **Compat WebXR UI, SVG renderer, GaussianSplat, and TTFLoader (`agy/compat-webxr-svg-and-splats`):** Exported `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and added 9 net-new native-backed `three/addons/*` routes directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/{Projector,SVGRenderer}.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.

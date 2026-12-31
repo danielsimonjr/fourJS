@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 50 files
+- **packages/fourjs/compat**: 59 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10722,6 +10722,27 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/TTFLoader.ts` - TTFLoader module
+
+**Workspace Dependencies:**
+
+| Package        | Import                                            |
+| -------------- | ------------------------------------------------- |
+| `@fourjs/text` | `parseOpenTypeTypefaceData, OpenTypeTypefaceData` |
+
+**Internal Dependencies:**
+
+| File                       | Imports              | Type               |
+| -------------------------- | -------------------- | ------------------ |
+| `../../file-loader.js`     | `FileLoader, Loader` | Import             |
+| `../../loading-manager.js` | `LoadingManager`     | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TTFLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts` - XYZLoader module
 
 **Workspace Dependencies:**
@@ -10853,6 +10874,144 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `SimplexNoise`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts` - GaussianSplat module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                    |
+| ---------------- | ----------------------------------------- |
+| `@fourjs/render` | `GaussianSplatMesh, GaussianRasterSource` |
+
+**Internal Dependencies:**
+
+| File                             | Imports                   | Type               |
+| -------------------------------- | ------------------------- | ------------------ |
+| `../../cameras.js`               | `Camera`                  | Import (type-only) |
+| `../../geometry.js`              | `BufferGeometry`          | Import (type-only) |
+| `../../math.js`                  | `Box3, Sphere, Vector3`   | Import             |
+| `../../object3d.js`              | `Object3D`                | Import             |
+| `../../raycaster.js`             | `Intersection, Raycaster` | Import (type-only) |
+| `../utils/GaussianSplatUtils.js` | `writeCovariance`         | Import             |
+
+**Exports:**
+
+- Classes: `GaussianSplat`
+
+---
+
+### `packages/fourjs/src/compat/addons/renderers/Projector.ts` - Projector module
+
+**Internal Dependencies:**
+
+| File                | Imports                              | Type               |
+| ------------------- | ------------------------------------ | ------------------ |
+| `../../basic.js`    | `Color`                              | Import             |
+| `../../cameras.js`  | `Camera`                             | Import (type-only) |
+| `../../math.js`     | `Matrix4, Vector2, Vector3, Vector4` | Import             |
+| `../../mesh.js`     | `Mesh`                               | Import             |
+| `../../object3d.js` | `Object3D`                           | Import (type-only) |
+
+**Exports:**
+
+- Classes: `RenderableObject`, `RenderableFace`, `RenderableVertex`, `RenderableLine`, `RenderableSprite`, `Projector`
+- Interfaces: `ProjectedRenderData`
+
+---
+
+### `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts` - SVGRenderer module
+
+**Internal Dependencies:**
+
+| File                | Imports                      | Type               |
+| ------------------- | ---------------------------- | ------------------ |
+| `../../basic.js`    | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`  | `Camera`                     | Import (type-only) |
+| `../../object3d.js` | `Object3D`                   | Import             |
+| `./Projector.js`    | `Projector, RenderableFace`  | Import             |
+
+**Exports:**
+
+- Classes: `SVGObject`, `SVGRenderer`
+- Interfaces: `SvgElementLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts` - GaussianSplatUtils module
+
+**Internal Dependencies:**
+
+| File                | Imports                                                        | Type   |
+| ------------------- | -------------------------------------------------------------- | ------ |
+| `../../geometry.js` | `BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute` | Import |
+
+**Exports:**
+
+- Interfaces: `GaussianSplatGeometryInput`
+- Functions:
+
+  ```text
+  sigmoid, sh0ToLinear, linearToSH0, getSphericalHarmonicsDegree, createPackedSphericalHarmonicsBand,
+  writeColorBytes, writeColorBytesFromSH0, writeCovariance, createGaussianSplatGeometry
+  ```
+
+- Constants: `SH_C0`, `SH_BAND_COMPONENTS`, `SH_BAND_WORDS`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/ARButton.ts` - ARButton module
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type               |
+| --------------- | --------------------------------- | ------------------ |
+| `./VRButton.js` | `XRButtonElement, XRRendererLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ARButton`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/Text2D.ts` - Text2D module
+
+**Internal Dependencies:**
+
+| File                | Imports                                  | Type   |
+| ------------------- | ---------------------------------------- | ------ |
+| `../../basic.js`    | `MeshBasicMaterial`                      | Import |
+| `../../geometry.js` | `PlaneGeometry`                          | Import |
+| `../../mesh.js`     | `Mesh`                                   | Import |
+| `../../texture.js`  | `CanvasTexture, DataTexture, RGBAFormat` | Import |
+
+**Exports:**
+
+- Functions: `createText`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/VRButton.ts` - VRButton module
+
+**Exports:**
+
+- Classes: `VRButton`
+- Interfaces: `XRButtonElement`, `XRRendererLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRButton.ts` - XRButton module
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type               |
+| --------------- | --------------------------------- | ------------------ |
+| `./VRButton.js` | `XRButtonElement, XRRendererLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `XRButton`
 
 ---
 
@@ -29619,8 +29778,8 @@ The codebase is organized into the following modules:
 
 **Exports:**
 
-- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeGlyphOutline`
-- Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
+- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeTypefaceData`, `OpenTypeGlyphOutline`
+- Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypefaceData`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
 - Constants: `DEFAULT_MAXIMUM_ATLAS_FIELD_WORK`
 - Re-exports: `OpenTypePathCommand`
 
@@ -32879,10 +33038,10 @@ graph TD
         N59[GLTFLoader]
         N60[PLYLoader]
         N61[STLLoader]
-        N62[XYZLoader]
-        N63[geometry-loader]
-        N64[gltf-scene]
-        N65[...40 more]
+        N62[TTFLoader]
+        N63[XYZLoader]
+        N64[geometry-loader]
+        N65[...49 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33235,10 +33394,9 @@ graph TD
     N41 --> N42
     N49 --> N48
     N55 --> N56
-    N59 --> N64
-    N60 --> N63
-    N61 --> N63
-    N62 --> N63
+    N60 --> N64
+    N61 --> N64
+    N63 --> N64
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -33283,6 +33441,7 @@ graph TD
     N134 --> N140
     N134 --> N142
     N134 --> N143
+    N135 --> N140
 ```
 
 ---
@@ -33293,17 +33452,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4433    |
+| Total Source Files          | 4443    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1150960 |
-| Total Exports               | 14603   |
+| Total Lines of Code         | 1152386 |
+| Total Exports               | 14636   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 827     |
-| Total Interfaces            | 1988    |
-| Total Functions             | 3741    |
+| Total Classes               | 840     |
+| Total Interfaces            | 1994    |
+| Total Functions             | 3752    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2208    |
+| Type-only Imports           | 2217    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

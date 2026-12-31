@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1509
+  totalFiles: 1518
   totalModules: 33
-  totalExports: 9830
+  totalExports: 9857
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20348,6 +20348,30 @@ modules:
         - STLLoader
       classes:
         - STLLoader
+    packages/fourjs/src/compat/addons/loaders/TTFLoader.ts:
+      description: TTFLoader module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../file-loader.js
+          imports:
+            - FileLoader
+            - Loader
+        - file: ../../loading-manager.js
+          imports:
+            - LoadingManager
+          typeOnly: true
+      workspaceDependencies:
+        - package: "@fourjs/text"
+          directory: packages/text
+          imports:
+            - parseOpenTypeTypefaceData
+            - OpenTypeTypefaceData
+          subpath: opentype
+      exports:
+        - TTFLoader
+      classes:
+        - TTFLoader
     packages/fourjs/src/compat/addons/loaders/XYZLoader.ts:
       description: XYZLoader module
       externalDependencies: []
@@ -20401,6 +20425,223 @@ modules:
         - SimplexNoise
       classes:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/objects/GaussianSplat.ts:
+      description: GaussianSplat module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../cameras.js
+          imports:
+            - Camera
+          typeOnly: true
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: ../../math.js
+          imports:
+            - Box3
+            - Sphere
+            - Vector3
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+        - file: ../../raycaster.js
+          imports:
+            - Intersection
+            - Raycaster
+          typeOnly: true
+        - file: ../utils/GaussianSplatUtils.js
+          imports:
+            - writeCovariance
+      workspaceDependencies:
+        - package: "@fourjs/render"
+          directory: packages/render
+          imports:
+            - GaussianSplatMesh
+            - GaussianRasterSource
+      exports:
+        - GaussianSplat
+      classes:
+        - GaussianSplat
+    packages/fourjs/src/compat/addons/renderers/Projector.ts:
+      description: Projector module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - Color
+        - file: ../../cameras.js
+          imports:
+            - Camera
+          typeOnly: true
+        - file: ../../math.js
+          imports:
+            - Matrix4
+            - Vector2
+            - Vector3
+            - Vector4
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - RenderableObject
+        - RenderableFace
+        - RenderableVertex
+        - RenderableLine
+        - RenderableSprite
+        - Projector
+      classes:
+        - RenderableObject
+        - RenderableFace
+        - RenderableVertex
+        - RenderableLine
+        - RenderableSprite
+        - Projector
+      interfaces:
+        - ProjectedRenderData
+    packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts:
+      description: SVGRenderer module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - Color
+            - ColorRepresentation
+        - file: ../../cameras.js
+          imports:
+            - Camera
+          typeOnly: true
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+        - file: ./Projector.js
+          imports:
+            - Projector
+            - RenderableFace
+      workspaceDependencies: []
+      exports:
+        - SVGObject
+        - SVGRenderer
+      classes:
+        - SVGObject
+        - SVGRenderer
+      interfaces:
+        - SvgElementLike
+    packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts:
+      description: GaussianSplatUtils module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+            - Float32BufferAttribute
+            - Uint8BufferAttribute
+      workspaceDependencies: []
+      exports:
+        - SH_C0
+        - SH_BAND_COMPONENTS
+        - SH_BAND_WORDS
+        - sigmoid
+        - sh0ToLinear
+        - linearToSH0
+        - getSphericalHarmonicsDegree
+        - createPackedSphericalHarmonicsBand
+        - writeColorBytes
+        - writeColorBytesFromSH0
+        - writeCovariance
+        - createGaussianSplatGeometry
+      interfaces:
+        - GaussianSplatGeometryInput
+      functions:
+        - sigmoid
+        - sh0ToLinear
+        - linearToSH0
+        - getSphericalHarmonicsDegree
+        - createPackedSphericalHarmonicsBand
+        - writeColorBytes
+        - writeColorBytesFromSH0
+        - writeCovariance
+        - createGaussianSplatGeometry
+      constants:
+        - SH_C0
+        - SH_BAND_COMPONENTS
+        - SH_BAND_WORDS
+    packages/fourjs/src/compat/addons/webxr/ARButton.ts:
+      description: ARButton module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./VRButton.js
+          imports:
+            - XRButtonElement
+            - XRRendererLike
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - ARButton
+      classes:
+        - ARButton
+    packages/fourjs/src/compat/addons/webxr/Text2D.ts:
+      description: Text2D module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - MeshBasicMaterial
+        - file: ../../geometry.js
+          imports:
+            - PlaneGeometry
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+        - file: ../../texture.js
+          imports:
+            - CanvasTexture
+            - DataTexture
+            - RGBAFormat
+      workspaceDependencies: []
+      exports:
+        - createText
+      functions:
+        - createText
+    packages/fourjs/src/compat/addons/webxr/VRButton.ts:
+      description: VRButton module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - VRButton
+      classes:
+        - VRButton
+      interfaces:
+        - XRButtonElement
+        - XRRendererLike
+    packages/fourjs/src/compat/addons/webxr/XRButton.ts:
+      description: XRButton module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./VRButton.js
+          imports:
+            - XRButtonElement
+            - XRRendererLike
+          typeOnly: true
+      workspaceDependencies: []
+      exports:
+        - XRButton
+      classes:
+        - XRButton
     packages/fourjs/src/compat/aliases.ts:
       description: aliases module
       externalDependencies: []
@@ -61816,6 +62057,7 @@ modules:
         - OpenTypePathCommand
         - DEFAULT_MAXIMUM_ATLAS_FIELD_WORK
         - curveSubdivisionsForPixelsPerEm
+        - parseOpenTypeTypefaceData
         - parseOpenTypeTypeface
         - edgeSubsets
         - openTypeGlyphOutline
@@ -61826,9 +62068,11 @@ modules:
         - OpenTypeTypefaceOptions
         - OpenTypeMsdfAtlasOptions
         - TexelSegment
+        - OpenTypeTypefaceData
         - OpenTypeGlyphOutline
       functions:
         - curveSubdivisionsForPixelsPerEm
+        - parseOpenTypeTypefaceData
         - parseOpenTypeTypeface
         - edgeSubsets
         - openTypeGlyphOutline
@@ -70435,9 +70679,18 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
         - packages/fourjs/src/compat/addons/loaders/PLYLoader.ts
         - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
+        - packages/fourjs/src/compat/addons/loaders/TTFLoader.ts
         - packages/fourjs/src/compat/addons/loaders/XYZLoader.ts
         - packages/fourjs/src/compat/addons/math/ImprovedNoise.ts
         - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
+        - packages/fourjs/src/compat/addons/objects/GaussianSplat.ts
+        - packages/fourjs/src/compat/addons/renderers/Projector.ts
+        - packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts
+        - packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts
+        - packages/fourjs/src/compat/addons/webxr/ARButton.ts
+        - packages/fourjs/src/compat/addons/webxr/Text2D.ts
+        - packages/fourjs/src/compat/addons/webxr/VRButton.ts
+        - packages/fourjs/src/compat/addons/webxr/XRButton.ts
         - packages/fourjs/src/compat/aliases.ts
         - packages/fourjs/src/compat/animation.ts
         - packages/fourjs/src/compat/attributes.ts
@@ -71459,18 +71712,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1509
+  totalTypeScriptFiles: 1518
   totalModules: 33
-  totalLinesOfCode: 475853
-  totalExports: 9830
-  totalClasses: 804
-  totalInterfaces: 1815
-  totalFunctions: 2631
+  totalLinesOfCode: 477100
+  totalExports: 9857
+  totalClasses: 817
+  totalInterfaces: 1821
+  totalFunctions: 2642
   totalTypeGuards: 70
   totalEnums: 25
-  totalConstants: 1174
+  totalConstants: 1177
   totalReExports: 5243
-  totalTypeOnlyImports: 1445
+  totalTypeOnlyImports: 1454
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0
