@@ -359,7 +359,10 @@ export function traceScene(
       texture: tex,
     });
   };
-  const pushLineRibbons = (node: Mesh, material: StandardMaterial) => {
+  const pushLineRibbons = (
+    node: Mesh<StandardMaterial>,
+    material: StandardMaterial,
+  ) => {
     const geometry = node.updateCpuGeometry(undefined, material, true);
     const input = geometry.indices;
     const total = input?.length ?? geometry.vertexCount;
@@ -509,7 +512,7 @@ export function traceScene(
       return;
     }
     if (node instanceof PointCloud) {
-      const mat = node.material;
+      const mat: unknown = node.material;
       const worldMatrix = resolveWorldTransform(node);
       if (mat instanceof ShaderPointMaterial) {
         const hasTint = mat.reflection.uniforms.some((u) => u.name === "tint");
@@ -554,7 +557,7 @@ export function traceScene(
       node.material.opacity * node.material.baseColor[3] > 0 &&
       node.bindGeometry.mode === "lines"
     ) {
-      pushLineRibbons(node, node.material);
+      pushLineRibbons(node as Mesh<StandardMaterial>, node.material);
       for (const child of node.children) visit(child);
       return;
     }

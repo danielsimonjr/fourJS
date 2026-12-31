@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4426,
+    "totalFiles": 4427,
     "totalModules": 6,
-    "totalExports": 14637
+    "totalExports": 14638
   },
   "modules": {
     "benchmarks": {
@@ -3531,7 +3531,13 @@
         "internalDependencies": [
           {
             "file": "examples/editor/trace-material.ts",
-            "imports": ["channel", "colorMap", "detailNormal", "hitUV"],
+            "imports": [
+              "channel",
+              "colorMap",
+              "detailNormal",
+              "hitUV",
+              "hitUVLod"
+            ],
             "typeOnly": false
           },
           {
@@ -4614,6 +4620,7 @@
         "exports": [
           "channel",
           "colorMap",
+          "hitUVLod",
           "transformUV",
           "hitUV",
           "detailNormal"
@@ -80307,6 +80314,58 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-world-rotation-and-mips.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Texture", "encodeFloat16"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["exportModel", "openProject"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-environment.ts",
+            "imports": ["sampleTraceMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-material.ts",
+            "imports": ["channel", "colorMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMesh", "TraceTexture"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "initialSettings", "Vec", "ViewSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-world.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -153437,11 +153496,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4426,
-    "totalSourceFiles": 4426,
+    "totalTypeScriptFiles": 4427,
+    "totalSourceFiles": 4427,
     "totalModules": 6,
-    "totalLinesOfCode": 1159723,
-    "totalExports": 14637,
+    "totalLinesOfCode": 1160392,
+    "totalExports": 14638,
     "entryRoots": 78,
     "reachableFiles": 1493,
     "dormantFiles": 16,
@@ -153449,7 +153508,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2221,
+    "totalTypeOnlyImports": 2222,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -153459,7 +153518,7 @@
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
     "totalInterfaces": 1994,
-    "totalFunctions": 3808,
+    "totalFunctions": 3809,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,

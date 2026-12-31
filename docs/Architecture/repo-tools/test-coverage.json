@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1507,
-    "totalTestFiles": 2003,
+    "totalTestFiles": 2004,
     "testedCount": 1301,
     "untestedCount": 206,
     "coveragePercent": "86.3",
@@ -40524,6 +40524,7 @@
       "tests/integration/editor-trace-primitives-and-cube-world.test.ts",
       "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
+      "tests/integration/editor-world-rotation-and-mips.test.ts",
       "tests/integration/editor-world.test.ts",
       "tests/integration/rockefeller.test.ts",
       "tests/integration/skyreef.test.ts",
@@ -41424,6 +41425,7 @@
       "tests/integration/editor-trace-primitives-and-cube-world.test.ts",
       "tests/integration/editor-tracing.test.ts",
       "tests/integration/editor-track-limits.test.ts",
+      "tests/integration/editor-world-rotation-and-mips.test.ts",
       "tests/integration/editor-world.test.ts",
       "tests/integration/periapsis.test.ts",
       "tests/integration/rockefeller.test.ts",
@@ -468967,6 +468969,10 @@
       "packages/fourjs/src/city-pedestrian.ts",
       "packages/fourjs/src/city-car.ts",
       "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts"
+    ],
+    "tests/integration/editor-world-rotation-and-mips.test.ts": [
       "packages/fourjs/src/render.ts",
       "packages/fourjs/src/scene.ts"
     ],
