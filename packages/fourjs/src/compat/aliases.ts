@@ -23,6 +23,20 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
     "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
     "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+    "three/addons/textures/FlakesTexture.js":
+      prefix + "addons/textures/FlakesTexture.js",
+    "three/addons/lights/LightProbeGenerator.js":
+      prefix + "addons/lights/LightProbeGenerator.js",
+    "three/addons/csm/CSMFrustum.js": prefix + "addons/csm/CSMFrustum.js",
+    "three/addons/csm/CSM.js": prefix + "addons/csm/CSM.js",
+    "three/addons/csm/CSMHelper.js": prefix + "addons/csm/CSMHelper.js",
+    "three/addons/misc/ConvexObjectBreaker.js":
+      prefix + "addons/misc/ConvexObjectBreaker.js",
+    "three/addons/utils/GeometryCompressionUtils.js":
+      prefix + "addons/utils/GeometryCompressionUtils.js",
+    "three/addons/utils/MeshletGeometryUtils.js":
+      prefix + "addons/utils/MeshletGeometryUtils.js",
+    "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
     "three/addons/misc/GPUComputationRenderer.js":
       prefix + "addons/misc/GPUComputationRenderer.js",
     "three/addons/misc/MD2Character.js": prefix + "addons/misc/MD2Character.js",

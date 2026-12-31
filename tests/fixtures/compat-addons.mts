@@ -19,6 +19,24 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
+import { LightProbeGenerator } from "three/addons/lights/LightProbeGenerator.js";
+import { CSMFrustum } from "three/addons/csm/CSMFrustum.js";
+import { CSM } from "three/addons/csm/CSM.js";
+import { CSMHelper } from "three/addons/csm/CSMHelper.js";
+import { ConvexObjectBreaker } from "three/addons/misc/ConvexObjectBreaker.js";
+import {
+  compressNormals,
+  compressPositions,
+  compressUvs,
+} from "three/addons/utils/GeometryCompressionUtils.js";
+import {
+  MAX_LODS,
+  MESHLET_SIZE,
+  createMeshlets,
+  ready,
+} from "three/addons/utils/MeshletGeometryUtils.js";
+import { UVsDebug } from "three/addons/utils/UVsDebug.js";
 import { GPUComputationRenderer } from "three/addons/misc/GPUComputationRenderer.js";
 import { MD2Character } from "three/addons/misc/MD2Character.js";
 import { MD2CharacterComplex } from "three/addons/misc/MD2CharacterComplex.js";
@@ -36,33 +54,27 @@ import { SculptorMesh } from "three/addons/misc/SculptorMesh.js";
 import { areaCenter, toolBrush } from "three/addons/misc/SculptorTools.js";
 import { falloff } from "three/addons/misc/SculptorUtils.js";
 
-export function exerciseMiscAddons(camera: PerspectiveCamera) {
-  const gpu = new GPUComputationRenderer(4, 4, null);
-  const md2 = new MD2Character();
-  const md2Complex = new MD2CharacterComplex();
-  const lm = new ProgressiveLightMap(null, 16);
-  const lmGpu = new ProgressiveLightMapGPU(null, 16);
-  const sky = new SkyGeometry(4);
-  const sMesh = new SculptorMesh();
-  const center = areaCenter(sMesh, []);
-  toolBrush(sMesh, [], center, [0, 1, 0], 1, 0.1);
+export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
+  const flakes = new FlakesTexture(32, 32);
+  const frustum = new CSMFrustum({ webGL: true });
+  const csm = new CSM({ parent: scene, camera, cascades: 2 });
+  const helper = new CSMHelper(csm);
+  const breaker = new ConvexObjectBreaker();
   return {
-    gpu,
-    md2,
-    md2Complex,
-    lm,
-    lmGpu,
-    sky,
-    sMesh,
-    falloff: falloff(0.5, 1),
-    types: [
-      RollerCoasterGeometry,
-      RollerCoasterLiftersGeometry,
-      RollerCoasterShadowGeometry,
-      TreesGeometry,
-      Sculptor,
-      camera,
-    ],
+    flakes,
+    frustum,
+    csm,
+    helper,
+    breaker,
+    LightProbeGenerator,
+    compressNormals,
+    compressPositions,
+    compressUvs,
+    MAX_LODS,
+    MESHLET_SIZE,
+    createMeshlets,
+    ready,
+    UVsDebug,
   };
 }
 
@@ -127,5 +139,35 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
+  };
+}
+
+export function exerciseMiscAddons(camera: PerspectiveCamera) {
+  const gpu = new GPUComputationRenderer(4, 4, null);
+  const md2 = new MD2Character();
+  const md2Complex = new MD2CharacterComplex();
+  const lm = new ProgressiveLightMap(null, 16);
+  const lmGpu = new ProgressiveLightMapGPU(null, 16);
+  const sky = new SkyGeometry(4);
+  const sMesh = new SculptorMesh();
+  const center = areaCenter(sMesh, []);
+  toolBrush(sMesh, [], center, [0, 1, 0], 1, 0.1);
+  return {
+    gpu,
+    md2,
+    md2Complex,
+    lm,
+    lmGpu,
+    sky,
+    sMesh,
+    falloff: falloff(0.5, 1),
+    types: [
+      RollerCoasterGeometry,
+      RollerCoasterLiftersGeometry,
+      RollerCoasterShadowGeometry,
+      TreesGeometry,
+      Sculptor,
+      camera,
+    ],
   };
 }

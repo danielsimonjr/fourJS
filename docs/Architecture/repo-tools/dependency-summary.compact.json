@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4444,
-    "e": 14643,
+    "f": 4454,
+    "e": 14670,
     "re": 5322
   },
   "s": {
-    "loc": 1153410,
-    "cls": 839,
-    "int": 1991,
-    "fn": 3762,
+    "loc": 1155377,
+    "cls": 845,
+    "int": 2001,
+    "fn": 3767,
     "tg": 75,
     "en": 25,
-    "co": 2085,
-    "toi": 2217
+    "co": 2088,
+    "toi": 2223
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,14 +355,18 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 60,
+      "f": 69,
       "exp": [
         "MapControls",
         "OrbitControls",
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTF",
         "GLTFLoader",
         "PLYLoader",
@@ -372,11 +376,7 @@
         "convertGltf",
         "gltfExtras",
         "gltfSurface",
-        "ImprovedNoise",
-        "SimplexNoise",
-        "GPUComputationRenderer",
-        "MD2Character",
-        "MD2CharacterComplex"
+        "ImprovedNoise"
       ],
       "cls": [
         "MapControls",
@@ -384,13 +384,18 @@
         "TransformControlsGizmo",
         "TransformControlsPlane",
         "TransformControls",
+        "CSM",
+        "CSMFrustum",
+        "CSMHelper",
         "GLTFExporter",
+        "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
+        "ConvexObjectBreaker",
         "GPUComputationRenderer",
         "MD2Character",
         "MD2CharacterComplex",
@@ -402,6 +407,7 @@
         "TreesGeometry",
         "Sculptor",
         "SculptorMesh",
+        "FlakesTexture",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -538,16 +544,16 @@
         "MeshBasicNodeMaterial"
       ],
       "int": [
+        "CSMParameters",
+        "CSMFrustumParameters",
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "GLTF",
-        "GPUComputationTexture",
-        "GPUComputationVariable",
-        "RollerCoasterCurve",
-        "MeshBasicMaterialParameters",
-        "Event",
-        "PrimitiveConstructor"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike",
+        "GLTF"
       ]
     },
     "packages/fourjs/exports": {

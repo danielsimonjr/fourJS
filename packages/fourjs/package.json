@@ -194,6 +194,42 @@
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
     },
+    "./compat/addons/textures/FlakesTexture.js": {
+      "types": "./dist/compat/addons/textures/FlakesTexture.d.ts",
+      "import": "./dist/compat/addons/textures/FlakesTexture.js"
+    },
+    "./compat/addons/lights/LightProbeGenerator.js": {
+      "types": "./dist/compat/addons/lights/LightProbeGenerator.d.ts",
+      "import": "./dist/compat/addons/lights/LightProbeGenerator.js"
+    },
+    "./compat/addons/csm/CSMFrustum.js": {
+      "types": "./dist/compat/addons/csm/CSMFrustum.d.ts",
+      "import": "./dist/compat/addons/csm/CSMFrustum.js"
+    },
+    "./compat/addons/csm/CSM.js": {
+      "types": "./dist/compat/addons/csm/CSM.d.ts",
+      "import": "./dist/compat/addons/csm/CSM.js"
+    },
+    "./compat/addons/csm/CSMHelper.js": {
+      "types": "./dist/compat/addons/csm/CSMHelper.d.ts",
+      "import": "./dist/compat/addons/csm/CSMHelper.js"
+    },
+    "./compat/addons/misc/ConvexObjectBreaker.js": {
+      "types": "./dist/compat/addons/misc/ConvexObjectBreaker.d.ts",
+      "import": "./dist/compat/addons/misc/ConvexObjectBreaker.js"
+    },
+    "./compat/addons/utils/GeometryCompressionUtils.js": {
+      "types": "./dist/compat/addons/utils/GeometryCompressionUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GeometryCompressionUtils.js"
+    },
+    "./compat/addons/utils/MeshletGeometryUtils.js": {
+      "types": "./dist/compat/addons/utils/MeshletGeometryUtils.d.ts",
+      "import": "./dist/compat/addons/utils/MeshletGeometryUtils.js"
+    },
+    "./compat/addons/utils/UVsDebug.js": {
+      "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
+      "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
     "./compat/addons/misc/GPUComputationRenderer.js": {
       "types": "./dist/compat/addons/misc/GPUComputationRenderer.d.ts",
       "import": "./dist/compat/addons/misc/GPUComputationRenderer.js"

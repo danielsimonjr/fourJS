@@ -24,33 +24,42 @@ Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("four
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
-| Application import                            | Umbrella package subpath                         |
-| --------------------------------------------- | ------------------------------------------------ |
-| `three`                                       | `./compat/three`                                 |
-| `three/webgpu`                                | `./compat/webgpu`                                |
-| `three/tsl`                                   | `./compat/tsl`                                   |
-| `three/addons/controls/OrbitControls.js`      | `./compat/addons/controls/OrbitControls.js`      |
-| `three/addons/controls/MapControls.js`        | `./compat/addons/controls/MapControls.js`        |
-| `three/addons/controls/TransformControls.js`  | `./compat/addons/controls/TransformControls.js`  |
-| `three/addons/loaders/GLTFLoader.js`          | `./compat/addons/loaders/GLTFLoader.js`          |
-| `three/addons/exporters/GLTFExporter.js`      | `./compat/addons/exporters/GLTFExporter.js`      |
-| `three/addons/loaders/PLYLoader.js`           | `./compat/addons/loaders/PLYLoader.js`           |
-| `three/addons/loaders/STLLoader.js`           | `./compat/addons/loaders/STLLoader.js`           |
-| `three/addons/loaders/XYZLoader.js`           | `./compat/addons/loaders/XYZLoader.js`           |
-| `three/addons/math/ImprovedNoise.js`          | `./compat/addons/math/ImprovedNoise.js`          |
-| `three/addons/math/SimplexNoise.js`           | `./compat/addons/math/SimplexNoise.js`           |
-| `three/addons/misc/GPUComputationRenderer.js` | `./compat/addons/misc/GPUComputationRenderer.js` |
-| `three/addons/misc/MD2Character.js`           | `./compat/addons/misc/MD2Character.js`           |
-| `three/addons/misc/MD2CharacterComplex.js`    | `./compat/addons/misc/MD2CharacterComplex.js`    |
-| `three/addons/misc/ProgressiveLightMap.js`    | `./compat/addons/misc/ProgressiveLightMap.js`    |
-| `three/addons/misc/ProgressiveLightMapGPU.js` | `./compat/addons/misc/ProgressiveLightMapGPU.js` |
-| `three/addons/misc/RollerCoaster.js`          | `./compat/addons/misc/RollerCoaster.js`          |
-| `three/addons/misc/Sculptor.js`               | `./compat/addons/misc/Sculptor.js`               |
-| `three/addons/misc/SculptorMesh.js`           | `./compat/addons/misc/SculptorMesh.js`           |
-| `three/addons/misc/SculptorTools.js`          | `./compat/addons/misc/SculptorTools.js`          |
-| `three/addons/misc/SculptorUtils.js`          | `./compat/addons/misc/SculptorUtils.js`          |
+| Application import                               | Umbrella package subpath                            |
+| ------------------------------------------------ | --------------------------------------------------- |
+| `three`                                          | `./compat/three`                                    |
+| `three/webgpu`                                   | `./compat/webgpu`                                   |
+| `three/tsl`                                      | `./compat/tsl`                                      |
+| `three/addons/controls/OrbitControls.js`         | `./compat/addons/controls/OrbitControls.js`         |
+| `three/addons/controls/MapControls.js`           | `./compat/addons/controls/MapControls.js`           |
+| `three/addons/controls/TransformControls.js`     | `./compat/addons/controls/TransformControls.js`     |
+| `three/addons/loaders/GLTFLoader.js`             | `./compat/addons/loaders/GLTFLoader.js`             |
+| `three/addons/exporters/GLTFExporter.js`         | `./compat/addons/exporters/GLTFExporter.js`         |
+| `three/addons/loaders/PLYLoader.js`              | `./compat/addons/loaders/PLYLoader.js`              |
+| `three/addons/loaders/STLLoader.js`              | `./compat/addons/loaders/STLLoader.js`              |
+| `three/addons/loaders/XYZLoader.js`              | `./compat/addons/loaders/XYZLoader.js`              |
+| `three/addons/math/ImprovedNoise.js`             | `./compat/addons/math/ImprovedNoise.js`             |
+| `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
+| `three/addons/textures/FlakesTexture.js`         | `./compat/addons/textures/FlakesTexture.js`         |
+| `three/addons/lights/LightProbeGenerator.js`     | `./compat/addons/lights/LightProbeGenerator.js`     |
+| `three/addons/csm/CSMFrustum.js`                 | `./compat/addons/csm/CSMFrustum.js`                 |
+| `three/addons/csm/CSM.js`                        | `./compat/addons/csm/CSM.js`                        |
+| `three/addons/csm/CSMHelper.js`                  | `./compat/addons/csm/CSMHelper.js`                  |
+| `three/addons/misc/ConvexObjectBreaker.js`       | `./compat/addons/misc/ConvexObjectBreaker.js`       |
+| `three/addons/utils/GeometryCompressionUtils.js` | `./compat/addons/utils/GeometryCompressionUtils.js` |
+| `three/addons/utils/MeshletGeometryUtils.js`     | `./compat/addons/utils/MeshletGeometryUtils.js`     |
+| `three/addons/utils/UVsDebug.js`                 | `./compat/addons/utils/UVsDebug.js`                 |
+| `three/addons/misc/GPUComputationRenderer.js`    | `./compat/addons/misc/GPUComputationRenderer.js`    |
+| `three/addons/misc/MD2Character.js`              | `./compat/addons/misc/MD2Character.js`              |
+| `three/addons/misc/MD2CharacterComplex.js`       | `./compat/addons/misc/MD2CharacterComplex.js`       |
+| `three/addons/misc/ProgressiveLightMap.js`       | `./compat/addons/misc/ProgressiveLightMap.js`       |
+| `three/addons/misc/ProgressiveLightMapGPU.js`    | `./compat/addons/misc/ProgressiveLightMapGPU.js`    |
+| `three/addons/misc/RollerCoaster.js`             | `./compat/addons/misc/RollerCoaster.js`             |
+| `three/addons/misc/Sculptor.js`                  | `./compat/addons/misc/Sculptor.js`                  |
+| `three/addons/misc/SculptorMesh.js`              | `./compat/addons/misc/SculptorMesh.js`              |
+| `three/addons/misc/SculptorTools.js`             | `./compat/addons/misc/SculptorTools.js`             |
+| `three/addons/misc/SculptorUtils.js`             | `./compat/addons/misc/SculptorUtils.js`             |
 
-On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 20 listed add-on modules expose their recorded named constructors and helpers. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 29 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 
