@@ -43,9 +43,7 @@ export function createText(message: string, height: number): Mesh {
       ctx.fillStyle = "#ffffff";
       ctx.fillText(message, textWidth / 2, textHeight / 2);
       widthRatio = textWidth / textHeight;
-      texture = new CanvasTexture(
-        canvas as unknown as ConstructorParameters<typeof CanvasTexture>[0],
-      );
+      texture = new CanvasTexture(canvas);
     } else {
       texture = new DataTexture(
         new Uint8Array(4 * 4 * 4).fill(255),

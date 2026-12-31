@@ -43,7 +43,7 @@ import {
 import { TTFLoader } from "../src/compat/addons/loaders/TTFLoader.js";
 
 describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
-  it("TTFLoader parses a real TrueType font via native @fourjs/text/opentype", () => {
+  it("TTFLoader parses a real TrueType font via native @fourjs/text/opentype", async () => {
     const bytes = readFileSync(
       new URL(
         "../../../tests/fixtures/fonts/noto-geometry.ttf",
@@ -62,6 +62,41 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     const glyphA = json.glyphs.A ?? Object.values(json.glyphs)[0];
     expect(typeof glyphA.ha).toBe("number");
     expect(typeof glyphA.o).toBe("string");
+
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(
+        bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ),
+        { status: 200 },
+      );
+    try {
+      const loaded = await new Promise((resolve, reject) => {
+        loader.load(
+          "https://example.test/noto.ttf",
+          resolve,
+          undefined,
+          reject,
+        );
+      });
+      expect(loaded.resolution).toBe(1000);
+
+      globalThis.fetch = async () =>
+        new Response(new Uint8Array([0, 1, 2, 3]), { status: 200 });
+      const err = await new Promise((resolve) => {
+        loader.load(
+          "https://example.test/bad.ttf",
+          undefined,
+          undefined,
+          resolve,
+        );
+      });
+      expect(err).toBeInstanceOf(Error);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 
   it("GaussianSplatUtils and GaussianSplat pack, bound, sort, and raycast splats via native @fourjs/render", () => {
@@ -151,9 +186,11 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
 
     const svgRenderer = new SVGRenderer();
     svgRenderer.setSize(320, 240);
+    expect(svgRenderer.getSize()).toEqual({ width: 320, height: 240 });
     svgRenderer.setQuality("high");
     svgRenderer.setPrecision(3);
     svgRenderer.setClearColor(0x112233, 1);
+    svgRenderer.clear();
     svgRenderer.render(scene, camera);
     expect(svgRenderer.domElement.getAttribute("viewBox")).toBe(
       "-160 -120 320 240",
@@ -162,12 +199,12 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     expect(svgRenderer.info.render.faces).toBeGreaterThan(0);
   });
 
-  it("VRButton, ARButton, XRButton, and Text2D work cleanly in headless and DOM environments", () => {
+  it("VRButton, ARButton, XRButton, and Text2D work cleanly in headless and DOM environments", async () => {
     const fakeRenderer = {
       xr: {
         enabled: false,
         setReferenceSpaceType() {},
-        setSession() {},
+        async setSession() {},
       },
     };
     const vrBtn = VRButton.createButton(fakeRenderer);
@@ -183,5 +220,119 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     expect(labelMesh.geometry.getAttribute("position").count).toBeGreaterThan(
       0,
     );
+
+    const prevDoc = globalThis.document;
+    const prevNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const listeners = new Map();
+    let supportedModes = new Set(["immersive-vr", "immersive-ar"]);
+    const mockXr = {
+      async isSessionSupported(mode) {
+        return supportedModes.has(mode);
+      },
+      async requestSession() {
+        const endCbs = [];
+        return {
+          addEventListener(type, cb) {
+            if (type === "end") endCbs.push(cb);
+          },
+          async end() {
+            for (const cb of endCbs) cb();
+          },
+        };
+      },
+      addEventListener(type, cb) {
+        listeners.set(type, cb);
+      },
+    };
+    Object.defineProperty(globalThis, "navigator", {
+      value: { xr: mockXr },
+      configurable: true,
+    });
+    let allow2d = true;
+    globalThis.document = {
+      createElement(tag) {
+        if (tag === "canvas") {
+          return {
+            width: 0,
+            height: 0,
+            getContext: () =>
+              allow2d
+                ? {
+                    font: "",
+                    fillStyle: "",
+                    textAlign: "",
+                    textBaseline: "",
+                    measureText: (t) => ({ width: t.length * 40 }),
+                    fillRect() {},
+                    clearRect() {},
+                    drawImage() {},
+                    fillText() {},
+                    getImageData(_x, _y, w, h) {
+                      return {
+                        data: new Uint8ClampedArray(w * h * 4),
+                        width: w,
+                        height: h,
+                      };
+                    },
+                  }
+                : null,
+          };
+        }
+        return {
+          tagName: tag.toUpperCase(),
+          id: "",
+          textContent: "",
+          onclick: null,
+          style: {},
+        };
+      },
+    };
+    try {
+      VRButton.registerSessionGrantedListener();
+      listeners.get("sessiongranted")?.();
+
+      const vrDom = VRButton.createButton(fakeRenderer);
+      const arDom = ARButton.createButton(fakeRenderer);
+      const xrDom = XRButton.createButton(fakeRenderer);
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrDom.textContent).toBe("EXIT VR");
+      vrDom.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrDom.textContent).toBe("ENTER VR");
+
+      arDom.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(arDom.textContent).toBe("STOP AR");
+      arDom.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(arDom.textContent).toBe("START AR");
+
+      xrDom.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(xrDom.textContent).toBe("STOP XR");
+      xrDom.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(xrDom.textContent).toBe("START XR");
+
+      supportedModes = new Set();
+      const vrUnsup = VRButton.createButton(fakeRenderer);
+      const arUnsup = ARButton.createButton(fakeRenderer);
+      const xrUnsup = XRButton.createButton(fakeRenderer);
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrUnsup.textContent).toBe("VR NOT SUPPORTED");
+      expect(arUnsup.textContent).toBe("AR NOT SUPPORTED");
+      expect(xrUnsup.textContent).toBe("XR NOT SUPPORTED");
+
+      const domText = createText("DOM XR", 0.5);
+      expect(domText.name).toBe("DOM XR");
+      allow2d = false;
+      const fallbackText = createText("Fallback", 0.5);
+      expect(fallbackText.name).toBe("Fallback");
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document;
+      else globalThis.document = prevDoc;
+      if (prevNav) Object.defineProperty(globalThis, "navigator", prevNav);
+      else delete globalThis.navigator;
+    }
   });
 });

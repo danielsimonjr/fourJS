@@ -32,7 +32,8 @@ export class TTFLoader extends Loader<OpenTypeTypefaceData> {
           if (!(buffer instanceof ArrayBuffer)) {
             throw new TypeError("TTFLoader expected an ArrayBuffer response.");
           }
-          onLoad?.(this.parse(buffer));
+          const parsed = this.parse(buffer);
+          onLoad?.(parsed);
         } catch (err) {
           if (onError) onError(err);
           else console.error(err);
