@@ -116,6 +116,12 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/helpers/VertexNormalsHelper.js`    | `./compat/addons/helpers/VertexNormalsHelper.js`    |
 | `three/addons/helpers/VertexTangentsHelper.js`   | `./compat/addons/helpers/VertexTangentsHelper.js`   |
 | `three/addons/helpers/OctreeHelper.js`           | `./compat/addons/helpers/OctreeHelper.js`           |
+| `three/addons/helpers/RectAreaLightHelper.js`    | `./compat/addons/helpers/RectAreaLightHelper.js`    |
+| `three/addons/modifiers/EdgeSplitModifier.js`    | `./compat/addons/modifiers/EdgeSplitModifier.js`    |
+| `three/addons/modifiers/SimplifyModifier.js`     | `./compat/addons/modifiers/SimplifyModifier.js`     |
+| `three/addons/modifiers/TessellateModifier.js`   | `./compat/addons/modifiers/TessellateModifier.js`   |
+| `three/addons/utils/SceneUtils.js`               | `./compat/addons/utils/SceneUtils.js`               |
+| `three/addons/utils/SkeletonUtils.js`            | `./compat/addons/utils/SkeletonUtils.js`            |
 | `three/addons/math/Octree.js`                    | `./compat/addons/math/Octree.js`                    |
 | `three/addons/math/SimplexNoise.js`              | `./compat/addons/math/SimplexNoise.js`              |
 | `three/addons/postprocessing/AfterimagePass.js`  | `./compat/addons/postprocessing/AfterimagePass.js`  |
@@ -872,3 +878,10 @@ An IES texture stores peak-normalized intensity. The horizontal axis measures po
 `PVRLoader` parses PVRTC1 v2 and v3 2D textures and cubemaps into `CompressedTexture` mip chains. Uploading PVRTC blocks still requires a backend format table that supports PVRTC.
 
 `SVGLoader` uses the native bounded SVG parser and stroke expander to build `ShapePath` arrays, `Shape` contours via `SVGLoader.createShapes()`, stroke meshes via `SVGLoader.pointsToStroke()` and `pointsToStrokeWithBuffers()`, and fill or stroke materials. Hostile `<!DOCTYPE` and `<!ENTITY` declarations are rejected before parsing.
+
+### Clone rigs, transform scenes and modify meshes
+
+- `SkeletonUtils.clone()` deep-clones hierarchies while rebinding every `SkinnedMesh` to its cloned bones and independent `Skeleton`. `retarget()` and `retargetClip()` align bind-pose orientations and optional hip translations across different rig proportions.
+- `SceneUtils` exposes `createMeshesFromInstancedMesh`, `createMeshesFromMultiMaterialMesh`, `createMultiMaterialObject`, `reduceVertices`, `sortInstancedMesh` (backed by native `sortInstanceAttributes`), and the three traversal generators.
+- `SimplifyModifier`, `TessellateModifier` and `EdgeSplitModifier` delegate directly to native `@fourjs/geometry` `simplifyGeometry`, `tessellateMesh` and `splitMeshEdges`.
+- `RectAreaLightHelper` draws an outline and back-face quad tracking a `RectAreaLight`'s world transform, dimensions and color.

@@ -565,6 +565,30 @@
     "./compat/addons/loaders/SVGLoader.js": {
       "types": "./dist/compat/addons/loaders/SVGLoader.d.ts",
       "import": "./dist/compat/addons/loaders/SVGLoader.js"
+    },
+    "./compat/addons/utils/SkeletonUtils.js": {
+      "types": "./dist/compat/addons/utils/SkeletonUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SkeletonUtils.js"
+    },
+    "./compat/addons/utils/SceneUtils.js": {
+      "types": "./dist/compat/addons/utils/SceneUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SceneUtils.js"
+    },
+    "./compat/addons/modifiers/SimplifyModifier.js": {
+      "types": "./dist/compat/addons/modifiers/SimplifyModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/SimplifyModifier.js"
+    },
+    "./compat/addons/modifiers/TessellateModifier.js": {
+      "types": "./dist/compat/addons/modifiers/TessellateModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/TessellateModifier.js"
+    },
+    "./compat/addons/modifiers/EdgeSplitModifier.js": {
+      "types": "./dist/compat/addons/modifiers/EdgeSplitModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/EdgeSplitModifier.js"
+    },
+    "./compat/addons/helpers/RectAreaLightHelper.js": {
+      "types": "./dist/compat/addons/helpers/RectAreaLightHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/RectAreaLightHelper.js"
     }
   },
   "files": [

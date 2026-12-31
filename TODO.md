@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify compatibility `SkeletonUtils`, `SceneUtils`, `SimplifyModifier`, `TessellateModifier`, `EdgeSplitModifier` and `RectAreaLightHelper` against native `@fourjs/geometry` and compatibility rig/instancing APIs.
+
 - [x] Verify compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader` and `GLTFLoader.setDRACOLoader`/`setKTX2Loader` against native codecs and recorded r187 PVR fixtures.
 
 - [x] Verify `RoomEnvironment`, `DebugEnvironment`, `ColorEnvironment`, `PMREMGenerator.fromScene`/`fromSceneAsync` and WebGL/WebGPU capability helpers against recorded r187 fixtures and browser backends.

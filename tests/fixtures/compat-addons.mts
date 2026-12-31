@@ -1146,3 +1146,66 @@ export async function loadAssetCodecs(
     strokeMat: SVGLoader.createStrokeMaterial(style),
   };
 }
+
+import {
+  clone as cloneRig,
+  retarget as retargetRig,
+  retargetClip as retargetRigClip,
+} from "three/addons/utils/SkeletonUtils.js";
+import {
+  createMeshesFromInstancedMesh,
+  createMeshesFromMultiMaterialMesh,
+  createMultiMaterialObject,
+  reduceVertices,
+  sortInstancedMesh,
+  traverseAncestorsGenerator,
+  traverseGenerator,
+  traverseVisibleGenerator,
+} from "three/addons/utils/SceneUtils.js";
+import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
+import { TessellateModifier } from "three/addons/modifiers/TessellateModifier.js";
+import { EdgeSplitModifier } from "three/addons/modifiers/EdgeSplitModifier.js";
+import { RectAreaLightHelper } from "three/addons/helpers/RectAreaLightHelper.js";
+import { InstancedMesh, RectAreaLight } from "three";
+
+export function utilsAndModifiers(
+  rig: SkinnedMesh,
+  clip: AnimationClip,
+  inst: InstancedMesh,
+  mesh: Mesh,
+  light: RectAreaLight,
+) {
+  const copy = cloneRig(rig);
+  retargetRig(copy, rig, { hip: "hips", scale: 1 });
+  const baked = retargetRigClip(copy, rig, clip, { fps: 30 });
+  sortInstancedMesh(inst, (a, b) => a - b);
+  const fromInst = createMeshesFromInstancedMesh(inst);
+  const fromMulti = createMeshesFromMultiMaterialMesh(mesh);
+  const layered = createMultiMaterialObject(mesh.geometry, [
+    new MeshBasicMaterial(),
+  ]);
+  const maxY = reduceVertices(mesh, (acc, v) => Math.max(acc, v.y), -Infinity);
+  const all = [...traverseGenerator(fromInst)];
+  const vis = [...traverseVisibleGenerator(fromMulti)];
+  const anc = [...traverseAncestorsGenerator(rig)];
+  const simplified = new SimplifyModifier().modify(mesh.geometry, 2);
+  const tessellated = new TessellateModifier(0.5, 2).modify(mesh.geometry);
+  const split = new EdgeSplitModifier().modify(mesh.geometry, Math.PI / 4);
+  const helper = new RectAreaLightHelper(light, 0xffffff);
+  helper.updateMatrixWorld(true);
+  return {
+    copy,
+    baked,
+    fromInst,
+    fromMulti,
+    layered,
+    maxY,
+    all,
+    vis,
+    anc,
+    simplified,
+    tessellated,
+    split,
+    helper,
+  };
+}

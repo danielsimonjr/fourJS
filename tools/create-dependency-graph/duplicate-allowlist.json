@@ -22,6 +22,14 @@
       "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
     },
     {
+      "names": ["createMultiMaterialObject"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+        "packages/fourjs/src/material-mesh-groups.ts"
+      ],
+      "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
+    },
+    {
       "names": ["OrbitControls"],
       "filesGlob": [
         "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",

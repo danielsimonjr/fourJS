@@ -10,6 +10,9 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-30 — **Compat utils, modifiers & RectAreaLightHelper**:
+  Added `three/addons/utils/SkeletonUtils.js`, `SceneUtils.js`, `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js`, and `helpers/RectAreaLightHelper.js` (total live compat routes: 112; `three/addons` 109/483, 0 `typeDifferences`). Modifiers and `sortInstancedMesh` delegate directly to native `@fourjs/geometry` (`simplifyGeometry`, `tessellateMesh`, `splitMeshEdges`, `sortInstanceAttributes`).
+
 - 2026-12-30 — **Compat asset codecs (`DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader`)**:
   All four route through native `@fourjs/assets` (`createDracoLoader`, `createDracoPrimitiveDecoder`, `parseKtx2`, `createKtx2BlockLoader`, `createKtx2ImageLoader`, `createBoundedBasisTranscoder`, synchronous `parsePvr`) and `@fourjs/geometry` (`parseSvgDocument`, `expandStroke`). Per §96, `DRACOLoader` and `KTX2Loader` do not download/eval remote decoder scripts from path strings; applications pass a Draco module or Basis transcoder/Wasm explicitly. Raw Vulkan and BC/ETC2/ASTC KTX2 files work without an external transcoder. `GLTFLoader.setDRACOLoader()` and `setKTX2Loader()` wire directly into `createGltfLoader` and preserve compressed `KHR_texture_basisu` slots as `CompressedTexture`.
 

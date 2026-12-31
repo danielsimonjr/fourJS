@@ -58,6 +58,15 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/lines/webgpu/Wireframe.js",
     "three/addons/utils/BufferGeometryUtils.js":
       prefix + "addons/utils/BufferGeometryUtils.js",
+    "three/addons/utils/SceneUtils.js": prefix + "addons/utils/SceneUtils.js",
+    "three/addons/utils/SkeletonUtils.js":
+      prefix + "addons/utils/SkeletonUtils.js",
+    "three/addons/modifiers/SimplifyModifier.js":
+      prefix + "addons/modifiers/SimplifyModifier.js",
+    "three/addons/modifiers/TessellateModifier.js":
+      prefix + "addons/modifiers/TessellateModifier.js",
+    "three/addons/modifiers/EdgeSplitModifier.js":
+      prefix + "addons/modifiers/EdgeSplitModifier.js",
     "three/addons/postprocessing/Pass.js":
       prefix + "addons/postprocessing/Pass.js",
     "three/addons/postprocessing/EffectComposer.js":
@@ -131,6 +140,8 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/helpers/VertexTangentsHelper.js",
     "three/addons/helpers/OctreeHelper.js":
       prefix + "addons/helpers/OctreeHelper.js",
+    "three/addons/helpers/RectAreaLightHelper.js":
+      prefix + "addons/helpers/RectAreaLightHelper.js",
     "three/addons/math/Octree.js": prefix + "addons/math/Octree.js",
     "three/addons/loaders/IESLoader.js": prefix + "addons/loaders/IESLoader.js",
     "three/addons/loaders/LUT3dlLoader.js":

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Compatibility SkeletonUtils, SceneUtils, geometry modifiers and RectAreaLightHelper
+
+- Add `three/addons/utils/SkeletonUtils.js` (`clone`, `retarget`, `retargetClip`), `SceneUtils.js` (8 scene/instancing/traversal helpers), `modifiers/SimplifyModifier.js`, `TessellateModifier.js`, `EdgeSplitModifier.js` (backed by native `@fourjs/geometry`), and `helpers/RectAreaLightHelper.js`.
+
 ### 2026-12-30 — Compatibility DRACOLoader, KTX2Loader, PVRLoader, SVGLoader and glTF codec wiring
 
 - Add `three/addons/loaders/DRACOLoader.js`, `KTX2Loader.js`, `PVRLoader.js` and `SVGLoader.js` backed by native `@fourjs/assets` and `@fourjs/geometry` decoders, plus synchronous `parsePvr` in `@fourjs/assets`.
