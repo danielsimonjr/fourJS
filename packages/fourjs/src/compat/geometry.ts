@@ -1,4 +1,8 @@
 import {
+  compressedNormalEncoding,
+  markCompressedNormal,
+} from "./compressed-normal.js";
+import {
   BufferGeometry as NativeGeometry,
   BufferAttribute as NativeAttribute,
   type AttributeSize,
@@ -85,7 +89,7 @@ function checkIndex(value: BufferAttribute | null) {
   )
     throw new TypeError("Expected a packed unsigned index.");
 }
-function checkField(name: string, attribute: Input) {
+function checkField(name: string, attribute: Input, geometry?: BufferGeometry) {
   if (attribute instanceof GLBufferAttribute && Object.hasOwn(streams, name))
     throw new TypeError(
       "GLBufferAttribute requires a named custom input. Standard geometry streams require CPU access.",
@@ -93,7 +97,13 @@ function checkField(name: string, attribute: Input) {
   if (
     Object.hasOwn(streams, name)
       ? (attribute.itemSize !== streams[name as keyof typeof streams] &&
-          !(name === "color" && attribute.itemSize === 3)) ||
+          !(name === "color" && attribute.itemSize === 3) &&
+          !(
+            name === "normal" &&
+            attribute.itemSize === 2 &&
+            geometry !== undefined &&
+            compressedNormalEncoding(geometry) !== undefined
+          )) ||
         attribute.rate !== "vertex"
       : !NativeAttribute.acceptsName(name)
   )
@@ -290,7 +300,7 @@ export class BufferGeometry extends EventDispatcher {
       // copy() can replace the declaration of an already attached attribute.
       checkIndex(this.index);
       for (const [key, field] of Object.entries(this.attributes))
-        checkField(key, field);
+        checkField(key, field, this);
       const {
         position,
         normal,
@@ -488,7 +498,8 @@ export class BufferGeometry extends EventDispatcher {
     return Object.hasOwn(this.attributes, name);
   }
   setAttribute(name: string, attribute: Input) {
-    checkField(name, attribute);
+    if (name === "normal") markCompressedNormal(this, undefined);
+    checkField(name, attribute, this);
     if (name === "position") this.boundingBox = this.boundingSphere = null;
     this.attributes[name] = attribute;
     this.#changed = true;
@@ -516,7 +527,7 @@ export class BufferGeometry extends EventDispatcher {
     for (const name of ["position", "normal", "tangent"] as const) {
       const field = this.attributes[name];
       if (!field) continue;
-      checkField(name, field);
+      checkField(name, field, this);
       const data = field.clone();
       for (let i = 0; i < field.count; i++) {
         point.fromBufferAttribute(field, i);
@@ -753,6 +764,9 @@ export class BufferGeometry extends EventDispatcher {
     this.#replace(next);
     this.#read(next);
     this.#copyAttributes(source);
+    const encoded = compressedNormalEncoding(source);
+    if (encoded) markCompressedNormal(this, encoded);
+    else markCompressedNormal(this, undefined);
     this.boundingBox = source.boundingBox?.clone() ?? null;
     this.boundingSphere = source.boundingSphere?.clone() ?? null;
     this.#baked = source.#baked;

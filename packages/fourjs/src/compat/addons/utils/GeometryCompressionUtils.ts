@@ -16,6 +16,7 @@ import {
   GLBufferAttribute,
   type BufferGeometry,
 } from "../../geometry.js";
+import { markCompressedNormal } from "../../compressed-normal.js";
 
 /** Normal compression encoding accepted by {@link compressNormals}. */
 export type NormalCompressionEncoding =
@@ -108,21 +109,25 @@ export function compressNormals(
     case "DEFAULT": {
       const packed = packUnsignedNormals(normals, "cartesian") as Uint8Array;
       geometry.setAttribute("normal", new PackedDefaultNormalAttribute(packed));
+      markCompressedNormal(geometry, undefined);
       break;
     }
     case "OCT1Byte": {
       const packed = packOctNormals(normals, 8) as Int8Array;
       geometry.attributes.normal = new PackedOct8NormalAttribute(packed);
+      markCompressedNormal(geometry, "oct");
       break;
     }
     case "OCT2Byte": {
       const packed = packOctNormals(normals, 16) as Int16Array;
       geometry.attributes.normal = new PackedOct16NormalAttribute(packed);
+      markCompressedNormal(geometry, "oct");
       break;
     }
     case "ANGLES": {
       const packed = packUnsignedNormals(normals, "angles") as Uint16Array;
       geometry.attributes.normal = new PackedAnglesNormalAttribute(packed);
+      markCompressedNormal(geometry, "angle");
       break;
     }
     default:

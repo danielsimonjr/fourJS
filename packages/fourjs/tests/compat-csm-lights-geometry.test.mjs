@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BoxGeometry,
   BufferGeometry,
+  Float32BufferAttribute,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -372,5 +373,17 @@ describe("compat textures/lights/CSM/geometry utilities", () => {
       if (prevDoc === undefined) delete globalThis.document;
       else globalThis.document = prevDoc;
     }
+  });
+
+  it("rejects a plain itemSize-2 normal that was not written by normal compression", () => {
+    const geometry = new BufferGeometry();
+    expect(() =>
+      geometry.setAttribute(
+        "normal",
+        new Float32BufferAttribute([1, 0, 0, 1, 0, 1], 2),
+      ),
+    ).toThrow(
+      "Expected xyz, uv, xyzw tangent, four skin influences, RGB or RGBA vertex data, or a valid named shader input.",
+    );
   });
 });
