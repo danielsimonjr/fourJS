@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1528,
+    "totalFiles": 1531,
     "totalModules": 33,
-    "totalExports": 9896
+    "totalExports": 9930
   },
   "entryPoints": [
     {
@@ -70380,6 +70380,41 @@
         "interfaces": ["ModalOptions", "ChoiceDialogOptions", "ChoicePromise"],
         "functions": ["choose"]
       },
+      "packages/ui/src/dope-sheet.ts": {
+        "description": "Multi-track animation dope sheet editor widget for `@fourjs/ui`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["KeyframeDopeSheet"],
+        "classes": ["KeyframeDopeSheet"],
+        "interfaces": [
+          "DopeSheetKeyframe",
+          "DopeSheetKeyframeInit",
+          "DopeSheetTrack",
+          "DopeSheetTrackInit",
+          "DopeSheetKeyframeRef",
+          "DopeSheetSnapshot",
+          "DopeSheetChangeEvent",
+          "KeyframeDopeSheetOptions"
+        ]
+      },
       "packages/ui/src/feedback.ts": {
         "description": "feedback module",
         "externalDependencies": [],
@@ -70814,6 +70849,55 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./node-graph.js",
+            "imports": [
+              "NodeGraphWidget",
+              "NodeGraphChangeEvent",
+              "NodeGraphEdge",
+              "NodeGraphGroup",
+              "NodeGraphGroupInit",
+              "NodeGraphNode",
+              "NodeGraphNodeInit",
+              "NodeGraphPoint",
+              "NodeGraphPort",
+              "NodeGraphPortDirection",
+              "NodeGraphSnapshot",
+              "NodeGraphTypeMatcher",
+              "NodeGraphViewport",
+              "NodeGraphWidgetOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./dope-sheet.js",
+            "imports": [
+              "KeyframeDopeSheet",
+              "DopeSheetChangeEvent",
+              "DopeSheetEasing",
+              "DopeSheetKeyframe",
+              "DopeSheetKeyframeInit",
+              "DopeSheetKeyframeRef",
+              "DopeSheetSnapshot",
+              "DopeSheetTrack",
+              "DopeSheetTrackInit",
+              "KeyframeDopeSheetOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./log-console.js",
+            "imports": [
+              "LogConsoleWidget",
+              "LogConsoleChangeEvent",
+              "LogConsoleWidgetOptions",
+              "LogEntry",
+              "LogEntryInit",
+              "LogFilter",
+              "LogLevel"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -70934,6 +71018,37 @@
           "ChartOptions",
           "Gauge",
           "GaugeOptions",
+          "NodeGraphWidget",
+          "NodeGraphChangeEvent",
+          "NodeGraphEdge",
+          "NodeGraphGroup",
+          "NodeGraphGroupInit",
+          "NodeGraphNode",
+          "NodeGraphNodeInit",
+          "NodeGraphPoint",
+          "NodeGraphPort",
+          "NodeGraphPortDirection",
+          "NodeGraphSnapshot",
+          "NodeGraphTypeMatcher",
+          "NodeGraphViewport",
+          "NodeGraphWidgetOptions",
+          "KeyframeDopeSheet",
+          "DopeSheetChangeEvent",
+          "DopeSheetEasing",
+          "DopeSheetKeyframe",
+          "DopeSheetKeyframeInit",
+          "DopeSheetKeyframeRef",
+          "DopeSheetSnapshot",
+          "DopeSheetTrack",
+          "DopeSheetTrackInit",
+          "KeyframeDopeSheetOptions",
+          "LogConsoleWidget",
+          "LogConsoleChangeEvent",
+          "LogConsoleWidgetOptions",
+          "LogEntry",
+          "LogEntryInit",
+          "LogFilter",
+          "LogLevel",
           "PACKAGE_NAME"
         ],
         "reExported": [
@@ -71052,7 +71167,38 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "NodeGraphWidget",
+          "NodeGraphChangeEvent",
+          "NodeGraphEdge",
+          "NodeGraphGroup",
+          "NodeGraphGroupInit",
+          "NodeGraphNode",
+          "NodeGraphNodeInit",
+          "NodeGraphPoint",
+          "NodeGraphPort",
+          "NodeGraphPortDirection",
+          "NodeGraphSnapshot",
+          "NodeGraphTypeMatcher",
+          "NodeGraphViewport",
+          "NodeGraphWidgetOptions",
+          "KeyframeDopeSheet",
+          "DopeSheetChangeEvent",
+          "DopeSheetEasing",
+          "DopeSheetKeyframe",
+          "DopeSheetKeyframeInit",
+          "DopeSheetKeyframeRef",
+          "DopeSheetSnapshot",
+          "DopeSheetTrack",
+          "DopeSheetTrackInit",
+          "KeyframeDopeSheetOptions",
+          "LogConsoleWidget",
+          "LogConsoleChangeEvent",
+          "LogConsoleWidgetOptions",
+          "LogEntry",
+          "LogEntryInit",
+          "LogFilter",
+          "LogLevel"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -71129,6 +71275,76 @@
         "exports": ["Label"],
         "classes": ["Label"],
         "interfaces": ["LabelOptions"]
+      },
+      "packages/ui/src/log-console.ts": {
+        "description": "Structured diagnostic and interactive script console widget for `@fourjs/ui`.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["LogConsoleWidget"],
+        "classes": ["LogConsoleWidget"],
+        "interfaces": [
+          "LogEntry",
+          "LogEntryInit",
+          "LogFilter",
+          "LogConsoleChangeEvent",
+          "LogConsoleWidgetOptions"
+        ]
+      },
+      "packages/ui/src/node-graph.ts": {
+        "description": "Visual DAG node graph editor widget for `@fourjs/ui` — suited to shader/TSL,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          },
+          {
+            "package": "@fourjs/math",
+            "directory": "packages/math",
+            "imports": ["Vector2"]
+          }
+        ],
+        "exports": ["NodeGraphWidget"],
+        "classes": ["NodeGraphWidget"],
+        "interfaces": [
+          "NodeGraphPort",
+          "NodeGraphNode",
+          "NodeGraphNodeInit",
+          "NodeGraphEdge",
+          "NodeGraphGroup",
+          "NodeGraphGroupInit",
+          "NodeGraphViewport",
+          "NodeGraphPoint",
+          "NodeGraphSnapshot",
+          "NodeGraphChangeEvent",
+          "NodeGraphWidgetOptions"
+        ]
       },
       "packages/ui/src/numbers.ts": {
         "description": "Numeric guards and range arithmetic shared by the §73 controls that carry a",
@@ -79948,6 +80164,7 @@
           "packages/ui/src/control-registry.ts",
           "packages/ui/src/controls.ts",
           "packages/ui/src/dialogs.ts",
+          "packages/ui/src/dope-sheet.ts",
           "packages/ui/src/feedback.ts",
           "packages/ui/src/floating-window.ts",
           "packages/ui/src/gauge.ts",
@@ -79955,6 +80172,8 @@
           "packages/ui/src/index.ts",
           "packages/ui/src/keyboard.ts",
           "packages/ui/src/label.ts",
+          "packages/ui/src/log-console.ts",
+          "packages/ui/src/node-graph.ts",
           "packages/ui/src/numbers.ts",
           "packages/ui/src/panel.ts",
           "packages/ui/src/progress.ts",
@@ -80067,17 +80286,17 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1528,
+    "totalTypeScriptFiles": 1531,
     "totalModules": 33,
-    "totalLinesOfCode": 481735,
-    "totalExports": 9896,
-    "totalClasses": 840,
-    "totalInterfaces": 1836,
+    "totalLinesOfCode": 483782,
+    "totalExports": 9930,
+    "totalClasses": 843,
+    "totalInterfaces": 1860,
     "totalFunctions": 2645,
     "totalTypeGuards": 73,
     "totalEnums": 25,
     "totalConstants": 1177,
-    "totalReExports": 5256,
+    "totalReExports": 5287,
     "totalTypeOnlyImports": 1457,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,

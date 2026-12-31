@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4455,
+  "totalFiles": 4459,
   "byDisposition": {
-    "reachable": 1426,
+    "reachable": 1429,
     "build-entry": 100,
     "test-only": 4,
     "orphan": 12,
-    "test": 2630,
+    "test": 2631,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2630,
-    "src": 1542,
+    "tests": 2631,
+    "src": 1545,
     "tools": 73
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 146,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -4388,7 +4388,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 246
+      "loc": 273
     },
     {
       "file": "packages/assets/tests/rhino-curve-records.test.ts",
@@ -22500,6 +22500,13 @@
       "loc": 502
     },
     {
+      "file": "packages/ui/src/dope-sheet.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 752
+    },
+    {
       "file": "packages/ui/src/editor/code-editor-actions.ts",
       "package": "@fourjs/ui",
       "area": "src",
@@ -23001,7 +23008,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 185
+      "loc": 222
     },
     {
       "file": "packages/ui/src/keyboard.ts",
@@ -23016,6 +23023,20 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 473
+    },
+    {
+      "file": "packages/ui/src/log-console.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 418
+    },
+    {
+      "file": "packages/ui/src/node-graph.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 837
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -23359,6 +23380,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 262
+    },
+    {
+      "file": "packages/ui/tests/node-graph-dope-sheet-console.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 682
     },
     {
       "file": "packages/ui/tests/panel.test.ts",

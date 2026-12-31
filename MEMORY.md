@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Studio node graph, dope sheet, and log console widgets in `@fourjs/ui`:** Added tree-shakeable `node-graph.ts` (`NodeGraphWidget`), `dope-sheet.ts` (`KeyframeDopeSheet`), and `log-console.ts` (`LogConsoleWidget`) exported from `@fourjs/ui` (`sideEffects: false`, zero `ui-demo` bundle impact, strictly second-based timing per §7a and deterministic caller-supplied timestamps per §33).
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

@@ -183,3 +183,40 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  NodeGraphWidget,
+  type NodeGraphChangeEvent,
+  type NodeGraphEdge,
+  type NodeGraphGroup,
+  type NodeGraphGroupInit,
+  type NodeGraphNode,
+  type NodeGraphNodeInit,
+  type NodeGraphPoint,
+  type NodeGraphPort,
+  type NodeGraphPortDirection,
+  type NodeGraphSnapshot,
+  type NodeGraphTypeMatcher,
+  type NodeGraphViewport,
+  type NodeGraphWidgetOptions,
+} from "./node-graph.js";
+export {
+  KeyframeDopeSheet,
+  type DopeSheetChangeEvent,
+  type DopeSheetEasing,
+  type DopeSheetKeyframe,
+  type DopeSheetKeyframeInit,
+  type DopeSheetKeyframeRef,
+  type DopeSheetSnapshot,
+  type DopeSheetTrack,
+  type DopeSheetTrackInit,
+  type KeyframeDopeSheetOptions,
+} from "./dope-sheet.js";
+export {
+  LogConsoleWidget,
+  type LogConsoleChangeEvent,
+  type LogConsoleWidgetOptions,
+  type LogEntry,
+  type LogEntryInit,
+  type LogFilter,
+  type LogLevel,
+} from "./log-console.js";

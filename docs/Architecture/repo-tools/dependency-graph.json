@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4455,
+    "totalFiles": 4459,
     "totalModules": 6,
-    "totalExports": 14693
+    "totalExports": 14755
   },
   "modules": {
     "benchmarks": {
@@ -51097,6 +51097,38 @@
           {
             "file": "packages/ui/src/panel.ts",
             "imports": ["Panel"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/node-graph-dope-sheet-console.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": [
+              "SceneKeyEvent",
+              "buildPropagationPath",
+              "dispatchKeyEvent",
+              "KeyModifiers"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/scene/src/index.ts",
+            "imports": ["Node"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "KeyframeDopeSheet",
+              "LogConsoleWidget",
+              "NodeGraphWidget",
+              "LogLevel"
+            ],
             "typeOnly": false
           }
         ],
@@ -146422,6 +146454,39 @@
           "choose"
         ]
       },
+      "packages/ui/src/dope-sheet.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "DopeSheetEasing",
+          "DopeSheetKeyframe",
+          "DopeSheetKeyframeInit",
+          "DopeSheetTrack",
+          "DopeSheetTrackInit",
+          "DopeSheetKeyframeRef",
+          "DopeSheetSnapshot",
+          "DopeSheetChangeEvent",
+          "KeyframeDopeSheetOptions",
+          "KeyframeDopeSheet"
+        ]
+      },
       "packages/ui/src/editor/code-editor-actions.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -152232,6 +152297,55 @@
             "file": "packages/ui/src/gauge.ts",
             "imports": ["Gauge", "GaugeOptions"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/node-graph.ts",
+            "imports": [
+              "NodeGraphWidget",
+              "NodeGraphChangeEvent",
+              "NodeGraphEdge",
+              "NodeGraphGroup",
+              "NodeGraphGroupInit",
+              "NodeGraphNode",
+              "NodeGraphNodeInit",
+              "NodeGraphPoint",
+              "NodeGraphPort",
+              "NodeGraphPortDirection",
+              "NodeGraphSnapshot",
+              "NodeGraphTypeMatcher",
+              "NodeGraphViewport",
+              "NodeGraphWidgetOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/dope-sheet.ts",
+            "imports": [
+              "KeyframeDopeSheet",
+              "DopeSheetChangeEvent",
+              "DopeSheetEasing",
+              "DopeSheetKeyframe",
+              "DopeSheetKeyframeInit",
+              "DopeSheetKeyframeRef",
+              "DopeSheetSnapshot",
+              "DopeSheetTrack",
+              "DopeSheetTrackInit",
+              "KeyframeDopeSheetOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/log-console.ts",
+            "imports": [
+              "LogConsoleWidget",
+              "LogConsoleChangeEvent",
+              "LogConsoleWidgetOptions",
+              "LogEntry",
+              "LogEntryInit",
+              "LogFilter",
+              "LogLevel"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -152351,7 +152465,38 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "NodeGraphWidget",
+          "NodeGraphChangeEvent",
+          "NodeGraphEdge",
+          "NodeGraphGroup",
+          "NodeGraphGroupInit",
+          "NodeGraphNode",
+          "NodeGraphNodeInit",
+          "NodeGraphPoint",
+          "NodeGraphPort",
+          "NodeGraphPortDirection",
+          "NodeGraphSnapshot",
+          "NodeGraphTypeMatcher",
+          "NodeGraphViewport",
+          "NodeGraphWidgetOptions",
+          "KeyframeDopeSheet",
+          "DopeSheetChangeEvent",
+          "DopeSheetEasing",
+          "DopeSheetKeyframe",
+          "DopeSheetKeyframeInit",
+          "DopeSheetKeyframeRef",
+          "DopeSheetSnapshot",
+          "DopeSheetTrack",
+          "DopeSheetTrackInit",
+          "KeyframeDopeSheetOptions",
+          "LogConsoleWidget",
+          "LogConsoleChangeEvent",
+          "LogConsoleWidgetOptions",
+          "LogEntry",
+          "LogEntryInit",
+          "LogFilter",
+          "LogLevel"
         ]
       },
       "packages/ui/src/keyboard.ts": {
@@ -152416,6 +152561,73 @@
           }
         ],
         "exports": ["LabelOptions", "Label"]
+      },
+      "packages/ui/src/log-console.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "LogLevel",
+          "LogEntry",
+          "LogEntryInit",
+          "LogFilter",
+          "LogConsoleChangeEvent",
+          "LogConsoleWidgetOptions",
+          "LogConsoleWidget"
+        ]
+      },
+      "packages/ui/src/node-graph.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/math/src/index.ts",
+            "imports": ["Vector2"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": ["UIWidget", "UIWidgetOptions"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "NodeGraphPortDirection",
+          "NodeGraphPort",
+          "NodeGraphNode",
+          "NodeGraphNodeInit",
+          "NodeGraphEdge",
+          "NodeGraphGroup",
+          "NodeGraphGroupInit",
+          "NodeGraphViewport",
+          "NodeGraphPoint",
+          "NodeGraphSnapshot",
+          "NodeGraphChangeEvent",
+          "NodeGraphTypeMatcher",
+          "NodeGraphWidgetOptions",
+          "NodeGraphWidget"
+        ]
       },
       "packages/ui/src/numbers.ts": {
         "externalDependencies": [],
@@ -154265,19 +154477,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4455,
-    "totalSourceFiles": 4455,
+    "totalTypeScriptFiles": 4459,
+    "totalSourceFiles": 4459,
     "totalModules": 6,
-    "totalLinesOfCode": 1158490,
-    "totalExports": 14693,
+    "totalLinesOfCode": 1161243,
+    "totalExports": 14755,
     "entryRoots": 99,
-    "reachableFiles": 1526,
+    "reachableFiles": 1529,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2220,
+    "totalTypeOnlyImports": 2227,
     "noImporterFileCount": 12,
     "unusedExportsCount": 190,
     "circularDepsTruncated": false,
@@ -154285,13 +154497,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 863,
-    "totalInterfaces": 2009,
+    "totalClasses": 866,
+    "totalInterfaces": 2033,
     "totalFunctions": 3755,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2086,
-    "totalReExports": 5335
+    "totalReExports": 5366
   },
   "reachability": {
     "roots": [
@@ -154395,7 +154607,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1526,
+    "reachableCount": 1529,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

@@ -90,7 +90,7 @@ The codebase is organized into the following modules:
 - **packages/text/bidi**: 6 files
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
-- **packages/ui**: 26 files
+- **packages/ui**: 29 files
 - **packages/ui/editor**: 67 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
@@ -30632,6 +30632,29 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/ui/src/dope-sheet.ts` - Multi-track animation dope sheet editor widget for `@fourjs/ui`.
+
+**Workspace Dependencies:**
+
+| Package         | Import          |
+| --------------- | --------------- |
+| `@fourjs/input` | `SceneKeyEvent` |
+| `@fourjs/math`  | `Vector2`       |
+
+**Internal Dependencies:**
+
+| File          | Imports                     | Type   |
+| ------------- | --------------------------- | ------ |
+| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+
+**Exports:**
+
+- Classes: `KeyframeDopeSheet`
+- Interfaces: `DopeSheetKeyframe`, `DopeSheetKeyframeInit`, `DopeSheetTrack`, `DopeSheetTrackInit`, `DopeSheetKeyframeRef`, `DopeSheetSnapshot`, `DopeSheetChangeEvent`, `KeyframeDopeSheetOptions`
+- Types: `DopeSheetEasing`
+
+---
+
 ### `packages/ui/src/feedback.ts` - feedback module
 
 **Internal Dependencies:**
@@ -30722,45 +30745,48 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File                    | Imports                                                                                                                                                                                                           | Type                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `./dialogs.js`          | `ChoiceDialog, Modal, choose, ChoiceDialogOptions, ChoicePromise, ModalOptions`                                                                                                                                   | Re-export             |
-| `./feedback.js`         | `Await, Banner, BoardMessage, MessageBoard, AwaitOptions, AwaitState, BannerOptions, FeedbackContent, MessageBoardOptions, MessageOptions`                                                                        | Re-export             |
-| `./floating-window.js`  | `FloatingWindow, WindowStack, topMostZIndex, FloatingWindowOptions, WindowCloseEvent, WindowGrip`                                                                                                                 | Re-export             |
-| `./selection.js`        | `OptionGroup, Tabs, OptionGroupOptions, TabsOptions`                                                                                                                                                              | Re-export             |
-| `./browser.js`          | `mountUI, BrowserElement, BrowserHost, BrowserOptions, BrowserView`                                                                                                                                               | Re-export             |
-| `./theme.js`            | `uiTheme`                                                                                                                                                                                                         | Re-export             |
-| `./controls.js`         | `TextInput, ScrollView, List, VirtualList, Menu, Tooltip, TooltipOptions, EmbeddedViewport, VirtualListOptions`                                                                                                   | Re-export             |
-| `./capabilities.js`     | `UI_CONTROLS`                                                                                                                                                                                                     | Re-export             |
-| `./control-registry.js` | `UIControlConstructor`                                                                                                                                                                                            | Re-export (type-only) |
-| `./control-registry.js` | `UIControlRegistry`                                                                                                                                                                                               | Re-export             |
-| `./accessibility.js`    | `AccessibilityMirror, AccessibilityMirrorOptions, AccessibilityMirrorRoot, DocumentLike, ElementLike, ElementStyleLike`                                                                                           | Re-export (type-only) |
-| `./accessibility.js`    | `accessibilityElementId, installAccessibilityMirror, prefersReducedMotion`                                                                                                                                        | Re-export             |
-| `./button.js`           | `ButtonOptions`                                                                                                                                                                                                   | Re-export (type-only) |
-| `./button.js`           | `Button`                                                                                                                                                                                                          | Re-export             |
-| `./canvas-view.js`      | `CanvasViewWidgetOptions`                                                                                                                                                                                         | Re-export (type-only) |
-| `./canvas-view.js`      | `CanvasViewWidget`                                                                                                                                                                                                | Re-export             |
-| `./checkable.js`        | `CheckableWidgetOptions, CheckboxOptions, ToggleOptions`                                                                                                                                                          | Re-export (type-only) |
-| `./checkable.js`        | `CheckableWidget, Checkbox, Toggle`                                                                                                                                                                               | Re-export             |
-| `./image.js`            | `ImageWidgetOptions`                                                                                                                                                                                              | Re-export (type-only) |
-| `./image.js`            | `ImageWidget`                                                                                                                                                                                                     | Re-export             |
-| `./keyboard.js`         | `KeyboardTraversalOptions`                                                                                                                                                                                        | Re-export (type-only) |
-| `./keyboard.js`         | `collectFocusOrder, installKeyboardTraversal, keyboardFocusTarget`                                                                                                                                                | Re-export             |
-| `./label.js`            | `LabelOptions`                                                                                                                                                                                                    | Re-export (type-only) |
-| `./label.js`            | `Label`                                                                                                                                                                                                           | Re-export             |
-| `./panel.js`            | `LayoutAlign, LayoutDirection, LayoutJustify, LayoutType, PanelLayout, PanelOptions`                                                                                                                              | Re-export (type-only) |
-| `./constraints.js`      | `GridPanel, ConstraintPanel, layoutDevicePixels, EdgeConstraints, LayoutLength`                                                                                                                                   | Re-export             |
-| `./panel.js`            | `Panel`                                                                                                                                                                                                           | Re-export             |
-| `./progress.js`         | `ProgressIndicatorOptions`                                                                                                                                                                                        | Re-export (type-only) |
-| `./progress.js`         | `ProgressIndicator`                                                                                                                                                                                               | Re-export             |
-| `./radio.js`            | `RadioButtonOptions`                                                                                                                                                                                              | Re-export (type-only) |
-| `./radio.js`            | `RadioButton, checkedRadio, collectRadioGroup`                                                                                                                                                                    | Re-export             |
-| `./slider.js`           | `SliderOptions, SliderOrientation`                                                                                                                                                                                | Re-export (type-only) |
-| `./slider.js`           | `Slider`                                                                                                                                                                                                          | Re-export             |
-| `./widget.js`           | `AccessibilitySync, InsetsInit, UIFocusEvent, UIWidgetOptions, WidgetAccessibility, WidgetActivateEvent, WidgetActivationSource, WidgetSkin, WidgetStateChangeEvent, WidgetStateSnapshot, WidgetValueChangeEvent` | Re-export (type-only) |
-| `./widget.js`           | `Insets, UIWidget, UI_LAYOUT_AUTHORITY, UI_STAGED, applyInsets, collectPickables, focusedWidget, isUIWidget, registerAccessibilitySync`                                                                           | Re-export             |
-| `./chart.js`            | `Chart, ChartOptions`                                                                                                                                                                                             | Re-export             |
-| `./gauge.js`            | `Gauge, GaugeOptions`                                                                                                                                                                                             | Re-export             |
+| File                    | Imports                                                                                                                                                                                                                                                                 | Type                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `./dialogs.js`          | `ChoiceDialog, Modal, choose, ChoiceDialogOptions, ChoicePromise, ModalOptions`                                                                                                                                                                                         | Re-export             |
+| `./feedback.js`         | `Await, Banner, BoardMessage, MessageBoard, AwaitOptions, AwaitState, BannerOptions, FeedbackContent, MessageBoardOptions, MessageOptions`                                                                                                                              | Re-export             |
+| `./floating-window.js`  | `FloatingWindow, WindowStack, topMostZIndex, FloatingWindowOptions, WindowCloseEvent, WindowGrip`                                                                                                                                                                       | Re-export             |
+| `./selection.js`        | `OptionGroup, Tabs, OptionGroupOptions, TabsOptions`                                                                                                                                                                                                                    | Re-export             |
+| `./browser.js`          | `mountUI, BrowserElement, BrowserHost, BrowserOptions, BrowserView`                                                                                                                                                                                                     | Re-export             |
+| `./theme.js`            | `uiTheme`                                                                                                                                                                                                                                                               | Re-export             |
+| `./controls.js`         | `TextInput, ScrollView, List, VirtualList, Menu, Tooltip, TooltipOptions, EmbeddedViewport, VirtualListOptions`                                                                                                                                                         | Re-export             |
+| `./capabilities.js`     | `UI_CONTROLS`                                                                                                                                                                                                                                                           | Re-export             |
+| `./control-registry.js` | `UIControlConstructor`                                                                                                                                                                                                                                                  | Re-export (type-only) |
+| `./control-registry.js` | `UIControlRegistry`                                                                                                                                                                                                                                                     | Re-export             |
+| `./accessibility.js`    | `AccessibilityMirror, AccessibilityMirrorOptions, AccessibilityMirrorRoot, DocumentLike, ElementLike, ElementStyleLike`                                                                                                                                                 | Re-export (type-only) |
+| `./accessibility.js`    | `accessibilityElementId, installAccessibilityMirror, prefersReducedMotion`                                                                                                                                                                                              | Re-export             |
+| `./button.js`           | `ButtonOptions`                                                                                                                                                                                                                                                         | Re-export (type-only) |
+| `./button.js`           | `Button`                                                                                                                                                                                                                                                                | Re-export             |
+| `./canvas-view.js`      | `CanvasViewWidgetOptions`                                                                                                                                                                                                                                               | Re-export (type-only) |
+| `./canvas-view.js`      | `CanvasViewWidget`                                                                                                                                                                                                                                                      | Re-export             |
+| `./checkable.js`        | `CheckableWidgetOptions, CheckboxOptions, ToggleOptions`                                                                                                                                                                                                                | Re-export (type-only) |
+| `./checkable.js`        | `CheckableWidget, Checkbox, Toggle`                                                                                                                                                                                                                                     | Re-export             |
+| `./image.js`            | `ImageWidgetOptions`                                                                                                                                                                                                                                                    | Re-export (type-only) |
+| `./image.js`            | `ImageWidget`                                                                                                                                                                                                                                                           | Re-export             |
+| `./keyboard.js`         | `KeyboardTraversalOptions`                                                                                                                                                                                                                                              | Re-export (type-only) |
+| `./keyboard.js`         | `collectFocusOrder, installKeyboardTraversal, keyboardFocusTarget`                                                                                                                                                                                                      | Re-export             |
+| `./label.js`            | `LabelOptions`                                                                                                                                                                                                                                                          | Re-export (type-only) |
+| `./label.js`            | `Label`                                                                                                                                                                                                                                                                 | Re-export             |
+| `./panel.js`            | `LayoutAlign, LayoutDirection, LayoutJustify, LayoutType, PanelLayout, PanelOptions`                                                                                                                                                                                    | Re-export (type-only) |
+| `./constraints.js`      | `GridPanel, ConstraintPanel, layoutDevicePixels, EdgeConstraints, LayoutLength`                                                                                                                                                                                         | Re-export             |
+| `./panel.js`            | `Panel`                                                                                                                                                                                                                                                                 | Re-export             |
+| `./progress.js`         | `ProgressIndicatorOptions`                                                                                                                                                                                                                                              | Re-export (type-only) |
+| `./progress.js`         | `ProgressIndicator`                                                                                                                                                                                                                                                     | Re-export             |
+| `./radio.js`            | `RadioButtonOptions`                                                                                                                                                                                                                                                    | Re-export (type-only) |
+| `./radio.js`            | `RadioButton, checkedRadio, collectRadioGroup`                                                                                                                                                                                                                          | Re-export             |
+| `./slider.js`           | `SliderOptions, SliderOrientation`                                                                                                                                                                                                                                      | Re-export (type-only) |
+| `./slider.js`           | `Slider`                                                                                                                                                                                                                                                                | Re-export             |
+| `./widget.js`           | `AccessibilitySync, InsetsInit, UIFocusEvent, UIWidgetOptions, WidgetAccessibility, WidgetActivateEvent, WidgetActivationSource, WidgetSkin, WidgetStateChangeEvent, WidgetStateSnapshot, WidgetValueChangeEvent`                                                       | Re-export (type-only) |
+| `./widget.js`           | `Insets, UIWidget, UI_LAYOUT_AUTHORITY, UI_STAGED, applyInsets, collectPickables, focusedWidget, isUIWidget, registerAccessibilitySync`                                                                                                                                 | Re-export             |
+| `./chart.js`            | `Chart, ChartOptions`                                                                                                                                                                                                                                                   | Re-export             |
+| `./gauge.js`            | `Gauge, GaugeOptions`                                                                                                                                                                                                                                                   | Re-export             |
+| `./node-graph.js`       | `NodeGraphWidget, NodeGraphChangeEvent, NodeGraphEdge, NodeGraphGroup, NodeGraphGroupInit, NodeGraphNode, NodeGraphNodeInit, NodeGraphPoint, NodeGraphPort, NodeGraphPortDirection, NodeGraphSnapshot, NodeGraphTypeMatcher, NodeGraphViewport, NodeGraphWidgetOptions` | Re-export             |
+| `./dope-sheet.js`       | `KeyframeDopeSheet, DopeSheetChangeEvent, DopeSheetEasing, DopeSheetKeyframe, DopeSheetKeyframeInit, DopeSheetKeyframeRef, DopeSheetSnapshot, DopeSheetTrack, DopeSheetTrackInit, KeyframeDopeSheetOptions`                                                             | Re-export             |
+| `./log-console.js`      | `LogConsoleWidget, LogConsoleChangeEvent, LogConsoleWidgetOptions, LogEntry, LogEntryInit, LogFilter, LogLevel`                                                                                                                                                         | Re-export             |
 
 **Exports:**
 
@@ -30787,7 +30813,14 @@ The codebase is organized into the following modules:
   WidgetAccessibility, WidgetActivateEvent, WidgetActivationSource, WidgetSkin,
   WidgetStateChangeEvent, WidgetStateSnapshot, WidgetValueChangeEvent, Insets, UIWidget,
   UI_LAYOUT_AUTHORITY, UI_STAGED, applyInsets, collectPickables, focusedWidget, isUIWidget,
-  registerAccessibilitySync, Chart, ChartOptions, Gauge, GaugeOptions
+  registerAccessibilitySync, Chart, ChartOptions, Gauge, GaugeOptions, NodeGraphWidget,
+  NodeGraphChangeEvent, NodeGraphEdge, NodeGraphGroup, NodeGraphGroupInit, NodeGraphNode,
+  NodeGraphNodeInit, NodeGraphPoint, NodeGraphPort, NodeGraphPortDirection, NodeGraphSnapshot,
+  NodeGraphTypeMatcher, NodeGraphViewport, NodeGraphWidgetOptions, KeyframeDopeSheet,
+  DopeSheetChangeEvent, DopeSheetEasing, DopeSheetKeyframe, DopeSheetKeyframeInit,
+  DopeSheetKeyframeRef, DopeSheetSnapshot, DopeSheetTrack, DopeSheetTrackInit,
+  KeyframeDopeSheetOptions, LogConsoleWidget, LogConsoleChangeEvent, LogConsoleWidgetOptions,
+  LogEntry, LogEntryInit, LogFilter, LogLevel
   ```
 
 ---
@@ -30835,6 +30868,58 @@ The codebase is organized into the following modules:
 
 - Classes: `Label`
 - Interfaces: `LabelOptions`
+
+---
+
+### `packages/ui/src/log-console.ts` - Structured diagnostic and interactive script console widget for `@fourjs/ui`.
+
+**Workspace Dependencies:**
+
+| Package         | Import          |
+| --------------- | --------------- |
+| `@fourjs/input` | `SceneKeyEvent` |
+| `@fourjs/math`  | `Vector2`       |
+
+**Internal Dependencies:**
+
+| File          | Imports                     | Type   |
+| ------------- | --------------------------- | ------ |
+| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+
+**Exports:**
+
+- Classes: `LogConsoleWidget`
+- Interfaces: `LogEntry`, `LogEntryInit`, `LogFilter`, `LogConsoleChangeEvent`, `LogConsoleWidgetOptions`
+- Types: `LogLevel`
+
+---
+
+### `packages/ui/src/node-graph.ts` - Visual DAG node graph editor widget for `@fourjs/ui` — suited to shader/TSL,
+
+**Workspace Dependencies:**
+
+| Package         | Import          |
+| --------------- | --------------- |
+| `@fourjs/input` | `SceneKeyEvent` |
+| `@fourjs/math`  | `Vector2`       |
+
+**Internal Dependencies:**
+
+| File          | Imports                     | Type   |
+| ------------- | --------------------------- | ------ |
+| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+
+**Exports:**
+
+- Classes: `NodeGraphWidget`
+- Interfaces:
+
+  ```text
+  NodeGraphPort, NodeGraphNode, NodeGraphNodeInit, NodeGraphEdge, NodeGraphGroup, NodeGraphGroupInit,
+  NodeGraphViewport, NodeGraphPoint, NodeGraphSnapshot, NodeGraphChangeEvent, NodeGraphWidgetOptions
+  ```
+
+- Types: `NodeGraphPortDirection`, `NodeGraphTypeMatcher`
 
 ---
 
@@ -33100,12 +33185,12 @@ The codebase is organized into the following modules:
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
+| `packages/ui/src/index`                          | 27 files     | 0 files    |
 | `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
-| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -33524,7 +33609,7 @@ graph TD
         N278[constraints]
         N279[control-registry]
         N280[controls]
-        N281[...16 more]
+        N281[...19 more]
     end
 
     subgraph Packages/ui/editor
@@ -33644,17 +33729,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4455    |
+| Total Source Files          | 4459    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1158490 |
-| Total Exports               | 14693   |
-| Total Re-exports            | 5335    |
-| Total Classes               | 863     |
-| Total Interfaces            | 2009    |
+| Total Lines of Code         | 1161243 |
+| Total Exports               | 14755   |
+| Total Re-exports            | 5366    |
+| Total Classes               | 866     |
+| Total Interfaces            | 2033    |
 | Total Functions             | 3755    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2220    |
+| Type-only Imports           | 2227    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |
