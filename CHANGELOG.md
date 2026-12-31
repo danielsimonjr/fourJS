@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-30 — Editor animated MD2 clips, companion skins and OBJ + MTL export
+
+- Upgrade `examples/editor` MD2 import (`examples/editor/md2-import.ts`) to resolve local companion skin textures and convert 2–5 frame MD2 files into editable morph targets and named 6 fps animation clips on the timeline (falling back cleanly to frame 0 for models exceeding the 4-morph-target budget).
+- Add Wavefront **OBJ + MTL (.zip)** archive export (`examples/editor/obj-mtl.ts`) generating companion `.mtl` PBR/diffuse/emissive/opacity definitions alongside `.obj` with `mtllib` and `usemtl` references that round-trip cleanly on re-import.
+
 ### 2026-12-30 — Scriptable lights, camera lenses and live script IntelliSense in the editor
 
 - Preview scripted light `intensity` and `color` and camera `fov` and `zoom` in `examples/editor` isolated playback and approved renders without expanding the fixed 14-column validated worker packet.

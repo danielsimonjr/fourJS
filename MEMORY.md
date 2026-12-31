@@ -8,6 +8,16 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2026-12-30 — Editor animated MD2 clips & OBJ + MTL export:**
+  `examples/editor/md2-import.ts` resolves local companion skin textures from
+  `Md2Asset.skins` and converts 2–5 frame MD2 files into named `MorphWeights`
+  targets plus 6 fps named `ClipRange` morph-weight keyframes (respecting
+  `MAX_MORPH_TARGETS = 4`, with static frame-0 fallback for >5 frames).
+  `examples/editor/obj-mtl.ts` adds `obj-mtl` export (`OBJ + MTL (.zip)`)
+  packaging `<scene>.obj` (`mtllib` + `usemtl`) and `<scene>.mtl` (`Kd` in sRGB
+  matching `instantiateObj`, `Ks`, `Ns`, `Pr`, `Pm`, `Ke`, `d`, `illum`) in a
+  local ZIP archive via `writeModelArchive`.
+
 - **2026-12-30 — Editor CPU path tracer physical layers:** `traceScene` only
   serializes `clearcoat`, `sheenColor`, `transmission`, and `iridescence` fields
   onto `TraceMesh` when active (`> 0`), keeping default standard surfaces on the

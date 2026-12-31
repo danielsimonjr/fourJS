@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4418,
+    "totalFiles": 4421,
     "totalModules": 6,
-    "totalExports": 14611
+    "totalExports": 14613
   },
   "modules": {
     "benchmarks": {
@@ -1903,6 +1903,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/obj-mtl.ts",
+            "imports": ["exportObjMtlArchive"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/types.ts",
             "imports": ["ClipRange", "Item", "ViewSettings"],
             "typeOnly": true
@@ -2509,6 +2514,47 @@
         ],
         "exports": ["materialInspector"]
       },
+      "examples/editor/md2-import.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/assets.ts",
+            "imports": ["Md2Asset"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": [
+              "BufferGeometry",
+              "MAX_MORPH_TARGETS",
+              "MorphTargetStreams"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh", "Texture"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["MorphWeights", "Node"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["ClipRange", "Keyframe"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["buildMd2Import"]
+      },
       "examples/editor/meshopt-attributes.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -2914,6 +2960,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/md2-import.ts",
+            "imports": ["buildMd2Import"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/model-snapshot.ts",
             "imports": ["ModelSnapshot"],
             "typeOnly": false
@@ -3234,6 +3285,43 @@
           }
         ],
         "exports": ["graphPresets", "readNodeGraph", "initialGraph"]
+      },
+      "examples/editor/obj-mtl.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/index.ts",
+            "imports": ["exportMeshSceneObj"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/assets.ts",
+            "imports": ["writeModelArchive"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["Material", "StandardMaterial", "UnlitMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["linearToSrgb"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Node"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["exportObjMtlArchive"]
       },
       "examples/editor/objects.ts": {
         "externalDependencies": [],
@@ -79414,6 +79502,58 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-md2-obj-mtl.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/assets.ts",
+            "imports": ["readModelArchive"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["boxGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial", "UnlitMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["linearToSrgb"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["exportExtensions", "exportModel", "importModels"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["pose"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["initialSettings", "ClipRange"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-meshopt.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -152994,11 +153134,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4418,
-    "totalSourceFiles": 4418,
+    "totalTypeScriptFiles": 4421,
+    "totalSourceFiles": 4421,
     "totalModules": 6,
-    "totalLinesOfCode": 1155365,
-    "totalExports": 14611,
+    "totalLinesOfCode": 1155922,
+    "totalExports": 14613,
     "entryRoots": 78,
     "reachableFiles": 1491,
     "dormantFiles": 16,
@@ -153006,7 +153146,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2213,
+    "totalTypeOnlyImports": 2216,
     "noImporterFileCount": 12,
     "unusedExportsCount": 172,
     "circularDepsTruncated": false,
@@ -153016,7 +153156,7 @@
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 771,
     "totalInterfaces": 1988,
-    "totalFunctions": 3800,
+    "totalFunctions": 3802,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2089,

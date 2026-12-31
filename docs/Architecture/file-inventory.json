@@ -1,25 +1,25 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3561,
+  "totalFiles": 3564,
   "byDisposition": {
     "reachable": 1409,
     "build-entry": 84,
     "test-only": 4,
     "orphan": 0,
-    "test": 1882,
+    "test": 1883,
     "tool": 6,
     "config": 19,
-    "example": 157
+    "example": 159
   },
   "byArea": {
     "tools": 6,
-    "examples": 157,
+    "examples": 159,
     "config": 19,
     "src": 1497,
-    "tests": 1882
+    "tests": 1883
   },
   "byPackage": {
-    "(root)": 893,
+    "(root)": 896,
     "@fourjs/animation": 69,
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
@@ -221,7 +221,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 210
+      "loc": 216
     },
     {
       "file": "examples/editor/geometry-modifiers.ts",
@@ -298,7 +298,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 1012
+      "loc": 1023
     },
     {
       "file": "examples/editor/material-options.ts",
@@ -313,6 +313,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 469
+    },
+    {
+      "file": "examples/editor/md2-import.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 160
     },
     {
       "file": "examples/editor/meshopt-attributes.ts",
@@ -347,7 +354,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 472
+      "loc": 473
     },
     {
       "file": "examples/editor/model-animation.ts",
@@ -396,7 +403,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 631
+      "loc": 641
     },
     {
       "file": "examples/editor/model-snapshot.ts",
@@ -446,6 +453,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 263
+    },
+    {
+      "file": "examples/editor/obj-mtl.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 124
     },
     {
       "file": "examples/editor/objects.ts",
@@ -24199,6 +24213,13 @@
       "loc": 201
     },
     {
+      "file": "tests/integration/editor-md2-obj-mtl.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 247
+    },
+    {
       "file": "tests/integration/editor-meshopt.test.ts",
       "package": "(root)",
       "area": "tests",
@@ -24210,7 +24231,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 1202
+      "loc": 1203
     },
     {
       "file": "tests/integration/editor-morphs.test.ts",

@@ -1,7 +1,7 @@
 {
   "metadata": {
     "totalSourceFiles": 1505,
-    "totalTestFiles": 1999,
+    "totalTestFiles": 2000,
     "testedCount": 1299,
     "untestedCount": 206,
     "coveragePercent": "86.3",
@@ -30680,6 +30680,7 @@
     ],
     "packages/fourjs/src/assets.ts": [
       "tests/browser/editor-workspace.spec.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/scene-editor-renderer.test.ts"
     ],
@@ -31753,6 +31754,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -31866,6 +31868,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -31981,6 +31984,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -32203,6 +32207,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -32316,6 +32321,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -34540,6 +34546,7 @@
       "tests/integration/camera-rigs.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -35945,6 +35952,7 @@
     "packages/fourjs/src/geometry.ts": [
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-sprites.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
@@ -38107,6 +38115,7 @@
       "tests/integration/editor-appearance.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-sprites.test.ts",
@@ -38332,6 +38341,7 @@
     "packages/fourjs/src/math.ts": [
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-trace-environment.test.ts",
       "tests/integration/editor-trace-physical.test.ts",
       "tests/integration/editor-tracing.test.ts",
@@ -40493,6 +40503,7 @@
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
       "tests/integration/editor-lines.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-sprites.test.ts",
@@ -41392,6 +41403,7 @@
       "tests/integration/editor-clips.test.ts",
       "tests/integration/editor-fbx.test.ts",
       "tests/integration/editor-interpolation.test.ts",
+      "tests/integration/editor-md2-obj-mtl.test.ts",
       "tests/integration/editor-model-formats.test.ts",
       "tests/integration/editor-morphs.test.ts",
       "tests/integration/editor-sprites.test.ts",
@@ -468457,6 +468469,20 @@
     "tests/integration/editor-lines.test.ts": [
       "packages/fourjs/src/ui/editor.ts",
       "packages/fourjs/src/render.ts"
+    ],
+    "tests/integration/editor-md2-obj-mtl.test.ts": [
+      "packages/fourjs/src/assets.ts",
+      "packages/fourjs/src/geometry.ts",
+      "packages/fourjs/src/exports/city-geometry.ts",
+      "packages/fourjs/src/city-furniture.ts",
+      "packages/fourjs/src/city-street-tree.ts",
+      "packages/fourjs/src/city-sidewalk.ts",
+      "packages/fourjs/src/city-pedestrian.ts",
+      "packages/fourjs/src/city-car.ts",
+      "packages/fourjs/src/materials.ts",
+      "packages/fourjs/src/math.ts",
+      "packages/fourjs/src/render.ts",
+      "packages/fourjs/src/scene.ts"
     ],
     "tests/integration/editor-meshopt.test.ts": [],
     "tests/integration/editor-model-formats.test.ts": [
