@@ -65,4 +65,8 @@ test("previews squash ancestry and preserves the checkout and index", (t) => {
     [git("status", "--porcelain"), git("write-tree"), git("show-ref")],
     before,
   );
+  assert.equal(
+    git("worktree", "list", "--porcelain").split("worktree ").length,
+    2,
+  );
 });
