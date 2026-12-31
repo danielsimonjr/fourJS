@@ -22,5 +22,6 @@ export class ColorEnvironment extends Scene {
   override dispose(): void {
     this.#geometry.dispose();
     this.#material.dispose();
+    super.dispose();
   }
 }

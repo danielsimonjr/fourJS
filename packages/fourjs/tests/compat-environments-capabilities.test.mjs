@@ -130,6 +130,10 @@ describe("compat environments add-ons", () => {
   it("disposes only owned resources for RoomEnvironment and DebugEnvironment, including removed meshes", () => {
     for (const EnvCtor of [RoomEnvironment, DebugEnvironment]) {
       const env = new EnvCtor();
+      let disposedEvents = 0;
+      env.addEventListener("dispose", () => {
+        disposedEvents += 1;
+      });
       const meshes = env.children.filter((node) => node instanceof F.Mesh);
       expect(new Set(meshes.map((m) => m.geometry)).size).toBe(1);
       const extra = new F.Mesh(
@@ -140,6 +144,7 @@ describe("compat environments add-ons", () => {
       env.add(extra);
       env.dispose();
       env.dispose();
+      expect(disposedEvents).toBe(2);
       for (const mesh of meshes) {
         expect(mesh.geometry.native.disposed).toBe(true);
         expect(mesh.material.native.disposed).toBe(true);
