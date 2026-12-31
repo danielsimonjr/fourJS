@@ -457,3 +457,31 @@ describe("RenderTarget — the stencil attachment (§67, R-7)", () => {
     expect(target.stencil).toBe(true);
   });
 });
+
+it("changes depth sampling without losing the color sampler or its accounting", () => {
+  const target = new RenderTarget({ width: 4, height: 2 });
+  const color = target.colorTexture;
+  expect(target.byteLength).toBe(48);
+  target.setDepthTextureEnabled(true);
+  expect(target.version).toBe(1);
+  expect(target.depthTexture).toBe(true);
+  expect(target.byteLength).toBe(64);
+  target.setDepthTextureEnabled(true);
+  expect(target.version).toBe(1);
+  target.setDepthTextureEnabled(false);
+  expect(target.colorTexture).toBe(color);
+  expect(target.byteLength).toBe(48);
+  expect(target.version).toBe(2);
+  expect(() => target.setDepthTextureEnabled(1 as unknown as boolean)).toThrow(
+    /flag/,
+  );
+  target.dispose();
+  expect(() => target.setDepthTextureEnabled(true)).toThrow(/disposed/);
+  for (const options of [{ stencil: true }, { samples: 4 }, { depth: false }]) {
+    const incompatible = new RenderTarget({ width: 2, height: 1, ...options });
+    expect(() => incompatible.setDepthTextureEnabled(true)).toThrow();
+    expect(incompatible.version).toBe(0);
+    expect(incompatible.depthTexture).toBe(false);
+    incompatible.dispose();
+  }
+});

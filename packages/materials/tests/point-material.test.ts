@@ -92,3 +92,23 @@ it("uses a centered unit quad and a live physical size for each instance", () =>
   ).toEqual(["center", "size"]);
   material.dispose();
 });
+
+it("can project repeated centers using UV corners and requires a clip output in this mode", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.vec4(1, 0, 0, 1);
+  expect(
+    () => new ShaderPointMaterial(b.graph(), { projectCenters: true }),
+  ).toThrow(/clipPosition/);
+  b.output.clipPosition = shaderPointSpriteClipPosition(
+    b,
+    b.attribute("position"),
+    10,
+    [64, 64],
+    0,
+    b.uv().subtract(0.5),
+  );
+  const material = new ShaderPointMaterial(b.graph(), { projectCenters: true });
+  expect(material.projectCenters).toBe(true);
+  expect(material.reflection.attributes).toContain("uv");
+  material.dispose();
+});

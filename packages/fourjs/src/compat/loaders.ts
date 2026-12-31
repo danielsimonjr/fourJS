@@ -46,6 +46,7 @@ import {
   TextureSource,
   UVMapping,
 } from "./texture.js";
+import { CubeDepthTexture, DepthTexture } from "./depth-texture.js";
 import { checkRaster } from "./image-utils.js";
 import { Color, MeshBasicMaterial } from "./basic.js";
 import { ShadowMaterial } from "./shadow-material.js";
@@ -63,6 +64,8 @@ import {
 } from "./lights.js";
 import { Bone, Skeleton, SkinnedMesh } from "./skinning.js";
 import { Euler, Vector2, Vector3, Sphere, Matrix4 } from "./math.js";
+import { BatchedMesh } from "./batched-mesh.js";
+import { batchBudget, batchTables } from "./batch-json.js";
 import { InstancedMesh, maxInstances } from "./instanced-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Line, LineLoop, LineSegments, Points } from "./primitives.js";
@@ -108,7 +111,7 @@ const packedAttributes = {
 // component. Retain the original editing storage when it differs from the
 // expanded float vertex data or the repeated instance stream.
 function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
-  const source = geometry.attributes[key];
+  const source = geometry.attributes[key] as G.GeometryAttribute;
   const type = data.type as keyof typeof packedAttributes;
   // The native parser validates each hint but combines uv and uv1 for GPU
   // upload. Keep their individual hints in the editable JSON attributes.
@@ -291,7 +294,8 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
           geometry.attributes[key].name = name;
         }
         if (gpuType !== undefined)
-          geometry.attributes[key].gpuType = finite(gpuType);
+          (geometry.attributes[key] as G.GeometryAttribute).gpuType =
+            finite(gpuType);
       }
       geometry.name = asset.name;
       geometry.userData = { ...asset.userData };
@@ -451,14 +455,24 @@ function textureFrom(d: Doc, images: ReadonlyMap<string, TextureSource>) {
   )
     throw new TypeError("Unsupported texture format or UV channel.");
   const source = byId(images, d.image);
-  const texture = Array.isArray(source.data)
-    ? new CubeTexture()
-    : source.data
-      ? new DataTexture()
-      : new Texture();
+  const depth = d.isDepthTexture === true;
+  if (depth && source.data)
+    throw new TypeError("A depth texture cannot contain pixel data.");
+  if (d.isCubeDepthTexture === true && (!depth || d.width !== d.height))
+    throw new RangeError("Expected a square depth cube.");
+  const texture = depth
+    ? d.isCubeDepthTexture === true
+      ? new CubeDepthTexture(finite(d.width))
+      : new DepthTexture(finite(d.width), finite(d.height))
+    : Array.isArray(source.data)
+      ? new CubeTexture()
+      : source.data
+        ? new DataTexture()
+        : new Texture();
   // Match r187's initial upload flag without marking a shared source dirty.
   if (source.data) texture.needsUpdate = true;
-  texture.source = source;
+  if (depth) texture.source.uuid = source.uuid;
+  else texture.source = source;
   if (typeof d.name === "string") texture.name = d.name;
   if (d.userData !== undefined) texture.userData = { ...doc(d.userData) };
   if (d.colorSpace !== undefined) {
@@ -1147,9 +1161,33 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   parse(input: unknown, onLoad?: (result: Object3D) => void) {
     const source = doc(input);
     const skins = new Map<SkinnedMesh<G.BufferGeometry, Material>, Doc>();
+    const batches = batchTables(source.object),
+      budget = batchBudget();
     const shapes = this.parseShapes(source.shapes);
+    // Uninitialized batches own an empty BufferGeometry with no position stream.
+    const geometryRecords = batches.empty.size
+      ? records(source.geometries).map((entry) => {
+          const g = doc(entry);
+          if (!batches.empty.has(g.uuid)) return entry;
+          const data = doc(g.data);
+          if (
+            Object.keys(doc(data.attributes)).length ||
+            data.index !== undefined
+          )
+            return entry;
+          return {
+            ...g,
+            data: {
+              ...data,
+              attributes: {
+                position: { array: [], itemSize: 3, type: "Float32Array" },
+              },
+            },
+          };
+        })
+      : source.geometries;
     const geometries = new Map(
-        Object.entries(this.parseGeometries(source.geometries, shapes)),
+        Object.entries(this.parseGeometries(geometryRecords, shapes)),
       ),
       images = new Map<string, TextureSource>(),
       textures = new Map<string, Texture>(),
@@ -1180,6 +1218,26 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           const sprite = new Sprite(material);
           sprite.center.fromArray(center);
           return sprite;
+        }
+        case "BatchedMesh": {
+          const material = byId(materials, d.material);
+          if (!(
+            material instanceof MeshBasicMaterial ||
+            material instanceof MeshStandardMaterial
+          ))
+            throw new TypeError("Invalid batch material.");
+          instanceBudget -= finite(d.maxInstanceCount);
+          if (instanceBudget < 0)
+            throw new RangeError("Batch instance budget exceeded.");
+          return BatchedMesh.fromBatch(
+            {
+              object: d,
+              source: byId(geometries, d.geometry).native,
+              images: batches.images,
+              budget,
+            },
+            material,
+          );
         }
         case "Points":
         case "Line":
@@ -1397,6 +1455,12 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const record of records(source.images)) {
         const d = doc(record),
           key = id(d.uuid);
+        if (batches.images.has(key)) {
+          if (batches.images.get(key)?.uuid)
+            throw new RangeError("Duplicate batch image UUID.");
+          batches.images.set(key, d);
+          continue;
+        }
         unique(images, key);
         const image = imageFrom(d);
         image.uuid = key;
@@ -1405,6 +1469,12 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const record of records(source.textures)) {
         const d = doc(record),
           key = id(d.uuid);
+        if (batches.textures.has(key)) {
+          if (batches.textures.get(key) !== d.image)
+            throw new RangeError("Inconsistent batch texture image.");
+          batches.textures.delete(key);
+          continue;
+        }
         unique(textures, key);
         const texture = textureFrom(d, images);
         texture.uuid = key;
@@ -1437,7 +1507,11 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       }
     } catch (error) {
       for (const node of nodes.values())
-        if (node instanceof InstancedMesh || node instanceof SkinnedMesh)
+        if (
+          node instanceof InstancedMesh ||
+          node instanceof BatchedMesh ||
+          node instanceof SkinnedMesh
+        )
           node.dispose();
         else if (node instanceof Mesh) node.native.dispose();
         else if (
@@ -1451,6 +1525,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
       for (const texture of textures.values()) texture.dispose();
       throw error;
     }
+    // A batch owns its independent editable copy of each shape.
+    for (const key of batches.standalone) geometries.get(key)?.dispose();
     onLoad?.(root);
     return root;
   }

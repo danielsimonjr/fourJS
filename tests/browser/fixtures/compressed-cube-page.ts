@@ -1,7 +1,13 @@
 import { registerExtendedTextureFormats } from "@fourjs/core";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import { Mesh, RenderTarget } from "@fourjs/render";
+import {
+  CompressedCubeTexture,
+  RGBA_S3TC_DXT1_Format,
+  NearestFilter,
+  NearestMipmapNearestFilter,
+} from "fourJS/compat/three";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -59,21 +65,10 @@ async function probe(gpu: boolean) {
         return { width: edge, height: edge, data };
       }),
     }));
-    const levels = [0, 1].map((mip) => {
-      const stride = faces[0].mipmaps[mip].data.length,
-        bytes = new Uint8Array(stride * 6);
-      faces.forEach((face, i) => bytes.set(face.mipmaps[mip].data, i * stride));
-      return bytes;
-    });
-    const native = new Texture({
-      dimension: "cube",
-      width: 8,
-      height: 8,
-      format: "bc1-rgba-unorm",
-      levels,
-      filter: "nearest",
-      minFilter: "nearest-mipmap-nearest",
-    });
+    const authored = new CompressedCubeTexture(faces, RGBA_S3TC_DXT1_Format);
+    authored.magFilter = NearestFilter;
+    authored.minFilter = NearestMipmapNearestFilter;
+    const native = authored.native;
     const target = new RenderTarget({ width: 2, height: 2 }),
       geometry = planeGeometry({ width: 2, height: 2 }),
       camera = new OrthographicCamera({
@@ -114,7 +109,7 @@ async function probe(gpu: boolean) {
     } finally {
       target.dispose();
       geometry.dispose();
-      native.dispose();
+      authored.dispose();
     }
   } finally {
     renderer.dispose();

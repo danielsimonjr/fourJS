@@ -1,4 +1,3 @@
-import { reportLoadFailure } from "../../console.js";
 import {
   createObjLoader,
   DEFAULT_MAXIMUM_BYTES,
@@ -7,7 +6,6 @@ import {
   type ObjAsset,
 } from "@fourjs/assets";
 import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
-import { Loader } from "../../file-loader.js";
 import { Group } from "../../object3d.js";
 import { Mesh } from "../../mesh.js";
 import { LineSegments, Points } from "../../primitives.js";
@@ -16,7 +14,7 @@ import {
   PointsMaterial,
 } from "../../primitive-materials.js";
 import { MeshStandardMaterial } from "../../standard.js";
-import { geometryWithRgb } from "./geometry-loader.js";
+import { ModelLoader, geometryWithVertexColors } from "./geometry-loader.js";
 import type { MTLLoader } from "./MTLLoader.js";
 
 type Library = ReturnType<MTLLoader["parse"]>;
@@ -42,7 +40,7 @@ function group(asset: ObjAsset, library: Library | null) {
       for (const range of data.ranges) {
         const start = range.firstVertex,
           end = start + range.vertexCount;
-        const geometry = geometryWithRgb(
+        const geometry = geometryWithVertexColors(
           new NativeGeometry({
             mode,
             positions: data.positions.subarray(start * 3, end * 3),
@@ -63,11 +61,12 @@ function group(asset: ObjAsset, library: Library | null) {
           library && library.getIndex(name) !== undefined
             ? library.create(name)
             : undefined;
+        const alpha = geometry.getAttribute("color")?.itemSize === 4;
         const attributes = {
           name,
           color: source?.color,
           opacity: source?.opacity,
-          transparent: source?.transparent,
+          transparent: alpha || source?.transparent,
           vertexColors: !!data.colors,
         };
         let child:
@@ -91,6 +90,7 @@ function group(asset: ObjAsset, library: Library | null) {
           material.flatShading =
             range.smoothing === "off" || range.smoothing === "0";
           material.vertexColors = !!data.colors;
+          if (alpha) material.transparent = true;
           child = new Mesh(geometry, material);
         }
         owned.add(child);
@@ -110,36 +110,15 @@ function group(asset: ObjAsset, library: Library | null) {
 }
 
 /** Load Wavefront triangles, connected line segments and points. Supply the MTL library explicitly. */
-export class OBJLoader extends Loader<WavefrontGroup> {
+export class OBJLoader extends ModelLoader<WavefrontGroup> {
   materials: Library | null = null;
-  /** Dispose generated draws if the request is canceled just before delivery. */
-  override load(
-    url: string,
-    onLoad?: (model: WavefrontGroup) => void,
-    onProgress?: Parameters<Loader<WavefrontGroup>["load"]>[2],
-    onError?: (error: unknown) => void,
-  ): void {
-    void this.request(
-      url,
-      onLoad,
-      onProgress,
-      onError ?? reportLoadFailure,
-      undefined,
-      (model) => {
-        for (const child of model.children) {
-          if (
-            child instanceof Mesh ||
-            child instanceof LineSegments ||
-            child instanceof Points
-          ) {
-            const draw = child as Mesh | LineSegments | Points;
-            draw.geometry.dispose();
-            draw.material.dispose();
-            child.dispose();
-          }
-        }
-      },
-    );
+  protected discard(model: WavefrontGroup) {
+    for (const child of model.children) {
+      const draw = child as Mesh | LineSegments | Points;
+      draw.geometry.dispose();
+      draw.material.dispose();
+      draw.dispose();
+    }
   }
   setMaterials(library: Library | null) {
     this.materials = library;

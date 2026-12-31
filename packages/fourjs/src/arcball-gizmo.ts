@@ -43,10 +43,10 @@ export class ArcballGizmo extends Group {
     this.update();
   }
   /** Synchronizes placement, apparent radius and drag or inertia highlighting. */
-  update(): void {
+  update(highlighted = this.controls.rotating): void {
     this.position.copy(this.controls.rig.target);
     this.scale.setScalar(this.controls.gizmoRadius);
-    const opacity = this.controls.rotating ? 1 : 0.6;
+    const opacity = highlighted ? 1 : 0.6;
     for (const ring of this.#rings) {
       const m = ring.material;
       if (m.color[3] !== opacity) {
