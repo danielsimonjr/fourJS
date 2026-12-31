@@ -193,6 +193,74 @@
     "./compat/addons/exporters/GLTFExporter.js": {
       "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
       "import": "./dist/compat/addons/exporters/GLTFExporter.js"
+    },
+    "./compat/addons/textures/FlakesTexture.js": {
+      "types": "./dist/compat/addons/textures/FlakesTexture.d.ts",
+      "import": "./dist/compat/addons/textures/FlakesTexture.js"
+    },
+    "./compat/addons/lights/LightProbeGenerator.js": {
+      "types": "./dist/compat/addons/lights/LightProbeGenerator.d.ts",
+      "import": "./dist/compat/addons/lights/LightProbeGenerator.js"
+    },
+    "./compat/addons/csm/CSMFrustum.js": {
+      "types": "./dist/compat/addons/csm/CSMFrustum.d.ts",
+      "import": "./dist/compat/addons/csm/CSMFrustum.js"
+    },
+    "./compat/addons/csm/CSM.js": {
+      "types": "./dist/compat/addons/csm/CSM.d.ts",
+      "import": "./dist/compat/addons/csm/CSM.js"
+    },
+    "./compat/addons/csm/CSMHelper.js": {
+      "types": "./dist/compat/addons/csm/CSMHelper.d.ts",
+      "import": "./dist/compat/addons/csm/CSMHelper.js"
+    },
+    "./compat/addons/misc/ConvexObjectBreaker.js": {
+      "types": "./dist/compat/addons/misc/ConvexObjectBreaker.d.ts",
+      "import": "./dist/compat/addons/misc/ConvexObjectBreaker.js"
+    },
+    "./compat/addons/utils/GeometryCompressionUtils.js": {
+      "types": "./dist/compat/addons/utils/GeometryCompressionUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GeometryCompressionUtils.js"
+    },
+    "./compat/addons/utils/MeshletGeometryUtils.js": {
+      "types": "./dist/compat/addons/utils/MeshletGeometryUtils.d.ts",
+      "import": "./dist/compat/addons/utils/MeshletGeometryUtils.js"
+    },
+    "./compat/addons/utils/UVsDebug.js": {
+      "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
+      "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
+    "./compat/addons/transpiler/AST.js": {
+      "types": "./dist/compat/addons/transpiler/AST.d.ts",
+      "import": "./dist/compat/addons/transpiler/AST.js"
+    },
+    "./compat/addons/transpiler/GLSLDecoder.js": {
+      "types": "./dist/compat/addons/transpiler/GLSLDecoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/GLSLDecoder.js"
+    },
+    "./compat/addons/transpiler/Linker.js": {
+      "types": "./dist/compat/addons/transpiler/Linker.d.ts",
+      "import": "./dist/compat/addons/transpiler/Linker.js"
+    },
+    "./compat/addons/transpiler/ShaderToyDecoder.js": {
+      "types": "./dist/compat/addons/transpiler/ShaderToyDecoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/ShaderToyDecoder.js"
+    },
+    "./compat/addons/transpiler/TSLEncoder.js": {
+      "types": "./dist/compat/addons/transpiler/TSLEncoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/TSLEncoder.js"
+    },
+    "./compat/addons/transpiler/Transpiler.js": {
+      "types": "./dist/compat/addons/transpiler/Transpiler.d.ts",
+      "import": "./dist/compat/addons/transpiler/Transpiler.js"
+    },
+    "./compat/addons/transpiler/TranspilerUtils.js": {
+      "types": "./dist/compat/addons/transpiler/TranspilerUtils.d.ts",
+      "import": "./dist/compat/addons/transpiler/TranspilerUtils.js"
+    },
+    "./compat/addons/transpiler/WGSLEncoder.js": {
+      "types": "./dist/compat/addons/transpiler/WGSLEncoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/WGSLEncoder.js"
     }
   },
   "files": [

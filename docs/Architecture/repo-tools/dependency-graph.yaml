@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4466
+  totalFiles: 4488
   totalModules: 6
-  totalExports: 14742
+  totalExports: 14832
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -13860,6 +13860,67 @@ modules:
             - recorded
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-csm-lights-geometry.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - BufferGeometry
+            - Mesh
+            - MeshStandardMaterial
+            - PerspectiveCamera
+            - Plane
+            - Scene
+            - SphereGeometry
+            - SRGBColorSpace
+            - Vector3
+            - Matrix4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
+          imports:
+            - FlakesTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts
+          imports:
+            - LightProbeGenerator
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+          imports:
+            - CSMFrustum
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSM.ts
+          imports:
+            - CSM
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/csm/CSMHelper.ts
+          imports:
+            - CSMHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts
+          imports:
+            - ConvexObjectBreaker
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
+          imports:
+            - compressNormals
+            - compressPositions
+            - compressUvs
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
+          imports:
+            - MAX_LODS
+            - MESHLET_SIZE
+            - createMeshlets
+            - ready
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/UVsDebug.ts
+          imports:
+            - UVsDebug
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-curves.test.mjs:
       externalDependencies:
         - vitest
@@ -14844,6 +14905,76 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-transpiler.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - FunctionParameter
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - StructMember
+            - Switch
+            - SwitchCase
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/Linker.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/Transpiler.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+          imports:
+            - isBuiltinType
+            - isExpression
+            - isPrimitive
+            - toFloatType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts
+          imports:
+            - default
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-typed-attributes.test.mjs:
@@ -43514,6 +43645,30 @@ modules:
             - Uri
           typeOnly: false
       exports: []
+    packages/ui/tests/editor-markdown-python-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - TextModel
+            - analyzeMarkdownText
+            - analyzePythonText
+            - formatMarkdownText
+            - registerMarkdownLanguageFeatures
+            - registerPythonLanguageFeatures
+          typeOnly: false
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - CancellationTokenSource
+          typeOnly: false
+      exports: []
     packages/ui/tests/editor-markers.test.ts:
       externalDependencies:
         - vitest
@@ -68017,6 +68172,7 @@ modules:
             - CancellationTokenSource
             - LanguageRegistry
             - MarkerService
+            - MarkerSeverity
             - ModelRegistry
             - Uri
           typeOnly: false
@@ -83095,6 +83251,85 @@ modules:
         - TransformControlsGizmo
         - TransformControlsPlane
         - TransformControls
+    packages/fourjs/src/compat/addons/csm/CSM.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Matrix4
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+            - OrthographicCamera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - DirectionalLight
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+          imports:
+            - CSMFrustum
+          typeOnly: false
+      exports:
+        - CSMSplitMode
+        - CSMParameters
+        - CSM
+    packages/fourjs/src/compat/addons/csm/CSMFrustum.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector3
+          typeOnly: false
+      exports:
+        - CSMFrustumParameters
+        - CSMFrustum
+    packages/fourjs/src/compat/addons/csm/CSMHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - OrthographicCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/csm/CSM.ts
+          imports:
+            - CSM
+          typeOnly: true
+      exports:
+        - CSMHelper
     packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83153,6 +83388,33 @@ modules:
         - GLTFWriter
         - GLTFExporterPlugin
         - GLTFExporter
+    packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - SphericalHarmonics3
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - LightProbe
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - SRGBColorSpace
+          typeOnly: false
+      exports:
+        - CubeFaceImage
+        - CubeTextureLike
+        - CubePixelReader
+        - CubeRenderTargetLike
+        - LightProbeGenerator
     packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83435,6 +83697,342 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - ConvexHull
+            - convexGeometry
+            - fractureConvexHull
+            - measureConvexHull
+            - splitConvexHull
+            - ConvexSolid
+            - Point3D
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - createMulberry32
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Plane
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: false
+      exports:
+        - BreakableMesh
+        - CutByPlaneOutput
+        - ConvexObjectBreaker
+    packages/fourjs/src/compat/addons/textures/FlakesTexture.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createFlakeNormalMap
+            - FlakeSurface
+          typeOnly: false
+      exports:
+        - FlakesTexture
+    packages/fourjs/src/compat/addons/transpiler/AST.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+          imports:
+            - isBuiltinType
+            - toFloatType
+          typeOnly: false
+      exports:
+        - ASTNode
+        - Program
+        - Comment
+        - Expression
+        - Number
+        - String
+        - Accessor
+        - StaticElement
+        - DynamicElement
+        - AccessorElements
+        - Unary
+        - Operator
+        - Ternary
+        - VariableDeclaration
+        - Uniform
+        - Varying
+        - StructMember
+        - StructDefinition
+        - FunctionParameter
+        - FunctionDeclaration
+        - FunctionCall
+        - Return
+        - Conditional
+        - SwitchCase
+        - Switch
+        - For
+        - While
+        - Break
+        - Continue
+        - Discard
+    packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - FunctionParameter
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - StructMember
+            - Switch
+            - SwitchCase
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+          imports:
+            - isBuiltinType
+          typeOnly: false
+      exports:
+        - GLSLToken
+    packages/fourjs/src/compat/addons/transpiler/Linker.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Conditional
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Operator
+            - Program
+            - Return
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+          typeOnly: false
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - Accessor
+            - FunctionDeclaration
+            - Return
+            - VariableDeclaration
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts
+          imports:
+            - default
+          typeOnly: false
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - DynamicElement
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+          imports:
+            - isBuiltinType
+          typeOnly: false
+      exports: []
+    packages/fourjs/src/compat/addons/transpiler/Transpiler.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - Program
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/transpiler/Linker.ts
+          imports:
+            - default
+          typeOnly: false
+      exports:
+        - TranspilerDecoder
+        - TranspilerEncoder
+    packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - isPrimitive
+        - isBuiltinType
+        - toFloatType
+        - isExpression
+    packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/transpiler/AST.ts
+          imports:
+            - ASTNode
+            - Accessor
+            - AccessorElements
+            - Break
+            - Comment
+            - Conditional
+            - Continue
+            - Discard
+            - Expression
+            - For
+            - FunctionCall
+            - FunctionDeclaration
+            - Number
+            - Operator
+            - Program
+            - Return
+            - StaticElement
+            - String
+            - StructDefinition
+            - Switch
+            - Ternary
+            - Unary
+            - Uniform
+            - VariableDeclaration
+            - Varying
+            - While
+          typeOnly: false
+      exports: []
+    packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - dequantizeAttribute
+            - packOctNormals
+            - packUnsignedNormals
+            - quantizeAttribute
+            - quantizeUvs
+            - unpackOctNormals
+            - unpackUnsignedNormals
+            - QuantizedAttribute
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - Int8BufferAttribute
+            - Int16BufferAttribute
+            - Uint8BufferAttribute
+            - Uint16BufferAttribute
+            - BufferGeometry
+          typeOnly: false
+      exports:
+        - NormalCompressionEncoding
+        - compressNormals
+        - compressPositions
+        - compressUvs
+    packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - buildMeshletLODs
+            - buildMeshlets
+            - MeshletLevel
+            - MeshletSet
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+      exports:
+        - MAX_LODS
+        - MESHLET_SIZE
+        - ready
+        - CreateMeshletsOptions
+        - MeshletResult
+        - createMeshlets
+    packages/fourjs/src/compat/addons/utils/UVsDebug.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - uvLayoutSvg
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+      exports:
+        - UVsDebugCanvas
+        - UVsDebug
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -126758,6 +127356,25 @@ modules:
             - JsAnalysisResult
             - JsLanguageServiceOptions
           typeOnly: false
+        - file: packages/ui/src/editor/language/markdown-language-service.ts
+          imports:
+            - analyzeMarkdownText
+            - formatMarkdownText
+            - registerMarkdownLanguageFeatures
+            - MarkdownAnalysisResult
+            - MarkdownHeading
+            - MarkdownLanguageFeaturesHandle
+            - MarkdownLanguageFeaturesOptions
+          typeOnly: false
+        - file: packages/ui/src/editor/language/python-language-service.ts
+          imports:
+            - analyzePythonText
+            - registerPythonLanguageFeatures
+            - PythonAnalysisResult
+            - PythonDeclaration
+            - PythonLanguageFeaturesHandle
+            - PythonLanguageFeaturesOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -127292,6 +127909,19 @@ modules:
         - registerJsLanguageFeatures
         - JsAnalysisResult
         - JsLanguageServiceOptions
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
+        - MarkdownAnalysisResult
+        - MarkdownHeading
+        - MarkdownLanguageFeaturesHandle
+        - MarkdownLanguageFeaturesOptions
+        - analyzePythonText
+        - registerPythonLanguageFeatures
+        - PythonAnalysisResult
+        - PythonDeclaration
+        - PythonLanguageFeaturesHandle
+        - PythonLanguageFeaturesOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -128461,6 +129091,64 @@ modules:
       exports:
         - getDefaultLanguageRegistry
         - languages
+    packages/ui/src/editor/language/markdown-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+            - ILink
+          typeOnly: false
+      exports:
+        - MarkdownHeading
+        - MarkdownAnalysisResult
+        - MarkdownLanguageFeaturesOptions
+        - MarkdownLanguageFeaturesHandle
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
     packages/ui/src/editor/language/monarch-grammars.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -128594,6 +129282,59 @@ modules:
         - LinkProvider
         - DocumentSemanticTokensProvider
         - DocumentRangeSemanticTokensProvider
+    packages/ui/src/editor/language/python-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - PythonDeclaration
+        - PythonAnalysisResult
+        - PythonLanguageFeaturesOptions
+        - PythonLanguageFeaturesHandle
+        - analyzePythonText
+        - registerPythonLanguageFeatures
     packages/ui/src/editor/language/semantic-tokens.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131494,6 +132235,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -132246,33 +132990,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4466
-  totalSourceFiles: 4466
+  totalTypeScriptFiles: 4488
+  totalSourceFiles: 4488
   totalModules: 6
-  totalLinesOfCode: 1172495
-  totalExports: 14742
-  entryRoots: 82
-  reachableFiles: 1511
+  totalLinesOfCode: 1180039
+  totalExports: 14832
+  entryRoots: 99
+  reachableFiles: 1530
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 24
-  totalTypeOnlyImports: 2242
+  totalTypeOnlyImports: 2254
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 190
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 13
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 29
-  totalClasses: 828
-  totalInterfaces: 2005
-  totalFunctions: 3822
-  totalTypeGuards: 75
+  totalClasses: 864
+  totalInterfaces: 2026
+  totalFunctions: 3836
+  totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2091
-  totalReExports: 5347
+  totalConstants: 2094
+  totalReExports: 5360
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -132326,6 +133070,23 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/textures/FlakesTexture.ts
+    - packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts
+    - packages/fourjs/src/compat/addons/csm/CSMFrustum.ts
+    - packages/fourjs/src/compat/addons/csm/CSM.ts
+    - packages/fourjs/src/compat/addons/csm/CSMHelper.ts
+    - packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts
+    - packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts
+    - packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts
+    - packages/fourjs/src/compat/addons/utils/UVsDebug.ts
+    - packages/fourjs/src/compat/addons/transpiler/AST.ts
+    - packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts
+    - packages/fourjs/src/compat/addons/transpiler/Linker.ts
+    - packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts
+    - packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts
+    - packages/fourjs/src/compat/addons/transpiler/Transpiler.ts
+    - packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
+    - packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -132357,7 +133118,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1511
+  reachableCount: 1530
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

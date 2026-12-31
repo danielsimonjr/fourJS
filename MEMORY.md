@@ -55,6 +55,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
 - 2026-12-30 — **Editor scripted lights, camera lens, and script IntelliSense**:
   `examples/editor/playback-worker.js` and `script-runtime.ts` reuse columns 10–13 of the fixed 14-column `Float64Array` packet for lights (`color` RGB + `intensity`) and cameras (`fov`, `zoom`, `0`, `0`) because lights and cameras never have `paint`. This keeps `script-host.html` and its desktop CSP SHA-256 hash unchanged while preserving strict host bounds (`intensity` in `[0, 10000]`, `fov` in `[1, 179]`, `zoom` in `[0.01, 100]`, camera cols 12–13 strictly `0`). `examples/editor/script-intellisense.ts` wires `@fourjs/ui/editor` completions and hover docs for the script dialog.
 
@@ -7068,3 +7070,7 @@ FBX animation addresses model nodes and progressive channels by index. Preserve 
 ## 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
 
 `packages/ui/src/editor/language/js-language-service.ts` completes the built-in pure-TypeScript web language service quartet (`JSON`, `CSS`, `HTML5`, `JS/TS`) in `@fourjs/ui/editor` with zero external workers and zero `ui-demo` bundle impact, providing live syntax diagnostics (including `MAX_NESTING_DEPTH = 64`), outline symbols, folding ranges, identifier highlights, go-to-definition, symbol rename, hover docs, and member/local/global/keyword completions.
+
+- 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils (`agy/compat-csm-lights-and-geometry-utils`):** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
+
+- 2026-12-31 — **Compat GLSL/ShaderToy transpiler (`agy/compat-transpiler`):** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).

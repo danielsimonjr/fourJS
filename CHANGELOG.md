@@ -85,6 +85,19 @@ Transform axes and morph weights can now hold their values while neighboring cha
 
 The editor now converts glTF cubic splines and supported Object JSON smooth and Bézier tracks into editable keys. The timeline samples the curve more often where its motion departs from linear or spherical playback. Original handles and tangents are discarded.
 
+### 2026-12-31 — Built-in Markdown and Python language services in `@fourjs/ui/editor`
+
+- Add pure TypeScript Markdown (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`) and Python (`analyzePythonText`, `registerPythonLanguageFeatures`) language services to `@fourjs/ui/editor` with live diagnostics, nested outline symbols, folding ranges, document links, hover previews, identifier highlights, completions, and formatting without external workers.
+
+### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
+
+- Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
+### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
+
+- Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.
+- Back compatibility compression, meshlet clustering, convex fracture, flake normal generation, and UV layouts directly on `@fourjs/geometry` and `@fourjs/render`, with automatic unpacking on compressed attributes so native WebGL2/WebGPU rendering remains intact.
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.

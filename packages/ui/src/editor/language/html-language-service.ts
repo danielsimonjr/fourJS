@@ -370,7 +370,15 @@ function parseHtml(text: string): ParseOutput {
           break;
         }
         const attrStart = j;
-        while (j < text.length && !/[\s=/>"']/.test(text[j])) {
+        while (
+          j < text.length &&
+          text[j] !== "=" &&
+          text[j] !== "/" &&
+          text[j] !== ">" &&
+          text[j] !== '"' &&
+          text[j] !== "'" &&
+          !/\s/.test(text[j])
+        ) {
           j++;
         }
         const attrEnd = j;
