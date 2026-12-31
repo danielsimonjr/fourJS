@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility postprocessing passes (29 of 30 r187 routes)
+
+- Add 16 native-backed `three/addons/postprocessing/*` routes delegating to `@fourjs/render`: `SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, and `MaskPass` / `ClearMaskPass`.
+- Support `MaskPass` / `ClearMaskPass` coverage-mask scoping inside `EffectComposer`.
+
 ### 2026-12-30 — Compatibility scene objects, helpers and core utilities
 
 - Export `marchingCubesCases` from `@fourjs/geometry`.

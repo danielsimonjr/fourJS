@@ -93,6 +93,38 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/postprocessing/DotScreenPass.js",
     "three/addons/postprocessing/FilmPass.js":
       prefix + "addons/postprocessing/FilmPass.js",
+    "three/addons/postprocessing/SMAAPass.js":
+      prefix + "addons/postprocessing/SMAAPass.js",
+    "three/addons/postprocessing/GlitchPass.js":
+      prefix + "addons/postprocessing/GlitchPass.js",
+    "three/addons/postprocessing/LUTPass.js":
+      prefix + "addons/postprocessing/LUTPass.js",
+    "three/addons/postprocessing/HalftonePass.js":
+      prefix + "addons/postprocessing/HalftonePass.js",
+    "three/addons/postprocessing/BokehPass.js":
+      prefix + "addons/postprocessing/BokehPass.js",
+    "three/addons/postprocessing/OutlinePass.js":
+      prefix + "addons/postprocessing/OutlinePass.js",
+    "three/addons/postprocessing/RenderPixelatedPass.js":
+      prefix + "addons/postprocessing/RenderPixelatedPass.js",
+    "three/addons/postprocessing/SSAARenderPass.js":
+      prefix + "addons/postprocessing/SSAARenderPass.js",
+    "three/addons/postprocessing/TAARenderPass.js":
+      prefix + "addons/postprocessing/TAARenderPass.js",
+    "three/addons/postprocessing/SSAOPass.js":
+      prefix + "addons/postprocessing/SSAOPass.js",
+    "three/addons/postprocessing/GTAOPass.js":
+      prefix + "addons/postprocessing/GTAOPass.js",
+    "three/addons/postprocessing/SAOPass.js":
+      prefix + "addons/postprocessing/SAOPass.js",
+    "three/addons/postprocessing/SSRPass.js":
+      prefix + "addons/postprocessing/SSRPass.js",
+    "three/addons/postprocessing/RenderTransitionPass.js":
+      prefix + "addons/postprocessing/RenderTransitionPass.js",
+    "three/addons/postprocessing/CubeTexturePass.js":
+      prefix + "addons/postprocessing/CubeTexturePass.js",
+    "three/addons/postprocessing/MaskPass.js":
+      prefix + "addons/postprocessing/MaskPass.js",
     "three/addons/loaders/DDSLoader.js": prefix + "addons/loaders/DDSLoader.js",
     "three/addons/loaders/DRACOLoader.js":
       prefix + "addons/loaders/DRACOLoader.js",

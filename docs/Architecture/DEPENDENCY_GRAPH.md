@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 276 files
+- **packages/fourjs/compat**: 293 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 559            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 576            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -13424,6 +13424,31 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts` - BokehPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                   |
+| ---------------- | ---------------------------------------- |
+| `@fourjs/render` | `createOpticalBokehPasses, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                                  |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                     | Type               |
+| -------------------- | ----------------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                                    | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                                  | Import (type-only) |
+| `./Pass.js`          | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `resolveDepthSource, submitPasses`                          | Import             |
+
+**Exports:**
+
+- Classes: `BokehPass`
+- Interfaces: `BokehPassParams`
+
+---
+
 ### `packages/fourjs/src/compat/addons/postprocessing/ClearPass.ts` - ClearPass module
 
 **Internal Dependencies:**
@@ -13439,6 +13464,52 @@ graph LR
 **Exports:**
 
 - Classes: `ClearPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts` - CubeTexturePass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                            |
+| ---------------- | --------------------------------- |
+| `@fourjs/render` | `setCubeBackground`               |
+| `@fourjs/scene`  | `createFullscreenViewport, Scene` |
+
+**Internal Dependencies:**
+
+| File               | Imports                                                     | Type               |
+| ------------------ | ----------------------------------------------------------- | ------------------ |
+| `../../cameras.js` | `PerspectiveCamera`                                         | Import (type-only) |
+| `../../texture.js` | `CubeTexture`                                               | Import (type-only) |
+| `./Pass.js`        | `Pass, destination, restoreAfter, PassRenderer, PassTarget` | Import             |
+
+**Exports:**
+
+- Classes: `CubeTexturePass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts` - Resolve a depth-enabled source render target for screen-space depth effects.
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                             |
+| ------------------- | ------------------------------------------------------------------ |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderGraph`                                  |
+| `@fourjs/render`    | `COPY_EFFECT, RenderTarget, EffectRenderPass, RenderTargetTexture` |
+| `@fourjs/scene`     | `createFullscreenViewport, Camera, Scene`                          |
+
+**Internal Dependencies:**
+
+| File             | Imports                      | Type               |
+| ---------------- | ---------------------------- | ------------------ |
+| `../../basic.js` | `Color, ColorRepresentation` | Import             |
+| `./Pass.js`      | `PassRenderer, PassTarget`   | Import (type-only) |
+
+**Exports:**
+
+- Functions: `compositeCoverageMask`, `ensureLinearTarget`, `ensureScratchPair`, `resolveDepthSource`, `submitPasses`, `toClearTuple`, `presentToScreen`
 
 ---
 
@@ -13465,6 +13536,12 @@ graph LR
 
 ### `packages/fourjs/src/compat/addons/postprocessing/EffectComposer.ts` - EffectComposer module
 
+**Workspace Dependencies:**
+
+| Package          | Import                                           |
+| ---------------- | ------------------------------------------------ |
+| `@fourjs/render` | `COPY_EFFECT, RenderTarget, RenderTargetTexture` |
+
 **Internal Dependencies:**
 
 | File                      | Imports                                        | Type   |
@@ -13475,6 +13552,7 @@ graph LR
 | `../../math.js`           | `Vector2`                                      | Import |
 | `../../render-target.js`  | `WebGLRenderTarget`                            | Import |
 | `./Pass.js`               | `Pass, restoreAfter, PassRenderer, PassTarget` | Import |
+| `./depth-helpers.js`      | `compositeCoverageMask, ensureLinearTarget`    | Import |
 
 **Exports:**
 
@@ -13513,6 +13591,147 @@ graph LR
 **Exports:**
 
 - Classes: `FXAAPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts` - GlitchPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import       |
+| ---------------- | ------------ |
+| `@fourjs/render` | `GlitchPass` |
+
+**Internal Dependencies:**
+
+| File        | Imports                                                     | Type   |
+| ----------- | ----------------------------------------------------------- | ------ |
+| `./Pass.js` | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import |
+
+**Exports:**
+
+- Classes: `GlitchPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts` - GTAOPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `COPY_EFFECT, createGroundTruthAmbientOcclusionPasses, GroundTruthAmbientOcclusionOptions, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                                                                                                  |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                 | Type               |
+| -------------------- | ----------------------------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                                                | Import (type-only) |
+| `../../math.js`      | `Box3`                                                                  | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                                              | Import (type-only) |
+| `./Pass.js`          | `Pass, checkBuffers, destination, drawEffect, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `ensureScratchPair, resolveDepthSource, submitPasses`                   | Import             |
+
+**Exports:**
+
+- Classes: `GTAOPass`
+- Interfaces: `GTAOMaterialParameters`, `GTAODenoiseParameters`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts` - HalftonePass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                    |
+| ---------------- | ------------------------------------------------------------------------- |
+| `@fourjs/render` | `createRgbHalftonePasses, HalftoneBlendMode, HalftoneShape, RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                     | Type   |
+| -------------------- | ----------------------------------------------------------- | ------ |
+| `./Pass.js`          | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import |
+| `./depth-helpers.js` | `ensureScratchPair, submitPasses`                           | Import |
+
+**Exports:**
+
+- Classes: `HalftonePass`
+- Interfaces: `HalftonePassParams`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts` - LUTPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                        |
+| ---------------- | --------------------------------------------- |
+| `@fourjs/render` | `COPY_EFFECT, ColorLutEffect, ColorLutSource` |
+
+**Internal Dependencies:**
+
+| File               | Imports                                                   | Type               |
+| ------------------ | --------------------------------------------------------- | ------------------ |
+| `../../texture.js` | `Data3DTexture, DataTexture`                              | Import (type-only) |
+| `./Pass.js`        | `Pass, destination, drawEffect, PassRenderer, PassTarget` | Import             |
+
+**Exports:**
+
+- Classes: `LUTPass`
+- Interfaces: `LUTPassOptions`
+- Types: `LUTPassTexture`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts` - Captures a scene silhouette as a coverage mask for subsequent passes in
+
+**Workspace Dependencies:**
+
+| Package             | Import                              |
+| ------------------- | ----------------------------------- |
+| `@fourjs/materials` | `UnlitMaterial`                     |
+| `@fourjs/render`    | `RenderTarget, RenderTargetTexture` |
+| `@fourjs/scene`     | `createFullscreenViewport, Scene`   |
+
+**Internal Dependencies:**
+
+| File                 | Imports                          | Type               |
+| -------------------- | -------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                         | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                       | Import (type-only) |
+| `./Pass.js`          | `Pass, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `ensureLinearTarget`             | Import             |
+
+**Exports:**
+
+- Classes: `MaskPass`, `ClearMaskPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts` - OutlinePass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                 |
+| ---------------- | ---------------------- |
+| `@fourjs/render` | `SelectiveOutlinePass` |
+| `@fourjs/scene`  | `Scene`                |
+
+**Internal Dependencies:**
+
+| File                | Imports                                                     | Type               |
+| ------------------- | ----------------------------------------------------------- | ------------------ |
+| `../../basic.js`    | `Color`                                                     | Import             |
+| `../../cameras.js`  | `Camera`                                                    | Import (type-only) |
+| `../../math.js`     | `Vector2`                                                   | Import             |
+| `../../object3d.js` | `Object3D`                                                  | Import (type-only) |
+| `./Pass.js`         | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import             |
+
+**Exports:**
+
+- Classes: `OutlinePass`
 
 ---
 
@@ -13582,6 +13801,81 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts` - RenderPixelatedPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                              |
+| ---------------- | ----------------------------------- |
+| `@fourjs/render` | `RenderPixelatedPass, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                             |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                             | Type               |
+| -------------------- | --------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                            | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                          | Import (type-only) |
+| `./Pass.js`          | `Pass, PassRenderer, PassTarget`                    | Import             |
+| `./depth-helpers.js` | `ensureLinearTarget, presentToScreen, toClearTuple` | Import             |
+
+**Exports:**
+
+- Classes: `RenderPixelatedPass`
+- Interfaces: `RenderPixelatedPassOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts` - RenderTransitionPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                    |
+| ---------------- | ----------------------------------------- |
+| `@fourjs/render` | `createSceneTransitionPass, RenderTarget` |
+| `@fourjs/scene`  | `createFullscreenViewport`                |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                       | Type               |
+| -------------------- | --------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                      | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                    | Import (type-only) |
+| `../../texture.js`   | `Texture`                                     | Import (type-only) |
+| `./Pass.js`          | `Pass, destination, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `ensureLinearTarget, toClearTuple`            | Import             |
+
+**Exports:**
+
+- Classes: `RenderTransitionPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts` - SAOPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                         |
+| ---------------- | ---------------------------------------------- |
+| `@fourjs/render` | `createScalableObscurancePasses, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                                        |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                     | Type               |
+| -------------------- | ----------------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                                    | Import (type-only) |
+| `../../math.js`      | `Vector2`                                                   | Import             |
+| `../../object3d.js`  | `Object3D`                                                  | Import (type-only) |
+| `./Pass.js`          | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `ensureScratchPair, resolveDepthSource, submitPasses`       | Import             |
+
+**Exports:**
+
+- Classes: `SAOPass`
+
+---
+
 ### `packages/fourjs/src/compat/addons/postprocessing/SavePass.ts` - SavePass module
 
 **Workspace Dependencies:**
@@ -13602,6 +13896,126 @@ graph LR
 **Exports:**
 
 - Classes: `SavePass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts` - SMAAPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                   |
+| ---------------- | ------------------------ |
+| `@fourjs/render` | `SmaaPass, RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                                     | Type   |
+| ---------------------- | ----------------------------------------------------------- | ------ |
+| `../../image-utils.js` | `checkRaster`                                               | Import |
+| `./Pass.js`            | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import |
+| `./depth-helpers.js`   | `ensureLinearTarget, submitPasses`                          | Import |
+
+**Exports:**
+
+- Classes: `SMAAPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts` - SSAARenderPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                         |
+| ---------------- | ------------------------------ |
+| `@fourjs/render` | `SSAARenderPass, RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                             | Type               |
+| -------------------- | --------------------------------------------------- | ------------------ |
+| `../../basic.js`     | `ColorRepresentation`                               | Import (type-only) |
+| `../../cameras.js`   | `Camera`                                            | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                          | Import (type-only) |
+| `./Pass.js`          | `Pass, PassRenderer, PassTarget`                    | Import             |
+| `./depth-helpers.js` | `ensureLinearTarget, presentToScreen, toClearTuple` | Import             |
+
+**Exports:**
+
+- Classes: `SSAARenderPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts` - SSAOPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                     |
+| ---------------- | ------------------------------------------ |
+| `@fourjs/render` | `createAmbientOcclusionPass, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                                    |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                     | Type               |
+| -------------------- | ----------------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                                    | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                                  | Import (type-only) |
+| `./Pass.js`          | `Pass, checkBuffers, destination, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `resolveDepthSource`                                        | Import             |
+
+**Exports:**
+
+- Classes: `SSAOPass`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts` - SSRPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                       |
+| ---------------- | ------------------------------------------------------------ |
+| `@fourjs/render` | `COPY_EFFECT, createScreenSpaceReflectionPass, RenderTarget` |
+| `@fourjs/scene`  | `Scene`                                                      |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                 | Type               |
+| -------------------- | ----------------------------------------------------------------------- | ------------------ |
+| `../../cameras.js`   | `Camera`                                                                | Import (type-only) |
+| `../../object3d.js`  | `Object3D`                                                              | Import (type-only) |
+| `./Pass.js`          | `Pass, checkBuffers, destination, drawEffect, PassRenderer, PassTarget` | Import             |
+| `./depth-helpers.js` | `resolveDepthSource`                                                    | Import             |
+
+**Exports:**
+
+- Classes: `SSRPass`
+- Interfaces: `SSRPassOptions`
+
+---
+
+### `packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts` - TAARenderPass module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                   |
+| ---------------- | ---------------------------------------- |
+| `@fourjs/render` | `TemporalAntialiasingPass, RenderTarget` |
+
+**Internal Dependencies:**
+
+| File                  | Imports                                             | Type               |
+| --------------------- | --------------------------------------------------- | ------------------ |
+| `../../basic.js`      | `ColorRepresentation`                               | Import (type-only) |
+| `../../cameras.js`    | `Camera`                                            | Import (type-only) |
+| `../../object3d.js`   | `Object3D`                                          | Import (type-only) |
+| `./Pass.js`           | `PassRenderer, PassTarget`                          | Import (type-only) |
+| `./SSAARenderPass.js` | `SSAARenderPass`                                    | Import             |
+| `./depth-helpers.js`  | `ensureLinearTarget, presentToScreen, toClearTuple` | Import             |
+
+**Exports:**
+
+- Classes: `TAARenderPass`
 
 ---
 
@@ -35758,16 +36172,16 @@ graph LR
 | `packages/assets/src/index`                                 | 101 files    | 0 files    |
 | `packages/geometry/src/index`                               | 98 files     | 0 files    |
 | `packages/materials/src/index`                              | 85 files     | 0 files    |
+| `packages/fourjs/src/compat/object3d`                       | 6 files      | 76 files   |
 | `packages/fourjs/src/compat/geometry`                       | 10 files     | 71 files   |
-| `packages/fourjs/src/compat/math`                           | 2 files      | 74 files   |
+| `packages/fourjs/src/compat/math`                           | 2 files      | 77 files   |
 | `packages/geometry/src/buffer-geometry`                     | 4 files      | 70 files   |
-| `packages/fourjs/src/compat/object3d`                       | 6 files      | 65 files   |
-| `packages/fourjs/src/compat/basic`                          | 5 files      | 63 files   |
+| `packages/fourjs/src/compat/basic`                          | 5 files      | 67 files   |
 | `packages/materials/src/node-material-builder`              | 5 files      | 59 files   |
 | `packages/render/src/render-target`                         | 3 files      | 60 files   |
+| `packages/fourjs/src/compat/texture`                        | 7 files      | 53 files   |
 | `packages/render-webgl/src/gl-program`                      | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`                         | 5 files      | 53 files   |
-| `packages/fourjs/src/compat/texture`                        | 7 files      | 50 files   |
 | `packages/fourjs/src/compat/three`                          | 56 files     | 1 file     |
 | `packages/render/src/texture`                               | 3 files      | 53 files   |
 | `packages/ui/src/editor/index`                              | 53 files     | 0 files    |
@@ -35781,6 +36195,7 @@ graph LR
 | `packages/assets/src/bounded-body`                          | 0 files      | 44 files   |
 | `packages/math/src/index`                                   | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`                        | 40 files     | 3 files    |
+| `packages/fourjs/src/compat/cameras`                        | 2 files      | 39 files   |
 | `packages/assets/src/mesh-loader-support`                   | 2 files      | 38 files   |
 | `packages/fourjs/src/compat/constants`                      | 1 file       | 39 files   |
 | `packages/render-webgl/src/index`                           | 40 files     | 0 files    |
@@ -35788,12 +36203,11 @@ graph LR
 | `packages/fourjs/src/compat/addons/loaders/geometry-loader` | 4 files      | 34 files   |
 | `packages/render-webgl/src/webgl-renderer`                  | 27 files     | 11 files   |
 | `packages/ui/src/editor/model/primitives`                   | 0 files      | 38 files   |
+| `packages/fourjs/src/compat/addons/postprocessing/Pass`     | 7 files      | 30 files   |
 | `packages/scene/src/index`                                  | 36 files     | 0 files    |
 | `packages/fourjs/src/compat/loaders`                        | 33 files     | 1 file     |
 | `packages/animation/src/index`                              | 33 files     | 0 files    |
 | `packages/render/src/renderer`                              | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`                | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/addons/loaders/native-scene`    | 13 files     | 17 files   |
 
 ---
 
@@ -35917,7 +36331,7 @@ graph TD
         N62[FlyControls]
         N63[gestures]
         N64[MapControls]
-        N65[...266 more]
+        N65[...283 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -36319,17 +36733,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1736   |
+| Total TypeScript Files  | 1753   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 512100 |
-| Total Exports           | 10939  |
+| Total Lines of Code     | 514162 |
+| Total Exports           | 10963  |
 | Total Re-exports        | 5520   |
-| Total Classes           | 1065   |
-| Total Interfaces        | 1903   |
-| Total Functions         | 2974   |
+| Total Classes           | 1082   |
+| Total Interfaces        | 1910   |
+| Total Functions         | 2981   |
 | Total Type Guards       | 74     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1586   |
+| Type-only Imports       | 1617   |
 | Runtime Circular Deps   | 1      |
 | Type-only Circular Deps | 25     |
 

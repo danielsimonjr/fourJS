@@ -1476,3 +1476,67 @@ export function sceneObjectsHelpersAndUtils(
     atlas,
   };
 }
+
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { GlitchPass } from "three/addons/postprocessing/GlitchPass.js";
+import { LUTPass } from "three/addons/postprocessing/LUTPass.js";
+import { HalftonePass } from "three/addons/postprocessing/HalftonePass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
+import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
+import { RenderPixelatedPass } from "three/addons/postprocessing/RenderPixelatedPass.js";
+import { SSAARenderPass } from "three/addons/postprocessing/SSAARenderPass.js";
+import { TAARenderPass } from "three/addons/postprocessing/TAARenderPass.js";
+import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { SAOPass } from "three/addons/postprocessing/SAOPass.js";
+import { SSRPass } from "three/addons/postprocessing/SSRPass.js";
+import { RenderTransitionPass } from "three/addons/postprocessing/RenderTransitionPass.js";
+import { CubeTexturePass } from "three/addons/postprocessing/CubeTexturePass.js";
+import {
+  ClearMaskPass,
+  MaskPass,
+} from "three/addons/postprocessing/MaskPass.js";
+
+export function nativePostprocessingPasses(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  mesh: Mesh,
+  cube: CubeTexture,
+) {
+  const smaa = new SMAAPass(64, 64);
+  const glitch = new GlitchPass(64);
+  const lut = new LUTPass({ intensity: 0.5 });
+  const halftone = new HalftonePass(64, 64, { radius: 4 });
+  const bokeh = new BokehPass(scene, camera, { focus: 2 });
+  const outline = new OutlinePass(new Vector2(64, 64), scene, camera, [mesh]);
+  const pixel = new RenderPixelatedPass(6, scene, camera);
+  const ssaa = new SSAARenderPass(scene, camera);
+  const taa = new TAARenderPass(scene, camera);
+  const ssao = new SSAOPass(scene, camera, 64, 64);
+  const gtao = new GTAOPass(scene, camera, 64, 64);
+  const sao = new SAOPass(scene, camera);
+  const ssr = new SSRPass({ scene, camera, width: 64, height: 64 });
+  const transition = new RenderTransitionPass(scene, camera, scene, camera);
+  const cubePass = new CubeTexturePass(camera, cube, 1);
+  const mask = new MaskPass(scene, camera);
+  const clearMask = new ClearMaskPass();
+  return {
+    smaa,
+    glitch,
+    lut,
+    halftone,
+    bokeh,
+    outline,
+    pixel,
+    ssaa,
+    taa,
+    ssao,
+    gtao,
+    sao,
+    ssr,
+    transition,
+    cubePass,
+    mask,
+    clearMask,
+  };
+}

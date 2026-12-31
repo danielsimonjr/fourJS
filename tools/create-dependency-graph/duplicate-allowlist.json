@@ -47,6 +47,18 @@
       "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
     },
     {
+      "names": ["GlitchPass", "RenderPixelatedPass", "SSAARenderPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+        "packages/render/src/glitch-pass.ts",
+        "packages/render/src/pixelated-pass.ts",
+        "packages/render/src/spatial-supersampling.ts"
+      ],
+      "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+    },
+    {
       "names": ["Color4"],
       "filesGlob": [
         "packages/fourjs/src/compat/tsl-utils.ts",

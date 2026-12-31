@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 118
+      "ALLOWLISTED": 121
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -1224,6 +1224,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "GlitchPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/glitch-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Group",
       "category": "class",
       "definers": [
@@ -2104,6 +2126,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "RenderPixelatedPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/pixelated-pass.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "RenderTarget",
       "category": "class",
       "definers": [
@@ -2450,6 +2494,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The compatibility surface provides editable color, map and rotation properties. The native material defines draw state for the renderer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "SSAARenderPass",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+        },
+        {
+          "file": "packages/render/src/spatial-supersampling.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

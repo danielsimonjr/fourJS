@@ -7081,3 +7081,7 @@ Base transforms update the existing attributes and leave authored morph streams 
 ## 2026-12-30 — Compatibility scene PMREM and capability add-ons
 
 `PMREMGenerator.fromScene` captures linear half-float cube faces synchronously through `CubeCamera` on `WebGLRenderer`, restores clear color/alpha/autoClear/shadow state, and prefilters on CPU with optional `sigma` blur and target reuse. `WebGPUPMREMGenerator.fromSceneAsync` awaits initialization and cube readback because WebGPU readback is asynchronous. `RoomEnvironment`, `DebugEnvironment` and `ColorEnvironment` own their shared geometry and materials independently of caller-added children. `WebGL` and `WebGPU` capability helpers use DOM text nodes without `innerHTML`.
+
+## 2026-12-31 — Compatibility postprocessing passes
+
+Sixteen additional `three/addons/postprocessing/*` passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) delegate directly to native `@fourjs/render` passes. Depth-backed passes reuse `readBuffer.native` when it already carries a depth texture and lazily capture `(scene, camera)` otherwise. `EffectComposer` scopes swapping passes between `MaskPass` and `ClearMaskPass` using native coverage-texture compositing so masking works identically on WebGL2 and WebGPU. Raw GLSL `ShaderPass` strings remain an RFC 0012 non-goal.

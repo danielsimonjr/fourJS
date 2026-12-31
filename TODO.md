@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Verify compatibility postprocessing passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, `MaskPass`/`ClearMaskPass`) against native `@fourjs/render` passes and `EffectComposer` coverage masking.
+
 - [x] Verify compatibility `SkeletonUtils`, `SceneUtils`, `SimplifyModifier`, `TessellateModifier`, `EdgeSplitModifier` and `RectAreaLightHelper` against native `@fourjs/geometry` and compatibility rig/instancing APIs.
 
 - [x] Verify compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader`, `SVGLoader` and `GLTFLoader.setDRACOLoader`/`setKTX2Loader` against native codecs and recorded r187 PVR fixtures.

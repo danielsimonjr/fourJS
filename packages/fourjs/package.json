@@ -314,6 +314,70 @@
       "types": "./dist/compat/addons/postprocessing/FilmPass.d.ts",
       "import": "./dist/compat/addons/postprocessing/FilmPass.js"
     },
+    "./compat/addons/postprocessing/SMAAPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SMAAPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SMAAPass.js"
+    },
+    "./compat/addons/postprocessing/GlitchPass.js": {
+      "types": "./dist/compat/addons/postprocessing/GlitchPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/GlitchPass.js"
+    },
+    "./compat/addons/postprocessing/LUTPass.js": {
+      "types": "./dist/compat/addons/postprocessing/LUTPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/LUTPass.js"
+    },
+    "./compat/addons/postprocessing/HalftonePass.js": {
+      "types": "./dist/compat/addons/postprocessing/HalftonePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/HalftonePass.js"
+    },
+    "./compat/addons/postprocessing/BokehPass.js": {
+      "types": "./dist/compat/addons/postprocessing/BokehPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/BokehPass.js"
+    },
+    "./compat/addons/postprocessing/OutlinePass.js": {
+      "types": "./dist/compat/addons/postprocessing/OutlinePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/OutlinePass.js"
+    },
+    "./compat/addons/postprocessing/RenderPixelatedPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderPixelatedPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderPixelatedPass.js"
+    },
+    "./compat/addons/postprocessing/SSAARenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSAARenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSAARenderPass.js"
+    },
+    "./compat/addons/postprocessing/TAARenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/TAARenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/TAARenderPass.js"
+    },
+    "./compat/addons/postprocessing/SSAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSAOPass.js"
+    },
+    "./compat/addons/postprocessing/GTAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/GTAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/GTAOPass.js"
+    },
+    "./compat/addons/postprocessing/SAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SAOPass.js"
+    },
+    "./compat/addons/postprocessing/SSRPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSRPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSRPass.js"
+    },
+    "./compat/addons/postprocessing/RenderTransitionPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderTransitionPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderTransitionPass.js"
+    },
+    "./compat/addons/postprocessing/CubeTexturePass.js": {
+      "types": "./dist/compat/addons/postprocessing/CubeTexturePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/CubeTexturePass.js"
+    },
+    "./compat/addons/postprocessing/MaskPass.js": {
+      "types": "./dist/compat/addons/postprocessing/MaskPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/MaskPass.js"
+    },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
       "import": "./dist/compat/addons/loaders/STLLoader.js"
