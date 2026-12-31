@@ -136,7 +136,7 @@ describe("@fourjs/ui/editor Shell language service", () => {
     const langDisp = registerShellLanguage(registry);
     expect(SHELL_MONARCH_LANGUAGE.tokenizer.root.length).toBeGreaterThan(0);
     expect(SHELL_LANGUAGE_CONFIGURATION.comments?.lineComment).toBe("#");
-    expect(registry.getLanguage("shell")).not.toBeNull();
+    expect(registry.getLanguages().some((l) => l.id === "shell")).toBe(true);
 
     const handle = registerShellLanguageFeatures(registry, {
       markerService: markers,
@@ -262,7 +262,7 @@ describe("@fourjs/ui/editor SQL language service", () => {
     const langDisp = registerSqlLanguage(registry);
     expect(SQL_MONARCH_LANGUAGE.tokenizer.root.length).toBeGreaterThan(0);
     expect(SQL_LANGUAGE_CONFIGURATION.comments?.lineComment).toBe("--");
-    expect(registry.getLanguage("sql")).not.toBeNull();
+    expect(registry.getLanguages().some((l) => l.id === "sql")).toBe(true);
 
     const handle = registerSqlLanguageFeatures(registry, {
       markerService: markers,
