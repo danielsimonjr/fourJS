@@ -14,6 +14,7 @@ export {
   type MeshBasicMaterialParameters,
 } from "./basic.js";
 export * from "./geometry.js";
+export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";
@@ -33,3 +34,9 @@ export {
   AnimationLoader,
 } from "./loaders.js";
 export { Controls } from "./controls.js";
+export { LoadingManager, DefaultLoadingManager } from "./loading-manager.js";
+export { Loader, FileLoader } from "./file-loader.js";
+export * from "./image-loaders.js";
+export * from "./audio.js";
+export * from "./time.js";
+export * from "./loader-utils.js";

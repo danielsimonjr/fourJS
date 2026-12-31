@@ -1,4 +1,9 @@
-import { AssetManager, jsonLoader } from "@fourjs/assets";
+import {
+  jsonLoader,
+  type AssetManager,
+  type AssetLoadOptions,
+} from "@fourjs/assets";
+import { Loader } from "./file-loader.js";
 import { parseThreeBufferGeometry } from "@fourjs/geometry";
 import { requireHierarchyDepth } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
@@ -34,7 +39,7 @@ import {
 } from "./lights.js";
 import { Vector3, Sphere } from "./math.js";
 import { Mesh } from "./mesh.js";
-import { Path, Shape, ShapeGeometry, ExtrudeGeometry } from "./shapes.js";
+import { Shape, ShapeGeometry, ExtrudeGeometry } from "./shapes.js";
 import { Group, Object3D, Scene } from "./object3d.js";
 import {
   MeshPhysicalMaterial,
@@ -42,89 +47,84 @@ import {
   type MeshPhysicalMaterialParameters,
 } from "./standard.js";
 
-type Progress = (event: {
-  loaded: number;
-  total: number;
-  lengthComputable: boolean;
-}) => void;
-abstract class JsonLoader<T> {
-  path = "";
-  requestHeader: Record<string, string> = {};
-  withCredentials = false;
-  readonly #active = new Set<AssetManager<AbortSignal>>();
-  constructor(public manager?: GeometryLoadingManager) {}
+abstract class JsonLoader<T> extends Loader<T, GeometryLoadingManager> {
   abstract parse(input: unknown): T;
-  setPath(path: string) {
-    this.path = path;
-    return this;
-  }
-  setRequestHeader(header: Record<string, string>) {
-    this.requestHeader = header;
-    return this;
-  }
-  setWithCredentials(value: boolean) {
-    this.withCredentials = value;
-    return this;
-  }
-  abort() {
-    for (const assets of this.#active) assets.abort();
-    return this;
-  }
-  load(
+  protected override async fetchAndParse(
     url: string,
-    onLoad: (value: T) => void,
-    onProgress?: Progress,
-    onError?: (error: unknown) => void,
+    assets: AssetManager<AbortSignal>,
+    options: AssetLoadOptions,
   ) {
-    void this.#request(url, onProgress, onLoad).catch((error) => {
-      if (onError) onError(error);
-      else console.error(error);
-    });
+    return this.parse(await assets.load(url, jsonLoader, options));
   }
-  loadAsync(url: string, onProgress?: Progress) {
-    return this.#request(url, onProgress);
-  }
-  async #request(
-    url: string,
-    onProgress?: Progress,
-    onLoad?: (value: T) => void,
+}
+
+const packedAttributes = {
+  Float32Array: G.Float32BufferAttribute,
+  Int8Array: G.Int8BufferAttribute,
+  Int16Array: G.Int16BufferAttribute,
+  Int32Array: G.Int32BufferAttribute,
+  Uint8Array: G.Uint8BufferAttribute,
+  Uint8ClampedArray: G.Uint8ClampedBufferAttribute,
+  Uint16Array: G.Uint16BufferAttribute,
+  Uint32Array: G.Uint32BufferAttribute,
+};
+
+// The bounded native parser has already validated the layout and every
+// component. Retain the original editing storage when it differs from the
+// expanded float vertex data or the repeated instance stream.
+function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
+  if (data.isInterleavedBufferAttribute === true) return;
+  const source = geometry.attributes[key];
+  const type = data.type as keyof typeof packedAttributes;
+  // The native parser validates each hint but combines uv and uv1 for GPU
+  // upload. Keep their individual hints in the editable JSON attributes.
+  const usage = data.usage as typeof source.webglUsage;
+  if (
+    type === "Float32Array" &&
+    !data.normalized &&
+    !data.isInstancedBufferAttribute
   ) {
-    const manager = this.manager,
-      path = this.path + url,
-      resolved = manager?.resolveURL(path) ?? path;
-    const assets = new AssetManager<AbortSignal>({
-      abortController: () => new AbortController(),
-      requestOptions: () => ({
-        headers: this.requestHeader,
-        credentials: this.withCredentials ? "include" : "same-origin",
-      }),
-    });
-    manager?.itemStart(resolved);
-    this.#active.add(assets);
-    try {
-      const data = await assets.load(resolved, jsonLoader, {
-        signal: manager?.abortController?.signal,
-        onProgress: onProgress
-          ? ({ loaded, total }) =>
-              onProgress({
-                loaded,
-                total: total ?? 0,
-                lengthComputable: total !== null,
-              })
-          : undefined,
-      });
-      const result = this.parse(data);
-      onLoad?.(result);
-      return result;
-    } catch (error) {
-      manager?.itemError(resolved);
-      throw error;
-    } finally {
-      this.#active.delete(assets);
-      assets.dispose();
-      manager?.itemEnd(resolved);
-    }
+    if (usage !== source.webglUsage)
+      geometry.setAttribute(
+        key,
+        new G.BufferAttribute(
+          source.native.array,
+          source.itemSize,
+          false,
+          "vertex",
+          usage,
+        ),
+      );
+    return;
   }
+  const Type =
+    data.isFloat16BufferAttribute === true
+      ? G.Float16BufferAttribute
+      : packedAttributes[type];
+  const packed = new Type(
+    data.array as number[],
+    source.itemSize,
+    data.normalized === true,
+    "vertex",
+    usage,
+  );
+  if (packed instanceof G.Float16BufferAttribute) {
+    for (const word of packed.array)
+      if ((word & 0x7c00) === 0x7c00)
+        throw new RangeError("Expected finite half-float geometry values.");
+  }
+  geometry.setAttribute(
+    key,
+    data.isInstancedBufferAttribute === true
+      ? new G.InstancedBufferAttribute(
+          packed.native.array,
+          source.itemSize,
+          packed.normalized,
+          data.meshPerAttribute as number,
+          usage,
+        )
+      : packed,
+  );
 }
 
 /** Explicit vertex data uses the native bounded decoder, with RGB exposed as a three-component attribute. */
@@ -138,17 +138,25 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
       (data.morphAttributes !== undefined &&
         Object.keys(doc(data.morphAttributes)).length > 0) ||
       attrs.skinIndex ||
-      attrs.skinWeight ||
-      attrs.uv1 ||
-      attrs.tangent
+      attrs.skinWeight
     )
-      throw new TypeError(
-        "Unsupported instanced, morph, skin, secondary UV or tangent geometry.",
-      );
+      throw new TypeError("Unsupported instanced, morph or skin geometry.");
     for (const [key, attribute] of Object.entries(attrs)) {
+      const input = doc(attribute);
       if (
-        doc(attribute).isInstancedBufferAttribute ||
-        (!["position", "color", "normal", "uv"].includes(key) &&
+        (input.isInstancedBufferAttribute &&
+          (input.isInstancedBufferAttribute !== true ||
+            input.meshPerAttribute === undefined ||
+            input.type === "Uint8ClampedArray" ||
+            input.isInterleavedBufferAttribute)) ||
+        (input.isFloat16BufferAttribute &&
+          (input.isFloat16BufferAttribute !== true ||
+            input.type !== "Uint16Array" ||
+            input.isInstancedBufferAttribute ||
+            input.isInterleavedBufferAttribute)) ||
+        (!["position", "color", "normal", "uv", "uv1", "tangent"].includes(
+          key,
+        ) &&
           !G.BufferAttribute.acceptsName(key))
       )
         throw new TypeError("Unsupported geometry attribute: " + key);
@@ -158,8 +166,14 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
     const geometry = rgb
       ? geometryWithRgb(asset.geometry)
       : new G.BufferGeometry(asset.geometry);
+    if (data.index && doc(data.index).type === "Uint8Array") {
+      geometry.setIndex(
+        new G.Uint8BufferAttribute(doc(data.index).array as number[], 1),
+      );
+    }
     // Native vertex streams carry the usage hint, but neither of these fields.
     for (const [key, value] of Object.entries(attrs)) {
+      restorePacked(geometry, key, doc(value));
       const { name, gpuType } = doc(value);
       if (name !== undefined) {
         if (typeof name !== "string")
@@ -198,28 +212,6 @@ const primitives = {
   LatheGeometry: G.LatheGeometry,
   TubeGeometry: G.TubeGeometry,
 };
-// Path keeps the native curve records. Copy the controls once so an imported
-// outline can be edited without changing the caller's JSON.
-function restorePath<T extends Path>(path: T, data: Doc): T {
-  path.autoClose = bool(data.autoClose ?? false);
-  path.currentPoint.fromArray(vector(data.currentPoint, 2));
-  for (const value of records(data.curves)) {
-    const curve = doc(value);
-    if (
-      ![
-        "LineCurve",
-        "QuadraticBezierCurve",
-        "CubicBezierCurve",
-        "SplineCurve",
-        "EllipseCurve",
-        "ArcCurve",
-      ].includes(id(curve.type))
-    )
-      throw new TypeError("Unsupported shape curve: " + String(curve.type));
-    path.curves.push(structuredClone(curve));
-  }
-  return path;
-}
 function geometryFrom(d: Doc, table: Record<string, Shape>) {
   const type = id(d.type);
   if (type === "BufferGeometry") return new BufferGeometryLoader().parse(d);
@@ -258,12 +250,23 @@ function number(d: Doc, key: string) {
   return d[key] === undefined ? undefined : finite(d[key]);
 }
 
+// Clip authoring accepts arbitrary packed components. File imports are limited
+// to the transform layouts supported by the compatibility mixer.
+function transformClip(input: unknown) {
+  const clip = AnimationClip.parse(input);
+  const widths = { number: 1, vector: 3, quaternion: 4 };
+  for (const track of clip.tracks)
+    if (track.getValueSize() !== widths[track.ValueTypeName])
+      throw new RangeError("Invalid transform key width.");
+  return clip;
+}
+
 /** Reads the r187 AnimationLoader array format. */
 export class AnimationLoader extends JsonLoader<AnimationClip[]> {
   parse(input: unknown) {
     if (!Array.isArray(input))
       throw new TypeError("Expected an array of animation clips.");
-    return records(input).map((item) => AnimationClip.parse(item));
+    return records(input).map(transformClip);
   }
 }
 
@@ -541,12 +544,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         key = id(d.uuid);
       if (Object.hasOwn(table, key))
         throw new RangeError("Duplicate shape UUID: " + key);
-      const shape = restorePath(new Shape(), d);
-      shape.uuid = key;
-      shape.holes = records(d.holes).map((hole) =>
-        restorePath(new Path(), doc(hole)),
-      );
-      table[key] = shape;
+      table[key] = new Shape().fromJSON(d);
     }
     return table;
   }
@@ -702,7 +700,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         const d = doc(record),
           key = id(d.uuid);
         unique(clips, key);
-        clips.set(key, AnimationClip.parse(d));
+        clips.set(key, transformClip(d));
       }
       for (const record of records(source.images)) {
         const d = doc(record),

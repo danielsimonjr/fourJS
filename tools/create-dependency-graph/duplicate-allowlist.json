@@ -562,7 +562,6 @@
       ],
       "reason": "independent-by-design, not copy-paste: functions/ exposes the mathjs-derived factory body over the mathjs Matrix / number[][] contract (createTrace/createDiag/createDotMultiply/createRow/createColumn/createSubset in functions/src/factories/index.ts, wired into the factory scope); matrix/ dispatches the same mathematical op over its own DenseMatrix type (matrix/src/typed-operations.ts, already auto-tagged DISPATCH_VARIANT). Different type surfaces across two packages with genuinely different call contracts (e.g. subset: mathjs `index(i,j)` object vs matrix scalar `(row,col)`). The matrix typed-op definer is DISPATCH_VARIANT; the PLAIN definers allowlisted are the functions factory bodies (all six) plus matrix/src/types/dense/reduction.ts (the DenseMatrix.trace() primitive that trace() dispatches to). Pinned together by functions/tests/gap-matrix-domain-dedup-parity.test.ts (functions≡matrix on overlapping inputs + NumPy trace). 2026-07 dedup campaign, matrix-domain routing slice."
     },
-
     {
       "names": ["is*"],
       "filesGlob": [
@@ -587,7 +586,6 @@
       ],
       "reason": "hot-path type-dispatch helper (rides with the is* guards; project-all-libraries-build-on-core). core/expression/functions each keep a local typeOf switch over the same guards for V8-inlinable dispatch; functions/src/factories/index.ts is the mathjs factory-registry copy. Same duck-typed logic, kept local by the same policy as is*. 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": ["deepMap", "deepForEach"],
       "filesGlob": ["core/src/collection.ts"],
@@ -650,7 +648,6 @@
       "filesGlob": ["core/src/arithmetic/scalar.ts", "core/src/string.ts"],
       "reason": "hot-path scalar `number` primitives (Bucket-C temperature split, same pattern as the transcendental slice): core owns the inline number→number body (round/fix/equal in core/src/arithmetic/scalar.ts; compareText in core/src/string.ts); functions/src/typed/{arithmetic,relational}.ts register the auto-tagged DISPATCH_VARIANT that handles rich types and delegates the number case. Kept local per project-all-libraries-build-on-core. 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": ["scatter"],
       "filesGlob": ["core/src/collection.ts", "plot/src/marks2d.ts"],
@@ -704,7 +701,6 @@
       "filesGlob": ["functions/src/wasm/special/scalars.ts"],
       "reason": "intra-functions, distinct roles: functions/src/wasm/special/scalars.ts's factorial(n: number) is the scalar primitive shared with the WASM special-function bridge; functions/src/factories/index.ts's is the mathjs `factorial` factory (BigNumber/Complex-aware), left canonical. Oracle-guarded (=120,=720) in gap-factory-core-parity.test.ts. 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": ["factory"],
       "filesGlob": [
@@ -733,7 +729,6 @@
       "filesGlob": ["functions/src/utils/print.ts"],
       "reason": "mathjs print-template helper, kept local to the functions print path; expression/src/utils/print.ts (left canonical) is the expression copy. Distinct consumers. 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": [
         "addScalar",
@@ -789,7 +784,6 @@
       "filesGlob": ["compat/src/shims.ts"],
       "reason": "trivial mathematical constants (Math.PI / Math.E / 2π / golden ratio): compat/src/shims.ts's public copies vs functions/src/plain/number/constants.ts's plain-number internal copies (left canonical; not re-exported from the functions index). Pinned to closed-form oracles in compat/tests/parity-oracle.test.ts. 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": ["fft", "ifft"],
       "filesGlob": [
@@ -813,7 +807,6 @@
       "filesGlob": ["functions/src/utils/bignumber/bitwise.ts"],
       "reason": "the BigNumber bit-xor op, the functions-internal sibling of the already-allowlisted bitAnd/bitOr/... BigNumber bitwise layer. With this, bitXor's remaining definers are functions/src/typed/bitwise.ts (auto-tagged DISPATCH_VARIANT) and parallel/src/ops/bitwise.ts (already allowlisted). 2026-07 dedup campaign, closing tail slice."
     },
-
     {
       "names": ["qr"],
       "filesGlob": [
@@ -938,6 +931,46 @@
         "packages/render-webgpu/src/wgpu-skinning-registry.ts"
       ],
       "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+    },
+    {
+      "names": ["CanvasTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/texture.ts",
+        "packages/render/src/raster.ts"
+      ],
+      "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+    },
+    {
+      "names": ["VideoTexture", "VideoFrameTexture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/texture.ts",
+        "packages/render/src/host-texture.ts"
+      ],
+      "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+    },
+    {
+      "names": ["Float16BufferAttribute"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/attributes.ts",
+        "packages/geometry/src/float16-buffer-attribute.ts"
+      ],
+      "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
+    },
+    {
+      "names": ["MapControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+        "packages/fourjs/src/map-controls.ts"
+      ],
+      "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
+    },
+    {
+      "names": ["TransformControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+        "packages/input/src/transform-controls.ts"
+      ],
+      "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
     }
   ]
 }

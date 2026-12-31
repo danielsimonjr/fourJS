@@ -76,7 +76,10 @@ it("type-checks a strict browser client against the built exact alias declaratio
   );
   // Every alias resolves to its advertised declaration file, even when an old
   // install still holds @types/three.
-  const selected = compile([client], { paths });
+  // Additional local scenarios have no stock-types attestation. Keep the
+  // recorded client independent of new declarations and compile both.
+  const addons = resolve(root, "../../tests/fixtures/compat-addons.mts");
+  const selected = compile([client, addons], { paths });
   for (const [declaration] of Object.values(paths))
     expect(selected).toContain(declaration.replaceAll("\\", "/"));
   expect(selected).not.toContain("@types/three/");

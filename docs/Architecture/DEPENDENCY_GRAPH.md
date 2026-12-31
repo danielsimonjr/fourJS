@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-30
+**Version**: 0.0.0 | **Last Updated**: 2026-12-31
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 33 files
+- **packages/fourjs/compat**: 50 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-canvas`, `@fourjs/render-svg`, `@fourjs/text` | 316            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 333            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -181,6 +181,7 @@ graph LR
     P4 --> P9
     P4 --> P11
     P4 --> P6
+    P4 --> P17
     P4 --> P19
     P4 --> P20
     P4 --> P10
@@ -190,7 +191,6 @@ graph LR
     P4 --> P15
     P4 --> P22
     P4 --> P24
-    P4 --> P17
     P4 --> P18
     P4 --> P23
     P5 --> P8
@@ -6086,13 +6086,13 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package               | Import                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/diagnostics` | `encodeBase64`                                                                                                         |
-| `@fourjs/geometry`    | `prepareMeshHierarchyGlb, geometryPrimitiveRange, GlbPunctualLight, GlbCamera, GlbMeshNode, GlbSurface, GlbSkin`       |
-| `@fourjs/materials`   | `StandardMaterial, UnlitMaterial, MaterialTexture, Material`                                                           |
-| `@fourjs/render`      | `Mesh`                                                                                                                 |
-| `@fourjs/scene`       | `Camera, MorphWeights, DirectionalLight, PointLight, SpotLight, OrthographicCamera, PerspectiveCamera, Node, Skeleton` |
+| Package               | Import                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/diagnostics` | `encodeBase64`                                                                                                                   |
+| `@fourjs/geometry`    | `prepareMeshHierarchyGlb, geometryPrimitiveRange, BufferGeometry, GlbPunctualLight, GlbCamera, GlbMeshNode, GlbSurface, GlbSkin` |
+| `@fourjs/materials`   | `StandardMaterial, UnlitMaterial, MaterialTexture, Material`                                                                     |
+| `@fourjs/render`      | `Mesh`                                                                                                                           |
+| `@fourjs/scene`       | `Camera, MorphWeights, DirectionalLight, PointLight, SpotLight, OrthographicCamera, PerspectiveCamera, Node, Skeleton`           |
 
 **Internal Dependencies:**
 
@@ -6290,9 +6290,9 @@ graph LR
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/assets`    | `GltfAsset, GltfCameraRecord, GltfChannelRecord, GltfMaterialRecord`                                                                |
 | `@fourjs/animation` | `AnimationClip, AnimationTrack, numberAdapter, quaternionAdapter, vector3Adapter, AnimationTrackLike, ValueAdapter`                 |
-| `@fourjs/core`      | `FourError, JsonValue`                                                                                                              |
+| `@fourjs/core`      | `disposeAll, FourError, Disposable, JsonValue`                                                                                      |
 | `@fourjs/geometry`  | `BufferAttribute, BufferGeometry`                                                                                                   |
-| `@fourjs/materials` | `StandardMaterial, StandardTextureSlot, TextureUvTransform`                                                                         |
+| `@fourjs/materials` | `StandardMaterial, StandardMaterialOptions, StandardTextureSlot, TextureUvTransform`                                                |
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                                                                      |
 | `@fourjs/render`    | `GaussianSplatMesh, Mesh, Texture`                                                                                                  |
 | `@fourjs/scene`     | `Bone, Group, MorphWeights, Skeleton, PerspectiveCamera, OrthographicCamera, Camera, DirectionalLight, PointLight, SpotLight, Node` |
@@ -6306,7 +6306,7 @@ graph LR
 **Exports:**
 
 - Interfaces: `GltfInstance`
-- Functions: `instantiateGltf`
+- Functions: `instantiateGltf`, `instantiateEditableGltf`
 
 ---
 
@@ -10350,6 +10350,28 @@ graph LR
 
 ## Packages/fourjs/compat Dependencies
 
+### `packages/fourjs/src/compat/addons/controls/MapControls.ts` - MapControls module
+
+**Workspace Dependencies:**
+
+| Package         | Import          |
+| --------------- | --------------- |
+| `@fourjs/input` | `createPickRay` |
+
+**Internal Dependencies:**
+
+| File                 | Imports         | Type   |
+| -------------------- | --------------- | ------ |
+| `../../math.js`      | `Vector3`       | Import |
+| `../../constants.js` | `MOUSE, TOUCH`  | Import |
+| `./OrbitControls.js` | `OrbitControls` | Import |
+
+**Exports:**
+
+- Classes: `MapControls`
+
+---
+
 ### `packages/fourjs/src/compat/addons/controls/OrbitControls.ts` - OrbitControls module
 
 **Internal Dependencies:**
@@ -10366,25 +10388,168 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/controls/TransformControls.ts` - Keep the native input and its handle bindings alive when the host canvas changes.
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/input`     | `PointerInput, TransformControls, SurfacePointerListener, SurfacePointerEvent, SurfaceRect, TransformAxis, TransformMode, TransformSpace` |
+| `@fourjs/materials` | `UnlitMaterial`                                                                                                                           |
+| `@fourjs/render`    | `Mesh`                                                                                                                                    |
+| `@fourjs/scene`     | `resolveWorldTransform`                                                                                                                   |
+
+**Internal Dependencies:**
+
+| File                          | Imports                            | Type   |
+| ----------------------------- | ---------------------------------- | ------ |
+| `../../../transform-gizmo.js` | `TransformGizmo`                   | Import |
+| `../../basic.js`              | `Color, ColorRepresentation`       | Import |
+| `../../cameras.js`            | `PerspectiveCamera, Camera`        | Import |
+| `../../controls.js`           | `Controls`                         | Import |
+| `../../math.js`               | `Box3, Plane, Quaternion, Vector3` | Import |
+| `../../object3d.js`           | `Object3D`                         | Import |
+| `../../raycaster.js`          | `Raycaster, Intersection`          | Import |
+
+**Exports:**
+
+- Classes: `TransformControlsGizmo`, `TransformControlsPlane`, `TransformControls`
+
+---
+
+### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
+
+**Workspace Dependencies:**
+
+| Package             | Import                                         |
+| ------------------- | ---------------------------------------------- |
+| `@fourjs/animation` | `parseThreeAnimationClip, parseThreeTrackPath` |
+| `@fourjs/scene`     | `Group, Node`                                  |
+
+**Internal Dependencies:**
+
+| File                                | Imports                                                                       | Type               |
+| ----------------------------------- | ----------------------------------------------------------------------------- | ------------------ |
+| `../../../export-mesh-scene.js`     | `exportMeshSceneGlbAsync, exportMeshSceneGltfAsync, MeshSceneGlbAsyncOptions` | Import             |
+| `../../../export-texture-pixels.js` | `DecompressTexture`                                                           | Import (type-only) |
+| `../../animation.js`                | `AnimationClip, KeyframeTrack`                                                | Import             |
+| `../../lights.js`                   | `DirectionalLight, SpotLight`                                                 | Import             |
+| `../../math.js`                     | `Quaternion, Vector3`                                                         | Import             |
+| `../../geometry.js`                 | `BufferGeometry`                                                              | Import (type-only) |
+| `../../mesh.js`                     | `Mesh, MeshSurface`                                                           | Import             |
+| `../../object3d.js`                 | `Object3D, Scene`                                                             | Import             |
+
+**Exports:**
+
+- Classes: `GLTFExporter`
+- Interfaces: `GLTFExporterOptions`, `GLTFWriter`, `GLTFExporterPlugin`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/geometry-loader.ts` - geometry-loader module
 
 **Workspace Dependencies:**
 
-| Package            | Import                                            |
-| ------------------ | ------------------------------------------------- |
-| `@fourjs/assets`   | `AssetManager, binaryLoader, AssetRequestOptions` |
-| `@fourjs/geometry` | `BufferGeometry`                                  |
+| Package            | Import                                         |
+| ------------------ | ---------------------------------------------- |
+| `@fourjs/assets`   | `binaryLoader, AssetManager, AssetLoadOptions` |
+| `@fourjs/geometry` | `BufferGeometry`                               |
 
 **Internal Dependencies:**
 
-| File                | Imports                           | Type   |
-| ------------------- | --------------------------------- | ------ |
-| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| File                       | Imports                           | Type               |
+| -------------------------- | --------------------------------- | ------------------ |
+| `../../geometry.js`        | `BufferAttribute, BufferGeometry` | Import             |
+| `../../file-loader.js`     | `Loader`                          | Import             |
+| `../../loading-manager.js` | `LoadingHooks`                    | Import (type-only) |
 
 **Exports:**
 
-- Interfaces: `GeometryLoadingManager`
+- Types: `GeometryLoadingManager`
 - Functions: `geometryWithRgb`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/gltf-scene.ts` - gltf-scene module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `@fourjs/assets`    | `GltfAsset`                                                                            |
+| `@fourjs/geometry`  | `BufferGeometry`                                                                       |
+| `@fourjs/materials` | `StandardMaterial`                                                                     |
+| `@fourjs/render`    | `Mesh`                                                                                 |
+| `@fourjs/scene`     | `DirectionalLight, OrthographicCamera, PerspectiveCamera, PointLight, SpotLight, Node` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                                               | Type               |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | ------------------ |
+| `../../../gltf.js`   | `instantiateEditableGltf`                                                                             | Import             |
+| `../../animation.js` | `AnimationClip, InterpolateDiscrete, InterpolateLinear, QuaternionKeyframeTrack, VectorKeyframeTrack` | Import             |
+| `../../basic.js`     | `Color`                                                                                               | Import             |
+| `../../cameras.js`   | `Camera, OrthographicCamera, PerspectiveCamera`                                                       | Import             |
+| `../../geometry.js`  | `BufferGeometry`                                                                                      | Import             |
+| `../../lights.js`    | `DirectionalLight, PointLight, SpotLight`                                                             | Import             |
+| `../../mesh.js`      | `Mesh`                                                                                                | Import             |
+| `../../math.js`      | `Vector3`                                                                                             | Import             |
+| `../../object3d.js`  | `Group, Object3D`                                                                                     | Import             |
+| `../../texture.js`   | `DataTexture`                                                                                         | Import (type-only) |
+| `./gltf-surface.js`  | `gltfExtras, gltfSurface`                                                                             | Import             |
+
+**Exports:**
+
+- Interfaces: `GLTF`
+- Functions: `convertGltf`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/gltf-surface.ts` - gltf-surface module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                     |
+| ------------------- | ------------------------------------------ |
+| `@fourjs/assets`    | `GltfMaterialRecord`                       |
+| `@fourjs/materials` | `STANDARD_TEXTURE_SLOTS, StandardMaterial` |
+| `@fourjs/render`    | `Texture`                                  |
+
+**Internal Dependencies:**
+
+| File                                 | Imports                                                      | Type   |
+| ------------------------------------ | ------------------------------------------------------------ | ------ |
+| `../../../three-texture-sampling.js` | `filters, wraps`                                             | Import |
+| `../../basic.js`                     | `Color, DoubleSide, FrontSide, MeshBasicMaterial`            | Import |
+| `../../standard.js`                  | `MeshPhysicalMaterial, MeshStandardMaterial`                 | Import |
+| `../../texture.js`                   | `DataTexture, NearestFilter, RepeatWrapping, SRGBColorSpace` | Import |
+
+**Exports:**
+
+- Functions: `gltfExtras`, `gltfSurface`
+
+---
+
+### `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts` - The native loader checks the probed size and expansion ratio before this
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `AssetManager, binaryLoader, createGltfLoader, DEFAULT_MAXIMUM_BYTES, probeImage, AssetLoadOptions, AssetRequestOptions, GltfMeshoptDecoder, TexelDecodeLike` |
+
+**Internal Dependencies:**
+
+| File                   | Imports             | Type                  |
+| ---------------------- | ------------------- | --------------------- |
+| `../../file-loader.js` | `Loader`            | Import                |
+| `./gltf-scene.js`      | `convertGltf, GLTF` | Import                |
+| `./gltf-scene.js`      | `GLTF`              | Re-export (type-only) |
+
+**Exports:**
+
+- Classes: `GLTFLoader`
+- Re-exports: `GLTF`
 
 ---
 
@@ -10494,23 +10659,69 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `@fourjs/animation` | `AnimationActionMixer, AnimationAction, parseThreeAnimationClip, flattenThreeKeyframes, parseThreeTrackPath` |
+| Package             | Import                                                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/animation` | `AnimationActionMixer, AnimationAction, parseThreeAnimationClip, flattenThreeKeyframes, parseThreeTrackPath, keyframeOrder, reorderKeyframeValues, PackedSample` |
 
 **Internal Dependencies:**
 
-| File                      | Imports                    | Type               |
-| ------------------------- | -------------------------- | ------------------ |
-| `../three-object-data.js` | `doc, finite, id, records` | Import             |
-| `./events.js`             | `EventDispatcher`          | Import             |
-| `./math.js`               | `MathUtils`                | Import             |
-| `./object3d.js`           | `Object3D`                 | Import (type-only) |
+| File                      | Imports                                                                                                                                 | Type               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./interpolant.js`        | `BezierInterpolant, BezierSettings, CubicInterpolant, DiscreteInterpolant, LinearInterpolant, QuaternionLinearInterpolant, Interpolant` | Import             |
+| `./constants.js`          | `InterpolateBezier, InterpolateSmooth`                                                                                                  | Import             |
+| `../three-object-data.js` | `doc, finite, id, records`                                                                                                              | Import             |
+| `./events.js`             | `EventDispatcher`                                                                                                                       | Import             |
+| `./math.js`               | `MathUtils, Quaternion`                                                                                                                 | Import             |
+| `./object3d.js`           | `Object3D`                                                                                                                              | Import (type-only) |
+| `./interpolant.js`        | `*`                                                                                                                                     | Re-export          |
 
 **Exports:**
 
-- Classes: `VectorKeyframeTrack`, `NumberKeyframeTrack`, `QuaternionKeyframeTrack`, `AnimationClip`, `AnimationAction`, `AnimationMixer`
+- Classes: `VectorKeyframeTrack`, `NumberKeyframeTrack`, `QuaternionKeyframeTrack`, `AnimationClip`, `AnimationUtils`, `AnimationAction`, `AnimationMixer`
 - Constants: `LoopOnce`, `InterpolateDiscrete`, `NormalAnimationBlendMode`
+- Re-exports: `* from ./interpolant.js`
+
+---
+
+### `packages/fourjs/src/compat/attributes.ts` - attributes module
+
+**Workspace Dependencies:**
+
+| Package            | Import                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `@fourjs/core`     | `decodeFloat16`                                                                                           |
+| `@fourjs/geometry` | `BufferAttribute, Float16BufferAttribute, AttributeArray, AttributeSize, AttributeRate, WebglBufferUsage` |
+
+**Exports:**
+
+- Classes: `BufferAttribute`, `Int8BufferAttribute`, `Uint8BufferAttribute`, `Int16BufferAttribute`, `Uint16BufferAttribute`, `Int32BufferAttribute`, `Uint32BufferAttribute`, `Float32BufferAttribute`, `Float16BufferAttribute`, `DataUtils`, `InstancedBufferAttribute`, `Uint8ClampedBufferAttribute`
+- Types: `GeometryAttribute`
+
+---
+
+### `packages/fourjs/src/compat/audio.ts` - Browser clients see their Web Audio types. Without DOM declarations a host
+
+**Workspace Dependencies:**
+
+| Package          | Import                           |
+| ---------------- | -------------------------------- |
+| `@fourjs/assets` | `AssetLoadOptions, AssetManager` |
+
+**Internal Dependencies:**
+
+| File                 | Imports                                                                               | Type   |
+| -------------------- | ------------------------------------------------------------------------------------- | ------ |
+| `../audio-bus.js`    | `AudioBus, AudioRouteNode`                                                            | Import |
+| `../audio-loader.js` | `createAudioBufferLoader`                                                             | Import |
+| `../buffer-audio.js` | `AudioBufferPlayer, AudioFrequencyAnalyser, AudioSpectrumNode, BufferPlaybackContext` | Import |
+| `../scene-audio.js`  | `SpatialAudioPlugin, SpatialListener, SpatialEmitter`                                 | Import |
+| `./file-loader.js`   | `Loader`                                                                              | Import |
+| `./math.js`          | `Vector3`                                                                             | Import |
+| `./object3d.js`      | `Object3D`                                                                            | Import |
+
+**Exports:**
+
+- Classes: `AudioContext`, `AudioListener`, `Audio`, `PositionalAudio`, `AudioAnalyser`, `AudioLoader`
 
 ---
 
@@ -10591,6 +10802,27 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/curves.ts` - Native vector clone preserves the concrete compatibility subclass.
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                        |
+| ---------------- | ------------------------------------------------------------- |
+| `@fourjs/math`   | `catmullRom, computePathFrames, cubicBezier, quadraticBezier` |
+| `@fourjs/motion` | `cardinalSplineTrajectory`                                    |
+
+**Internal Dependencies:**
+
+| File        | Imports            | Type   |
+| ----------- | ------------------ | ------ |
+| `./math.js` | `Vector2, Vector3` | Import |
+
+**Exports:**
+
+- Classes: `LineCurve`, `LineCurve3`, `QuadraticBezierCurve`, `QuadraticBezierCurve3`, `CubicBezierCurve`, `CubicBezierCurve3`, `EllipseCurve`, `ArcCurve`, `SplineCurve`, `CatmullRomCurve3`, `CurvePath`
+
+---
+
 ### `packages/fourjs/src/compat/events.ts` - events module
 
 **Workspace Dependencies:**
@@ -10603,6 +10835,27 @@ graph LR
 
 - Classes: `EventDispatcher`, `Layers`
 - Interfaces: `Event`
+
+---
+
+### `packages/fourjs/src/compat/file-loader.ts` - Hosts without the DOM (including Node) still receive the three byte counters.
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `AssetManager, binaryLoader, createTextLoader, jsonLoader, textLoader, AssetLoadOptions, AssetLoader, AssetRequestOptions` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                                               | Type   |
+| ---------------------- | ----------------------------------------------------- | ------ |
+| `./loading-manager.js` | `DefaultLoadingManager, LoadingHooks, LoadingManager` | Import |
+| `./loader-utils.js`    | `Cache`                                               | Import |
+
+**Exports:**
+
+- Classes: `Loader`, `FileLoader`
 
 ---
 
@@ -10632,22 +10885,91 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `BufferGeometry, BufferAttribute, AttributeArray, AttributeSize, GeometryIndexArray, WebglBufferUsage, edgesGeometry, setWebglGeometryUsage, wireframeGeometry` |
+| Package            | Import                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/geometry` | `BufferGeometry, BufferAttribute, AttributeSize, GeometryIndexArray, WebglBufferUsage, curveTubeGeometry, edgesGeometry, setWebglGeometryUsage, wireframeGeometry` |
+| `@fourjs/math`     | `PathFrames`                                                                                                                                                       |
 
 **Internal Dependencies:**
 
-| File                    | Imports                            | Type   |
-| ----------------------- | ---------------------------------- | ------ |
-| `../three-primitive.js` | `parseObjectGeometry`              | Import |
-| `./events.js`           | `EventDispatcher`                  | Import |
-| `./math.js`             | `MathUtils, Sphere, Box3, Vector3` | Import |
+| File                            | Imports                                                                                | Type      |
+| ------------------------------- | -------------------------------------------------------------------------------------- | --------- |
+| `../three-primitive.js`         | `parseObjectGeometry`                                                                  | Import    |
+| `../three-primitive-surface.js` | `reserve, segments`                                                                    | Import    |
+| `../three-tube.js`              | `curvePath`                                                                            | Import    |
+| `./curves.js`                   | `Curve`                                                                                | Import    |
+| `./events.js`                   | `EventDispatcher`                                                                      | Import    |
+| `./math.js`                     | `MathUtils, Sphere, Box3, Vector3`                                                     | Import    |
+| `./attributes.js`               | `BufferAttribute, Float16BufferAttribute, InstancedBufferAttribute, GeometryAttribute` | Import    |
+| `./attributes.js`               | `*`                                                                                    | Re-export |
 
 **Exports:**
 
-- Classes: `BufferAttribute`, `Float32BufferAttribute`, `BufferGeometry`, `BoxGeometry`, `PlaneGeometry`, `CircleGeometry`, `SphereGeometry`, `RingGeometry`, `CylinderGeometry`, `ConeGeometry`, `CapsuleGeometry`, `LatheGeometry`, `TorusGeometry`, `TorusKnotGeometry`, `TetrahedronGeometry`, `OctahedronGeometry`, `DodecahedronGeometry`, `IcosahedronGeometry`, `WireframeGeometry`, `EdgesGeometry`, `PolyhedronGeometry`, `TubeGeometry`
+- Classes: `BufferGeometry`, `BoxGeometry`, `PlaneGeometry`, `CircleGeometry`, `SphereGeometry`, `RingGeometry`, `CylinderGeometry`, `ConeGeometry`, `CapsuleGeometry`, `LatheGeometry`, `TorusGeometry`, `TorusKnotGeometry`, `TetrahedronGeometry`, `OctahedronGeometry`, `DodecahedronGeometry`, `IcosahedronGeometry`, `WireframeGeometry`, `EdgesGeometry`, `PolyhedronGeometry`, `TubeGeometry`
 - Interfaces: `PrimitiveConstructor`
+- Re-exports: `* from ./attributes.js`
+
+---
+
+### `packages/fourjs/src/compat/image-loaders.ts` - Probe the encoded bytes before invoking the browser's decoder. The caller
+
+**Workspace Dependencies:**
+
+| Package          | Import                                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `AssetManager, AssetLoadOptions, ImageBitmapLike, binaryLoader, createImageLoader, probeImage, DEFAULT_MAXIMUM_DECODED_BYTES` |
+
+**Internal Dependencies:**
+
+| File               | Imports                           | Type   |
+| ------------------ | --------------------------------- | ------ |
+| `./file-loader.js` | `Loader`                          | Import |
+| `./texture.js`     | `DataTexture, Texture, ByteImage` | Import |
+
+**Exports:**
+
+- Classes: `ImageLoader`, `ImageBitmapLoader`, `TextureLoader`, `DataTextureLoader`
+- Interfaces: `BitmapDecodeOptions`, `DecodedTexture`
+
+---
+
+### `packages/fourjs/src/compat/image-utils.ts` - image-utils module
+
+**Workspace Dependencies:**
+
+| Package                 | Import                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `@fourjs/math`          | `RgbaPixelBuffer`                                                                        |
+| `@fourjs/render`        | `DEFAULT_RASTER_MAXIMUM_BYTES, ImageBitmapTexture, ImageReadSurface, VideoTextureSource` |
+| `@fourjs/render-canvas` | `drawLinearImage, imageDataUrl, linearizeImageData, CanvasImageSourceData, PackedImage`  |
+
+**Exports:**
+
+- Classes: `ImageUtils`
+- Interfaces: `BrowserImage`, `FrameImage`, `ByteImage`, `Pixels`
+- Types: `TextureImage`
+- Functions: `imageSize`, `checkRaster`, `imageSurface`, `videoSurface`, `imagePixels`
+
+---
+
+### `packages/fourjs/src/compat/interpolant.ts` - interpolant module
+
+**Workspace Dependencies:**
+
+| Package             | Import                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `@fourjs/animation` | `PackedKeyframeInterpolant, PackedInterpolationOptions, PackedSample, SmoothTrackEnding` |
+
+**Internal Dependencies:**
+
+| File             | Imports                                                  | Type   |
+| ---------------- | -------------------------------------------------------- | ------ |
+| `./constants.js` | `WrapAroundEnding, ZeroCurvatureEnding, ZeroSlopeEnding` | Import |
+
+**Exports:**
+
+- Classes: `Interpolant`, `DiscreteInterpolant`, `LinearInterpolant`, `QuaternionLinearInterpolant`, `CubicInterpolant`, `BezierInterpolant`
+- Types: `BezierSettings`
 
 ---
 
@@ -10688,19 +11010,35 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/loaders.ts` - Path keeps the native curve records. Copy the controls once so an imported
+### `packages/fourjs/src/compat/loader-utils.ts` - loader-utils module
 
 **Workspace Dependencies:**
 
-| Package            | Import                     |
-| ------------------ | -------------------------- |
-| `@fourjs/assets`   | `AssetManager, jsonLoader` |
-| `@fourjs/geometry` | `parseThreeBufferGeometry` |
+| Package          | Import                            |
+| ---------------- | --------------------------------- |
+| `@fourjs/assets` | `assetDirectory, resolveAssetUri` |
+
+**Exports:**
+
+- Classes: `LoaderUtils`
+- Constants: `Cache`
+
+---
+
+### `packages/fourjs/src/compat/loaders.ts` - The bounded native parser has already validated the layout and every
+
+**Workspace Dependencies:**
+
+| Package            | Import                                       |
+| ------------------ | -------------------------------------------- |
+| `@fourjs/assets`   | `jsonLoader, AssetManager, AssetLoadOptions` |
+| `@fourjs/geometry` | `parseThreeBufferGeometry`                   |
 
 **Internal Dependencies:**
 
 | File                                  | Imports                                                                                               | Type   |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
+| `./file-loader.js`                    | `Loader`                                                                                              | Import |
 | `../hierarchy-limit.js`               | `requireHierarchyDepth`                                                                               | Import |
 | `../three-euler.js`                   | `parseThreeEuler`                                                                                     | Import |
 | `../three-primitive-surface.js`       | `PrimitiveBudget`                                                                                     | Import |
@@ -10714,13 +11052,35 @@ graph LR
 | `./lights.js`                         | `AmbientLight, DirectionalLight, HemisphereLight, PointLight, RectAreaLight, SpotLight, Fog, FogExp2` | Import |
 | `./math.js`                           | `Vector3, Sphere`                                                                                     | Import |
 | `./mesh.js`                           | `Mesh`                                                                                                | Import |
-| `./shapes.js`                         | `Path, Shape, ShapeGeometry, ExtrudeGeometry`                                                         | Import |
+| `./shapes.js`                         | `Shape, ShapeGeometry, ExtrudeGeometry`                                                               | Import |
 | `./object3d.js`                       | `Group, Object3D, Scene`                                                                              | Import |
 | `./standard.js`                       | `MeshPhysicalMaterial, MeshStandardMaterial, MeshPhysicalMaterialParameters`                          | Import |
 
 **Exports:**
 
 - Classes: `BufferGeometryLoader`, `AnimationLoader`, `ObjectLoader`
+
+---
+
+### `packages/fourjs/src/compat/loading-manager.ts` - loading-manager module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                         |
+| ---------------- | ---------------------------------------------- |
+| `@fourjs/assets` | `AssetLoadingLifecycle, AssetLoadingCallbacks` |
+
+**Internal Dependencies:**
+
+| File               | Imports  | Type               |
+| ------------------ | -------- | ------------------ |
+| `./file-loader.js` | `Loader` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `LoadingManager`
+- Interfaces: `LoadingHooks`
+- Constants: `DefaultLoadingManager`
 
 ---
 
@@ -10842,29 +11202,49 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package                 | Import                                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `@fourjs/math`          | `Rectangle2`                                                                                    |
-| `@fourjs/scene`         | `createFullscreenViewport, resolveWorldTransforms`                                              |
-| `@fourjs/render`        | `RenderTarget, setSceneFog, OUTPUT_TRANSFORM_EFFECT`                                            |
-| `@fourjs/render-webgl`  | `registerEffectPipeline, registerStandardPipeline, registerNodeMaterialPipeline, WebglRenderer` |
-| `@fourjs/render-webgpu` | `WebgpuRenderer`                                                                                |
+| Package                 | Import                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`          | `Rectangle2`                                                                                                                                   |
+| `@fourjs/scene`         | `createFullscreenViewport, resolveWorldTransforms`                                                                                             |
+| `@fourjs/render`        | `RenderTarget, setSceneFog, OUTPUT_TRANSFORM_EFFECT`                                                                                           |
+| `@fourjs/render-webgl`  | `registerEffectPipeline, registerGlShadowAtlas, registerShadowPipeline, registerStandardPipeline, registerNodeMaterialPipeline, WebglRenderer` |
+| `@fourjs/render-webgpu` | `WebgpuRenderer`                                                                                                                               |
 
 **Internal Dependencies:**
 
-| File            | Imports                                | Type               |
-| --------------- | -------------------------------------- | ------------------ |
-| `./basic.js`    | `Color, ColorRepresentation`           | Import             |
-| `./mesh.js`     | `Mesh`                                 | Import             |
-| `./object3d.js` | `Scene, Object3D`                      | Import             |
-| `./cameras.js`  | `Camera`                               | Import (type-only) |
-| `./math.js`     | `Vector2`                              | Import (type-only) |
-| `./texture.js`  | `SRGBColorSpace, LinearSRGBColorSpace` | Import             |
+| File              | Imports                                                | Type               |
+| ----------------- | ------------------------------------------------------ | ------------------ |
+| `./basic.js`      | `Color, ColorRepresentation`                           | Import             |
+| `./mesh.js`       | `Mesh, MeshSurface`                                    | Import             |
+| `./texture.js`    | `VideoTexture`                                         | Import             |
+| `./shadow-map.js` | `ShadowMap, castsShadow, drawWithShadows, ShadowLight` | Import             |
+| `./object3d.js`   | `Scene, Object3D`                                      | Import             |
+| `./cameras.js`    | `Camera`                                               | Import (type-only) |
+| `./math.js`       | `Vector2`                                              | Import (type-only) |
+| `./texture.js`    | `SRGBColorSpace, LinearSRGBColorSpace`                 | Import             |
 
 **Exports:**
 
 - Classes: `RenderTarget`, `WebGLRenderTarget`, `WebGLRenderer`
 - Interfaces: `RendererOptions`
+
+---
+
+### `packages/fourjs/src/compat/shadow-map.ts` - shadow-map module
+
+**Internal Dependencies:**
+
+| File             | Imports                                   | Type               |
+| ---------------- | ----------------------------------------- | ------------------ |
+| `./constants.js` | `PCFShadowMap, PCFSoftShadowMap`          | Import             |
+| `./lights.js`    | `DirectionalLight, PointLight, SpotLight` | Import (type-only) |
+| `./object3d.js`  | `Object3D`                                | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ShadowMap`
+- Types: `ShadowLight`
+- Functions: `castsShadow`, `drawWithShadows`
 
 ---
 
@@ -10891,18 +11271,27 @@ graph LR
 
 ### `packages/fourjs/src/compat/shapes.ts` - shapes module
 
+**Workspace Dependencies:**
+
+| Package            | Import                                                                      |
+| ------------------ | --------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `groupPathRings, isContourClockwise, signedContourArea, triangulatePolygon` |
+
 **Internal Dependencies:**
 
-| File                    | Imports                     | Type   |
-| ----------------------- | --------------------------- | ------ |
-| `./json-resources.js`   | `reference, ResourceTables` | Import |
-| `../three-primitive.js` | `parseObjectGeometry`       | Import |
-| `./geometry.js`         | `BufferGeometry`            | Import |
-| `./math.js`             | `MathUtils, Vector2`        | Import |
+| File                      | Imports                                                                                          | Type   |
+| ------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
+| `./json-resources.js`     | `reference, ResourceTables`                                                                      | Import |
+| `../three-primitive.js`   | `parseObjectGeometry`                                                                            | Import |
+| `../three-object-data.js` | `doc, id, records, vector`                                                                       | Import |
+| `./geometry.js`           | `BufferGeometry`                                                                                 | Import |
+| `./math.js`               | `MathUtils, Vector2`                                                                             | Import |
+| `./basic.js`              | `Color`                                                                                          | Import |
+| `./curves.js`             | `Curve, CurvePath, LineCurve, QuadraticBezierCurve, CubicBezierCurve, SplineCurve, EllipseCurve` | Import |
 
 **Exports:**
 
-- Classes: `Path`, `Shape`, `ShapeGeometry`, `ExtrudeGeometry`
+- Classes: `Path`, `Shape`, `ShapeUtils`, `ShapePath`, `ShapeGeometry`, `ExtrudeGeometry`
 
 ---
 
@@ -10933,25 +11322,28 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package             | Import                             |
-| ------------------- | ---------------------------------- |
-| `@fourjs/math`      | `Matrix3, Vector2, Vector3`        |
-| `@fourjs/materials` | `mapTextureUv`                     |
-| `@fourjs/render`    | `Texture, markTextureUpdateRanges` |
+| Package             | Import                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`      | `Matrix3, Vector2, Vector3`                                                                                           |
+| `@fourjs/materials` | `mapTextureUv`                                                                                                        |
+| `@fourjs/render`    | `Texture, VideoTexture, VideoFrameTexture, VideoTextureSource, DEFAULT_RASTER_MAXIMUM_BYTES, markTextureUpdateRanges` |
 
 **Internal Dependencies:**
 
-| File                           | Imports                | Type   |
-| ------------------------------ | ---------------------- | ------ |
-| `../three-texture.js`          | `textureSource`        | Import |
-| `../three-texture-sampling.js` | `wraps`                | Import |
-| `./material-id.js`             | `materialResourceUuid` | Import |
+| File                           | Imports                                                                                                                    | Type      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `../three-texture.js`          | `textureSource`                                                                                                            | Import    |
+| `../three-texture-sampling.js` | `wraps`                                                                                                                    | Import    |
+| `./material-id.js`             | `materialResourceUuid`                                                                                                     | Import    |
+| `./image-utils.js`             | `checkRaster, ImageUtils, imagePixels, imageSize, videoSurface, BrowserImage, ByteImage, FrameImage, Pixels, TextureImage` | Import    |
+| `./image-utils.js`             | `ImageUtils, BrowserImage, ByteImage, FrameImage, TextureImage`                                                            | Re-export |
 
 **Exports:**
 
-- Classes: `TextureSource`, `Texture`, `DataTexture`
-- Interfaces: `ByteImage`, `TextureMeta`
+- Classes: `TextureSource`, `Texture`, `DataTexture`, `CanvasTexture`, `VideoTexture`, `VideoFrameTexture`
+- Interfaces: `TextureMeta`
 - Constants: `UVMapping`, `RepeatWrapping`, `NearestFilter`, `LinearFilter`, `UnsignedByteType`, `NoColorSpace`
+- Re-exports: `ImageUtils`, `BrowserImage`, `ByteImage`, `FrameImage`, `TextureImage`
 
 ---
 
@@ -10959,29 +11351,56 @@ graph LR
 
 **Internal Dependencies:**
 
-| File             | Imports                                                                                                       | Type      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- | --------- |
-| `./constants.js` | `*`                                                                                                           | Re-export |
-| `./math.js`      | `*`                                                                                                           | Re-export |
-| `./geometry.js`  | `*`                                                                                                           | Re-export |
-| `./shapes.js`    | `*`                                                                                                           | Re-export |
-| `./lights.js`    | `*`                                                                                                           | Re-export |
-| `./mesh.js`      | `*`                                                                                                           | Re-export |
-| `./animation.js` | `*`                                                                                                           | Re-export |
-| `./standard.js`  | `*`                                                                                                           | Re-export |
-| `./texture.js`   | `*`                                                                                                           | Re-export |
-| `./events.js`    | `EventDispatcher, Layers, Event`                                                                              | Re-export |
-| `./object3d.js`  | `Object3D, Group, Scene`                                                                                      | Re-export |
-| `./cameras.js`   | `Camera, PerspectiveCamera, OrthographicCamera`                                                               | Re-export |
-| `./basic.js`     | `FrontSide, BackSide, DoubleSide, Color, MeshBasicMaterial, ColorRepresentation, MeshBasicMaterialParameters` | Re-export |
-| `./renderer.js`  | `WebGLRenderer, WebGLRenderTarget, RenderTarget, RendererOptions`                                             | Re-export |
-| `./raycaster.js` | `Raycaster, Intersection`                                                                                     | Re-export |
-| `./loaders.js`   | `ObjectLoader, BufferGeometryLoader, AnimationLoader`                                                         | Re-export |
-| `./controls.js`  | `Controls`                                                                                                    | Re-export |
+| File                   | Imports                                                                                                       | Type      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- | --------- |
+| `./constants.js`       | `*`                                                                                                           | Re-export |
+| `./math.js`            | `*`                                                                                                           | Re-export |
+| `./geometry.js`        | `*`                                                                                                           | Re-export |
+| `./curves.js`          | `*`                                                                                                           | Re-export |
+| `./shapes.js`          | `*`                                                                                                           | Re-export |
+| `./lights.js`          | `*`                                                                                                           | Re-export |
+| `./mesh.js`            | `*`                                                                                                           | Re-export |
+| `./animation.js`       | `*`                                                                                                           | Re-export |
+| `./standard.js`        | `*`                                                                                                           | Re-export |
+| `./texture.js`         | `*`                                                                                                           | Re-export |
+| `./image-loaders.js`   | `*`                                                                                                           | Re-export |
+| `./audio.js`           | `*`                                                                                                           | Re-export |
+| `./time.js`            | `*`                                                                                                           | Re-export |
+| `./loader-utils.js`    | `*`                                                                                                           | Re-export |
+| `./events.js`          | `EventDispatcher, Layers, Event`                                                                              | Re-export |
+| `./object3d.js`        | `Object3D, Group, Scene`                                                                                      | Re-export |
+| `./cameras.js`         | `Camera, PerspectiveCamera, OrthographicCamera`                                                               | Re-export |
+| `./basic.js`           | `FrontSide, BackSide, DoubleSide, Color, MeshBasicMaterial, ColorRepresentation, MeshBasicMaterialParameters` | Re-export |
+| `./renderer.js`        | `WebGLRenderer, WebGLRenderTarget, RenderTarget, RendererOptions`                                             | Re-export |
+| `./raycaster.js`       | `Raycaster, Intersection`                                                                                     | Re-export |
+| `./loaders.js`         | `ObjectLoader, BufferGeometryLoader, AnimationLoader`                                                         | Re-export |
+| `./controls.js`        | `Controls`                                                                                                    | Re-export |
+| `./loading-manager.js` | `LoadingManager, DefaultLoadingManager`                                                                       | Re-export |
+| `./file-loader.js`     | `Loader, FileLoader`                                                                                          | Re-export |
 
 **Exports:**
 
-- Re-exports: `* from ./constants.js`, `* from ./math.js`, `* from ./geometry.js`, `* from ./shapes.js`, `* from ./lights.js`, `* from ./mesh.js`, `* from ./animation.js`, `* from ./standard.js`, `* from ./texture.js`, `EventDispatcher`, `Layers`, `Event`, `Object3D`, `Group`, `Scene`, `Camera`, `PerspectiveCamera`, `OrthographicCamera`, `FrontSide`, `BackSide`, `DoubleSide`, `Color`, `MeshBasicMaterial`, `ColorRepresentation`, `MeshBasicMaterialParameters`, `WebGLRenderer`, `WebGLRenderTarget`, `RenderTarget`, `RendererOptions`, `Raycaster`, `Intersection`, `ObjectLoader`, `BufferGeometryLoader`, `AnimationLoader`, `Controls`
+- Re-exports: `* from ./constants.js`, `* from ./math.js`, `* from ./geometry.js`, `* from ./curves.js`, `* from ./shapes.js`, `* from ./lights.js`, `* from ./mesh.js`, `* from ./animation.js`, `* from ./standard.js`, `* from ./texture.js`, `* from ./image-loaders.js`, `* from ./audio.js`, `* from ./time.js`, `* from ./loader-utils.js`, `EventDispatcher`, `Layers`, `Event`, `Object3D`, `Group`, `Scene`, `Camera`, `PerspectiveCamera`, `OrthographicCamera`, `FrontSide`, `BackSide`, `DoubleSide`, `Color`, `MeshBasicMaterial`, `ColorRepresentation`, `MeshBasicMaterialParameters`, `WebGLRenderer`, `WebGLRenderTarget`, `RenderTarget`, `RendererOptions`, `Raycaster`, `Intersection`, `ObjectLoader`, `BufferGeometryLoader`, `AnimationLoader`, `Controls`, `LoadingManager`, `DefaultLoadingManager`, `Loader`, `FileLoader`
+
+---
+
+### `packages/fourjs/src/compat/time.ts` - time module
+
+**Workspace Dependencies:**
+
+| Package        | Import         |
+| -------------- | -------------- |
+| `@fourjs/core` | `DEV, devWarn` |
+
+**Internal Dependencies:**
+
+| File                | Imports      | Type   |
+| ------------------- | ------------ | ------ |
+| `../frame-timer.js` | `FrameTimer` | Import |
+
+**Exports:**
+
+- Classes: `Timer`, `Clock`
 
 ---
 
@@ -11612,9 +12031,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package        | Import                       |
-| -------------- | ---------------------------- |
-| `@fourjs/math` | `computePathFrames, Vector3` |
+| Package        | Import                                   |
+| -------------- | ---------------------------------------- |
+| `@fourjs/math` | `computePathFrames, PathFrames, Vector3` |
 
 **Internal Dependencies:**
 
@@ -12008,7 +12427,7 @@ graph LR
 | `./primitives-3d.js`            | `CapsuleGeometryOptions, ExtrudeGeometryOptions, MultiShapeExtrudeGeometryOptions, HeightFieldGeometryOptions, LatheGeometryOptions, Point3D, SphereGeometryOptions, TaperedGeometryOptions, CylinderGeometryOptions, TorusGeometryOptions, TubeGeometryOptions`                              | Re-export (type-only) |
 | `./primitives-3d.js`            | `capsuleGeometry, coneGeometry, cylinderGeometry, extrudeGeometry, heightFieldGeometry, latheGeometry, sphereGeometry, torusGeometry, tubeGeometry`                                                                                                                                           | Re-export             |
 | `./path.js`                     | `BooleanOp, FillRule, PathArcCommand, PathClosestPoint, PathCloseCommand, PathCommand, PathCubicCommand, PathFillRings, PathLineCommand, PathMoveCommand, PathOffsetLineCap, PathOffsetLineJoin, PathOffsetOptions, PathOptions, PathQuadraticCommand, PathSegmentCommand, PathStrokeSegment` | Re-export (type-only) |
-| `./path.js`                     | `DEFAULT_FLATTEN_TOLERANCE, MAX_SUBDIVISION_DEPTH, Path, PathStrokeSegments, booleanOp`                                                                                                                                                                                                       | Re-export             |
+| `./path.js`                     | `DEFAULT_FLATTEN_TOLERANCE, MAX_SUBDIVISION_DEPTH, Path, PathStrokeSegments, booleanOp, groupPathRings`                                                                                                                                                                                       | Re-export             |
 | `./path-spline.js`              | `appendPathSpline`                                                                                                                                                                                                                                                                            | Re-export             |
 | `./path-points.js`              | `samplePathContours, sampleSpacedPathPoints`                                                                                                                                                                                                                                                  | Re-export             |
 | `./svg-document.js`             | `SvgDocument, SvgDocumentParseOptions, SvgDocumentPath, SvgStrokeStyle, SvgViewBox`                                                                                                                                                                                                           | Re-export (type-only) |
@@ -12087,7 +12506,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `BoundingVolume`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `TorusKnotGeometryOptions`, `torusKnotGeometry`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `GeometryWorkLimitError`
+- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `BoundingVolume`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `TorusKnotGeometryOptions`, `torusKnotGeometry`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `groupPathRings`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `GeometryWorkLimitError`
 
 ---
 
@@ -30214,12 +30633,12 @@ graph LR
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
 | `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
 | `packages/physics/src/index`                     | 25 files     | 0 files    |
 | `packages/physics/src/world`                     | 18 files     | 6 files    |
 | `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
 | `packages/ui/src/index`                          | 24 files     | 0 files    |
-| `packages/assets/src/texture`                    | 3 files      | 20 files   |
 
 ---
 
@@ -30227,16 +30646,17 @@ graph LR
 
 ## Circular Dependency Analysis
 
-**16 circular dependencies detected:**
+**17 circular dependencies detected:**
 
 - **Runtime cycles**: 0 (require attention)
-- **Type-only cycles**: 16 (safe, no runtime impact)
+- **Type-only cycles**: 17 (safe, no runtime impact)
 
 ### Type-Only Circular Dependencies
 
 These cycles only involve type imports and are safe (erased at runtime):
 
 - packages/animation/src/controller.ts -> packages/animation/src/when.ts -> packages/animation/src/controller.ts
+- packages/fourjs/src/compat/file-loader.ts -> packages/fourjs/src/compat/loading-manager.ts -> packages/fourjs/src/compat/file-loader.ts
 - packages/geometry/src/path.ts -> packages/geometry/src/path-boolean.ts -> packages/geometry/src/path.ts
 - packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts -> packages/math/src/vector3.ts -> packages/math/src/quaternion.ts -> packages/math/src/matrix4.ts
 - packages/math/src/vector3.ts -> packages/math/src/quaternion.ts -> packages/math/src/vector3.ts
@@ -30245,8 +30665,7 @@ These cycles only involve type imports and are safe (erased at runtime):
 - packages/math/src/matrix3.ts -> packages/math/src/vector2.ts -> packages/math/src/matrix3.ts
 - packages/math/src/matrix4.ts -> packages/math/src/matrix3.ts -> packages/math/src/matrix4.ts
 - packages/physics/src/solver-registry.ts -> packages/physics/src/world.ts -> packages/physics/src/solver-registry.ts
-- packages/render/src/render-target.ts -> packages/render/src/render-target-bytes.ts -> packages/render/src/render-target.ts
-- ... and 6 more
+- ... and 7 more
 
 ---
 
@@ -30327,17 +30746,17 @@ graph TD
     end
 
     subgraph Packages/fourjs/compat
-        N55[OrbitControls]
-        N56[geometry-loader]
-        N57[PLYLoader]
-        N58[STLLoader]
-        N59[XYZLoader]
-        N60[ImprovedNoise]
-        N61[SimplexNoise]
-        N62[aliases]
-        N63[animation]
-        N64[basic]
-        N65[...23 more]
+        N55[MapControls]
+        N56[OrbitControls]
+        N57[TransformControls]
+        N58[GLTFExporter]
+        N59[geometry-loader]
+        N60[gltf-scene]
+        N61[gltf-surface]
+        N62[GLTFLoader]
+        N63[PLYLoader]
+        N64[STLLoader]
+        N65[...40 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -30683,9 +31102,11 @@ graph TD
     N42 --> N40
     N42 --> N41
     N49 --> N48
-    N57 --> N56
-    N58 --> N56
-    N59 --> N56
+    N55 --> N56
+    N60 --> N61
+    N62 --> N60
+    N63 --> N59
+    N64 --> N59
     N67 --> N47
     N70 --> N51
     N71 --> N45
@@ -30727,8 +31148,6 @@ graph TD
     N121 --> N119
     N121 --> N120
     N129 --> N128
-    N134 --> N135
-    N134 --> N139
 ```
 
 ---
@@ -30739,21 +31158,21 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1492   |
+| Total TypeScript Files  | 1509   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 470351 |
-| Total Exports           | 9748   |
-| Total Re-exports        | 5225   |
-| Total Classes           | 747    |
-| Total Interfaces        | 1806   |
-| Total Functions         | 2620   |
+| Total Lines of Code     | 475853 |
+| Total Exports           | 9830   |
+| Total Re-exports        | 5243   |
+| Total Classes           | 804    |
+| Total Interfaces        | 1815   |
+| Total Functions         | 2631   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1437   |
+| Type-only Imports       | 1445   |
 | Runtime Circular Deps   | 0      |
-| Type-only Circular Deps | 16     |
+| Type-only Circular Deps | 17     |
 
 ---
 
-_Last Updated_: 2026-12-30
+_Last Updated_: 2026-12-31
 _Version_: 0.0.0

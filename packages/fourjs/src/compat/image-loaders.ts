@@ -1,0 +1,298 @@
+import {
+  AssetManager,
+  type AssetLoadOptions,
+  type ImageBitmapLike,
+  binaryLoader,
+  createImageLoader,
+  probeImage,
+  DEFAULT_MAXIMUM_DECODED_BYTES,
+} from "@fourjs/assets";
+import { Loader } from "./file-loader.js";
+import { DataTexture, Texture, type ByteImage } from "./texture.js";
+
+type Progress = Parameters<Loader["load"]>[2];
+type Errors = Parameters<Loader["load"]>[3];
+type ImageView = {
+  width: number;
+  height: number;
+  naturalWidth: number;
+  naturalHeight: number;
+  crossOrigin: string | null;
+  src: string;
+  decode(): Promise<void>;
+};
+type ElementImage = typeof globalThis extends { Image: new () => infer I }
+  ? I
+  : ImageView;
+type BitmapImage = typeof globalThis extends { ImageBitmap: new () => infer I }
+  ? I
+  : ImageBitmapLike;
+
+function createElement(policy: string) {
+  const { Image } = globalThis as { Image?: new () => ElementImage };
+  if (!Image) throw new Error("Image loading needs a browser image element.");
+  const image = new Image();
+  image.crossOrigin = policy === "use-credentials" ? policy : "anonymous";
+  return image;
+}
+
+// Probe the encoded bytes before invoking the browser's decoder. The caller
+// keeps the decoded result even when the request's temporary manager closes.
+async function decode<T extends ImageBitmapLike>(
+  url: string,
+  assets: AssetManager<AbortSignal>,
+  options: AssetLoadOptions,
+  read: (blob: Blob) => Promise<T>,
+): Promise<T> {
+  const bytes = await assets.load(url, binaryLoader, options);
+  const loader = createImageLoader((data) => read(new Blob([data])), {
+    probe: probeImage,
+    requireProbe: true,
+  });
+  const result = await loader.load(new Response(bytes), url);
+  return result.bitmap as T;
+}
+
+async function loadElement(
+  image: ElementImage,
+  url: string,
+  assets: AssetManager<AbortSignal>,
+  options: AssetLoadOptions,
+) {
+  await decode(url, assets, options, async (blob) => {
+    const local = URL.createObjectURL(blob);
+    try {
+      image.src = local;
+      await image.decode();
+      return {
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+        close: () => {
+          image.src = "";
+        },
+      };
+    } finally {
+      URL.revokeObjectURL(local);
+    }
+  });
+  return image;
+}
+
+abstract class RasterLoader<T> extends Loader<T> {
+  protected override get includeCredentials() {
+    return this.withCredentials || this.crossOrigin === "use-credentials";
+  }
+}
+
+/** Read a raster image into a browser image element with bounded transport and decoding. */
+export class ImageLoader extends RasterLoader<ElementImage> {
+  override load(
+    url: string,
+    onLoad?: (image: ElementImage) => void,
+    onProgress?: Progress,
+    onError?: Errors,
+  ): ElementImage {
+    const image = createElement(this.crossOrigin);
+    void this.request(
+      url,
+      onLoad,
+      onProgress,
+      onError ?? console.error,
+      (url, assets, options) => loadElement(image, url, assets, options),
+      () => {
+        image.src = "";
+      },
+    );
+    return image;
+  }
+}
+
+/** Platform image bitmap settings, also available to applications built without lib.dom. */
+export interface BitmapDecodeOptions {
+  imageOrientation?: "from-image" | "flipY" | "none";
+  premultiplyAlpha?: "none" | "premultiply" | "default";
+  colorSpaceConversion?: "none" | "default";
+  resizeWidth?: number;
+  resizeHeight?: number;
+  resizeQuality?: "pixelated" | "low" | "medium" | "high";
+}
+
+/** Decode a raster to a caller-owned bitmap. Close the bitmap after use. */
+export class ImageBitmapLoader extends RasterLoader<BitmapImage> {
+  readonly isImageBitmapLoader = true;
+  options: BitmapDecodeOptions = { imageOrientation: "none" };
+  /** Set options for subsequently started operations. */
+  setOptions(options: BitmapDecodeOptions): this {
+    this.options = { ...options };
+    return this;
+  }
+  protected override fetchAndParse(
+    url: string,
+    assets: AssetManager<AbortSignal>,
+    options: AssetLoadOptions,
+  ) {
+    const settings = { ...this.options };
+    const { createImageBitmap } = globalThis as {
+      createImageBitmap?: (
+        blob: Blob,
+        options: BitmapDecodeOptions,
+      ) => Promise<BitmapImage>;
+    };
+    if (!createImageBitmap)
+      throw new Error("ImageBitmap loading needs createImageBitmap.");
+    return decode(url, assets, options, async (blob) => {
+      if (
+        settings.resizeWidth !== undefined ||
+        settings.resizeHeight !== undefined
+      ) {
+        const header = probeImage(await blob.arrayBuffer())!;
+        const w =
+          settings.resizeWidth ??
+          Math.ceil((header.width * settings.resizeHeight!) / header.height);
+        const h =
+          settings.resizeHeight ??
+          Math.ceil((header.height * settings.resizeWidth!) / header.width);
+        if (
+          !Number.isSafeInteger(w) ||
+          !Number.isSafeInteger(h) ||
+          w < 1 ||
+          h < 1 ||
+          w * h * 4 > DEFAULT_MAXIMUM_DECODED_BYTES
+        )
+          throw new RangeError("Invalid image resize dimensions.");
+      }
+      return createImageBitmap(blob, settings);
+    });
+  }
+  override load(
+    url: string,
+    onLoad?: (bitmap: BitmapImage) => void,
+    onProgress?: Progress,
+    onError?: Errors,
+  ) {
+    void this.request(
+      url,
+      onLoad,
+      onProgress,
+      onError ?? console.error,
+      undefined,
+      (bitmap) => bitmap.close(),
+    );
+  }
+}
+
+/** Supply a bindable texture immediately, uploading decoded pixels when ready. */
+export class TextureLoader extends RasterLoader<Texture> {
+  override load(
+    url: string,
+    onLoad?: (texture: Texture) => void,
+    onProgress?: Progress,
+    onError?: Errors,
+  ): Texture {
+    const texture = new Texture();
+    let image: ElementImage;
+    void this.request(
+      url,
+      () => {
+        texture.image = image;
+        texture.needsUpdate = true;
+        onLoad?.(texture);
+      },
+      onProgress,
+      onError ?? console.error,
+      async (url, assets, options) => {
+        image = createElement(this.crossOrigin);
+        await loadElement(image, url, assets, options);
+        return texture;
+      },
+      () => {
+        image.src = "";
+      },
+    );
+    return texture;
+  }
+}
+
+/** Parsed image and sampler settings for a packed unsigned-byte texture. */
+export interface DecodedTexture {
+  image?: ByteImage;
+  width?: number;
+  height?: number;
+  data?: Uint8Array;
+  wrapS?: number;
+  wrapT?: number;
+  magFilter?: number;
+  minFilter?: number;
+  format?: number;
+  type?: number;
+  colorSpace?: string;
+  flipY?: boolean;
+  generateMipmaps?: boolean;
+  anisotropy?: number;
+}
+
+/** Base for format-specific packed byte decoders. Override parse to interpret file bytes. */
+export class DataTextureLoader extends Loader<DataTexture> {
+  /** Allocate a texture before the file arrives. */
+  createDataTexture(): DataTexture {
+    return new DataTexture();
+  }
+  /** Override in the file format loader. */
+  parse(_data: ArrayBuffer): DecodedTexture {
+    throw new TypeError("A data texture loader must implement parse.");
+  }
+  override load(
+    url: string,
+    onLoad?: (texture: DataTexture, info: DecodedTexture) => void,
+    onProgress?: Progress,
+    onError?: Errors,
+  ): DataTexture {
+    const texture = this.createDataTexture();
+    let info: DecodedTexture;
+    void this.request(
+      url,
+      (result) => {
+        const { image, width, height, data } = info;
+        const source =
+          image ??
+          (width !== undefined && height !== undefined && data
+            ? { width, height, data }
+            : null);
+        if (
+          !source?.data ||
+          !(source.data instanceof Uint8Array) ||
+          source.data.byteLength > DEFAULT_MAXIMUM_DECODED_BYTES
+        )
+          throw new TypeError("Expected packed unsigned-byte texture pixels.");
+        const settings = {
+          image: source,
+          wrapS: info.wrapS,
+          wrapT: info.wrapT,
+          magFilter: info.magFilter,
+          minFilter: info.minFilter,
+          format: info.format,
+          type: info.type,
+          anisotropy: info.anisotropy,
+          colorSpace: info.colorSpace,
+          flipY: info.flipY,
+          generateMipmaps: info.generateMipmaps,
+        };
+        // Validate before changing the placeholder. A material may be drawing it already.
+        const candidate = new DataTexture();
+        candidate.setValues(texture);
+        candidate.setValues(settings);
+        candidate.validate();
+        texture.setValues(settings);
+        texture.needsUpdate = true;
+        onLoad?.(result, info);
+      },
+      onProgress,
+      onError ?? console.error,
+      async (url, assets, options) => {
+        info = this.parse(await assets.load(url, binaryLoader, options));
+        return texture;
+      },
+    );
+    return texture;
+  }
+}

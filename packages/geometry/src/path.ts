@@ -2893,11 +2893,22 @@ function splitSubpaths(commands: readonly PathCommand[]): CommandSubpath[] {
 // Flattening (§52's "adaptive curve subdivision", delegated to §51)
 // ---------------------------------------------------------------------------
 
-/** Classifies owned sampled point arrays into filled regions without changing their order. */
+/**
+ * Classifies sampled subpaths using the same winding and crossing tests as Path.fillRings.
+ * Pass owned point arrays. A repeated closing vertex is removed in place. Uncut rings
+ * retain their array identity so a caller can recover the original curve controls.
+ */
 export function groupPathRings(
   subpaths: readonly { points: Point2D[] }[],
   fillRule: FillRule,
 ): PathFillRings[] {
+  if (fillRule !== "nonzero" && fillRule !== "even-odd")
+    throw new RangeError("Unknown fill rule.");
+  for (const { points } of subpaths)
+    for (const { x, y } of points) {
+      requireFinite("x", x);
+      requireFinite("y", y);
+    }
   resetFillWork();
   const prepared = prepareFillRings(subpaths);
   if (prepared.rings.length === 0) {

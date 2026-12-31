@@ -40,6 +40,12 @@ export const allowlist = [
     reason: "Typechecks a client whose compiler paths map three to fourJS.",
   },
   {
+    file: "tests/fixtures/compat-addons.mts",
+    specifier: "three",
+    reason:
+      "Checks controls and model exchange declarations through exact fourJS aliases.",
+  },
+  {
     file: "packages/fourjs/tests/fixtures/migrating-scene.mjs",
     specifier: "three",
     reason: "Runs an unchanged client whose aliases map three to fourJS.",

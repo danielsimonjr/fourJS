@@ -6965,3 +6965,19 @@ Store optional outgoing modes per key. Missing modes preserve the original linea
 ### 2026-12-30 — glTF import ownership
 
 The animation target table includes nodes outside the active glTF scene. Restrict editor clip ranges to reachable nodes. Detach scenes before calling `dispose()` on the instance returned by `instantiateGltf()`. Its meshes and generated materials are local. Shared geometry and textures belong to all live instances of one parsed asset. Release the parsed asset separately and retain responsibility for any caller-supplied replacements.
+
+### 2026-12-30 — Compatibility adapters for scene applications
+
+Keep compatibility routes exact and backed by fourJS implementations. The [additional client](tests/fixtures/compat-addons.mts) runs through compiler aliases alongside the separately verified r187 fixture. The glTF compatibility adapter supports triangle meshes with transform animation. Direct callers needing morph weights, skinning or cubic tracks can use the native APIs. Renderer shadow settings are scoped to one draw and must preserve per-light state when renderers share a scene.
+
+### 2026-12-30 — Authoring through the optional compatibility entry points
+
+Keep spatial and planar curve inputs distinct when restoring Object JSON. The editable path uses typed control points while its serialized form uses arrays. Native contour grouping consumes the sampled arrays, so only pass owned copies. Clamped attributes share a native unsigned-byte view. Bézier handles use absolute control times and values, including during trim, scale and additive conversion.
+
+### 2026-12-30 — Compatibility resources
+
+Keep decoding behind native byte and dimension checks, and publish results only after the final cancellation check. Browser textures, audio contexts and cache entries have separate lifetimes. Test frame changes by comparing WebGL target pixels and audio by rendering an offline context in Chromium.
+
+### 2026-12-30 — Editable glTF resources
+
+The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
