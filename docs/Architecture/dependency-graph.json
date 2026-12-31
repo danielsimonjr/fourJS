@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-31",
-    "totalFiles": 1535,
+    "totalFiles": 1537,
     "totalModules": 33,
-    "totalExports": 9905
+    "totalExports": 9923
   },
   "entryPoints": [
     {
@@ -73406,6 +73406,31 @@
             "file": "./diff-editor.js",
             "imports": ["DiffEditor", "createDiffEditor"],
             "reExport": true
+          },
+          {
+            "file": "./language/markdown-language-service.js",
+            "imports": [
+              "analyzeMarkdownText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "MarkdownAnalysisResult",
+              "MarkdownHeading",
+              "MarkdownLanguageFeaturesHandle",
+              "MarkdownLanguageFeaturesOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./language/python-language-service.js",
+            "imports": [
+              "analyzePythonText",
+              "registerPythonLanguageFeatures",
+              "PythonAnalysisResult",
+              "PythonDeclaration",
+              "PythonLanguageFeaturesHandle",
+              "PythonLanguageFeaturesOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -73860,6 +73885,19 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions",
           "editor"
         ],
         "reExported": [
@@ -74312,7 +74350,20 @@
           "ResolvedDiffEditorOptions",
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
-          "createDiffEditor"
+          "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions"
         ],
         "constants": ["editor"]
       },
@@ -75573,6 +75624,80 @@
         "functions": ["getDefaultLanguageRegistry"],
         "constants": ["languages"]
       },
+      "packages/ui/src/editor/language/markdown-language-service.ts": {
+        "description": "Pure TypeScript built-in Markdown language service for `@fourjs/ui/editor`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol",
+              "ILink"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ],
+        "interfaces": [
+          "MarkdownHeading",
+          "MarkdownAnalysisResult",
+          "MarkdownLanguageFeaturesOptions",
+          "MarkdownLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ]
+      },
       "packages/ui/src/editor/language/monarch-grammars.ts": {
         "description": "Built-in Monarch language grammars (`plaintext`, `javascript`, `typescript`,",
         "externalDependencies": [],
@@ -75737,6 +75862,67 @@
           "CodeActionTriggerType"
         ],
         "constants": ["CodeActionKind"]
+      },
+      "packages/ui/src/editor/language/python-language-service.ts": {
+        "description": "Pure TypeScript built-in Python language service for `@fourjs/ui/editor`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["analyzePythonText", "registerPythonLanguageFeatures"],
+        "interfaces": [
+          "PythonDeclaration",
+          "PythonAnalysisResult",
+          "PythonLanguageFeaturesOptions",
+          "PythonLanguageFeaturesHandle"
+        ],
+        "functions": ["analyzePythonText", "registerPythonLanguageFeatures"]
       },
       "packages/ui/src/editor/language/semantic-tokens.ts": {
         "description": "LSP/Monaco semantic tokens delta decoder and syntax token overlay controller",
@@ -80075,9 +80261,11 @@
           "packages/ui/src/editor/language/language-registry-store.ts",
           "packages/ui/src/editor/language/language-registry.ts",
           "packages/ui/src/editor/language/languages-facade.ts",
+          "packages/ui/src/editor/language/markdown-language-service.ts",
           "packages/ui/src/editor/language/monarch-grammars.ts",
           "packages/ui/src/editor/language/monarch-tokenizer.ts",
           "packages/ui/src/editor/language/provider-types.ts",
+          "packages/ui/src/editor/language/python-language-service.ts",
           "packages/ui/src/editor/language/semantic-tokens.ts",
           "packages/ui/src/editor/language/snippets.ts",
           "packages/ui/src/editor/language/themes.ts",
@@ -80144,18 +80332,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1535,
+    "totalTypeScriptFiles": 1537,
     "totalModules": 33,
-    "totalLinesOfCode": 481642,
-    "totalExports": 9905,
+    "totalLinesOfCode": 483013,
+    "totalExports": 9923,
     "totalClasses": 853,
-    "totalInterfaces": 1834,
-    "totalFunctions": 2651,
+    "totalInterfaces": 1842,
+    "totalFunctions": 2656,
     "totalTypeGuards": 73,
     "totalEnums": 25,
     "totalConstants": 1180,
-    "totalReExports": 5243,
-    "totalTypeOnlyImports": 1461,
+    "totalReExports": 5256,
+    "totalTypeOnlyImports": 1466,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

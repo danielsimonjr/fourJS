@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4462
+  totalFiles: 4465
   totalModules: 6
-  totalExports: 14700
+  totalExports: 14726
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14263,11 +14263,17 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - BoxGeometry
+            - BufferGeometry
+            - Cache
+            - Color
+            - DirectionalLight
+            - Float32BufferAttribute
             - Mesh
             - MeshBasicMaterial
             - PerspectiveCamera
             - Raycaster
             - Scene
+            - Uint8BufferAttribute
             - Vector3
           typeOnly: false
         - file: packages/fourjs/src/compat/addons/webxr/VRButton.ts
@@ -42854,6 +42860,30 @@ modules:
             - Range
             - Selection
             - Uri
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-markdown-python-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CompletionTriggerKind
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - TextModel
+            - analyzeMarkdownText
+            - analyzePythonText
+            - formatMarkdownText
+            - registerMarkdownLanguageFeatures
+            - registerPythonLanguageFeatures
+          typeOnly: false
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - CancellationTokenSource
           typeOnly: false
       exports: []
     packages/ui/tests/editor-markers.test.ts:
@@ -126096,6 +126126,25 @@ modules:
             - DiffEditor
             - createDiffEditor
           typeOnly: false
+        - file: packages/ui/src/editor/language/markdown-language-service.ts
+          imports:
+            - analyzeMarkdownText
+            - formatMarkdownText
+            - registerMarkdownLanguageFeatures
+            - MarkdownAnalysisResult
+            - MarkdownHeading
+            - MarkdownLanguageFeaturesHandle
+            - MarkdownLanguageFeaturesOptions
+          typeOnly: false
+        - file: packages/ui/src/editor/language/python-language-service.ts
+          imports:
+            - analyzePythonText
+            - registerPythonLanguageFeatures
+            - PythonAnalysisResult
+            - PythonDeclaration
+            - PythonLanguageFeaturesHandle
+            - PythonLanguageFeaturesOptions
+          typeOnly: false
         - file: packages/ui/src/editor/code-editor.ts
           imports:
             - createEditor
@@ -126605,6 +126654,19 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
+        - MarkdownAnalysisResult
+        - MarkdownHeading
+        - MarkdownLanguageFeaturesHandle
+        - MarkdownLanguageFeaturesOptions
+        - analyzePythonText
+        - registerPythonLanguageFeatures
+        - PythonAnalysisResult
+        - PythonDeclaration
+        - PythonLanguageFeaturesHandle
+        - PythonLanguageFeaturesOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -127555,6 +127617,64 @@ modules:
       exports:
         - getDefaultLanguageRegistry
         - languages
+    packages/ui/src/editor/language/markdown-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+            - ILink
+          typeOnly: false
+      exports:
+        - MarkdownHeading
+        - MarkdownAnalysisResult
+        - MarkdownLanguageFeaturesOptions
+        - MarkdownLanguageFeaturesHandle
+        - analyzeMarkdownText
+        - formatMarkdownText
+        - registerMarkdownLanguageFeatures
     packages/ui/src/editor/language/monarch-grammars.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -127688,6 +127808,59 @@ modules:
         - LinkProvider
         - DocumentSemanticTokensProvider
         - DocumentRangeSemanticTokensProvider
+    packages/ui/src/editor/language/python-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemKind
+            - DocumentHighlightKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentHighlight
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - PythonDeclaration
+        - PythonAnalysisResult
+        - PythonLanguageFeaturesOptions
+        - PythonLanguageFeaturesHandle
+        - analyzePythonText
+        - registerPythonLanguageFeatures
     packages/ui/src/editor/language/semantic-tokens.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131343,19 +131516,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4462
-  totalSourceFiles: 4462
+  totalTypeScriptFiles: 4465
+  totalSourceFiles: 4465
   totalModules: 6
-  totalLinesOfCode: 1158335
-  totalExports: 14700
+  totalLinesOfCode: 1160326
+  totalExports: 14726
   entryRoots: 108
-  reachableFiles: 1533
+  reachableFiles: 1535
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2224
+  totalTypeOnlyImports: 2229
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131364,12 +131537,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 876
-  totalInterfaces: 2007
-  totalFunctions: 3761
+  totalInterfaces: 2015
+  totalFunctions: 3766
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5322
+  totalReExports: 5335
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131480,7 +131653,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1533
+  reachableCount: 1535
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs
