@@ -7,38 +7,15 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 221,
-    "unreferencedAnywhereCount": 25,
-    "referencedInModuleCount": 196,
+    "unusedExportCount": 201,
+    "unreferencedAnywhereCount": 12,
+    "referencedInModuleCount": 189,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
   "unreferencedAnywhere": {
     "packages/assets/src/jxl-vardct-dequant.ts": ["JXL_DEFAULT_M_LF"],
     "packages/assets/src/jxl-vardct-transforms.ts": ["JxlAcStrategyId"],
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts": [
-      "createArchiveResolver",
-      "isZipBuffer",
-      "readMtlxArchive"
-    ],
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts": [
-      "MaterialXDocument"
-    ],
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts": [
-      "createStrictInterfaceValidator"
-    ],
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts": [
-      "MaterialXSurfaceMappings",
-      "getSupportedSurfaceCategories",
-      "mappedGltfPbrInputs",
-      "mappedOpenPbrInputs",
-      "mappedStandardSurfaceInputs"
-    ],
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts": [
-      "getComponentCountForType",
-      "normalizeSpaceName",
-      "resolveTextureAddressMode"
-    ],
     "packages/render-webgl/src/gl-program.ts": [
       "JOINTS1_ATTRIBUTE_LOCATION",
       "WEIGHTS1_ATTRIBUTE_LOCATION"
@@ -70,29 +47,6 @@
     },
     "packages/assets/src/jxl-vardct-transforms.ts": {
       "JxlAcStrategyId": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/assets/src/jxl-vardct-transforms.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JxlAcStrategyId' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts": {
-      "createArchiveResolver": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'createArchiveResolver' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "isZipBuffer": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'isZipBuffer' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "readMtlxArchive": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'readMtlxArchive' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts": {
-      "MaterialXDocument": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'MaterialXDocument' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts": {
-      "createStrictInterfaceValidator": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'createStrictInterfaceValidator' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts": {
-      "MaterialXSurfaceMappings": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'MaterialXSurfaceMappings' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "getSupportedSurfaceCategories": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'getSupportedSurfaceCategories' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "mappedGltfPbrInputs": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'mappedGltfPbrInputs' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "mappedOpenPbrInputs": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'mappedOpenPbrInputs' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "mappedStandardSurfaceInputs": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'mappedStandardSurfaceInputs' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
-    },
-    "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts": {
-      "getComponentCountForType": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'getComponentCountForType' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "normalizeSpaceName": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'normalizeSpaceName' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
-      "resolveTextureAddressMode": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'resolveTextureAddressMode' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
     },
     "packages/render-webgl/src/gl-program.ts": {
       "JOINTS1_ATTRIBUTE_LOCATION": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'packages/render-webgl/src/gl-program.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'JOINTS1_ATTRIBUTE_LOCATION' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
@@ -242,17 +196,10 @@
     ],
     "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts": [
       "MaterialXSurfaceInputs",
-      "MaterialXSurfaceMapper",
-      "applyGltfPbrSurface",
-      "applyOpenPbrSurface",
-      "applyStandardSurface",
-      "applySurfaceUnlit",
-      "surfaceMapperRegistry"
+      "MaterialXSurfaceMapper"
     ],
     "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts": [
-      "TEXTURE_ADDRESS_MODE_WRAPPING",
-      "WrappingMode",
-      "isBooleanNode"
+      "WrappingMode"
     ],
     "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts": [
       "MaterialXCompileContext",

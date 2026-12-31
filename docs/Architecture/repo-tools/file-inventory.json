@@ -5767,84 +5767,84 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 69
+      "loc": 70
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 367
+      "loc": 364
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 114
+      "loc": 125
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 107
+      "loc": 110
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 48
+      "loc": 50
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 587
+      "loc": 612
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 42
+      "loc": 43
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 293
+      "loc": 317
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 384
+      "loc": 396
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 130
+      "loc": 135
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 102
+      "loc": 95
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 219
+      "loc": 227
     },
     {
       "file": "packages/fourjs/src/compat/addons/math/ImprovedNoise.ts",
@@ -8308,7 +8308,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 673
+      "loc": 1002
     },
     {
       "file": "packages/fourjs/tests/compat-math.test.mjs",

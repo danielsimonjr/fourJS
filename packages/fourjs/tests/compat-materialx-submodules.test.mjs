@@ -5,6 +5,7 @@ import {
   ClampToEdgeWrapping,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  MeshStandardMaterial,
   MirroredRepeatWrapping,
   RepeatWrapping,
 } from "../src/compat/three.js";
@@ -694,5 +695,308 @@ describe("three/addons/loaders/materialx/* compatibility modules", () => {
     unlitMat.dispose();
     missingMat.dispose();
     custom.dispose();
+  });
+
+  it("covers fallback, non-physical, boolean, and edge branches across materialx submodules", () => {
+    // MaterialXHextile array + empty fallback + default contrast
+    const hexArr = mxHextileCoord([0.2, 0.8], 2, 0.5, [0.1, 0.2]);
+    expect(buildType(hexArr.uv1)).toBe("vec2");
+    const hexEmpty = mxHextileCoord([], 1, 0, []);
+    expect(buildType(hexEmpty.w1)).toBe("float");
+    expect(buildType(mxHextileComputeBlendWeights([]))).toBe("vec3");
+
+    // MaterialXInterfaceValidation default args, explicit nodeDef, omitted inputs/name
+    const defaultValidator = createStrictInterfaceValidator();
+    expect(
+      defaultValidator.validateNode(
+        { category: "custom_only", inputs: [{ name: "a" }] },
+        {
+          name: "ND_custom_only",
+          category: "custom_only",
+          type: "float",
+          inputs: [{ name: "a", type: "float" }],
+          outputs: [{ name: "out", type: "float" }],
+        },
+      ),
+    ).toBe(true);
+    expect(defaultValidator.validateNode({ category: "add" })).toBe(true);
+    expect(
+      defaultValidator.validateNode({
+        category: "add",
+        inputs: [{ name: "invalid_port" }],
+      }),
+    ).toBe(false);
+    expect(defaultValidator.validatePort("unknown_cat", "x")).toBe(false);
+    expect(defaultValidator.validatePort("add", "invalid_port")).toBe(false);
+
+    // MaterialXParser empty document, default root attrs, port metadata, text content
+    expect(() => parseMaterialXText("   ")).toThrow(
+      /Incomplete model XML|Empty MaterialX/i,
+    );
+    const minimalXml = `<?xml version="1.0"?>
+<materialx>
+  <nodedef>
+    <input type="float" />
+  </nodedef>
+  <nodegraph name="NG_empty" />
+  <nodegraph>
+    <constant type="float" />
+  </nodegraph>
+  <constant name="C_top" type="float">
+    <input name="value" type="float" value="1.25" colorspace="srgb_texture" channels="r" />
+    text-body
+  </constant>
+  <custom_surface name="SR_custom" type="surfaceshader">
+    <input name="flag" type="boolean" value="true" />
+    <input name="badnum" type="float" value="not_a_number" />
+    <input name="missing_ref" type="float" nodename="NO_SUCH_NODE" />
+  </custom_surface>
+  <custom_disp name="DP_custom" type="displacementshader">
+    <input name="displacement" type="float" value="0.1" />
+  </custom_disp>
+  <surfacematerial name="M_custom_surf" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="SR_custom" />
+    <input name="displacementshader" type="displacementshader" nodename="DP_missing" />
+  </surfacematerial>
+</materialx>`;
+    const parsedMinimal = parseMaterialXText(minimalXml);
+    const minimalTree = parseMaterialXNodeTree(parsedMinimal);
+    expect(minimalTree.version).toBe("1.38");
+    expect(minimalTree.colorspace).toBe("lin_rec709");
+    expect(minimalTree.fileprefix).toBe("");
+    expect(minimalTree.shaders).toHaveLength(2);
+    expect(
+      minimalTree.nodes.find((n) => n.name === "C_top")?.inputs[0]?.colorspace,
+    ).toBe("srgb_texture");
+    expect(
+      minimalTree.nodes.find((n) => n.name === "C_top")?.inputs[0]?.channels,
+    ).toBe("r");
+
+    // MaterialXCompileRegistry literal types, unnamed ports, resolveInput override, no-log fallback
+    const registry = createMaterialXCompileRegistry();
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          type: "boolean",
+          inputs: [{ name: "value", type: "boolean", value: "1" }],
+        }),
+      ),
+    ).toBe("float");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          type: "boolean",
+          inputs: [{ name: "value", type: "boolean", value: "false" }],
+        }),
+      ),
+    ).toBe("float");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          type: "vector2",
+          inputs: [{ name: "value", type: "vector2", value: "bad" }],
+        }),
+      ),
+    ).toBe("vec2");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          type: "vector3",
+          inputs: [{ name: "value", type: "vector3", value: "0.5" }],
+        }),
+      ),
+    ).toBe("vec3");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          type: "vector4",
+          inputs: [{ name: "value", type: "vector4", value: "0.5" }],
+        }),
+      ),
+    ).toBe("vec4");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          inputs: [
+            { type: "float", value: "9" },
+            { name: "value", value: "0.1, 0.2" },
+          ],
+        }),
+      ),
+    ).toBe("vec2");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          inputs: [{ name: "value", value: "0.1, 0.2, 0.3" }],
+        }),
+      ),
+    ).toBe("vec3");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, {
+          category: "constant",
+          inputs: [{ name: "value", value: "0.1, 0.2, 0.3, 0.4" }],
+        }),
+      ),
+    ).toBe("vec4");
+    expect(
+      buildType(
+        compileNodeFromRegistry(
+          registry,
+          { category: "add", inputs: [{ name: "in1" }, { name: "in2" }] },
+          { resolveInput: () => float(3) },
+        ),
+      ),
+    ).toBe("float");
+    expect(
+      buildType(compileNodeFromRegistry(registry, { category: "constant" })),
+    ).toBe("float");
+    expect(
+      buildType(
+        compileNodeFromRegistry(registry, { category: "unknown_no_log" }),
+      ),
+    ).toBe("float");
+
+    // MaterialXSurfaceMappings non-physical materials, scalar/bool/array inputs, default branches
+    const basicMat = new MeshBasicMaterial();
+    const standardMat = new MeshStandardMaterial();
+    const physMat = new MeshPhysicalMaterial();
+    applyStandardSurface(basicMat, {
+      base: true,
+      base_color: 0.5,
+      coat: false,
+      transmission: 0,
+      opacity: 0.9,
+    });
+    expect(basicMat.opacity).toBeCloseTo(0.9);
+    expect(basicMat.transparent).toBe(true);
+    applyStandardSurface(standardMat, {
+      base: Number.NaN,
+      base_color: [0.3, 0.4, 0.5],
+      metalness: [0.2],
+      specular_roughness: 0.6,
+    });
+    expect(standardMat.metalness).toBeCloseTo(0.2);
+    applyStandardSurface(physMat, {
+      transmission: 0,
+      transmission_depth: 0,
+      thin_film_thickness: 0,
+    });
+    expect(physMat.thickness).toBe(0);
+    expect(physMat.attenuationDistance).toBe(Infinity);
+    applyStandardSurface(physMat, {
+      transmission: 0.4,
+      transmission_depth: 2.5,
+    });
+    expect(physMat.thickness).toBeCloseTo(2.5);
+    expect(physMat.attenuationDistance).toBeCloseTo(2.5);
+
+    applyOpenPbrSurface(basicMat, {
+      geometry_opacity: 1,
+      transmission_weight: 0,
+    });
+    expect(basicMat.transparent).toBe(false);
+    applyOpenPbrSurface(standardMat, { base_metalness: 0.3 });
+    expect(standardMat.metalness).toBeCloseTo(0.3);
+    applyOpenPbrSurface(physMat, {
+      transmission_weight: 0.5,
+      transmission_depth: 0,
+      transmission_dispersion_scale: 0,
+    });
+    expect(physMat.thickness).toBe(1);
+    expect(physMat.dispersion).toBe(0);
+    applyOpenPbrSurface(physMat, {
+      transmission_weight: 0.5,
+      transmission_depth: 2,
+      geometry_thin_walled: true,
+    });
+    expect(physMat.thickness).toBe(0);
+    applyOpenPbrSurface(physMat, { transmission_weight: 0 });
+    expect(physMat.thickness).toBe(0);
+
+    applyGltfPbrSurface(basicMat, { alpha_mode: 0, alpha: 0.2 });
+    expect(basicMat.opacity).toBe(1);
+    expect(basicMat.transparent).toBe(false);
+    applyGltfPbrSurface(standardMat, { alpha_mode: 2, alpha: 0.4 });
+    expect(standardMat.opacity).toBeCloseTo(0.4);
+    expect(standardMat.transparent).toBe(true);
+    expect(standardMat.alphaTest).toBe(0);
+    applyGltfPbrSurface(physMat, {
+      attenuation_color: [0.5, 0.6, 0.7],
+      sheen_color: [0, 0, 0],
+      transmission: 0,
+      thickness: 0,
+    });
+    expect(physMat.attenuationDistance).toBe(1);
+    expect(physMat.sheen).toBe(0);
+    expect(physMat.thickness).toBe(0);
+    applyGltfPbrSurface(physMat, { transmission: 0, thickness: 0 });
+    expect(physMat.attenuationDistance).toBe(Infinity);
+
+    applySurfaceUnlit(basicMat, { opacity: 1, transmission: 0 });
+    expect(basicMat.transparent).toBe(false);
+    applySurfaceUnlit(basicMat, {
+      opacity: 1,
+      transmission: 0.5,
+      transmission_color: [0.5, 0.5, 0.5],
+    });
+    expect(basicMat.transparent).toBe(true);
+    expect(basicMat.opacity).toBeCloseTo(0.75);
+
+    applyDisplacement(basicMat, {});
+    expect(basicMat.userData.materialXDisplacement).toEqual({
+      displacement: 0,
+      scale: 1,
+    });
+
+    // MaterialXDocument pre-parse no-op, Element input, prefix/relative URI, unnamed nodes, missing refs
+    const docEmpty = new MaterialXDocument({
+      basePath: "relative/assets/",
+      log: new MaterialXLog(),
+      compileRegistry: registry,
+    });
+    docEmpty.indexImplementations();
+    docEmpty.parse(parsedMinimal);
+    expect(docEmpty.resolveTextureURI("tex.png")).toBe(
+      "relative/assets/tex.png",
+    );
+    expect(docEmpty.getGraphOutput("NG_empty")).toBeUndefined();
+    expect(docEmpty.getInterfaceNode("missing", "NG_empty")).toBeUndefined();
+    expect(docEmpty.resolveImplementationShader("SR_custom")?.name).toBe(
+      "SR_custom",
+    );
+    const customSurfMat = docEmpty.compileImplementation("M_custom_surf");
+    expect(customSurfMat).toBeInstanceOf(MeshPhysicalMaterial);
+    expect(docEmpty.log.warnings.length).toBeGreaterThan(0);
+
+    const unnamedCompiled = docEmpty.parseNode({
+      category: "constant",
+      name: "",
+      type: "float",
+      inputs: [{ name: "value", type: "float", attributes: {} }],
+      outputs: [],
+      children: [],
+      attributes: {},
+    });
+    expect(buildType(unnamedCompiled)).toBe("float");
+
+    const docPrefix = new MaterialXDocument();
+    docPrefix.parse(
+      `<materialx fileprefix="maps/"><nodegraph name="NG_one"><constant name="c1" type="float"><input name="value" type="float" value="2"/></constant><output name="o1" type="float" nodename="c1"/></nodegraph></materialx>`,
+    );
+    expect(docPrefix.resolveTextureURI("albedo.png")).toBe("maps/albedo.png");
+    expect(buildType(docPrefix.getGraphOutput("NG_one"))).toBe("float");
+
+    basicMat.dispose();
+    standardMat.dispose();
+    physMat.dispose();
+    customSurfMat.dispose();
   });
 });

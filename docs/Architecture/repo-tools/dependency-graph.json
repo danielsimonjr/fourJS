@@ -15874,6 +15874,111 @@
             "file": "packages/materials/src/index.ts",
             "imports": ["ShaderGraphBuilder"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "ClampToEdgeWrapping",
+              "MeshBasicMaterial",
+              "MeshPhysicalMaterial",
+              "MeshStandardMaterial",
+              "MirroredRepeatWrapping",
+              "RepeatWrapping"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/tsl.ts",
+            "imports": ["float", "greaterThan", "vec2", "vec3", "vec4"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXArchive.ts",
+            "imports": [
+              "createArchiveResolver",
+              "isZipBuffer",
+              "readMtlxArchive"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXDocument.ts",
+            "imports": ["MaterialXDocument"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXHextile.ts",
+            "imports": ["mxHextileComputeBlendWeights", "mxHextileCoord"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXInterfaceValidation.ts",
+            "imports": ["createStrictInterfaceValidator"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXLog.ts",
+            "imports": ["MaterialXLog", "MaterialXLogCodes"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeDefs.ts",
+            "imports": ["getNodeDefNames", "resolveNodeDef"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.ts",
+            "imports": ["default"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXNodeLibrary.ts",
+            "imports": ["MtlXLibrary"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXSurfaceMappings.ts",
+            "imports": [
+              "MaterialXSurfaceMappings",
+              "applyDisplacement",
+              "applyGltfPbrSurface",
+              "applyOpenPbrSurface",
+              "applyStandardSurface",
+              "applySurfaceUnlit",
+              "getSupportedSurfaceCategories",
+              "getSurfaceMapper",
+              "mappedGltfPbrInputs",
+              "mappedOpenPbrInputs",
+              "mappedStandardSurfaceInputs",
+              "surfaceMapperRegistry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/MaterialXUtils.ts",
+            "imports": [
+              "TEXTURE_ADDRESS_MODE_WRAPPING",
+              "getComponentCountForType",
+              "isBooleanNode",
+              "normalizeSpaceName",
+              "resolveTextureAddressMode",
+              "toBooleanNode",
+              "toVec3Channels"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.ts",
+            "imports": [
+              "compileNodeFromRegistry",
+              "createMaterialXCompileRegistry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/loaders/materialx/parse/MaterialXParser.ts",
+            "imports": ["parseMaterialXNodeTree", "parseMaterialXText"],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -154130,7 +154235,7 @@
     "totalTypeScriptFiles": 4456,
     "totalSourceFiles": 4456,
     "totalModules": 6,
-    "totalLinesOfCode": 1156386,
+    "totalLinesOfCode": 1156797,
     "totalExports": 14694,
     "entryRoots": 103,
     "reachableFiles": 1528,
@@ -154141,7 +154246,7 @@
     "typeOnlyCircularDeps": 23,
     "totalTypeOnlyImports": 2220,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 221,
+    "unusedExportsCount": 201,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
