@@ -183,3 +183,24 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  AssetGrid,
+  ToastHost,
+  Toolbar,
+  type AssetGridActivateEvent,
+  type AssetGridItem,
+  type AssetGridOptions,
+  type AssetGridVisibleRange,
+  type ToastActionEvent,
+  type ToastDismissEvent,
+  type ToastDismissReason,
+  type ToastHostOptions,
+  type ToastItem,
+  type ToastPushOptions,
+  type ToastTone,
+  type ToolbarActivateEvent,
+  type ToolbarItem,
+  type ToolbarItemInit,
+  type ToolbarOptions,
+  type ToolbarOrientation,
+} from "./studio-widgets.js";

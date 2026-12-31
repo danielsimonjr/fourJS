@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1518
+  totalFiles: 1519
   totalModules: 33
-  totalExports: 9844
+  totalExports: 9866
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20616,7 +20616,6 @@ modules:
             - buildMeshletLODs
             - buildMeshlets
             - MeshletLevel
-            - MeshletRange
             - MeshletSet
       exports:
         - MAX_LODS
@@ -63537,6 +63536,28 @@ modules:
             - Gauge
             - GaugeOptions
           reExport: true
+        - file: ./studio-widgets.js
+          imports:
+            - AssetGrid
+            - ToastHost
+            - Toolbar
+            - AssetGridActivateEvent
+            - AssetGridItem
+            - AssetGridOptions
+            - AssetGridVisibleRange
+            - ToastActionEvent
+            - ToastDismissEvent
+            - ToastDismissReason
+            - ToastHostOptions
+            - ToastItem
+            - ToastPushOptions
+            - ToastTone
+            - ToolbarActivateEvent
+            - ToolbarItem
+            - ToolbarItemInit
+            - ToolbarOptions
+            - ToolbarOrientation
+          reExport: true
       workspaceDependencies: []
       exports:
         - ChoiceDialog
@@ -63655,6 +63676,25 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - AssetGrid
+        - ToastHost
+        - Toolbar
+        - AssetGridActivateEvent
+        - AssetGridItem
+        - AssetGridOptions
+        - AssetGridVisibleRange
+        - ToastActionEvent
+        - ToastDismissEvent
+        - ToastDismissReason
+        - ToastHostOptions
+        - ToastItem
+        - ToastPushOptions
+        - ToastTone
+        - ToolbarActivateEvent
+        - ToolbarItem
+        - ToolbarItemInit
+        - ToolbarOptions
+        - ToolbarOrientation
         - PACKAGE_NAME
       reExported:
         - ChoiceDialog
@@ -63773,6 +63813,25 @@ modules:
         - ChartOptions
         - Gauge
         - GaugeOptions
+        - AssetGrid
+        - ToastHost
+        - Toolbar
+        - AssetGridActivateEvent
+        - AssetGridItem
+        - AssetGridOptions
+        - AssetGridVisibleRange
+        - ToastActionEvent
+        - ToastDismissEvent
+        - ToastDismissReason
+        - ToastHostOptions
+        - ToastItem
+        - ToastPushOptions
+        - ToastTone
+        - ToolbarActivateEvent
+        - ToolbarItem
+        - ToolbarItemInit
+        - ToolbarOptions
+        - ToolbarOrientation
       constants:
         - PACKAGE_NAME
     packages/ui/src/keyboard.ts:
@@ -63992,6 +64051,43 @@ modules:
         - Slider
       interfaces:
         - SliderOptions
+    packages/ui/src/studio-widgets.ts:
+      description: "Studio workbench widgets for `@fourjs/ui`:"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ./widget.js
+          imports:
+            - UIWidget
+            - UIWidgetOptions
+            - WidgetActivationSource
+      workspaceDependencies:
+        - package: "@fourjs/input"
+          directory: packages/input
+          imports:
+            - SceneKeyEvent
+      exports:
+        - Toolbar
+        - ToastHost
+        - AssetGrid
+      classes:
+        - Toolbar
+        - ToastHost
+        - AssetGrid
+      interfaces:
+        - ToolbarItem
+        - ToolbarItemInit
+        - ToolbarActivateEvent
+        - ToolbarOptions
+        - ToastDismissEvent
+        - ToastActionEvent
+        - ToastItem
+        - ToastPushOptions
+        - ToastHostOptions
+        - AssetGridItem
+        - AssetGridVisibleRange
+        - AssetGridActivateEvent
+        - AssetGridOptions
     packages/ui/src/theme.ts:
       description: Scoped stylesheet for the optional browser skin. Set --four-accent,
       externalDependencies: []
@@ -71625,6 +71721,7 @@ dependencyGraph:
         - packages/ui/src/radio.ts
         - packages/ui/src/selection.ts
         - packages/ui/src/slider.ts
+        - packages/ui/src/studio-widgets.ts
         - packages/ui/src/theme.ts
         - packages/ui/src/widget.ts
     - name: Packages/ui/editor
@@ -71719,17 +71816,17 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1518
+  totalTypeScriptFiles: 1519
   totalModules: 33
-  totalLinesOfCode: 477462
-  totalExports: 9844
-  totalClasses: 810
-  totalInterfaces: 1825
+  totalLinesOfCode: 478170
+  totalExports: 9866
+  totalClasses: 813
+  totalInterfaces: 1838
   totalFunctions: 2636
   totalTypeGuards: 70
   totalEnums: 25
   totalConstants: 1177
-  totalReExports: 5243
+  totalReExports: 5262
   totalTypeOnlyImports: 1451
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17

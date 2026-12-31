@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4443,
+    "totalFiles": 4445,
     "totalModules": 6,
-    "totalExports": 14630
+    "totalExports": 14668
   },
   "modules": {
     "benchmarks": {
@@ -15232,6 +15232,7 @@
             "file": "packages/fourjs/src/compat/three.ts",
             "imports": [
               "BoxGeometry",
+              "BufferGeometry",
               "Mesh",
               "MeshStandardMaterial",
               "PerspectiveCamera",
@@ -51184,6 +51185,30 @@
           {
             "file": "packages/ui/src/index.ts",
             "imports": ["PACKAGE_NAME"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/ui/tests/studio-widgets.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/index.ts",
+            "imports": [
+              "AssetGrid",
+              "ToastHost",
+              "Toolbar",
+              "AssetGridActivateEvent",
+              "ToastItem",
+              "ToolbarActivateEvent"
+            ],
             "typeOnly": false
           }
         ],
@@ -97169,7 +97194,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ],
             "typeOnly": false
@@ -151689,6 +151713,31 @@
             "file": "packages/ui/src/gauge.ts",
             "imports": ["Gauge", "GaugeOptions"],
             "typeOnly": false
+          },
+          {
+            "file": "packages/ui/src/studio-widgets.ts",
+            "imports": [
+              "AssetGrid",
+              "ToastHost",
+              "Toolbar",
+              "AssetGridActivateEvent",
+              "AssetGridItem",
+              "AssetGridOptions",
+              "AssetGridVisibleRange",
+              "ToastActionEvent",
+              "ToastDismissEvent",
+              "ToastDismissReason",
+              "ToastHostOptions",
+              "ToastItem",
+              "ToastPushOptions",
+              "ToastTone",
+              "ToolbarActivateEvent",
+              "ToolbarItem",
+              "ToolbarItemInit",
+              "ToolbarOptions",
+              "ToolbarOrientation"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -151808,7 +151857,26 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "AssetGrid",
+          "ToastHost",
+          "Toolbar",
+          "AssetGridActivateEvent",
+          "AssetGridItem",
+          "AssetGridOptions",
+          "AssetGridVisibleRange",
+          "ToastActionEvent",
+          "ToastDismissEvent",
+          "ToastDismissReason",
+          "ToastHostOptions",
+          "ToastItem",
+          "ToastPushOptions",
+          "ToastTone",
+          "ToolbarActivateEvent",
+          "ToolbarItem",
+          "ToolbarItemInit",
+          "ToolbarOptions",
+          "ToolbarOrientation"
         ]
       },
       "packages/ui/src/keyboard.ts": {
@@ -152018,6 +152086,47 @@
           }
         ],
         "exports": ["SliderOrientation", "SliderOptions", "Slider"]
+      },
+      "packages/ui/src/studio-widgets.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/input/src/index.ts",
+            "imports": ["SceneKeyEvent"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/ui/src/widget.ts",
+            "imports": [
+              "UIWidget",
+              "UIWidgetOptions",
+              "WidgetActivationSource"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ToolbarOrientation",
+          "ToolbarItem",
+          "ToolbarItemInit",
+          "ToolbarActivateEvent",
+          "ToolbarOptions",
+          "Toolbar",
+          "ToastTone",
+          "ToastDismissReason",
+          "ToastDismissEvent",
+          "ToastActionEvent",
+          "ToastItem",
+          "ToastPushOptions",
+          "ToastHostOptions",
+          "ToastHost",
+          "AssetGridItem",
+          "AssetGridVisibleRange",
+          "AssetGridActivateEvent",
+          "AssetGridOptions",
+          "AssetGrid"
+        ]
       },
       "packages/ui/src/theme.ts": {
         "externalDependencies": [],
@@ -152928,7 +153037,12 @@
       },
       "tools/ci/preview-merges.mjs": {
         "externalDependencies": [],
-        "nodeDependencies": ["node:child_process"],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:os",
+          "node:path"
+        ],
         "internalDependencies": [],
         "exports": []
       },
@@ -153717,19 +153831,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4443,
-    "totalSourceFiles": 4443,
+    "totalTypeScriptFiles": 4445,
+    "totalSourceFiles": 4445,
     "totalModules": 6,
-    "totalLinesOfCode": 1152838,
-    "totalExports": 14630,
+    "totalLinesOfCode": 1154224,
+    "totalExports": 14668,
     "entryRoots": 91,
-    "reachableFiles": 1516,
+    "reachableFiles": 1517,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2214,
+    "totalTypeOnlyImports": 2216,
     "noImporterFileCount": 12,
     "unusedExportsCount": 187,
     "circularDepsTruncated": false,
@@ -153737,13 +153851,13 @@
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
-    "totalClasses": 833,
-    "totalInterfaces": 1998,
+    "totalClasses": 836,
+    "totalInterfaces": 2011,
     "totalFunctions": 3746,
     "totalTypeGuards": 75,
     "totalEnums": 25,
     "totalConstants": 2086,
-    "totalReExports": 5322
+    "totalReExports": 5341
   },
   "reachability": {
     "roots": [
@@ -153839,7 +153953,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1516,
+    "reachableCount": 1517,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

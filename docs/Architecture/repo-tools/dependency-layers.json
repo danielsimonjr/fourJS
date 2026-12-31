@@ -22818,7 +22818,6 @@
               "buildMeshletLODs",
               "buildMeshlets",
               "MeshletLevel",
-              "MeshletRange",
               "MeshletSet"
             ]
           }
@@ -71143,6 +71142,31 @@
             "file": "./gauge.js",
             "imports": ["Gauge", "GaugeOptions"],
             "reExport": true
+          },
+          {
+            "file": "./studio-widgets.js",
+            "imports": [
+              "AssetGrid",
+              "ToastHost",
+              "Toolbar",
+              "AssetGridActivateEvent",
+              "AssetGridItem",
+              "AssetGridOptions",
+              "AssetGridVisibleRange",
+              "ToastActionEvent",
+              "ToastDismissEvent",
+              "ToastDismissReason",
+              "ToastHostOptions",
+              "ToastItem",
+              "ToastPushOptions",
+              "ToastTone",
+              "ToolbarActivateEvent",
+              "ToolbarItem",
+              "ToolbarItemInit",
+              "ToolbarOptions",
+              "ToolbarOrientation"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -71263,7 +71287,26 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "AssetGrid",
+          "ToastHost",
+          "Toolbar",
+          "AssetGridActivateEvent",
+          "AssetGridItem",
+          "AssetGridOptions",
+          "AssetGridVisibleRange",
+          "ToastActionEvent",
+          "ToastDismissEvent",
+          "ToastDismissReason",
+          "ToastHostOptions",
+          "ToastItem",
+          "ToastPushOptions",
+          "ToastTone",
+          "ToolbarActivateEvent",
+          "ToolbarItem",
+          "ToolbarItemInit",
+          "ToolbarOptions",
+          "ToolbarOrientation"
         ],
         "reExported": [
           "ChoiceDialog",
@@ -71381,7 +71424,26 @@
           "Chart",
           "ChartOptions",
           "Gauge",
-          "GaugeOptions"
+          "GaugeOptions",
+          "AssetGrid",
+          "ToastHost",
+          "Toolbar",
+          "AssetGridActivateEvent",
+          "AssetGridItem",
+          "AssetGridOptions",
+          "AssetGridVisibleRange",
+          "ToastActionEvent",
+          "ToastDismissEvent",
+          "ToastDismissReason",
+          "ToastHostOptions",
+          "ToastItem",
+          "ToastPushOptions",
+          "ToastTone",
+          "ToolbarActivateEvent",
+          "ToolbarItem",
+          "ToolbarItemInit",
+          "ToolbarOptions",
+          "ToolbarOrientation"
         ],
         "constants": ["PACKAGE_NAME"]
       },
@@ -71614,6 +71676,41 @@
         "exports": ["Slider"],
         "classes": ["Slider"],
         "interfaces": ["SliderOptions"]
+      },
+      "packages/ui/src/studio-widgets.ts": {
+        "description": "Studio workbench widgets for `@fourjs/ui`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./widget.js",
+            "imports": ["UIWidget", "UIWidgetOptions", "WidgetActivationSource"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/input",
+            "directory": "packages/input",
+            "imports": ["SceneKeyEvent"]
+          }
+        ],
+        "exports": ["Toolbar", "ToastHost", "AssetGrid"],
+        "classes": ["Toolbar", "ToastHost", "AssetGrid"],
+        "interfaces": [
+          "ToolbarItem",
+          "ToolbarItemInit",
+          "ToolbarActivateEvent",
+          "ToolbarOptions",
+          "ToastDismissEvent",
+          "ToastActionEvent",
+          "ToastItem",
+          "ToastPushOptions",
+          "ToastHostOptions",
+          "AssetGridItem",
+          "AssetGridVisibleRange",
+          "AssetGridActivateEvent",
+          "AssetGridOptions"
+        ]
       },
       "packages/ui/src/theme.ts": {
         "description": "Scoped stylesheet for the optional browser skin. Set --four-accent,",
@@ -80161,6 +80258,7 @@
         "packages/ui/src/radio.ts",
         "packages/ui/src/selection.ts",
         "packages/ui/src/slider.ts",
+        "packages/ui/src/studio-widgets.ts",
         "packages/ui/src/theme.ts",
         "packages/ui/src/widget.ts"
       ]
