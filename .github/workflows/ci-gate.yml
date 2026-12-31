@@ -59,17 +59,6 @@ jobs:
           sparse-checkout: .github/scripts
           path: ci-gate-trusted
 
-      # Only before the gate reaches the default branch (the pull request that
-      # introduces it), and only for a branch in this repository, never a fork.
-      - name: Fall back to this repository's pull request head before the gate is on the default branch
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          path: ci-gate-head
-
       - name: Evaluate ci-gate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -79,19 +68,13 @@ jobs:
           GRACE_SECONDS: "120"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          script=""
-          if [ -f ci-gate-trusted/.github/scripts/ci-gate.py ]; then
-            script=ci-gate-trusted/.github/scripts/ci-gate.py
-            echo "Using the default branch copy of ci-gate.py"
-          elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ] && [ -f ci-gate-head/.github/scripts/ci-gate.py ]; then
-            script=ci-gate-head/.github/scripts/ci-gate.py
-            echo "Default branch has no ci-gate.py yet; using this repository's pull request head copy"
-          fi
-          if [ -z "$script" ]; then
-            echo "::error::No trusted ci-gate.py found; posting ci-gate=error for $SHA"
+          script=ci-gate-trusted/.github/scripts/ci-gate.py
+          if [ ! -f "$script" ]; then
+            echo "::error::No ci-gate.py on the default branch; posting ci-gate=error for $SHA"
             curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "$GITHUB_API_URL/repos/$REPO/statuses/$SHA" \
               -d "{\"state\":\"error\",\"context\":\"ci-gate\",\"description\":\"gate script missing on the default branch\",\"target_url\":\"$RUN_URL\"}"
             exit 1
           fi
+          echo "Using the default branch copy of ci-gate.py"
           python3 "$script"
