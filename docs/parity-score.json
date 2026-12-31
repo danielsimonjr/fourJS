@@ -338,7 +338,7 @@
       "BufferGeometry": "packages/geometry/tests/three-geometry-json.test.ts",
       "BufferGeometryLoader": "packages/geometry/tests/three-geometry-json.test.ts",
       "InstancedBufferAttribute": "packages/geometry/tests/three-geometry-json.test.ts",
-      "InstancedBufferGeometry": "packages/geometry/tests/three-geometry-json.test.ts",
+      "InstancedBufferGeometry": "packages/fourjs/tests/compat-instanced-geometry.test.mjs",
       "CubicBezierCurve": "packages/geometry/tests/three-path-writer.test.mjs",
       "EllipseCurve": "packages/geometry/tests/three-path-writer.test.mjs",
       "LineCurve": "packages/geometry/tests/three-path-writer.test.mjs",

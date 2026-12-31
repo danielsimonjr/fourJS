@@ -30,11 +30,13 @@ export {
   type ColorRepresentation,
   type MeshBasicMaterialParameters,
 } from "./basic.js";
+export * from "./shadow-material.js";
 export * from "./geometry.js";
 export * from "./curves.js";
 export * from "./shapes.js";
 export * from "./lights.js";
 export * from "./mesh.js";
+export { BatchedMesh } from "./batched-mesh.js";
 export { InstancedMesh } from "./instanced-mesh.js";
 export * from "./primitives.js";
 export * from "./sprite.js";
@@ -47,13 +49,32 @@ export * from "./primitive-materials.js";
 export {
   WebGLRenderer,
   WebGLRenderTarget,
+  WebGLCubeRenderTarget,
   RenderTarget,
   type RendererOptions,
 } from "./renderer.js";
+export {
+  RenderTarget3D,
+  WebGL3DRenderTarget,
+  WebGLArrayRenderTarget,
+} from "./layered-render-target.js";
+export { CubeCamera } from "./cube-camera.js";
+export { WebXRController } from "./xr-controller.js";
 export { Raycaster, type Intersection } from "./raycaster.js";
 export * from "./animation.js";
 export * from "./standard.js";
 export * from "./texture.js";
+export { DepthTexture, CubeDepthTexture } from "./depth-texture.js";
+export * from "./compressed-texture.js";
+export {
+  CompressedTextureLoader,
+  type DecodedBlocks,
+} from "./compressed-loader.js";
+export {
+  PMREMGenerator,
+  type PMREMTarget,
+  type PMREMFromSceneOptions,
+} from "./pmrem.js";
 export {
   ObjectLoader,
   MaterialLoader,
@@ -73,5 +94,21 @@ export {
 } from "./color-management.js";
 export { createCanvasElement } from "../canvas-element.js";
 export { TextureUtils } from "./texture-utils.js";
+export { HTMLTexture, type DrawableChild } from "./html-texture.js";
+export { WebGLUtils } from "./webgl-utils.js";
+export { ExternalTexture } from "./external-texture.js";
+export { FramebufferTexture } from "./framebuffer-texture.js";
 
-export * from "./surface-materials.js";
+export {
+  MeshNormalMaterial,
+  MeshDepthMaterial,
+  MeshDistanceMaterial,
+  type MeshDistanceMaterialParameters,
+  type MeshNormalMaterialParameters,
+  type MeshDepthMaterialParameters,
+} from "./surface-materials.js";
+export {
+  MeshMatcapMaterial,
+  type MeshMatcapMaterialParameters,
+} from "./matcap.js";
+export * from "./classic-materials.js";

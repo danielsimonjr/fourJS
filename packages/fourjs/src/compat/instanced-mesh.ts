@@ -225,6 +225,13 @@ export class InstancedMesh<
         "Expected a basic, standard or physical instance material.",
       );
     const authored = this.geometry.native;
+    if (
+      Number.isFinite(authored.drawRange.instanceCount) &&
+      authored.drawRange.instanceCount !== 1
+    )
+      throw new TypeError(
+        "Use Mesh for custom geometry instances or let InstancedMesh control the instance count.",
+      );
     if (authored.joints || authored.positions1 || authored.morphColors)
       throw new TypeError("InstancedMesh requires rigid geometry.");
     const count = this.count;

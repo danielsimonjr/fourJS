@@ -1,5 +1,6 @@
 import {
   createDepthMaterial,
+  createDistanceMaterial,
   createNormalMaterial,
   type NodeMaterial,
 } from "@fourjs/materials";
@@ -12,22 +13,53 @@ import {
 import { GraphMaterial } from "./graph-material.js";
 import { libraries, resourceTables } from "./json-resources.js";
 import type { MaterialParameters } from "./material.js";
-import { Vector2 } from "./math.js";
-import { Texture, UVMapping } from "./texture.js";
+import { Vector2, Vector3 } from "./math.js";
+import {
+  Texture,
+  UVMapping,
+  CubeTexture,
+  CubeReflectionMapping,
+  CubeRefractionMapping,
+  EquirectangularReflectionMapping,
+  EquirectangularRefractionMapping,
+} from "./texture.js";
 
 const packings = ["basic", "rgba", "rgb", "rg"] as const;
 
-function scalar(value: number): number {
+/** Reject values that cannot be uploaded as single precision uniforms. */
+export function surfaceScalar(value: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)))
     throw new RangeError("Expected a finite material scalar.");
   return value;
 }
-function flag(value: boolean): boolean {
+/** Check boolean controls before switching graph variants. */
+export function flag(value: boolean): boolean {
   if (typeof value !== "boolean")
     throw new TypeError("Expected a material boolean.");
   return value;
 }
-function checkTexture(texture: Texture) {
+/** Validate a normalized alpha threshold before changing the pending graph. */
+export function alphaThreshold(value: number) {
+  if (!Number.isFinite(value) || value < 0 || value > 1)
+    throw new RangeError("Expected an alpha threshold in [0, 1].");
+  return value;
+}
+function checkTexture(texture: Texture, slot: string) {
+  if (slot === "envMap") {
+    if (
+      !(texture instanceof Texture) ||
+      texture.disposed ||
+      (texture instanceof CubeTexture
+        ? texture.mapping !== CubeReflectionMapping &&
+          texture.mapping !== CubeRefractionMapping
+        : texture.mapping !== EquirectangularReflectionMapping &&
+          texture.mapping !== EquirectangularRefractionMapping)
+    )
+      throw new TypeError(
+        "Expected a live cube or equirectangular environment map.",
+      );
+    return;
+  }
   if (
     !(texture instanceof Texture) ||
     texture.disposed ||
@@ -39,7 +71,9 @@ function checkTexture(texture: Texture) {
 
 // The native graph captures UV transforms as constants. Track the matrix per
 // binding and only commit it once a replacement graph has compiled successfully.
-class TextureBinding {
+/** Stages a borrowed texture and its transform until graph creation succeeds. */
+export class TextureBinding {
+  #mapping?: number;
   #texture: Texture | null = null;
   #bound?: Texture["native"];
   #matrix?: Matrix3;
@@ -50,7 +84,7 @@ class TextureBinding {
     return this.#texture;
   }
   set value(texture: Texture | null) {
-    if (texture !== null) checkTexture(texture);
+    if (texture !== null) checkTexture(texture, this.slot);
     this.#texture = texture;
   }
   get transform() {
@@ -59,14 +93,20 @@ class TextureBinding {
   prepare() {
     const texture = this.#texture;
     if (texture) {
-      checkTexture(texture);
-      if (texture.matrixAutoUpdate) texture.updateMatrix();
+      checkTexture(texture, this.slot);
+      if (this.slot !== "envMap") {
+        if (texture.matrixAutoUpdate) texture.updateMatrix();
+        const e = texture.matrix.elements;
+        if (!e.every(Number.isFinite) || e[2] !== 0 || e[5] !== 0 || e[8] !== 1)
+          throw new RangeError("Expected a finite affine texture UV matrix.");
+      }
     }
     this.native = texture?.native;
     if (this.native?.disposed)
       throw new TypeError("Cannot bind a disposed texture.");
     return (
       this.#bound !== this.native ||
+      this.#mapping !== texture?.mapping ||
       !!(texture && !this.#matrix?.equals(texture.matrix))
     );
   }
@@ -75,13 +115,14 @@ class TextureBinding {
   }
   commit() {
     this.#bound = this.native;
+    this.#mapping = this.#texture?.mapping;
     if (this.#texture)
       (this.#matrix ??= new Matrix3()).copy(this.#texture.matrix);
   }
 }
 
 /** Vertex displacement shared by the depth and normal passes. */
-interface SurfaceParameters extends MaterialParameters {
+export interface SurfaceParameters extends MaterialParameters {
   displacementMap?: Texture | null;
   displacementScale?: number;
   displacementBias?: number;
@@ -89,7 +130,8 @@ interface SurfaceParameters extends MaterialParameters {
   wireframeLinewidth?: number;
 }
 
-abstract class SurfaceMaterial extends GraphMaterial {
+/** Shared displacement and native graph replacement for textured mesh surfaces. */
+export abstract class SurfaceMaterial extends GraphMaterial {
   readonly #displacement = new TextureBinding("displacementMap");
   protected readonly maps = [this.#displacement];
   protected rebuild = true;
@@ -108,13 +150,13 @@ abstract class SurfaceMaterial extends GraphMaterial {
     return this.#scale;
   }
   set displacementScale(value: number) {
-    this.#scale = scalar(value);
+    this.#scale = surfaceScalar(value);
   }
   get displacementBias() {
     return this.#bias;
   }
   set displacementBias(value: number) {
-    this.#bias = scalar(value);
+    this.#bias = surfaceScalar(value);
   }
 
   override setValues(options: SurfaceParameters) {
@@ -126,7 +168,7 @@ abstract class SurfaceMaterial extends GraphMaterial {
     if (options.displacementBias !== undefined)
       this.displacementBias = options.displacementBias;
     if (options.wireframeLinewidth !== undefined)
-      this.wireframeLinewidth = scalar(options.wireframeLinewidth);
+      this.wireframeLinewidth = surfaceScalar(options.wireframeLinewidth);
   }
   protected graphOptions() {
     return {
@@ -190,44 +232,27 @@ abstract class SurfaceMaterial extends GraphMaterial {
   }
 }
 
-/** Projected depth visualization with alpha-tested coverage and optional displacement. */
-export interface MeshDepthMaterialParameters extends SurfaceParameters {
-  depthPacking?: number;
+interface CoverageParameters extends SurfaceParameters {
   map?: Texture | null;
   alphaMap?: Texture | null;
   alphaTest?: number;
   alphaHash?: boolean;
 }
 
-/** Inverse grayscale depth or projected depth packed into RG, RGB or RGBA bytes. */
-export class MeshDepthMaterial extends SurfaceMaterial {
-  override readonly type = "MeshDepthMaterial";
-  readonly isMeshDepthMaterial = true;
+abstract class CoverageSurface extends SurfaceMaterial {
   readonly #map = new TextureBinding("map");
   readonly #alpha = new TextureBinding("alphaMap");
-  #packing = BasicDepthPacking;
   #test = 0;
   #hash = false;
-  constructor(options: MeshDepthMaterialParameters = {}) {
+  protected constructor() {
     super();
     this.maps.push(this.#map, this.#alpha);
-    this.setValues(options);
-  }
-  get depthPacking(): number {
-    return this.#packing;
-  }
-  set depthPacking(value: number) {
-    if (!Number.isInteger(value) || !packings[value - BasicDepthPacking])
-      throw new RangeError("Invalid depth packing.");
-    this.rebuild ||= value !== this.#packing;
-    this.#packing = value;
   }
   get alphaTest() {
     return this.#test;
   }
   set alphaTest(value: number) {
-    if (!Number.isFinite(value) || value < 0 || value > 1)
-      throw new RangeError("Expected an alpha threshold in [0, 1].");
+    alphaThreshold(value);
     this.rebuild ||= value !== this.#test;
     this.#test = value;
   }
@@ -252,25 +277,66 @@ export class MeshDepthMaterial extends SurfaceMaterial {
     this.#alpha.value = value;
   }
 
-  override setValues(options: MeshDepthMaterialParameters) {
+  override setValues(options: CoverageParameters) {
     super.setValues(options);
-    if (options.depthPacking !== undefined)
-      this.depthPacking = options.depthPacking;
     if (options.alphaTest !== undefined) this.alphaTest = options.alphaTest;
     if (options.alphaHash !== undefined) this.alphaHash = options.alphaHash;
     if (options.map !== undefined) this.map = options.map;
     if (options.alphaMap !== undefined) this.alphaMap = options.alphaMap;
   }
-  protected override build() {
-    return createDepthMaterial({
+
+  protected coverageInputs() {
+    return {
       ...this.graphOptions(),
-      packing: packings[this.#packing - BasicDepthPacking],
       alphaCutoff: this.#test,
       alphaHash: this.#hash,
       map: this.#map.native,
       mapTransform: this.#map.transform,
       alphaMap: this.#alpha.native,
       alphaMapTransform: this.#alpha.transform,
+    };
+  }
+  override toJSON(meta?: unknown): Record<string, unknown> {
+    return {
+      ...super.toJSON(meta),
+      alphaTest: this.#test,
+      alphaHash: this.#hash,
+    };
+  }
+}
+
+/** Projected depth visualization with alpha-tested coverage and optional displacement. */
+export interface MeshDepthMaterialParameters extends CoverageParameters {
+  depthPacking?: number;
+}
+
+/** Inverse grayscale depth or projected depth packed into RG, RGB or RGBA bytes. */
+export class MeshDepthMaterial extends CoverageSurface {
+  override readonly type = "MeshDepthMaterial";
+  readonly isMeshDepthMaterial = true;
+  #packing = BasicDepthPacking;
+  constructor(options: MeshDepthMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  get depthPacking(): number {
+    return this.#packing;
+  }
+  set depthPacking(value: number) {
+    if (!Number.isInteger(value) || !packings[value - BasicDepthPacking])
+      throw new RangeError("Invalid depth packing.");
+    this.rebuild ||= value !== this.#packing;
+    this.#packing = value;
+  }
+  override setValues(options: MeshDepthMaterialParameters) {
+    super.setValues(options);
+    if (options.depthPacking !== undefined)
+      this.depthPacking = options.depthPacking;
+  }
+  protected override build() {
+    return createDepthMaterial({
+      ...this.coverageInputs(),
+      packing: packings[this.#packing - BasicDepthPacking],
     });
   }
   override get native() {
@@ -280,11 +346,80 @@ export class MeshDepthMaterial extends SurfaceMaterial {
     return new MeshDepthMaterial(this);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
+    return { ...super.toJSON(meta), depthPacking: this.#packing };
+  }
+}
+
+/** Alpha and displacement controls plus an optional world-space radial interval. */
+export interface MeshDistanceMaterialParameters extends CoverageParameters {
+  referencePosition?: Vector3;
+  nearDistance?: number;
+  farDistance?: number;
+}
+
+/** Encode normalized world-space distance to a reference point in the red channel. */
+export class MeshDistanceMaterial extends CoverageSurface {
+  override readonly type = "MeshDistanceMaterial";
+  readonly isMeshDistanceMaterial = true;
+  readonly referencePosition = new Vector3();
+  nearDistance = 0.5;
+  farDistance = 500;
+  readonly #center: [number, number, number] = [0, 0, 0];
+  readonly #range: [number, number] = [0.5, 500];
+  constructor(options: MeshDistanceMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  override setValues(options: MeshDistanceMaterialParameters) {
+    const near = options.nearDistance ?? this.nearDistance;
+    const far = options.farDistance ?? this.farDistance;
+    const point = options.referencePosition ?? this.referencePosition;
+    this.#validate(near, far, point);
+    super.setValues(options);
+    this.referencePosition.copy(point);
+    this.nearDistance = near;
+    this.farDistance = far;
+  }
+  #validate(near: number, far: number, point: Vector3) {
+    if (
+      surfaceScalar(near) < 0 ||
+      Math.fround(surfaceScalar(far)) <= Math.fround(near)
+    )
+      throw new RangeError(
+        "Expected distinct increasing nonnegative float distances.",
+      );
+    surfaceScalar(point.x);
+    surfaceScalar(point.y);
+    surfaceScalar(point.z);
+  }
+  protected override build() {
+    return createDistanceMaterial({
+      ...this.coverageInputs(),
+      referencePosition: this.#center,
+      nearDistance: this.nearDistance,
+      farDistance: this.farDistance,
+    });
+  }
+  override get native() {
+    this.#validate(this.nearDistance, this.farDistance, this.referencePosition);
+    this.referencePosition.toArray(this.#center);
+    this.#range[0] = this.nearDistance;
+    this.#range[1] = this.farDistance;
+    const graph = this.surface(1);
+    graph.setUniform("referencePosition", this.#center);
+    graph.setUniform("distanceRange", this.#range);
+    return graph;
+  }
+  override clone() {
+    return new MeshDistanceMaterial(this);
+  }
+  override toJSON(meta?: unknown): Record<string, unknown> {
+    this.#validate(this.nearDistance, this.farDistance, this.referencePosition);
     return {
       ...super.toJSON(meta),
-      depthPacking: this.#packing,
-      alphaTest: this.#test,
-      alphaHash: this.#hash,
+      referencePosition: this.referencePosition.toArray(),
+      nearDistance: this.nearDistance,
+      farDistance: this.farDistance,
     };
   }
 }
@@ -299,10 +434,8 @@ export interface MeshNormalMaterialParameters extends SurfaceParameters {
   bumpScale?: number;
 }
 
-/** Encodes normalized camera-space directions in RGB after displacement and normal perturbation. */
-export class MeshNormalMaterial extends SurfaceMaterial {
-  override readonly type = "MeshNormalMaterial";
-  readonly isMeshNormalMaterial = true;
+/** Editable normal, bump and displacement state shared by normal and lit surfaces. */
+export abstract class NormalMappedMaterial extends SurfaceMaterial {
   readonly #normal = new TextureBinding("normalMap");
   readonly #bump = new TextureBinding("bumpMap");
   #space = TangentSpaceNormalMap;
@@ -311,10 +444,9 @@ export class MeshNormalMaterial extends SurfaceMaterial {
   readonly #scale = new Vector2(1, 1);
   readonly #strength: [number, number] = [1, 1];
 
-  constructor(options: MeshNormalMaterialParameters = {}) {
+  protected constructor() {
     super();
     this.maps.push(this.#normal, this.#bump);
-    this.setValues(options);
   }
   get flatShading() {
     return this.#flat;
@@ -349,13 +481,13 @@ export class MeshNormalMaterial extends SurfaceMaterial {
     return this.#height;
   }
   set bumpScale(value: number) {
-    this.#height = scalar(value);
+    this.#height = surfaceScalar(value);
   }
   get normalScale() {
     return this.#scale;
   }
   set normalScale(value: Vector2) {
-    this.#scale.set(scalar(value.x), scalar(value.y));
+    this.#scale.set(surfaceScalar(value.x), surfaceScalar(value.y));
   }
 
   override setValues(options: MeshNormalMaterialParameters) {
@@ -370,9 +502,8 @@ export class MeshNormalMaterial extends SurfaceMaterial {
     if (options.bumpMap !== undefined) this.bumpMap = options.bumpMap;
     if (options.bumpScale !== undefined) this.bumpScale = options.bumpScale;
   }
-  protected override build() {
-    return createNormalMaterial({
-      ...this.graphOptions(),
+  protected normalInputs() {
+    return {
       flatShading: this.#flat,
       normalSpace: this.#space === ObjectSpaceNormalMap ? "object" : "tangent",
       normalScale: this.#strength,
@@ -381,20 +512,17 @@ export class MeshNormalMaterial extends SurfaceMaterial {
       bumpScale: this.#height,
       bumpMap: this.#bump.native,
       bumpMapTransform: this.#bump.transform,
-    });
+    } as const;
   }
   override get native() {
-    this.#strength[0] = scalar(this.#scale.x);
-    this.#strength[1] = scalar(this.#scale.y);
+    this.#strength[0] = surfaceScalar(this.#scale.x);
+    this.#strength[1] = surfaceScalar(this.#scale.y);
     const graph = this.surface(this.opacity);
     if (this.normalMap) {
       if (this.#space === TangentSpaceNormalMap)
         graph.setUniform("normalScale", this.#strength);
     } else if (this.bumpMap) graph.setUniform("bumpScale", this.#height);
     return graph;
-  }
-  override clone() {
-    return new MeshNormalMaterial(this);
   }
   override toJSON(meta?: unknown): Record<string, unknown> {
     return {
@@ -409,5 +537,24 @@ export class MeshNormalMaterial extends SurfaceMaterial {
       }),
       ...((this.bumpMap || this.#height !== 1) && { bumpScale: this.#height }),
     };
+  }
+}
+
+/** Encodes normalized camera-space directions in RGB after displacement and normal perturbation. */
+export class MeshNormalMaterial extends NormalMappedMaterial {
+  override readonly type = "MeshNormalMaterial";
+  readonly isMeshNormalMaterial = true;
+  constructor(options: MeshNormalMaterialParameters = {}) {
+    super();
+    this.setValues(options);
+  }
+  protected override build() {
+    return createNormalMaterial({
+      ...this.graphOptions(),
+      ...this.normalInputs(),
+    });
+  }
+  override clone() {
+    return new MeshNormalMaterial(this);
   }
 }

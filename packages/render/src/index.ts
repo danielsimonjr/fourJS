@@ -185,7 +185,11 @@ export {
 
 export { type PixelRect, resolveViewRect } from "./viewport-pixels.js";
 export type { ScissorRect } from "./scissor.js";
-export { intersectScissor, scissorsEqual } from "./scissor.js";
+export {
+  intersectScissor,
+  resolveViewScissors,
+  scissorsEqual,
+} from "./scissor.js";
 
 export type {
   ComputeBinding,
@@ -529,6 +533,7 @@ export {
   liveRenderTargetCount,
   renderTargetMemoryBytes,
   liveTextureCount,
+  textureDisposalCount,
   textureMemoryBytes,
 } from "./resource-memory.js";
 export type { DisposedResourceKind } from "./resource-warnings.js";
@@ -626,6 +631,7 @@ export {
   COMPRESSED_TEXTURE_FORMATS,
   Texture,
   compressedLevelBytes,
+  textureChainBytes,
   textureTexelBytes,
   expandNormalizedTexels,
   isNormalizedByteFormat,
@@ -664,6 +670,7 @@ export { copyCameraProjection } from "@fourjs/scene";
 export {
   CubeCamera,
   GL_CUBE_FACE_AIMS,
+  unpackCubeAtlas,
   type CubeCameraOptions,
 } from "./cube-camera.js";
 export {
@@ -681,6 +688,8 @@ export {
 export {
   getEnvironmentIntensity,
   getEnvironmentLight,
+  getMaterialEnvironment,
+  setMaterialEnvironment,
   setEnvironmentLight,
   type EnvironmentLight,
 } from "./environment-light.js";
@@ -809,6 +818,8 @@ export {
 } from "./shader-light.js";
 export {
   setShaderAttributeReferences,
+  setGeometryAttributeRates,
+  usesGeometryAttributeRate,
   resolveShaderAttributeReference,
   type ShaderAttributeReference,
 } from "./shader-attribute-references.js";

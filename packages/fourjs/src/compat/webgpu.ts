@@ -1,16 +1,38 @@
+import type { Rectangle2 } from "@fourjs/math";
 import {
   WebgpuRenderer,
   WgpuBatching,
+  copyWebgpuTextureSlice,
+  readWebgpuTextureSlice,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import { instanceBatching } from "./instance-batching.js";
+import {
+  type TextureSlice,
+  type RenderTarget as NativeTarget,
+} from "@fourjs/render";
 import { SceneRenderer, type RendererOptions } from "./renderer.js";
 export * from "./three.js";
+export { WebGLCubeRenderTarget as CubeRenderTarget } from "./render-target.js";
+export { WebGPUPMREMGenerator as PMREMGenerator } from "./pmrem.js";
 export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 
 /** Await init before the first synchronous draw or call renderAsync. */
 export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   readonly isWebGPURenderer = true;
+  protected override layerLimits(volume: boolean) {
+    const limits = this.native.nativeDevice?.limits;
+    const layers = volume
+      ? (limits?.maxTextureDimension3D ?? 2048)
+      : (limits?.maxTextureArrayLayers ?? 256);
+    return { edge: volume ? layers : this.capabilities.maxTextureSize, layers };
+  }
+  protected override copyLayer(surface: NativeTarget, slice: TextureSlice) {
+    copyWebgpuTextureSlice(this.native, surface, slice);
+  }
+  protected override readLayer(slice: TextureSlice, region: Rectangle2) {
+    return readWebgpuTextureSlice(this.native, slice, region);
+  }
   protected override enableInstances(): void {
     this.native.batching ??= instanceBatching(new WgpuBatching());
   }
@@ -27,91 +49,60 @@ export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   }
 }
 
-import { NodeMaterialBuilder } from "@fourjs/materials";
-import { Color, type ColorRepresentation } from "./basic.js";
-import { type MaterialParameters } from "./material.js";
-import { GraphMaterial } from "./graph-material.js";
-import { snapshot, vec4, type TslNode } from "./tsl-core.js";
-import { bindTslUniforms } from "./tsl-uniforms.js";
+export {
+  NodeMaterial,
+  MeshBasicNodeMaterial,
+  MeshNormalNodeMaterial,
+  MeshMatcapNodeMaterial,
+  type NodeMaterialParameters,
+  type MeshBasicNodeMaterialParameters,
+  type MeshNormalNodeMaterialParameters,
+  type MeshMatcapNodeMaterialParameters,
+} from "./node-material.js";
+export * from "./node-lighting.js";
+export * from "./node-primitives.js";
 
-/** Live state and typed expression inputs accepted by the unlit node material. */
-export interface MeshBasicNodeMaterialParameters extends MaterialParameters {
-  color?: ColorRepresentation;
-  colorNode?: TslNode | null;
-  opacityNode?: TslNode | null;
-}
-
-/** Basic unlit surface accepting deferred numeric color and opacity expressions. */
-export class MeshBasicNodeMaterial extends GraphMaterial {
-  readonly isNodeMaterial = true;
-  readonly isMeshBasicNodeMaterial = true;
-  override readonly type = "MeshBasicNodeMaterial";
-  readonly color = new Color();
-  colorNode: TslNode | null = null;
-  opacityNode: TslNode | null = null;
-  #colorNode?: TslNode | null;
-  #opacityNode?: TslNode | null;
-  #constant = new Color();
-  constructor(options: MeshBasicNodeMaterialParameters = {}) {
-    super();
-    this.setValues(options);
-  }
-  override setValues(options: MeshBasicNodeMaterialParameters) {
-    super.setValues(options);
-    if (options.color !== undefined) this.color.set(options.color);
-    if (options.colorNode !== undefined) this.colorNode = options.colorNode;
-    if (options.opacityNode !== undefined)
-      this.opacityNode = options.opacityNode;
-  }
-  override clone(): MeshBasicNodeMaterial {
-    return new MeshBasicNodeMaterial(this);
-  }
-  override toJSON(): never {
-    throw new TypeError(
-      "Live TSL expressions cannot be embedded in material JSON.",
-    );
-  }
-  override get native() {
-    if (
-      !this.nativeMaterial ||
-      this.colorNode !== this.#colorNode ||
-      this.opacityNode !== this.#opacityNode ||
-      (!this.colorNode && !this.#constant.equals(this.color)) ||
-      this.nativeMaterial.transparent !== this.transparent
-    ) {
-      const builder = new NodeMaterialBuilder();
-      const expr = snapshot(
-        this.colorNode ?? vec4(this.color.r, this.color.g, this.color.b, 1),
-      )(builder);
-      const type = builder.typeOf(expr);
-      let color;
-      if (type === "float") color = builder.vec4(expr, expr, expr, 1);
-      else if (type === "vec3") color = builder.vec4(expr, 1);
-      else if (type === "vec4") color = expr;
-      else throw new TypeError("Use float, vec3 or vec4 for colorNode.");
-      if (!this.transparent) color = builder.vec4(color.swizzle("xyz"), 1);
-      else if (this.opacityNode)
-        color = builder.vec4(
-          color.swizzle("xyz"),
-          color.swizzle("w").multiply(snapshot(this.opacityNode)(builder)),
-        );
-      builder.output.color = color;
-      const next = builder.build({ transparent: this.transparent });
-      try {
-        bindTslUniforms(builder, next);
-      } catch (error) {
-        next.dispose();
-        throw error;
-      }
-      this.nativeMaterial?.dispose();
-      this.nativeMaterial = next;
-      this.#constant.copy(this.color);
-      this.#colorNode = this.colorNode;
-      this.#opacityNode = this.opacityNode;
-    }
-    return this.syncGraph(
-      this.nativeMaterial,
-      this.transparent && !this.opacityNode ? this.opacity : 1,
-    );
-  }
-}
+export {
+  Line2NodeMaterial,
+  type Line2NodeMaterialParameters,
+} from "./wide-line-material.js";
+export { NodeMaterialObserver } from "@fourjs/materials";
+export { NodeUtils } from "./tsl-utils.js";
+export {
+  InspectorBase,
+  NodeError,
+  StackTrace,
+  NodeAccess,
+  NodeShaderStage,
+  NodeType,
+  NodeUpdateType,
+  defaultBuildStages,
+  defaultShaderStages,
+  shaderStages,
+  vectorComponents,
+  RendererUtils,
+  type SavedRendererState,
+} from "./tsl-node-meta.js";
+export {
+  PassNode,
+  ToonOutlinePassNode,
+  ReflectorNode,
+  RTTNode,
+  RenderOutputNode,
+  type CompatReflectorOptions,
+} from "./tsl-pipeline.js";
+export {
+  QuadMesh,
+  PostProcessing,
+  RenderPipeline,
+  ClippingGroup,
+  BundleGroup,
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  IndirectStorageBufferAttribute,
+  StorageTexture,
+  Storage3DTexture,
+  StorageArrayTexture,
+  type QuadRenderHost,
+} from "./webgpu-core.js";
+export * as TSL from "./tsl.js";

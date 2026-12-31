@@ -14,6 +14,7 @@ import {
   liveRenderTargetCount,
   renderTargetMemoryBytes,
   liveTextureCount,
+  textureDisposalCount,
   textureMemoryBytes,
 } from "../src/resource-memory.js";
 import { Texture } from "../src/texture.js";
@@ -69,11 +70,14 @@ describe("§83 texture and render-target resource accounting (A-5)", () => {
 
   it("subtracts once for a double dispose (§83: idempotent and terminal)", () => {
     const bytes = textureMemoryBytes();
+    const disposals = textureDisposalCount();
     const count = liveTextureCount();
     const texture = new Texture({ width: 8, height: 8 });
 
+    expect(textureDisposalCount()).toBe(disposals);
     texture.dispose();
     texture.dispose();
+    expect(textureDisposalCount()).toBe(disposals + 1);
 
     expect(textureMemoryBytes()).toBe(bytes);
     expect(liveTextureCount()).toBe(count);

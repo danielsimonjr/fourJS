@@ -1,6 +1,14 @@
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { HTMLTexture, Texture, RenderTarget } from "@fourjs/render";
 import {
+  HTMLTexture as DrawableTexture,
+  WebGLUtils,
+  UnsignedByteType,
+  RGBAFormat,
+  RGBA_S3TC_DXT1_Format,
+  SRGBColorSpace,
+} from "fourJS/compat/three";
+import {
   WebglRenderer,
   registerEffectPipeline,
   registerNodeMaterialPipeline,
@@ -34,6 +42,20 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
     canvas: backend === "webgpu" ? document.createElement("canvas") : canvas,
   });
   r.resize(16, 16);
+  if (backend === "webgl") {
+    const gl = canvas.getContext("webgl2")!;
+    const utility = WebGLUtils(gl, { get: (name) => gl.getExtension(name) });
+    const srgb = gl.getExtension("WEBGL_compressed_texture_s3tc_srgb");
+    if (
+      utility.convert(UnsignedByteType) !== gl.UNSIGNED_BYTE ||
+      utility.convert(RGBAFormat) !== gl.RGBA ||
+      utility.convert(RGBA_S3TC_DXT1_Format, SRGBColorSpace) !==
+        (srgb?.COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT ?? null)
+    )
+      throw new Error(
+        "WebGL format conversion differs from the current device.",
+      );
+  }
   const make = (background: string) => {
     const child = document.createElement("div");
     child.style.cssText = "width:4px;height:4px;background:" + background;
@@ -48,12 +70,13 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
     events++;
   };
   canvas.addEventListener("paint", listener);
-  const t = new HTMLTexture(firstChild, {
+  const adapter = new DrawableTexture(firstChild, {
       filter: "nearest",
       readbackContext: ctx ?? undefined,
       colorSpace: "linear",
       mipmaps: true,
     }),
+    t = adapter.native,
     other = new HTMLTexture(secondChild, {
       readbackContext: ctx ?? undefined,
       filter: "nearest",
@@ -112,7 +135,7 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
       "linear-gradient(to bottom, yellow 50%, rgba(0,255,255,.5) 50%)";
     await wait(t, v);
     const edited = await matches(t, [255, 255, 0, 255], [0, 255, 255, 128]);
-    t.dispose();
+    adapter.dispose();
     const old = other.version,
       observed = events;
     secondChild.style.width = "8px";
@@ -134,7 +157,7 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
             ctx.getImageData(0, 0, 1, 1).data.join(",") === "17,34,51,255")),
     };
   } finally {
-    t.dispose();
+    adapter.dispose();
     other.dispose();
     canvas.removeEventListener("paint", listener);
     input.dispose();

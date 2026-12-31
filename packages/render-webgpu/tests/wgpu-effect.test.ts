@@ -180,6 +180,48 @@ describe("WebgpuRenderer.renderEffect", () => {
     renderer.dispose();
   });
 
+  it("places fixed effects and clips writes independently in bottom-left pixels", async () => {
+    const { gpu, renderer } = await initialized();
+    const source = new RenderTarget({ width: 16, height: 16 });
+    const target = new RenderTarget({ width: 64, height: 32 });
+    const rect = { x: 8, y: 4, width: 16, height: 12 },
+      scissor = { x: 9, y: 6, width: 5, height: 4 };
+    const pass = effectPass(source, COPY_EFFECT, target);
+    renderer.renderEffect({ ...pass, rect, scissor });
+    renderer.renderEffect({
+      ...pass,
+      scissor: { x: -1, y: 31, width: 10, height: 10 },
+    });
+    renderer.renderEffect({
+      ...pass,
+      scissor: { ...scissor, width: 2 ** 31, height: 2 ** 31 },
+    });
+    renderer.renderEffect({ ...pass, scissor: { ...scissor, x: 2 ** 32 } });
+    renderer.renderEffect({ ...pass, scissor: { ...scissor, y: 2 ** 32 } });
+    for (const invalid of [
+      { x: -1 },
+      { y: -1 },
+      { width: 0 },
+      { height: 0 },
+      { width: 64 },
+      { height: 32 },
+    ]) {
+      renderer.renderEffect({ ...pass, rect: { ...rect, ...invalid } });
+    }
+    expect(gpu.callsOf("pass.setViewport").map((c) => c.args)).toEqual([
+      [8, 16, 16, 12, 0, 1],
+    ]);
+    expect(gpu.callsOf("pass.setScissorRect").map((c) => c.args)).toEqual([
+      [9, 22, 5, 4],
+      [0, 0, 9, 1],
+      [9, 0, 55, 26],
+      ...Array(8).fill([0, 0, 0, 0]),
+    ]);
+    renderer.dispose();
+    source.dispose();
+    target.dispose();
+  });
+
   it("draws a copy to the swap chain: one pass, one triangle, no uniforms", async () => {
     const { gpu, renderer } = await initialized();
     const source = new RenderTarget({ width: 16, height: 16 });

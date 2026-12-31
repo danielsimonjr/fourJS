@@ -4,6 +4,15 @@ import { recorded } from "../../../tools/reference/recorded.mjs";
 
 const recording = recorded(import.meta.url);
 
+it("returns independent snapshots of registered palette stops", () => {
+  expect(ScalarColorMap.paletteStops("never-registered")).toBeUndefined();
+  const a = ScalarColorMap.paletteStops("rainbow")!;
+  const b = ScalarColorMap.paletteStops("rainbow")!;
+  expect(a[0]).not.toBe(b[0]);
+  a.pop();
+  expect(ScalarColorMap.paletteStops("rainbow")).toEqual(b);
+});
+
 it("maps, quantizes and clamps a scalar range and exports a matching legend", () => {
   const map = new ScalarColorMap(
     [

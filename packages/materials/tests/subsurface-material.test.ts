@@ -2,6 +2,8 @@ import { Matrix3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  isToonShaderMaterial,
+  createToonShaderMaterial,
   shaderBasicEnvironment,
   analyzeShaderGraph,
   graphForTangentStream,
@@ -519,4 +521,107 @@ it("builds masked panoramic and cube environments even without a supplied lighti
       material.dispose();
     }
   }
+});
+
+it.each(["lambert", "phong"] as const)(
+  "adds opt-in hemisphere diffuse uniforms to %s without changing existing graphs",
+  (model) => {
+    const ordinary = createClassicLightingMaterial({ model });
+    const disabled = createClassicLightingMaterial({
+      model,
+      hemisphereLighting: false,
+    });
+    const lit = createClassicLightingMaterial({
+      model,
+      hemisphereLighting: true,
+      transparent: true,
+    });
+    try {
+      expect(disabled.graph).toEqual(ordinary.graph);
+      for (const name of [
+        "hemisphereConstant",
+        "hemisphereY",
+        "hemisphereZ",
+        "hemisphereX",
+      ]) {
+        expect(
+          ordinary.reflection.uniforms.some((entry) => entry.name === name),
+        ).toBe(false);
+        expect(lit.getUniform(name)).toEqual(new Float32Array(3));
+        lit.setUniform(name, [1, 0.5, -0.25]);
+        expect([...lit.getUniform(name)]).toEqual([1, 0.5, -0.25]);
+      }
+    } finally {
+      ordinary.dispose();
+      disabled.dispose();
+      lit.dispose();
+    }
+  },
+);
+
+it("displaces the lit position and rejects conflicting authored positions", () => {
+  const options: ClassicLightingOptions = {
+    model: "lambert",
+    displacementMap: {} as MaterialTexture,
+    displacementScale: 2,
+    displacementBias: -0.25,
+  };
+  const lit = createClassicLightingMaterial(options);
+  expect(lit.getTexture("displacementMap")).toBe(options.displacementMap);
+  expect([...lit.getUniform("displacement")]).toEqual([2, -0.25]);
+  expect(lit.reflection.attributes).toContain("uv");
+  expect(lit.graph.positionOffset).toBeDefined();
+  lit.dispose();
+  expect(() =>
+    createClassicLightingMaterial(options, (b) => ({
+      position: b.attribute("position"),
+    })),
+  ).toThrow(/authored position/);
+});
+
+it("marks built-in toon lighting graphs for outlines and excludes arbitrary light responses", () => {
+  const ordinary = createClassicLightingMaterial({ model: "toon" });
+  const ramp = createClassicLightingMaterial(
+    { model: "toon", gradientMap: {} as MaterialTexture },
+    (b) => ({ emissive: b.constant([0, 0, 0]) }),
+  );
+  const preset = createToonShaderMaterial({ style: "bands" });
+  const diffuse = createClassicLightingMaterial({ model: "lambert" });
+  const custom = createClassicLightingMaterial({ model: "toon" }, (b) => ({
+    lightingModel: {
+      direct: () => b.constant([0, 0, 0]),
+      indirect: () => b.constant([1, 0, 0]),
+    },
+  }));
+  try {
+    for (const material of [ordinary, ramp, preset])
+      expect(isToonShaderMaterial(material)).toBe(true);
+    for (const material of [diffuse, custom, {}])
+      expect(isToonShaderMaterial(material)).toBe(false);
+  } finally {
+    for (const material of [ordinary, ramp, preset, diffuse, custom])
+      material.dispose();
+  }
+});
+
+it("bounds authored positional light slots and preserves packed directional slots", () => {
+  const build = (maxPositionalLights?: number) =>
+    createClassicLightingMaterial({ model: "lambert", maxPositionalLights });
+  for (const invalid of [-1, 1.5, NaN, SHADER_POSITIONAL_LIGHT_SLOTS + 1])
+    expect(() => build(invalid)).toThrow(/positional/);
+  const all = build(),
+    full = build(SHADER_POSITIONAL_LIGHT_SLOTS);
+  expect(all.graph.nodes).toEqual(full.graph.nodes);
+  for (const count of [0, 2, SHADER_POSITIONAL_LIGHT_SLOTS]) {
+    const material = build(count);
+    const members = (name: string) =>
+      material.graph.nodes.filter(
+        (node) => "member" in node && node.member === name,
+      );
+    expect(members("punctualPosition")).toHaveLength(count);
+    expect(members("punctualDirection")).toHaveLength(count + 3);
+    material.dispose();
+  }
+  all.dispose();
+  full.dispose();
 });
