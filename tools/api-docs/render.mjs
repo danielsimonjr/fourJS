@@ -899,6 +899,10 @@ function renderSymbol(md, mdRel, outRel, siteName) {
   });
 }
 
+/**
+ * Render every Markdown page under docs/reference into HTML under the output directory.
+ * Returns a map of output paths to rendered HTML. The caller writes the files.
+ */
 export function renderAll() {
   if (!existsSync(EXPORTS_DIR)) throw new Error("Missing " + EXPORTS_DIR);
   const mdFiles = walk(REF_DIR).filter((f) => outFor(f));

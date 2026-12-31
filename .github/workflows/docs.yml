@@ -99,6 +99,7 @@ jobs:
           cp -R docs/api _site/api
           cp -R examples/editor/dist _site/editor
           bun tools/render-guides.mjs --out=_site/guides
+          node tools/api-docs/render.mjs --out=_site/reference
           bun tools/render-spec-pdf.mjs
           if [ -f docs/SPECIFICATION.generated.pdf ]; then
             cp docs/SPECIFICATION.generated.pdf _site/SPECIFICATION.generated.pdf
