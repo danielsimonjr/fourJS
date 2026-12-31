@@ -266,7 +266,10 @@ export class ShapePath {
   color = new Color();
   subPaths: Path[] = [];
   currentPath: Path | null = null;
-  userData: { style?: { fillRule?: string }; [key: string]: unknown } = {};
+  userData: {
+    style?: { fillRule?: string; [key: string]: unknown };
+    [key: string]: unknown;
+  } = {};
   private pen(): Path {
     if (!this.currentPath) throw new Error("Call moveTo before drawing.");
     return this.currentPath;

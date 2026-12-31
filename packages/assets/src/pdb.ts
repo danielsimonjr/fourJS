@@ -176,14 +176,17 @@ function coordinate(field: string): number {
 /** Decode PDB ATOM/HETATM coordinates in ångströms and unique undirected CONECT bonds. */
 export function createPdbLoader(
   options: PdbLoaderOptions = {},
-): AssetLoader<PdbAsset> {
+): AssetLoader<PdbAsset> & {
+  /** Parse a PDB text document using the same model and allocation limits as load(). */
+  parse(text: string): PdbAsset;
+} {
   const settings = meshLoaderSettings(options, "PDB");
   if (
     options.model !== undefined &&
     (!Number.isSafeInteger(options.model) || options.model < 1)
   )
     throw new RangeError("PDB model must be a positive integer.");
-  return {
+  const loader: AssetLoader<PdbAsset> & { parse(text: string): PdbAsset } = {
     name: "pdb",
     async load(response) {
       const bytes = await readBoundedBytes(
@@ -197,7 +200,22 @@ export function createPdbLoader(
           "ASSET_LOAD_FAILED",
           "PDB requires a text decoder.",
         );
-      const text = settings.decode(bytes);
+      return loader.parse(settings.decode(bytes));
+    },
+    parse(text: string): PdbAsset {
+      if (typeof text !== "string" || text.length > settings.maximumBytes)
+        reject("PDB exceeds maximumBytes.");
+      // Respect the encoded-byte limit on non-ASCII metadata as well.
+      let length = text.length;
+      for (let i = 0; i < text.length; i++) {
+        const cp = text.codePointAt(i)!;
+        if (cp >= 65536) {
+          length += 2;
+          i++;
+        } else if (cp >= 2048) length += 2;
+        else if (cp >= 128) length++;
+        if (length > settings.maximumBytes) reject("PDB exceeds maximumBytes.");
+      }
       const positions: number[] = [],
         colors: number[] = [],
         elements: string[] = [],
@@ -298,4 +316,5 @@ export function createPdbLoader(
       };
     },
   };
+  return loader;
 }

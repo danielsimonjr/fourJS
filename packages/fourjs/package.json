@@ -206,9 +206,177 @@
       "types": "./dist/compat/addons/math/ConvexHull.d.ts",
       "import": "./dist/compat/addons/math/ConvexHull.js"
     },
+    "./compat/addons/helpers/VertexNormalsHelper.js": {
+      "types": "./dist/compat/addons/helpers/VertexNormalsHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/VertexNormalsHelper.js"
+    },
+    "./compat/addons/helpers/VertexTangentsHelper.js": {
+      "types": "./dist/compat/addons/helpers/VertexTangentsHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/VertexTangentsHelper.js"
+    },
+    "./compat/addons/helpers/OctreeHelper.js": {
+      "types": "./dist/compat/addons/helpers/OctreeHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/OctreeHelper.js"
+    },
     "./compat/addons/math/Octree.js": {
       "types": "./dist/compat/addons/math/Octree.d.ts",
       "import": "./dist/compat/addons/math/Octree.js"
+    },
+    "./compat/addons/geometries/BoxLineGeometry.js": {
+      "types": "./dist/compat/addons/geometries/BoxLineGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/BoxLineGeometry.js"
+    },
+    "./compat/addons/geometries/ConvexGeometry.js": {
+      "types": "./dist/compat/addons/geometries/ConvexGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/ConvexGeometry.js"
+    },
+    "./compat/addons/geometries/DecalGeometry.js": {
+      "types": "./dist/compat/addons/geometries/DecalGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/DecalGeometry.js"
+    },
+    "./compat/addons/geometries/LoftGeometry.js": {
+      "types": "./dist/compat/addons/geometries/LoftGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/LoftGeometry.js"
+    },
+    "./compat/addons/geometries/ParametricFunctions.js": {
+      "types": "./dist/compat/addons/geometries/ParametricFunctions.d.ts",
+      "import": "./dist/compat/addons/geometries/ParametricFunctions.js"
+    },
+    "./compat/addons/geometries/ParametricGeometry.js": {
+      "types": "./dist/compat/addons/geometries/ParametricGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/ParametricGeometry.js"
+    },
+    "./compat/addons/geometries/RoundedBoxGeometry.js": {
+      "types": "./dist/compat/addons/geometries/RoundedBoxGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/RoundedBoxGeometry.js"
+    },
+    "./compat/addons/geometries/TeapotGeometry.js": {
+      "types": "./dist/compat/addons/geometries/TeapotGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/TeapotGeometry.js"
+    },
+    "./compat/addons/geometries/TextGeometry.js": {
+      "types": "./dist/compat/addons/geometries/TextGeometry.d.ts",
+      "import": "./dist/compat/addons/geometries/TextGeometry.js"
+    },
+    "./compat/addons/loaders/FontLoader.js": {
+      "types": "./dist/compat/addons/loaders/FontLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/FontLoader.js"
+    },
+    "./compat/addons/postprocessing/Pass.js": {
+      "types": "./dist/compat/addons/postprocessing/Pass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/Pass.js"
+    },
+    "./compat/addons/postprocessing/EffectComposer.js": {
+      "types": "./dist/compat/addons/postprocessing/EffectComposer.d.ts",
+      "import": "./dist/compat/addons/postprocessing/EffectComposer.js"
+    },
+    "./compat/addons/postprocessing/RenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderPass.js"
+    },
+    "./compat/addons/postprocessing/FXAAPass.js": {
+      "types": "./dist/compat/addons/postprocessing/FXAAPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/FXAAPass.js"
+    },
+    "./compat/addons/postprocessing/OutputPass.js": {
+      "types": "./dist/compat/addons/postprocessing/OutputPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/OutputPass.js"
+    },
+    "./compat/addons/postprocessing/AfterimagePass.js": {
+      "types": "./dist/compat/addons/postprocessing/AfterimagePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/AfterimagePass.js"
+    },
+    "./compat/addons/postprocessing/ClearPass.js": {
+      "types": "./dist/compat/addons/postprocessing/ClearPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/ClearPass.js"
+    },
+    "./compat/addons/postprocessing/SavePass.js": {
+      "types": "./dist/compat/addons/postprocessing/SavePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SavePass.js"
+    },
+    "./compat/addons/postprocessing/TexturePass.js": {
+      "types": "./dist/compat/addons/postprocessing/TexturePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/TexturePass.js"
+    },
+    "./compat/addons/postprocessing/BloomPass.js": {
+      "types": "./dist/compat/addons/postprocessing/BloomPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/BloomPass.js"
+    },
+    "./compat/addons/postprocessing/UnrealBloomPass.js": {
+      "types": "./dist/compat/addons/postprocessing/UnrealBloomPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/UnrealBloomPass.js"
+    },
+    "./compat/addons/postprocessing/DotScreenPass.js": {
+      "types": "./dist/compat/addons/postprocessing/DotScreenPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/DotScreenPass.js"
+    },
+    "./compat/addons/postprocessing/FilmPass.js": {
+      "types": "./dist/compat/addons/postprocessing/FilmPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/FilmPass.js"
+    },
+    "./compat/addons/postprocessing/SMAAPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SMAAPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SMAAPass.js"
+    },
+    "./compat/addons/postprocessing/GlitchPass.js": {
+      "types": "./dist/compat/addons/postprocessing/GlitchPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/GlitchPass.js"
+    },
+    "./compat/addons/postprocessing/LUTPass.js": {
+      "types": "./dist/compat/addons/postprocessing/LUTPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/LUTPass.js"
+    },
+    "./compat/addons/postprocessing/HalftonePass.js": {
+      "types": "./dist/compat/addons/postprocessing/HalftonePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/HalftonePass.js"
+    },
+    "./compat/addons/postprocessing/BokehPass.js": {
+      "types": "./dist/compat/addons/postprocessing/BokehPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/BokehPass.js"
+    },
+    "./compat/addons/postprocessing/OutlinePass.js": {
+      "types": "./dist/compat/addons/postprocessing/OutlinePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/OutlinePass.js"
+    },
+    "./compat/addons/postprocessing/RenderPixelatedPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderPixelatedPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderPixelatedPass.js"
+    },
+    "./compat/addons/postprocessing/SSAARenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSAARenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSAARenderPass.js"
+    },
+    "./compat/addons/postprocessing/TAARenderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/TAARenderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/TAARenderPass.js"
+    },
+    "./compat/addons/postprocessing/SSAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSAOPass.js"
+    },
+    "./compat/addons/postprocessing/GTAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/GTAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/GTAOPass.js"
+    },
+    "./compat/addons/postprocessing/SAOPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SAOPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SAOPass.js"
+    },
+    "./compat/addons/postprocessing/SSRPass.js": {
+      "types": "./dist/compat/addons/postprocessing/SSRPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/SSRPass.js"
+    },
+    "./compat/addons/postprocessing/RenderTransitionPass.js": {
+      "types": "./dist/compat/addons/postprocessing/RenderTransitionPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/RenderTransitionPass.js"
+    },
+    "./compat/addons/postprocessing/CubeTexturePass.js": {
+      "types": "./dist/compat/addons/postprocessing/CubeTexturePass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/CubeTexturePass.js"
+    },
+    "./compat/addons/postprocessing/MaskPass.js": {
+      "types": "./dist/compat/addons/postprocessing/MaskPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/MaskPass.js"
     },
     "./compat/addons/loaders/STLLoader.js": {
       "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
@@ -266,6 +434,22 @@
       "types": "./dist/compat/addons/loaders/KTXLoader.d.ts",
       "import": "./dist/compat/addons/loaders/KTXLoader.js"
     },
+    "./compat/addons/loaders/IESLoader.js": {
+      "types": "./dist/compat/addons/loaders/IESLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/IESLoader.js"
+    },
+    "./compat/addons/loaders/LUT3dlLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUT3dlLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUT3dlLoader.js"
+    },
+    "./compat/addons/loaders/LUTCubeLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUTCubeLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUTCubeLoader.js"
+    },
+    "./compat/addons/loaders/LUTImageLoader.js": {
+      "types": "./dist/compat/addons/loaders/LUTImageLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LUTImageLoader.js"
+    },
     "./compat/addons/loaders/EXRLoader.js": {
       "types": "./dist/compat/addons/loaders/EXRLoader.d.ts",
       "import": "./dist/compat/addons/loaders/EXRLoader.js"
@@ -306,6 +490,30 @@
       "types": "./dist/compat/addons/loaders/PCDLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PCDLoader.js"
     },
+    "./compat/addons/loaders/BVHLoader.js": {
+      "types": "./dist/compat/addons/loaders/BVHLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/BVHLoader.js"
+    },
+    "./compat/addons/loaders/MD2Loader.js": {
+      "types": "./dist/compat/addons/loaders/MD2Loader.d.ts",
+      "import": "./dist/compat/addons/loaders/MD2Loader.js"
+    },
+    "./compat/addons/loaders/VOXLoader.js": {
+      "types": "./dist/compat/addons/loaders/VOXLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VOXLoader.js"
+    },
+    "./compat/addons/loaders/MDDLoader.js": {
+      "types": "./dist/compat/addons/loaders/MDDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/MDDLoader.js"
+    },
+    "./compat/addons/loaders/PDBLoader.js": {
+      "types": "./dist/compat/addons/loaders/PDBLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PDBLoader.js"
+    },
+    "./compat/addons/loaders/VTKLoader.js": {
+      "types": "./dist/compat/addons/loaders/VTKLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VTKLoader.js"
+    },
     "./compat/addons/loaders/PLYLoader.js": {
       "types": "./dist/compat/addons/loaders/PLYLoader.d.ts",
       "import": "./dist/compat/addons/loaders/PLYLoader.js"
@@ -313,6 +521,14 @@
     "./compat/addons/loaders/XYZLoader.js": {
       "types": "./dist/compat/addons/loaders/XYZLoader.d.ts",
       "import": "./dist/compat/addons/loaders/XYZLoader.js"
+    },
+    "./compat/addons/animation/AnimationClipCreator.js": {
+      "types": "./dist/compat/addons/animation/AnimationClipCreator.d.ts",
+      "import": "./dist/compat/addons/animation/AnimationClipCreator.js"
+    },
+    "./compat/addons/animation/CCDIKSolver.js": {
+      "types": "./dist/compat/addons/animation/CCDIKSolver.d.ts",
+      "import": "./dist/compat/addons/animation/CCDIKSolver.js"
     },
     "./compat/addons/controls/OrbitControls.js": {
       "types": "./dist/compat/addons/controls/OrbitControls.d.ts",
@@ -377,6 +593,266 @@
     "./compat/addons/exporters/STLExporter.js": {
       "types": "./dist/compat/addons/exporters/STLExporter.d.ts",
       "import": "./dist/compat/addons/exporters/STLExporter.js"
+    },
+    "./compat/addons/capabilities/WebGL.js": {
+      "types": "./dist/compat/addons/capabilities/WebGL.d.ts",
+      "import": "./dist/compat/addons/capabilities/WebGL.js"
+    },
+    "./compat/addons/capabilities/WebGPU.js": {
+      "types": "./dist/compat/addons/capabilities/WebGPU.d.ts",
+      "import": "./dist/compat/addons/capabilities/WebGPU.js"
+    },
+    "./compat/addons/environments/RoomEnvironment.js": {
+      "types": "./dist/compat/addons/environments/RoomEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/RoomEnvironment.js"
+    },
+    "./compat/addons/environments/DebugEnvironment.js": {
+      "types": "./dist/compat/addons/environments/DebugEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/DebugEnvironment.js"
+    },
+    "./compat/addons/environments/ColorEnvironment.js": {
+      "types": "./dist/compat/addons/environments/ColorEnvironment.d.ts",
+      "import": "./dist/compat/addons/environments/ColorEnvironment.js"
+    },
+    "./compat/addons/loaders/DRACOLoader.js": {
+      "types": "./dist/compat/addons/loaders/DRACOLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/DRACOLoader.js"
+    },
+    "./compat/addons/loaders/KTX2Loader.js": {
+      "types": "./dist/compat/addons/loaders/KTX2Loader.d.ts",
+      "import": "./dist/compat/addons/loaders/KTX2Loader.js"
+    },
+    "./compat/addons/loaders/PVRLoader.js": {
+      "types": "./dist/compat/addons/loaders/PVRLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PVRLoader.js"
+    },
+    "./compat/addons/loaders/SVGLoader.js": {
+      "types": "./dist/compat/addons/loaders/SVGLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/SVGLoader.js"
+    },
+    "./compat/addons/utils/SkeletonUtils.js": {
+      "types": "./dist/compat/addons/utils/SkeletonUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SkeletonUtils.js"
+    },
+    "./compat/addons/utils/SceneUtils.js": {
+      "types": "./dist/compat/addons/utils/SceneUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SceneUtils.js"
+    },
+    "./compat/addons/modifiers/SimplifyModifier.js": {
+      "types": "./dist/compat/addons/modifiers/SimplifyModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/SimplifyModifier.js"
+    },
+    "./compat/addons/modifiers/TessellateModifier.js": {
+      "types": "./dist/compat/addons/modifiers/TessellateModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/TessellateModifier.js"
+    },
+    "./compat/addons/modifiers/EdgeSplitModifier.js": {
+      "types": "./dist/compat/addons/modifiers/EdgeSplitModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/EdgeSplitModifier.js"
+    },
+    "./compat/addons/helpers/RectAreaLightHelper.js": {
+      "types": "./dist/compat/addons/helpers/RectAreaLightHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/RectAreaLightHelper.js"
+    },
+    "./compat/addons/curves/CurveExtras.js": {
+      "types": "./dist/compat/addons/curves/CurveExtras.d.ts",
+      "import": "./dist/compat/addons/curves/CurveExtras.js"
+    },
+    "./compat/addons/exporters/USDZExporter.js": {
+      "types": "./dist/compat/addons/exporters/USDZExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/USDZExporter.js"
+    },
+    "./compat/addons/loaders/FBXLoader.js": {
+      "types": "./dist/compat/addons/loaders/FBXLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/FBXLoader.js"
+    },
+    "./compat/addons/loaders/ColladaLoader.js": {
+      "types": "./dist/compat/addons/loaders/ColladaLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/ColladaLoader.js"
+    },
+    "./compat/addons/loaders/KMZLoader.js": {
+      "types": "./dist/compat/addons/loaders/KMZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/KMZLoader.js"
+    },
+    "./compat/addons/loaders/USDLoader.js": {
+      "types": "./dist/compat/addons/loaders/USDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/USDLoader.js"
+    },
+    "./compat/addons/loaders/USDZLoader.js": {
+      "types": "./dist/compat/addons/loaders/USDZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/USDZLoader.js"
+    },
+    "./compat/addons/loaders/3MFLoader.js": {
+      "types": "./dist/compat/addons/loaders/3MFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/3MFLoader.js"
+    },
+    "./compat/addons/loaders/AMFLoader.js": {
+      "types": "./dist/compat/addons/loaders/AMFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/AMFLoader.js"
+    },
+    "./compat/addons/loaders/TDSLoader.js": {
+      "types": "./dist/compat/addons/loaders/TDSLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TDSLoader.js"
+    },
+    "./compat/addons/loaders/VRMLLoader.js": {
+      "types": "./dist/compat/addons/loaders/VRMLLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/VRMLLoader.js"
+    },
+    "./compat/addons/exporters/DRACOExporter.js": {
+      "types": "./dist/compat/addons/exporters/DRACOExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/DRACOExporter.js"
+    },
+    "./compat/addons/loaders/3DMLoader.js": {
+      "types": "./dist/compat/addons/loaders/3DMLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/3DMLoader.js"
+    },
+    "./compat/addons/loaders/LDrawLoader.js": {
+      "types": "./dist/compat/addons/loaders/LDrawLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LDrawLoader.js"
+    },
+    "./compat/addons/loaders/LWOLoader.js": {
+      "types": "./dist/compat/addons/loaders/LWOLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/LWOLoader.js"
+    },
+    "./compat/addons/loaders/MaterialXLoader.js": {
+      "types": "./dist/compat/addons/loaders/MaterialXLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/MaterialXLoader.js"
+    },
+    "./compat/addons/loaders/NRRDLoader.js": {
+      "types": "./dist/compat/addons/loaders/NRRDLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/NRRDLoader.js"
+    },
+    "./compat/addons/loaders/UltraHDRLoader.js": {
+      "types": "./dist/compat/addons/loaders/UltraHDRLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/UltraHDRLoader.js"
+    },
+    "./compat/addons/loaders/JXLLoader.js": {
+      "types": "./dist/compat/addons/loaders/JXLLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/JXLLoader.js"
+    },
+    "./compat/addons/loaders/SPLATLoader.js": {
+      "types": "./dist/compat/addons/loaders/SPLATLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/SPLATLoader.js"
+    },
+    "./compat/addons/loaders/KSPLATLoader.js": {
+      "types": "./dist/compat/addons/loaders/KSPLATLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/KSPLATLoader.js"
+    },
+    "./compat/addons/loaders/SPZLoader.js": {
+      "types": "./dist/compat/addons/loaders/SPZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/SPZLoader.js"
+    },
+    "./compat/addons/loaders/GaussianSplatPLYLoader.js": {
+      "types": "./dist/compat/addons/loaders/GaussianSplatPLYLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/GaussianSplatPLYLoader.js"
+    },
+    "./compat/addons/objects/Sky.js": {
+      "types": "./dist/compat/addons/objects/Sky.d.ts",
+      "import": "./dist/compat/addons/objects/Sky.js"
+    },
+    "./compat/addons/objects/GroundedSkybox.js": {
+      "types": "./dist/compat/addons/objects/GroundedSkybox.d.ts",
+      "import": "./dist/compat/addons/objects/GroundedSkybox.js"
+    },
+    "./compat/addons/objects/ShadowMesh.js": {
+      "types": "./dist/compat/addons/objects/ShadowMesh.d.ts",
+      "import": "./dist/compat/addons/objects/ShadowMesh.js"
+    },
+    "./compat/addons/objects/Lensflare.js": {
+      "types": "./dist/compat/addons/objects/Lensflare.d.ts",
+      "import": "./dist/compat/addons/objects/Lensflare.js"
+    },
+    "./compat/addons/objects/MarchingCubes.js": {
+      "types": "./dist/compat/addons/objects/MarchingCubes.d.ts",
+      "import": "./dist/compat/addons/objects/MarchingCubes.js"
+    },
+    "./compat/addons/helpers/PositionalAudioHelper.js": {
+      "types": "./dist/compat/addons/helpers/PositionalAudioHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/PositionalAudioHelper.js"
+    },
+    "./compat/addons/helpers/AnimationPathHelper.js": {
+      "types": "./dist/compat/addons/helpers/AnimationPathHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/AnimationPathHelper.js"
+    },
+    "./compat/addons/helpers/ViewHelper.js": {
+      "types": "./dist/compat/addons/helpers/ViewHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/ViewHelper.js"
+    },
+    "./compat/addons/utils/ColorUtils.js": {
+      "types": "./dist/compat/addons/utils/ColorUtils.d.ts",
+      "import": "./dist/compat/addons/utils/ColorUtils.js"
+    },
+    "./compat/addons/utils/GeometryUtils.js": {
+      "types": "./dist/compat/addons/utils/GeometryUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GeometryUtils.js"
+    },
+    "./compat/addons/utils/CameraUtils.js": {
+      "types": "./dist/compat/addons/utils/CameraUtils.d.ts",
+      "import": "./dist/compat/addons/utils/CameraUtils.js"
+    },
+    "./compat/addons/utils/SortUtils.js": {
+      "types": "./dist/compat/addons/utils/SortUtils.d.ts",
+      "import": "./dist/compat/addons/utils/SortUtils.js"
+    },
+    "./compat/addons/utils/WorkerPool.js": {
+      "types": "./dist/compat/addons/utils/WorkerPool.d.ts",
+      "import": "./dist/compat/addons/utils/WorkerPool.js"
+    },
+    "./compat/addons/utils/unwrapUVs.js": {
+      "types": "./dist/compat/addons/utils/unwrapUVs.d.ts",
+      "import": "./dist/compat/addons/utils/unwrapUVs.js"
+    },
+    "./compat/addons/objects/Reflector.js": {
+      "types": "./dist/compat/addons/objects/Reflector.d.ts",
+      "import": "./dist/compat/addons/objects/Reflector.js"
+    },
+    "./compat/addons/objects/Refractor.js": {
+      "types": "./dist/compat/addons/objects/Refractor.d.ts",
+      "import": "./dist/compat/addons/objects/Refractor.js"
+    },
+    "./compat/addons/objects/Water.js": {
+      "types": "./dist/compat/addons/objects/Water.d.ts",
+      "import": "./dist/compat/addons/objects/Water.js"
+    },
+    "./compat/addons/objects/Water2.js": {
+      "types": "./dist/compat/addons/objects/Water2.d.ts",
+      "import": "./dist/compat/addons/objects/Water2.js"
+    },
+    "./compat/addons/objects/ReflectorForSSRPass.js": {
+      "types": "./dist/compat/addons/objects/ReflectorForSSRPass.d.ts",
+      "import": "./dist/compat/addons/objects/ReflectorForSSRPass.js"
+    },
+    "./compat/addons/renderers/CSS2DRenderer.js": {
+      "types": "./dist/compat/addons/renderers/CSS2DRenderer.d.ts",
+      "import": "./dist/compat/addons/renderers/CSS2DRenderer.js"
+    },
+    "./compat/addons/renderers/CSS3DRenderer.js": {
+      "types": "./dist/compat/addons/renderers/CSS3DRenderer.d.ts",
+      "import": "./dist/compat/addons/renderers/CSS3DRenderer.js"
+    },
+    "./compat/addons/effects/AsciiEffect.js": {
+      "types": "./dist/compat/addons/effects/AsciiEffect.d.ts",
+      "import": "./dist/compat/addons/effects/AsciiEffect.js"
+    },
+    "./compat/addons/helpers/TextureHelper.js": {
+      "types": "./dist/compat/addons/helpers/TextureHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/TextureHelper.js"
+    },
+    "./compat/addons/helpers/LightProbeHelper.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeHelper.js"
+    },
+    "./compat/addons/utils/ShadowMapViewer.js": {
+      "types": "./dist/compat/addons/utils/ShadowMapViewer.d.ts",
+      "import": "./dist/compat/addons/utils/ShadowMapViewer.js"
+    },
+    "./compat/addons/utils/SceneOptimizer.js": {
+      "types": "./dist/compat/addons/utils/SceneOptimizer.d.ts",
+      "import": "./dist/compat/addons/utils/SceneOptimizer.js"
+    },
+    "./compat/addons/modifiers/CurveModifier.js": {
+      "types": "./dist/compat/addons/modifiers/CurveModifier.d.ts",
+      "import": "./dist/compat/addons/modifiers/CurveModifier.js"
     }
   },
   "files": [

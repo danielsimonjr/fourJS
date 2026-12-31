@@ -691,9 +691,10 @@ export interface Renderer extends Disposable {
    *   absent means **do not clear colour**, which is how a minimap or
    *   picture-in-picture view composites over what an earlier view drew.
    * - Depth is cleared per view whenever the backend has a depth buffer, so a
-   *   later view's geometry cannot be occluded by an earlier view's. §48's
-   *   configurable `clearDepth` is deferred; the cleared value is the far plane.
-   * - Clears are confined to the viewport rectangle, never the whole surface.
+   *   later view's geometry cannot be occluded by an earlier view's. The default
+   *   clear depth is the far plane.
+   * - On WebGL and WebGPU, `clearSurface` extends a clear from the view to
+   *   the whole destination. A view scissor still limits both clears and draws.
    *
    * ### Interpolated poses (§43)
    *

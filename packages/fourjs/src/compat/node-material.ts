@@ -18,7 +18,9 @@ import type { MaterialParameters } from "./material.js";
 import { alphaThreshold, flag, TextureBinding } from "./surface-materials.js";
 import type { Texture } from "./texture.js";
 import { snapshot, type TslNode } from "./tsl-core.js";
-import { bindTslTextures } from "./tsl-textures.js";
+import { withMaterialContext } from "./tsl-material-context.js";
+import { bindTslTextures, tslTextureChannelsChanged } from "./tsl-textures.js";
+import { bindTslStorage } from "./tsl-storage-registry.js";
 import { bindTslUniforms } from "./tsl-uniforms.js";
 
 /** Typed graph inputs. A fragment override replaces the complete surface, including lighting. */
@@ -209,6 +211,7 @@ export class NodeMaterial extends GraphMaterial {
     if (
       !this.nativeMaterial ||
       changed ||
+      tslTextureChannelsChanged(this.nativeMaterial) ||
       this.#compiled?.length !== state.length ||
       state.some((value, i) => value !== this.#compiled?.[i])
     ) {
@@ -216,11 +219,14 @@ export class NodeMaterial extends GraphMaterial {
         builder,
         graph: next,
         lit,
-      } = this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface();
+      } = withMaterialContext(this, () =>
+        this.fragmentNode ? { ...this.unlit(), lit: false } : this.surface(),
+      );
       let lookup: NativeTexture | undefined;
       try {
         bindTslUniforms(builder, next, lit ? hemisphereHook(next) : undefined);
         bindTslTextures(builder, next);
+        bindTslStorage(builder, next);
         if (
           next.reflection.textures.some(
             (texture) => texture.name === "fourDfgLut",
