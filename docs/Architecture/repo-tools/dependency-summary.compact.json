@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4466,
-    "e": 14712,
+    "f": 4476,
+    "e": 14745,
     "re": 5336
   },
   "s": {
-    "loc": 1159526,
-    "cls": 870,
-    "int": 2011,
-    "fn": 3758,
+    "loc": 1161427,
+    "cls": 883,
+    "int": 2017,
+    "fn": 3769,
     "tg": 78,
     "en": 25,
-    "co": 2088,
-    "toi": 2227
+    "co": 2091,
+    "toi": 2236
   },
   "c": { "rtc": 0, "toc": 13, "rtf": 0, "tof": 29, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 77,
+      "f": 86,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -371,12 +371,12 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
         "gltfExtras",
-        "gltfSurface",
-        "LDrawConditionalLineMaterial"
+        "gltfSurface"
       ],
       "cls": [
         "MapControls",
@@ -392,6 +392,7 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "LDrawConditionalLineMaterial",
         "WoodNodeMaterial",
@@ -403,6 +404,15 @@
         "TileCreasedNormalsPlugin",
         "Volume",
         "VolumeSlice",
+        "GaussianSplat",
+        "RenderableObject",
+        "RenderableFace",
+        "RenderableVertex",
+        "RenderableLine",
+        "RenderableSprite",
+        "Projector",
+        "SVGObject",
+        "SVGRenderer",
         "FlakesTexture",
         "ASTNode",
         "Program",
@@ -434,6 +444,9 @@
         "Break",
         "Continue",
         "Discard",
+        "ARButton",
+        "VRButton",
+        "XRButton",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
