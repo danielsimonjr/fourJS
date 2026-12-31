@@ -162,6 +162,9 @@ export function checkTranspilerAddons(source: string): {
     wgsl: new Transpiler(decoder, new WGSLEncoder()).parse(source),
     builtin: isBuiltinType("vec3"),
     program,
+  };
+}
+
 export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(50, 1, 0.1, 100);
