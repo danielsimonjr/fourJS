@@ -48,7 +48,6 @@ directly. Not dead; not shipped. No action needed.
 
 These files are not imported by any other file in the codebase:
 
-
 ## Unreferenced Anywhere (deletion candidates)
 
 Not imported by any other file AND not referenced within their own module — the true dead-code candidates. Verify each isn't consumed by a mechanism the
@@ -73,7 +72,6 @@ parser can't see (dynamic access, docs examples, published-API contract) before 
 - `STRONG_TYPES` (constant)
 - `NEUTRAL_ISOLATE_TYPES` (constant)
 - `TRAILING_TYPES` (constant)
-
 
 ## Referenced In-Module (type contracts / helpers backing live exports)
 
@@ -487,4 +485,3 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/ui/src/editor/widgets/widget-managers.ts`
 
 - `FuzzyMatch` (interface) — 1 in-file ref
-
