@@ -333,3 +333,130 @@ it("zero-initializes untouched faces and levels when the first draw writes a non
   renderer.dispose();
   expect(memory()).toEqual(before);
 });
+
+it.each([false, true])(
+  "resolves an attached depth texture only for targets that requested it (webgpu=%s)",
+  async (gpu) => {
+    const before = memory(),
+      { renderer, render, capabilities } = device(gpu);
+    const effects = vi
+      .spyOn(renderer.native, "renderEffect")
+      .mockImplementation(() => {});
+    const target = new F.RenderTarget(6, 4);
+    const scene = new F.Scene(),
+      camera = new F.PerspectiveCamera();
+    await renderer.init();
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    expect(effects).not.toHaveBeenCalled();
+    const depth = new F.DepthTexture();
+    target.depthTexture = depth;
+    capabilities.floatRenderTargets = false;
+    expect(() => renderer.render(scene, camera)).toThrow(/float/);
+    expect(render).toHaveBeenCalledTimes(1);
+    capabilities.floatRenderTargets = true;
+    renderer.render(scene, camera);
+    const first = effects.mock.calls[0][0];
+    expect(first.source).toBe(target.texture);
+    expect(first.effect.sourceDepth).toBe(true);
+    expect(first.target).toBe(depth.native.renderTarget);
+    expect([first.target.width, first.target.height]).toEqual([6, 4]);
+    renderer.render(scene, camera);
+    expect(effects.mock.calls[1][0].target).toBe(first.target);
+    depth.image.width = 5;
+    expect(() => renderer.render(scene, camera)).toThrow(/resize/);
+    depth.image.width = 6;
+    target.depthTexture = null;
+    renderer.render(scene, camera);
+    expect(effects).toHaveBeenCalledTimes(2);
+    depth.dispose();
+    target.dispose();
+    renderer.dispose();
+    expect(memory()).toEqual(before);
+  },
+);
+
+it.each([false, true])(
+  "captures an independent depth atlas, clears and publishes a single face (webgpu=%s)",
+  async (gpu) => {
+    const before = memory(),
+      { renderer, sync, read } = device(gpu);
+    await renderer.init();
+    const depth = new F.CubeDepthTexture(2);
+    const cube = new F.WebGLCubeRenderTarget(1, { depthTexture: depth });
+    const scene = new F.Scene(),
+      probe = new F.CubeCamera(0.1, 10, cube);
+    const effects = vi
+      .spyOn(renderer.native, "renderEffect")
+      .mockImplementation(() => {});
+    const bytes = (target) => {
+      const n = target.width * target.height * 4;
+      if (target.format !== "rgba16float")
+        return new Uint8Array(n).fill(150).buffer;
+      return new Float32Array(n).fill(target.width === 1 ? 0.25 : 0.75).buffer;
+    };
+    read.mockImplementation(async (target) => bytes(target));
+    sync?.mockImplementation(bytes);
+    await probe.update(renderer, scene);
+    const first = effects.mock.calls[0][0];
+    expect(first.source.renderTarget.depthTexture).toBe(true);
+    expect(first.effect.sourceDepth).toBe(true);
+    expect(first.target.format).toBe("rgba16float");
+    expect([first.target.width, first.target.height]).toEqual([3, 2]);
+    const pixels = () => [...new Uint16Array(depth.nativeCube.data.buffer)];
+    expect(pixels()).toEqual(Array(24).fill(encodeFloat16(0.75)));
+    cube.clear(renderer, false, true);
+    expect(pixels()).toEqual(Array(24).fill(encodeFloat16(1)));
+    expect(() => renderer.setRenderTarget(cube, 2, 1)).toThrow(/base faces/);
+    renderer.setRenderTarget(cube, 2);
+    await renderer.renderAsync(scene, new F.PerspectiveCamera());
+    const expected = Array(24).fill(encodeFloat16(1));
+    expected.fill(encodeFloat16(0.25), 8, 12);
+    expect(pixels()).toEqual(expected);
+    cube.clear(renderer, true, false);
+    expect(pixels()).toEqual(expected);
+    const view = depth.nativeCube;
+    cube.setSize(2);
+    expect(first.target.disposed).toBe(true);
+    expect(depth.nativeCube).toBe(view);
+    expect(view.data).toBeNull();
+    expect(depth.images[0].width).toBe(2);
+    renderer.setRenderTarget(cube, 0);
+    await renderer.renderAsync(scene, new F.PerspectiveCamera());
+    expect(pixels().slice(0, 16)).toEqual(Array(16).fill(encodeFloat16(0.75)));
+    expect(pixels().slice(-16)).toEqual(Array(16).fill(encodeFloat16(1)));
+    cube.dispose();
+    renderer.dispose();
+    expect(memory()).toEqual(before);
+  },
+);
+
+it("publishes neither color nor depth after a stale asynchronous cube readback", async () => {
+  const before = memory(),
+    { renderer, read } = device(true);
+  await renderer.init();
+  vi.spyOn(renderer.native, "renderEffect").mockImplementation(() => {});
+  const old = new F.CubeDepthTexture();
+  const cube = new F.WebGLCubeRenderTarget(1, { depthTexture: old });
+  const scene = new F.Scene(),
+    probe = new F.CubeCamera(0.1, 10, cube);
+  const stalled = probe.update(renderer, scene);
+  const fresh = new F.CubeDepthTexture();
+  cube.depthTexture = fresh;
+  await stalled;
+  expect(old.native.data).toBeNull();
+  expect(fresh.native.data).toBeNull();
+  expect(cube.texture.native.data).toBeNull();
+  read
+    .mockResolvedValueOnce(new ArrayBuffer(24))
+    .mockResolvedValueOnce(new ArrayBuffer(4));
+  await expect(probe.update(renderer, scene)).rejects.toThrow(
+    /Incomplete cube depth/,
+  );
+  expect(cube.texture.native.data).toBeNull();
+  expect(fresh.native.data).toBeNull();
+  old.dispose();
+  cube.dispose();
+  renderer.dispose();
+  expect(memory()).toEqual(before);
+});

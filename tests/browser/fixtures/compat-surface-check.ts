@@ -3,6 +3,53 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Compare native depth bytes and encoded view normals on each GPU backend. */
 export function registerSurfaceTest(gpu: boolean) {
+  test("samples linear CUBE and browser-decoded image tables on a mesh", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-color-tables-page.mjs",
+      "[data-lut-sample=ready]",
+    );
+    const pixels = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as { sampleTables(gpu: boolean): Promise<number[]> }
+        ).sampleTables(enabled),
+      gpu,
+    );
+    const green = [0, 255, 0, 255],
+      red = [255, 0, 0, 255];
+    expect(pixels).toEqual([
+      0,
+      0,
+      255,
+      255,
+      ...green,
+      ...red,
+      ...green,
+      ...red,
+    ]);
+  });
+
+  test("exports a live half-float target and samples the recovered HDR texture", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-hdr-target-page.mjs",
+      "[data-hdr-export=ready]",
+    );
+    const result = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as { roundTripHdr(gpu: boolean): Promise<number[]> }
+        ).roundTripHdr(enabled),
+      gpu,
+    );
+    expect(result).toEqual([97, 2, 0.5, 0.25, 1, 255, 128, 64, 255]);
+  });
+
   test("samples GGX reflectance and switches to diffuse on the same mesh", async ({
     page,
   }) => {
@@ -188,6 +235,27 @@ export function registerSurfaceTest(gpu: boolean) {
     });
   });
 
+  test("framebuffer copy preserves the selected pixels across renders", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-frame-copy-page.mjs",
+      "[data-compat-copy=ready]",
+    );
+    expect(
+      await page.evaluate(
+        (enabled) =>
+          (
+            window as unknown as {
+              compatFrameCopy(gpu: boolean): Promise<unknown>;
+            }
+          ).compatFrameCopy(enabled),
+        gpu,
+      ),
+    ).toEqual([[255, 0, 0, 255], [0, 255, 0, 255], 2]);
+  });
+
   test("CubeCamera captures and samples all six directions, then refreshes a single face", async ({
     page,
   }) => {
@@ -220,5 +288,81 @@ export function registerSurfaceTest(gpu: boolean) {
       [255, 255, 255, 255],
       colors[0],
     ]);
+  });
+
+  test("layered render targets preserve neighboring slices, mips and sampled colors", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-layered-target-page.mjs",
+      "[data-compat-layers=ready]",
+    );
+    const rows = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatLayerPasses(gpu: boolean): Promise<number[][]>;
+          }
+        ).compatLayerPasses(enabled),
+      gpu,
+    );
+    const red = [255, 0, 0, 255],
+      blue = [0, 0, 255, 255],
+      green = [0, 255, 0, 255],
+      yellow = [255, 255, 0, 255];
+    const sequence = [
+      red,
+      blue,
+      green,
+      yellow,
+      [0, 0, 0, 0],
+      green,
+      blue,
+      yellow,
+      red,
+      [255, 0, 255, 255],
+    ];
+    expect(rows).toEqual([
+      ...sequence,
+      ...sequence,
+      ...sequence,
+      red,
+      red,
+      yellow,
+      yellow,
+      Array(4).fill(15360),
+      Array(4).fill(255),
+    ]);
+  });
+
+  test("typed MaterialX math, live lighting and texture filters produce matching pixels", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "compat-tsl-methods-page.mjs",
+      "[data-compat-tsl-methods=ready]",
+    );
+    const rows = await page.evaluate(
+      (enabled) =>
+        (
+          window as unknown as {
+            compatTslMethodPasses(
+              gpu: boolean,
+            ): Promise<[string, number[], number[]][]>;
+          }
+        ).compatTslMethodPasses(enabled),
+      gpu,
+    );
+    expect(rows).toHaveLength(69);
+    for (const [name, actual, expected] of rows) {
+      expected.forEach((value, i) =>
+        expect(
+          Math.abs(actual[i] - value),
+          JSON.stringify({ name, actual, expected }),
+        ).toBeLessThanOrEqual(1),
+      );
+    }
   });
 }

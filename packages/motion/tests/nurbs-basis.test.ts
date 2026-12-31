@@ -4,6 +4,7 @@ import {
   NurbsLattice,
   NurbsTrajectory,
   sampleNurbsBasis,
+  sampleNurbsBasisAtKnot,
 } from "../src/index.js";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 
@@ -64,4 +65,19 @@ it("matches r187 piecewise constant curves and discrete lattice axes", () => {
     expect([...basis.weights]).toEqual([1]);
     expect([...sampleNurbsBasis(axis, t, 1).weights]).toEqual([0]);
   }
+});
+
+it("samples in knot units and selects the correct side at a repeated knot", () => {
+  const axis = { degree: 1, knots: [2, 2, 4, 4, 7, 7] };
+  const sample = (order: number, span?: number) =>
+    Array.from(sampleNurbsBasisAtKnot(axis, 4, order, span).weights);
+  expect(sample(0)).toEqual([1, 0]);
+  expect(sample(0, 1)).toEqual([0, 1]);
+  expect(sample(1, 1)).toEqual([-0.5, 0.5]);
+  expect(sample(1)).toEqual([-1 / 3, 1 / 3]);
+  expect(sample(2)).toEqual([0, 0]);
+  for (const span of [0, 1.5, 2, 4])
+    expect(() => sample(0, span)).toThrow(/span/);
+  expect(() => sampleNurbsBasisAtKnot(axis, NaN)).toThrow(/finite/);
+  expect(() => sample(-1)).toThrow(/order/);
 });

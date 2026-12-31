@@ -48,15 +48,25 @@ export class PointMaterial extends StandardMaterial {
 
 /** Surface shader material for sized PointCloud sprites. The graph reads the generated sprite UVs. */
 export class ShaderPointMaterial extends NodeMaterial {
+  /** Expand each point as four identical centers, so clipPosition owns the projected corners. */
+  readonly projectCenters: boolean;
   #size = 1;
   sizeAttenuation: boolean;
   constructor(
     graph: ShaderGraph,
     options: NodeMaterialOptions &
-      Pick<PointMaterialOptions, "size" | "sizeAttenuation"> = {},
+      Pick<PointMaterialOptions, "size" | "sizeAttenuation"> & {
+        projectCenters?: boolean;
+      } = {},
   ) {
+    if (options.projectCenters && graph.clipPosition === undefined)
+      throw new TypeError(
+        "Projecting point centers requires a clipPosition output.",
+      );
+    const size = pointSize(options.size ?? 1);
     super(graph, { side: "double", ...options });
-    this.size = options.size ?? 1;
+    this.projectCenters = options.projectCenters ?? false;
+    this.size = size;
     this.sizeAttenuation = options.sizeAttenuation ?? true;
   }
   /** Square size in physical pixels for orthographic and non-attenuated views. */
@@ -79,9 +89,10 @@ export function shaderPointSpriteClipPosition(
   pixelSize: ShaderOperand,
   viewportSize: ShaderOperand,
   rotation?: ShaderOperand,
+  cornerPosition?: ShaderExpression,
 ): ShaderExpression {
   const clip = builder.modelViewProjection().multiply(builder.vec4(center, 1));
-  const corner = builder.attribute("position").swizzle("xy");
+  const corner = cornerPosition ?? builder.attribute("position").swizzle("xy");
   const offset = (
     rotation === undefined
       ? corner
@@ -108,6 +119,8 @@ export interface ShaderPointNodeOverrides {
   scaleNode?: ShaderOperand;
   /** Rotate the unit corner before multiplying by the rectangular pixel size. */
   rotationNode?: ShaderOperand;
+  /** Centered corner offset, e.g. uv - 0.5 when position already holds the point center. */
+  cornerPosition?: ShaderExpression;
 }
 
 /**
@@ -139,5 +152,6 @@ export function shaderPointSpriteNodeClipPosition(
     size,
     viewportSize,
     overrides.rotationNode,
+    overrides.cornerPosition,
   );
 }

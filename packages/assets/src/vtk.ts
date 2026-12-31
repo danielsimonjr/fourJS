@@ -16,7 +16,7 @@ import {
   type VtkPiece,
 } from "./vtk-data.js";
 import { vtkGrid } from "./vtk-grid.js";
-import { readVtp, readVtkXmlInput } from "./vtk-xml.js";
+import { readVtp, readVtpSync, readVtkXmlInput } from "./vtk-xml.js";
 
 export type { VtkAsset, VtkPrimitive } from "./vtk-data.js";
 /** Limits for encoded VTK files and cumulative decoded arrays. */
@@ -298,14 +298,18 @@ export function createVtkLoader(
 ): AssetLoader<VtkAsset> & {
   /** Parses bytes already in memory using the configured file and decoded limits. */
   parse(data: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<VtkAsset>;
+  /** Parse in memory, charging temporary zlib output to the decoded limit. */
+  parseSync(data: ArrayBuffer | Uint8Array<ArrayBuffer>): VtkAsset;
 } {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "VTK",
   );
-  async function parse(
-    data: ArrayBuffer | Uint8Array<ArrayBuffer>,
-  ): Promise<VtkAsset> {
+  type Input = ArrayBuffer | Uint8Array<ArrayBuffer>;
+  function decodeFile<T>(
+    data: Input,
+    xml: (text: string, budget: VtkBudget, raw?: Uint8Array<ArrayBuffer>) => T,
+  ): VtkAsset | T {
     if (data.byteLength > maximumBytes)
       invalidVtk("VTK file exceeds maximumBytes.");
     const bytes = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
@@ -313,10 +317,16 @@ export function createVtkLoader(
     if (bytes[0] === 35) return readLegacy(bytes, budget);
     if (!decode) invalidVtk("VTP requires a text decoder.");
     const { text, raw } = readVtkXmlInput(bytes, decode);
-    return readVtp(text, budget, raw);
+    return xml(text, budget, raw);
+  }
+  async function parse(data: Input): Promise<VtkAsset> {
+    return decodeFile(data, readVtp);
   }
   return {
     name: "vtk",
+    parseSync(data) {
+      return decodeFile(data, readVtpSync);
+    },
     parse,
     async load(response) {
       return parse(
