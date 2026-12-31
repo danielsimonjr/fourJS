@@ -1,3 +1,4 @@
+import { editCurve } from "../../examples/editor/transform-curves.js";
 import { describe, expect, it, vi } from "vitest";
 import * as controls from "../../examples/editor/controls.js";
 import { SceneEditorSession } from "fourJS/ui/editor";
@@ -258,6 +259,57 @@ describe("portable scene editing", () => {
     expect(moved.keyframes![0].interpolation).toEqual({ position: [0] });
     expect(pose(moved, 0.5).position).toEqual([1, 3, 0]);
     expect(pose(moved, 1).position).toEqual([11, 5, 0]);
+  });
+  it("preserves slopes across a parent translation", () => {
+    const parent = object("Group", [5, 2, 0]);
+    let child = keyed(keyed(object("Box", [0, 0, 0]), 0), 2);
+    child = editCurve(child, 0, { key: "position", mode: "cubic" });
+    child = editCurve(child, 0, {
+      key: "position",
+      side: "out",
+      axis: 0,
+      value: 4,
+    });
+    child.parentId = parent.id;
+    const session = state([parent, child]);
+    hierarchy(session, () => {}).ungroup();
+    const moved = load(save(session)).items[0];
+    expect(moved.keyframes).toHaveLength(2);
+    expect(moved.keyframes![0].tangents).toEqual(child.keyframes![0].tangents);
+    expect(pose(moved, 1).position).toEqual([6, 2, 0]);
+  });
+  it("rebases a curved child under a static parent without erasing a bend whose midpoint is flat", () => {
+    const parent = object("Group", [5, 0, 0]);
+    parent.rotation = [0, 0, 90];
+    let child = keyed(keyed(object("Box", [0, 0, 0]), 0), 2);
+    child.parentId = parent.id;
+    child = editCurve(child, 0, { key: "position", mode: "cubic" });
+    child = editCurve(child, 0, {
+      key: "position",
+      side: "out",
+      axis: 0,
+      value: 3,
+    });
+    child = editCurve(child, 2, {
+      key: "position",
+      side: "in",
+      axis: 0,
+      value: 3,
+    });
+    const session = state([parent, child]);
+    hierarchy(session, () => {}).ungroup();
+    const moved = load(save(session)).items[0];
+    expect(moved.keyframes!.length).toBeGreaterThan(2);
+    for (let i = 0; i < 50; i++) {
+      const time = i / 25;
+      const world = pose(moved, time);
+      expect(world.position[0]).toBeCloseTo(5, 6);
+      expect(
+        Math.abs(world.position[1] - pose(child, time).position[0]),
+      ).toBeLessThan(0.0011);
+    }
+    session.undo();
+    expect(session.items[1]).toBe(child);
   });
   it.each([180, 1440])(
     "keeps an offset child on a %s° parent orbit through ungroup, undo, redo and save",

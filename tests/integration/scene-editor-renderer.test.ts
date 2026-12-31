@@ -99,6 +99,42 @@ it("builds every preview model within native graph limits with shadows, fog and 
   }
 });
 
+it("keeps per-map UV matrices and the full light rig below the shader graph budget", () => {
+  const transforms = [
+    "normal",
+    "bump",
+    "clearcoatNormal",
+    "displacement",
+    "emissive",
+    "light",
+    "ao",
+  ] as const;
+  const uvChannels: Record<string, 0 | 1> = {};
+  for (const slot of transforms) uvChannels[slot] = 1;
+  const graph = studioLighting({
+    mode: "physical",
+    extra: 11,
+    flat: false,
+    colors: true,
+    alphaTest: 0.4,
+    shadows: true,
+    tone: "agx",
+    fog: "exp2",
+    slots: [...transforms, "world"],
+    uvChannels,
+  });
+  const surface = new NodeMaterial(graph);
+  try {
+    expect(graph.nodes.length).toBeLessThanOrEqual(MAX_SHADER_GRAPH_NODES);
+    expect(surface.reflection.textures).toHaveLength(MAX_SHADER_GRAPH_TEXTURES);
+    expect(
+      surface.reflection.uniforms.filter((uniform) => uniform.type === "mat3"),
+    ).toHaveLength(transforms.length);
+  } finally {
+    surface.dispose();
+  }
+});
+
 it("reuses the same surface program until a rendering feature changes", () => {
   const spec = {
     mode: "standard" as const,

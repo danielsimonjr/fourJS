@@ -7,7 +7,7 @@ import {
 import { PointCloud } from "fourJS/render";
 import type { Node } from "fourJS/scene";
 import { pointStyle, type SurfaceOptions } from "./material-options.js";
-import { renderState } from "./surface-state.ts";
+import { renderState } from "./surface-state.js";
 
 function pointMaterial(colors: boolean, texture: boolean, cutoff: number) {
   const b = new NodeMaterialBuilder();

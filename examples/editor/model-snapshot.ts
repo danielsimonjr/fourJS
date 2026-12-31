@@ -9,8 +9,9 @@ import {
   UnlitMaterial,
   type Material,
 } from "fourJS/materials";
-import { Euler, linearToSrgb } from "fourJS/math";
-import { Mesh, PointCloud, Texture } from "fourJS/render";
+import { Euler, linearToSrgb, Matrix3 } from "fourJS/math";
+import { nativeSampling, type UvSlot } from "./texture-uv.js";
+import { CameraFacingSprite, Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
   DirectionalLight,
@@ -22,7 +23,8 @@ import {
   type Node,
   type Skeleton,
 } from "fourJS/scene";
-import type { MapSlot, SurfaceOptions } from "./material-options.js";
+import { factorMaps, type SurfaceOptions } from "./material-options.js";
+import { spriteBlending } from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
 import { object } from "./project.js";
@@ -171,6 +173,37 @@ export class ModelSnapshot {
     return image;
   }
 
+  #sprite(item: Item, node: CameraFacingSprite) {
+    const material = node.material;
+    if (node.uvMatrix && !node.uvMatrix.equals(new Matrix3()))
+      throw new Error(
+        "Bake sprite UV transforms into the color map before importing.",
+      );
+    item.kind = "Sprite";
+    item.geometry = { centerX: node.anchor.x, centerY: node.anchor.y };
+    item.color = swatch(material.tint);
+    item.side = material.side;
+    item.opacity = material.opacity * material.tint[3];
+    item.renderOrder = node.renderOrder;
+    item.castShadow = node.castShadow;
+    item.receiveShadow = node.receiveShadow;
+    item.surface = {
+      spriteRotation: node.screenRotation * degrees,
+      sizeAttenuation: node.sizeAttenuation,
+      blending: spriteBlending(material),
+      alphaHash: material.alphaHash,
+      alphaTest: material.alphaCutoff ?? 0,
+      depthWrite: material.depthWrite,
+      depthTest: material.depthTest,
+      transparent: material.transparent,
+      forceSinglePass: material.forceSinglePass,
+    };
+    if ("generatedTexture" in material && material.generatedTexture) return;
+    const image = this.#image(material.texture);
+    if (!image) throw new Error("Expected a local sprite color map.");
+    item.texture = image;
+  }
+
   #finish(
     item: Item,
     material: StandardMaterial | UnlitMaterial,
@@ -214,6 +247,16 @@ export class ModelSnapshot {
       if (Object.keys(surface).length) item.surface = surface;
       return;
     }
+    const remember = (slot: UvSlot, map: unknown) => {
+      if (
+        !(map instanceof Texture) ||
+        (item.mesh?.mode && item.mesh.mode !== "triangles")
+      )
+        return;
+      const binding = nativeSampling(material, slot, map);
+      if (binding) (surface.sampling ??= {})[slot] = binding;
+    };
+    if (image) remember("texture", material.map);
     item.metalness = material.metalness;
     item.roughness = material.roughness;
     if (material instanceof PointMaterial) {
@@ -264,10 +307,11 @@ export class ModelSnapshot {
         surface.sheenColor = swatch(material.sheenColor.map((c) => c / sheen));
       }
     }
-    const slots: [MapSlot, unknown][] = [
+    const factors = factorMaps(material);
+    const slots: [Exclude<UvSlot, "texture">, unknown][] = [
       [material.heightMapped ? "bump" : "normal", material.normalMap],
-      ["roughness", material.roughnessMap],
-      ["metalness", material.metalnessMap],
+      ["roughness", factors.roughness],
+      ["metalness", factors.metalness],
       ["emissive", material.emissiveMap],
       ["ao", material.occlusionMap],
       ["light", material.lightMap],
@@ -289,9 +333,14 @@ export class ModelSnapshot {
       if (Object.keys(surface.maps).length + Number(!!image) >= 8)
         throw new Error("A material can use up to eight texture maps.");
       surface.maps[key] = uri;
+      remember(key, tex);
     }
     const normal = Math.max(-10, Math.min(10, material.normalScale));
-    if (surface.maps?.normal) surface.normalScale = normal;
+    if (surface.maps?.normal) {
+      surface.normalScale = normal;
+      const y = material.normalScaleY * (material.normalMapFlipY ? -1 : 1);
+      if (y !== normal) surface.normalScaleY = Math.max(-10, Math.min(10, y));
+    }
     if (surface.maps?.bump) surface.bumpScale = normal;
     if (surface.maps?.ao) surface.aoIntensity = material.occlusionStrength;
     if (surface.maps?.light)
@@ -335,6 +384,7 @@ export class ModelSnapshot {
     if (normals) mesh.normals = Array.from(normals);
     if (tangents) mesh.tangents = Array.from(tangents);
     if (uvs) mesh.uvs = Array.from(uvs);
+    if (geometry.uvs1) mesh.uvs1 = Array.from(geometry.uvs1);
     if (colors) mesh.colors = Array.from(colors);
     item.kind = "Mesh";
     item.mesh = mesh;
@@ -369,7 +419,10 @@ export class ModelSnapshot {
       const keys = frames?.get(node);
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
-      if (node instanceof PointCloud) {
+      if (node instanceof CameraFacingSprite) {
+        this.#sprite(item, node);
+        this.#append(item, name, parentId);
+      } else if (node instanceof PointCloud) {
         // The render proxy expands points into quads for the active camera.
         // Keep the authored streams, indices and draw range instead.
         if (!(node.material instanceof PointMaterial))
@@ -395,7 +448,15 @@ export class ModelSnapshot {
                 "The animation exceeds the editor keyframe limit.",
               );
             item.keyframes = keys.map(
-              ({ time, position, rotation, scale, interpolation }) => {
+              ({
+                time,
+                position,
+                rotation,
+                scale,
+                appearance,
+                tangents,
+                interpolation,
+              }) => {
                 const modes = { ...interpolation };
                 delete modes.weights;
                 return {
@@ -403,6 +464,8 @@ export class ModelSnapshot {
                   position,
                   rotation,
                   scale,
+                  ...(appearance && { appearance }),
+                  ...(tangents && { tangents }),
                   ...(Object.keys(modes).length && { interpolation: modes }),
                 };
               },
@@ -446,7 +509,12 @@ export class ModelSnapshot {
           this.#append(item, name, parentId);
         }
       } else {
-        if (item.kind === "Group" && !item.bone && !node.children.length)
+        if (
+          item.kind === "Group" &&
+          !item.bone &&
+          !keys &&
+          !node.children.length
+        )
           return;
         this.#append(item, name, parentId);
       }

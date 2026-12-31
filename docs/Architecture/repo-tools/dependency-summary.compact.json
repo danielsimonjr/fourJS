@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4397,
-    "e": 14510,
-    "re": 5304
+    "f": 4430,
+    "e": 14646,
+    "re": 5329
   },
   "s": {
-    "loc": 1141765,
-    "cls": 770,
-    "int": 1979,
-    "fn": 3733,
+    "loc": 1162055,
+    "cls": 771,
+    "int": 1996,
+    "fn": 3811,
     "tg": 75,
     "en": 25,
-    "co": 2081,
-    "toi": 2190
+    "co": 2089,
+    "toi": 2225
   },
-  "c": { "rtc": 0, "toc": 11, "rtf": 0, "tof": 25, "rtp": [] },
+  "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -1688,7 +1688,7 @@
       ]
     },
     "packages/ui/editor": {
-      "f": 65,
+      "f": 69,
       "exp": [
         "registerDefaultEditorActions",
         "CodeEditorDOMBridge",
@@ -1841,14 +1841,14 @@
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
+    { "p": "editor/index.ts", "i": 67, "o": 0 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
-    { "p": "editor/index.ts", "i": 63, "o": 0 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
-    { "p": "src/model-package.ts", "i": 0, "o": 52 },
-    { "p": "src/index.ts", "i": 52, "o": 0 }
+    { "p": "model/uri-events.ts", "i": 1, "o": 55 },
+    { "p": "src/model-package.ts", "i": 0, "o": 52 }
   ]
 }

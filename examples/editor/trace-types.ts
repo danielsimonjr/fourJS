@@ -1,5 +1,49 @@
-import type { Texture } from "fourJS/render";
+import type { Bindings } from "./texture-uv.js";
+import type { Texture, TextureWrap, TextureFilter } from "fourJS/render";
+import type { Node } from "fourJS/scene";
 import type { Vec } from "./types.js";
+
+/** Detached, bottom-up RGBA8 image shared across all uses in a frame. */
+export interface TraceTexture {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+  wrapS?: TextureWrap;
+  wrapT?: TextureWrap;
+  filter?: TextureFilter;
+  mipmaps?: boolean;
+  uv1?: boolean;
+  matrix?: readonly number[];
+}
+type TraceSlot =
+  | "normal"
+  | "bump"
+  | "metalness"
+  | "roughness"
+  | "ao"
+  | "light"
+  | "emissive"
+  | "alpha"
+  | "specular"
+  | "clearcoat"
+  | "clearcoatRoughness"
+  | "sheenColor"
+  | "sheenRoughness"
+  | "transmission"
+  | "thickness"
+  | "iridescence"
+  | "iridescenceThickness";
+
+/** Editor-only bindings absent from StandardMaterial. Captured before crossing to a worker. */
+export interface TraceDetail {
+  sampling?: Bindings;
+  alpha?: Texture;
+  bump?: Texture;
+  bumpScale?: number;
+  displacement?: Texture;
+  displacementScale?: number;
+  displacementBias?: number;
+}
 
 /** Contiguous world-space triangle geometry and one surface evaluated in linear RGB. */
 export interface TraceMesh {
@@ -7,6 +51,7 @@ export interface TraceMesh {
   indices?: Uint32Array | Uint16Array;
   normals?: Float32Array;
   uvs?: Float32Array;
+  uvs1?: Float32Array;
   colors?: Float32Array;
   color: Vec;
   emission: Vec;
@@ -16,7 +61,30 @@ export interface TraceMesh {
   alphaCutoff?: number;
   castShadow?: boolean;
   receiveShadow?: boolean;
-  texture?: { width: number; height: number; rgba: Uint8Array };
+  side?: "front" | "back" | "double";
+  unlit?: boolean;
+  transparent?: boolean;
+  specularColor?: Vec;
+  specularIntensity?: number;
+  ior?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  sheenColor?: Vec;
+  sheenRoughness?: number;
+  transmission?: number;
+  thickness?: number;
+  attenuationColor?: Vec;
+  attenuationDistance?: number;
+  iridescence?: number;
+  iridescenceIOR?: number;
+  iridescenceThicknessRange?: readonly [number, number];
+  texture?: TraceTexture;
+  maps?: Partial<Record<TraceSlot, TraceTexture>>;
+  aoIntensity?: number;
+  lightIntensity?: number;
+  normalScale?: number;
+  normalScaleY?: number;
+  bumpScale?: number;
 }
 /** Radiance and emission geometry of a native scene light. Direction points away from a light. */
 export interface TraceLight {
@@ -46,6 +114,8 @@ export interface TraceCamera {
 }
 /** A snapshot for CPU rendering. No live scene nodes or device objects are retained. */
 export interface TraceScene {
+  /** Owned image copies, transferred exactly once on submission to a worker. */
+  materialBuffers?: ArrayBuffer[];
   meshes: TraceMesh[];
   camera: TraceCamera;
   lights: TraceLight[];
@@ -53,6 +123,7 @@ export interface TraceScene {
 
 /** Borrowed, fully decoded frame resources. Never pass viewport textures to a worker. */
 export interface TraceMaps {
+  details?: ReadonlyMap<Node, TraceDetail>;
   background?: Texture | null;
   environment?: Texture | null;
   /** Active viewport preset sunlight, before integration over the hemisphere. */
@@ -69,6 +140,8 @@ export interface TraceMap {
   blend: number;
   cos: number;
   sin: number;
+  /** Optional row-major 3x3 inverse XYZ Euler rotation matrix for 3-axis cube rotations. */
+  rotationMatrix?: readonly number[];
   intensity: number;
 }
 
