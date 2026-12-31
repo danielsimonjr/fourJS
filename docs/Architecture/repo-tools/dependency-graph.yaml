@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4814
+  totalFiles: 4852
   totalModules: 6
-  totalExports: 15818
+  totalExports: 16007
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -15100,6 +15100,103 @@ modules:
             - STLLoader
           typeOnly: false
       exports: []
+    packages/fourjs/tests/compat-postprocessing-passes.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveRenderTargetCount
+            - renderTargetMemoryBytes
+            - validateEffectRenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/aliases.ts
+          imports:
+            - threeAliases
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/LUTCubeLoader.ts
+          imports:
+            - LUTCubeLoader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/EffectComposer.ts
+          imports:
+            - EffectComposer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts
+          imports:
+            - FilmPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts
+          imports:
+            - SMAAPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts
+          imports:
+            - GlitchPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts
+          imports:
+            - LUTPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts
+          imports:
+            - HalftonePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts
+          imports:
+            - BokehPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts
+          imports:
+            - OutlinePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts
+          imports:
+            - RenderPixelatedPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+          imports:
+            - SSAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts
+          imports:
+            - TAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts
+          imports:
+            - SSAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts
+          imports:
+            - GTAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts
+          imports:
+            - SAOPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts
+          imports:
+            - SSRPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts
+          imports:
+            - RenderTransitionPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts
+          imports:
+            - CubeTexturePass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts
+          imports:
+            - MaskPass
+            - ClearMaskPass
+          typeOnly: false
+      exports: []
     packages/fourjs/tests/compat-primitives.test.mjs:
       externalDependencies:
         - vitest
@@ -15758,6 +15855,81 @@ modules:
         - file: packages/fourjs/src/compat/three.ts
           imports:
             - "*"
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-surfaces-renderers-utils.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - liveRenderTargetCount
+            - renderTargetMemoryBytes
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - "*"
+          typeOnly: false
+        - file: packages/fourjs/src/compat/aliases.ts
+          imports:
+            - threeAliases
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/Reflector.ts
+          imports:
+            - Reflector
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/Refractor.ts
+          imports:
+            - Refractor
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/Water.ts
+          imports:
+            - Water
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/Water2.ts
+          imports:
+            - Water
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts
+          imports:
+            - ReflectorForSSRPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts
+          imports:
+            - CSS2DObject
+            - CSS2DRenderer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts
+          imports:
+            - CSS3DObject
+            - CSS3DRenderer
+            - CSS3DSprite
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/effects/AsciiEffect.ts
+          imports:
+            - AsciiEffect
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/helpers/TextureHelper.ts
+          imports:
+            - TextureHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts
+          imports:
+            - LightProbeHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts
+          imports:
+            - ShadowMapViewer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts
+          imports:
+            - SceneOptimizer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts
+          imports:
+            - Flow
+            - InstancedFlow
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-texture-codecs.test.mjs:
@@ -16576,6 +16748,144 @@ modules:
             - vec3
             - vec4
             - viewportLinearDepth
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialBuilder
+            - ShaderGraphBuilder
+            - ShaderGraphError
+            - ShaderStackTrace
+            - analyzeShaderGraph
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/render/tests/support/evaluate-screen-graph.mjs
+          imports:
+            - evaluateScreenGraph
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu.ts
+          imports:
+            - BufferAttribute
+            - CubeTexture
+            - DataTexture
+            - Euler
+            - InstancedBufferAttribute
+            - MeshBasicNodeMaterial
+            - MeshPhysicalNodeMaterial
+            - NodeAccess
+            - NodeError
+            - NodeShaderStage
+            - NodeType
+            - NodeUpdateType
+            - Object3D
+            - OrthographicCamera
+            - PassNode
+            - PerspectiveCamera
+            - Plane
+            - PostProcessing
+            - QuadMesh
+            - RTTNode
+            - ReflectorNode
+            - RenderOutputNode
+            - RenderPipeline
+            - RendererUtils
+            - Scene
+            - StackTrace
+            - Storage3DTexture
+            - StorageBufferAttribute
+            - StorageTexture
+            - ToonOutlinePassNode
+            - Vector3
+            - defaultBuildStages
+            - defaultShaderStages
+            - shaderStages
+            - vectorComponents
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - ChainMap
+            - Three_TSL
+            - attributeArray
+            - backgroundBlurriness
+            - backgroundIntensity
+            - backgroundRotation
+            - buffer
+            - bufferAttribute
+            - clipping
+            - clippingAlpha
+            - convertToTexture
+            - depthPass
+            - dynamicBufferAttribute
+            - float
+            - hardwareClipping
+            - inspect
+            - instancedArray
+            - instancedBufferAttribute
+            - instancedDynamicBufferAttribute
+            - label
+            - materialAO
+            - materialAnisotropy
+            - materialAnisotropyVector
+            - materialAttenuationColor
+            - materialAttenuationDistance
+            - materialClearcoatNormal
+            - materialDiffuseRoughness
+            - materialDispersion
+            - materialEnvRotation
+            - materialIridescence
+            - materialIridescenceIOR
+            - materialIridescenceThickness
+            - materialLightMap
+            - materialReflectivity
+            - materialRefractionRatio
+            - materialRetroreflectivity
+            - materialSheen
+            - materialSheenRoughness
+            - materialSpecularStrength
+            - materialThickness
+            - materialTransmission
+            - mergeContext
+            - parameter
+            - pass
+            - passTexture
+            - positionPrevious
+            - property
+            - referenceBuffer
+            - reflector
+            - rendererReference
+            - replaceDefaultUV
+            - rtt
+            - setName
+            - stack
+            - storage
+            - storageElement
+            - storageTexture
+            - storageTexture3D
+            - subBuild
+            - toonOutlinePass
+            - uniformCubeTexture
+            - uniformFlow
+            - uniformTexture
+            - userData
+            - uv
+            - varyingProperty
+            - vec2
+            - vec3
+            - vec4
+            - velocity
+            - vertexStage
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-wide-lines.test.mjs:
@@ -85668,6 +85978,39 @@ modules:
         - checkDimension
         - accumulate
         - checkResult
+    packages/fourjs/src/compat/addons/effects/AsciiEffect.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+          typeOnly: false
+        - file: packages/fourjs/src/ascii-effect.ts
+          imports:
+            - renderTargetToAscii
+            - AsciiEffectOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - AsciiDomElement
+        - CompatAsciiEffectOptions
+        - AsciiEffect
     packages/fourjs/src/compat/addons/environments/ColorEnvironment.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86361,6 +86704,28 @@ modules:
       exports:
         - AnimationPathHelperOptions
         - AnimationPathHelper
+    packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/scene/src/index.ts
+          imports:
+            - LightProbeGrid
+          typeOnly: false
+        - file: packages/fourjs/src/light-probe-grid-helper.ts
+          imports:
+            - LightProbeGridHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - LightProbe
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - LightProbeHelper
     packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -86467,6 +86832,24 @@ modules:
           typeOnly: false
       exports:
         - RectAreaLightHelper
+    packages/fourjs/src/compat/addons/helpers/TextureHelper.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/texture-helper.ts
+          imports:
+            - TextureHelper
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+      exports:
+        - TextureHelper
     packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -88956,6 +89339,50 @@ modules:
           typeOnly: true
       exports:
         - worldPoints
+    packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/geometry/src/index.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/curve-flow.ts
+          imports:
+            - CurveFlow
+          typeOnly: false
+        - file: packages/fourjs/src/compat/curves.ts
+          imports:
+            - Curve
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/material.ts
+          imports:
+            - Material
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+            - MeshSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Group
+          typeOnly: false
+      exports:
+        - Flow
+        - InstancedFlow
     packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89075,6 +89502,118 @@ modules:
         - edgeTable
         - triTable
         - MarchingCubes
+    packages/fourjs/src/compat/addons/objects/Reflector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+          typeOnly: true
+        - file: packages/fourjs/src/planar-surface.ts
+          imports:
+            - PlanarSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - ReflectorOptions
+        - Reflector
+    packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+          typeOnly: true
+        - file: packages/fourjs/src/ssr-ground-reflector.ts
+          imports:
+            - SsrGroundReflector
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - ReflectorForSSRPassOptions
+        - ReflectorForSSRPass
+    packages/fourjs/src/compat/addons/objects/Refractor.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+          typeOnly: true
+        - file: packages/fourjs/src/planar-surface.ts
+          imports:
+            - PlanarSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - RefractorOptions
+        - Refractor
     packages/fourjs/src/compat/addons/objects/ShadowMesh.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89136,6 +89675,94 @@ modules:
       exports:
         - SkyUniforms
         - Sky
+    packages/fourjs/src/compat/addons/objects/Water.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/water.ts
+          imports:
+            - WaterSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - WaterOptions
+        - Water
+    packages/fourjs/src/compat/addons/objects/Water2.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/water.ts
+          imports:
+            - WaterSurface
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - Water2Options
+        - Water
     packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89181,6 +89808,43 @@ modules:
           typeOnly: true
       exports:
         - BloomPass
+    packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createOpticalBokehPasses
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - BokehPassParams
+        - BokehPass
     packages/fourjs/src/compat/addons/postprocessing/ClearPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89209,6 +89873,37 @@ modules:
           typeOnly: false
       exports:
         - ClearPass
+    packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - setCubeBackground
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - restoreAfter
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - CubeTexturePass
     packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89235,6 +89930,12 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - RenderTarget
+            - RenderTargetTexture
+          typeOnly: false
         - file: packages/fourjs/src/frame-timer.ts
           imports:
             - FrameTimer
@@ -89261,6 +89962,11 @@ modules:
             - restoreAfter
             - PassRenderer
             - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - compositeCoverageMask
+            - ensureLinearTarget
           typeOnly: false
       exports:
         - EffectComposer
@@ -89296,6 +90002,201 @@ modules:
           typeOnly: false
       exports:
         - FilmPass
+    packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - createGroundTruthAmbientOcclusionPasses
+            - GroundTruthAmbientOcclusionOptions
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - GTAOMaterialParameters
+        - GTAODenoiseParameters
+        - GTAOPass
+    packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - GlitchPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - GlitchPass
+    packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createRgbHalftonePasses
+            - HalftoneBlendMode
+            - HalftoneShape
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - submitPasses
+          typeOnly: false
+      exports:
+        - HalftonePassParams
+        - HalftonePass
+    packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - ColorLutEffect
+            - ColorLutSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Data3DTexture
+            - DataTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - LUTPassTexture
+        - LUTPassOptions
+        - LUTPass
+    packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - UnlitMaterial
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderTarget
+            - RenderTargetTexture
+          typeOnly: true
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+          typeOnly: false
+      exports:
+        - MaskPass
+        - ClearMaskPass
+    packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SelectiveOutlinePass
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+      exports:
+        - OutlinePass
     packages/fourjs/src/compat/addons/postprocessing/OutputPass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89412,6 +90313,258 @@ modules:
           typeOnly: true
       exports:
         - RenderPass
+    packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - RenderPixelatedPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - RenderPixelatedPassOptions
+        - RenderPixelatedPass
+    packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createSceneTransitionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - RenderTransitionPass
+    packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createScalableObscurancePasses
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureScratchPair
+            - resolveDepthSource
+            - submitPasses
+          typeOnly: false
+      exports:
+        - SAOPass
+    packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SmaaPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/image-utils.ts
+          imports:
+            - checkRaster
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - submitPasses
+          typeOnly: false
+      exports:
+        - SMAAPass
+    packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SSAARenderPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - ColorRepresentation
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - SSAARenderPass
+    packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - createAmbientOcclusionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+          typeOnly: false
+      exports:
+        - SSAOPass
+    packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - createScreenSpaceReflectionPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - Pass
+            - checkBuffers
+            - destination
+            - drawEffect
+            - PassRenderer
+            - PassTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - resolveDepthSource
+          typeOnly: false
+      exports:
+        - SSRPassOptions
+        - SSRPass
     packages/fourjs/src/compat/addons/postprocessing/SavePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89441,6 +90594,44 @@ modules:
           typeOnly: false
       exports:
         - SavePass
+    packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - TemporalAntialiasingPass
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - ColorRepresentation
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+            - PassTarget
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+          imports:
+            - SSAARenderPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts
+          imports:
+            - ensureLinearTarget
+            - presentToScreen
+            - toClearTuple
+          typeOnly: false
+      exports:
+        - TAARenderPass
     packages/fourjs/src/compat/addons/postprocessing/TexturePass.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89539,6 +90730,101 @@ modules:
           typeOnly: false
       exports:
         - bloomSurface
+    packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+            - ShaderGraph
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - COPY_EFFECT
+            - RenderTarget
+            - EffectRenderPass
+            - RenderTargetTexture
+          typeOnly: false
+        - file: packages/scene/src/index.ts
+          imports:
+            - createFullscreenViewport
+            - Camera
+            - Scene
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+            - PassTarget
+          typeOnly: true
+      exports:
+        - compositeCoverageMask
+        - ensureLinearTarget
+        - ensureScratchPair
+        - resolveDepthSource
+        - submitPasses
+        - toClearTuple
+        - presentToScreen
+    packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/css-renderer.ts
+          imports:
+            - CSS2DObject
+            - CSS2DRenderer
+            - CssElement
+            - CssRendererOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Vector2
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - CSS2DObject
+        - CSS2DRenderer
+    packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/scene/src/index.ts
+          imports:
+            - OrthographicCamera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/css-renderer.ts
+          imports:
+            - CSS3DObject
+            - CSS3DRenderer
+            - CSS3DSprite
+            - CssElement
+            - CssRendererOptions
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+      exports:
+        - CSS3DObject
+        - CSS3DSprite
+        - CSS3DRenderer
     packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89658,6 +90944,21 @@ modules:
         - hilbert2D
         - hilbert3D
         - gosper
+    packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SceneOptimizer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - SceneOptimizerOptions
+        - SceneOptimizer
     packages/fourjs/src/compat/addons/utils/SceneUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -89699,6 +91000,26 @@ modules:
         - createMultiMaterialObject
         - reduceVertices
         - sortInstancedMesh
+    packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - ShadowMapViewer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - Light
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/postprocessing/Pass.ts
+          imports:
+            - PassRenderer
+          typeOnly: true
+      exports:
+        - ShadowMapViewerRectPair
+        - ShadowMapViewerSizePair
+        - ShadowMapViewer
     packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -92423,6 +93744,10 @@ modules:
             - bindTslTextures
             - tslTextureChannelsChanged
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-storage-registry.ts
+          imports:
+            - bindTslStorage
+          typeOnly: false
         - file: packages/fourjs/src/compat/tsl-uniforms.ts
           imports:
             - bindTslUniforms
@@ -94466,13 +95791,16 @@ modules:
           typeOnly: true
         - file: packages/render/src/index.ts
           imports:
+            - ShaderBackgroundBindings
             - ShaderCameraBindings
+            - ShaderVelocityBindings
             - createShaderPropertyUpdates
             - createShaderTransformReader
             - setShaderAttributeReferences
             - setGeometryAttributeRates
             - ShaderAttributeReference
             - ShaderCameraMember
+            - ShaderDrawContext
             - ShaderDrawHooks
             - ShaderTransformMember
           typeOnly: false
@@ -94486,6 +95814,8 @@ modules:
           typeOnly: false
       exports:
         - cameraValue
+        - backgroundValue
+        - velocityValue
         - transformValue
         - inferAttributeRate
         - streamValue
@@ -94872,828 +96202,7 @@ modules:
         - transformDirection
         - node
         - snapshot
-    packages/fourjs/src/compat/tsl-extensions.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - MaterialUniformGroup
-            - ShaderReferenceNode
-            - shaderBasicPointShadowFilter
-            - shaderBasicShadowFilter
-            - shaderBillboard
-            - shaderBuiltinAOContext
-            - shaderBuiltinGIContext
-            - shaderBuiltinShadowContext
-            - shaderDefined
-            - shaderFog
-            - shaderLtcEvaluate
-            - shaderLtcEvaluateVolume
-            - shaderLtcUv
-            - shaderPcfShadowFilter
-            - shaderPmremTexture
-            - shaderPointShadowFilter
-            - shaderRange
-            - shaderSampleNode
-            - shaderVSMShadowFilter
-            - shaderViewportDepthTexture
-            - shaderViewportLinearDepth
-            - ShaderExpression
-            - ShaderFloatType
-            - ShaderGraphBuilder
-            - ShaderReferenceTarget
-          typeOnly: false
-        - file: packages/math/src/index.ts
-          imports:
-            - Matrix3
-          typeOnly: true
-        - file: packages/fourjs/src/compat/basic.ts
-          imports:
-            - Color
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-attributes.ts
-          imports:
-            - cameraFar
-            - cameraNear
-            - normalView
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - fromExpression
-            - node
-            - snapshot
-            - vec3
-            - vec4
-            - TslInput
-            - TslNode
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-material-context.ts
-          imports:
-            - currentCompilingMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-textures.ts
-          imports:
-            - textureBindingSlot
-            - TslTextureNode
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uniforms.ts
-          imports:
-            - materialValue
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uv.ts
-          imports:
-            - viewportDepthTexture
-          typeOnly: false
-        - file: packages/fourjs/src/compat/uniform-value.ts
-          imports:
-            - UniformInput
-          typeOnly: true
-      exports:
-        - TslFogNode
-        - fog
-        - billboarding
-        - pmremTexture
-        - viewportLinearDepth
-        - LTC_Uv
-        - LTC_Evaluate
-        - LTC_Evaluate_Volume
-        - BasicShadowFilter
-        - BasicPointShadowFilter
-        - VSMShadowFilter
-        - PCFShadowFilter
-        - PointShadowFilter
-        - sample
-        - defined
-        - refractVector
-        - refractView
-        - range
-        - reference
-        - materialReference
-        - materialColor
-        - materialOpacity
-        - materialEmissive
-        - materialNormal
-        - materialRoughness
-        - materialMetalness
-        - materialShininess
-        - materialSpecular
-        - materialAlphaTest
-        - materialClearcoat
-        - materialClearcoatRoughness
-        - materialIOR
-        - materialSpecularColor
-        - materialSpecularIntensity
-        - materialEnvIntensity
-        - materialLineWidth
-        - materialLineScale
-        - materialLineDashSize
-        - materialLineGapSize
-        - materialLineDashOffset
-        - materialPointSize
-        - materialRotation
-        - TslUniformGroup
-        - uniformGroup
-        - sharedUniformGroup
-        - frameGroup
-        - renderGroup
-        - objectGroup
-        - builtinAOContext
-        - builtinGIContext
-        - builtinShadowContext
-        - TslTextureNode
-    packages/fourjs/src/compat/tsl-filtering.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderTextureBicubic
-            - shaderTextureBicubicLevel
-            - shaderNormalFromDepth
-            - shaderBumpMap
-          typeOnly: false
-        - file: packages/math/src/index.ts
-          imports:
-            - DepthRange
-          typeOnly: true
-        - file: packages/fourjs/src/compat/tsl-attributes.ts
-          imports:
-            - normalView
-            - positionView
-            - TBNViewMatrix
-            - normalLocal
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uv.ts
-          imports:
-            - positionLocal
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - TslInput
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-textures.ts
-          imports:
-            - filteredSource
-          typeOnly: false
-      exports:
-        - textureBicubic
-        - textureBicubicLevel
-        - triplanarTextures
-        - triplanarTexture
-        - normalMap
-        - bumpMap
-        - getNormalFromDepth
-    packages/fourjs/src/compat/tsl-functions.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - MAX_SHADER_GRAPH_NODES
-            - isShaderIntegerType
-            - normalizeShaderTslFnLayout
-            - shaderConvertNode
-            - shaderTslFn
-            - ShaderExpression
-            - ShaderGraphBuilder
-            - ShaderTslFn
-            - ShaderTslFnArgument
-            - ShaderTslFnInput
-            - ShaderTslFnLayout
-            - ShaderTslFnParameters
-            - ShaderValueType
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-scope.ts
-          imports:
-            - author
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - isTslNode
-            - fromExpression
-            - TslNode
-            - TslInput
-          typeOnly: false
-      exports:
-        - TslFnParameters
-        - TslFnLayout
-        - TslFn
-        - Fn
-        - overloadingFn
-    packages/fourjs/src/compat/tsl-integers.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - isShaderIntegerType
-            - SHADER_VALUE_COMPONENTS
-            - shaderConvertNode
-            - ShaderGraphBuilder
-            - ShaderExpression
-            - ShaderPackedOp
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - int
-            - node
-            - snapshot
-            - uint
-            - TslInput
-            - TslNode
-          typeOnly: false
-      exports:
-        - bool
-        - bvec2
-        - bvec3
-        - bvec4
-        - ivec2
-        - ivec3
-        - ivec4
-        - uvec2
-        - uvec3
-        - uvec4
-        - bitcast
-        - floatBitsToInt
-        - floatBitsToUint
-        - intBitsToFloat
-        - uintBitsToFloat
-        - countLeadingZeros
-        - countTrailingZeros
-        - countOneBits
-        - hash
-        - pack4xI8
-        - pack4xU8
-        - pack4xI8Clamp
-        - pack4xU8Clamp
-        - unpack4xI8
-        - unpack4xU8
-        - dot4I8Packed
-        - dot4U8Packed
-        - packHalf2x16
-        - unpackHalf2x16
-        - packSnorm2x16
-        - packUnorm2x16
-        - packSnorm4x8
-        - packUnorm4x8
-        - unpackSnorm2x16
-        - unpackUnorm2x16
-        - unpackSnorm4x8
-        - unpackUnorm4x8
-    packages/fourjs/src/compat/tsl-lighting.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderBrdfEon
-            - shaderBrdfGgx
-            - shaderBrdfLambert
-            - shaderBrdfSheen
-            - shaderDFGLUT
-            - shaderDGGX
-            - shaderDGGXAnisotropic
-            - shaderEnvironmentBrdf
-            - shaderEonDirectionalAlbedo
-            - shaderFSchlick
-            - shaderGetGeometryRoughness
-            - shaderGetRoughness
-            - shaderGetShIrradianceAt
-            - shaderSchlickToF0
-            - shaderVGGXSmithCorrelated
-            - shaderVGGXSmithCorrelatedAnisotropic
-            - ShaderExpression
-            - ShaderGraphBuilder
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-attributes.ts
-          imports:
-            - normalView
-            - normalViewGeometry
-            - positionViewDirection
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - TslInput
-            - TslNode
-            - TslArray
-          typeOnly: false
-      exports:
-        - BRDF_Lambert
-        - D_GGX
-        - D_GGX_Anisotropic
-        - F_Schlick
-        - Schlick_to_F0
-        - V_GGX_SmithCorrelated
-        - V_GGX_SmithCorrelated_Anisotropic
-        - EON_DirectionalAlbedo
-        - BRDF_EON
-        - BRDF_Sheen
-        - BRDF_GGX
-        - getGeometryRoughness
-        - getRoughness
-        - getShIrradianceAt
-        - DFGLUT
-        - EnvironmentBRDF
-    packages/fourjs/src/compat/tsl-material-context.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies: []
-      exports:
-        - withMaterialContext
-        - currentCompilingMaterial
-    packages/fourjs/src/compat/tsl-materialx.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - materialXAtan2
-            - materialXConditional
-            - materialXSafePower
-            - materialXSeparate
-            - materialXSmoothstep
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - add
-            - sub
-            - mul
-            - div
-            - pow
-            - mod
-            - mix
-            - step
-            - smoothstep
-            - node
-            - snapshot
-            - TslInput
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uniforms.ts
-          imports:
-            - frameId
-          typeOnly: false
-      exports:
-        - mixElement
-        - stepElement
-        - smoothstepElement
-        - mx_frame
-        - mx_add
-        - mx_subtract
-        - mx_multiply
-        - mx_divide
-        - mx_power
-        - mx_modulo
-        - mx_invert
-        - mx_atan2
-        - mx_safepower
-        - mx_smoothstep
-        - mx_separate
-        - mx_ifgreater
-        - mx_ifgreatereq
-        - mx_ifequal
-    packages/fourjs/src/compat/tsl-math.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - TSL_SHADER_EPSILON
-            - TSL_SHADER_HALF_PI
-            - TSL_SHADER_INFINITY
-            - TSL_SHADER_PI
-            - TSL_SHADER_PI2
-            - TSL_SHADER_TWO_PI
-            - shaderGain
-            - shaderParabola
-            - shaderPowerCurve
-            - shaderSinc
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - float
-            - node
-            - snapshot
-            - TslInput
-            - TslNode
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - inverseSqrt
-            - faceForward
-          typeOnly: false
-      exports:
-        - inversesqrt
-        - faceforward
-        - EPSILON
-        - INFINITY
-        - PI
-        - HALF_PI
-        - TWO_PI
-        - PI2
-        - rand
-        - parabola
-        - gain
-        - pcurve
-        - sinc
-        - nodeObject
-        - Var
-        - Const
-        - assign
-        - increment
-        - incrementBefore
-        - decrement
-        - decrementBefore
-        - convert
-        - split
-        - element
-        - cache
-        - isolate
-        - bypass
-        - overrideNode
-        - overrideNodes
-        - context
-        - debug
-        - varying
-        - transformNormal
-        - renderOutput
-    packages/fourjs/src/compat/tsl-scene.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderRangeFogFactor
-            - shaderDensityFogFactor
-            - shaderExponentialHeightFogFactor
-            - shaderProjectionDepth
-            - shaderViewportDepth
-          typeOnly: false
-        - file: packages/fourjs/src/compat/lights.ts
-          imports:
-            - Light
-            - DirectionalLight
-            - SpotLight
-          typeOnly: true
-        - file: packages/fourjs/src/compat/tsl-attributes.ts
-          imports:
-            - cameraNear
-            - cameraFar
-            - cameraProjectionMatrix
-            - objectPosition
-            - objectViewPosition
-            - positionView
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
-          imports:
-            - targetValue
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uv.ts
-          imports:
-            - positionWorld
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - TslInput
-          typeOnly: false
-      exports:
-        - rangeFogFactor
-        - densityFogFactor
-        - exponentialHeightFogFactor
-        - linearDepth
-        - projectionDepth
-        - lightPosition
-        - lightViewPosition
-        - lightTargetPosition
-        - lightTargetDirection
-        - getDistanceAttenuation
-        - directPointLight
-    packages/fourjs/src/compat/tsl-scope.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderFn
-            - ShaderExpression
-            - ShaderGraphBuilder
-          typeOnly: false
-      exports:
-        - checkUniformWrite
-        - activeCondition
-        - Local
-        - author
-        - current
-        - enterLoop
-        - signalLoop
-        - branch
-    packages/fourjs/src/compat/tsl-textures.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderConvertNode
-            - shaderVolumeNormal
-            - NodeMaterial
-            - ShaderGraphBuilder
-            - ShaderExpression
-          typeOnly: false
-        - file: packages/render/src/index.ts
-          imports:
-            - isRenderTargetTexture
-            - RenderTargetTexture
-          typeOnly: false
-        - file: packages/fourjs/src/compat/texture.ts
-          imports:
-            - CubeTexture
-            - Data3DTexture
-            - DataArrayTexture
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-uniforms.ts
-          imports:
-            - materialValue
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - uv
-            - TslNode
-            - TslInput
-          typeOnly: false
-        - file: packages/fourjs/src/compat/depth-texture.ts
-          imports:
-            - CubeDepthTexture
-          typeOnly: true
-        - file: packages/fourjs/src/compat/compressed-texture.ts
-          imports:
-            - CompressedCubeTexture
-          typeOnly: true
-      exports:
-        - TslTextureNode
-        - tslTextureChannelsChanged
-        - bindTslTextures
-        - texture
-        - textureLevel
-        - textureLoad
-        - texture3D
-        - texture3DLevel
-        - texture3DLoad
-        - cubeTexture
-        - textureSize
-        - maxMipLevel
-        - filteredSource
-        - textureBindingSlot
-    packages/fourjs/src/compat/tsl-uniforms.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/compat/uniform-value.ts
-          imports:
-            - UniformInput
-            - uniformType
-            - uniformComponents
-          typeOnly: false
-        - file: packages/fourjs/src/compat/uniform-value.ts
-          imports:
-            - UniformInput
-          typeOnly: true
-        - file: packages/materials/src/index.ts
-          imports:
-            - NodeMaterial
-            - ShaderGraphBuilder
-            - ShaderFloatType
-            - ShaderFrameClock
-            - shaderDeltaTime
-            - shaderTime
-            - shaderFrameId
-            - SHADER_TIME_UNIFORM
-            - SHADER_DELTA_TIME_UNIFORM
-            - SHADER_FRAME_ID_UNIFORM
-            - MAX_SHADER_GRAPH_NODES
-          typeOnly: false
-        - file: packages/render/src/index.ts
-          imports:
-            - setShaderDrawHooks
-            - updateShaderToneMappingExposure
-            - ShaderDrawContext
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
-          imports:
-            - tslAttributeHooks
-          typeOnly: false
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - array
-            - TslArray
-            - TslInput
-            - TslNode
-          typeOnly: false
-      exports:
-        - UniformInput
-        - TslUniform
-        - materialValue
-        - uniform
-        - uniformArray
-        - time
-        - deltaTime
-        - frameId
-        - oscSine
-        - oscSquare
-        - oscSawtooth
-        - oscTriangle
-        - mx_timer
-        - bindTslUniforms
-    packages/fourjs/src/compat/tsl-utils.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - shaderGetConstNodeType
-          typeOnly: false
-        - file: packages/fourjs/src/compat/basic.ts
-          imports:
-            - Color
-            - ColorRepresentation
-          typeOnly: false
-        - file: packages/fourjs/src/compat/constants.ts
-          imports:
-            - IntType
-            - UnsignedIntType
-          typeOnly: false
-      exports:
-        - Color4
-        - hashString
-        - hashArray
-        - getTypeFromLength
-        - getConstNodeType
-        - getTextureType
-        - getTextureIndex
-        - isArrayAsParameter
-        - NodeUtils
-    packages/fourjs/src/compat/tsl-uv.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/materials/src/index.ts
-          imports:
-            - depthSafeShaderUv
-            - equirectShaderDirection
-            - equirectShaderUv
-            - interleavedGradientNoise
-            - vogelDiskSample
-            - rotateShaderPosition
-            - rotateShaderUv
-            - spherizeShaderUv
-            - spriteSheetShaderUv
-            - shaderChecker
-            - shaderShapeCircle
-            - shaderTriangleNoise3d
-            - shaderFrontFacing
-            - shaderTransformNormal
-            - shaderParallaxCorrectNormal
-            - shaderScreenPosition
-            - shaderScreenPositionFromClip
-            - shaderViewPosition
-            - shaderIsBackgroundDepth
-            - shaderOrthographicDepthToViewZ
-            - shaderPerspectiveDepthToViewZ
-            - shaderViewZToOrthographicDepth
-            - shaderViewZToPerspectiveDepth
-            - shaderViewZToReversedOrthographicDepth
-            - shaderViewZToReversedPerspectiveDepth
-            - shaderLogarithmicDepthToViewZ
-            - shaderViewZToLogarithmicDepth
-            - shaderViewportTexture
-            - shaderViewportSharedTexture
-            - shaderViewportDepthTexture
-            - shaderViewportMipTexture
-            - shaderViewportOpaqueMipTexture
-            - materialXAntialiasedStep
-            - materialXDirectionalRamp
-            - materialXFourCornerRamp
-            - materialXPlace2d
-            - rotateMaterialXVector
-            - materialXCell
-            - materialXPerlin
-            - materialXFractal
-            - materialXWorley
-            - materialXUnifiedNoise
-            - ShaderExpression
-            - ShaderGraphBuilder
-          typeOnly: false
-        - file: packages/math/src/index.ts
-          imports:
-            - DepthRange
-            - EulerOrder
-          typeOnly: true
-        - file: packages/fourjs/src/compat/tsl-core.ts
-          imports:
-            - node
-            - snapshot
-            - uv
-            - float
-            - vec2
-            - vec3
-            - TslInput
-            - TslNode
-          typeOnly: false
-      exports:
-        - rotate
-        - rotateUV
-        - spherizeUV
-        - spritesheetUV
-        - checker
-        - shapeCircle
-        - interleavedGradientNoise
-        - vogelDiskSample
-        - triNoise3D
-        - equirectDirection
-        - equirectUV
-        - screenCoordinate
-        - screenSize
-        - screenDPR
-        - screenUV
-        - viewport
-        - viewportSize
-        - viewportCoordinate
-        - viewportUV
-        - viewportTexture
-        - viewportSharedTexture
-        - viewportDepthTexture
-        - viewportMipTexture
-        - viewportOpaqueMipTexture
-        - viewportSafeUV
-        - frontFacing
-        - faceDirection
-        - pointUV
-        - depth
-        - positionGeometry
-        - positionLocal
-        - modelWorldMatrix
-        - positionWorld
-        - positionWorldDirection
-        - cameraPosition
-        - normalGeometry
-        - normalWorldGeometry
-        - reflectVector
-        - reflectView
-        - matcapUV
-        - getParallaxCorrectNormal
-        - getScreenPositionFromClip
-        - getScreenPosition
-        - getViewPosition
-        - isBackgroundDepth
-        - viewZToOrthographicDepth
-        - viewZToPerspectiveDepth
-        - viewZToReversedOrthographicDepth
-        - viewZToReversedPerspectiveDepth
-        - viewZToLogarithmicDepth
-        - logarithmicDepthToViewZ
-        - orthographicDepthToViewZ
-        - perspectiveDepthToViewZ
-        - mx_rotate2d
-        - mx_rotate3d
-        - mx_aastep
-        - mx_ramplr
-        - mx_ramptb
-        - mx_splitlr
-        - mx_splittb
-        - mx_ramp4
-        - mx_transform_uv
-        - mx_place2d
-        - mx_noise_float
-        - mx_noise_vec3
-        - mx_noise_vec4
-        - mx_cell_noise_float
-        - mx_cell_noise_vec3
-        - mx_fractal_noise_float_2d
-        - mx_fractal_noise_float
-        - mx_fractal_noise_vec2
-        - mx_fractal_noise_vec3
-        - mx_fractal_noise_vec4
-        - mx_worley_noise_float_2d
-        - mx_worley_noise_float_3d
-        - mx_worley_noise_float
-        - mx_worley_noise_vec2
-        - mx_worley_noise_vec3
-        - mx_worley_noise_vec3_style
-        - mx_unifiednoise2d
-        - mx_unifiednoise3d
-    packages/fourjs/src/compat/tsl.ts:
+    packages/fourjs/src/compat/tsl-exports.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -96216,13 +96725,26 @@ modules:
             - defined
             - fog
             - frameGroup
+            - materialAO
             - materialAlphaTest
+            - materialAnisotropy
+            - materialAnisotropyVector
+            - materialAttenuationColor
+            - materialAttenuationDistance
             - materialClearcoat
+            - materialClearcoatNormal
             - materialClearcoatRoughness
             - materialColor
+            - materialDiffuseRoughness
+            - materialDispersion
             - materialEmissive
             - materialEnvIntensity
+            - materialEnvRotation
             - materialIOR
+            - materialIridescence
+            - materialIridescenceIOR
+            - materialIridescenceThickness
+            - materialLightMap
             - materialLineDashOffset
             - materialLineDashSize
             - materialLineGapSize
@@ -96233,12 +96755,20 @@ modules:
             - materialOpacity
             - materialPointSize
             - materialReference
+            - materialReflectivity
+            - materialRefractionRatio
+            - materialRetroreflectivity
             - materialRotation
             - materialRoughness
+            - materialSheen
+            - materialSheenRoughness
             - materialShininess
             - materialSpecular
             - materialSpecularColor
             - materialSpecularIntensity
+            - materialSpecularStrength
+            - materialThickness
+            - materialTransmission
             - objectGroup
             - pmremTexture
             - range
@@ -96250,6 +96780,79 @@ modules:
             - sharedUniformGroup
             - uniformGroup
             - viewportLinearDepth
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-node-meta.ts
+          imports:
+            - ChainMap
+            - InspectorBase
+            - NodeAccess
+            - NodeError
+            - NodeShaderStage
+            - NodeType
+            - NodeUpdateType
+            - RendererUtils
+            - SavedRendererState
+            - StackTrace
+            - defaultBuildStages
+            - defaultShaderStages
+            - shaderStages
+            - vectorComponents
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-storage.ts
+          imports:
+            - TslStorageNode
+            - storage
+            - storageElement
+            - attributeArray
+            - instancedArray
+            - storageTexture
+            - storageTexture3D
+            - buffer
+            - dynamicBufferAttribute
+            - instancedBufferAttribute
+            - instancedDynamicBufferAttribute
+            - uniformTexture
+            - uniformCubeTexture
+            - userData
+            - rendererReference
+            - referenceBuffer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-pipeline.ts
+          imports:
+            - CompatReflectorOptions
+            - PassNode
+            - RTTNode
+            - ReflectorNode
+            - RenderOutputNode
+            - ToonOutlinePassNode
+            - TslReflectorNode
+            - backgroundBlurriness
+            - backgroundIntensity
+            - backgroundRotation
+            - clipping
+            - clippingAlpha
+            - convertToTexture
+            - depthPass
+            - hardwareClipping
+            - inspect
+            - label
+            - mergeContext
+            - parameter
+            - pass
+            - passTexture
+            - positionPrevious
+            - property
+            - reflector
+            - replaceDefaultUV
+            - rtt
+            - setName
+            - stack
+            - subBuild
+            - toonOutlinePass
+            - uniformFlow
+            - varyingProperty
+            - velocity
+            - vertexStage
           typeOnly: false
         - file: packages/fourjs/src/compat/render-target.ts
           imports:
@@ -96398,12 +97001,1760 @@ modules:
         - textureSize
         - maxMipLevel
         - cubeTexture
+        - TslStorageNode
+        - storage
+        - storageElement
+        - attributeArray
+        - instancedArray
+        - storageTexture
+        - storageTexture3D
+        - buffer
+        - dynamicBufferAttribute
+        - instancedBufferAttribute
+        - instancedDynamicBufferAttribute
+        - uniformTexture
+        - uniformCubeTexture
+        - userData
+        - rendererReference
+        - referenceBuffer
         - CubeRenderTarget
         - NodeMaterial
         - NodeMaterialObserver
         - QuadMesh
         - StorageBufferAttribute
         - StorageInstancedBufferAttribute
+    packages/fourjs/src/compat/tsl-extensions.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - MaterialUniformGroup
+            - ShaderReferenceNode
+            - shaderBasicPointShadowFilter
+            - shaderBasicShadowFilter
+            - shaderBillboard
+            - shaderBuiltinAOContext
+            - shaderBuiltinGIContext
+            - shaderBuiltinShadowContext
+            - shaderDefined
+            - shaderFog
+            - shaderLtcEvaluate
+            - shaderLtcEvaluateVolume
+            - shaderLtcUv
+            - shaderPcfShadowFilter
+            - shaderPmremTexture
+            - shaderPointShadowFilter
+            - shaderRange
+            - shaderSampleNode
+            - shaderVSMShadowFilter
+            - shaderViewportDepthTexture
+            - shaderViewportLinearDepth
+            - ShaderExpression
+            - ShaderFloatType
+            - ShaderGraphBuilder
+            - ShaderReferenceTarget
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - Matrix4
+            - Vector2
+            - Matrix3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Euler
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - cameraFar
+            - cameraNear
+            - normalView
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - fromExpression
+            - node
+            - snapshot
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-material-context.ts
+          imports:
+            - currentCompilingMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - texture
+            - textureBindingSlot
+            - TslTextureNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - materialValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - viewportDepthTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/uniform-value.ts
+          imports:
+            - UniformInput
+          typeOnly: true
+      exports:
+        - TslFogNode
+        - fog
+        - billboarding
+        - pmremTexture
+        - viewportLinearDepth
+        - LTC_Uv
+        - LTC_Evaluate
+        - LTC_Evaluate_Volume
+        - BasicShadowFilter
+        - BasicPointShadowFilter
+        - VSMShadowFilter
+        - PCFShadowFilter
+        - PointShadowFilter
+        - sample
+        - defined
+        - refractVector
+        - refractView
+        - range
+        - reference
+        - materialReference
+        - materialColor
+        - materialOpacity
+        - materialEmissive
+        - materialNormal
+        - materialRoughness
+        - materialMetalness
+        - materialShininess
+        - materialSpecular
+        - materialAlphaTest
+        - materialClearcoat
+        - materialClearcoatRoughness
+        - materialIOR
+        - materialSpecularColor
+        - materialSpecularIntensity
+        - materialEnvIntensity
+        - materialLineWidth
+        - materialLineScale
+        - materialLineDashSize
+        - materialLineGapSize
+        - materialLineDashOffset
+        - materialPointSize
+        - materialRotation
+        - materialSheen
+        - materialSheenRoughness
+        - materialIridescence
+        - materialIridescenceIOR
+        - materialIridescenceThickness
+        - materialAnisotropy
+        - materialAnisotropyVector
+        - materialTransmission
+        - materialThickness
+        - materialAttenuationColor
+        - materialAttenuationDistance
+        - materialDispersion
+        - materialReflectivity
+        - materialRefractionRatio
+        - materialDiffuseRoughness
+        - materialRetroreflectivity
+        - materialSpecularStrength
+        - materialEnvRotation
+        - materialClearcoatNormal
+        - materialAO
+        - materialLightMap
+        - TslUniformGroup
+        - uniformGroup
+        - sharedUniformGroup
+        - frameGroup
+        - renderGroup
+        - objectGroup
+        - builtinAOContext
+        - builtinGIContext
+        - builtinShadowContext
+        - TslTextureNode
+    packages/fourjs/src/compat/tsl-filtering.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderTextureBicubic
+            - shaderTextureBicubicLevel
+            - shaderNormalFromDepth
+            - shaderBumpMap
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - DepthRange
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - normalView
+            - positionView
+            - TBNViewMatrix
+            - normalLocal
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - positionLocal
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslInput
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - filteredSource
+          typeOnly: false
+      exports:
+        - textureBicubic
+        - textureBicubicLevel
+        - triplanarTextures
+        - triplanarTexture
+        - normalMap
+        - bumpMap
+        - getNormalFromDepth
+    packages/fourjs/src/compat/tsl-functions.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - MAX_SHADER_GRAPH_NODES
+            - isShaderIntegerType
+            - normalizeShaderTslFnLayout
+            - shaderConvertNode
+            - shaderTslFn
+            - ShaderExpression
+            - ShaderGraphBuilder
+            - ShaderTslFn
+            - ShaderTslFnArgument
+            - ShaderTslFnInput
+            - ShaderTslFnLayout
+            - ShaderTslFnParameters
+            - ShaderValueType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-scope.ts
+          imports:
+            - author
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - isTslNode
+            - fromExpression
+            - TslNode
+            - TslInput
+          typeOnly: false
+      exports:
+        - TslFnParameters
+        - TslFnLayout
+        - TslFn
+        - Fn
+        - overloadingFn
+    packages/fourjs/src/compat/tsl-integers.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - isShaderIntegerType
+            - SHADER_VALUE_COMPONENTS
+            - shaderConvertNode
+            - ShaderGraphBuilder
+            - ShaderExpression
+            - ShaderPackedOp
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - int
+            - node
+            - snapshot
+            - uint
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - bool
+        - bvec2
+        - bvec3
+        - bvec4
+        - ivec2
+        - ivec3
+        - ivec4
+        - uvec2
+        - uvec3
+        - uvec4
+        - bitcast
+        - floatBitsToInt
+        - floatBitsToUint
+        - intBitsToFloat
+        - uintBitsToFloat
+        - countLeadingZeros
+        - countTrailingZeros
+        - countOneBits
+        - hash
+        - pack4xI8
+        - pack4xU8
+        - pack4xI8Clamp
+        - pack4xU8Clamp
+        - unpack4xI8
+        - unpack4xU8
+        - dot4I8Packed
+        - dot4U8Packed
+        - packHalf2x16
+        - unpackHalf2x16
+        - packSnorm2x16
+        - packUnorm2x16
+        - packSnorm4x8
+        - packUnorm4x8
+        - unpackSnorm2x16
+        - unpackUnorm2x16
+        - unpackSnorm4x8
+        - unpackUnorm4x8
+    packages/fourjs/src/compat/tsl-lighting.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderBrdfEon
+            - shaderBrdfGgx
+            - shaderBrdfLambert
+            - shaderBrdfSheen
+            - shaderDFGLUT
+            - shaderDGGX
+            - shaderDGGXAnisotropic
+            - shaderEnvironmentBrdf
+            - shaderEonDirectionalAlbedo
+            - shaderFSchlick
+            - shaderGetGeometryRoughness
+            - shaderGetRoughness
+            - shaderGetShIrradianceAt
+            - shaderSchlickToF0
+            - shaderVGGXSmithCorrelated
+            - shaderVGGXSmithCorrelatedAnisotropic
+            - ShaderExpression
+            - ShaderGraphBuilder
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - normalView
+            - normalViewGeometry
+            - positionViewDirection
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslInput
+            - TslNode
+            - TslArray
+          typeOnly: false
+      exports:
+        - BRDF_Lambert
+        - D_GGX
+        - D_GGX_Anisotropic
+        - F_Schlick
+        - Schlick_to_F0
+        - V_GGX_SmithCorrelated
+        - V_GGX_SmithCorrelated_Anisotropic
+        - EON_DirectionalAlbedo
+        - BRDF_EON
+        - BRDF_Sheen
+        - BRDF_GGX
+        - getGeometryRoughness
+        - getRoughness
+        - getShIrradianceAt
+        - DFGLUT
+        - EnvironmentBRDF
+    packages/fourjs/src/compat/tsl-material-context.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - withMaterialContext
+        - currentCompilingMaterial
+    packages/fourjs/src/compat/tsl-materialx.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - materialXAtan2
+            - materialXConditional
+            - materialXSafePower
+            - materialXSeparate
+            - materialXSmoothstep
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - add
+            - sub
+            - mul
+            - div
+            - pow
+            - mod
+            - mix
+            - step
+            - smoothstep
+            - node
+            - snapshot
+            - TslInput
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - frameId
+          typeOnly: false
+      exports:
+        - mixElement
+        - stepElement
+        - smoothstepElement
+        - mx_frame
+        - mx_add
+        - mx_subtract
+        - mx_multiply
+        - mx_divide
+        - mx_power
+        - mx_modulo
+        - mx_invert
+        - mx_atan2
+        - mx_safepower
+        - mx_smoothstep
+        - mx_separate
+        - mx_ifgreater
+        - mx_ifgreatereq
+        - mx_ifequal
+    packages/fourjs/src/compat/tsl-math.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - TSL_SHADER_EPSILON
+            - TSL_SHADER_HALF_PI
+            - TSL_SHADER_INFINITY
+            - TSL_SHADER_PI
+            - TSL_SHADER_PI2
+            - TSL_SHADER_TWO_PI
+            - shaderGain
+            - shaderParabola
+            - shaderPowerCurve
+            - shaderSinc
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - float
+            - node
+            - snapshot
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - inverseSqrt
+            - faceForward
+          typeOnly: false
+      exports:
+        - inversesqrt
+        - faceforward
+        - EPSILON
+        - INFINITY
+        - PI
+        - HALF_PI
+        - TWO_PI
+        - PI2
+        - rand
+        - parabola
+        - gain
+        - pcurve
+        - sinc
+        - nodeObject
+        - Var
+        - Const
+        - assign
+        - increment
+        - incrementBefore
+        - decrement
+        - decrementBefore
+        - convert
+        - split
+        - element
+        - cache
+        - isolate
+        - bypass
+        - overrideNode
+        - overrideNodes
+        - context
+        - debug
+        - varying
+        - transformNormal
+        - renderOutput
+    packages/fourjs/src/compat/tsl-node-meta.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphError
+            - ShaderStackTrace
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - ChainMap
+            - InspectorBase
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+      exports:
+        - ChainMap
+        - InspectorBase
+        - NodeError
+        - StackTrace
+        - NodeAccess
+        - NodeShaderStage
+        - NodeUpdateType
+        - NodeType
+        - defaultBuildStages
+        - defaultShaderStages
+        - shaderStages
+        - vectorComponents
+        - SavedRendererState
+        - RendererUtils
+    packages/fourjs/src/compat/tsl-pipeline.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - ShaderGraphBuilder
+            - ShaderSubBuilds
+            - applyShaderClipping
+            - shaderRTT
+            - ShaderExpression
+            - ShaderRTTOptions
+            - ShaderValueType
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - PassNode
+            - ShaderReflector
+            - ShaderRenderTexture
+            - ToonOutlinePassNode
+            - shaderReflectorSample
+            - shaderRenderOutput
+            - PassNodeOptions
+            - PassNodeScope
+            - RenderTarget
+            - RenderTargetTexture
+            - Renderer
+            - ScreenEffectRenderer
+            - ShaderReflectorOptions
+            - ShaderReflectorOutput
+            - ShaderReflectorRenderer
+            - ShaderToneMappingOperator
+            - ToonOutlinePassOptions
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - Vector4
+          typeOnly: true
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Plane
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
+          imports:
+            - backgroundValue
+            - velocityValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - positionLocal
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - uv
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - texture
+            - TslTextureNode
+          typeOnly: false
+      exports:
+        - PassNode
+        - ToonOutlinePassNode
+        - pass
+        - depthPass
+        - passTexture
+        - toonOutlinePass
+        - CompatReflectorOptions
+        - ReflectorNode
+        - TslReflectorNode
+        - reflector
+        - RTTNode
+        - rtt
+        - convertToTexture
+        - RenderOutputNode
+        - backgroundIntensity
+        - backgroundBlurriness
+        - backgroundRotation
+        - velocity
+        - positionPrevious
+        - clipping
+        - clippingAlpha
+        - hardwareClipping
+        - subBuild
+        - vertexStage
+        - property
+        - varyingProperty
+        - parameter
+        - label
+        - setName
+        - inspect
+        - uniformFlow
+        - mergeContext
+        - stack
+        - replaceDefaultUV
+    packages/fourjs/src/compat/tsl-scene.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderRangeFogFactor
+            - shaderDensityFogFactor
+            - shaderExponentialHeightFogFactor
+            - shaderProjectionDepth
+            - shaderViewportDepth
+          typeOnly: false
+        - file: packages/fourjs/src/compat/lights.ts
+          imports:
+            - Light
+            - DirectionalLight
+            - SpotLight
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-attributes.ts
+          imports:
+            - cameraNear
+            - cameraFar
+            - cameraProjectionMatrix
+            - objectPosition
+            - objectViewPosition
+            - positionView
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
+          imports:
+            - targetValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uv.ts
+          imports:
+            - positionWorld
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslInput
+          typeOnly: false
+      exports:
+        - rangeFogFactor
+        - densityFogFactor
+        - exponentialHeightFogFactor
+        - linearDepth
+        - projectionDepth
+        - lightPosition
+        - lightViewPosition
+        - lightTargetPosition
+        - lightTargetDirection
+        - getDistanceAttenuation
+        - directPointLight
+    packages/fourjs/src/compat/tsl-scope.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderFn
+            - ShaderExpression
+            - ShaderGraphBuilder
+          typeOnly: false
+      exports:
+        - checkUniformWrite
+        - activeCondition
+        - Local
+        - author
+        - current
+        - enterLoop
+        - signalLoop
+        - branch
+    packages/fourjs/src/compat/tsl-storage-registry.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterial
+            - ShaderGraphBuilder
+            - ShaderStorageBuffer
+          typeOnly: true
+        - file: packages/fourjs/src/compat/attributes.ts
+          imports:
+            - BufferAttribute
+          typeOnly: true
+      exports:
+        - TslStorageBinding
+        - syncStorageBinding
+        - registerTslStorage
+        - bindTslStorage
+        - syncTslStorage
+    packages/fourjs/src/compat/tsl-storage.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/math/src/index.ts
+          imports:
+            - Matrix3
+            - Matrix4
+            - Vector2
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/geometry/src/index.ts
+          imports:
+            - AttributeSize
+          typeOnly: true
+        - file: packages/materials/src/index.ts
+          imports:
+            - SHADER_VALUE_COMPONENTS
+            - ShaderReferenceNode
+            - ShaderStorageBuffer
+            - ShaderFloatType
+            - ShaderReferenceTarget
+            - ShaderStorageElementType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/attributes.ts
+          imports:
+            - BufferAttribute
+            - InstancedBufferAttribute
+          typeOnly: false
+        - file: packages/fourjs/src/compat/compressed-texture.ts
+          imports:
+            - CompressedCubeTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
+          imports:
+            - streamValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - TslArray
+            - TslInput
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-extensions.ts
+          imports:
+            - reference
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-textures.ts
+          imports:
+            - cubeTexture
+            - texture
+            - texture3D
+            - TslTextureNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - uniformArray
+          typeOnly: false
+        - file: packages/fourjs/src/compat/uniform-value.ts
+          imports:
+            - UniformInput
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-storage-registry.ts
+          imports:
+            - registerTslStorage
+            - syncStorageBinding
+            - TslStorageBinding
+          typeOnly: false
+        - file: packages/fourjs/src/compat/webgpu-core.ts
+          imports:
+            - Storage3DTexture
+            - StorageBufferAttribute
+            - StorageInstancedBufferAttribute
+            - StorageTexture
+          typeOnly: false
+      exports:
+        - TslStorageNode
+        - storage
+        - storageElement
+        - attributeArray
+        - instancedArray
+        - storageTexture
+        - storageTexture3D
+        - buffer
+        - dynamicBufferAttribute
+        - instancedBufferAttribute
+        - instancedDynamicBufferAttribute
+        - uniformTexture
+        - uniformCubeTexture
+        - userData
+        - rendererReference
+        - referenceBuffer
+    packages/fourjs/src/compat/tsl-textures.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderConvertNode
+            - shaderVolumeNormal
+            - NodeMaterial
+            - ShaderGraphBuilder
+            - ShaderExpression
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - isRenderTargetTexture
+            - RenderTargetTexture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CubeTexture
+            - Data3DTexture
+            - DataArrayTexture
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-uniforms.ts
+          imports:
+            - materialValue
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - uv
+            - TslNode
+            - TslInput
+          typeOnly: false
+        - file: packages/fourjs/src/compat/depth-texture.ts
+          imports:
+            - CubeDepthTexture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/compressed-texture.ts
+          imports:
+            - CompressedCubeTexture
+          typeOnly: true
+      exports:
+        - TslTextureNode
+        - tslTextureChannelsChanged
+        - bindTslTextures
+        - texture
+        - textureLevel
+        - textureLoad
+        - texture3D
+        - texture3DLevel
+        - texture3DLoad
+        - cubeTexture
+        - textureSize
+        - maxMipLevel
+        - filteredSource
+        - textureBindingSlot
+    packages/fourjs/src/compat/tsl-uniforms.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/uniform-value.ts
+          imports:
+            - UniformInput
+            - uniformType
+            - uniformComponents
+          typeOnly: false
+        - file: packages/fourjs/src/compat/uniform-value.ts
+          imports:
+            - UniformInput
+          typeOnly: true
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterial
+            - ShaderGraphBuilder
+            - ShaderFloatType
+            - ShaderFrameClock
+            - shaderDeltaTime
+            - shaderTime
+            - shaderFrameId
+            - SHADER_TIME_UNIFORM
+            - SHADER_DELTA_TIME_UNIFORM
+            - SHADER_FRAME_ID_UNIFORM
+            - MAX_SHADER_GRAPH_NODES
+          typeOnly: false
+        - file: packages/render/src/index.ts
+          imports:
+            - setShaderDrawHooks
+            - updateShaderToneMappingExposure
+            - ShaderDrawContext
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-attribute-bindings.ts
+          imports:
+            - tslAttributeHooks
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-storage-registry.ts
+          imports:
+            - syncTslStorage
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - array
+            - TslArray
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - UniformInput
+        - TslUniform
+        - materialValue
+        - uniform
+        - uniformArray
+        - time
+        - deltaTime
+        - frameId
+        - oscSine
+        - oscSquare
+        - oscSawtooth
+        - oscTriangle
+        - mx_timer
+        - bindTslUniforms
+    packages/fourjs/src/compat/tsl-utils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - shaderGetConstNodeType
+          typeOnly: false
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/constants.ts
+          imports:
+            - IntType
+            - UnsignedIntType
+          typeOnly: false
+      exports:
+        - Color4
+        - hashString
+        - hashArray
+        - getTypeFromLength
+        - getConstNodeType
+        - getTextureType
+        - getTextureIndex
+        - isArrayAsParameter
+        - NodeUtils
+    packages/fourjs/src/compat/tsl-uv.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - depthSafeShaderUv
+            - equirectShaderDirection
+            - equirectShaderUv
+            - interleavedGradientNoise
+            - vogelDiskSample
+            - rotateShaderPosition
+            - rotateShaderUv
+            - spherizeShaderUv
+            - spriteSheetShaderUv
+            - shaderChecker
+            - shaderShapeCircle
+            - shaderTriangleNoise3d
+            - shaderFrontFacing
+            - shaderTransformNormal
+            - shaderParallaxCorrectNormal
+            - shaderScreenPosition
+            - shaderScreenPositionFromClip
+            - shaderViewPosition
+            - shaderIsBackgroundDepth
+            - shaderOrthographicDepthToViewZ
+            - shaderPerspectiveDepthToViewZ
+            - shaderViewZToOrthographicDepth
+            - shaderViewZToPerspectiveDepth
+            - shaderViewZToReversedOrthographicDepth
+            - shaderViewZToReversedPerspectiveDepth
+            - shaderLogarithmicDepthToViewZ
+            - shaderViewZToLogarithmicDepth
+            - shaderViewportTexture
+            - shaderViewportSharedTexture
+            - shaderViewportDepthTexture
+            - shaderViewportMipTexture
+            - shaderViewportOpaqueMipTexture
+            - materialXAntialiasedStep
+            - materialXDirectionalRamp
+            - materialXFourCornerRamp
+            - materialXPlace2d
+            - rotateMaterialXVector
+            - materialXCell
+            - materialXPerlin
+            - materialXFractal
+            - materialXWorley
+            - materialXUnifiedNoise
+            - ShaderExpression
+            - ShaderGraphBuilder
+          typeOnly: false
+        - file: packages/math/src/index.ts
+          imports:
+            - DepthRange
+            - EulerOrder
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl-core.ts
+          imports:
+            - node
+            - snapshot
+            - uv
+            - float
+            - vec2
+            - vec3
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - rotate
+        - rotateUV
+        - spherizeUV
+        - spritesheetUV
+        - checker
+        - shapeCircle
+        - interleavedGradientNoise
+        - vogelDiskSample
+        - triNoise3D
+        - equirectDirection
+        - equirectUV
+        - screenCoordinate
+        - screenSize
+        - screenDPR
+        - screenUV
+        - viewport
+        - viewportSize
+        - viewportCoordinate
+        - viewportUV
+        - viewportTexture
+        - viewportSharedTexture
+        - viewportDepthTexture
+        - viewportMipTexture
+        - viewportOpaqueMipTexture
+        - viewportSafeUV
+        - frontFacing
+        - faceDirection
+        - pointUV
+        - depth
+        - positionGeometry
+        - positionLocal
+        - modelWorldMatrix
+        - positionWorld
+        - positionWorldDirection
+        - cameraPosition
+        - normalGeometry
+        - normalWorldGeometry
+        - reflectVector
+        - reflectView
+        - matcapUV
+        - getParallaxCorrectNormal
+        - getScreenPositionFromClip
+        - getScreenPosition
+        - getViewPosition
+        - isBackgroundDepth
+        - viewZToOrthographicDepth
+        - viewZToPerspectiveDepth
+        - viewZToReversedOrthographicDepth
+        - viewZToReversedPerspectiveDepth
+        - viewZToLogarithmicDepth
+        - logarithmicDepthToViewZ
+        - orthographicDepthToViewZ
+        - perspectiveDepthToViewZ
+        - mx_rotate2d
+        - mx_rotate3d
+        - mx_aastep
+        - mx_ramplr
+        - mx_ramptb
+        - mx_splitlr
+        - mx_splittb
+        - mx_ramp4
+        - mx_transform_uv
+        - mx_place2d
+        - mx_noise_float
+        - mx_noise_vec3
+        - mx_noise_vec4
+        - mx_cell_noise_float
+        - mx_cell_noise_vec3
+        - mx_fractal_noise_float_2d
+        - mx_fractal_noise_float
+        - mx_fractal_noise_vec2
+        - mx_fractal_noise_vec3
+        - mx_fractal_noise_vec4
+        - mx_worley_noise_float_2d
+        - mx_worley_noise_float_3d
+        - mx_worley_noise_float
+        - mx_worley_noise_vec2
+        - mx_worley_noise_vec3
+        - mx_worley_noise_vec3_style
+        - mx_unifiednoise2d
+        - mx_unifiednoise3d
+    packages/fourjs/src/compat/tsl.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl-exports.ts
+          imports:
+            - BRDF_EON
+            - BRDF_GGX
+            - BRDF_Lambert
+            - BRDF_Sheen
+            - BasicPointShadowFilter
+            - BasicShadowFilter
+            - Break
+            - ChainMap
+            - Color4
+            - CompatReflectorOptions
+            - Const
+            - Continue
+            - CubeRenderTarget
+            - DFGLUT
+            - D_GGX
+            - D_GGX_Anisotropic
+            - Discard
+            - EON_DirectionalAlbedo
+            - EPSILON
+            - EnvironmentBRDF
+            - F_Schlick
+            - Fn
+            - HALF_PI
+            - INFINITY
+            - If
+            - InspectorBase
+            - LTC_Evaluate
+            - LTC_Evaluate_Volume
+            - LTC_Uv
+            - Loop
+            - NodeAccess
+            - NodeError
+            - NodeMaterial
+            - NodeMaterialObserver
+            - NodeShaderStage
+            - NodeType
+            - NodeUpdateType
+            - NodeUtils
+            - PCFShadowFilter
+            - PI
+            - PI2
+            - PMREMGenerator
+            - PassNode
+            - PointShadowFilter
+            - QuadMesh
+            - RTTNode
+            - ReflectorNode
+            - RenderOutputNode
+            - RendererUtils
+            - SavedRendererState
+            - Schlick_to_F0
+            - Stack
+            - StackTrace
+            - StorageBufferAttribute
+            - StorageInstancedBufferAttribute
+            - Switch
+            - TBNViewMatrix
+            - TWO_PI
+            - ToonOutlinePassNode
+            - TslArray
+            - TslFn
+            - TslFnLayout
+            - TslFnParameters
+            - TslFogNode
+            - TslIf
+            - TslInput
+            - TslLoopParam
+            - TslNode
+            - TslReflectorNode
+            - TslStorageNode
+            - TslStruct
+            - TslSwitch
+            - TslTextureNode
+            - TslUniform
+            - TslUniformGroup
+            - UniformInput
+            - VSMShadowFilter
+            - V_GGX_SmithCorrelated
+            - V_GGX_SmithCorrelated_Anisotropic
+            - Var
+            - abs
+            - acesFilmicToneMapping
+            - acos
+            - acosh
+            - add
+            - agxToneMapping
+            - all
+            - and
+            - any
+            - array
+            - asin
+            - asinh
+            - assign
+            - atan
+            - atanh
+            - attribute
+            - attributeArray
+            - backgroundBlurriness
+            - backgroundIntensity
+            - backgroundRotation
+            - billboarding
+            - bitAnd
+            - bitNot
+            - bitOr
+            - bitXor
+            - bitangentGeometry
+            - bitangentLocal
+            - bitangentView
+            - bitangentViewFrame
+            - bitangentWorld
+            - bitcast
+            - blendBurn
+            - blendColor
+            - blendDodge
+            - blendOverlay
+            - blendScreen
+            - bool
+            - buffer
+            - bufferAttribute
+            - builtinAOContext
+            - builtinGIContext
+            - builtinShadowContext
+            - bumpMap
+            - bvec2
+            - bvec3
+            - bvec4
+            - bypass
+            - cache
+            - cameraFar
+            - cameraIndex
+            - cameraNear
+            - cameraNormalMatrix
+            - cameraPosition
+            - cameraProjectionMatrix
+            - cameraProjectionMatrixInverse
+            - cameraViewMatrix
+            - cameraViewport
+            - cameraWorldMatrix
+            - cbrt
+            - cdl
+            - ceil
+            - checker
+            - cineonToneMapping
+            - clamp
+            - clipSpace
+            - clipping
+            - clippingAlpha
+            - color
+            - colorSpaceToWorking
+            - colorToDirection
+            - context
+            - convert
+            - convertColorSpace
+            - convertToTexture
+            - cos
+            - cosh
+            - countLeadingZeros
+            - countOneBits
+            - countTrailingZeros
+            - cross
+            - cubeTexture
+            - dFdx
+            - dFdy
+            - debug
+            - decrement
+            - decrementBefore
+            - defaultBuildStages
+            - defaultShaderStages
+            - defined
+            - degrees
+            - deltaTime
+            - densityFogFactor
+            - depth
+            - depthPass
+            - determinant
+            - difference
+            - directPointLight
+            - directionToColor
+            - directionToFaceDirection
+            - distance
+            - div
+            - dot
+            - dot4I8Packed
+            - dot4U8Packed
+            - dynamicBufferAttribute
+            - element
+            - equal
+            - equirectDirection
+            - equirectUV
+            - exp
+            - exp2
+            - exponentialHeightFogFactor
+            - faceDirection
+            - faceForward
+            - faceforward
+            - float
+            - floatBitsToInt
+            - floatBitsToUint
+            - floor
+            - fog
+            - fract
+            - frameGroup
+            - frameId
+            - fromExpression
+            - frontFacing
+            - fwidth
+            - gain
+            - getConstNodeType
+            - getDistanceAttenuation
+            - getGeometryRoughness
+            - getNormalFromDepth
+            - getParallaxCorrectNormal
+            - getRoughness
+            - getScreenPosition
+            - getScreenPositionFromClip
+            - getShIrradianceAt
+            - getTextureIndex
+            - getTextureType
+            - getTypeFromLength
+            - getViewPosition
+            - grayscale
+            - greaterThan
+            - greaterThanEqual
+            - hardwareClipping
+            - hash
+            - hashArray
+            - hashString
+            - highpModelNormalViewMatrix
+            - highpModelViewMatrix
+            - hue
+            - increment
+            - incrementBefore
+            - inspect
+            - instanceIndex
+            - instancedArray
+            - instancedBufferAttribute
+            - instancedDynamicBufferAttribute
+            - int
+            - intBitsToFloat
+            - interleavedGradientNoise
+            - inverse
+            - inverseSqrt
+            - inversesqrt
+            - isArrayAsParameter
+            - isBackgroundDepth
+            - isolate
+            - ivec2
+            - ivec3
+            - ivec4
+            - label
+            - length
+            - lengthSq
+            - lessThan
+            - lessThanEqual
+            - lightPosition
+            - lightTargetDirection
+            - lightTargetPosition
+            - lightViewPosition
+            - linearDepth
+            - linearToneMapping
+            - log
+            - log2
+            - logarithmicDepthToViewZ
+            - luminance
+            - mat2
+            - mat3
+            - mat4
+            - matcapUV
+            - materialAO
+            - materialAlphaTest
+            - materialAnisotropy
+            - materialAnisotropyVector
+            - materialAttenuationColor
+            - materialAttenuationDistance
+            - materialClearcoat
+            - materialClearcoatNormal
+            - materialClearcoatRoughness
+            - materialColor
+            - materialDiffuseRoughness
+            - materialDispersion
+            - materialEmissive
+            - materialEnvIntensity
+            - materialEnvRotation
+            - materialIOR
+            - materialIridescence
+            - materialIridescenceIOR
+            - materialIridescenceThickness
+            - materialLightMap
+            - materialLineDashOffset
+            - materialLineDashSize
+            - materialLineGapSize
+            - materialLineScale
+            - materialLineWidth
+            - materialMetalness
+            - materialNormal
+            - materialOpacity
+            - materialPointSize
+            - materialReference
+            - materialReflectivity
+            - materialRefractionRatio
+            - materialRetroreflectivity
+            - materialRotation
+            - materialRoughness
+            - materialSheen
+            - materialSheenRoughness
+            - materialShininess
+            - materialSpecular
+            - materialSpecularColor
+            - materialSpecularIntensity
+            - materialSpecularStrength
+            - materialThickness
+            - materialTransmission
+            - max
+            - maxMipLevel
+            - mediumpModelViewMatrix
+            - mergeContext
+            - min
+            - mix
+            - mixElement
+            - mod
+            - modelDirection
+            - modelNormalMatrix
+            - modelPosition
+            - modelRadius
+            - modelScale
+            - modelViewMatrix
+            - modelViewPosition
+            - modelViewProjection
+            - modelWorldMatrix
+            - modelWorldMatrixInverse
+            - mul
+            - mx_aastep
+            - mx_add
+            - mx_atan2
+            - mx_cell_noise_float
+            - mx_cell_noise_vec3
+            - mx_contrast
+            - mx_divide
+            - mx_fractal_noise_float
+            - mx_fractal_noise_float_2d
+            - mx_fractal_noise_vec2
+            - mx_fractal_noise_vec3
+            - mx_fractal_noise_vec4
+            - mx_frame
+            - mx_heighttonormal
+            - mx_hsvtorgb
+            - mx_ifequal
+            - mx_ifgreater
+            - mx_ifgreatereq
+            - mx_invert
+            - mx_modulo
+            - mx_multiply
+            - mx_noise_float
+            - mx_noise_vec3
+            - mx_noise_vec4
+            - mx_place2d
+            - mx_power
+            - mx_ramp4
+            - mx_ramplr
+            - mx_ramptb
+            - mx_rgbtohsv
+            - mx_rotate2d
+            - mx_rotate3d
+            - mx_safepower
+            - mx_separate
+            - mx_smoothstep
+            - mx_splitlr
+            - mx_splittb
+            - mx_srgb_texture_to_lin_rec709
+            - mx_subtract
+            - mx_timer
+            - mx_transform_uv
+            - mx_unifiednoise2d
+            - mx_unifiednoise3d
+            - mx_worley_noise_float
+            - mx_worley_noise_float_2d
+            - mx_worley_noise_float_3d
+            - mx_worley_noise_vec2
+            - mx_worley_noise_vec3
+            - mx_worley_noise_vec3_style
+            - negate
+            - negateOnBackSide
+            - neutralToneMapping
+            - nodeObject
+            - normalFlat
+            - normalGeometry
+            - normalLocal
+            - normalMap
+            - normalView
+            - normalViewGeometry
+            - normalWorld
+            - normalWorldGeometry
+            - normalize
+            - not
+            - notEqual
+            - objectDirection
+            - objectGroup
+            - objectPosition
+            - objectRadius
+            - objectScale
+            - objectViewPosition
+            - objectWorldMatrix
+            - oneMinus
+            - or
+            - orthographicDepthToViewZ
+            - oscSawtooth
+            - oscSine
+            - oscSquare
+            - oscTriangle
+            - overloadingFn
+            - overrideNode
+            - overrideNodes
+            - pack4xI8
+            - pack4xI8Clamp
+            - pack4xU8
+            - pack4xU8Clamp
+            - packHalf2x16
+            - packNormalToRGB
+            - packSnorm2x16
+            - packSnorm4x8
+            - packUnorm2x16
+            - packUnorm4x8
+            - parabola
+            - parallaxDirection
+            - parallaxUV
+            - parameter
+            - pass
+            - passTexture
+            - pcurve
+            - perspectiveDepthToViewZ
+            - pmremTexture
+            - pointUV
+            - positionGeometry
+            - positionLocal
+            - positionPrevious
+            - positionView
+            - positionViewDirection
+            - positionWorld
+            - positionWorldDirection
+            - posterize
+            - pow
+            - pow2
+            - pow3
+            - pow4
+            - premultiplyAlpha
+            - projectionDepth
+            - property
+            - radians
+            - rand
+            - range
+            - rangeFogFactor
+            - reciprocal
+            - reference
+            - referenceAttribute
+            - referenceBuffer
+            - reflect
+            - reflectVector
+            - reflectView
+            - reflector
+            - refract
+            - refractVector
+            - refractView
+            - reinhardToneMapping
+            - remap
+            - remapClamp
+            - renderGroup
+            - renderOutput
+            - rendererReference
+            - replaceDefaultUV
+            - rotate
+            - rotateUV
+            - round
+            - rtt
+            - sRGBTransferEOTF
+            - sRGBTransferOETF
+            - sample
+            - saturate
+            - saturation
+            - screenCoordinate
+            - screenDPR
+            - screenSize
+            - screenUV
+            - select
+            - setName
+            - shaderStages
+            - shapeCircle
+            - sharedUniformGroup
+            - shiftLeft
+            - shiftRight
+            - sign
+            - sin
+            - sinc
+            - sinh
+            - smoothstep
+            - smoothstepElement
+            - spherizeUV
+            - split
+            - spritesheetUV
+            - sqrt
+            - stack
+            - step
+            - stepElement
+            - storage
+            - storageElement
+            - storageTexture
+            - storageTexture3D
+            - struct
+            - sub
+            - subBuild
+            - tan
+            - tangentGeometry
+            - tangentLocal
+            - tangentView
+            - tangentViewFrame
+            - tangentWorld
+            - tanh
+            - texture
+            - texture3D
+            - texture3DLevel
+            - texture3DLoad
+            - textureBicubic
+            - textureBicubicLevel
+            - textureLevel
+            - textureLoad
+            - textureSize
+            - time
+            - toneMapping
+            - toneMappingExposure
+            - toonOutlinePass
+            - transformDirection
+            - transformNormal
+            - transformNormalByInverseViewMatrix
+            - transformNormalByViewMatrix
+            - transformNormalToView
+            - transpose
+            - triNoise3D
+            - triplanarTexture
+            - triplanarTextures
+            - trunc
+            - uint
+            - uintBitsToFloat
+            - uniform
+            - uniformArray
+            - uniformCubeTexture
+            - uniformFlow
+            - uniformGroup
+            - uniformTexture
+            - unpack4xI8
+            - unpack4xU8
+            - unpackHalf2x16
+            - unpackNormal
+            - unpackRGBToNormal
+            - unpackSnorm2x16
+            - unpackSnorm4x8
+            - unpackUnorm2x16
+            - unpackUnorm4x8
+            - unpremultiplyAlpha
+            - userData
+            - uv
+            - uvec2
+            - uvec3
+            - uvec4
+            - varying
+            - varyingProperty
+            - vec2
+            - vec3
+            - vec4
+            - vectorComponents
+            - velocity
+            - vertexColor
+            - vertexIndex
+            - vertexStage
+            - vibrance
+            - viewZToLogarithmicDepth
+            - viewZToOrthographicDepth
+            - viewZToPerspectiveDepth
+            - viewZToReversedOrthographicDepth
+            - viewZToReversedPerspectiveDepth
+            - viewport
+            - viewportCoordinate
+            - viewportDepthTexture
+            - viewportLinearDepth
+            - viewportMipTexture
+            - viewportOpaqueMipTexture
+            - viewportSafeUV
+            - viewportSharedTexture
+            - viewportSize
+            - viewportTexture
+            - viewportUV
+            - vogelDiskSample
+            - workingLuminanceCoefficients
+            - workingToColorSpace
+            - xor
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-exports.ts
+          imports:
+            - "*"
+          typeOnly: false
+      exports:
+        - Three_TSL
     packages/fourjs/src/compat/uniform-value.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -96583,6 +98934,7 @@ modules:
         - QuadRenderHost
         - QuadMesh
         - PostProcessing
+        - RenderPipeline
         - ClippingGroup
         - BundleGroup
         - StorageBufferAttribute
@@ -97190,10 +99542,36 @@ modules:
           imports:
             - NodeUtils
           typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-node-meta.ts
+          imports:
+            - InspectorBase
+            - NodeError
+            - StackTrace
+            - NodeAccess
+            - NodeShaderStage
+            - NodeType
+            - NodeUpdateType
+            - defaultBuildStages
+            - defaultShaderStages
+            - shaderStages
+            - vectorComponents
+            - RendererUtils
+            - SavedRendererState
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl-pipeline.ts
+          imports:
+            - PassNode
+            - ToonOutlinePassNode
+            - ReflectorNode
+            - RTTNode
+            - RenderOutputNode
+            - CompatReflectorOptions
+          typeOnly: false
         - file: packages/fourjs/src/compat/webgpu-core.ts
           imports:
             - QuadMesh
             - PostProcessing
+            - RenderPipeline
             - ClippingGroup
             - BundleGroup
             - StorageBufferAttribute
@@ -97226,8 +99604,28 @@ modules:
         - Line2NodeMaterialParameters
         - NodeMaterialObserver
         - NodeUtils
+        - InspectorBase
+        - NodeError
+        - StackTrace
+        - NodeAccess
+        - NodeShaderStage
+        - NodeType
+        - NodeUpdateType
+        - defaultBuildStages
+        - defaultShaderStages
+        - shaderStages
+        - vectorComponents
+        - RendererUtils
+        - SavedRendererState
+        - PassNode
+        - ToonOutlinePassNode
+        - ReflectorNode
+        - RTTNode
+        - RenderOutputNode
+        - CompatReflectorOptions
         - QuadMesh
         - PostProcessing
+        - RenderPipeline
         - ClippingGroup
         - BundleGroup
         - StorageBufferAttribute
@@ -143487,33 +145885,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4814
-  totalSourceFiles: 4814
+  totalTypeScriptFiles: 4852
+  totalSourceFiles: 4852
   totalModules: 6
-  totalLinesOfCode: 1212370
-  totalExports: 15818
-  entryRoots: 219
-  reachableFiles: 1734
+  totalLinesOfCode: 1218356
+  totalExports: 16007
+  entryRoots: 248
+  reachableFiles: 1769
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 32
-  totalTypeOnlyImports: 2391
+  totalTypeOnlyImports: 2478
   noImporterFileCount: 12
-  unusedExportsCount: 223
+  unusedExportsCount: 241
   circularDepsTruncated: false
   runtimeCyclicComponents: 1
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 2
-  typeOnlyFilesInCycles: 43
-  totalClasses: 1088
-  totalInterfaces: 2071
-  totalFunctions: 4084
+  typeOnlyFilesInCycles: 44
+  totalClasses: 1126
+  totalInterfaces: 2092
+  totalFunctions: 4130
   totalTypeGuards: 79
   totalEnums: 25
-  totalConstants: 2330
-  totalReExports: 5578
+  totalConstants: 2365
+  totalReExports: 5618
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -143597,6 +145995,22 @@ reachability:
     - packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts
     - packages/fourjs/src/compat/addons/postprocessing/DotScreenPass.ts
     - packages/fourjs/src/compat/addons/postprocessing/FilmPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SMAAPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/LUTPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/OutlinePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/TAARenderPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SAOPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/SSRPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/RenderTransitionPass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/CubeTexturePass.ts
+    - packages/fourjs/src/compat/addons/postprocessing/MaskPass.ts
     - packages/fourjs/src/compat/addons/loaders/STLLoader.ts
     - packages/fourjs/src/compat/addons/lines/Line2.ts
     - packages/fourjs/src/compat/addons/lines/LineSegments2.ts
@@ -143703,6 +146117,19 @@ reachability:
     - packages/fourjs/src/compat/addons/utils/SortUtils.ts
     - packages/fourjs/src/compat/addons/utils/WorkerPool.ts
     - packages/fourjs/src/compat/addons/utils/unwrapUVs.ts
+    - packages/fourjs/src/compat/addons/objects/Reflector.ts
+    - packages/fourjs/src/compat/addons/objects/Refractor.ts
+    - packages/fourjs/src/compat/addons/objects/Water.ts
+    - packages/fourjs/src/compat/addons/objects/Water2.ts
+    - packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts
+    - packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts
+    - packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts
+    - packages/fourjs/src/compat/addons/effects/AsciiEffect.ts
+    - packages/fourjs/src/compat/addons/helpers/TextureHelper.ts
+    - packages/fourjs/src/compat/addons/helpers/LightProbeHelper.ts
+    - packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts
+    - packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts
+    - packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -143735,7 +146162,7 @@ reachability:
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
     - packages/fourjs/tests/three-material.test.ts
-  reachableCount: 1734
+  reachableCount: 1769
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

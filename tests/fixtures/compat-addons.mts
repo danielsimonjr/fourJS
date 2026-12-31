@@ -1476,3 +1476,136 @@ export function sceneObjectsHelpersAndUtils(
     atlas,
   };
 }
+
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { GlitchPass } from "three/addons/postprocessing/GlitchPass.js";
+import { LUTPass } from "three/addons/postprocessing/LUTPass.js";
+import { HalftonePass } from "three/addons/postprocessing/HalftonePass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
+import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
+import { RenderPixelatedPass } from "three/addons/postprocessing/RenderPixelatedPass.js";
+import { SSAARenderPass } from "three/addons/postprocessing/SSAARenderPass.js";
+import { TAARenderPass } from "three/addons/postprocessing/TAARenderPass.js";
+import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { SAOPass } from "three/addons/postprocessing/SAOPass.js";
+import { SSRPass } from "three/addons/postprocessing/SSRPass.js";
+import { RenderTransitionPass } from "three/addons/postprocessing/RenderTransitionPass.js";
+import { CubeTexturePass } from "three/addons/postprocessing/CubeTexturePass.js";
+import {
+  ClearMaskPass,
+  MaskPass,
+} from "three/addons/postprocessing/MaskPass.js";
+
+export function nativePostprocessingPasses(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  mesh: Mesh,
+  cube: CubeTexture,
+) {
+  const smaa = new SMAAPass(64, 64);
+  const glitch = new GlitchPass(64);
+  const lut = new LUTPass({ intensity: 0.5 });
+  const halftone = new HalftonePass(64, 64, { radius: 4 });
+  const bokeh = new BokehPass(scene, camera, { focus: 2 });
+  const outline = new OutlinePass(new Vector2(64, 64), scene, camera, [mesh]);
+  const pixel = new RenderPixelatedPass(6, scene, camera);
+  const ssaa = new SSAARenderPass(scene, camera);
+  const taa = new TAARenderPass(scene, camera);
+  const ssao = new SSAOPass(scene, camera, 64, 64);
+  const gtao = new GTAOPass(scene, camera, 64, 64);
+  const sao = new SAOPass(scene, camera);
+  const ssr = new SSRPass({ scene, camera, width: 64, height: 64 });
+  const transition = new RenderTransitionPass(scene, camera, scene, camera);
+  const cubePass = new CubeTexturePass(camera, cube, 1);
+  const mask = new MaskPass(scene, camera);
+  const clearMask = new ClearMaskPass();
+  return {
+    smaa,
+    glitch,
+    lut,
+    halftone,
+    bokeh,
+    outline,
+    pixel,
+    ssaa,
+    taa,
+    ssao,
+    gtao,
+    sao,
+    ssr,
+    transition,
+    cubePass,
+    mask,
+    clearMask,
+  };
+}
+
+import { LightProbe } from "three";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { Refractor } from "three/addons/objects/Refractor.js";
+import { Water } from "three/addons/objects/Water.js";
+import { Water as FlowWater } from "three/addons/objects/Water2.js";
+import { ReflectorForSSRPass } from "three/addons/objects/ReflectorForSSRPass.js";
+import {
+  CSS2DObject,
+  CSS2DRenderer,
+} from "three/addons/renderers/CSS2DRenderer.js";
+import {
+  CSS3DObject,
+  CSS3DRenderer,
+  CSS3DSprite,
+} from "three/addons/renderers/CSS3DRenderer.js";
+import { AsciiEffect } from "three/addons/effects/AsciiEffect.js";
+import { TextureHelper } from "three/addons/helpers/TextureHelper.js";
+import { LightProbeHelper } from "three/addons/helpers/LightProbeHelper.js";
+import { ShadowMapViewer } from "three/addons/utils/ShadowMapViewer.js";
+import { SceneOptimizer } from "three/addons/utils/SceneOptimizer.js";
+import { Flow, InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
+
+export function surfacesRenderersAndUtils(
+  scene: Scene,
+  mesh: Mesh,
+  tex: Texture,
+  probe: LightProbe,
+  light: DirectionalLight,
+  renderer: WebGLRenderer,
+) {
+  const plane = new PlaneGeometry(4, 4);
+  const reflector = new Reflector(plane);
+  const refractor = new Refractor(plane);
+  const water = new Water(plane, { waterNormals: tex });
+  const flowWater = new FlowWater(plane, { normalMap0: tex, normalMap1: tex });
+  const ssrRef = new ReflectorForSSRPass(plane);
+  const css2d = new CSS2DRenderer();
+  const css2dObj = new CSS2DObject();
+  const css3d = new CSS3DRenderer();
+  const css3dObj = new CSS3DObject();
+  const css3dSpr = new CSS3DSprite();
+  const ascii = new AsciiEffect(renderer);
+  const texHelper = new TextureHelper(tex);
+  const probeHelper = new LightProbeHelper(probe);
+  const smv = new ShadowMapViewer(light);
+  const opt = new SceneOptimizer(scene);
+  const flow = new Flow(mesh);
+  const instFlow = new InstancedFlow(2, 1, plane, new MeshStandardMaterial());
+  return {
+    reflector,
+    refractor,
+    water,
+    flowWater,
+    ssrRef,
+    css2d,
+    css2dObj,
+    css3d,
+    css3dObj,
+    css3dSpr,
+    ascii,
+    texHelper,
+    probeHelper,
+    smv,
+    opt,
+    flow,
+    instFlow,
+  };
+}

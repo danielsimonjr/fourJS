@@ -47,6 +47,45 @@
       "reason": "Compatibility facades expose r187 three/webgpu and three/tsl constructors over native scene, render, and geometry implementations."
     },
     {
+      "names": [
+        "CSS2DObject",
+        "CSS2DRenderer",
+        "CSS3DObject",
+        "CSS3DSprite",
+        "CSS3DRenderer",
+        "TextureHelper",
+        "ShadowMapViewer",
+        "SceneOptimizer",
+        "Water"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
+        "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+        "packages/fourjs/src/compat/addons/helpers/TextureHelper.ts",
+        "packages/fourjs/src/compat/addons/utils/ShadowMapViewer.ts",
+        "packages/fourjs/src/compat/addons/utils/SceneOptimizer.ts",
+        "packages/fourjs/src/compat/addons/objects/Water.ts",
+        "packages/fourjs/src/compat/addons/objects/Water2.ts",
+        "packages/fourjs/src/css-renderer.ts",
+        "packages/fourjs/src/texture-helper.ts",
+        "packages/render/src/shadow-map-viewer.ts",
+        "packages/render/src/scene-optimizer.ts"
+      ],
+      "reason": "Compatibility facades expose exact r187 three/addons/* class names over native fourJS and @fourjs/render implementations (Water.js and Water2.js both export Water per r187)."
+    },
+    {
+      "names": ["GlitchPass", "RenderPixelatedPass", "SSAARenderPass"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/postprocessing/GlitchPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/RenderPixelatedPass.ts",
+        "packages/fourjs/src/compat/addons/postprocessing/SSAARenderPass.ts",
+        "packages/render/src/glitch-pass.ts",
+        "packages/render/src/pixelated-pass.ts",
+        "packages/render/src/spatial-supersampling.ts"
+      ],
+      "reason": "Compatibility postprocessing passes adapt EffectComposer Pass lifecycle and r187 options over the native @fourjs/render implementations."
+    },
+    {
       "names": ["Color4"],
       "filesGlob": [
         "packages/fourjs/src/compat/tsl-utils.ts",
