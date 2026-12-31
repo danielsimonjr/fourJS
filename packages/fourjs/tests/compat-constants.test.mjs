@@ -50,8 +50,8 @@ it("keeps native byte and transform constraints when more identifiers are availa
   expect(() => texture.native).toThrow(/unsigned-byte/);
   const track = new GPU.NumberKeyframeTrack(".position[x]", [0, 1], [1, 2]);
   expect(track.getInterpolation()).toBe(2301);
-  expect(() => track.setInterpolation(GPU.InterpolateSmooth)).toThrow(
-    /discrete or linear/,
+  expect(() => track.setInterpolation(2308)).toThrow(
+    /Unsupported interpolation/,
   );
   expect(track.getInterpolation()).toBe(2301);
   texture.dispose();

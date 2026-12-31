@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 54
+      "ALLOWLISTED": 60
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -437,11 +437,10 @@
       "category": "class",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/geometry.ts",
+          "file": "packages/fourjs/src/compat/attributes.ts",
           "package": "fourJS",
           "public": true,
-          "tag": "ALLOWLISTED",
-          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+          "tag": "PLAIN"
         },
         {
           "file": "packages/geometry/src/buffer-attribute.ts",
@@ -471,6 +470,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "CanvasTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
+        },
+        {
+          "file": "packages/render/src/raster.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible texture wraps a browser canvas as an editable image source. Native raster textures own their upload behavior."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -581,6 +602,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Float16BufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/attributes.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
+        },
+        {
+          "file": "packages/geometry/src/float16-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The editable r187 view accepts packed constructor words and adapts component setters, versioning and buffer usage to the native geometry stream."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -713,6 +756,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "MapControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
+        },
+        {
+          "file": "packages/fourjs/src/map-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatible map controller uses r187 pointer bindings, a compatibility camera and the OrbitControls lifecycle over fourJS picking."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1357,6 +1422,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "TransformControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+        },
+        {
+          "file": "packages/input/src/transform-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Triangle",
       "category": "class",
       "definers": [
@@ -1439,6 +1526,50 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "VideoFrameTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "VideoTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapters expose live image and update APIs, while native textures handle frame transport and backend upload."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

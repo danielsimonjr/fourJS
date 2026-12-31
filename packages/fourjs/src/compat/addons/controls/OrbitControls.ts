@@ -98,7 +98,9 @@ export class OrbitControls extends EventDispatcher {
   zoom0 = 1;
   private readonly angles = new Spherical();
   private readonly offset = new Vector3();
-  private readonly panOffset = new Vector3();
+  protected readonly panOffset = new Vector3();
+  /** A ground-plane pan can preserve a world-space point under the mouse. */
+  protected groundPan?: (x: number, y: number, begin: boolean) => void;
   private readonly lastEye = new Vector3();
   private readonly lastAim = new Vector3();
   private readonly lastRotation = new Quaternion();
@@ -453,6 +455,8 @@ export class OrbitControls extends EventDispatcher {
       if ((e.ctrlKey || e.metaKey || e.shiftKey) && mode !== 1) mode = 2 - mode;
       if (![this.enableRotate, this.enableZoom, this.enablePan][mode]) return;
       if (mode === 1) this.focusAt(e.clientX, e.clientY);
+      if (mode === 2 && !this.screenSpacePanning)
+        this.groundPan?.(e.clientX, e.clientY, true);
       this.x = e.clientX;
       this.y = e.clientY;
       this.state = mode;
@@ -502,8 +506,11 @@ export class OrbitControls extends EventDispatcher {
       }
       this.zoom(dy);
     }
-    if (this.state === 2 && this.enablePan)
-      this.pan(dx * this.panSpeed, dy * this.panSpeed);
+    if (this.state === 2 && this.enablePan) {
+      if (!this.screenSpacePanning && this.groundPan)
+        this.groundPan(e.clientX, e.clientY, false);
+      else this.pan(dx * this.panSpeed, dy * this.panSpeed);
+    }
   };
   private release() {
     const element = this.domElement;

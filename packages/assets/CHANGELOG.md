@@ -1,5 +1,11 @@
 # @fourjs/assets
 
+## 0.5.2
+
+### Patch Changes
+
+- 2a1e2a1: Check JPEG XL canvas and frame sizes against the existing render limit before allocating samples. The portable loader now rejects oversized images earlier.
+
 ## 0.5.1
 
 ### Patch Changes

@@ -10,13 +10,22 @@ import {
 } from "@fourjs/render";
 import {
   registerEffectPipeline,
+  registerGlShadowAtlas,
+  registerShadowPipeline,
   registerStandardPipeline,
   registerNodeMaterialPipeline,
   WebglRenderer,
 } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { Color, type ColorRepresentation } from "./basic.js";
-import { Mesh } from "./mesh.js";
+import { Mesh, type MeshSurface } from "./mesh.js";
+import { VideoTexture } from "./texture.js";
+import {
+  ShadowMap,
+  castsShadow,
+  drawWithShadows,
+  type ShadowLight,
+} from "./shadow-map.js";
 import { Scene, type Object3D } from "./object3d.js";
 import type { Camera } from "./cameras.js";
 import type { Vector2 } from "./math.js";
@@ -100,6 +109,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #disposed = false;
   #initializing?: Promise<void>;
   autoClear = true;
+  readonly shadowMap = new ShadowMap();
   outputColorSpace: typeof SRGBColorSpace | typeof LinearSRGBColorSpace =
     SRGBColorSpace;
   protected constructor(
@@ -214,13 +224,26 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       setSceneFog(scene.native, scene.fog?.native ?? null);
     scene.updateMatrixWorld();
     if (!camera.parent) camera.updateMatrixWorld();
+    const lights: ShadowLight[] = [];
+    let videos: Set<VideoTexture> | undefined;
     scene.traverseVisible((node) => {
-      if (node instanceof Mesh) node.syncResources();
+      if (node instanceof Mesh) {
+        const material: MeshSurface & { map?: unknown } =
+          node.material as MeshSurface;
+        const map = material.map;
+        if (map instanceof VideoTexture && !videos?.has(map)) {
+          (videos ??= new Set()).add(map);
+          map.update();
+        }
+        node.syncResources();
+      } else if (castsShadow(node)) lights.push(node);
     });
     resolveWorldTransforms(scene.native);
     // Render transparencies in linear light and perform the transfer once,
     // after blending. Off-screen targets stay in linear working space.
-    if (!this.#target && this.outputColorSpace === SRGBColorSpace) {
+    let target = this.#target?.native;
+    const convert = !target && this.outputColorSpace === SRGBColorSpace;
+    if (convert) {
       this.#output ??= new NativeTarget({
         width,
         height,
@@ -229,14 +252,18 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       });
       if (this.#output.width !== width || this.#output.height !== height)
         this.#output.resize(width, height);
-      this.native.render(scene.native, [view], undefined, this.#output);
+      target = this.#output;
+    }
+    drawWithShadows(this.shadowMap, lights, () =>
+      this.native.render(scene.native, [view], undefined, target),
+    );
+    if (convert && target) {
       this.native.renderEffect({
         kind: "effect",
-        source: this.#output.colorTexture,
+        source: target.colorTexture,
         effect: OUTPUT_TRANSFORM_EFFECT,
       });
-    } else
-      this.native.render(scene.native, [view], undefined, this.#target?.native);
+    }
   }
   async renderAsync(scene: Object3D, camera: Camera) {
     await this.init();
@@ -303,6 +330,8 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
   constructor(options: RendererOptions = {}) {
     registerEffectPipeline();
     registerStandardPipeline();
+    registerShadowPipeline();
+    registerGlShadowAtlas();
     registerNodeMaterialPipeline();
     super(new WebglRenderer(), options);
     const ready = this.init();

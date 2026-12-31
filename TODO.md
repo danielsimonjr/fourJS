@@ -33,6 +33,10 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Check glTF cubic and Object JSON smooth motion against the source curves and enforce key limits across grouped and multi-file imports.
 
+- [x] Check browser resource loading, frame capture, spatial audio, cache isolation and timers through the opt-in compatibility entry points.
+
+- [x] Compare compatibility curves, nested shape extraction, typed attribute editing and packed interpolants against the existing recorded fixtures and native APIs.
+
 - [x] Filter animation targets to the selected glTF scene and check geometry, material and texture counts after imports and rejected clips.
 
 - [x] Preserve per-channel holds and imported quaternion motion when sampling, editing and cutting animation clips. Verify GLB, glTF and Object JSON round trips.
@@ -90,6 +94,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [ ] Verify sustained presentation on a host with a measured 60 Hz browser callback rate.
 
 ## Three.js functional parity
+
+- [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
 

@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 64,
-    "totalSymbols": 7020,
-    "runtimeDuplicates": 54,
+    "duplicateCount": 71,
+    "totalSymbols": 7098,
+    "runtimeDuplicates": 60,
     "typeDuplicates": 7,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 54,
+      "TRUE_DUPLICATE": 60,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -34,7 +34,7 @@
     ],
     "Box3": ["packages/fourjs/src/compat/math.ts", "packages/math/src/box3.ts"],
     "BufferAttribute": [
-      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/attributes.ts",
       "packages/geometry/src/buffer-attribute.ts"
     ],
     "BufferGeometry": [
@@ -45,7 +45,15 @@
       "packages/render-webgl/src/gl-geometry.ts",
       "packages/render-webgpu/src/wgpu-geometry.ts"
     ],
+    "CanvasTexture": [
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/render/src/raster.ts"
+    ],
     "Chart": ["packages/geometry/src/uv-charts.ts", "packages/ui/src/chart.ts"],
+    "Clock": [
+      "packages/fourjs/src/compat/time.ts",
+      "packages/motion/src/clock.ts"
+    ],
     "DirectionalLight": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
@@ -53,6 +61,10 @@
     "Euler": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/euler.ts"
+    ],
+    "Float16BufferAttribute": [
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/geometry/src/float16-buffer-attribute.ts"
     ],
     "Fog": [
       "packages/fourjs/src/compat/fog.ts",
@@ -77,6 +89,10 @@
     "LightProbe": [
       "packages/fourjs/src/compat/lights.ts",
       "packages/scene/src/light.ts"
+    ],
+    "MapControls": [
+      "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+      "packages/fourjs/src/map-controls.ts"
     ],
     "MathUtils": [
       "packages/fourjs/src/compat/math.ts",
@@ -216,6 +232,10 @@
       "packages/fourjs/src/compat/texture.ts",
       "packages/render/src/texture.ts"
     ],
+    "TransformControls": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/input/src/transform-controls.ts"
+    ],
     "Triangle": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/triangle.ts"
@@ -231,6 +251,14 @@
     "Vector4": [
       "packages/fourjs/src/compat/math.ts",
       "packages/math/src/vector4.ts"
+    ],
+    "VideoFrameTexture": [
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/render/src/host-texture.ts"
+    ],
+    "VideoTexture": [
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/render/src/host-texture.ts"
     ],
     "WASM_BASE64": [
       "packages/wasm-kernels/src/geometry-normals-binary.ts",
@@ -675,7 +703,7 @@
       "category": "class",
       "definers": [
         {
-          "file": "packages/fourjs/src/compat/geometry.ts",
+          "file": "packages/fourjs/src/compat/attributes.ts",
           "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
@@ -703,6 +731,26 @@
         {
           "file": "packages/geometry/src/buffer-geometry.ts",
           "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "CanvasTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/raster.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }
@@ -743,6 +791,26 @@
         {
           "file": "packages/math/src/euler.ts",
           "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "Float16BufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/attributes.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/geometry/src/float16-buffer-attribute.ts",
+          "package": "@fourjs/geometry",
           "public": true,
           "tag": "PLAIN"
         }
@@ -863,6 +931,26 @@
         {
           "file": "packages/scene/src/light.ts",
           "package": "@fourjs/scene",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "MapControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/fourjs/src/map-controls.ts",
+          "package": "fourJS",
           "public": true,
           "tag": "PLAIN"
         }
@@ -1291,6 +1379,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "TransformControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/input/src/transform-controls.ts",
+          "package": "@fourjs/input",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "Triangle",
       "category": "class",
       "definers": [
@@ -1363,6 +1471,46 @@
         {
           "file": "packages/math/src/vector4.ts",
           "package": "@fourjs/math",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "VideoFrameTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "VideoTexture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/render/src/host-texture.ts",
+          "package": "@fourjs/render",
           "public": true,
           "tag": "PLAIN"
         }

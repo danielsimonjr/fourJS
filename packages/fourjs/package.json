@@ -1,6 +1,6 @@
 {
   "name": "fourJS",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -177,6 +177,22 @@
     "./compat/addons/controls/OrbitControls.js": {
       "types": "./dist/compat/addons/controls/OrbitControls.d.ts",
       "import": "./dist/compat/addons/controls/OrbitControls.js"
+    },
+    "./compat/addons/controls/MapControls.js": {
+      "types": "./dist/compat/addons/controls/MapControls.d.ts",
+      "import": "./dist/compat/addons/controls/MapControls.js"
+    },
+    "./compat/addons/controls/TransformControls.js": {
+      "types": "./dist/compat/addons/controls/TransformControls.d.ts",
+      "import": "./dist/compat/addons/controls/TransformControls.js"
+    },
+    "./compat/addons/loaders/GLTFLoader.js": {
+      "types": "./dist/compat/addons/loaders/GLTFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/GLTFLoader.js"
+    },
+    "./compat/addons/exporters/GLTFExporter.js": {
+      "types": "./dist/compat/addons/exporters/GLTFExporter.d.ts",
+      "import": "./dist/compat/addons/exporters/GLTFExporter.js"
     }
   },
   "files": [

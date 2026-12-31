@@ -2,6 +2,7 @@ import { encodeBase64 } from "@fourjs/diagnostics";
 import {
   prepareMeshHierarchyGlb,
   geometryPrimitiveRange,
+  type BufferGeometry,
   type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
@@ -64,6 +65,16 @@ export interface MeshSceneGlbOptions {
   readonly defaultScene?: number | null;
   /** Include optional extension objects from each node’s gltfExtensions metadata. */
   readonly includeCustomExtensions?: boolean;
+  /** Return extras for a scene container (no indices) or a node. A pivot can place the node's mesh at a separate content index. */
+  readonly nodeExtras?: (
+    source: Node,
+    index?: number,
+    contentIndex?: number,
+  ) => unknown;
+  /** Supply authored geometry and material without changing a live mesh's display resources. */
+  readonly meshResources?: (
+    source: Node,
+  ) => { geometry: BufferGeometry; material: Material } | undefined;
   /** Named optional extension writers. Return undefined to omit an extension on a node. */
   readonly nodeExtensionWriters?: ExtensionWriters<Node>;
   /** Run once per emitted mesh definition, receiving its first scene mesh. */
@@ -163,7 +174,12 @@ function readLight(node: Node): GlbPunctualLight | undefined {
     type: "spot",
     range,
     spot: {
-      innerConeAngle: node.innerConeAngle,
+      // glTF requires a strictly smaller inner cone, including for a
+      // hard-edged spot. Keep the separation through Float32 conversion.
+      innerConeAngle:
+        node.innerConeAngle === node.outerConeAngle
+          ? node.outerConeAngle * (1 - 1e-7)
+          : node.innerConeAngle,
       outerConeAngle: node.outerConeAngle,
     },
   };
@@ -234,7 +250,13 @@ function readSurface(
   material: StandardMaterial | UnlitMaterial,
   textures: GlbSurface["textures"],
 ): GlbSurface {
-  if (material.transparent && material.blendMode !== "normal")
+  // Both modes use straight-alpha RGB. glTF BLEND leaves the destination
+  // alpha convention to the viewer.
+  if (
+    material.transparent &&
+    material.blendMode !== "normal" &&
+    material.blendMode !== "source-over"
+  )
     throw new RangeError("glTF requires normal alpha blending.");
   if (material.side === "back")
     throw new RangeError(
@@ -386,7 +408,12 @@ function prepareScene(
   }
   const scenes = sources.map((source) => ({
     name: root instanceof Node ? undefined : source.name,
-    extras: root instanceof Node ? undefined : source.metadata["gltfExtras"],
+    extras:
+      root instanceof Node
+        ? undefined
+        : options.nodeExtras
+          ? options.nodeExtras(source)
+          : source.metadata["gltfExtras"],
     extensions:
       !(root instanceof Node) && options.includeCustomExtensions
         ? source.metadata["gltfExtensions"]
@@ -466,7 +493,10 @@ function prepareScene(
     }
     let surface: GlbSurface | undefined;
     let draws: GlbMeshNode["draws"];
-    if (node instanceof Mesh) {
+    const resources =
+      node instanceof Mesh ? options.meshResources?.(node) : undefined;
+    if (resources) surface = surfaceFor(resources.material);
+    else if (node instanceof Mesh) {
       if (Array.isArray(node.material)) {
         const slots: readonly unknown[] = node.material;
         draws = node.bindGeometry.groups.flatMap((group) => {
@@ -516,7 +546,9 @@ function prepareScene(
         node instanceof Mesh && options.meshExtensionWriters
           ? () => writeExtensions(node, options.meshExtensionWriters)
           : undefined,
-      geometry: node instanceof Mesh ? node.bindGeometry : undefined,
+      geometry:
+        resources?.geometry ??
+        (node instanceof Mesh ? node.bindGeometry : undefined),
       targetNames:
         node instanceof Mesh
           ? node.getComponent(MorphWeights)?.targetNames
@@ -529,7 +561,13 @@ function prepareScene(
     };
     const authored = {
       name: node.name || undefined,
-      extras: node.metadata["gltfExtras"],
+      extras: options.nodeExtras
+        ? options.nodeExtras(
+            node,
+            rotatingPivots.get(index) ?? index,
+            contentIndex ?? index,
+          )
+        : node.metadata["gltfExtras"],
       generatedExtensions: writeExtensions(node, options.nodeExtensionWriters),
       customExtensions: options.includeCustomExtensions
         ? node.metadata["gltfExtensions"]

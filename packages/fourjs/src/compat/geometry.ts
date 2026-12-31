@@ -1,90 +1,39 @@
 import {
   BufferGeometry as NativeGeometry,
   BufferAttribute as NativeAttribute,
-  type AttributeArray,
   type AttributeSize,
   type GeometryIndexArray,
   type WebglBufferUsage,
+  curveTubeGeometry,
   edgesGeometry,
   setWebglGeometryUsage,
   wireframeGeometry,
 } from "@fourjs/geometry";
+import type { PathFrames } from "@fourjs/math";
 import { parseObjectGeometry } from "../three-primitive.js";
+import { reserve, segments } from "../three-primitive-surface.js";
+import { curvePath } from "../three-tube.js";
+import { Curve } from "./curves.js";
 import { EventDispatcher } from "./events.js";
 import { MathUtils, Sphere, Box3, Vector3 } from "./math.js";
 
-/** Packed attribute with Three's component setters and native decoding rules. */
-export class BufferAttribute extends NativeAttribute {
-  readonly isBufferAttribute = true;
-  name = "";
-  gpuType = 1015;
-  get usage() {
-    return this.webglUsage ?? 35044;
-  }
-  toJSON() {
-    return {
-      itemSize: this.itemSize,
-      type: this.array.constructor.name,
-      array: Array.from(this.array),
-      normalized: this.normalized,
-      name: this.name,
-      usage: this.usage,
-      gpuType: this.gpuType,
-    };
-  }
-  setX(i: number, value: number) {
-    return this.setComponent(i, 0, value);
-  }
-  setY(i: number, value: number) {
-    return this.setComponent(i, 1, value);
-  }
-  setZ(i: number, value: number) {
-    return this.setComponent(i, 2, value);
-  }
-  setW(i: number, value: number) {
-    return this.setComponent(i, 3, value);
-  }
-  setXY(i: number, x: number, y: number) {
-    return this.setX(i, x).setY(i, y);
-  }
-  setXYZ(i: number, x: number, y: number, z: number) {
-    return this.setXY(i, x, y).setZ(i, z);
-  }
-  setXYZW(i: number, x: number, y: number, z: number, w: number) {
-    return this.setXYZ(i, x, y, z).setW(i, w);
-  }
-  set(values: ArrayLike<number>, offset = 0) {
-    this.array.set(values, offset);
-    return this;
-  }
-  protected override withArray(array: AttributeArray): this {
-    const Constructor = this.constructor as typeof BufferAttribute;
-    const clone = new Constructor(
-      array,
-      this.itemSize,
-      this.normalized,
-      this.rate,
-      this.webglUsage,
-    );
-    clone.name = this.name;
-    clone.gpuType = this.gpuType;
-    return clone as this;
-  }
-}
+import {
+  BufferAttribute,
+  Float16BufferAttribute,
+  InstancedBufferAttribute,
+  type GeometryAttribute,
+} from "./attributes.js";
+export * from "./attributes.js";
 
-/** A fresh binary32 copy, including when the input already uses binary32. */
-export class Float32BufferAttribute extends BufferAttribute {
-  constructor(
-    values: ArrayLike<number>,
-    itemSize: AttributeSize,
-    normalized = false,
-  ) {
-    super(new Float32Array(values), itemSize, normalized);
-  }
-}
-
-const streams = { position: 3, normal: 3, uv: 2, color: 4 } as const;
-function rgba(stream?: BufferAttribute) {
+const streams = {
+  position: 3,
+  normal: 3,
+  uv: 2,
+  uv1: 2,
+  tangent: 4,
+  color: 4,
+} as const;
+function rgba(stream?: GeometryAttribute) {
   if (!stream || stream.itemSize === 4) return stream?.toFloat32();
   const result = new Float32Array(stream.count * 4);
   for (let i = 0; i < stream.count; i++) {
@@ -106,14 +55,14 @@ export class BufferGeometry extends EventDispatcher {
   name = "";
   userData: Record<string, unknown> = {};
   parameters: Record<string, unknown> = {};
-  attributes: Record<string, BufferAttribute> = Object.create(null) as Record<
+  attributes: Record<string, GeometryAttribute> = Object.create(null) as Record<
     string,
-    BufferAttribute
+    GeometryAttribute
   >;
   index: BufferAttribute | null = null;
   boundingSphere: Sphere | null = null;
   #native: NativeGeometry;
-  #versions = new Map<BufferAttribute, number>();
+  #versions = new Map<GeometryAttribute, number>();
   #changed = false;
   #wireframe?: NativeGeometry;
   #wireframeVersion = -1;
@@ -125,7 +74,7 @@ export class BufferGeometry extends EventDispatcher {
     if (source) this.#read(native);
   }
   #read(g: NativeGeometry) {
-    this.attributes = Object.create(null) as Record<string, BufferAttribute>;
+    this.attributes = Object.create(null) as Record<string, GeometryAttribute>;
     const usage = g.webglUsage;
     const stream = (
       array: Float32Array,
@@ -136,15 +85,37 @@ export class BufferGeometry extends EventDispatcher {
     if (g.normals)
       this.attributes.normal = stream(g.normals, 3, usage?.normals);
     if (g.uvs) this.attributes.uv = stream(g.uvs, 2, usage?.uvs);
+    if (g.uvs1) this.attributes.uv1 = stream(g.uvs1, 2, usage?.uvs);
+    if (g.tangents)
+      this.attributes.tangent = stream(g.tangents, 4, usage?.tangents);
     if (g.colors) this.attributes.color = stream(g.colors, 4, usage?.colors);
-    for (const [key, attr] of g.attributes?.entries() ?? [])
-      this.attributes[key] = new BufferAttribute(
-        attr.array,
-        attr.itemSize,
-        attr.normalized,
-        attr.rate,
-        attr.webglUsage,
-      );
+    for (const [key, attr] of g.attributes?.entries() ?? []) {
+      // A custom native input cannot shadow an existing standard stream.
+      if (Object.hasOwn(this.attributes, key)) continue;
+      this.attributes[key] = attr.isFloat16BufferAttribute
+        ? new Float16BufferAttribute(
+            attr.array,
+            attr.itemSize,
+            attr.normalized,
+            attr.rate,
+            attr.webglUsage,
+          )
+        : attr.rate === "instance"
+          ? new InstancedBufferAttribute(
+              attr.array,
+              attr.itemSize,
+              attr.normalized,
+              1,
+              attr.webglUsage,
+            )
+          : new BufferAttribute(
+              attr.array,
+              attr.itemSize,
+              attr.normalized,
+              attr.rate,
+              attr.webglUsage,
+            );
+    }
     this.index = g.indices
       ? new BufferAttribute(g.indices, 1, false, "vertex", usage?.indices)
       : null;
@@ -165,19 +136,26 @@ export class BufferGeometry extends EventDispatcher {
   }
   get native() {
     if (this.#changed) {
-      const { position, normal, uv, color } = this.attributes;
+      const { position, normal, uv, uv1, tangent, color } = this.attributes;
       const next = new NativeGeometry({
         positions: position?.toFloat32() ?? new Float32Array(),
         normals: normal?.toFloat32(),
         uvs: uv?.toFloat32(),
+        uvs1: uv1?.toFloat32(),
+        tangents: tangent?.toFloat32(),
         colors: rgba(color),
-        indices: this.index?.array as GeometryIndexArray | undefined,
+        indices:
+          this.index?.array instanceof Uint8Array
+            ? Uint16Array.from(this.index.array)
+            : (this.index?.array as GeometryIndexArray | undefined),
         mode: this.#native.mode,
       });
       const usage = {
         positions: position?.webglUsage,
         normals: normal?.webglUsage,
-        uvs: uv?.webglUsage,
+        // Both UV sets use the same native allocation.
+        uvs: uv?.webglUsage ?? uv1?.webglUsage,
+        tangents: tangent?.webglUsage,
         colors: color?.webglUsage,
         indices: this.index?.webglUsage,
       };
@@ -185,7 +163,8 @@ export class BufferGeometry extends EventDispatcher {
         setWebglGeometryUsage(next, usage);
       try {
         for (const [key, attribute] of Object.entries(this.attributes))
-          if (!Object.hasOwn(streams, key)) next.setAttribute(key, attribute);
+          if (!Object.hasOwn(streams, key))
+            next.setAttribute(key, attribute.native);
       } catch (error) {
         next.dispose();
         throw error;
@@ -198,8 +177,36 @@ export class BufferGeometry extends EventDispatcher {
     } else {
       for (const [a, version] of this.#versions) {
         if (a.version !== version) {
-          if (a === this.attributes.color && a.itemSize === 3)
-            this.#native.colors!.set(rgba(a)!);
+          // Packed built-ins expand to binary32 and byte indices widen
+          // to 16 bits. Keep those derived arrays current between draws.
+          const g = this.#native;
+          if (a === this.attributes.position && a.array !== g.positions)
+            g.positions.set(a.toFloat32());
+          if (a === this.attributes.normal && a.array !== g.normals)
+            g.normals!.set(a.toFloat32());
+          if (a === this.attributes.uv && a.array !== g.uvs)
+            g.uvs!.set(a.toFloat32());
+          // An older wrapped geometry can have only a named input here.
+          if (a === this.attributes.uv1 && a.array !== g.uvs1)
+            g.uvs1?.set(a.toFloat32());
+          if (a === this.attributes.tangent && a.array !== g.tangents)
+            g.tangents?.set(a.toFloat32());
+          if (a === this.attributes.color && a.array !== g.colors)
+            g.colors!.set(rgba(a)!);
+          if (a === this.index && a.array !== g.indices)
+            g.indices!.set(a.array);
+          if (a instanceof Float16BufferAttribute) {
+            for (const [key, src] of Object.entries(this.attributes)) {
+              if (src === a && !Object.hasOwn(streams, key)) {
+                const current = g.getAttribute(key)!;
+                if (current !== a) {
+                  current.array.set(a.array);
+                  current.markDirty();
+                }
+              }
+            }
+          }
+          if (a instanceof InstancedBufferAttribute) a.syncInstances();
           this.#native.markDirty();
           this.#versions.set(a, a.version);
         }
@@ -248,7 +255,11 @@ export class BufferGeometry extends EventDispatcher {
     if (
       value &&
       (value.itemSize !== 1 ||
+        value.normalized ||
+        value.rate !== "vertex" ||
+        value instanceof Float16BufferAttribute ||
         !(
+          value.array instanceof Uint8Array ||
           value.array instanceof Uint32Array ||
           value.array instanceof Uint16Array
         ))
@@ -264,16 +275,16 @@ export class BufferGeometry extends EventDispatcher {
   hasAttribute(name: string) {
     return Object.hasOwn(this.attributes, name);
   }
-  setAttribute(name: string, attribute: BufferAttribute) {
+  setAttribute(name: string, attribute: GeometryAttribute) {
     if (
       Object.hasOwn(streams, name)
         ? (attribute.itemSize !== streams[name as keyof typeof streams] &&
             !(name === "color" && attribute.itemSize === 3)) ||
-          !(attribute.array instanceof Float32Array)
+          attribute.rate !== "vertex"
         : !NativeAttribute.acceptsName(name)
     )
       throw new TypeError(
-        "Expected xyz, uv, RGB or RGBA floats, or a valid named shader input.",
+        "Expected xyz, uv, xyzw tangent, RGB or RGBA vertex data, or a valid named shader input.",
       );
     this.attributes[name] = attribute;
     this.#changed = true;
@@ -298,32 +309,49 @@ export class BufferGeometry extends EventDispatcher {
     }
     sphere.radius = Math.sqrt(radiusSq);
   }
-  computeVertexNormals() {
-    const g = this.native;
-    g.computeVertexNormals();
+  #publishNormals() {
+    const values = this.#native.normals;
+    if (!values) return;
     const { normal } = this.attributes;
-    if (normal) normal.needsUpdate = true;
-    else this.attributes.normal = new BufferAttribute(g.normals!, 3);
+    if (!normal) this.attributes.normal = new BufferAttribute(values, 3);
+    else if (normal.array === values) normal.needsUpdate = true;
+    else {
+      for (let i = 0; i < normal.count; i++)
+        normal.setXYZ(i, values[3 * i], values[3 * i + 1], values[3 * i + 2]);
+      values.set(normal.toFloat32());
+    }
     this.#remember();
+  }
+  computeVertexNormals() {
+    this.native.computeVertexNormals();
+    this.#publishNormals();
   }
   normalizeNormals() {
     this.native.normalizeNormals();
+    this.#publishNormals();
+  }
+  #copyAttributes(source: BufferGeometry, order?: GeometryIndexArray) {
+    if (!source.attributes.position) delete this.attributes.position;
+    for (const [key, src] of Object.entries(source.attributes)) {
+      const attr = src.clone(order);
+      this.attributes[key] = attr;
+      if (!Object.hasOwn(streams, key))
+        this.#native.setAttribute(key, attr.native);
+    }
+    if (!order && source.index) this.index = source.index.clone();
+    this.#remember();
   }
   toNonIndexed() {
-    return this.index ? new BufferGeometry(this.native.toNonIndexed()) : this;
+    if (!this.index) return this;
+    const expanded = new BufferGeometry(this.native.toNonIndexed());
+    expanded.#copyAttributes(this, this.native.indices);
+    return expanded;
   }
   copy(source: BufferGeometry): this {
     const next = source.native.clone();
     this.#replace(next);
     this.#read(next);
-    if (!source.attributes.position) delete this.attributes.position;
-    if (source.attributes.color?.itemSize === 3)
-      this.attributes.color = source.attributes.color.clone();
-    for (const [key, attr] of Object.entries(source.attributes)) {
-      this.attributes[key].name = attr.name;
-      this.attributes[key].gpuType = attr.gpuType;
-    }
-    this.#remember();
+    this.#copyAttributes(source);
     this.boundingSphere = source.boundingSphere?.clone() ?? null;
     this.name = source.name;
     this.userData = source.userData;
@@ -635,8 +663,28 @@ export class PolyhedronGeometry extends primitive(
   0,
 ) {}
 
-/** Serialized 3D curves are decoded by the same bounded reader as scene assets. */
+const tubePathTypes = new Set([
+  "LineCurve3",
+  "QuadraticBezierCurve3",
+  "CubicBezierCurve3",
+  "CatmullRomCurve3",
+  "CurvePath",
+]);
+function frameVectors(values: PathFrames["tangents"]) {
+  return values.map((v) => new Vector3().copy(v));
+}
+
+/** Sweep a circle along a spatial curve. Standard paths retain their editable
+ * JSON records. A custom Curve subclass is saved as a baked BufferGeometry,
+ * since an Object JSON document cannot restore its sampling code. */
 export class TubeGeometry extends BufferGeometry {
+  /** Unit tangents at the tube rings, including both ends. */
+  tangents: Vector3[];
+  /** Transported normal directions used to orient each ring. */
+  normals: Vector3[];
+  /** Directions perpendicular to the corresponding normal and tangent. */
+  binormals: Vector3[];
+
   constructor(
     path: Record<string, unknown> | { toJSON(): Record<string, unknown> } = {
       type: "QuadraticBezierCurve3",
@@ -649,19 +697,56 @@ export class TubeGeometry extends BufferGeometry {
     radialSegments = 8,
     closed = false,
   ) {
-    const params = {
-      path:
+    const params = { tubularSegments, radius, radialSegments, closed };
+    const rows = segments(params, "tubularSegments", 64);
+    const cols = segments(params, "radialSegments", 8);
+    reserve((rows + 1) * (cols + 1));
+    // Only directly authored Curve instances can supply custom sampling code.
+    // Ordinary scene records always go through the bounded native reader.
+    let source: Curve<Vector3> | Record<string, unknown>;
+    if (path instanceof Curve && !tubePathTypes.has(path.type)) {
+      source = path as Curve<Vector3>;
+    } else {
+      source =
         typeof path.toJSON === "function"
           ? (path as { toJSON(): Record<string, unknown> }).toJSON()
-          : path,
-      tubularSegments,
-      radius,
-      radialSegments,
-      closed,
-    };
-    super(parseObjectGeometry({ type: "TubeGeometry", ...params }).geometry);
+          : path;
+    }
+    const sampler = source instanceof Curve ? source : curvePath(source);
+    let frames!: PathFrames;
+    super(
+      curveTubeGeometry(sampler, {
+        tubularSegments: rows,
+        radialSegments: cols,
+        radius,
+        closed: closed === true,
+        onFrames(value) {
+          frames = value;
+        },
+      }),
+    );
     this.type = "TubeGeometry";
-    this.parameters = params;
+    this.parameters = { path: source, ...params };
+    this.tangents = frameVectors(frames.tangents);
+    this.normals = frameVectors(frames.normals);
+    this.binormals = frameVectors(frames.binormals);
+  }
+  override copy(source: TubeGeometry): this {
+    super.copy(source);
+    this.tangents = frameVectors(source.tangents);
+    this.normals = frameVectors(source.normals);
+    this.binormals = frameVectors(source.binormals);
+    return this;
+  }
+  override toJSON(): Record<string, unknown> {
+    if (!(this.parameters.path instanceof Curve)) return super.toJSON();
+    const baked = new BufferGeometry().copy(this);
+    baked.uuid = this.uuid;
+    try {
+      return baked.toJSON();
+    } finally {
+      baked.dispose();
+    }
   }
   static fromJSON(data: Record<string, unknown>) {
     const { path, tubularSegments, radius, radialSegments, closed } = data;

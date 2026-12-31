@@ -2,7 +2,7 @@
 
 ## Application compatibility on 2026-12-15
 
-The [migration guide](guides/three-compatibility.md) covers the opt-in aliases for `three`, `three/webgpu`, `three/tsl` and six add-ons. Run `node tools/docs/three-compat-surface.mjs --json` after a build for unresolved imports by module. These adapters support a subset of r187 applications. Check scene records, material options, shader operations and external resources before switching an application.
+The [migration guide](guides/three-compatibility.md) covers the opt-in aliases for `three`, `three/webgpu`, `three/tsl` and supported add-ons. Run `node tools/docs/three-compat-surface.mjs --json` after a build for unresolved imports by module. These adapters support a subset of r187 applications. Check scene records, material options, shader operations and external resources before switching an application.
 
 The comparisons in this index ran against the live `three@0.187.0` package until [53d5c7b](https://github.com/danielsimonjr/fourJS/commit/53d5c7b42cff978994f8d763bad9331b85f93bf0). The package is no longer a dependency. The tests now check fourJS against [recorded r187 results](../tools/reference/README.md).
 

@@ -669,6 +669,10 @@ The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `Mes
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
+### Compatibility controls and glTF
+
+The [migration guide](../../docs/guides/three-compatibility.md#edit-and-exchange-a-model) covers the optional map and transform controls, loading managers and glTF adapters. The native glTF exporters also accept a `nodeExtras` callback to map a scene or node's metadata into JSON. Its optional indices identify the exported node and the content node that holds its mesh. Scene containers omit both. Use `meshResources` to export authored geometry and material while the viewport displays alternatives.
+
 ### Compatibility constants
 
 `fourJS/compat/three` and `fourJS/compat/webgpu` expose all 211 r187 constant names, including the legacy `MipMap` filter spellings and the mouse and touch action tables. `REVISION` is the targeted Three.js compatibility revision (`"187"`). Use the fourJS package version to identify the installed release.

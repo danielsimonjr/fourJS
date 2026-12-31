@@ -1,5 +1,12 @@
 # @fourjs/render
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [5b7d2f5]
+  - @fourjs/geometry@0.5.2
+
 ## 0.4.1
 
 ### Patch Changes

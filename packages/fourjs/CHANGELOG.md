@@ -1,5 +1,30 @@
 # four
 
+## 1.2.0
+
+### Minor Changes
+
+- 152eb88: Add `SceneEditorSession` to the dedicated UI editor entry points. Scene editors can share selection, project edits and bounded undo and redo history across the viewport, outliner and inspector.
+
+### Patch Changes
+
+- Updated dependencies [5b7d2f5]
+- Updated dependencies [2a1e2a1]
+- Updated dependencies [152eb88]
+- Updated dependencies [ab09791]
+  - @fourjs/geometry@0.5.2
+  - @fourjs/text@1.0.2
+  - @fourjs/assets@0.5.2
+  - @fourjs/ui@0.5.0
+  - @fourjs/serialization@0.3.2
+  - @fourjs/input@0.3.4
+  - @fourjs/physics-soft@0.3.2
+  - @fourjs/render@0.4.2
+  - @fourjs/render-canvas@0.4.2
+  - @fourjs/render-svg@0.4.2
+  - @fourjs/render-webgl@0.4.2
+  - @fourjs/render-webgpu@0.4.2
+
 ## 1.1.0
 
 ### Minor Changes
