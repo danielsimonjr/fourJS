@@ -23,6 +23,7 @@ import {
   Renderable,
   RenderTarget,
   setShaderAttributeReferences,
+  setGeometryAttributeRates,
   Texture,
   createRenderStatistics,
   MAX_LIGHT_SLOTS,
@@ -3531,4 +3532,52 @@ describe("node buffer lifetimes", () => {
     renderer.dispose();
     expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
   });
+});
+
+it("keys inferred instance layouts by active geometry and reuses the original vertex pipeline", () => {
+  const { gpu, store, pass } = createStore();
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "customAttribute", name: "paint", type: "vec4", rate: "vertex" },
+    ],
+    color: 0,
+  };
+  const field = {
+    itemSize: 4,
+    rate: "instance",
+    count: 3,
+    array: new Float32Array(12),
+    version: 0,
+    toFloat32: () => new Float32Array(12),
+  };
+  const geometry = Object.assign(triangle(), { getAttribute: () => field });
+  const item = nodeItem(geometry, new TestNodeMaterial(graph));
+  if (item.kind !== "node") throw new Error("Missing surface.");
+  const draw = () => {
+    store.beginFrame([item], 1);
+    store.draw(pass, item, frameState());
+    store.endFrame();
+  };
+  draw();
+  expect(gpu.countOf("pass.draw")).toBe(0);
+  setGeometryAttributeRates(item.material, new Set(["paint"]));
+  draw();
+  field.rate = "vertex";
+  draw();
+  field.rate = "instance";
+  draw();
+  expect(gpu.callsOf("pass.draw").map((c) => c.args[1] ?? 1)).toEqual([
+    3, 1, 3,
+  ]);
+  const layouts = gpu
+    .callsOf("device.createRenderPipeline")
+    .map(
+      (c) =>
+        (
+          c.args[0] as { vertex: { buffers: { stepMode: string }[] } }
+        ).vertex.buffers.at(-1)?.stepMode,
+    );
+  expect(layouts).toEqual(["instance", "vertex"]);
+  store.dispose();
 });

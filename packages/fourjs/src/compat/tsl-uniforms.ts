@@ -23,6 +23,7 @@ import {
   type ShaderDrawContext,
 } from "@fourjs/render";
 import { tslAttributeHooks } from "./tsl-attribute-bindings.js";
+import { syncTslStorage } from "./tsl-storage-registry.js";
 import {
   node,
   snapshot,
@@ -58,6 +59,14 @@ function checked(value: UniformInput, expected?: ShaderFloatType | "color") {
   )
     throw new TypeError("Mismatched uniform type.");
   return type;
+}
+
+/** Keep a built-in material property live through the same typed draw hook as authored uniforms. */
+export function materialValue(
+  builder: ShaderGraphBuilder,
+  read: () => UniformInput,
+) {
+  return register(builder, { type: checked(read()), read });
 }
 
 /** Give a mutable CPU value a stable slot in each graph that reads it. */
@@ -141,6 +150,7 @@ function apply(material: NodeMaterial, name: string, slot: Slot) {
 export function bindTslUniforms(
   builder: ShaderGraphBuilder,
   material: NodeMaterial,
+  onMaterial?: (context: ShaderDrawContext) => void,
 ) {
   const names = new Set(material.reflection.uniforms.map((u) => u.name));
   const active = Array.from(slots.get(builder) ?? []).filter(([name]) =>
@@ -150,13 +160,31 @@ export function bindTslUniforms(
     delta = names.has(SHADER_DELTA_TIME_UNIFORM),
     index = names.has(SHADER_FRAME_ID_UNIFORM);
   const exposure = names.has("fourToneMappingExposure");
+  const hasStorage = material.reflection.storage.length > 0;
   const hooks = tslAttributeHooks(builder, material);
-  if (!active.length && !seconds && !delta && !index && !exposure && !hooks)
+  if (
+    !active.length &&
+    !seconds &&
+    !delta &&
+    !index &&
+    !exposure &&
+    !hasStorage &&
+    !hooks &&
+    !onMaterial
+  )
     return;
   for (const [name, slot] of active) apply(material, name, slot);
   setShaderDrawHooks(material, {
     ...hooks,
+    material:
+      onMaterial && hooks?.material
+        ? (context) => {
+            hooks.material?.(context);
+            onMaterial(context);
+          }
+        : (onMaterial ?? hooks?.material),
     frame(context) {
+      if (hasStorage) syncTslStorage(material);
       for (const [name, slot] of active) apply(material, name, slot);
       if (exposure) updateShaderToneMappingExposure(context);
       if (index)

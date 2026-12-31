@@ -33,6 +33,36 @@ export const GL_CUBE_FACE_AIMS: readonly (readonly [
   [0, 0, -1, 0, -1, 0],
 ] as const;
 
+/** Unpack a bottom-up 3 by 2 cube camera atlas in native face order.
+ * Float32 readbacks are packed as linear half-float words for cube sampling. */
+export function unpackCubeAtlas(
+  pixels: Uint8Array | Float32Array,
+  edge: number,
+): Uint8Array {
+  if (!Number.isSafeInteger(edge) || edge < 1)
+    throw new RangeError("Invalid cube atlas edge.");
+  const hdr = pixels instanceof Float32Array;
+  const row = edge * 4,
+    faceBytes = row * edge;
+  if (pixels.length !== 6 * faceBytes)
+    throw new RangeError("Incomplete cube camera readback.");
+  const data = hdr
+    ? new Uint16Array(pixels.length)
+    : new Uint8Array(pixels.length);
+  for (let i = 0; i < 6; i++) {
+    const offset = Math.floor(i / 3) * 3 * faceBytes + (i % 3) * row;
+    for (let y = 0; y < edge; y++) {
+      const start = offset + y * 3 * row;
+      const destination = i * faceBytes + y * row;
+      if (hdr) {
+        for (let j = 0; j < row; j++)
+          data[destination + j] = encodeFloat16(pixels[start + j]);
+      } else data.set(pixels.subarray(start, start + row), destination);
+    }
+  }
+  return new Uint8Array(data.buffer);
+}
+
 /** Pixel dimensions and clipping planes for a cube environment capture. */
 export interface CubeCameraOptions {
   /** Width and height of one face in texels. Defaults to 128. */
@@ -164,25 +194,7 @@ export class CubeCamera extends Group {
       const pixels = hdr ? new Float32Array(buffer) : new Uint8Array(buffer);
       if (this.texture.disposed)
         throw new Error("Cube camera disposed during capture.");
-      const row = edge * 4,
-        faceBytes = row * edge;
-      if (pixels.length !== 6 * faceBytes)
-        throw new RangeError("Incomplete cube camera readback.");
-      const data = hdr
-        ? new Uint16Array(pixels.length)
-        : new Uint8Array(pixels.length);
-      for (let i = 0; i < 6; i++) {
-        const offset = Math.floor(i / 3) * 3 * faceBytes + (i % 3) * row;
-        for (let y = 0; y < edge; y++) {
-          const start = offset + y * 3 * row;
-          const destination = i * faceBytes + y * row;
-          if (hdr) {
-            for (let j = 0; j < row; j++)
-              data[destination + j] = encodeFloat16(pixels[start + j]);
-          } else data.set(pixels.subarray(start, start + row), destination);
-        }
-      }
-      const captured = new Uint8Array(data.buffer);
+      const captured = unpackCubeAtlas(pixels, edge);
       if (!level)
         this.texture.source = { ...this.texture.source, data: captured };
       else {
