@@ -1,6 +1,7 @@
 import { parseColor, srgbToLinearRGBA } from "fourJS/math";
 import type { TraceJob } from "./path-tracer.js";
-import type { TraceScene } from "./trace-types.js";
+import { traceWorld } from "./trace-scene.js";
+import type { TraceMaps, TraceScene } from "./trace-types.js";
 import type { ViewSettings } from "./types.js";
 
 /** Render a still in an isolated CPU worker. Cancellation releases the entire triangle index. */
@@ -14,11 +15,13 @@ export async function tracedImage(
   quality: number,
   signal: AbortSignal,
   progress: (rows: number) => void,
+  maps?: TraceMaps,
 ) {
   signal.throwIfAborted();
   const [r, g, b] = srgbToLinearRGBA(parseColor(view.background), [0, 0, 0, 1]);
   const job: TraceJob = {
     scene,
+    world: maps ? traceWorld(view, maps) : undefined,
     width,
     height,
     samples,
@@ -48,7 +51,12 @@ export async function tracedImage(
           else if (data.pixels) resolve(data.pixels);
           else if (data.rows) progress(data.rows);
         };
-        worker.postMessage(job);
+        const transfer: ArrayBuffer[] = [];
+        for (const map of [job.world?.light, job.world?.backdrop]) {
+          if (map) transfer.push(map.data.buffer);
+          if (map?.next) transfer.push(map.next.buffer);
+        }
+        worker.postMessage(job, transfer);
       },
     );
     const canvas = document.createElement("canvas");
