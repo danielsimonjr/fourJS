@@ -353,5 +353,49 @@ describe("three/addons/pipelines/*", () => {
     vis.dispose();
     batch.dispose();
     pipeline.dispose();
+
+    // Default arguments & branch edge-cases across ClusteredLighting, LightMapper, MeshletDrawingPipeline, CountingSort
+    const defaultCluster = new ClusteredLighting();
+    expect(defaultCluster.createNode().lights).toEqual([]);
+    expect(defaultCluster.getNode().clusters).toEqual([]);
+    const nonLightScene = new Scene();
+    defaultCluster.beginRender(null, nonLightScene, camera);
+    expect(defaultCluster.getNode().clusters).toEqual([]);
+    defaultCluster.finishRender();
+
+    const defaultLM = new LightMapper(undefined, { lights: [nonLightScene] });
+    defaultLM.addObjects([
+      new PointLight(0xffffff, 1),
+      new SpotLight(0xffffff, 1),
+      nonLightScene,
+    ]);
+    defaultLM.update();
+    defaultLM.dispose();
+
+    const defDrawMat = createDrawMaterial();
+    const defDebugMat = createDebugMaterial({});
+    const defOcc = createOcclusion();
+    expect(defOcc.width).toBe(256);
+    const defPipe = new MeshletDrawingPipeline();
+    const defBatch = defPipe.createBatch(geo);
+    expect(typeof defBatch.level).toBe("number");
+    expect(defBatch.createPulledMesh().isMesh).toBe(true);
+    defBatch.relocate(99, 100);
+    const defView = defPipe.createView(camera);
+    defPipe.updateView(defView);
+    defBatch.update();
+    expect(defPipe.isCulled(nonLightScene, camera)).toBe(false);
+    defPipe.dispose();
+    defDrawMat.dispose();
+    defDebugMat.dispose();
+
+    const defVis = new VisibilityBufferDrawingPipeline();
+    const defVisView = defVis.createView(camera);
+    defVis.updateView(defVisView);
+    defVis.dispose();
+
+    const defCount = new CountingSort();
+    defCount.enableWebGLBuffers();
+    expect(defCount.webglBuffersEnabled).toBe(true);
   });
 });

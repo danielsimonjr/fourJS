@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 207
+- **Potentially unused exports**: 210
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 195
+  - **Referenced in their own module**: 198
   - **Not classified**: 0
 
 ## Caveats
@@ -141,6 +141,8 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts`: `CachedMeshletAttributes`, `MeshletOcclusionState`, `PulledMeshletContext`
 - `packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts`: `VisibilityBufferView`
+- `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`: `GLSLToken`
+- `packages/fourjs/src/compat/addons/transpiler/Transpiler.ts`: `TranspilerDecoder`, `TranspilerEncoder`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
 - `packages/fourjs/src/compat/addons/utils/UVsDebug.ts`: `UVsDebugCanvas`

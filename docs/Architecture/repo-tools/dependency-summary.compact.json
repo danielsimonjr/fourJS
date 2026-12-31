@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4456,
-    "e": 14678,
-    "re": 5322
+    "f": 4468,
+    "e": 14741,
+    "re": 5335
   },
   "s": {
-    "loc": 1155040,
-    "cls": 842,
-    "int": 2018,
-    "fn": 3761,
-    "tg": 75,
+    "loc": 1160336,
+    "cls": 872,
+    "int": 2029,
+    "fn": 3770,
+    "tg": 78,
     "en": 25,
     "co": 2087,
-    "toi": 2231
+    "toi": 2237
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 71,
+      "f": 79,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -406,6 +406,36 @@
         "MeshletDrawingPipeline",
         "VisibilityBufferDrawingPipeline",
         "FlakesTexture",
+        "ASTNode",
+        "Program",
+        "Comment",
+        "Expression",
+        "Number",
+        "String",
+        "Accessor",
+        "StaticElement",
+        "DynamicElement",
+        "AccessorElements",
+        "Unary",
+        "Operator",
+        "Ternary",
+        "VariableDeclaration",
+        "Uniform",
+        "Varying",
+        "StructMember",
+        "StructDefinition",
+        "FunctionParameter",
+        "FunctionDeclaration",
+        "FunctionCall",
+        "Return",
+        "Conditional",
+        "SwitchCase",
+        "Switch",
+        "For",
+        "While",
+        "Break",
+        "Continue",
+        "Discard",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -1760,7 +1790,7 @@
       ]
     },
     "packages/ui/editor": {
-      "f": 65,
+      "f": 67,
       "exp": [
         "registerDefaultEditorActions",
         "CodeEditorDOMBridge",
@@ -1913,14 +1943,14 @@
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
+    { "p": "editor/index.ts", "i": 65, "o": 0 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
-    { "p": "editor/index.ts", "i": 63, "o": 0 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
-    { "p": "src/model-package.ts", "i": 0, "o": 52 },
-    { "p": "src/index.ts", "i": 52, "o": 0 }
+    { "p": "model/uri-events.ts", "i": 1, "o": 53 },
+    { "p": "src/model-package.ts", "i": 0, "o": 52 }
   ]
 }
