@@ -509,7 +509,12 @@ export class ModelSnapshot {
           this.#append(item, name, parentId);
         }
       } else {
-        if (item.kind === "Group" && !item.bone && !node.children.length)
+        if (
+          item.kind === "Group" &&
+          !item.bone &&
+          !keys &&
+          !node.children.length
+        )
           return;
         this.#append(item, name, parentId);
       }

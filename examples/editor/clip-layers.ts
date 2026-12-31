@@ -10,6 +10,59 @@ import type {
 /** Limit each object to three overlays and their optional reference poses. */
 export const maxLayers = 3;
 
+/** A selection cannot contain more roots than the editor's object limit. */
+export const maxLayerTargets = 256;
+
+type LayerMask = Pick<
+  ClipLayer,
+  "targetId" | "targetIds" | "includeDescendants"
+>;
+function validId(id: unknown): id is string {
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    id.length <= 64 &&
+    id.trim() === id
+  );
+}
+
+/** Parse only explicit roots. Missing objects stay muted, preserving IDs for undo. */
+export function layerMask(
+  raw: Partial<Record<keyof LayerMask, unknown>>,
+): LayerMask {
+  const result: LayerMask = {};
+  if ("targetId" in raw) {
+    if (!validId(raw.targetId) || "targetIds" in raw)
+      throw Error("Choose an object to animate.");
+    result.targetId = raw.targetId;
+  } else if ("targetIds" in raw) {
+    if (
+      !Array.isArray(raw.targetIds) ||
+      raw.targetIds.length < 2 ||
+      raw.targetIds.length > maxLayerTargets
+    )
+      throw Error("Choose between 2 and 256 layer targets.");
+    const ids = Array.from<unknown>(raw.targetIds);
+    if (!ids.every(validId) || new Set(ids).size !== ids.length)
+      throw Error("Choose distinct layer targets.");
+    result.targetIds = ids;
+  }
+  if ("includeDescendants" in raw) {
+    if (
+      raw.includeDescendants !== true ||
+      (!result.targetId && !result.targetIds)
+    )
+      throw Error("Choose a root before including descendants.");
+    result.includeDescendants = true;
+  }
+  return result;
+}
+
+/** Empty roots mean the whole scene. An absent object never broadens a mask. */
+export function layerRoots(layer: ClipLayer): readonly string[] {
+  return layer.targetIds ?? (layer.targetId ? [layer.targetId] : []);
+}
+
 /** Validate the direct references after all clip names are known. */
 export function validateLayers(
   clips: readonly ClipRange[],
@@ -25,14 +78,7 @@ export function validateLayers(
       !clips.some((clip) => clip.name === layer.source)
     )
       throw Error("Choose a different named clip for each layer.");
-    if (
-      layer.targetId !== undefined &&
-      (typeof layer.targetId !== "string" ||
-        !layer.targetId.trim() ||
-        layer.targetId.length > 64 ||
-        layer.targetId !== layer.targetId.trim())
-    )
-      throw Error("Choose an object to animate.");
+    layerMask(layer);
     if (layer.additive !== undefined && layer.additive !== true)
       throw Error("Invalid additive layer.");
     names.add(layer.source);
@@ -42,9 +88,9 @@ export function validateLayers(
   }
 }
 
-/** Exchange files carry authored animation tracks without the project mixer. */
+/** Keep the distinction between direct track export and a baked mix visible in the layer controls. */
 export const layerExportNotice =
-  "Model export omits layers. Save the project or publish the website to keep them.";
+  "Model export omits layers unless you choose GLB or GLTF (bake layers). Save the project to keep layers editable.";
 
 function changed(
   clip: ClipRange,
@@ -74,6 +120,33 @@ export function updateLayers(
       clip === active ? changed(clip, layers, muted) : clip,
     ),
   };
+}
+
+/** Regenerating an object's UUID changes its references in the same history entry. */
+export function relinkLayerTargets(
+  settings: EditorSettings,
+  before: string,
+  after: string,
+) {
+  if (
+    !settings.clips?.some((clip) =>
+      clip.layers?.some((layer) => layerRoots(layer).includes(before)),
+    )
+  )
+    return settings;
+  const clips = settings.clips.map((clip) => {
+    if (!clip.layers) return clip;
+    const layers = clip.layers.map((layer) => {
+      if (layer.targetId === before) return { ...layer, targetId: after };
+      if (!layer.targetIds?.includes(before)) return layer;
+      return {
+        ...layer,
+        targetIds: layer.targetIds.map((id) => (id === before ? after : id)),
+      };
+    });
+    return { ...clip, layers };
+  });
+  return { ...settings, clips };
 }
 
 /** Keep direct references valid when renaming a source or deleting it. */
@@ -203,30 +276,56 @@ function addMotion(
   return result;
 }
 
-/** Compile the active layer list once per settings change. Sample raw ranges
- * directly so reciprocal references cannot recurse and playback uses one final pose.
+/** Compile one hierarchy snapshot for both live sampling and export key placement.
+ * Read each raw source directly so reciprocal references cannot recurse.
  */
-export function clipSampler(settings: EditorSettings) {
+export function clipMix(
+  settings: Pick<EditorSettings, "clips" | "activeClip">,
+  items: readonly Item[],
+) {
   const clips = settings.clips ?? [];
   const base = clips.find((clip) => clip.name === settings.activeClip);
-  if (!base?.layers?.length || base.layersMuted) return pose;
-  const layers = base.layers.map((layer) => ({
-    layer,
-    source: clips.find((clip) => clip.name === layer.source)!,
-  }));
-  return (item: Item, time: number): Item => {
+  if (!base?.layers?.length || base.layersMuted) return;
+  const children = new Map<string, string[]>();
+  if (base.layers.some((l) => l.includeDescendants)) {
+    for (const { id, parentId } of items) {
+      if (!parentId) continue;
+      if (!children.has(parentId)) children.set(parentId, []);
+      children.get(parentId)!.push(id);
+    }
+  }
+  const layers = base.layers.map((layer) => {
+    const targets = new Set(layerRoots(layer));
+    // Set iteration visits newly inserted children and skips overlapping roots.
+    if (layer.includeDescendants)
+      for (const id of targets)
+        for (const child of children.get(id) ?? []) targets.add(child);
+    return {
+      layer,
+      source: clips.find((clip) => clip.name === layer.source)!,
+      matches: (id: string) => !targets.size || targets.has(id),
+    };
+  });
+  // At a baked key, inverse time mapping can lose an ulp and land on the
+  // opposite side of a step. Preserve exact source keys at those boundaries.
+  const sample = (
+    item: Item,
+    time: number,
+    exact?: ReadonlyMap<string, number>,
+  ): Item => {
     if (!item.keyframes?.length) return item;
     const phase = Math.max(
       0,
       Math.min(1, (time - base.start) / (base.end - base.start)),
     );
-    let result = pose(item, time);
-    for (const { layer, source } of layers) {
-      if (layer.targetId !== undefined && item.id !== layer.targetId) continue;
+    let result = pose(item, exact?.get(base.name) ?? time);
+    for (const { layer, source, matches } of layers) {
+      if (!matches(item.id)) continue;
       const weight = mix(layer.startWeight, layer.endWeight, phase);
       if (weight <= 0) continue;
       const progress = mix(layer.from, layer.to, phase);
-      const sourceTime = mix(source.start, source.end, progress);
+      const sourceTime =
+        exact?.get(source.name) ?? mix(source.start, source.end, progress);
       const next = pose(item, sourceTime);
       result = layer.additive
         ? addMotion(
@@ -240,4 +339,13 @@ export function clipSampler(settings: EditorSettings) {
     }
     return result;
   };
+  return { layers, sample };
+}
+
+/** Snapshot all target sets once per scene change and reuse them on each frame. */
+export function clipSampler(
+  settings: Pick<EditorSettings, "clips" | "activeClip">,
+  items: readonly Item[] = [],
+) {
+  return clipMix(settings, items)?.sample ?? pose;
 }

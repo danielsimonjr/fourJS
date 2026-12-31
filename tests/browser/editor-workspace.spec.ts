@@ -1129,6 +1129,37 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
     expect.objectContaining({ type: "color", values: [1, 0, 0, 1, 0, 0] }),
   );
   await expect(x).toHaveValue("-0.050");
+  const baked = JSON.parse(
+    (await download(page, "GLTF (bake layers)")).toString(),
+  );
+  await expect(page.locator("#toast")).toContainText(
+    "Visibility, color and opacity",
+  );
+  const base = baked.animations[0];
+  const translation = base.channels.find(
+    (c: { target: { path: string } }) => c.target.path === "translation",
+  );
+  const sampler = base.samplers[translation.sampler];
+  function values(index: number) {
+    const entry = baked.accessors[index];
+    const view = baked.bufferViews[entry.bufferView];
+    const bytes = Buffer.from(
+      baked.buffers[view.buffer].uri.split(",")[1],
+      "base64",
+    );
+    const step = entry.type === "SCALAR" ? 4 : 12;
+    return Array.from({ length: entry.count }, (_, i) =>
+      bytes.readFloatLE(
+        (view.byteOffset ?? 0) + (entry.byteOffset ?? 0) + step * i,
+      ),
+    );
+  }
+  const times = values(sampler.input);
+  const coordinates = values(sampler.output);
+  expect(coordinates[0]).toBeCloseTo(-0.4, 5);
+  expect(coordinates[times.indexOf(0.5)]).toBeCloseTo(-0.05, 5);
+  expect(coordinates.at(-1)).toBeCloseTo(0.2, 5);
+  await expect(x).toHaveValue("-0.050");
   const saved = await download(page, "Project (.json)");
   const restored = JSON.parse(saved.toString());
   expect(restored.items[0].keyframes).toEqual(keyframes);
@@ -1168,6 +1199,57 @@ test("edits synchronized clip layers, renders a blend, exports raw tracks and pl
   expect(purple[1]).toBeLessThan(30);
   await menu(page, "File", "New scene");
   await open(saved);
+  await expect(x).toHaveValue("-0.400");
+  // Publish the same blend through a group mask. Only the child has motion.
+  restored.items[0].parentId = "rig";
+  restored.items.push(
+    { ...object, id: "rig", kind: "Group", name: "Rig", position: [0, 0, 0] },
+    {
+      ...object,
+      id: "partner",
+      kind: "Group",
+      name: "Partner",
+      position: [0, 0, 0],
+    },
+  );
+  await open(Buffer.from(JSON.stringify(restored)));
+  await tab("Project");
+  const targets = page.getByRole("dialog", { name: "Edit targets" });
+  await button(page, "Edit targets").click();
+  await targets.getByLabel("Box", { exact: true }).uncheck();
+  const applyMask = targets.getByRole("button", { name: "Apply targets" });
+  await expect(applyMask).toBeDisabled();
+  await targets.getByLabel("Search objects").fill("rig");
+  await targets.getByLabel("Rig", { exact: true }).check();
+  await targets.getByLabel("Search objects").fill("partner");
+  await targets.getByLabel("Partner", { exact: true }).check();
+  await targets.getByLabel("Include descendants").check();
+  await applyMask.click();
+  const target = page.getByLabel("Layer target", { exact: true });
+  await expect(target.locator("option:checked")).toHaveText("Multiple objects");
+  await button(page, "Undo").click();
+  await expect(target).toHaveValue("box");
+  await button(page, "Redo").click();
+  await expect(target.locator("option:checked")).toHaveText("Multiple objects");
+  await target.selectOption({ label: "All animated objects" });
+  await expect(page.getByLabel("Include descendants")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await page.getByLabel("Include descendants").uncheck();
+  await tab("Scene");
+  await expect(x).toHaveValue("0.200");
+  await button(page, "Undo").click();
+  await expect(x).toHaveValue("-0.400");
+  const masked = await download(page, "Project (.json)");
+  expect(JSON.parse(masked.toString()).settings.clips[0].layers[0]).toEqual({
+    source: "Rise",
+    from: 1,
+    to: 0,
+    startWeight: 1,
+    endWeight: 0,
+    targetIds: ["rig", "partner"],
+    includeDescendants: true,
+  });
+  await open(masked);
   await expect(x).toHaveValue("-0.400");
   const zip = readModelArchive(
     new Uint8Array(await download(page, "Website (.zip)")),

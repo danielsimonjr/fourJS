@@ -1,5 +1,7 @@
 import {
   layerExportNotice,
+  maxLayerTargets,
+  layerRoots,
   maxLayers,
   relinkLayers,
   updateLayers,
@@ -152,6 +154,148 @@ function resource(source: Item, selected: Item, geometry: boolean): Item {
   };
 }
 
+/** Keep draft changes local to the dialog until Apply can commit one history entry. */
+function editLayerTargets(
+  choices: ReadonlyMap<string, string>,
+  roots: readonly string[],
+  includeDescendants: boolean,
+  apply: (ids: string[], descendants: boolean) => void,
+) {
+  const selected = new Set(roots);
+  const dialog = ui("dialog", "target-dialog");
+  dialog.ariaLabel = "Edit targets";
+  const filter = ui("input");
+  filter.type = "search";
+  filter.ariaLabel = filter.placeholder = "Search objects";
+  const list = ui("div", "target-list");
+  const count = ui("output");
+  count.setAttribute("aria-live", "polite");
+  const descendants = toggle(
+    "Include descendants",
+    includeDescendants,
+    () => {},
+  );
+  const accept = action("Apply targets", () => {
+    dialog.close();
+    apply([...selected], descendants.checked);
+  });
+  function refresh() {
+    count.value = selected.size + " / " + maxLayerTargets;
+    accept.disabled = !selected.size || selected.size > maxLayerTargets;
+  }
+  const entries = Array.from(choices, ([id, name]) => {
+    const entry = ui("label");
+    const box = ui("input");
+    box.type = "checkbox";
+    box.checked = selected.has(id);
+    box.onchange = () => {
+      if (box.checked) selected.add(id);
+      else selected.delete(id);
+      refresh();
+    };
+    const label = ui("span", "", name || id);
+    label.translate = false;
+    label.title = id;
+    entry.append(box, label);
+    if (!name)
+      entry.append(ui("span", "layer-notice", "Missing object (muted)"));
+    list.append(entry);
+    return { entry, search: (name + " " + id).toLowerCase() };
+  });
+  filter.oninput = () => {
+    const query = filter.value.trim().toLowerCase();
+    for (const { entry, search } of entries)
+      entry.hidden = !search.includes(query);
+  };
+  const actions = ui("div", "actions");
+  actions.append(
+    count,
+    action("Cancel", () => dialog.close()),
+    accept,
+  );
+  dialog.append(
+    ui("h2", "", "Edit targets"),
+    filter,
+    list,
+    row("Include descendants", descendants),
+    actions,
+  );
+  refresh();
+  document.body.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  dialog.showModal();
+  filter.focus();
+}
+
+function targetControls(
+  items: readonly Item[],
+  layer: ClipLayer,
+  change: (patch: Partial<ClipLayer>) => void,
+) {
+  const roots = layerRoots(layer);
+  const parents = new Set(items.map((item) => item.parentId));
+  const counts = new Map<string, number>();
+  for (const { name } of items) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const choices = new Map<string, string>();
+  const target = ui("select");
+  target.ariaLabel = "Layer target";
+  target.append(new Option("All animated objects", ""));
+  for (const { name, id, kind, keyframes } of items) {
+    const label = counts.get(name)! > 1 ? name + " · " + id : name;
+    choices.set(id, label);
+    // A group without keys can still direct animation on its descendants.
+    if (
+      !keyframes?.length &&
+      kind !== "Group" &&
+      !parents.has(id) &&
+      id !== layer.targetId
+    )
+      continue;
+    const option = new Option(label, id);
+    option.translate = false;
+    target.append(option);
+  }
+  for (const id of roots) if (!choices.has(id)) choices.set(id, "");
+  if (layer.targetIds) {
+    const multiple = new Option("Multiple objects", "", false, true);
+    multiple.disabled = true;
+    target.append(multiple);
+  } else if (layer.targetId) {
+    if (!choices.get(layer.targetId))
+      target.append(new Option("Missing object (muted)", layer.targetId));
+    target.value = layer.targetId;
+  }
+  function setRoots(ids: string[], include: boolean) {
+    change({
+      targetId: ids.length === 1 ? ids[0] : undefined,
+      targetIds: ids.length > 1 ? ids : undefined,
+      includeDescendants: ids.length && include ? true : undefined,
+    });
+  }
+  target.onchange = () =>
+    setRoots(target.value ? [target.value] : [], !!layer.includeDescendants);
+  const edit = action(
+    "Edit targets",
+    () =>
+      editLayerTargets(choices, roots, !!layer.includeDescendants, setRoots),
+    "edit",
+  );
+  edit.setAttribute("aria-haspopup", "dialog");
+  const field = ui("div", "layer-targets");
+  field.append(target, edit);
+  const rows = [row("Layer target", field)];
+  if (roots.length)
+    rows.push(
+      row(
+        "Include descendants",
+        toggle("Include descendants", !!layer.includeDescendants, (checked) =>
+          change({ includeDescendants: checked ? true : undefined }),
+        ),
+      ),
+    );
+  return rows;
+}
+
 function layerControls(
   items: readonly Item[],
   settings: EditorSettings,
@@ -202,6 +346,8 @@ function layerControls(
       const next = [...layers];
       const updated = { ...layer, ...patch };
       if (!updated.targetId) delete updated.targetId;
+      if (!updated.targetIds) delete updated.targetIds;
+      if (!updated.includeDescendants) delete updated.includeDescendants;
       if (!updated.additive) delete updated.additive;
       next[index] = updated;
       apply(next);
@@ -211,38 +357,16 @@ function layerControls(
       source.onchange = () => change({ source: source.value });
       group.append(row("Layer source", source));
     }
-    const target = ui("select");
-    target.ariaLabel = "Layer target";
-    target.append(new Option("All animated objects", ""));
-    const animated = items.filter(
-      (item) => item.keyframes?.length || item.id === layer.targetId,
-    );
-    const counts = new Map<string, number>();
-    for (const { name } of animated)
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    for (const { name, id } of animated) {
-      const option = new Option(
-        counts.get(name)! > 1 ? name + " · " + id : name,
-        id,
-      );
-      option.translate = false;
-      target.append(option);
-    }
-    if (
-      layer.targetId &&
-      !animated.some((item) => item.id === layer.targetId)
-    ) {
-      target.append(new Option("Missing object (muted)", layer.targetId));
-    }
-    target.value = layer.targetId ?? "";
-    target.onchange = () => change({ targetId: target.value });
     const mode = ui("select");
     mode.ariaLabel = "Layer mode";
     mode.append(new Option("Blend", "blend"), new Option("Add motion", "add"));
     mode.value = layer.additive ? "add" : "blend";
     mode.onchange = () =>
       change({ additive: mode.value === "add" ? true : undefined });
-    group.append(row("Layer target", target), row("Layer mode", mode));
+    group.append(
+      ...targetControls(items, layer, change),
+      row("Layer mode", mode),
+    );
     if (layer.additive)
       group.append(
         ui(

@@ -15,6 +15,7 @@ import { requireMeshExport } from "./sprite-display.js";
 import { sceneJson } from "./model-json.js";
 import type { Group, Node } from "fourJS/scene";
 import { sceneAnimations } from "./model-animation.js";
+import { exportObjMtlArchive } from "./obj-mtl.js";
 import type { ClipRange, Item, ViewSettings } from "./types.js";
 
 /** Primary model files. Supply their local buffers, images and material libraries alongside them. */
@@ -54,6 +55,7 @@ export const exportExtensions: string[] = [
   "glb",
   "gltf",
   "obj",
+  "obj-mtl",
   "ply",
   "ply-binary",
   "stl",
@@ -107,10 +109,13 @@ export function exportModel(
   settings?: ViewSettings & { sceneName?: string },
   worldTexture?: (uri: string) => Texture | null,
 ): Blob {
-  const format = extension.toLowerCase().replace(/^\./, "");
+  const requested = extension.toLowerCase().replace(/^\./, "");
+  const bake = requested === "glb-baked" || requested === "gltf-baked";
+  const format = bake ? requested.split("-")[0] : requested;
   if (
     format !== "json" &&
     format !== "obj" &&
+    format !== "obj-mtl" &&
     exportExtensions.includes(format)
   )
     requireMeshExport(scene);
@@ -126,7 +131,7 @@ export function exportModel(
   const options = {
     animations:
       format === "glb" || format === "gltf"
-        ? sceneAnimations(scene, items, clips)
+        ? sceneAnimations(scene, items, clips, false, bake)
         : undefined,
     materials: true,
     onlyVisible: true,
@@ -144,7 +149,8 @@ export function exportModel(
       return new Blob([exportMeshSceneGltf(scene, options)], {
         type: "model/gltf+json",
       });
-    case "obj": {
+    case "obj":
+    case "obj-mtl": {
       let selected: Node | undefined = selectedId ? undefined : scene;
       if (selectedId)
         scene.traverse((node) => {
@@ -152,6 +158,8 @@ export function exportModel(
         });
       if (!selected) throw new Error("Select an object to export.");
       requireMeshExport(selected);
+      if (format === "obj-mtl")
+        return exportObjMtlArchive(selected, settings?.sceneName);
       const obj = exportMeshSceneObj(selected);
       if (!/^(?:p|l|f) /m.test(obj))
         throw new Error("Choose an object with geometry to export.");

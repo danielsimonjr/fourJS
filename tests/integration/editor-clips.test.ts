@@ -1,3 +1,6 @@
+import { SceneEditorSession } from "fourJS/ui/editor";
+import { hierarchy } from "../../examples/editor/hierarchy.js";
+import { layerBaker } from "../../examples/editor/bake-layers.js";
 import { Group } from "fourJS/scene";
 import {
   clipSampler,
@@ -28,6 +31,7 @@ import {
   initialSettings,
   type ClipLayer,
   type EditorSettings,
+  type Item,
 } from "../../examples/editor/types.js";
 
 const take = { name: "Walk", start: 2, end: 5 };
@@ -416,6 +420,141 @@ describe("ordered clip layers", () => {
     ).toBe(true);
   });
 
+  it("combines explicit roots and their current descendants once, including unkeyed nested groups", () => {
+    const rig = object("Group", [0, 0, 0]);
+    const arm = { ...object("Group", [0, 0, 0]), parentId: rig.id };
+    const hand = { ...item, id: "hand", parentId: arm.id };
+    const leg = { ...item, id: "leg", parentId: rig.id };
+    const other = { ...item, id: "other" };
+    const roots = [rig.id, arm.id, leg.id, item.id, "deleted"];
+    const scene = project([
+      { ...layer, targetIds: roots, includeDescendants: true, additive: true },
+    ]);
+    const restored = load(
+      save({
+        name: "Rig",
+        items: [hand, leg, arm, other, rig, item],
+        settings: scene,
+      }),
+    );
+    const mixed = clipSampler(restored.settings!, restored.items);
+    expect(mixed(hand, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(leg, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(item, 5).position[0]).toBeCloseTo(7);
+    expect(mixed(other, 5).position[0]).toBe(5);
+    const direct = clipSampler(
+      project([{ ...layer, targetIds: roots }]),
+      restored.items,
+    );
+    expect(direct(hand, 2).position[0]).toBe(2);
+    expect(direct(leg, 2).position[0]).toBe(4);
+    const trimmed = saveClip(scene, { ...take, start: 2.5, end: 4.8 }, true);
+    const split = splitClip({ ...scene, ...trimmed }, 3.5);
+    for (const part of split.clips.slice(0, 2)) {
+      expect(part.layers![0].targetIds).toEqual(roots);
+      expect(part.layers![0].includeDescendants).toBe(true);
+      const time = (part.start + part.end) / 2;
+      const expected = clipSampler({ ...scene, ...trimmed }, restored.items)(
+        hand,
+        time,
+      );
+      expect(
+        clipSampler(
+          { ...scene, ...split, activeClip: part.name },
+          restored.items,
+        )(hand, time).position[0],
+      ).toBeCloseTo(expected.position[0]);
+    }
+    const removed = load(
+      save({ name: "Stale", items: [other], settings: scene }),
+    );
+    expect(
+      clipSampler(removed.settings!, removed.items)(other, 5).position[0],
+    ).toBe(5);
+    expect(removed.settings!.clips![0].layers![0].targetIds).toEqual(roots);
+  });
+
+  it("resolves subtree edits and restores explicit masks through replacement, cloning and undo", () => {
+    const root = object("Group", [0, 0, 0]);
+    const child = { ...item, id: "child", parentId: root.id };
+    const session = new SceneEditorSession<Item, EditorSettings>({
+      name: "Parents",
+      items: [root, child, item],
+      settings: project([
+        { ...layer, targetIds: [root.id, item.id], includeDescendants: true },
+      ]),
+    });
+    const edit = hierarchy(session, () => {});
+    const sample = (id: string) => {
+      const target = session.items.find((it) => it.id === id)!;
+      return clipSampler(session.settings!, session.items)(target, 2)
+        .position[0];
+    };
+    const ids = () => session.settings!.clips![0].layers![0].targetIds;
+    try {
+      expect(sample(child.id)).toBe(4);
+      edit.reparent(child);
+      expect(sample(child.id)).toBe(2);
+      expect(sample(item.id)).toBe(4);
+      session.undo();
+      expect(sample(child.id)).toBe(4);
+      session.redo();
+      expect(sample(child.id)).toBe(2);
+      session.undo();
+      edit.select(item.id);
+      edit.duplicate();
+      const copy = session.selected!;
+      // A duplicate of an explicit root starts outside that mask.
+      expect(sample(copy.id)).toBeCloseTo(pose(copy, 2).position[0]);
+      edit.select(child.id);
+      edit.copy();
+      edit.paste();
+      const nested = session.selected!;
+      // A copy still inside a targeted subtree inherits its membership.
+      expect(sample(nested.id)).toBeCloseTo(pose(nested, 2).position[0] + 2);
+      edit.select(root.id);
+      edit.regenerate();
+      const id = session.selected!.id;
+      expect(ids()).toEqual([id, item.id]);
+      expect(sample(child.id)).toBe(4);
+      session.undo();
+      expect(ids()).toEqual([root.id, item.id]);
+      expect(sample(child.id)).toBe(4);
+      edit.select(root.id);
+      edit.remove();
+      expect(ids()).toEqual([root.id, item.id]);
+      expect(sample(item.id)).toBe(4);
+      expect(sample(copy.id)).toBeCloseTo(pose(copy, 2).position[0]);
+      session.undo();
+      expect(sample(child.id)).toBe(4);
+      session.configure(
+        project([{ ...layer, targetId: root.id, includeDescendants: true }]),
+      );
+      edit.select(root.id);
+      edit.regenerate();
+      expect(session.settings!.clips![0].layers![0].targetId).toBe(
+        session.selected!.id,
+      );
+      expect(sample(child.id)).toBe(4);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it("bounds explicit masks at 256 IDs and snapshots the decoded targets", () => {
+    const targetIds = Array.from({ length: 256 }, (_, i) => "id" + i);
+    const scene = project([{ ...layer, targetIds }]);
+    const restored = load(
+      save({ name: "Maximum", items: [item], settings: scene }),
+    );
+    targetIds[0] = "moved";
+    expect(restored.settings!.clips![0].layers![0].targetIds?.[0]).toBe("id0");
+    expect(() =>
+      project([{ ...layer, targetIds: [...targetIds, "extra"] }]),
+    ).toThrow(/256/);
+    expect(() => project([{ ...layer, targetIds: ["one", "one"] }])).toThrow();
+  });
+
   it("adds local motion against a fixed source reference across trims and splits", () => {
     const entry: ClipLayer = {
       ...layer,
@@ -528,6 +667,261 @@ describe("ordered clip layers", () => {
     expect(clipSampler(scene)(item, 2).position[0]).toBe(6);
   });
 
+  it("bakes targeted channels only and keeps hidden subtrees and muted layers out of the mix", () => {
+    const root = new Group();
+    const others = [
+      { ...item, id: "unmatched" },
+      { ...item, id: "hidden" },
+    ];
+    const items = [item, ...others];
+    for (const target of items) {
+      const parent = new Group(),
+        node = new Group();
+      parent.visible = target.id !== "hidden";
+      node.metadata.editorId = target.id;
+      parent.add(node);
+      root.add(parent);
+    }
+    const { clips } = project([{ ...layer, targetId: item.id }]);
+    const positions = (ranges = clips) =>
+      sceneAnimations(root, items, ranges, false, true)[0]
+        .clip.tracks.filter((t) => t.path.endsWith(".position"))
+        .map((t) => t.values.map((v) => (v as { x: number }).x));
+    expect(positions()).toEqual([
+      [4, 7.5],
+      [2, 5],
+    ]);
+    expect(positions(clips!.map((c) => ({ ...c, layersMuted: true })))).toEqual(
+      [
+        [2, 5],
+        [2, 5],
+      ],
+    );
+    expect(
+      positions(project([{ ...layer, startWeight: 0, endWeight: 0 }]).clips),
+    ).toEqual([
+      [2, 5],
+      [2, 5],
+    ]);
+    expect(() => sceneAnimations(root, items, clips, true, true)).toThrow(
+      /GLB/,
+    );
+  });
+
+  it("keeps only the forward hold that actually jumps and samples other axes in motion", () => {
+    const held = { ...item };
+    held.keyframes = [2, 5, 6, 8, 10].map((time) => ({
+      time,
+      position: [time, time < 10 ? 0 : 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      interpolation: { position: [1] },
+    }));
+    const scene = project([{ ...layer, startWeight: 1, endWeight: 1 }]);
+    const keys = layerBaker(scene.clips!)(held, scene.clips![0])!;
+    expect(keys).toHaveLength(4);
+    expect(keys[1].time).toBe(1.5);
+    expect(keys[2].time).toBeLessThan(3);
+    expect(keys[2].position[0]).toBeLessThan(10);
+    expect(keys[2].position[1]).toBe(0);
+    expect(keys[3].position).toEqual([10, 1, 0]);
+  });
+
+  it("bakes the explicit set, expanding its subtree only when requested", () => {
+    const parent = object("Group", [0, 0, 0]);
+    const child = { ...item, id: "child", parentId: parent.id };
+    const sibling = { ...item, id: "sibling" };
+    const objects = [parent, child, item, sibling];
+    const root = new Group();
+    const group = new Group();
+    group.metadata.editorId = parent.id;
+    root.add(group);
+    for (const obj of [child, item, sibling]) {
+      const node = new Group();
+      node.metadata.editorId = obj.id;
+      (obj === child ? group : root).add(node);
+    }
+    const positions = (mask: Partial<ClipLayer>) => {
+      const scene = project([{ ...layer, ...mask }]);
+      return sceneAnimations(root, objects, scene.clips, false, true)[0]
+        .clip.tracks.filter((t) => t.path.endsWith(".position"))
+        .map((t) => (t.values[0] as { x: number }).x);
+    };
+    const targetIds = [parent.id, item.id];
+    expect(positions({ targetIds })).toEqual([2, 4, 2]);
+    expect(positions({ targetIds, includeDescendants: true })).toEqual([
+      4, 4, 2,
+    ]);
+    expect(
+      positions({ targetId: parent.id, includeDescendants: true }),
+    ).toEqual([4, 2, 2]);
+    expect(
+      positions({ targetIds: ["missing", "gone"], includeDescendants: true }),
+    ).toEqual([2, 2, 2]);
+  });
+
+  it("samples curved source motion even when it meets its chord at the midpoint", () => {
+    const curve = { ...item };
+    curve.keyframes = [2, 5, 6, 10].map((time) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      ...(time === 6
+        ? { tangents: { position: { out: [3, 0, 0] } } }
+        : time === 10
+          ? { tangents: { position: { in: [3, 0, 0] } } }
+          : {}),
+    }));
+    const scene = project();
+    const result = layerBaker(scene.clips!)(curve, scene.clips![0])!;
+    expect(result.length).toBeGreaterThan(4);
+    const sample = clipSampler(scene);
+    for (const time of [0, 0.05, 0.3, 0.75, 1.5, 2.25, 2.99, 3])
+      expect(
+        pose({ ...curve, keyframes: result }, time).position[0],
+      ).toBeCloseTo(sample(curve, 2 + time).position[0], 3);
+  });
+
+  it("preserves complete additive turns while fading in a held pose", () => {
+    const spin = { ...item };
+    spin.keyframes = [2, 5, 6, 10].map((time) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, time === 10 ? 2880 : 0],
+      scale: [1, 1, 1],
+    }));
+    const scene = project([
+      {
+        ...layer,
+        from: 1,
+        to: 1,
+        startWeight: 0,
+        endWeight: 1,
+        additive: true,
+      },
+    ]);
+    const result = layerBaker(scene.clips!)(spin, scene.clips![0])!;
+    expect(result.length).toBeGreaterThanOrEqual(33);
+    const baked = {
+      ...spin,
+      keyframes: result.map((key) => ({
+        ...key,
+        interpolation: { rotation: "spherical" as const },
+      })),
+    };
+    const sample = clipSampler(scene);
+    for (const time of [0.1, 0.3, 1, 2.3, 2.98])
+      expect(
+        rotationQuaternion(pose(baked, time).rotation).angleTo(
+          rotationQuaternion(sample(spin, 2 + time).rotation),
+        ),
+      ).toBeLessThan(0.001);
+  });
+
+  it("rejects an interior source key rounding onto the trimmed endpoint", () => {
+    const close = { ...item };
+    close.keyframes = [2, 2.99999999, 3.00000001].map((time) => ({
+      time,
+      position: [time > 3 ? 100 : 0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    }));
+    const clips = [
+      {
+        name: "Walk",
+        start: 0,
+        end: 1,
+        layers: [{ ...layer, startWeight: 1, endWeight: 1 }],
+      },
+      { name: "Leap", start: 2, end: 3 },
+    ];
+    expect(
+      clipSampler({ clips, activeClip: "Walk" })(close, 1).position[0],
+    ).toBeCloseTo(50);
+    expect(() => layerBaker(clips)(close, clips[0])).toThrow(/timestamps/);
+  });
+
+  it("detects additive motion leaving a scale clamp between quarter points", () => {
+    const clipped = { ...item };
+    clipped.keyframes = [
+      [0, 0.2875],
+      [1, 25.7875],
+      [2, 101],
+      [2.5, 100],
+      [3, 60],
+    ].map(([time, x]) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [x, 1, 1],
+    }));
+    const clips = [
+      {
+        name: "Walk",
+        start: 0,
+        end: 1,
+        layers: [
+          { ...layer, additive: true as const, from: 0.5, endWeight: 1 },
+        ],
+      },
+      { name: "Leap", start: 2, end: 3 },
+    ];
+    const sample = clipSampler({ clips, activeClip: "Walk" });
+    const baked = {
+      ...clipped,
+      keyframes: layerBaker(clips)(clipped, clips[0])!,
+    };
+    expect(sample(clipped, 0.125).scale[0]).toBeCloseTo(0.1);
+    for (const t of [0, 0.0625, 0.1, 0.125, 0.148, 0.177, 0.25, 0.5, 0.75, 1])
+      expect(pose(baked, t).scale[0]).toBeCloseTo(
+        sample(clipped, t).scale[0],
+        3,
+      );
+  });
+
+  it("aborts a bake on collapsed source times or excessive per-object and project counts", () => {
+    const near = { ...item };
+    near.keyframes = [6, 8, 8.000000001, 10].map((time) => ({
+      ...item.keyframes![0],
+      time,
+    }));
+    const scene = project();
+    expect(() => layerBaker(scene.clips!)(near, scene.clips![0])).toThrow(
+      /timestamps/,
+    );
+    const spin = { ...item };
+    spin.keyframes = [2, 5, 6, 10].map((time) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, time === 10 ? 36000 : 0],
+      scale: [1, 1, 1],
+    }));
+    const root = new Group();
+    root.metadata.editorId = item.id;
+    const bases = Array.from({ length: 6 }, (_, i) => ({
+      ...take,
+      name: "base" + i,
+      layers: [{ ...layer, additive: true }],
+    }));
+    expect(() =>
+      sceneAnimations(root, [spin], [...bases, source], false, true),
+    ).toThrow(/2,000 keys/);
+    const many = Array.from({ length: 158 }, (_, i) => {
+      const group = new Group();
+      group.metadata.editorId = String(i);
+      root.add(group);
+      return { ...item, id: String(i) };
+    });
+    const ranges = Array.from({ length: 64 }, (_, i) => ({
+      ...take,
+      name: "clip" + i,
+    }));
+    expect(() => sceneAnimations(root, many, ranges, false, true)).toThrow(
+      /20,000 project keys/,
+    );
+  });
+
   it("rejects malformed, excessive, stale and repeated layers before playback", () => {
     const doc = JSON.parse(
       save({ name: "Unsafe", items: [item], settings: project() }),
@@ -553,6 +947,18 @@ describe("ordered clip layers", () => {
         { targetId: " box " },
         { targetId: "x".repeat(65) },
         { targetId: false },
+        { targetIds: null },
+        { targetIds: [] },
+        { targetIds: ["one"] },
+        { targetIds: ["one", "one"] },
+        { targetIds: ["one", " two "] },
+        { targetIds: ["one", null] },
+        { targetIds: ["one", "x".repeat(65)] },
+        { targetIds: Array.from({ length: 257 }, (_, i) => String(i)) },
+        { targetIds: ["one", "two"], targetId: "one" },
+        { includeDescendants: true },
+        { targetId: "one", includeDescendants: false },
+        { targetIds: ["one", "two"], includeDescendants: 1 },
         { additive: 1 },
         { additive: false },
         { unknown: true },
