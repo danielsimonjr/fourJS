@@ -1,12 +1,18 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BoxGeometry,
+  BufferGeometry,
+  Cache,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Uint8BufferAttribute,
   Vector3,
 } from "../src/compat/three.js";
 import { VRButton } from "../src/compat/addons/webxr/VRButton.js";
@@ -94,6 +100,34 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
         );
       });
       expect(err).toBeInstanceOf(Error);
+
+      // Without an onError callback, parse failures log via console.error.
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        loader.load("https://example.test/bad-no-callback.ttf");
+        await new Promise((r) => setTimeout(r, 20));
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        errorSpy.mockRestore();
+      }
+
+      // A cached non-ArrayBuffer response rejects with a TypeError.
+      const prevCacheEnabled = Cache.enabled;
+      const badCacheUrl = "https://example.test/not-arraybuffer.ttf";
+      const badCacheKey =
+        "file-representation:" +
+        JSON.stringify([badCacheUrl, "arraybuffer", ""]);
+      Cache.enabled = true;
+      Cache.add(badCacheKey, "plain-text-not-binary");
+      try {
+        const typeErr = await new Promise((resolve) => {
+          loader.load(badCacheUrl, undefined, undefined, resolve);
+        });
+        expect(typeErr).toBeInstanceOf(TypeError);
+      } finally {
+        Cache.remove(badCacheKey);
+        Cache.enabled = prevCacheEnabled;
+      }
     } finally {
       globalThis.fetch = prevFetch;
     }
@@ -116,6 +150,13 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     expect(cov[3]).toBeCloseTo(9, 5);
     expect(cov[5]).toBeCloseTo(16, 5);
 
+    // Zero quaternion falls back to unit norm without producing NaN.
+    const zeroCov = new Float32Array(6);
+    writeCovariance(zeroCov, 0, [0, 0, 0, 0], [1, 2, 3]);
+    expect(zeroCov[0]).toBeCloseTo(1, 5);
+    expect(zeroCov[3]).toBeCloseTo(4, 5);
+    expect(zeroCov[5]).toBeCloseTo(9, 5);
+
     const colors = new Uint8Array(8);
     writeColorBytes(colors, 0, 1, 0.5, 0, 1);
     expect(colors[0]).toBe(255);
@@ -126,6 +167,35 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
 
     const band = createPackedSphericalHarmonicsBand(2, 1);
     expect(band.length).toBe(2 * SH_BAND_WORDS[0]);
+    expect(() => createPackedSphericalHarmonicsBand(-1, 1)).toThrow(RangeError);
+    expect(() => createPackedSphericalHarmonicsBand(1.5, 1)).toThrow(
+      RangeError,
+    );
+    expect(() => createPackedSphericalHarmonicsBand(1, 4)).toThrow(RangeError);
+
+    // Minimal geometry input exercises default colors, scales, rotations, covariances, and SH degree.
+    const defaultGeom = createGaussianSplatGeometry({
+      positions: new Float32Array([1, 2, 3]),
+    });
+    expect(defaultGeom.userData.gaussianSplats.count).toBe(1);
+    expect(defaultGeom.userData.gaussianSplats.sphericalHarmonicsDegree).toBe(
+      0,
+    );
+
+    // Explicit precomputed covariances and SH degree are preserved verbatim.
+    const precomputedCov = new Float32Array([0.25, 0, 0, 0.25, 0, 0.25]);
+    const explicitGeom = createGaussianSplatGeometry({
+      positions: new Float32Array([0, 0, 0]),
+      covariances: precomputedCov,
+      sphericalHarmonics: new Float32Array(9),
+      sphericalHarmonicsDegree: 1,
+    });
+    expect(explicitGeom.userData.gaussianSplats.covariances).toBe(
+      precomputedCov,
+    );
+    expect(explicitGeom.userData.gaussianSplats.sphericalHarmonicsDegree).toBe(
+      1,
+    );
 
     const geom = createGaussianSplatGeometry({
       positions: new Float32Array([0, 0, 0, 2, 0, 0]),
@@ -134,16 +204,20 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
       colors,
     });
     const splat = new GaussianSplat(geom);
-    splat.computeBoundingBox();
+    // Calling computeBoundingSphere before computeBoundingBox computes both.
     splat.computeBoundingSphere();
     expect(splat.boundingBox).not.toBeNull();
     expect(splat.boundingSphere.radius).toBeGreaterThan(0);
+    // Second call reuses existing boundingBox and boundingSphere instances.
+    splat.computeBoundingBox();
+    splat.computeBoundingSphere();
 
     const camera = new PerspectiveCamera(60, 1, 0.1, 50);
     camera.position.set(0, 0, 5);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
     camera.updateProjectionMatrix();
+    splat.updateSort(camera);
     splat.updateSort(camera, 128, 128);
     splat.updateSphericalHarmonics(camera);
 
@@ -156,6 +230,36 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].object).toBe(splat);
     splat.dispose();
+
+    // Plain BufferGeometry fallback (without userData.gaussianSplats): with color, without color, and empty.
+    const plainWithColor = new BufferGeometry();
+    plainWithColor.setAttribute(
+      "position",
+      new Float32BufferAttribute(new Float32Array([0, 0, 0]), 3),
+    );
+    plainWithColor.setAttribute(
+      "color",
+      new Uint8BufferAttribute(new Uint8Array([10, 20, 30, 255]), 4, true),
+    );
+    const plainSplat1 = new GaussianSplat(plainWithColor);
+    plainSplat1.computeBoundingBox();
+    expect(plainSplat1.native.splats.colors[0]).toBe(10);
+    plainSplat1.dispose();
+
+    const plainNoColor = new BufferGeometry();
+    plainNoColor.setAttribute(
+      "position",
+      new Float32BufferAttribute(new Float32Array([0, 0, 0]), 3),
+    );
+    const plainSplat2 = new GaussianSplat(plainNoColor);
+    expect(plainSplat2.native.splats.colors[0]).toBe(255);
+    plainSplat2.dispose();
+
+    const emptyGeom = new BufferGeometry();
+    const emptySplat = new GaussianSplat(emptyGeom);
+    emptySplat.computeBoundingBox();
+    expect(emptySplat.native.splats.positions.length).toBe(0);
+    emptySplat.dispose();
   });
 
   it("Projector and SVGRenderer project meshes and render SVG scenes cleanly", () => {
@@ -170,7 +274,33 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
 
     const scene = new Scene();
     const box = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    box.renderOrder = 2;
     scene.add(box);
+
+    // Additional meshes exercise painterSort (renderOrder, z, and id tie-break),
+    // non-indexed geometry, empty geometry, behind-camera clipping, lights, and visibility.
+    const triGeom = new BufferGeometry();
+    triGeom.setAttribute(
+      "position",
+      new Float32BufferAttribute(
+        new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0, 0.5, 0]),
+        3,
+      ),
+    );
+    const triFront = new Mesh(triGeom, new MeshBasicMaterial());
+    triFront.position.set(0, 0, 1);
+    triFront.renderOrder = 1;
+    const triSameDepth = new Mesh(triGeom, {});
+    triSameDepth.position.set(0, 0, 1);
+    triSameDepth.renderOrder = 1;
+    const behindCam = new Mesh(triGeom, new MeshBasicMaterial());
+    behindCam.position.set(0, 0, 10);
+    const hiddenMesh = new Mesh(triGeom, new MeshBasicMaterial());
+    hiddenMesh.visible = false;
+    const emptyMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+    const light = new DirectionalLight(0xffffff, 1);
+    scene.add(triFront, triSameDepth, behindCam, hiddenMesh, emptyMesh, light);
+
     const svgObj = new SVGObject({ tagName: "circle" });
     scene.add(svgObj);
 
@@ -183,20 +313,80 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
     const projector = new Projector();
     const data = projector.projectScene(scene, camera, true, true);
     expect(data.elements.length).toBeGreaterThan(0);
+    expect(data.lights).toContain(light);
+    const unsorted = projector.projectScene(scene, camera, false, false);
+    expect(unsorted.elements.length).toBe(data.elements.length);
 
     const svgRenderer = new SVGRenderer();
     svgRenderer.setSize(320, 240);
     expect(svgRenderer.getSize()).toEqual({ width: 320, height: 240 });
+    expect(svgRenderer.domElement.getAttribute("missing-attr")).toBeNull();
+    svgRenderer.setQuality("low");
+    svgRenderer.setClearColor(0x112233, 0);
+    expect(svgRenderer.getClearColor().getHex()).toBe(
+      new Color(0x112233).getHex(),
+    );
+    expect(svgRenderer.getClearAlpha()).toBe(0);
+    // First render with default precision (null), clearAlpha === 0, low quality.
+    svgRenderer.render(scene, camera);
+    expect(svgRenderer.domElement.getAttribute("shape-rendering")).toBe(
+      "crispEdges",
+    );
+    // Second render with autoClear = true exercises removeChild() clearing previous paths.
     svgRenderer.setQuality("high");
     svgRenderer.setPrecision(3);
     svgRenderer.setClearColor(0x112233, 1);
-    svgRenderer.clear();
+    expect(svgRenderer.getClearAlpha()).toBe(1);
     svgRenderer.render(scene, camera);
     expect(svgRenderer.domElement.getAttribute("viewBox")).toBe(
       "-160 -120 320 240",
     );
+    expect(svgRenderer.domElement.getAttribute("shape-rendering")).toBe(
+      "geometricPrecision",
+    );
     expect(svgRenderer.info.render.vertices).toBeGreaterThan(0);
     expect(svgRenderer.info.render.faces).toBeGreaterThan(0);
+
+    // autoClear = false appends without removing prior children; removing an unknown node is a no-op.
+    const beforeCount = svgRenderer.domElement.childNodes.length;
+    svgRenderer.autoClear = false;
+    svgRenderer.render(scene, camera);
+    expect(svgRenderer.domElement.childNodes.length).toBe(beforeCount * 2);
+    svgRenderer.domElement.removeChild({ tagName: "g" });
+
+    // Host document.createElementNS path in browser-like environments.
+    const prevDoc = globalThis.document;
+    globalThis.document = {
+      createElementNS(_ns, tag) {
+        const attrs = new Map();
+        const children = [];
+        return {
+          tagName: tag,
+          style: {},
+          childNodes: children,
+          setAttribute: (k, v) => attrs.set(k, v),
+          getAttribute: (k) => attrs.get(k) ?? null,
+          appendChild: (c) => {
+            children.push(c);
+            return c;
+          },
+          removeChild: (c) => {
+            const idx = children.indexOf(c);
+            if (idx >= 0) children.splice(idx, 1);
+            return c;
+          },
+        };
+      },
+    };
+    try {
+      const domSvg = new SVGRenderer();
+      domSvg.setSize(100, 100);
+      domSvg.render(scene, camera);
+      expect(domSvg.domElement.childNodes.length).toBeGreaterThan(0);
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document;
+      else globalThis.document = prevDoc;
+    }
   });
 
   it("VRButton, ARButton, XRButton, and Text2D work cleanly in headless and DOM environments", async () => {
@@ -288,6 +478,20 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
       },
     };
     try {
+      // Create VRButton before sessiongranted fires (sessionGranted === false branch)
+      // and with custom optionalFeatures in sessionInit.
+      const vrInitial = VRButton.createButton(fakeRenderer, {
+        optionalFeatures: ["hand-tracking"],
+      });
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrInitial.textContent).toBe("ENTER VR");
+      vrInitial.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrInitial.textContent).toBe("EXIT VR");
+      vrInitial.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(vrInitial.textContent).toBe("ENTER VR");
+
       VRButton.registerSessionGrantedListener();
       listeners.get("sessiongranted")?.();
 
@@ -313,6 +517,18 @@ describe("compat WebXR, SVG, GaussianSplat, and TTFLoader add-ons", () => {
       xrDom.onclick?.();
       await new Promise((r) => setTimeout(r, 15));
       expect(xrDom.textContent).toBe("START XR");
+
+      // VR-only XRButton path (AR unsupported, VR supported -> START VR).
+      supportedModes = new Set(["immersive-vr"]);
+      const xrVrOnly = XRButton.createButton(fakeRenderer);
+      await new Promise((r) => setTimeout(r, 15));
+      expect(xrVrOnly.textContent).toBe("START VR");
+      xrVrOnly.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(xrVrOnly.textContent).toBe("STOP XR");
+      xrVrOnly.onclick?.();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(xrVrOnly.textContent).toBe("START XR");
 
       supportedModes = new Set();
       const vrUnsup = VRButton.createButton(fakeRenderer);
