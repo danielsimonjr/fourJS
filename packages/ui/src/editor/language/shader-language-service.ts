@@ -624,6 +624,7 @@ export function formatShaderText(
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const output: string[] = [];
   let depth = 0;
+  let inBlockComment = false;
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
@@ -645,8 +646,18 @@ export function formatShaderText(
 
     let net = 0;
     for (let i = 0; i < trimmed.length; i++) {
+      if (inBlockComment) {
+        if (trimmed[i] === "*" && trimmed[i + 1] === "/") {
+          inBlockComment = false;
+          i++;
+        }
+        continue;
+      }
       if (trimmed[i] === "/" && trimmed[i + 1] === "/") break;
-      if (trimmed[i] === "{") net++;
+      if (trimmed[i] === "/" && trimmed[i + 1] === "*") {
+        inBlockComment = true;
+        i++;
+      } else if (trimmed[i] === "{") net++;
       else if (trimmed[i] === "}") net--;
     }
     depth = Math.max(0, depth + net);

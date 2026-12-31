@@ -169,6 +169,11 @@ describe("@fourjs/ui/editor shader language service (WGSL & GLSL)", () => {
       insertSpaces: false,
     });
     expect(tabFormatted).toBe("fn a() {\n\treturn;\n}");
+
+    // Braces inside block comments do not change the indentation.
+    expect(formatShaderText("/* {\n{ */ fn a() {\nreturn; /* } */\n}")).toBe(
+      "/* {\n{ */ fn a() {\n  return; /* } */\n}",
+    );
   });
 
   it("registers live WGSL and GLSL completion, hover, symbol, folding, formatting, and marker features", async () => {

@@ -22812,7 +22812,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 868
+      "loc": 879
     },
     {
       "file": "packages/ui/src/editor/language/snippets.ts",
@@ -23358,7 +23358,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 280
+      "loc": 285
     },
     {
       "file": "packages/ui/tests/editor-text-model.test.ts",

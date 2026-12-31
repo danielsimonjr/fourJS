@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
 
-- Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers.
+- Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 

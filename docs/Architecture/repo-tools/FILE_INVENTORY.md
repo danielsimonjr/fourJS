@@ -3324,7 +3324,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/language/provider-types.ts`                     | @fourjs/ui             | src        | reachable   |  1043 |
 | `packages/ui/src/editor/language/python-language-service.ts`            | @fourjs/ui             | src        | reachable   |   726 |
 | `packages/ui/src/editor/language/semantic-tokens.ts`                    | @fourjs/ui             | src        | reachable   |   389 |
-| `packages/ui/src/editor/language/shader-language-service.ts`            | @fourjs/ui             | src        | reachable   |   868 |
+| `packages/ui/src/editor/language/shader-language-service.ts`            | @fourjs/ui             | src        | reachable   |   879 |
 | `packages/ui/src/editor/language/snippets.ts`                           | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/themes.ts`                             | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/tokenization-controller.ts`            | @fourjs/ui             | src        | reachable   |   366 |
@@ -3402,7 +3402,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-monarch.test.ts`                              | @fourjs/ui             | tests      | test        |  1235 |
 | `packages/ui/tests/editor-options.test.ts`                              | @fourjs/ui             | tests      | test        |   690 |
 | `packages/ui/tests/editor-piece-tree.test.ts`                           | @fourjs/ui             | tests      | test        |   912 |
-| `packages/ui/tests/editor-shader-service.test.ts`                       | @fourjs/ui             | tests      | test        |   280 |
+| `packages/ui/tests/editor-shader-service.test.ts`                       | @fourjs/ui             | tests      | test        |   285 |
 | `packages/ui/tests/editor-text-model.test.ts`                           | @fourjs/ui             | tests      | test        |  1644 |
 | `packages/ui/tests/editor-themes.test.ts`                               | @fourjs/ui             | tests      | test        |   648 |
 | `packages/ui/tests/editor-types.test.ts`                                | @fourjs/ui             | tests      | test        |   573 |
