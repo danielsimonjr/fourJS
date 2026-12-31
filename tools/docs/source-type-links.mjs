@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { JSX } from "typedoc";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const wasmLinks = {
@@ -157,4 +158,18 @@ export function load(app) {
   app.converter.addUnknownSymbolResolver(
     sourceTypeResolver(repoRoot, (file, line) => sourceURL?.(file, line)),
   );
+  app.renderer.hooks.on("content.begin", (ctx) => {
+    const depth = Math.max(
+      0,
+      String(ctx.page?.url ?? "").split("/").length - 1,
+    );
+    const refHref = "../".repeat(depth + 1) + "reference/";
+    return JSX.createElement(
+      "p",
+      { class: "fourjs-reference-link" },
+      "Browse the Mathematica-style ",
+      JSX.createElement("a", { href: refHref }, "API reference (/reference/)"),
+      ".",
+    );
+  });
 }

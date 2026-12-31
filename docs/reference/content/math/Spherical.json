@@ -1,0 +1,82 @@
+{
+  "usage": "new Spherical(radius = 1, phi = 0, theta = 0)",
+  "definition": "`Spherical` is a mutable set of spherical coordinates: a distance `radius` from the origin, a polar angle `phi` from +Y and an azimuth `theta` about the Y axis, both in radians.",
+  "otherImports": [
+    "import { Spherical } from 'fourJS/math';",
+    "import { Spherical } from '@fourjs/math';"
+  ],
+  "details": [
+    "`phi` is 0 at +Y, π/2 on the XZ plane and π at -Y. `theta` is 0 on +Z and increases toward +X, which is a right-handed rotation about +Y.",
+    "The Cartesian position is `(radius * sin(phi) * sin(theta), radius * cos(phi), radius * sin(phi) * cos(theta))`. `Vector3.setFromSpherical` does this conversion.",
+    "`setFromVector3` and `setFromCartesianCoords` give a radius of 0 or more, a polar angle from 0 to π and an azimuth from -π to π. The origin gives zero for all three values.",
+    "`makeSafe()` limits `phi` to the range from 1e-6 to π - 1e-6. It does not change `radius` or `theta`.",
+    "The constructor and `set` store the values without a check. They do not limit the angles or reject a negative radius.",
+    "`clone()` calls the constructor of the receiver without arguments and then copies the values.",
+    "Mutating methods return the receiver and call the optional `onChanged` hook once. A direct field write does not call it, and `copy` and `clone` do not copy it."
+  ],
+  "exampleImports": "import { Spherical, Vector3, Matrix4 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a Cartesian position. The point on +X has a polar angle of π/2 and an azimuth of π/2.",
+      "input": "const s = new Spherical().setFromVector3(new Vector3(2, 0, 0));\nconsole.log(s.radius, s.phi.toFixed(4), s.theta.toFixed(4));\nassert.equal(s.radius, 2);\nassert.ok(Math.abs(s.phi - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(s.theta - Math.PI / 2) < 1e-12);",
+      "output": "2 1.5708 1.5708",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert to a Cartesian position with `Vector3.setFromSpherical`.",
+      "input": "const position = new Vector3().setFromSpherical(new Spherical(2, Math.PI / 3, 0));\nconsole.log(position.toArray().map((c) => c.toFixed(3)).join(' '));\nassert.ok(position.equalsApprox(new Vector3(0, 1, Math.sqrt(3)), 1e-12));\nassert.equal(position.z.toFixed(3), '1.732');",
+      "output": "0.000 1.000 1.732",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep the polar angle away from the poles, for example before a look-at calculation with +Y as the up direction.",
+      "input": "const top = new Spherical(5, 0, 1).makeSafe();\nconst bottom = new Spherical(5, 4, 1).makeSafe();\nconsole.log(top.phi, (Math.PI - bottom.phi).toFixed(7), top.theta);\nassert.equal(top.phi, 1e-6);\nassert.ok(Math.abs(Math.PI - bottom.phi - 1e-6) < 1e-12);\nassert.equal(top.theta, 1);",
+      "output": "0.000001 0.0000010 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The two conversions are inverse operations for an ordinary point.",
+      "input": "const p = new Vector3(1, -2, 3);\nconst back = new Vector3().setFromSpherical(new Spherical().setFromVector3(p));\nconst same = back.equalsApprox(p, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`theta` is the same angle as in `Cylindrical`: a right-handed rotation about +Y that starts at +Z.",
+      "input": "const turned = new Vector3(0, 0, 1).applyMatrix4(new Matrix4().makeRotationY(0.6));\nconst direct = new Vector3().setFromSpherical(new Spherical(1, Math.PI / 2, 0.6));\nconst same = turned.equalsApprox(direct, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The second argument is the polar angle and the third is the azimuth. If you exchange them, the result is a different point.",
+      "input": "const quarter = Math.PI / 2;\nconst equator = new Vector3().setFromSpherical(new Spherical(1, quarter, 0));\nconst pole = new Vector3().setFromSpherical(new Spherical(1, 0, quarter));\nconst text = [equator, pole].map((v) => v.toArray().map((c) => Math.round(c) + 0).join(' ')).join(' | ');\nconsole.log(text);\nassert.equal(text, '0 0 1 | 0 1 0');",
+      "output": "0 0 1 | 0 1 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A Cartesian point on the Y axis has no azimuth, so a conversion through it loses `theta`.",
+      "input": "const s = new Spherical(3, 0, 1.2);\nconst back = new Spherical().setFromVector3(new Vector3().setFromSpherical(s));\nconsole.log(back.radius, back.phi, back.theta);\nassert.deepEqual([back.radius, back.phi, back.theta], [3, 0, 0]);",
+      "output": "3 0 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Cylindrical", "Vector3"],
+  "members": {
+    "radius": "The distance from the origin. The constructor defaults it to 1.",
+    "phi": "The polar angle from +Y in radians. The constructor defaults it to 0.",
+    "theta": "The azimuth in radians, from +Z toward +X. The constructor defaults it to 0.",
+    "onChanged": "Optional hook that mutating methods call once, after they write.",
+    "set": "Sets the radius, the polar angle and the azimuth.",
+    "copy": "Copies the three values.",
+    "clone": "Returns an independent object of the same class with the same values.",
+    "makeSafe": "Keeps `phi` at least 1e-6 radians from 0 and from π.",
+    "setFromVector3": "Converts a Cartesian position.",
+    "setFromCartesianCoords": "Converts Cartesian components. The origin gives zero for all three values."
+  }
+}

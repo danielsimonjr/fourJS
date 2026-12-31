@@ -1,0 +1,184 @@
+{
+  "usage": "new Vector2(x = 0, y = 0)",
+  "definition": "`Vector2` is a mutable vector with the numeric fields `x` and `y`, used for 2D positions, directions, sizes and texture coordinates.",
+  "otherImports": [
+    "import { Vector2 } from 'fourJS/math';",
+    "import { Vector2 } from '@fourjs/math';"
+  ],
+  "details": [
+    "A method that produces a vector writes into the receiver and returns it, so calls can be chained. `clone()` is the only method that constructs another vector; it uses the constructor of the receiver, so a subclass instance gives a subclass instance.",
+    "Scalar queries do not change the vector. These include `dot`, `cross`, `length`, `lengthSq`, `distanceTo`, `angle`, `angleTo`, `manhattanLength`, `equals` and `equalsApprox`.",
+    "`cross(v)` returns the number `x * v.y - y * v.x`, which is the Z component of the 3D cross product. It is positive when `v` is counter-clockwise from the receiver, with +X to the right and +Y up.",
+    "All angles are in radians. `angle()` measures counter-clockwise from +X and returns a value from 0 to 2π. `angleTo(v)` is unsigned, from 0 to π, and is π/2 when either vector is zero.",
+    "`rotateAround(center, angle)` rotates the point counter-clockwise for a positive angle, with +Y up.",
+    "`applyMatrix3(m)` transforms the vector as a 2D point with an implicit third component of 1. It ignores the bottom row of the matrix and does not divide.",
+    "`normalize()` leaves a zero vector at zero. The test uses the squared length, so a component of about 1.34e154 or more overflows and every finite component becomes 0, and a vector with both components below about 1.57e-162 is left unchanged.",
+    "Several names do the same operation: `scale` and `multiplyScalar`, `addScaled` and `addScaledVector`, `distanceToSq` and `distanceToSquared`. `width` and `height` read and write `x` and `y`.",
+    "`equalsApprox(v, epsilon = 1e-6)` compares each component with an absolute tolerance. `equals` compares exactly.",
+    "`getComponent` and `setComponent` throw `Error: index is out of range: <index>` for an index other than 0 or 1.",
+    "Mutating methods call the optional `onChanged` hook after they write. A direct field write such as `v.x = 1` does not call it, and `copy` and `clone` do not copy it."
+  ],
+  "exampleImports": "import { Vector2, Matrix3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct a vector, and combine it with another one in place.",
+      "input": "const v = new Vector2(1, 2);\nv.add(new Vector2(2, 0)).scale(2);\nconst result = v.toArray();\nconsole.log(result);\nassert.deepEqual(result, [6, 4]);",
+      "output": "[6,4]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Length, dot product and cross product. The cross product of two 2D vectors is a number.",
+      "input": "const length = new Vector2(3, 4).length();\nconst dot = new Vector2(1, 2).dot(new Vector2(3, 4));\nconst cross = new Vector2(1, 0).cross(new Vector2(0, 1));\nconsole.log(length, dot, cross);\nassert.equal(length, 5);\nassert.equal(dot, 11);\nassert.equal(cross, 1);",
+      "output": "5 11 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Rotate a point about a center. A positive quarter turn is counter-clockwise.",
+      "input": "const p = new Vector2(3, 1).rotateAround(new Vector2(1, 1), Math.PI / 2);\nconsole.log(p.x.toFixed(3), p.y.toFixed(3));\nassert.ok(Math.abs(p.x - 1) < 1e-12 && Math.abs(p.y - 3) < 1e-12);",
+      "output": "1.000 3.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform a point with a homogeneous 2D matrix. The translation applies.",
+      "input": "const m = new Matrix3().makeTranslation(10, 20);\nconst moved = new Vector2(1, 2).applyMatrix3(m).toArray();\nconsole.log(moved);\nassert.deepEqual(moved, [11, 22]);",
+      "output": "[11,22]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Interpolate, clamp and limit the length.",
+      "input": "const middle = new Vector2(0, 0).lerp(new Vector2(10, 20), 0.5).toArray();\nconst clamped = new Vector2(-5, 0.5).clampScalar(0, 1).toArray();\nconst limited = new Vector2(0, 10).clampLength(0, 4).toArray();\nconsole.log(middle, clamped, limited);\nassert.deepEqual(middle, [5, 10]);\nassert.deepEqual(clamped, [0, 0.5]);\nassert.deepEqual(limited, [0, 4]);",
+      "output": "[5,10] [0,0.5] [0,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read and write packed storage, and iterate over the components.",
+      "input": "const packed = new Float32Array(4);\nnew Vector2(1, 2).toArray(packed, 2);\nconst copy = [...new Vector2().fromArray(packed, 2)];\nconsole.log(packed, copy);\nassert.deepEqual(Array.from(packed), [0, 0, 1, 2]);\nassert.deepEqual(copy, [1, 2]);",
+      "output": "[0,0,1,2] [1,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Methods return the receiver. Use `clone` to keep the original.",
+      "input": "const a = new Vector2(1, 1);\nconst b = a.clone().scale(3);\nconst same = a.scale(2) === a;\nconsole.log(same, a.toArray(), b.toArray());\nassert.equal(same, true);\nassert.deepEqual(a.toArray(), [2, 2]);\nassert.deepEqual(b.toArray(), [3, 3]);",
+      "output": "true [2,2] [3,3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`angle` goes counter-clockwise from 0 to 2π, but `Math.atan2` returns a value from -π to π.",
+      "input": "const down = new Vector2(0, -1);\nconst full = down.angle() / Math.PI;\nconst signed = Math.atan2(down.y, down.x) / Math.PI;\nconsole.log(full, signed);\nassert.equal(full, 1.5);\nassert.equal(signed, -0.5);",
+      "output": "1.5 -0.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The sign of `cross` gives the direction of the turn. `angleTo` has no sign.",
+      "input": "const a = new Vector2(1, 0);\nconst left = new Vector2(1, 1);\nconst right = new Vector2(1, -1);\nconst signs = [a.cross(left), a.cross(right)];\nconst degrees = [a.angleTo(left), a.angleTo(right)].map((r) => Math.round((r * 180) / Math.PI));\nconsole.log(signs, degrees);\nassert.deepEqual(signs, [1, -1]);\nassert.deepEqual(degrees, [45, 45]);",
+      "output": "[1,-1] [45,45]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`onChanged` runs for a mutating method and for the `width` setter, but not for a direct write to `x`.",
+      "input": "const v = new Vector2(3, 4);\nlet calls = 0;\nv.onChanged = () => {\n  calls += 1;\n};\nv.normalize();\nv.width = 5;\nv.x = 9;\nconst hookCopied = v.clone().onChanged !== undefined;\nconsole.log(calls, hookCopied);\nassert.equal(calls, 2);\nassert.equal(hookCopied, false);",
+      "output": "2 false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Methods change the receiver. An expression such as `a.sub(b)` does not leave `a` as it was.",
+      "input": "const a = new Vector2(5, 5);\nconst distance = a.sub(new Vector2(2, 1)).length();\nconsole.log(distance, a.toArray());\nassert.equal(distance, 5);\nassert.deepEqual(a.toArray(), [3, 4]);",
+      "output": "5 [3,4]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`normalize` does not always give a unit vector. A zero vector stays zero, and a very large vector overflows to zero.",
+      "input": "const zero = new Vector2(0, 0).normalize().toArray();\nconst huge = new Vector2(1e200, 0).normalize().toArray();\nconsole.log(zero, huge);\nassert.deepEqual(zero, [0, 0]);\nassert.deepEqual(huge, [0, 0]);",
+      "output": "[0,0] [0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`round` moves a half toward positive infinity, so -2.5 becomes -2.",
+      "input": "const rounded = new Vector2(2.5, -2.5).round().toArray();\nconsole.log(rounded);\nassert.deepEqual(rounded, [3, -2]);",
+      "output": "[3,-2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An index other than 0 or 1 throws.",
+      "input": "let message = '';\ntry {\n  new Vector2().getComponent(2);\n} catch (e) {\n  message = e.name + ': ' + e.message;\n}\nconsole.log(message);\nassert.equal(message, 'Error: index is out of range: 2');",
+      "output": "Error: index is out of range: 2",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Vector3", "Vector4", "Matrix3", "Box2", "Rectangle2"],
+  "members": {
+    "isVector2": "Always `true`. Identifies a two-component vector.",
+    "x": "The X component. The constructor defaults it to 0. A direct write such as `v.x = 1` does not call `onChanged`.",
+    "y": "The Y component. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "onChanged": "Optional hook that mutating methods call after they write. `copy` and `clone` do not copy it.",
+    "set": "Sets both components.",
+    "copy": "Copies the components of `v`. The hook of `v` is not copied.",
+    "clone": "Returns a new vector with the same components and no hook, made with the constructor of the receiver.",
+    "add": "Adds `v` component by component.",
+    "sub": "Subtracts `v` component by component.",
+    "scale": "Multiplies both components by the number `s`.",
+    "multiplyScalar": "Same operation as `scale`.",
+    "divideScalar": "Multiplies both components by `1 / s`. A divisor of 0 does not throw.",
+    "distanceToSquared": "Same operation as `distanceToSq`.",
+    "addScaledVector": "Same operation as `addScaled`.",
+    "dot": "Returns the dot product with `v`.",
+    "lengthSq": "Returns the squared length.",
+    "length": "Returns the Euclidean length.",
+    "normalize": "Scales the vector to unit length. A zero vector stays zero.",
+    "lerp": "Moves the vector toward `target` by the factor `t`. A `t` outside 0 to 1 extrapolates.",
+    "equalsApprox": "Returns true when each component differs by at most `epsilon`, which defaults to 1e-6.",
+    "distanceTo": "Returns the Euclidean distance to `v`.",
+    "distanceToSq": "Returns the squared distance to `v`.",
+    "negate": "Reverses the sign of both components.",
+    "multiply": "Multiplies by `v` component by component.",
+    "min": "Keeps the smaller of each pair of components.",
+    "max": "Keeps the larger of each pair of components.",
+    "addScaled": "Adds `v * s`.",
+    "cross": "Returns `x * v.y - y * v.x`. The value is positive when `v` is counter-clockwise from this vector.",
+    "setScalar": "Sets both components to the same number.",
+    "setX": "Sets `x` and calls the hook.",
+    "setY": "Sets `y` and calls the hook.",
+    "addScalar": "Adds a number to both components.",
+    "addVectors": "Sets the vector to `a + b`.",
+    "subScalar": "Subtracts a number from both components.",
+    "subVectors": "Sets the vector to `a - b`.",
+    "divide": "Divides by `v` component by component.",
+    "clamp": "Limits each component to the range from `min` to `max` of the same component.",
+    "clampScalar": "Limits both components to one numeric range.",
+    "floor": "Rounds both components down.",
+    "ceil": "Rounds both components up.",
+    "round": "Rounds both components with `Math.round`, so a half goes toward positive infinity.",
+    "roundToZero": "Removes the fractional part of both components.",
+    "manhattanLength": "Returns `|x| + |y|`.",
+    "manhattanDistanceTo": "Returns the sum of the absolute component differences.",
+    "angleTo": "Returns the unsigned angle to `v` in radians, or π/2 when either vector is zero.",
+    "setLength": "Scales the vector to the given length. A zero vector stays zero.",
+    "clampLength": "Limits the length to the range from `min` to `max` and keeps the direction. A zero vector stays zero.",
+    "lerpVectors": "Sets the vector to the linear interpolation from `a` to `b`. Either input can be the receiver.",
+    "equals": "Returns true when both components are exactly equal.",
+    "angle": "Returns the counter-clockwise angle from +X in radians, from 0 to 2π.",
+    "rotateAround": "Rotates the point about `center` by an angle in radians, counter-clockwise when the angle is positive.",
+    "getComponent": "Returns the component at index 0 or 1. Another index throws an `Error`.",
+    "setComponent": "Sets the component at index 0 or 1. Another index throws an `Error`.",
+    "width": "Another name for `x`. Assignment calls `onChanged`.",
+    "height": "Another name for `y`. Assignment calls `onChanged`.",
+    "fromArray": "Reads two consecutive numbers, starting at `offset`.",
+    "toArray": "Writes the components to an array at `offset`, or to a new array, and returns that array.",
+    "fromBufferAttribute": "Reads the X and Y values of one element through `getX(index)` and `getY(index)`.",
+    "applyMatrix3": "Transforms the vector as a point with a third component of 1. The bottom row of the matrix is ignored."
+  }
+}

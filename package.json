@@ -25,6 +25,8 @@
     "check-spec": "bun tools/check-spec.mjs",
     "coverage": "bun tools/run-in-packages.mjs --concurrency=4 vitest run --coverage --config ../../vitest.coverage.config.ts",
     "docs": "bun run --filter @fourjs-tools/docs build",
+    "docs:reference": "node tools/api-docs/render.mjs",
+    "docs:reference:check": "node tools/api-docs/render.mjs --check",
     "canvas-backend:build": "bunx vite build examples/canvas-backend",
     "soft-body:build": "bunx vite build examples/soft-body",
     "example:build": "bunx vite build examples/first-2d-scene",

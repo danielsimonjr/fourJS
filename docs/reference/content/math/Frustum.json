@@ -1,0 +1,110 @@
+{
+  "usage": "new Frustum()",
+  "definition": "`Frustum` holds the six clip planes of a view-projection matrix and tests points, spheres and axis-aligned boxes against them.",
+  "otherImports": [
+    "import { Frustum } from 'fourJS/math';",
+    "import { Frustum } from '@fourjs/math';"
+  ],
+  "details": [
+    "`planes` holds six groups of four numbers `(nx, ny, nz, d)` in the order left, right, bottom, top, near, far.",
+    "Each normal points into the frustum and usually has unit length. `n · p + d` is then the signed distance from the plane, and it is positive inside.",
+    "`setFromViewProjection(m, depthRange = \"negative-one-to-one\")` takes the matrix `projection * view`. `depthRange` must be the value with which the projection was built.",
+    "`set` takes six `Plane` objects in the same order, with normals that point inward. It normalizes them.",
+    "A point on a plane is inside.",
+    "The sphere and box tests are conservative. `false` is a proof that the volume is outside one plane. `true` can also occur for a volume near a corner that is outside the frustum.",
+    "A `NaN` in the center or the radius of a sphere gives `true`. For a box, a plane whose test uses a `NaN` coordinate accepts the box, but another plane can still reject it. A plane whose normal has no length becomes `(0, 0, 0, Infinity)`, which accepts everything.",
+    "A new `Frustum` has only zeros in `planes`, and it accepts every point.",
+    "The class stores no matrix. Call `setFromViewProjection` again after the camera changes."
+  ],
+  "exampleImports": "import { Frustum, Matrix4, Vector3, Plane, Box3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test points against a camera at the origin that looks along -Z, with near = 1 and far = 10.",
+      "input": "const projection = new Matrix4().setPerspective(Math.PI / 2, 1, 1, 10);\nconst frustum = new Frustum().setFromViewProjection(projection);\nconst results = [-5, -0.5, 5].map((z) => frustum.containsPoint(new Vector3(0, 0, z)));\nconsole.log(results);\nassert.deepEqual(results, [true, false, false]);",
+      "output": "[true,false,false]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Test spheres. A sphere that is only partly inside is accepted.",
+      "input": "const projection = new Matrix4().setPerspective(Math.PI / 2, 1, 1, 10);\nconst frustum = new Frustum().setFromViewProjection(projection);\nconst partly = frustum.intersectsSphere(new Vector3(0, 0, -11), 2);\nconst outside = frustum.intersectsSphere(new Vector3(0, 0, -13), 2);\nconsole.log(partly, outside);\nassert.equal(partly, true);\nassert.equal(outside, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Include the position of the camera. The view matrix is the inverse of the world matrix of the camera.",
+      "input": "const projection = new Matrix4().setPerspective(Math.PI / 2, 1, 1, 10);\nconst view = new Matrix4().makeTranslation(0, 0, 20).invert();\nconst frustum = new Frustum().setFromViewProjection(projection.clone().multiply(view));\nconst results = [15, 0].map((z) => frustum.containsPoint(new Vector3(0, 0, z)));\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test an axis-aligned box. The method takes the two corners.",
+      "input": "const projection = new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 10);\nconst frustum = new Frustum().setFromViewProjection(projection);\nconst near = new Box3(new Vector3(0.5, 0.5, -5), new Vector3(3, 3, -4));\nconst far = new Box3(new Vector3(1.5, 0, -5), new Vector3(3, 3, -4));\nconst results = [near, far].map((box) => frustum.intersectsBox(box.min, box.max));\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set the planes directly. A normal that does not have unit length is normalized.",
+      "input": "const frustum = new Frustum().set(\n  new Plane(new Vector3(2, 0, 0), 2),\n  new Plane(new Vector3(-1, 0, 0), 1),\n  new Plane(new Vector3(0, 1, 0), 1),\n  new Plane(new Vector3(0, -1, 0), 1),\n  new Plane(new Vector3(0, 0, -1), 1),\n  new Plane(new Vector3(0, 0, 1), 1),\n);\nconst left = Array.from(frustum.planes.slice(0, 4));\nconsole.log(left, frustum.containsPoint(new Vector3(1, 1, 1)));\nassert.deepEqual(left, [1, 0, 0, 1]);\nassert.equal(frustum.containsPoint(new Vector3(1, 1, 1)), true);",
+      "output": "[1,0,0,1] true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each plane gives a signed distance. The near plane is the fifth group.",
+      "input": "const projection = new Matrix4().setPerspective(Math.PI / 2, 1, 1, 10);\nconst [nx, ny, nz, d] = new Frustum().setFromViewProjection(projection).planes.slice(16, 20);\nconst distance = (p) => nx * p.x + ny * p.y + nz * p.z + d;\nconst values = [distance(new Vector3(0, 0, -3)), distance(new Vector3(0, 0, 0))];\nconsole.log(values.map((value) => value.toFixed(3)).join(' '));\nassert.ok(Math.abs(values[0] - 2) < 1e-9 && Math.abs(values[1] + 1) < 1e-9);",
+      "output": "2.000 -1.000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`containsPoint(p)` gives the same result as `intersectsSphere(p, 0)`.",
+      "input": "const frustum = new Frustum().setFromViewProjection(new Matrix4().setPerspective(1, 1, 1, 10));\nconst points = [new Vector3(0, 0, -2), new Vector3(4, 0, -2), new Vector3(0, 0, -20)];\nconst same = points.every((p) => frustum.containsPoint(p) === frustum.intersectsSphere(p, 0));\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A sphere near a corner can be accepted although it does not touch the frustum. Here the distance from the corner edge is 1.4142 and the radius is 1.2.",
+      "input": "const frustum = new Frustum().setFromViewProjection(new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 2));\nconst center = new Vector3(2, 2, -1);\nconst accepted = frustum.intersectsSphere(center, 1.2);\nconst distance = center.distanceTo(new Vector3(1, 1, -1));\nconsole.log(accepted, distance.toFixed(4));\nassert.equal(accepted, true);\nassert.ok(distance > 1.2);\nassert.equal(distance.toFixed(4), '1.4142');",
+      "output": "true 1.4142",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A frustum that you did not set accepts everything, and so does a `NaN` position.",
+      "input": "const unset = new Frustum().containsPoint(new Vector3(99, 99, 99));\nconst ready = new Frustum().setFromViewProjection(new Matrix4().setPerspective(1, 1, 1, 10));\nconst unknown = ready.intersectsSphere(new Vector3(NaN, 0, 0), 1);\nconsole.log(unset, unknown);\nassert.equal(unset, true);\nassert.equal(unknown, true);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A box with a `NaN` coordinate can still be rejected. Here `min.x` is `NaN` in both boxes, but the first box is above the top plane.",
+      "input": "const frustum = new Frustum().setFromViewProjection(new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 10));\nconst above = frustum.intersectsBox(new Vector3(NaN, 5, -5), new Vector3(1, 6, -4));\nconst level = frustum.intersectsBox(new Vector3(NaN, 0, -5), new Vector3(1, 1, -4));\nconsole.log(above, level);\nassert.equal(above, false);\nassert.equal(level, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`intersectsBox` does not take a `Box3`. A call with one argument throws a `TypeError`.",
+      "input": "const box = new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1));\nlet name = '';\ntry {\n  new Frustum().intersectsBox(box);\n} catch (e) {\n  name = e.name;\n}\nconsole.log(name);\nassert.equal(name, 'TypeError');",
+      "output": "TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Matrix4", "DepthRange", "Plane", "Sphere", "Box3"],
+  "members": {
+    "planes": "The six planes as 24 numbers, `(nx, ny, nz, d)` for each plane, in the order left, right, bottom, top, near, far. The array object is never replaced.",
+    "set": "Sets the planes from six `Plane` objects in the order left, right, bottom, top, near, far, and normalizes them.",
+    "copy": "Copies the six planes of another frustum.",
+    "clone": "Returns an independent frustum with the same planes.",
+    "setFromViewProjection": "Calculates the six planes from the matrix `projection * view`.",
+    "intersectsSphere": "Returns false when the sphere is fully outside one plane, and true in all other cases.",
+    "containsPoint": "Returns true when the point is inside or on all six planes.",
+    "intersectsBox": "Returns false when the box from `min` to `max` is fully outside one plane, and true in all other cases."
+  }
+}

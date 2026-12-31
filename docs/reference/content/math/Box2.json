@@ -1,0 +1,119 @@
+{
+  "usage": "new Box2(min = (Infinity, Infinity), max = (-Infinity, -Infinity))",
+  "definition": "`Box2` is a mutable 2D axis-aligned box, given by its lower corner `min` and its upper corner `max`. The edges are part of the box.",
+  "otherImports": [
+    "import { Box2 } from 'fourJS/math';",
+    "import { Box2 } from '@fourjs/math';"
+  ],
+  "details": [
+    "Without arguments the box is empty: `min` is positive infinity and `max` is negative infinity. The first point that you add to this default empty box sets both corners.",
+    "A box is empty when `min` is larger than `max` on an axis. A box with zero size is not empty, and it contains its point. Call `makeEmpty` before you collect points in a box that is empty for another reason, such as a negative margin.",
+    "The constructor keeps the vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "Methods that change the box return the receiver. `getCenter`, `getSize`, `getParameter` and `clampPoint` write into a target vector and return that vector.",
+    "For an empty box, `getCenter` and `getSize` give `(0, 0)`. `distanceToPoint` gives `Infinity` for the default empty box.",
+    "`intersect` gives the default empty box when the two boxes have no common point. Boxes that only touch have an intersection with zero width or height, which is not empty.",
+    "`getParameter` gives `(0, 0)` at `min` and `(1, 1)` at `max`. It divides by the size, so an axis with zero size gives a value that is not finite.",
+    "The class has no `onChanged` hook. The hooks of the two corner vectors still run, because the methods change these vectors through `Vector2` methods."
+  ],
+  "exampleImports": "import { Box2, Vector2, Rectangle2 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the bounds of a set of points.",
+      "input": "const box = new Box2().setFromPoints([new Vector2(1, 5), new Vector2(4, 2), new Vector2(-1, 3)]);\nconsole.log(box.min.toArray(), box.max.toArray());\nassert.deepEqual(box.min.toArray(), [-1, 2]);\nassert.deepEqual(box.max.toArray(), [4, 5]);",
+      "output": "[-1,2] [4,5]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Test points against a box. A point on an edge is inside.",
+      "input": "const box = new Box2().setFromCenterAndSize(new Vector2(0, 0), new Vector2(4, 2));\nconst corner = box.containsPoint(new Vector2(2, 1));\nconst outside = box.containsPoint(new Vector2(2.1, 0));\nconsole.log(corner, outside);\nassert.equal(corner, true);\nassert.equal(outside, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the closest point of the box and the distance to it.",
+      "input": "const box = new Box2(new Vector2(0, 0), new Vector2(2, 2));\nconst p = new Vector2(5, 6);\nconst closest = box.clampPoint(p, new Vector2()).toArray();\nconst distance = box.distanceToPoint(p);\nconsole.log(closest, distance);\nassert.deepEqual(closest, [2, 2]);\nassert.equal(distance, 5);",
+      "output": "[2,2] 5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Combine two boxes.",
+      "input": "const a = new Box2(new Vector2(0, 0), new Vector2(4, 4));\nconst b = new Box2(new Vector2(2, 1), new Vector2(6, 3));\nconst common = a.clone().intersect(b);\nconst both = a.clone().union(b);\nconsole.log([...common.min, ...common.max], [...both.min, ...both.max]);\nassert.deepEqual([...common.min, ...common.max], [2, 1, 4, 3]);\nassert.deepEqual([...both.min, ...both.max], [0, 0, 6, 4]);",
+      "output": "[2,1,4,3] [0,0,6,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert a position to a fraction of the box size.",
+      "input": "const box = new Box2(new Vector2(10, 20), new Vector2(30, 60));\nconst fraction = box.getParameter(new Vector2(15, 60), new Vector2()).toArray();\nconsole.log(fraction);\nassert.deepEqual(fraction, [0.25, 1]);",
+      "output": "[0.25,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`getCenter` and `getSize` are the inverse of `setFromCenterAndSize`.",
+      "input": "const box = new Box2().setFromCenterAndSize(new Vector2(1, 2), new Vector2(6, 4));\nconst center = box.getCenter(new Vector2()).toArray();\nconst size = box.getSize(new Vector2()).toArray();\nconsole.log(center, size);\nassert.deepEqual(center, [1, 2]);\nassert.deepEqual(size, [6, 4]);",
+      "output": "[1,2] [6,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The upper edge belongs to a `Box2`, but not to a `Rectangle2` with the same size.",
+      "input": "const inBox = new Box2(new Vector2(0, 0), new Vector2(4, 4)).containsPoint(new Vector2(4, 4));\nconst inRectangle = new Rectangle2(0, 0, 4, 4).containsPoint(4, 4);\nconsole.log(inBox, inRectangle);\nassert.equal(inBox, true);\nassert.equal(inRectangle, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The constructor does not copy its arguments. A later change of the vector changes the box.",
+      "input": "const corner = new Vector2(1, 1);\nconst box = new Box2(new Vector2(0, 0), corner);\ncorner.x = 9;\nconsole.log(box.max.x);\nassert.equal(box.max.x, 9);",
+      "output": "9",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative margin can make a box empty. `getSize` then gives zero, not a negative size.",
+      "input": "const box = new Box2(new Vector2(0, 0), new Vector2(1, 1)).expandByScalar(-1);\nconst size = box.getSize(new Vector2()).toArray();\nconsole.log(box.isEmpty(), size);\nassert.equal(box.isEmpty(), true);\nassert.deepEqual(size, [0, 0]);",
+      "output": "true [0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every box contains the default empty box, and a box with finite corners does not intersect it.",
+      "input": "const box = new Box2(new Vector2(0, 0), new Vector2(1, 1));\nconst empty = new Box2();\nconst contains = box.containsBox(empty);\nconst intersects = box.intersectsBox(empty);\nconsole.log(contains, intersects);\nassert.equal(contains, true);\nassert.equal(intersects, false);",
+      "output": "true false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Box3", "Rectangle2", "Vector2"],
+  "members": {
+    "isBox2": "Always `true`. Identifies a 2D box.",
+    "min": "The lower corner. The constructor keeps the vector that you give it.",
+    "max": "The upper corner. The constructor keeps the vector that you give it.",
+    "set": "Copies two corners into the existing vectors.",
+    "setFromPoints": "Sets the box to the smallest box that contains all the points. Without points the box is empty.",
+    "setFromCenterAndSize": "Sets the box from its center and its full width and height.",
+    "clone": "Returns a new box with new corner vectors.",
+    "copy": "Copies the corners of another box.",
+    "makeEmpty": "Sets the box to the default empty box.",
+    "isEmpty": "Returns true when `min` is larger than `max` on an axis.",
+    "getCenter": "Writes the center to `target`, or `(0, 0)` for an empty box.",
+    "getSize": "Writes the width and height to `target`, or `(0, 0)` for an empty box.",
+    "expandByPoint": "Grows the box to contain a point.",
+    "expandByVector": "Moves both corners outward by a margin for each axis.",
+    "expandByScalar": "Moves both corners outward by one margin. A negative margin moves them inward.",
+    "containsPoint": "Returns true for a point inside the box or on an edge.",
+    "containsBox": "Returns true when, on each axis, the other box does not start below `min` or end above `max`.",
+    "getParameter": "Writes the position of a point relative to the box: 0 at `min` and 1 at `max` on each axis.",
+    "intersectsBox": "Returns true when the boxes overlap or touch.",
+    "clampPoint": "Writes the closest point of the box to `target`.",
+    "distanceToPoint": "Returns the distance from the box to a point, which is 0 inside the box.",
+    "intersect": "Reduces the box to the part that it has in common with another box.",
+    "union": "Grows the box to contain another box.",
+    "translate": "Moves both corners by an offset.",
+    "equals": "Returns true when both corners are exactly equal."
+  }
+}

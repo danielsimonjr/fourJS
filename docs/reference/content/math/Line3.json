@@ -1,0 +1,101 @@
+{
+  "usage": "new Line3(start = new Vector3(), end = new Vector3())",
+  "definition": "`Line3` is a mutable 3D line segment from `start` to `end`.",
+  "otherImports": [
+    "import { Line3 } from 'fourJS/math';",
+    "import { Line3 } from '@fourjs/math';"
+  ],
+  "details": [
+    "The constructor keeps the vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "A point on the line is `start + t * (end - start)`. `t` is 0 at `start` and 1 at `end`. `at(t, target)` does not limit `t`, so a value outside 0 to 1 gives a point outside the segment.",
+    "`getCenter`, `delta`, `at` and `closestPointToPoint` write into a target vector and return it.",
+    "`closestPointToPointParameter(p, clampToLine)` and `closestPointToPoint(p, clampToLine, target)` stay on the segment only when `clampToLine` is true. A segment with zero length gives the parameter 0.",
+    "`distanceSqToLine3(line, closestHere?, closestThere?)` returns the squared distance between two finite segments, and writes the closest points to the optional vectors. A segment with a length of 1e-8 or less acts as a point.",
+    "`applyMatrix4(m)` transforms both ends as points and divides by `w`.",
+    "`equals` compares the ends in order. A segment is not equal to the same segment with its ends exchanged."
+  ],
+  "exampleImports": "import { Line3, Vector3, Matrix4 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Length and midpoint of a segment.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(3, 4, 0));\nconst length = line.distance();\nconst center = line.getCenter(new Vector3()).toArray();\nconsole.log(length, center);\nassert.equal(length, 5);\nassert.deepEqual(center, [1.5, 2, 0]);",
+      "output": "5 [1.5,2,0]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Points at a parameter. A parameter of 2 is outside the segment.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(3, 4, 0));\nconst quarter = line.at(0.25, new Vector3()).toArray();\nconst beyond = line.at(2, new Vector3()).toArray();\nconsole.log(quarter, beyond);\nassert.deepEqual(quarter, [0.75, 1, 0]);\nassert.deepEqual(beyond, [6, 8, 0]);",
+      "output": "[0.75,1,0] [6,8,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the closest point, with and without the limit to the segment.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(10, 0, 0));\nconst p = new Vector3(15, 3, 0);\nconst onSegment = line.closestPointToPoint(p, true, new Vector3()).toArray();\nconst onLine = line.closestPointToPoint(p, false, new Vector3()).toArray();\nconsole.log(onSegment, onLine);\nassert.deepEqual(onSegment, [10, 0, 0]);\nassert.deepEqual(onLine, [15, 0, 0]);",
+      "output": "[10,0,0] [15,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the closest points of two segments that do not meet.",
+      "input": "const a = new Line3(new Vector3(0, 0, 0), new Vector3(10, 0, 0));\nconst b = new Line3(new Vector3(5, -5, 3), new Vector3(5, 5, 3));\nconst [onA, onB] = [new Vector3(), new Vector3()];\nconst squared = a.distanceSqToLine3(b, onA, onB);\nconsole.log(squared, onA.toArray(), onB.toArray());\nassert.equal(squared, 9);\nassert.deepEqual(onA.toArray(), [5, 0, 0]);\nassert.deepEqual(onB.toArray(), [5, 0, 3]);",
+      "output": "9 [5,0,0] [5,0,3]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform both ends with a matrix.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nline.applyMatrix4(new Matrix4().makeTranslation(0, 5, 0));\nconsole.log(line.start.toArray(), line.end.toArray());\nassert.deepEqual(line.start.toArray(), [0, 5, 0]);\nassert.deepEqual(line.end.toArray(), [1, 5, 0]);",
+      "output": "[0,5,0] [1,5,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`at` with the closest parameter gives the closest point. The vector to the point is then perpendicular to the segment.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));\nconst p = new Vector3(1, 7, 0);\nconst t = line.closestPointToPointParameter(p, true);\nconst closest = line.at(t, new Vector3());\nconst product = p.clone().sub(closest).dot(line.delta(new Vector3()));\nconsole.log(t, closest.toArray(), product);\nassert.equal(t, 0.25);\nassert.deepEqual(closest.toArray(), [1, 0, 0]);\nassert.equal(product, 0);",
+      "output": "0.25 [1,0,0] 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Without a value for `clampToLine`, the closest point can be outside the segment.",
+      "input": "const line = new Line3(new Vector3(0, 0, 0), new Vector3(10, 0, 0));\nconst t = line.closestPointToPointParameter(new Vector3(15, 3, 0));\nconsole.log(t);\nassert.equal(t, 1.5);",
+      "output": "1.5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`distanceSqToLine3` returns the squared distance.",
+      "input": "const a = new Line3(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst b = new Line3(new Vector3(0, 4, 0), new Vector3(1, 4, 0));\nconst squared = a.distanceSqToLine3(b);\nconst distance = Math.sqrt(squared);\nconsole.log(squared, distance);\nassert.equal(squared, 16);\nassert.equal(distance, 4);",
+      "output": "16 4",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The order of the ends is important for `equals`.",
+      "input": "const a = new Line3(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst b = new Line3(new Vector3(1, 0, 0), new Vector3(0, 0, 0));\nconst same = a.equals(b);\nconsole.log(same);\nassert.equal(same, false);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Ray", "Plane", "Capsule", "Vector3"],
+  "members": {
+    "start": "The start point. The constructor keeps the vector that you give it.",
+    "end": "The end point. The constructor keeps the vector that you give it.",
+    "set": "Copies two points into the existing vectors.",
+    "copy": "Copies the ends of another segment.",
+    "clone": "Returns a new segment with new end vectors.",
+    "equals": "Returns true when both ends are exactly equal, in the same order.",
+    "getCenter": "Writes the midpoint to `target`.",
+    "delta": "Writes the vector `end - start` to `target`.",
+    "distanceSq": "Returns the squared length of the segment.",
+    "distance": "Returns the length of the segment.",
+    "at": "Writes the point at the parameter `t` to `target`. The parameter is not limited.",
+    "closestPointToPointParameter": "Returns the parameter of the closest point to a given point. It is limited to 0 to 1 only when `clampToLine` is true.",
+    "closestPointToPoint": "Writes the closest point to a given point to `target`. It stays on the segment only when `clampToLine` is true.",
+    "distanceSqToLine3": "Returns the squared distance to another finite segment, and writes the two closest points to the optional vectors.",
+    "applyMatrix4": "Transforms both ends by a matrix, with division by `w`."
+  }
+}

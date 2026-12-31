@@ -1,0 +1,148 @@
+{
+  "usage": "new Matrix3(n11?, n12?, ..., n33?)",
+  "definition": "`Matrix3` is a mutable 3x3 matrix, stored in column-major order in a `Float64Array` of 9 elements, that represents linear 3D maps, normal matrices and homogeneous 2D transforms.",
+  "otherImports": [
+    "import { Matrix3 } from 'fourJS/math';",
+    "import { Matrix3 } from '@fourjs/math';"
+  ],
+  "details": [
+    "The constructor without arguments gives the identity. With nine arguments it reads them in row-major order, as `set` does. Any other number of arguments is ignored and gives the identity.",
+    "`elements[column * 3 + row]` is the storage order. The translation of a homogeneous 2D transform is in `elements[6]` and `elements[7]`. The array object is never replaced; only its contents change.",
+    "`set` and the constructor take row-major arguments. `fromArray`, `toArray` and `elements` use column-major order.",
+    "`a.multiply(b)` sets `a` to `a * b`, so the combined transform applies `b` first. `a.premultiply(b)` sets `a` to `b * a`. An operand can be the receiver.",
+    "`makeTranslation`, `makeRotation` and `makeScale` replace the matrix with a 2D transform. `translate`, `rotate` and `scale` add a transform that applies after the current one.",
+    "Angles are in radians. For a positive angle and +Y up, `makeRotation` is counter-clockwise, but `rotate` and `setUvTransform` are clockwise.",
+    "`setUvTransform(tx, ty, sx, sy, angle, cx, cy)` rotates about the center `(cx, cy)`, then scales about the same center, and then translates by `(tx, ty)`.",
+    "`invert()` inverts a matrix whose computed determinant is not 0. If the computed determinant is exactly 0, the matrix does not change and the hook does not run.",
+    "`setNormalFromMatrix4(m)` and `getNormalMatrix(m)` write the inverse transpose of the upper-left 3x3 part of `m`, which keeps normals perpendicular to surfaces after a non-uniform scale. For a determinant of exactly 0, `setNormalFromMatrix4` leaves the matrix unchanged and `getNormalMatrix` writes zeros.",
+    "`equals` compares exactly. `equalsApprox(m, epsilon = 1e-6)` uses an absolute tolerance for each element.",
+    "Mutating methods call the optional `onChanged` hook once, after the last write. A direct write to `elements` does not call it, and `copy` and `clone` do not copy it."
+  ],
+  "exampleImports": "import { Matrix3, Matrix4, Vector2, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The arguments are in row-major order, but the storage is in column-major order.",
+      "input": "const m = new Matrix3(1, 2, 3, 4, 5, 6, 7, 8, 10);\nconst determinant = m.determinant();\nconsole.log(m.elements, determinant);\nassert.deepEqual(Array.from(m.elements), [1, 4, 7, 2, 5, 8, 3, 6, 10]);\nassert.equal(determinant, -3);",
+      "output": "[1,4,7,2,5,8,3,6,10] -3",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Build a 2D transform and apply it to a point.",
+      "input": "const m = new Matrix3().makeScale(2, 3).translate(10, 20);\nconst p = new Vector2(1, 1).applyMatrix3(m).toArray();\nconsole.log(p);\nassert.deepEqual(p, [12, 23]);",
+      "output": "[12,23]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Build the normal matrix of a transform with a non-uniform scale. The translation has no effect.",
+      "input": "const model = new Matrix4().makeScale(2, 4, 1).setPosition(5, 6, 7);\nconst normal = new Matrix3().setNormalFromMatrix4(model);\nconsole.log(normal.elements);\nassert.deepEqual(Array.from(normal.elements), [0.5, 0, 0, 0, 0.25, 0, 0, 0, 1]);",
+      "output": "[0.5,0,0,0,0.25,0,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform texture coordinates. The center does not move when the translation is zero.",
+      "input": "const m = new Matrix3().setUvTransform(0, 0, 2, 2, Math.PI / 2, 0.5, 0.5);\nconst center = new Vector2(0.5, 0.5).applyMatrix3(m);\nconst corner = new Vector2(1, 0.5).applyMatrix3(m);\nconsole.log(center.x.toFixed(3), center.y.toFixed(3), corner.x.toFixed(3), corner.y.toFixed(3));\nassert.ok(Math.abs(center.x - 0.5) < 1e-12 && Math.abs(center.y - 0.5) < 1e-12);\nassert.ok(Math.abs(corner.x - 0.5) < 1e-12 && Math.abs(corner.y + 0.5) < 1e-12);",
+      "output": "0.500 0.500 0.500 -0.500",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the columns of the rotation part of a 4x4 matrix.",
+      "input": "const m = new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(Math.PI / 2));\nconst [x, y, z] = [new Vector3(), new Vector3(), new Vector3()];\nm.extractBasis(x, y, z);\nconst rows = [x, y, z].map((v) => v.toArray().map((c) => c.toFixed(1)).join(' '));\nconsole.log(rows.join(' | '));\nassert.ok(x.equalsApprox(new Vector3(0, 1, 0)));\nassert.ok(y.equalsApprox(new Vector3(-1, 0, 0)));\nassert.equal(z.toArray().join(' ') === '0 0 1', true);",
+      "output": "0.0 1.0 0.0 | -1.0 0.0 0.0 | 0.0 0.0 1.0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In a product, the right operand applies first.",
+      "input": "const move = new Matrix3().makeTranslation(10, 0);\nconst grow = new Matrix3().makeScale(2, 2);\nconst growFirst = new Vector2(1, 0).applyMatrix3(move.clone().multiply(grow)).x;\nconst moveFirst = new Vector2(1, 0).applyMatrix3(move.clone().premultiply(grow)).x;\nconsole.log(growFirst, moveFirst);\nassert.equal(growFirst, 12);\nassert.equal(moveFirst, 22);",
+      "output": "12 22",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The product of a matrix and its inverse is the identity.",
+      "input": "const m = new Matrix3(2, 1, 0, 0, 3, 1, 1, 0, 1);\nconst product = m.clone().invert().multiply(m);\nconst isIdentity = product.equalsApprox(new Matrix3(), 1e-12);\nconsole.log(isIdentity);\nassert.equal(isIdentity, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`makeRotation` and `rotate` turn in opposite directions for the same angle.",
+      "input": "const quarter = Math.PI / 2;\nconst made = new Vector2(1, 0).applyMatrix3(new Matrix3().makeRotation(quarter));\nconst added = new Vector2(1, 0).applyMatrix3(new Matrix3().rotate(quarter));\nconsole.log(made.y, added.y);\nassert.equal(made.y, 1);\nassert.equal(added.y, -1);",
+      "output": "1 -1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular matrix does not change, and `invert` does not report an error. Check the determinant first.",
+      "input": "const m = new Matrix3().makeScale(2, 0);\nlet calls = 0;\nm.onChanged = () => {\n  calls += 1;\n};\nconst before = m.toArray();\nm.invert();\nconst after = m.toArray();\nconsole.log(after, calls);\nassert.deepEqual(after, before);\nassert.equal(calls, 0);",
+      "output": "[2,0,0,0,0,0,0,0,1] 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The two normal-matrix methods treat a singular matrix differently. `setNormalFromMatrix4` keeps the old elements, and `getNormalMatrix` writes zeros.",
+      "input": "const flat = new Matrix4().makeScale(1, 1, 0);\nconst kept = new Matrix3().setNormalFromMatrix4(flat).elements[0];\nconst cleared = new Matrix3().getNormalMatrix(flat).elements[0];\nconsole.log(kept, cleared);\nassert.equal(kept, 1);\nassert.equal(cleared, 0);",
+      "output": "1 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`fromArray` takes column-major order, but `set` takes row-major order.",
+      "input": "const n = [1, 2, 3, 4, 5, 6, 7, 8, 9];\nconst same = new Matrix3().fromArray(n).equals(new Matrix3().set(...n));\nconst transposed = new Matrix3().fromArray(n).transpose().equals(new Matrix3().set(...n));\nconsole.log(same, transposed);\nassert.equal(same, false);\nassert.equal(transposed, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A constructor call that does not have nine arguments gives the identity without an error.",
+      "input": "const elements = new Matrix3(2, 0, 0, 2).toArray();\nconsole.log(elements);\nassert.deepEqual(elements, [1, 0, 0, 0, 1, 0, 0, 0, 1]);",
+      "output": "[1,0,0,0,1,0,0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Matrix4",
+    "Matrix2",
+    "Vector2",
+    "Vector3",
+    "writeNormalMatrixOrIdentity"
+  ],
+  "members": {
+    "elements": "The nine elements in column-major order. The array object is never replaced.",
+    "onChanged": "Optional hook that mutating methods call after the last write. `copy` and `clone` do not copy it.",
+    "isMatrix3": "Always `true`. Identifies a 3x3 matrix.",
+    "setFromMatrix4": "Same operation as `setFromMatrix4Upper3x3`.",
+    "makeTranslation": "Sets the matrix to a 2D translation. Takes a `Vector2` or two numbers.",
+    "makeRotation": "Sets the matrix to a 2D rotation by an angle in radians, counter-clockwise when the angle is positive.",
+    "makeScale": "Sets the matrix to a 2D scale.",
+    "setUvTransform": "Sets the matrix to a texture-coordinate transform: a clockwise rotation and a scale about `(cx, cy)`, then a translation by `(tx, ty)`.",
+    "toArray": "Writes the elements in column-major order to `target` at `offset`, or to a new array, and returns that array.",
+    "extractBasis": "Writes the three columns to three vectors. The matrix does not change.",
+    "transposeIntoArray": "Writes the transpose, in column-major order, to an array. The matrix does not change.",
+    "scale": "Adds a 2D scale that applies after the current transform.",
+    "rotate": "Adds a 2D rotation that applies after the current transform. A positive angle in radians is clockwise.",
+    "translate": "Adds a 2D translation that applies after the current transform.",
+    "set": "Sets the nine elements from row-major arguments.",
+    "multiplyScalar": "Multiplies every element by a number.",
+    "equals": "Returns true when all elements are exactly equal.",
+    "identity": "Sets the matrix to the identity.",
+    "copy": "Copies the elements of `m`. The hook of `m` is not copied.",
+    "fromArray": "Reads nine consecutive numbers in column-major order, starting at `offset`.",
+    "clone": "Returns a new matrix with the same elements and no hook, made with the constructor of the receiver.",
+    "multiply": "Sets the matrix to `this * m`, so the result applies `m` first.",
+    "premultiply": "Sets the matrix to `m * this`, so the result applies `m` last.",
+    "multiplyMatrices": "Sets the matrix to `left * right`. Either operand can be the receiver.",
+    "determinant": "Returns the determinant.",
+    "invert": "Inverts the matrix. When the computed determinant is exactly 0, the matrix does not change and the hook does not run.",
+    "transpose": "Exchanges rows and columns.",
+    "setFromMatrix4Upper3x3": "Copies the upper-left 3x3 part of a 4x4 matrix. The translation is ignored.",
+    "setNormalFromMatrix4": "Writes the inverse transpose of the upper-left 3x3 part of `m`. When its determinant is exactly 0, the matrix does not change and the hook does not run.",
+    "getNormalMatrix": "Writes the inverse transpose of the upper-left 3x3 part of `m`, or zeros when its determinant is exactly 0.",
+    "equalsApprox": "Returns true when each element differs by at most `epsilon`, which defaults to 1e-6."
+  }
+}

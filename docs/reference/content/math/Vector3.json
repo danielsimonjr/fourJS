@@ -1,0 +1,144 @@
+{
+  "usage": "new Vector3(x = 0, y = 0, z = 0)",
+  "definition": "`Vector3` is a mutable vector with the numeric fields `x`, `y` and `z`, used for positions, directions and scales in a right-handed world in which +Y is up.",
+  "otherImports": [
+    "import { Vector3 } from 'fourJS/math';",
+    "import { Vector3 } from '@fourjs/math';"
+  ],
+  "details": [
+    "A method that produces a vector writes into the receiver and returns it, so calls can be chained. `clone()` is the only method that constructs another vector; it uses the constructor of the receiver, so a subclass instance gives a subclass instance.",
+    "Scalar queries do not change the vector. These include `dot`, `length`, `lengthSq`, `distanceTo`, `angleTo`, `manhattanLength`, `equals` and `equalsApprox`.",
+    "`set(x, y)` with two arguments keeps the current `z`.",
+    "The operands can be the receiver itself: for components of ordinary size, `v.cross(v)` gives zero, and `v.multiply(v)` squares each component.",
+    "Several names do the same operation: `scale` and `multiplyScalar`, `addScaled` and `addScaledVector`, `distanceToSq` and `distanceToSquared`.",
+    "`applyMatrix4(m)` transforms a point by an affine matrix and ignores the bottom row. `transformDirection(m)` uses only the upper-left 3x3 part and does not normalize the result. `applyProjection(m)` uses the full matrix and divides by `w`; when `w` is 0 the result is `(0, 0, 0)`.",
+    "`applyQuaternion(q)` rotates the vector and assumes that `q` has unit length.",
+    "`normalize()` leaves a zero vector at zero. The test uses the squared length, so a component of about 1.34e154 or more overflows and every finite component becomes 0, and a vector with every component below about 1.57e-162 is left unchanged.",
+    "`setFromSphericalCoords(radius, phi, theta)` measures `phi` from +Y and `theta` from +Z toward +X. `setFromCylindricalCoords(radius, theta, y)` uses the same `theta`. All angles are in radians.",
+    "`angleTo(v)` returns an unsigned angle in radians, and π/2 when either vector is zero.",
+    "`equalsApprox(v, epsilon = 1e-6)` compares each component with an absolute tolerance. `equals` compares exactly.",
+    "`getComponent` and `setComponent` throw `Error: index is out of range: <index>` for an index other than 0, 1 or 2.",
+    "Mutating methods call the optional `onChanged` hook after they write. A direct field write such as `v.x = 1` does not call it, and `copy` and `clone` do not copy it."
+  ],
+  "exampleImports": "import { Vector3, Matrix4, Quaternion } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct a vector, and combine it with another one in place.",
+      "input": "const v = new Vector3(1, 2, 3);\nv.add(new Vector3(1, 0, 0)).scale(2);\nconsole.log(v.x, v.y, v.z);\nassert.deepEqual(v.toArray(), [4, 4, 6]);",
+      "output": "4 4 6",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Length, dot product and right-handed cross product.",
+      "input": "console.log(new Vector3(3, 4, 0).length());\nconsole.log(new Vector3(1, 2, 3).dot(new Vector3(4, 5, 6)));\nconst logged1 = new Vector3(1, 0, 0).cross(new Vector3(0, 1, 0)).toArray();\nconsole.log(logged1);\nassert.equal(new Vector3(3, 4, 0).length(), 5);\nassert.equal(new Vector3(1, 2, 3).dot(new Vector3(4, 5, 6)), 32);\nassert.deepEqual(new Vector3(1, 0, 0).cross(new Vector3(0, 1, 0)).toArray(), [0, 0, 1]);",
+      "output": "5\n32\n[0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform the same components as a point and as a direction. Only the point takes the translation.",
+      "input": "const m = new Matrix4().makeTranslation(10, 0, 0).scale(new Vector3(2, 2, 2));\nconst logged1 = new Vector3(1, 0, 0).applyMatrix4(m).toArray();\nconsole.log(logged1);\nconst logged2 = new Vector3(1, 0, 0).transformDirection(m).toArray();\nconsole.log(logged2);\nassert.deepEqual(new Vector3(1, 0, 0).applyMatrix4(m).toArray(), [12, 0, 0]);\nassert.deepEqual(new Vector3(1, 0, 0).transformDirection(m).toArray(), [2, 0, 0]);",
+      "output": "[12,0,0]\n[2,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Rotate a vector with a unit quaternion. A quarter turn about +Z takes +X to +Y.",
+      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);\nconst logged1 = new Vector3(1, 0, 0).applyQuaternion(q).toArray().map((c) => Math.round(c));\nconsole.log(logged1);\nassert.ok(new Vector3(1, 0, 0).applyQuaternion(q).equalsApprox(new Vector3(0, 1, 0)));",
+      "output": "[0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Interpolate, clamp and limit the length.",
+      "input": "const logged1 = new Vector3(0, 0, 0).lerp(new Vector3(10, 20, 30), 0.5).toArray();\nconsole.log(logged1);\nconst logged2 = new Vector3(-5, 0.5, 5).clampScalar(0, 1).toArray();\nconsole.log(logged2);\nconst logged3 = new Vector3(0, 0, 10).clampLength(0, 4).toArray();\nconsole.log(logged3);\nassert.deepEqual(new Vector3(0, 0, 0).lerp(new Vector3(10, 20, 30), 0.5).toArray(), [5, 10, 15]);\nassert.deepEqual(new Vector3(-5, 0.5, 5).clampScalar(0, 1).toArray(), [0, 0.5, 1]);\nassert.deepEqual(new Vector3(0, 0, 10).clampLength(0, 4).toArray(), [0, 0, 4]);",
+      "output": "[5,10,15]\n[0,0.5,1]\n[0,0,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert from spherical coordinates. The azimuth goes from +Z toward +X.",
+      "input": "const show = (v) => v.toArray().map((c) => Math.abs(c).toFixed(3)).join(' ');\nconst logged1 = show(new Vector3().setFromSphericalCoords(2, 0, 0));\nconsole.log(logged1);\nconst logged2 = show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, 0));\nconsole.log(logged2);\nconst logged3 = show(new Vector3().setFromSphericalCoords(2, Math.PI / 2, Math.PI / 2));\nconsole.log(logged3);\nconst at = (phi, theta) => new Vector3().setFromSphericalCoords(2, phi, theta);\nassert.ok(at(0, 0).equalsApprox(new Vector3(0, 2, 0)));\nassert.ok(at(Math.PI / 2, 0).equalsApprox(new Vector3(0, 0, 2)));\nassert.ok(at(Math.PI / 2, Math.PI / 2).equalsApprox(new Vector3(2, 0, 0)));",
+      "output": "0.000 2.000 0.000\n0.000 0.000 2.000\n2.000 0.000 0.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read and write packed storage, and iterate over the components.",
+      "input": "const packed = new Float32Array(6);\nnew Vector3(1, 2, 3).toArray(packed, 3);\nconsole.log(packed);\nconst logged1 = [...new Vector3().fromArray(packed, 3)];\nconsole.log(logged1);\nassert.deepEqual(Array.from(packed), [0, 0, 0, 1, 2, 3]);\nassert.deepEqual([...new Vector3().fromArray(packed, 3)], [1, 2, 3]);",
+      "output": "[0,0,0,1,2,3]\n[1,2,3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Methods return the receiver. Use `clone` to keep the original.",
+      "input": "const a = new Vector3(1, 1, 1);\nconst b = a.clone().scale(3);\nconst scaled = a.scale(2);\nconst logged1 = scaled === a;\nconst logged2 = a.toArray();\nconst logged3 = b.toArray();\nconsole.log(logged1, logged2, logged3);\nassert.deepEqual(a.toArray(), [2, 2, 2]);\nassert.deepEqual(b.toArray(), [3, 3, 3]);",
+      "output": "true [2,2,2] [3,3,3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A cross product is perpendicular to both operands.",
+      "input": "const a = new Vector3(1, 2, 3);\nconst b = new Vector3(-2, 0, 5);\nconst n = a.clone().cross(b);\nconsole.log(n.toArray(), n.dot(a), n.dot(b));\nassert.deepEqual(n.toArray(), [10, -11, 4]);\nassert.equal(n.dot(a), 0);\nassert.equal(n.dot(b), 0);",
+      "output": "[10,-11,4] 0 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The projections on a vector and on the plane perpendicular to it add up to the original.",
+      "input": "const v = new Vector3(3, 4, 5);\nconst up = new Vector3(0, 2, 0);\nconst along = v.clone().projectOnVector(up);\nconst across = v.clone().projectOnPlane(up);\nconst logged1 = along.toArray();\nconst logged2 = across.toArray();\nconst logged3 = along.clone().add(across).equals(v);\nconsole.log(logged1, logged2, logged3);\nassert.deepEqual(v.clone().projectOnVector(up).toArray(), [0, 4, 0]);\nassert.deepEqual(across.toArray(), [3, 0, 5]);\nassert.ok(along.clone().add(across).equals(v));\nassert.deepEqual(along.toArray(), [0, 4, 0]);",
+      "output": "[0,4,0] [3,0,5] true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`onChanged` runs once for each mutating method, but not for a direct field write.",
+      "input": "const v = new Vector3(0, 3, 0);\nlet calls = 0;\nv.onChanged = () => {\n  calls += 1;\n};\nv.normalize();\nv.set(1, 2, 3);\nv.x = 9;\nconst logged1 = calls;\nconst logged2 = v.clone().onChanged === undefined;\nconsole.log(logged1, logged2);\nassert.equal(calls, 2);\nassert.equal(v.clone().onChanged, undefined);",
+      "output": "2 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Methods change the receiver. An expression such as `a.sub(b)` does not leave `a` as it was.",
+      "input": "const a = new Vector3(5, 5, 5);\nconst b = new Vector3(1, 2, 3);\nconst distance = a.sub(b).length();\nconsole.log(distance.toFixed(4), a.toArray());\nassert.equal(distance.toFixed(4), \"5.3852\");\nassert.deepEqual(a.toArray(), [4, 3, 2]);",
+      "output": "5.3852 [4,3,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`normalize` does not always give a unit vector. A zero vector stays zero, and a very large vector overflows to zero.",
+      "input": "const logged1 = new Vector3(0, 0, 0).normalize().toArray();\nconsole.log(logged1);\nconst logged2 = new Vector3(1e200, 0, 0).normalize().toArray();\nconsole.log(logged2);\nassert.deepEqual(new Vector3(0, 0, 0).normalize().toArray(), [0, 0, 0]);\nassert.deepEqual(new Vector3(1e200, 0, 0).normalize().toArray(), [0, 0, 0]);",
+      "output": "[0,0,0]\n[0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`divideScalar` multiplies by the reciprocal, so an exact quotient can have a rounding error. Division by zero does not throw.",
+      "input": "const logged1 = new Vector3(49, 0, 0).divideScalar(49).x;\nconsole.log(logged1);\nconst logged2 = new Vector3(1, 0, 0).divideScalar(0).toArray().map(String).join(' ');\nconsole.log(logged2);\nassert.equal(new Vector3(49, 0, 0).divideScalar(49).x, 0.9999999999999999);\nassert.deepEqual(new Vector3(1, 0, 0).divideScalar(0).toArray(), [Infinity, NaN, NaN]);",
+      "output": "0.9999999999999999\nInfinity NaN NaN",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`applyMatrix4` does not do a perspective divide. Use `applyProjection` for a projection matrix.",
+      "input": "const projection = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);\nconst logged1 = new Vector3(0, 0, -3).applyMatrix4(projection).z;\nconsole.log(logged1);\nconst logged2 = new Vector3(0, 0, -3).applyProjection(projection).z;\nconsole.log(logged2);\nassert.equal(new Vector3(0, 0, -3).applyMatrix4(projection).z, 3);\nassert.equal(new Vector3(0, 0, -3).applyProjection(projection).z, 1);",
+      "output": "3\n1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An index other than 0, 1 or 2 throws.",
+      "input": "try {\n  new Vector3().getComponent(3);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nassert.throws(() => new Vector3().getComponent(3), { name: \"Error\", message: \"index is out of range: 3\" });",
+      "output": "Error: index is out of range: 3",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Quaternion", "Matrix4", "ColorRGB"],
+  "members": {
+    "x": "The X component. The constructor defaults it to 0. `getComponent(0)` reads it. A direct write such as `v.x = 1` does not call `onChanged`.",
+    "y": "The Y component. The constructor defaults it to 0. `getComponent(1)` reads it. A direct write does not call `onChanged`.",
+    "z": "The Z component. The constructor defaults it to 0. `getComponent(2)` reads it. A direct write does not call `onChanged`."
+  }
+}

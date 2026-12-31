@@ -1,0 +1,103 @@
+{
+  "usage": "new Capsule(start = (0, 0, 0), end = (0, 1, 0), radius = 1)",
+  "definition": "`Capsule` is a mutable solid that contains every point within `radius` of the segment from `start` to `end`. The surface is part of the capsule.",
+  "otherImports": [
+    "import { Capsule } from 'fourJS/math';",
+    "import { Capsule } from '@fourjs/math';"
+  ],
+  "details": [
+    "`start` and `end` are the centers of the two round ends. The total length is the length of the segment plus two times the radius.",
+    "The segment is the `Line3` object `axis`. Read the ends from `axis.start` and `axis.end`.",
+    "The constructor keeps the two vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "When the two ends are the same point, the capsule is a sphere.",
+    "A negative radius means an empty capsule. All its tests give false, and its bounding box is empty.",
+    "`intersectsCapsule` and `intersectsBox` include contact at one point. `intersectsBox` measures the distance to the edges and corners of the box, not to an enlarged box.",
+    "The class has no method that applies a matrix. Transform the ends and set the radius yourself."
+  ],
+  "exampleImports": "import { Capsule, Vector3, Box3, Sphere } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test points against a vertical capsule. The round end goes 0.5 past the end of the segment.",
+      "input": "const capsule = new Capsule(new Vector3(0, 0, 0), new Vector3(0, 2, 0), 0.5);\nconst points = [new Vector3(0.5, 1, 0), new Vector3(0, 2.5, 0), new Vector3(0, 2.6, 0)];\nconst results = points.map((p) => capsule.containsPoint(p));\nconsole.log(results);\nassert.deepEqual(results, [true, true, false]);",
+      "output": "[true,true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Get the bounding box.",
+      "input": "const capsule = new Capsule(new Vector3(0, 0, 0), new Vector3(0, 2, 0), 0.5);\nconst box = capsule.getBoundingBox(new Box3());\nconsole.log(box.min.toArray(), box.max.toArray());\nassert.deepEqual(box.min.toArray(), [-0.5, -0.5, -0.5]);\nassert.deepEqual(box.max.toArray(), [0.5, 2.5, 0.5]);",
+      "output": "[-0.5,-0.5,-0.5] [0.5,2.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test two parallel capsules. Contact at a distance of exactly two radii is an intersection.",
+      "input": "const at = (x) => new Capsule(new Vector3(x, 0, 0), new Vector3(x, 2, 0), 0.5);\nconst results = [1, 1.1].map((x) => at(0).intersectsCapsule(at(x)));\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test a box. Near a corner of the box, the test uses the distance to the corner.",
+      "input": "const box = new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1));\nconst at = (x, y) => new Capsule(new Vector3(x, y, 0.5), new Vector3(x, y, 0.5), 1);\nconst results = [at(2, 0.5), at(1.75, 1.75)].map((c) => c.intersectsBox(box));\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Move a capsule.",
+      "input": "const capsule = new Capsule(new Vector3(0, 0, 0), new Vector3(0, 2, 0), 0.5).translate(new Vector3(3, 0, 0));\nconst center = capsule.getCenter(new Vector3()).toArray();\nconsole.log(center);\nassert.deepEqual(center, [3, 1, 0]);",
+      "output": "[3,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The total length is the length of the segment plus two times the radius.",
+      "input": "const capsule = new Capsule(new Vector3(0, 0, 0), new Vector3(0, 2, 0), 0.5);\nconst height = capsule.getBoundingBox(new Box3()).getSize(new Vector3()).y;\nconst expected = capsule.axis.distance() + 2 * capsule.radius;\nconsole.log(height, expected);\nassert.equal(height, 3);\nassert.equal(expected, 3);",
+      "output": "3 3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A capsule with equal ends contains the same points as a sphere.",
+      "input": "const center = new Vector3(1, 1, 1);\nconst capsule = new Capsule(center.clone(), center.clone(), 2);\nconst sphere = new Sphere(center.clone(), 2);\nconst points = [new Vector3(3, 1, 1), new Vector3(3, 3, 1), new Vector3(0, 0, 0)];\nconst inside = points.map((p) => capsule.containsPoint(p));\nconst same = points.every((p, i) => sphere.containsPoint(p) === inside[i]);\nconsole.log(inside, same);\nassert.deepEqual(inside, [true, false, true]);\nassert.equal(same, true);",
+      "output": "[true,false,true] true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The constructor does not copy the end vectors. A later change of a vector changes the capsule.",
+      "input": "const end = new Vector3(0, 1, 0);\nconst capsule = new Capsule(new Vector3(0, 0, 0), end, 0.5);\nend.y = 5;\nconsole.log(capsule.axis.end.y);\nassert.equal(capsule.axis.end.y, 5);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A capsule with a negative radius is empty. It does not contain its own axis.",
+      "input": "const capsule = new Capsule(new Vector3(0, 0, 0), new Vector3(0, 1, 0), -1);\nconst contains = capsule.containsPoint(new Vector3(0, 0.5, 0));\nconst emptyBounds = capsule.getBoundingBox(new Box3()).isEmpty();\nconsole.log(contains, emptyBounds);\nassert.equal(contains, false);\nassert.equal(emptyBounds, true);",
+      "output": "false true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "capsuleTriangleContact",
+    "CapsuleTriangleContact",
+    "Line3",
+    "Sphere",
+    "Box3"
+  ],
+  "members": {
+    "axis": "The central segment, from the center of one round end to the center of the other.",
+    "radius": "The radius, in the length unit of the caller. A negative value means an empty capsule. The constructor defaults it to 1.",
+    "set": "Copies the two ends into the existing vectors and sets the radius.",
+    "copy": "Copies the ends and the radius of another capsule.",
+    "clone": "Returns a new capsule with new end vectors.",
+    "getCenter": "Writes the midpoint of the segment to `out`.",
+    "translate": "Moves both ends by an offset.",
+    "getBoundingBox": "Writes the axis-aligned box around the capsule to `out`.",
+    "containsPoint": "Returns true for a point inside the capsule or on its surface.",
+    "intersectsCapsule": "Returns true when two capsules overlap or touch.",
+    "intersectsBox": "Returns true when the capsule and an axis-aligned box overlap or touch."
+  }
+}

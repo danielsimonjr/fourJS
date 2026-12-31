@@ -1,0 +1,132 @@
+{
+  "usage": "new Plane(normal = new Vector3(1, 0, 0), constant = 0)",
+  "definition": "`Plane` is a mutable oriented plane that contains every point `p` with `normal · p + constant = 0`.",
+  "otherImports": [
+    "import { Plane } from 'fourJS/math';",
+    "import { Plane } from '@fourjs/math';"
+  ],
+  "details": [
+    "For a unit normal, `constant` is minus the signed distance from the origin to the plane along the normal. The plane y = 3 with the normal +Y has the constant -3.",
+    "`distanceToPoint` is positive on the side to which the normal points. `distanceToPoint` and `projectPoint` also accept a normal that does not have unit length, unless its squared length underflows or overflows.",
+    "`setFromCoplanarPoints(a, b, c)` makes a normal by the right-hand rule. The normal usually has unit length: the points are counter-clockwise when the normal points toward you. When the calculated cross product is exactly zero, the normal is zero. Points on one line can give this result, but with fractional coordinates rounding can give a meaningless unit normal instead.",
+    "`intersectLine(line, target)` tests the finite segment. It writes the point and returns `target`, or returns `null`. When the segment lies in the plane, the result is its start point.",
+    "`intersectsLine(line, includeContact = true)` returns a boolean. When `includeContact` is false, the ends must be on opposite sides of the plane.",
+    "`applyMatrix4(m)` is for an affine matrix. It transforms the normal with the inverse transpose and usually gives a unit normal. A singular matrix gives a zero normal. A very small or very large scale can also give a zero or `NaN` normal.",
+    "The constructor keeps the normal vector that you give it. `set`, `copy` and `fromJSON` copy the coordinates into the existing vector.",
+    "`equals` compares the numbers. The same plane with a scaled or opposite normal is not equal."
+  ],
+  "exampleImports": "import { Plane, Vector3, Line3, Matrix4, Box3, Sphere } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Make the plane y = 3 and measure signed distances.",
+      "input": "const plane = new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), new Vector3(5, 3, 0));\nconst above = plane.distanceToPoint(new Vector3(0, 5, 0));\nconst below = plane.distanceToPoint(new Vector3(0, 0, 0));\nconsole.log(plane.constant, above, below);\nassert.equal(plane.constant, -3);\nassert.equal(above, 2);\nassert.equal(below, -3);",
+      "output": "-3 2 -3",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Make a plane from three points. The points are counter-clockwise when you look from +Z.",
+      "input": "const plane = new Plane().setFromCoplanarPoints(new Vector3(0, 0, 1), new Vector3(1, 0, 1), new Vector3(0, 1, 1));\nconsole.log(plane.normal.toArray(), plane.constant);\nassert.deepEqual(plane.normal.toArray(), [0, 0, 1]);\nassert.equal(plane.constant, -1);",
+      "output": "[0,0,1] -1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Project a point, and find where a segment crosses the plane.",
+      "input": "const plane = new Plane(new Vector3(0, 1, 0), -1);\nconst projected = plane.projectPoint(new Vector3(2, 5, 3), new Vector3()).toArray();\nconst crossing = plane.intersectLine(new Line3(new Vector3(0, 0, 0), new Vector3(0, 4, 0)), new Vector3()).toArray();\nconst miss = plane.intersectLine(new Line3(new Vector3(0, 2, 0), new Vector3(0, 4, 0)), new Vector3());\nconsole.log(projected, crossing, miss);\nassert.deepEqual(projected, [2, 1, 3]);\nassert.deepEqual(crossing, [0, 1, 0]);\nassert.equal(miss, null);",
+      "output": "[2,1,3] [0,1,0] null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test a box and spheres. Contact is an intersection.",
+      "input": "const plane = new Plane(new Vector3(0, 1, 0), -1);\nconst box = plane.intersectsBox(new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1)));\nconst spheres = [1, 2].map((radius) => plane.intersectsSphere(new Sphere(new Vector3(0, 3, 0), radius)));\nconsole.log(box, spheres);\nassert.equal(box, true);\nassert.deepEqual(spheres, [false, true]);",
+      "output": "true [false,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform a plane. A scale of 2 along Y moves y = 1 to y = 2.",
+      "input": "const plane = new Plane(new Vector3(0, 1, 0), -1).applyMatrix4(new Matrix4().makeScale(1, 2, 1));\nconsole.log(plane.normal.toArray(), plane.constant);\nassert.deepEqual(plane.normal.toArray(), [0, 1, 0]);\nassert.equal(plane.constant, -2);",
+      "output": "[0,1,0] -2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A normal that does not have unit length describes the same plane and gives the same distance.",
+      "input": "const scaled = new Plane(new Vector3(0, 2, 0), -6);\nconst before = scaled.distanceToPoint(new Vector3(0, 5, 0));\nconst unit = scaled.clone().normalize();\nconst after = unit.distanceToPoint(new Vector3(0, 5, 0));\nconsole.log(before, after, unit.normal.y, unit.constant);\nassert.deepEqual([before, after], [2, 2]);\nassert.equal(unit.normal.y, 1);\nassert.equal(unit.constant, -3);",
+      "output": "2 2 1 -3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`negate` keeps the plane and changes the sign of every distance.",
+      "input": "const plane = new Plane(new Vector3(0, 0, 1), -2);\nconst p = new Vector3(1, 1, 5);\nconst distances = [plane.distanceToPoint(p), plane.clone().negate().distanceToPoint(p)];\nconsole.log(distances);\nassert.deepEqual(distances, [3, -3]);",
+      "output": "[3,-3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A segment that ends on the plane touches it but does not cross it.",
+      "input": "const plane = new Plane(new Vector3(0, 1, 0), -1);\nconst line = new Line3(new Vector3(0, 0, 0), new Vector3(0, 1, 0));\nconst results = [plane.intersectsLine(line), plane.intersectsLine(line, false)];\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The constant has the opposite sign of the position along the normal. `new Plane(up, 3)` is the plane y = -3.",
+      "input": "const point = new Plane(new Vector3(0, 1, 0), 3).coplanarPoint(new Vector3());\nconsole.log(point.y);\nassert.equal(point.y, -3);",
+      "output": "-3",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Three points on one line do not define a plane. Here the normal is zero and the distance is `NaN`, without an error.",
+      "input": "const plane = new Plane().setFromCoplanarPoints(new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst length = plane.normal.length();\nconst distance = plane.distanceToPoint(new Vector3(0, 1, 0));\nconsole.log(length, String(distance));\nassert.equal(length, 0);\nassert.equal(Number.isNaN(distance), true);",
+      "output": "0 NaN",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "With fractional coordinates, rounding can hide that the points are on one line. The result is then a unit normal without meaning.",
+      "input": "const p = new Vector3(0.1, 0.1, 0.3);\nconst plane = new Plane().setFromCoplanarPoints(new Vector3(0, 0, 0), p, p.clone().scale(3));\nconst length = plane.normal.length();\nconsole.log(length.toFixed(3));\nassert.ok(Math.abs(length - 1) < 1e-12);",
+      "output": "1.000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`equals` is false for the same plane with a scaled normal. Normalize both planes first.",
+      "input": "const a = new Plane(new Vector3(0, 1, 0), -3);\nconst b = new Plane(new Vector3(0, 2, 0), -6);\nconst results = [a.equals(b), a.equals(b.clone().normalize())];\nconsole.log(results);\nassert.deepEqual(results, [false, true]);",
+      "output": "[false,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Line3", "Ray", "Triangle", "Frustum", "Vector3"],
+  "members": {
+    "isPlane": "Always `true`. Identifies a plane.",
+    "normal": "The normal vector. The constructor defaults it to +X and keeps the vector that you give it.",
+    "constant": "The constant of the plane equation. The constructor defaults it to 0.",
+    "toJSON": "Returns the normal as an array and the constant.",
+    "fromJSON": "Reads the format of `toJSON` into the existing normal vector.",
+    "set": "Copies a normal into the existing vector and sets the constant.",
+    "setComponents": "Sets the three components of the normal and the constant.",
+    "setFromNormalAndCoplanarPoint": "Sets the plane with a given normal through a given point.",
+    "setFromCoplanarPoints": "Sets the plane through three points, with a normal by the right-hand rule that usually has unit length.",
+    "copy": "Copies the normal and the constant of another plane.",
+    "clone": "Returns a new plane with a new normal vector.",
+    "normalize": "Divides the normal and the constant by the length of the normal, which usually gives a unit normal. A zero normal does not change.",
+    "negate": "Reverses the normal and the sign of the constant.",
+    "distanceToPoint": "Returns the signed distance from the plane to a point, positive on the side of the normal.",
+    "distanceToSphere": "Returns the signed distance to the center of a sphere minus its radius.",
+    "projectPoint": "Writes the closest point of the plane to `target`.",
+    "coplanarPoint": "Writes the point of the plane that is closest to the origin to `target`.",
+    "intersectLine": "Writes the intersection with a segment to `target` and returns it, or returns `null`.",
+    "intersectsLine": "Returns true when a segment touches or crosses the plane, or only when it crosses if `includeContact` is false.",
+    "intersectsBox": "Returns true when an axis-aligned box touches or crosses the plane. An empty box gives false.",
+    "intersectsSphere": "Returns true when a sphere touches or crosses the plane.",
+    "applyMatrix4": "Transforms the plane by an affine matrix. The optional second argument is a normal matrix that you calculated before.",
+    "translate": "Moves the plane by an offset.",
+    "equals": "Returns true when the normal and the constant are exactly equal."
+  }
+}

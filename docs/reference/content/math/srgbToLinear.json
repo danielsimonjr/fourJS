@@ -1,0 +1,81 @@
+{
+  "usage": "srgbToLinear(component)",
+  "definition": "`srgbToLinear(component)` decodes one sRGB-encoded color component to linear-light with the IEC 61966-2-1 piecewise transfer function.",
+  "otherImports": [
+    "import { srgbToLinear } from 'fourJS/math';",
+    "import { srgbToLinear } from '@fourjs/math';"
+  ],
+  "details": [
+    "With `m = Math.abs(component)`, the magnitude of the result is `m / 12.92` when `m` is at most 0.04045, and `((m + 0.055) / 1.055) ** 2.4` above that. The result has the sign of `component`.",
+    "The function extends to negative input by odd symmetry: `srgbToLinear(-x)` equals `-srgbToLinear(x)`.",
+    "Nothing is clamped. An input above 1 gives a result above 1, so extended-range colors keep their values.",
+    "Non-finite input passes through: `NaN` gives `NaN`, and an infinity gives the same infinity. The function never throws.",
+    "Apply the function to color components only. An alpha is a coverage fraction and must not go through the curve; `srgbToLinearRGBA` copies it."
+  ],
+  "exampleImports": "import { srgbToLinear, linearToSrgb, srgbToLinearRGB } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The end points are fixed, but the middle of the sRGB scale is about 21% of full light.",
+      "input": "console.log(srgbToLinear(0), srgbToLinear(1));\nconsole.log(srgbToLinear(0.5).toFixed(6));\nassert.equal(srgbToLinear(0), 0);\nassert.equal(srgbToLinear(1), 1);\nassert.equal(srgbToLinear(0.5).toFixed(6), \"0.214041\");",
+      "output": "0 1\n0.214041",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Decode an 8-bit channel value.",
+      "input": "console.log(srgbToLinear(188 / 255).toFixed(4));\nassert.equal(srgbToLinear(188 / 255).toFixed(4), \"0.5029\");",
+      "output": "0.5029",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Small values use the linear segment, which divides by 12.92.",
+      "input": "console.log(srgbToLinear(0.04) === 0.04 / 12.92);\nconsole.log(srgbToLinear(0.05) === 0.05 / 12.92);\nassert.equal(srgbToLinear(0.04), 0.04 / 12.92);\nassert.notEqual(srgbToLinear(0.05), 0.05 / 12.92);",
+      "output": "true\nfalse",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Negative and extended-range input is decoded, not clamped.",
+      "input": "console.log(srgbToLinear(-0.5).toFixed(6));\nconsole.log(srgbToLinear(2).toFixed(6));\nassert.equal(srgbToLinear(-0.5).toFixed(6), \"-0.214041\");\nassert.equal(srgbToLinear(2).toFixed(6), \"4.953846\");",
+      "output": "-0.214041\n4.953846",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`linearToSrgb` is the inverse, to within rounding error.",
+      "input": "const worst = Math.max(\n  ...[-1, 0.02, 0.2, 0.5, 0.9, 3].map((c) => Math.abs(linearToSrgb(srgbToLinear(c)) - c)),\n);\nconsole.log(worst < 1e-12);\nassert.ok(worst < 1e-12);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`srgbToLinearRGB` applies this function to each component.",
+      "input": "const source = [0.2, 0.4, 0.6];\nconst linear = srgbToLinearRGB(source, [0, 0, 0]);\nconsole.log(linear.every((c, i) => c === srgbToLinear(source[i])));\nassert.deepEqual(linear, source.map(srgbToLinear));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The input scale is 0 to 1. A byte value from 0 to 255 is not an error, but the result is far out of range.",
+      "input": "console.log(srgbToLinear(128 / 255).toFixed(4));\nconsole.log(srgbToLinear(128) > 1000);\nassert.equal(srgbToLinear(128 / 255).toFixed(4), \"0.2159\");\nassert.ok(srgbToLinear(128) > 1000);",
+      "output": "0.2159\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite input is not reported. It goes through to the result.",
+      "input": "console.log(String(srgbToLinear(NaN)), String(srgbToLinear(-Infinity)));\nassert.equal(srgbToLinear(NaN), NaN);\nassert.equal(srgbToLinear(-Infinity), -Infinity);",
+      "output": "NaN -Infinity",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "linearToSrgb",
+    "srgbToLinearRGB",
+    "srgbToLinearRGBA",
+    "parseColor",
+    "ColorSpace"
+  ]
+}
