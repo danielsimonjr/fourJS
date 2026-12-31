@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4535,
+    "totalFiles": 4545,
     "totalModules": 6,
-    "totalExports": 15196
+    "totalExports": 15238
   },
   "modules": {
     "benchmarks": {
@@ -1389,6 +1389,43 @@
         ],
         "exports": []
       },
+      "examples/editor/animation-tracks.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/animation.ts",
+            "imports": ["AnimationClip", "AnimationTrack", "vector3Adapter"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/controls.ts",
+            "imports": ["action", "byId", "ui"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": ["playbackRange"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["outgoing", "pose"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["initialSettings", "Session", "Vec", "KeyModes"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["animationTracks"]
+      },
       "examples/editor/assemblies.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -1400,12 +1437,7 @@
           },
           {
             "file": "packages/fourjs/src/geometry.ts",
-            "imports": [
-              "planeGeometry",
-              "wireframeGeometry",
-              "BufferGeometry",
-              "CpuMorphing"
-            ],
+            "imports": ["planeGeometry", "wireframeGeometry", "BufferGeometry"],
             "typeOnly": false
           },
           {
@@ -1469,6 +1501,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/morph-targets.ts",
+            "imports": ["morphPlayback"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/point-display.ts",
             "imports": ["pointDisplay"],
             "typeOnly": false
@@ -1506,6 +1543,36 @@
         "nodeDependencies": [],
         "internalDependencies": [],
         "exports": []
+      },
+      "examples/editor/camera-lens.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Item"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["cameraLens"]
+      },
+      "examples/editor/clip-playback.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["ClipRange", "EditorSettings"],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "playbackRange",
+          "firstTime",
+          "playbackFrame",
+          "videoDuration",
+          "saveClip"
+        ]
       },
       "examples/editor/controls.ts": {
         "externalDependencies": [],
@@ -1621,12 +1688,12 @@
           },
           {
             "file": "examples/editor/model-animation.ts",
-            "imports": ["sceneAnimation"],
+            "imports": ["sceneAnimations"],
             "typeOnly": false
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["Item"],
+            "imports": ["ClipRange", "Item"],
             "typeOnly": true
           },
           {
@@ -1764,7 +1831,7 @@
           },
           {
             "file": "examples/editor/motion.ts",
-            "imports": ["pose"],
+            "imports": ["authoredPose", "pose", "outgoing", "previousKeyTime"],
             "typeOnly": false
           },
           {
@@ -1834,6 +1901,11 @@
           {
             "file": "examples/editor/controls.ts",
             "imports": ["action", "byId", "input", "row", "ui"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["authoredPose"],
             "typeOnly": false
           },
           {
@@ -2019,6 +2091,11 @@
           {
             "file": "examples/editor/timeline.ts",
             "imports": ["timeline"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/animation-tracks.ts",
+            "imports": ["animationTracks"],
             "typeOnly": false
           },
           {
@@ -2219,6 +2296,7 @@
               "AnimationClip",
               "AnimationTrack",
               "findAnimationNode",
+              "numberAdapter",
               "quaternionAdapter",
               "vector3Adapter",
               "AnimationTrackLike"
@@ -2231,17 +2309,27 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/fourjs/src/scene.ts",
-            "imports": ["Node"],
-            "typeOnly": true
+            "imports": ["MorphWeights", "Node"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["outgoing", "pose", "previousKeyTime"],
+            "typeOnly": false
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["Item", "Keyframe", "Vec"],
+            "imports": ["ClipRange", "Item", "Keyframe", "KeyModes", "Vec"],
             "typeOnly": true
           }
         ],
-        "exports": ["sceneAnimation", "importedAnimation", "threeAnimation"]
+        "exports": ["sceneAnimations", "importedAnimation", "threeAnimation"]
       },
       "examples/editor/model-basis.ts": {
         "externalDependencies": [
@@ -2470,7 +2558,7 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["Item", "Keyframe"],
+            "imports": ["ClipRange", "Item", "Keyframe"],
             "typeOnly": true
           },
           {
@@ -2577,6 +2665,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/motion.ts",
+            "imports": ["authoredPose"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/morph-targets.ts",
             "imports": ["bakeMorphs", "editMorph"],
             "typeOnly": false
@@ -2588,7 +2681,7 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["Item", "MeshData", "Session"],
+            "imports": ["Item", "Session"],
             "typeOnly": true
           }
         ],
@@ -2628,6 +2721,7 @@
           "rememberMorphs",
           "morphBuffers",
           "bindMorphs",
+          "morphPlayback",
           "editMorph",
           "bakeMorphs"
         ]
@@ -2637,12 +2731,24 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Euler", "Quaternion"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/types.ts",
             "imports": ["Item", "Keyframe", "Vec"],
             "typeOnly": true
           }
         ],
-        "exports": ["pose", "keyTime", "keyed"]
+        "exports": [
+          "outgoing",
+          "previousKeyTime",
+          "pose",
+          "authoredPose",
+          "keyTime",
+          "keyed"
+        ]
       },
       "examples/editor/node-graphs.ts": {
         "externalDependencies": [],
@@ -2794,6 +2900,11 @@
             "file": "examples/editor/project.ts",
             "imports": ["checkCapacity"],
             "typeOnly": false
+          },
+          {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": ["playbackRange", "saveClip"],
+            "typeOnly": false
           }
         ],
         "exports": ["Commands", "bindings", "panels"]
@@ -2850,8 +2961,13 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/trace-environment.ts",
+            "imports": ["fogOpacity", "incidentLight", "sampleTraceMap"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/trace-types.ts",
-            "imports": ["TraceLight", "TraceScene"],
+            "imports": ["TraceLight", "TraceScene", "TraceWorld"],
             "typeOnly": true
           },
           {
@@ -2861,6 +2977,64 @@
           }
         ],
         "exports": ["TraceJob", "traceImage"]
+      },
+      "examples/editor/playback-api.js": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": [
+              "Object3D",
+              "Scene",
+              "Group",
+              "PerspectiveCamera",
+              "OrthographicCamera",
+              "Vector2",
+              "Vector3",
+              "Vector4",
+              "Euler",
+              "Quaternion",
+              "Matrix2",
+              "Matrix3",
+              "Matrix4",
+              "Color",
+              "MathUtils",
+              "Box2",
+              "Box3",
+              "Sphere",
+              "Plane",
+              "Ray",
+              "Spherical",
+              "Cylindrical"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "Object3D",
+          "Scene",
+          "Group",
+          "PerspectiveCamera",
+          "OrthographicCamera",
+          "Vector2",
+          "Vector3",
+          "Vector4",
+          "Euler",
+          "Quaternion",
+          "Matrix2",
+          "Matrix3",
+          "Matrix4",
+          "Color",
+          "MathUtils",
+          "Box2",
+          "Box3",
+          "Sphere",
+          "Plane",
+          "Ray",
+          "Spherical",
+          "Cylindrical"
+        ]
       },
       "examples/editor/playback-worker.js": {
         "externalDependencies": [],
@@ -2872,6 +3046,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": ["firstTime", "playbackFrame"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/motion.ts",
             "imports": ["pose"],
@@ -3051,6 +3230,7 @@
               "EditorSettings",
               "MeshData",
               "Item",
+              "Keyframe",
               "Kind",
               "Vec"
             ],
@@ -3213,6 +3393,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": ["playbackFrame", "videoDuration"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/motion.ts",
             "imports": ["pose"],
             "typeOnly": false
@@ -3352,6 +3537,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/camera-lens.ts",
+            "imports": ["cameraLens"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/objects.ts",
             "imports": ["buildObject", "linearColor"],
             "typeOnly": false
@@ -3379,6 +3569,11 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "examples/editor/camera-lens.ts",
+            "imports": ["cameraLens"],
+            "typeOnly": false
+          },
           {
             "file": "examples/editor/types.ts",
             "imports": ["Item", "Vec"],
@@ -3597,6 +3792,11 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": ["firstTime", "playbackFrame", "playbackRange"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/motion.ts",
             "imports": ["keyed", "keyTime", "pose"],
             "typeOnly": false
@@ -3619,6 +3819,28 @@
         ],
         "exports": ["timeline"]
       },
+      "examples/editor/trace-environment.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["decodeFloat16", "SHADOW_CUBE_FACES"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMap", "TraceWorld"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Vec"],
+            "typeOnly": true
+          }
+        ],
+        "exports": ["sampleTraceMap", "incidentLight", "fogOpacity"]
+      },
       "examples/editor/trace-scene.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -3630,12 +3852,12 @@
           },
           {
             "file": "packages/fourjs/src/math.ts",
-            "imports": ["Matrix3", "Matrix4", "Vector3"],
+            "imports": ["Matrix3", "Matrix4", "Vector3", "parseColor"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/render.ts",
-            "imports": ["Mesh", "Texture"],
+            "imports": ["Mesh", "Texture", "float16Words"],
             "typeOnly": false
           },
           {
@@ -3656,7 +3878,37 @@
           },
           {
             "file": "examples/editor/trace-types.ts",
-            "imports": ["TraceCamera", "TraceLight", "TraceMesh", "TraceScene"],
+            "imports": [
+              "TraceCamera",
+              "TraceLight",
+              "TraceMap",
+              "TraceMaps",
+              "TraceWorld",
+              "TraceMesh",
+              "TraceScene"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Vec", "ViewSettings"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/scene-nodes.ts",
+            "imports": ["lighting"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["traceScene", "traceWorld"]
+      },
+      "examples/editor/trace-types.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Texture"],
             "typeOnly": true
           },
           {
@@ -3665,19 +3917,15 @@
             "typeOnly": true
           }
         ],
-        "exports": ["traceScene"]
-      },
-      "examples/editor/trace-types.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "examples/editor/types.ts",
-            "imports": ["Vec"],
-            "typeOnly": true
-          }
-        ],
-        "exports": ["TraceMesh", "TraceLight", "TraceCamera", "TraceScene"]
+        "exports": [
+          "TraceMesh",
+          "TraceLight",
+          "TraceCamera",
+          "TraceScene",
+          "TraceMaps",
+          "TraceMap",
+          "TraceWorld"
+        ]
       },
       "examples/editor/trace-worker.ts": {
         "externalDependencies": [],
@@ -3706,8 +3954,13 @@
             "typeOnly": true
           },
           {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/trace-types.ts",
-            "imports": ["TraceScene"],
+            "imports": ["TraceMaps", "TraceScene"],
             "typeOnly": true
           },
           {
@@ -3739,8 +3992,10 @@
           "ViewSettings",
           "defaults",
           "MeshData",
+          "KeyModes",
           "Keyframe",
           "Item",
+          "ClipRange",
           "EditorSettings",
           "initialSettings",
           "Session"
@@ -3760,9 +4015,15 @@
             "imports": [
               "OrbitControls",
               "TransformGizmo",
-              "exportMeshSceneGlb"
+              "exportMeshSceneGlb",
+              "createAnimationPathGuide"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/animation.ts",
+            "imports": ["AnimationClip"],
+            "typeOnly": true
           },
           {
             "file": "packages/fourjs/src/application.ts",
@@ -3813,6 +4074,8 @@
               "PerspectiveCamera",
               "createFullscreenViewport",
               "getNodeWorldPosition",
+              "resolveWorldTransform",
+              "setNodeWorldMatrix",
               "Node"
             ],
             "typeOnly": false
@@ -3841,6 +4104,11 @@
             "file": "examples/editor/surface-state.ts",
             "imports": ["materialMaps"],
             "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMaps"],
+            "typeOnly": true
           },
           {
             "file": "examples/editor/texture-cache.ts",
@@ -7032,7 +7300,7 @@
         "exports": []
       },
       "examples/editor/vite.config.mjs": {
-        "externalDependencies": [],
+        "externalDependencies": ["vite"],
         "nodeDependencies": ["node:crypto", "node:fs", "node:path", "node:url"],
         "internalDependencies": [],
         "exports": []
@@ -80329,6 +80597,106 @@
         "internalDependencies": [],
         "exports": []
       },
+      "tests/integration/editor-clips.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "examples/editor/clip-playback.ts",
+            "imports": [
+              "firstTime",
+              "playbackFrame",
+              "playbackRange",
+              "saveClip",
+              "videoDuration"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["keyed", "pose"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["load", "object", "save"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["initialSettings"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/integration/editor-interpolation.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["Euler", "Quaternion"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group", "MorphWeights"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/formats.ts",
+            "imports": ["importModels", "exportModel"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/imported-mesh.ts",
+            "imports": ["buildImportedMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["pose", "keyed"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-animation.ts",
+            "imports": ["sceneAnimations"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object", "load", "save", "readItem"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-snapshot.ts",
+            "imports": ["ModelSnapshot"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Vec"],
+            "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-lines.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -80404,17 +80772,17 @@
           },
           {
             "file": "packages/fourjs/src/geometry.ts",
-            "imports": ["BufferGeometry", "boxGeometry"],
+            "imports": ["BufferGeometry", "boxGeometry", "liveGeometryCount"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/materials.ts",
-            "imports": ["StandardMaterial"],
+            "imports": ["StandardMaterial", "liveMaterialCount"],
             "typeOnly": false
           },
           {
             "file": "packages/fourjs/src/render.ts",
-            "imports": ["Mesh"],
+            "imports": ["Mesh", "liveTextureCount"],
             "typeOnly": false
           },
           {
@@ -80436,6 +80804,11 @@
             "file": "examples/editor/project.ts",
             "imports": ["load", "object", "save"],
             "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["ClipRange"],
+            "typeOnly": true
           }
         ],
         "exports": []
@@ -80455,6 +80828,16 @@
             "typeOnly": false
           },
           {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Bone", "Skeleton"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/ui/editor.ts",
+            "imports": ["SceneEditorSession"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/formats.ts",
             "imports": ["exportModel", "importModels"],
             "typeOnly": false
@@ -80465,13 +80848,28 @@
             "typeOnly": false
           },
           {
+            "file": "examples/editor/hierarchy.ts",
+            "imports": ["hierarchy"],
+            "typeOnly": false
+          },
+          {
             "file": "examples/editor/imported-mesh.ts",
             "imports": ["buildImportedMesh", "meshBuffers"],
             "typeOnly": false
           },
           {
             "file": "examples/editor/morph-targets.ts",
-            "imports": ["bakeMorphs", "editMorph", "rememberMorphs"],
+            "imports": [
+              "bakeMorphs",
+              "editMorph",
+              "morphPlayback",
+              "rememberMorphs"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/motion.ts",
+            "imports": ["authoredPose", "keyed", "pose"],
             "typeOnly": false
           },
           {
@@ -80481,8 +80879,13 @@
           },
           {
             "file": "examples/editor/types.ts",
-            "imports": ["MeshData"],
-            "typeOnly": true
+            "imports": [
+              "initialSettings",
+              "EditorSettings",
+              "Item",
+              "MeshData"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": []
@@ -80491,6 +80894,28 @@
         "externalDependencies": ["vitest"],
         "nodeDependencies": ["node:fs", "node:vm"],
         "internalDependencies": [],
+        "exports": []
+      },
+      "tests/integration/editor-playback.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": ["node:vm"],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/script-runtime.ts",
+            "imports": ["startScripts"],
+            "typeOnly": false
+          }
+        ],
         "exports": []
       },
       "tests/integration/editor-primitives.test.ts": {
@@ -80571,6 +80996,58 @@
         ],
         "exports": []
       },
+      "tests/integration/editor-trace-environment.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Texture", "encodeFloat16"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/math.ts",
+            "imports": ["linearToSrgb", "srgbToLinear"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/panorama.ts",
+            "imports": ["panoramaTexture"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/path-tracer.ts",
+            "imports": ["traceImage", "TraceJob"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-scene.ts",
+            "imports": ["traceWorld"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/traced-image.ts",
+            "imports": ["tracedImage"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-environment.ts",
+            "imports": ["incidentLight", "sampleTraceMap"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/trace-types.ts",
+            "imports": ["TraceMaps", "TraceMesh", "TraceWorld"],
+            "typeOnly": true
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["defaults", "ViewSettings", "Vec"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "tests/integration/editor-tracing.test.ts": {
         "externalDependencies": ["vitest"],
         "nodeDependencies": [],
@@ -80603,6 +81080,48 @@
           {
             "file": "examples/editor/trace-types.ts",
             "imports": ["TraceMesh"],
+            "typeOnly": true
+          }
+        ],
+        "exports": []
+      },
+      "tests/integration/editor-track-limits.test.ts": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/materials.ts",
+            "imports": ["StandardMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/render.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/scene.ts",
+            "imports": ["Group", "MorphWeights"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/model-animation.ts",
+            "imports": ["sceneAnimations"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/project.ts",
+            "imports": ["object"],
+            "typeOnly": false
+          },
+          {
+            "file": "examples/editor/types.ts",
+            "imports": ["Keyframe"],
             "typeOnly": true
           }
         ],
@@ -158487,11 +159006,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4535,
-    "totalSourceFiles": 4535,
+    "totalTypeScriptFiles": 4545,
+    "totalSourceFiles": 4545,
     "totalModules": 6,
-    "totalLinesOfCode": 1172873,
-    "totalExports": 15196,
+    "totalLinesOfCode": 1176389,
+    "totalExports": 15238,
     "entryRoots": 93,
     "reachableFiles": 1562,
     "dormantFiles": 16,
@@ -158499,7 +159018,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 29,
-    "totalTypeOnlyImports": 2248,
+    "totalTypeOnlyImports": 2257,
     "noImporterFileCount": 12,
     "unusedExportsCount": 182,
     "circularDepsTruncated": false,
@@ -158508,12 +159027,12 @@
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 38,
     "totalClasses": 906,
-    "totalInterfaces": 2014,
-    "totalFunctions": 3882,
+    "totalInterfaces": 2019,
+    "totalFunctions": 3897,
     "totalTypeGuards": 77,
     "totalEnums": 25,
     "totalConstants": 2266,
-    "totalReExports": 5492
+    "totalReExports": 5514
   },
   "reachability": {
     "roots": [
