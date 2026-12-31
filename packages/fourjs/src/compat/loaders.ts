@@ -111,7 +111,7 @@ const packedAttributes = {
 // component. Retain the original editing storage when it differs from the
 // expanded float vertex data or the repeated instance stream.
 function restorePacked(geometry: G.BufferGeometry, key: string, data: Doc) {
-  const source = geometry.attributes[key];
+  const source = geometry.attributes[key] as G.GeometryAttribute;
   const type = data.type as keyof typeof packedAttributes;
   // The native parser validates each hint but combines uv and uv1 for GPU
   // upload. Keep their individual hints in the editable JSON attributes.
@@ -294,7 +294,8 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
           geometry.attributes[key].name = name;
         }
         if (gpuType !== undefined)
-          geometry.attributes[key].gpuType = finite(gpuType);
+          (geometry.attributes[key] as G.GeometryAttribute).gpuType =
+            finite(gpuType);
       }
       geometry.name = asset.name;
       geometry.userData = { ...asset.userData };

@@ -1,4 +1,5 @@
 import { SpriteMaterial as NativeMaterial } from "@fourjs/materials";
+import type { SpriteNodeMaterial } from "./node-primitives.js";
 import { Matrix3 } from "@fourjs/math";
 import {
   CameraFacingSprite,
@@ -121,8 +122,10 @@ export class SpriteMaterial extends MeshMaterialView<NativeMaterial> {
 }
 
 /** A native unit billboard. Scale sets its dimensions and center specifies the local anchor in UV coordinates. */
-export class Sprite extends Object3D {
-  declare readonly native: CameraFacingSprite;
+export class Sprite<
+  M extends SpriteMaterial | SpriteNodeMaterial = SpriteMaterial,
+> extends Object3D {
+  declare readonly native: CameraFacingSprite<M["native"]>;
   readonly isSprite = true;
   override type = "Sprite";
   center = new Vector2(0.5, 0.5);
@@ -130,7 +133,7 @@ export class Sprite extends Object3D {
   #matrix?: Matrix3;
   #quadVersion = -1;
 
-  constructor(public material = new SpriteMaterial()) {
+  constructor(public material: M = new SpriteMaterial() as M) {
     super(
       new CameraFacingSprite(material.native, {
         screenRotation: material.rotation,
@@ -154,7 +157,8 @@ export class Sprite extends Object3D {
     if (!draw.anchor.equals(this.center))
       draw.setAnchor(this.center.x, this.center.y);
     const map = this.material.map;
-    if (!map || isRenderTargetTexture(map)) {
+    // Node materials sample the authored UV transform inside the fragment graph.
+    if (!map || draw.material.kind === "node" || isRenderTargetTexture(map)) {
       if (this.#matrix) {
         this.#matrix = undefined;
         draw.markDirty();
@@ -207,7 +211,7 @@ export class Sprite extends Object3D {
     object.material = reference(tables, "materials", this.material);
     object.center = this.center.toArray();
   }
-  override copy(source: Sprite, recursive = true): this {
+  override copy(source: Sprite<M>, recursive = true): this {
     super.copy(source, recursive);
     this.center.copy(source.center);
     this.material = source.material;
@@ -215,9 +219,7 @@ export class Sprite extends Object3D {
     return this;
   }
   override clone(recursive = true): this {
-    const Constructor = this.constructor as new (
-      material: SpriteMaterial,
-    ) => this;
+    const Constructor = this.constructor as new (material: M) => this;
     return new Constructor(this.material).copy(this, recursive);
   }
   /** Release the generated quad. Its material and authored map may be shared. */
