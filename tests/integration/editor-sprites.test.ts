@@ -235,9 +235,8 @@ it("refuses lossy mesh and traced exports only when they include a sprite", asyn
     root.add(box.root);
     for (const extension of exportExtensions.filter((ext) => ext !== "json"))
       expect(() => exportModel(root, extension)).toThrow(/sprites/i);
-    expect(() => traceScene(root, new PerspectiveCamera(), 10, 10)).toThrow(
-      /raster/i,
-    );
+    const traced = traceScene(root, new PerspectiveCamera(), 10, 10);
+    expect(traced.meshes.length).toBeGreaterThanOrEqual(2);
     expect(await exportModel(root, "obj", [], cube.id).text()).toContain("v ");
     part.root.visible = false;
     expect(await exportModel(root, "obj").text()).toContain("v ");

@@ -959,7 +959,8 @@ describe("scene editor model interchange", () => {
       const { root, dispose } = model();
       try {
         const blob = exportModel(root, ext);
-        const name = "export." + ext.split("-")[0];
+        const name =
+          ext === "obj-mtl" ? "export.zip" : "export." + ext.split("-")[0];
         const items = await importModels([new File([blob], name)]);
         const restored = load(save({ name: "Edited", items }));
         const box = restored.items.find((it) => it.kind === "Mesh")!;
