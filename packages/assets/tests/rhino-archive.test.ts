@@ -141,7 +141,6 @@ it("reads class records and restores the version around user data", () => {
   expect(open(nil).object(() => 1)).toBeUndefined();
 });
 
-// Flakes at the 5 s default on loaded runners (5514 ms observed on #2007); normal runs take about 0.9 s plain and about 14 s under coverage.
 it("expands compressed buffers within their declared size and the caller's limit", () => {
   let seed = 1;
   const noise = () => (seed = (seed * 48271) % 2147483647) & 255;
@@ -186,18 +185,43 @@ it("expands compressed buffers within their declared size and the caller's limit
   const huge = buffer.slice();
   huge.set(u32(0xfffffff0));
   expect(() => open(huge).compressedBuffer()).toThrow(/impossible/);
+  // Keep a full-size checksum failure and truncation, where most of the
+  // 70,000-byte buffer is decoded before the error is found.
+  const badChecksum = Uint8Array.from(packed);
+  badChecksum[badChecksum.length - 1] ^= 1;
+  expect(() => inflateRhinoBuffer(badChecksum, data.length)).toThrow(
+    /checksum/,
+  );
+  expect(() =>
+    inflateRhinoBuffer(packed.subarray(0, packed.length - 1), data.length),
+  ).toThrow(/3DM/);
+
+  // Decompressing the full 70,000-byte buffer 800 times is slow under coverage.
+  // Use a prefix for the repeated damage checks; it still spans more than one
+  // 5,552-byte Adler-32 interval and exercises the same compressed-block types.
+  const small = data.subarray(0, 8192);
+  for (const [options, type] of [
+    [{}, 2],
+    [{ level: 0 }, 0],
+    [{ strategy: 4 }, 1],
+  ] as const) {
+    const encoded = deflateSync(small, options);
+    expect((encoded[2] >> 1) & 3).toBe(type);
+    expect(inflateRhinoBuffer(encoded, small.length)).toEqual(small);
+  }
+  const smallPacked = deflateSync(small);
   for (let n = 0; n < 400; n++) {
-    const damaged = Uint8Array.from(packed);
-    damaged[(n * 131) % packed.length] ^= 1 << (n & 7);
-    expect(() => inflateRhinoBuffer(damaged, data.length)).toThrow(/3DM/);
+    const damaged = Uint8Array.from(smallPacked);
+    damaged[(n * 131) % smallPacked.length] ^= 1 << (n & 7);
+    expect(() => inflateRhinoBuffer(damaged, small.length)).toThrow(/3DM/);
     expect(() =>
       inflateRhinoBuffer(
-        packed.subarray(0, (n * 97) % packed.length),
-        data.length,
+        smallPacked.subarray(0, (n * 97) % smallPacked.length),
+        small.length,
       ),
     ).toThrow(/3DM/);
   }
-}, 15000);
+});
 
 it("refuses deflate streams that zlib never writes", () => {
   /** Packs bits, first bit lowest, behind a zlib header. */
@@ -214,6 +238,9 @@ it("refuses deflate streams that zlib never writes", () => {
       .map((s) => (s === symbol || s === 0 ? "100" : "000"))
       .join("")}`;
   for (const [bits, message] of [
+    // Dynamic blocks allow at most 286 literal and 30 distance codes.
+    [`1 01 01111 00000 0000`, /table size/],
+    [`1 01 00000 01111 0000`, /table size/],
     // Nothing precedes the first repeat.
     [`${dynamic(16)} 1 00`, /repeat/],
     // Two runs of 138 zeros for 258 lengths, and then exactly 258 zeros.

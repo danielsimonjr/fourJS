@@ -7,7 +7,8 @@ import {
   SphereGeometry,
 } from "../src/compat/geometry.js";
 import { PerspectiveCamera } from "../src/compat/cameras.js";
-import { DirectionalLight } from "../src/compat/lights.js";
+import { DirectionalLight, PointLight } from "../src/compat/lights.js";
+import { Group } from "../src/compat/object3d.js";
 import { Ray, Vector3 } from "../src/compat/math.js";
 import { Mesh } from "../src/compat/mesh.js";
 import { MeshStandardMaterial } from "../src/compat/standard.js";
@@ -376,5 +377,133 @@ describe("three/addons/misc/* remaining 10 routes", () => {
     ).toBeCloseTo(4, 5);
     gpuCompute.renderTexture(tex, alt);
     gpuCompute.dispose();
+  });
+
+  it("covers edge-case branches across MD2, Sculptor, ProgressiveLightMap, and GPUComputationRenderer", () => {
+    // Unloaded MD2Character & MD2CharacterComplex no-ops + full behavior matrix
+    const emptyChar = new MD2Character();
+    emptyChar.setAnimation("run");
+    emptyChar.setPlaybackRate(1);
+    emptyChar.setSkin(0);
+    emptyChar.setWeapon(0);
+    emptyChar.setWireframe(true);
+    emptyChar.syncWeaponAnimation();
+    emptyChar.update(0.1);
+    emptyChar.dispose();
+
+    const emptyComplex = new MD2CharacterComplex();
+    expect(emptyComplex.speed).toBe(0);
+    expect(emptyComplex.bodyOrientation).toBe(0);
+    emptyComplex.shareParts(new MD2CharacterComplex());
+    emptyComplex.enableShadows(false);
+    emptyComplex.setVisible(false);
+    emptyComplex.setWireframe(false);
+    emptyComplex.setWeapon(0);
+    emptyComplex.setSkin(0);
+    emptyComplex.setAnimation("stand");
+    emptyComplex.setPlaybackRate(1);
+    emptyComplex.updateMovementModel(0.1);
+    emptyComplex.updateBehaviors();
+    emptyComplex.updateAnimations(0.1);
+    emptyComplex.update(0.1);
+
+    let loadedCount = 0;
+    emptyComplex.onLoadComplete = () => {
+      loadedCount++;
+    };
+    const asset = makeFakeMd2Asset();
+    emptyComplex.loadParts({ body: asset });
+    expect(loadedCount).toBe(1);
+    expect(typeof emptyComplex.bodyOrientation).toBe("number");
+    emptyComplex.animations = {
+      idle: "stand",
+      crouchIdle: "stand",
+      move: "run",
+      crouchMove: "run",
+      jump: "run",
+      attack: "attack",
+      crouchAttack: "attack",
+    };
+    for (const controls of [
+      {},
+      { crouch: true },
+      { moveForward: true },
+      { moveBackward: true, crouch: true },
+      { moveRight: true },
+      { jump: true },
+      { attack: true },
+      { attack: true, crouch: true },
+    ]) {
+      emptyComplex.controls = controls;
+      emptyComplex.updateBehaviors();
+    }
+    emptyComplex.dispose();
+
+    // ProgressiveLightMap defaults, null texture before update, point light + plain group
+    const lm = new ProgressiveLightMap(null);
+    expect(lm.samples).toBe(0);
+    expect(lm.lightmapTexture).toBeNull();
+    lm.addObjectsToLightMap([new PointLight(0xffffff, 1), new Group()]);
+    lm.update();
+    expect(lm.lightmapTexture).not.toBeNull();
+    lm.dispose();
+
+    // GPUComputationRenderer invalid size, string shader, null dependencies, unknown read
+    expect(() => new GPUComputationRenderer(0, 4)).toThrow(RangeError);
+    expect(() => new GPUComputationRenderer(4, -1)).toThrow(RangeError);
+    const gpu2 = new GPUComputationRenderer(2, 2);
+    const t2 = gpu2.createTexture();
+    t2.image.data[0] = 7;
+    const vStr = gpu2.addVariable("vStr", "void main() {}", t2);
+    const vMissing = gpu2.addVariable(
+      "vMissing",
+      (x, y, _w, _h, read) => read("doesNotExist", x, y),
+      t2,
+    );
+    gpu2.setVariableDependencies(vStr, null);
+    gpu2.setVariableDependencies(vMissing, [vStr]);
+    expect(gpu2.init()).toBeNull();
+    gpu2.compute();
+    expect(gpu2.getCurrentRenderTarget(vStr).texture.image.data[0]).toBe(7);
+    expect(gpu2.getCurrentRenderTarget(vMissing).texture.image.data[0]).toBe(0);
+    gpu2.dispose();
+
+    // SculptorMesh & SculptorTools & Sculptor edge branches
+    const geom = new BoxGeometry(1, 1, 1);
+    const sMesh = new SculptorMesh().initFromGeometry(geom.native);
+    sMesh.expandsVertices(0);
+    sMesh.expandsFaces(0);
+    sMesh.reAllocateArrays(2);
+    expect(sMesh.getVerticesRingVert(9999)).toEqual([]);
+    expect(sMesh.getVerticesRingFace(9999)).toEqual([]);
+    expect(sMesh.getVerticesFromFaces([9999])).toEqual([]);
+    expect(sMesh.intersectRay([0, 0, 10], [0, 1, 0])).toBeNull();
+    expect(areaCenter(sMesh, [])).toEqual([0, 0, 0]);
+    expect(areaNormal(sMesh, [])).toEqual([0, 1, 0]);
+    expect(
+      getFrontVertices(sMesh, sMesh.intersectSphere([0, 0, 0], 2), [0, 0, 0], 2)
+        .length,
+    ).toBeGreaterThan(0);
+
+    const surface = Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+    });
+    const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(0, 0, 4);
+    camera.lookAt(0, 0, 0);
+    const mesh = new Mesh(geom, new MeshStandardMaterial());
+    const sc = new Sculptor(mesh, camera, surface);
+    expect(sc.getHitPoint()).toBeNull();
+    expect(sc.getHitNormal()).toBeNull();
+    expect(sc.pickFromPointer(10, 10)).toBe(false);
+    expect(sc.pickFromPointer(10, 10, surface)).toBe(false);
+    expect(
+      sc.pickFromRay(new Ray(new Vector3(0, 0, 4), new Vector3(0, 1, 0))),
+    ).toBe(false);
+    expect(
+      sc.strokeFromRay(new Ray(new Vector3(0, 0, 4), new Vector3(0, 1, 0))),
+    ).toBe(false);
+    sc.dispose();
+    geom.dispose();
   });
 });
