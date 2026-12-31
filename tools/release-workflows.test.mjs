@@ -2455,7 +2455,8 @@ function assertTrustedCiGate(definition) {
 
   const granted = {
     contents: "read",
-    checks: "write",
+    actions: "read",
+    "pull-requests": "read",
     statuses: "write",
   };
   assert.deepEqual(definition.permissions, granted);
@@ -2608,7 +2609,8 @@ test("every workflow defaults to read access and only named jobs can write", () 
     if (name === "ci-gate") {
       assert.deepEqual(definition.permissions, {
         contents: "read",
-        checks: "write",
+        actions: "read",
+        "pull-requests": "read",
         statuses: "write",
       });
     } else {

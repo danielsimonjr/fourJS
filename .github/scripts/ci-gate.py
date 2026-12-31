@@ -46,6 +46,7 @@ CALLS = 0
 
 
 def api(path, method="GET", body=None):
+    """Send an authenticated GitHub API request, retry transient errors, and return decoded JSON."""
     global CALLS
     url = path if path.startswith("http") else API + path
     data = json.dumps(body).encode() if body is not None else None
@@ -73,6 +74,7 @@ def api(path, method="GET", body=None):
 
 
 def newest_runs():
+    """Return each workflow's newest run on SHA by run number and attempt, excluding ci-gate."""
     runs = []
     for page in range(1, MAX_RUN_PAGES + 1):
         data = api(f"/repos/{REPO}/actions/runs?head_sha={SHA}&per_page=100&page={page}")
@@ -92,6 +94,7 @@ def newest_runs():
 
 
 def failed_job_names(run):
+    """Return the names of failed jobs in a workflow run, or an empty list if they cannot be read."""
     try:
         jobs = api(f"/repos/{REPO}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100").get("jobs", [])
     except Exception as err:  # naming is best effort; the verdict is already known
@@ -106,6 +109,7 @@ NO_BUILD_DESC = "no build/test workflow ran for source changes"
 
 
 def is_docs_only_path(path):
+    """Return whether a path is under docs/ or .changeset/, or is a Markdown file."""
     return path.startswith("docs/") or path.startswith(".changeset/") or path.endswith(".md")
 
 
@@ -179,6 +183,7 @@ def source_change_without_build(runs):
 
 
 def evaluate(runs=None):
+    """Classify workflow runs and return failure, pending, or success along with each group of runs."""
     failed, waiting, passed = [], [], []
     described = 0
     for run in (newest_runs() if runs is None else runs):
@@ -206,11 +211,13 @@ def evaluate(runs=None):
 
 
 def evaluate_with_runs():
+    """Fetch each workflow's newest run and return the evaluation together with those runs."""
     runs = newest_runs()
     return evaluate(runs), runs
 
 
 def set_status(state, description):
+    """Publish the ci-gate commit status on SHA and print the state and description."""
     api(
         f"/repos/{REPO}/statuses/{SHA}",
         "POST",
@@ -225,6 +232,7 @@ def set_status(state, description):
 
 
 def main():
+    """Evaluate the commit after any initial wait, publish its ci-gate status, and exit on failure."""
     if EVENT in ("pull_request", "merge_group"):
         # Give the path-filtered workflows time to register their runs. There is
         # no polling loop: every later workflow_run completion re-evaluates.
