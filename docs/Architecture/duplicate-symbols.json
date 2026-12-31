@@ -8,7 +8,7 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 105
+      "ALLOWLISTED": 106
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -756,6 +756,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The compatibility wrapper connects half-edges and public vertex records from the native convex hull and accepts world-space scene snapshots. Native geometry remains the hull solver."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "createMultiMaterialObject",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
+        },
+        {
+          "file": "packages/fourjs/src/material-mesh-groups.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 SceneUtils add-on returns a compatibility Group of compatibility Mesh wrappers; the native helper returns native scene nodes."
         }
       ],
       "canonicalHint": "AMBIGUOUS",

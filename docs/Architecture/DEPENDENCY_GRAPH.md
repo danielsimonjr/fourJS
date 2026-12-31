@@ -64,7 +64,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 227 files
+- **packages/fourjs/compat**: 233 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -104,7 +104,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`) | `@fourjs/core`, `@fourjs/math` | 192 | 0 |
 | `@fourjs/core` (`packages/core/`) | (none) | 22 | 0 |
 | `@fourjs/diagnostics` (`packages/diagnostics/`) | `@fourjs/core`, `@fourjs/math` | 14 | 1 |
-| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 510 | 0 |
+| `fourJS` (`packages/fourjs/`) | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 516 | 0 |
 | `@fourjs/geometry` (`packages/geometry/`) | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core` | 112 | 1 |
 | `@fourjs/input` (`packages/input/`) | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry` | 24 | 0 |
 | `@fourjs/materials` (`packages/materials/`) | `@fourjs/core`, `@fourjs/math` | 92 | 0 |
@@ -9944,6 +9944,24 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts` - RectAreaLightHelper module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `BackSide, Color, MeshBasicMaterial, ColorRepresentation` | Import |
+| `../../geometry.js` | `BufferAttribute, BufferGeometry` | Import |
+| `../../lights.js` | `RectAreaLight` | Import (type-only) |
+| `../../math.js` | `Matrix4, Quaternion, Vector3` | Import |
+| `../../mesh.js` | `Mesh` | Import |
+| `../../primitive-materials.js` | `LineBasicMaterial` | Import |
+| `../../primitives.js` | `Line` | Import |
+
+**Exports:**
+- Classes: `RectAreaLightHelper`
+
+---
+
 ### `packages/fourjs/src/compat/addons/helpers/vertex-guide.ts` - Type definitions (0 interfaces, 1 type aliases)
 
 **Workspace Dependencies:**
@@ -11071,6 +11089,57 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts` - Splits sharp shading seams above a cutoff dihedral angle using native
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `splitMeshEdges` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import |
+
+**Exports:**
+- Classes: `EdgeSplitModifier`
+
+---
+
+### `packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts` - Simplifies triangle geometry using native `@fourjs/geometry` plane-quadric
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `simplifyGeometry` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import |
+
+**Exports:**
+- Classes: `SimplifyModifier`
+
+---
+
+### `packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts` - Subdivides long triangle edges by bisection using native `@fourjs/geometry`
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `tessellateMesh` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../geometry.js` | `BufferGeometry` | Import |
+
+**Exports:**
+- Classes: `TessellateModifier`
+
+---
+
 ### `packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts` - AfterimagePass module
 
 **Workspace Dependencies:**
@@ -11362,6 +11431,44 @@ graph LR
 **Exports:**
 - Functions: `mergeGeometries`, `mergeGroups`, `mergeVertices`, `toTrianglesDrawMode`, `computeMikkTSpaceTangents`, `toCreasedNormals`, `computeMorphedAttributes`
 - Re-exports: `deepCloneAttribute`, `deinterleaveAttribute`, `deinterleaveGeometry`, `estimateBytesUsed`, `interleaveAttributes`, `mergeAttributes`, `remapAttribute`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/SceneUtils.ts` - Sorts active instances of an {@link InstancedMesh} in place using native
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@fourjs/geometry` | `sortInstanceAttributes` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../basic.js` | `Color` | Import |
+| `../../geometry.js` | `BufferGeometry` | Import (type-only) |
+| `../../instanced-mesh.js` | `InstancedMesh` | Import (type-only) |
+| `../../math.js` | `Matrix4, Vector3` | Import |
+| `../../mesh.js` | `Mesh, MeshSurface` | Import |
+| `../../object3d.js` | `Group, Object3D` | Import |
+
+**Exports:**
+- Functions: `createMeshesFromInstancedMesh`, `createMeshesFromMultiMaterialMesh`, `createMultiMaterialObject`, `reduceVertices`, `sortInstancedMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts` - Clones an object hierarchy and rebinds every cloned {@link SkinnedMesh} to its
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../../animation.js` | `AnimationClip, AnimationMixer, LoopOnce, QuaternionKeyframeTrack, VectorKeyframeTrack, KeyframeTrack` | Import |
+| `../../math.js` | `Matrix4, Quaternion, Vector3` | Import |
+| `../../object3d.js` | `Object3D` | Import (type-only) |
+| `../../skinning.js` | `Bone, Skeleton, SkinnedMesh` | Import |
+
+**Exports:**
+- Interfaces: `SkeletonRetargetOptions`
+- Functions: `clone`, `retarget`, `retargetClip`
 
 ---
 
@@ -30672,20 +30779,20 @@ graph LR
 | `packages/geometry/src/index` | 97 files | 0 files |
 | `packages/materials/src/index` | 85 files | 0 files |
 | `packages/geometry/src/buffer-geometry` | 4 files | 70 files |
-| `packages/fourjs/src/compat/math` | 2 files | 63 files |
+| `packages/fourjs/src/compat/math` | 2 files | 66 files |
+| `packages/fourjs/src/compat/geometry` | 10 files | 57 files |
 | `packages/materials/src/node-material-builder` | 5 files | 59 files |
 | `packages/render/src/render-target` | 3 files | 60 files |
-| `packages/fourjs/src/compat/geometry` | 10 files | 52 files |
 | `packages/render-webgl/src/gl-program` | 7 files | 52 files |
 | `packages/assets/src/asset-manager` | 5 files | 53 files |
 | `packages/fourjs/src/compat/three` | 56 files | 1 file |
+| `packages/fourjs/src/compat/basic` | 5 files | 51 files |
 | `packages/render/src/texture` | 3 files | 53 files |
-| `packages/fourjs/src/compat/basic` | 5 files | 49 files |
+| `packages/fourjs/src/compat/object3d` | 6 files | 47 files |
 | `packages/ui/src/editor/index` | 53 files | 0 files |
 | `packages/assets/src/model-package` | 0 files | 52 files |
 | `packages/fourjs/src/compat/texture` | 7 files | 45 files |
 | `packages/ui/src/editor/model/uri-events` | 1 file | 51 files |
-| `packages/fourjs/src/compat/object3d` | 6 files | 45 files |
 | `packages/render/src/effect-pass` | 3 files | 47 files |
 | `packages/render-webgpu/src/index` | 50 files | 0 files |
 | `packages/render-webgpu/src/webgpu-renderer` | 37 files | 12 files |
@@ -30700,9 +30807,9 @@ graph LR
 | `packages/ui/src/editor/model/primitives` | 0 files | 38 files |
 | `packages/fourjs/src/compat/constants` | 1 file | 35 files |
 | `packages/scene/src/index` | 36 files | 0 files |
+| `packages/fourjs/src/compat/mesh` | 7 files | 28 files |
 | `packages/fourjs/src/compat/loaders` | 33 files | 1 file |
 | `packages/animation/src/index` | 33 files | 0 files |
-| `packages/fourjs/src/compat/mesh` | 7 files | 26 files |
 | `packages/render/src/renderer` | 7 files | 26 files |
 | `packages/ui/src/editor/code-editor-session` | 29 files | 2 files |
 | `packages/fourjs/src/exports/importers` | 28 files | 1 file |
@@ -30828,7 +30935,7 @@ graph TD
         N62[FlyControls]
         N63[gestures]
         N64[MapControls]
-        N65[...217 more]
+        N65[...223 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31229,17 +31336,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total TypeScript Files | 1687 |
+| Total TypeScript Files | 1693 |
 | Total Modules | 33 |
-| Total Lines of Code | 506644 |
-| Total Exports | 10769 |
+| Total Lines of Code | 507280 |
+| Total Exports | 10781 |
 | Total Re-exports | 5498 |
-| Total Classes | 1004 |
-| Total Interfaces | 1884 |
-| Total Functions | 2918 |
+| Total Classes | 1008 |
+| Total Interfaces | 1885 |
+| Total Functions | 2926 |
 | Total Type Guards | 73 |
 | Total Enums | 25 |
-| Type-only Imports | 1548 |
+| Type-only Imports | 1552 |
 | Runtime Circular Deps | 1 |
 | Type-only Circular Deps | 25 |
 

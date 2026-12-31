@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3801,
+  "totalFiles": 3807,
   "byDisposition": {
     "reachable": 1506,
-    "build-entry": 181,
+    "build-entry": 187,
     "test-only": 4,
     "orphan": 0,
     "test": 1945,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 140,
     "config": 19,
-    "src": 1691,
+    "src": 1697,
     "tests": 1945
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 361,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 671,
+    "fourJS": 677,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5264,6 +5264,13 @@
       "loc": 64
     },
     {
+      "file": "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 88
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/helpers/vertex-guide.ts",
       "package": "fourJS",
       "area": "src",
@@ -5691,6 +5698,27 @@
       "loc": 49
     },
     {
+      "file": "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 18
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 27
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 26
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
       "package": "fourJS",
       "area": "src",
@@ -5803,11 +5831,25 @@
       "loc": 330
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 153
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 313
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 197
+      "loc": 208
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

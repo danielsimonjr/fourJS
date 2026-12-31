@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4760,
+    "totalFiles": 4767,
     "totalModules": 6,
-    "totalExports": 15627
+    "totalExports": 15640
   },
   "modules": {
     "benchmarks": {
@@ -18930,6 +18930,48 @@
           {
             "file": "packages/fourjs/src/compat/webgpu.ts",
             "imports": ["*"],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "packages/fourjs/tests/compat-utils-modifiers.test.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/three.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+            "imports": ["*"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
+            "imports": ["SimplifyModifier"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+            "imports": ["TessellateModifier"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
+            "imports": ["EdgeSplitModifier"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
+            "imports": ["RectAreaLightHelper"],
             "typeOnly": false
           }
         ],
@@ -101733,6 +101775,53 @@
         ],
         "exports": ["OctreeHelper"]
       },
+      "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": [
+              "BackSide",
+              "Color",
+              "MeshBasicMaterial",
+              "ColorRepresentation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferAttribute", "BufferGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/lights.ts",
+            "imports": ["RectAreaLight"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Quaternion", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/primitive-materials.ts",
+            "imports": ["LineBasicMaterial"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/primitives.ts",
+            "imports": ["Line"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["RectAreaLightHelper"]
+      },
       "packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -103736,6 +103825,57 @@
         ],
         "exports": ["worldPoints"]
       },
+      "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["splitMeshEdges"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["EdgeSplitModifier"]
+      },
+      "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["simplifyGeometry"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["SimplifyModifier"]
+      },
+      "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["tessellateMesh"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": false
+          }
+        ],
+        "exports": ["TessellateModifier"]
+      },
       "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -104318,6 +104458,93 @@
           "computeMikkTSpaceTangents",
           "toCreasedNormals",
           "computeMorphedAttributes"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/utils/SceneUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/geometry/src/index.ts",
+            "imports": ["sortInstanceAttributes"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/basic.ts",
+            "imports": ["Color"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/geometry.ts",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/instanced-mesh.ts",
+            "imports": ["InstancedMesh"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/mesh.ts",
+            "imports": ["Mesh", "MeshSurface"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Group", "Object3D"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "createMeshesFromInstancedMesh",
+          "createMeshesFromMultiMaterialMesh",
+          "createMultiMaterialObject",
+          "reduceVertices",
+          "sortInstancedMesh"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "packages/fourjs/src/compat/animation.ts",
+            "imports": [
+              "AnimationClip",
+              "AnimationMixer",
+              "LoopOnce",
+              "QuaternionKeyframeTrack",
+              "VectorKeyframeTrack",
+              "KeyframeTrack"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/math.ts",
+            "imports": ["Matrix4", "Quaternion", "Vector3"],
+            "typeOnly": false
+          },
+          {
+            "file": "packages/fourjs/src/compat/object3d.ts",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          },
+          {
+            "file": "packages/fourjs/src/compat/skinning.ts",
+            "imports": ["Bone", "Skeleton", "SkinnedMesh"],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "SkeletonRetargetOptions",
+          "clone",
+          "retarget",
+          "retargetClip"
         ]
       },
       "packages/fourjs/src/compat/addons/utils/attribute-utils.ts": {
@@ -166280,19 +166507,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4760,
-    "totalSourceFiles": 4760,
+    "totalTypeScriptFiles": 4767,
+    "totalSourceFiles": 4767,
     "totalModules": 6,
-    "totalLinesOfCode": 1205074,
-    "totalExports": 15627,
-    "entryRoots": 176,
-    "reachableFiles": 1685,
+    "totalLinesOfCode": 1205987,
+    "totalExports": 15640,
+    "entryRoots": 182,
+    "reachableFiles": 1691,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 1,
     "typeOnlyCircularDeps": 31,
-    "totalTypeOnlyImports": 2343,
+    "totalTypeOnlyImports": 2347,
     "noImporterFileCount": 12,
     "unusedExportsCount": 208,
     "circularDepsTruncated": false,
@@ -166300,9 +166527,9 @@
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 2,
     "typeOnlyFilesInCycles": 42,
-    "totalClasses": 1027,
-    "totalInterfaces": 2052,
-    "totalFunctions": 4028,
+    "totalClasses": 1031,
+    "totalInterfaces": 2053,
+    "totalFunctions": 4036,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2299,
@@ -166454,6 +166681,12 @@
       "packages/fourjs/src/compat/addons/loaders/KTX2Loader.ts",
       "packages/fourjs/src/compat/addons/loaders/PVRLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/SVGLoader.ts",
+      "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+      "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
+      "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+      "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
+      "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -166487,7 +166720,7 @@
       "packages/wasm-kernels/src/render.ts",
       "packages/fourjs/tests/three-material.test.ts"
     ],
-    "reachableCount": 1685,
+    "reachableCount": 1691,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

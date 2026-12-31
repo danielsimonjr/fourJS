@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-31"
-  totalFiles: 1687
+  totalFiles: 1693
   totalModules: 33
-  totalExports: 10769
+  totalExports: 10781
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -21315,6 +21315,44 @@ modules:
         - OctreeHelper
       classes:
         - OctreeHelper
+    packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts:
+      description: RectAreaLightHelper module
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - BackSide
+            - Color
+            - MeshBasicMaterial
+            - ColorRepresentation
+        - file: ../../geometry.js
+          imports:
+            - BufferAttribute
+            - BufferGeometry
+        - file: ../../lights.js
+          imports:
+            - RectAreaLight
+          typeOnly: true
+        - file: ../../math.js
+          imports:
+            - Matrix4
+            - Quaternion
+            - Vector3
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+        - file: ../../primitive-materials.js
+          imports:
+            - LineBasicMaterial
+        - file: ../../primitives.js
+          imports:
+            - Line
+      workspaceDependencies: []
+      exports:
+        - RectAreaLightHelper
+      classes:
+        - RectAreaLightHelper
     packages/fourjs/src/compat/addons/helpers/vertex-guide.ts:
       description: Type definitions (0 interfaces, 1 type aliases)
       externalDependencies: []
@@ -23140,6 +23178,57 @@ modules:
         - worldPoints
       functions:
         - worldPoints
+    packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts:
+      description: Splits sharp shading seams above a cutoff dihedral angle using native
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - splitMeshEdges
+      exports:
+        - EdgeSplitModifier
+      classes:
+        - EdgeSplitModifier
+    packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts:
+      description: Simplifies triangle geometry using native `@fourjs/geometry` plane-quadric
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - simplifyGeometry
+      exports:
+        - SimplifyModifier
+      classes:
+        - SimplifyModifier
+    packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts:
+      description: Subdivides long triangle edges by bisection using native `@fourjs/geometry`
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - tessellateMesh
+      exports:
+        - TessellateModifier
+      classes:
+        - TessellateModifier
     packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts:
       description: AfterimagePass module
       externalDependencies: []
@@ -23690,6 +23779,89 @@ modules:
         - computeMikkTSpaceTangents
         - toCreasedNormals
         - computeMorphedAttributes
+    packages/fourjs/src/compat/addons/utils/SceneUtils.ts:
+      description: Sorts active instances of an {@link InstancedMesh} in place using native
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../basic.js
+          imports:
+            - Color
+        - file: ../../geometry.js
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: ../../instanced-mesh.js
+          imports:
+            - InstancedMesh
+          typeOnly: true
+        - file: ../../math.js
+          imports:
+            - Matrix4
+            - Vector3
+        - file: ../../mesh.js
+          imports:
+            - Mesh
+            - MeshSurface
+        - file: ../../object3d.js
+          imports:
+            - Group
+            - Object3D
+      workspaceDependencies:
+        - package: "@fourjs/geometry"
+          directory: packages/geometry
+          imports:
+            - sortInstanceAttributes
+      exports:
+        - createMeshesFromInstancedMesh
+        - createMeshesFromMultiMaterialMesh
+        - createMultiMaterialObject
+        - reduceVertices
+        - sortInstancedMesh
+      functions:
+        - createMeshesFromInstancedMesh
+        - createMeshesFromMultiMaterialMesh
+        - createMultiMaterialObject
+        - reduceVertices
+        - sortInstancedMesh
+    packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts:
+      description: Clones an object hierarchy and rebinds every cloned {@link SkinnedMesh} to its
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../../animation.js
+          imports:
+            - AnimationClip
+            - AnimationMixer
+            - LoopOnce
+            - QuaternionKeyframeTrack
+            - VectorKeyframeTrack
+            - KeyframeTrack
+        - file: ../../math.js
+          imports:
+            - Matrix4
+            - Quaternion
+            - Vector3
+        - file: ../../object3d.js
+          imports:
+            - Object3D
+          typeOnly: true
+        - file: ../../skinning.js
+          imports:
+            - Bone
+            - Skeleton
+            - SkinnedMesh
+      workspaceDependencies: []
+      exports:
+        - clone
+        - retarget
+        - retargetClip
+      interfaces:
+        - SkeletonRetargetOptions
+      functions:
+        - clone
+        - retarget
+        - retargetClip
     packages/fourjs/src/compat/aliases.ts:
       description: aliases module
       externalDependencies: []
@@ -78715,6 +78887,7 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/geometries/TeapotGeometry.ts
         - packages/fourjs/src/compat/addons/geometries/TextGeometry.ts
         - packages/fourjs/src/compat/addons/helpers/OctreeHelper.ts
+        - packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts
         - packages/fourjs/src/compat/addons/helpers/vertex-guide.ts
         - packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts
         - packages/fourjs/src/compat/addons/helpers/VertexTangentsHelper.ts
@@ -78776,6 +78949,9 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/math/Octree.ts
         - packages/fourjs/src/compat/addons/math/SimplexNoise.ts
         - packages/fourjs/src/compat/addons/math/spatial-geometry.ts
+        - packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts
+        - packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts
+        - packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts
         - packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts
         - packages/fourjs/src/compat/addons/postprocessing/bloom-base.ts
         - packages/fourjs/src/compat/addons/postprocessing/BloomPass.ts
@@ -78792,6 +78968,8 @@ dependencyGraph:
         - packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts
         - packages/fourjs/src/compat/addons/utils/attribute-utils.ts
         - packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts
+        - packages/fourjs/src/compat/addons/utils/SceneUtils.ts
+        - packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts
         - packages/fourjs/src/compat/aliases.ts
         - packages/fourjs/src/compat/animation.ts
         - packages/fourjs/src/compat/arrow-helper.ts
@@ -79885,18 +80063,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1687
+  totalTypeScriptFiles: 1693
   totalModules: 33
-  totalLinesOfCode: 506644
-  totalExports: 10769
-  totalClasses: 1004
-  totalInterfaces: 1884
-  totalFunctions: 2918
+  totalLinesOfCode: 507280
+  totalExports: 10781
+  totalClasses: 1008
+  totalInterfaces: 1885
+  totalFunctions: 2926
   totalTypeGuards: 73
   totalEnums: 25
   totalConstants: 1386
   totalReExports: 5498
-  totalTypeOnlyImports: 1548
+  totalTypeOnlyImports: 1552
   runtimeCircularDeps: 1
   typeOnlyCircularDeps: 25
   unusedFilesCount: 0

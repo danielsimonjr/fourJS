@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4760,
+  "totalFiles": 4767,
   "byDisposition": {
     "reachable": 1509,
-    "build-entry": 176,
+    "build-entry": 182,
     "test-only": 4,
     "orphan": 12,
-    "test": 2781,
+    "test": 2782,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 150,
     "config": 22,
-    "tests": 2781,
-    "src": 1701,
+    "tests": 2782,
+    "src": 1707,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 392,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 948,
+    "fourJS": 955,
     "@fourjs/geometry": 260,
     "@fourjs/input": 58,
     "@fourjs/materials": 207,
@@ -5924,6 +5924,13 @@
       "loc": 63
     },
     {
+      "file": "packages/fourjs/src/compat/addons/helpers/RectAreaLightHelper.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 87
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/helpers/VertexNormalsHelper.ts",
       "package": "fourJS",
       "area": "src",
@@ -6351,6 +6358,27 @@
       "loc": 48
     },
     {
+      "file": "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 17
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 26
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 25
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/postprocessing/AfterimagePass.ts",
       "package": "fourJS",
       "area": "src",
@@ -6456,6 +6484,20 @@
       "loc": 329
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/SceneUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 152
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/utils/SkeletonUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 312
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
       "package": "fourJS",
       "area": "src",
@@ -6467,7 +6509,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 196
+      "loc": 207
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -10017,6 +10059,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 161
+    },
+    {
+      "file": "packages/fourjs/tests/compat-utils-modifiers.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 283
     },
     {
       "file": "packages/fourjs/tests/compat-voxel-frames.test.mjs",

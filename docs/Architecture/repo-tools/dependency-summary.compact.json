@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4760,
-    "e": 15627,
+    "f": 4767,
+    "e": 15640,
     "re": 5555
   },
   "s": {
-    "loc": 1205074,
-    "cls": 1027,
-    "int": 2052,
-    "fn": 4028,
+    "loc": 1205987,
+    "cls": 1031,
+    "int": 2053,
+    "fn": 4036,
     "tg": 78,
     "en": 25,
     "co": 2299,
-    "toi": 2343
+    "toi": 2347
   },
   "c": {
     "rtc": 1,
@@ -363,7 +363,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 227,
+      "f": 233,
       "exp": [
         "AnimationClipCreator",
         "CCDIKSolver",
@@ -423,6 +423,7 @@
         "TeapotGeometry",
         "TextGeometry",
         "OctreeHelper",
+        "RectAreaLightHelper",
         "VertexNormalsHelper",
         "VertexTangentsHelper",
         "Line2",
@@ -478,6 +479,9 @@
         "MeshSurfaceSampler",
         "Octree",
         "SimplexNoise",
+        "EdgeSplitModifier",
+        "SimplifyModifier",
+        "TessellateModifier",
         "AfterimagePass",
         "BloomPass",
         "ClearPass",
@@ -2104,14 +2108,14 @@
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
-    { "p": "compat/math.ts", "i": 2, "o": 63 },
-    { "p": "compat/geometry.ts", "i": 12, "o": 52 },
+    { "p": "compat/geometry.ts", "i": 12, "o": 57 },
+    { "p": "compat/math.ts", "i": 2, "o": 66 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "editor/index.ts", "i": 63, "o": 0 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
-    { "p": "compat/three.ts", "i": 56, "o": 1 }
+    { "p": "compat/basic.ts", "i": 6, "o": 51 }
   ]
 }
