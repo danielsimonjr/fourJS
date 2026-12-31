@@ -1,9 +1,9 @@
 {
   "generated": "2026-12-31",
-  "totalFiles": 3560,
+  "totalFiles": 3581,
   "byDisposition": {
     "reachable": 1421,
-    "build-entry": 88,
+    "build-entry": 109,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1513,
+    "src": 1534,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 493,
+    "fourJS": 514,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5082,11 +5082,158 @@
       "loc": 19
     },
     {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 122
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 68
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 91
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 91
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 98
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 58
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 39
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 114
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 85
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 70
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 50
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 89
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 105
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 212
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 85
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 61
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 41
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 119
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 120
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 119
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 77
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 80
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

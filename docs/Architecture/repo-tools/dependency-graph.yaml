@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4433
+  totalFiles: 4455
   totalModules: 6
-  totalExports: 14603
+  totalExports: 14629
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -14087,6 +14087,143 @@ modules:
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-tsl-display-remaining.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/materials/src/index.ts
+          imports:
+            - NodeMaterialBuilder
+          typeOnly: false
+        - file: packages/render-webgl/src/index.ts
+          imports:
+            - emitShaderGraphGlsl
+          typeOnly: false
+        - file: packages/render-webgpu/src/index.ts
+          imports:
+            - emitShaderGraphWgsl
+          typeOnly: false
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - PerspectiveCamera
+            - Scene
+            - Texture
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - vec2
+            - vec3
+            - vec4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts
+          imports:
+            - default
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts
+          imports:
+            - default
+            - stereoPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts
+          imports:
+            - default
+            - AnaglyphAlgorithm
+            - AnaglyphColorMode
+            - anaglyphPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts
+          imports:
+            - default
+            - parallaxBarrierPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts
+          imports:
+            - default
+            - fsr1
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts
+          imports:
+            - default
+            - ao
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts
+          imports:
+            - default
+            - godrays
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts
+          imports:
+            - default
+            - lensflare
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts
+          imports:
+            - default
+            - oitPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts
+          imports:
+            - default
+            - recurrentDenoise
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts
+          imports:
+            - default
+            - retroPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts
+          imports:
+            - default
+            - smaa
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts
+          imports:
+            - default
+            - ssaaPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts
+          imports:
+            - default
+            - ssao
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts
+          imports:
+            - default
+            - ssgi
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts
+          imports:
+            - default
+            - ssr
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts
+          imports:
+            - default
+            - sss
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts
+          imports:
+            - default
+            - taau
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts
+          imports:
+            - default
+            - traa
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts
+          imports:
+            - default
+            - temporalReproject
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts
+          imports:
+            - default
+            - transition
           typeOnly: false
       exports: []
     packages/fourjs/tests/compat-typed-attributes.test.mjs:
@@ -81968,6 +82105,502 @@ modules:
           typeOnly: false
       exports:
         - SimplexNoise
+    packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dot
+            - vec3
+            - vec4
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts
+          imports:
+            - default
+          typeOnly: false
+      exports:
+        - AnaglyphAlgorithm
+        - AnaglyphColorMode
+        - AnaglyphAlgorithmType
+        - AnaglyphColorModeType
+        - anaglyphPass
+    packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dFdx
+            - dFdy
+            - float
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - fsr1
+    packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dot
+            - dFdx
+            - dFdy
+            - float
+            - max
+            - oneMinus
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - ao
+    packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - distance
+            - float
+            - max
+            - oneMinus
+            - pow
+            - uv
+            - vec2
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - godrays
+    packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - distance
+            - dot
+            - float
+            - oneMinus
+            - pow
+            - smoothstep
+            - uv
+            - vec2
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - TslLensflareOptions
+        - lensflare
+    packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - max
+            - uv
+            - vec4
+            - TslNode
+          typeOnly: false
+      exports:
+        - oitPass
+    packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - floor
+            - mix
+            - mod
+            - step
+            - uv
+            - vec4
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts
+          imports:
+            - default
+          typeOnly: false
+      exports:
+        - parallaxBarrierPass
+    packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/renderer.ts
+          imports:
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dFdx
+            - dFdy
+            - float
+            - length
+            - mix
+            - oneMinus
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - recurrentDenoise
+    packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - floor
+            - max
+            - mod
+            - uv
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - TslRetroPassOptions
+        - retroPass
+    packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - SmaaPass
+          typeOnly: false
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - dot
+            - dFdx
+            - dFdy
+            - mix
+            - saturate
+            - vec3
+            - vec4
+            - TslNode
+          typeOnly: false
+      exports:
+        - smaa
+    packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - float
+            - uv
+            - vec4
+            - TslNode
+          typeOnly: false
+      exports:
+        - ssaaPass
+    packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dot
+            - dFdx
+            - dFdy
+            - float
+            - max
+            - oneMinus
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - ssao
+    packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dot
+            - dFdx
+            - dFdy
+            - float
+            - max
+            - oneMinus
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - ssgi
+    packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/renderer.ts
+          imports:
+            - RenderTarget
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - mix
+            - oneMinus
+            - reflect
+            - uv
+            - vec3
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - ssr
+    packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - dFdx
+            - dFdy
+            - float
+            - max
+            - oneMinus
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - sss
+    packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - mix
+            - vec4
+            - TslNode
+          typeOnly: false
+      exports: []
+    packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Scene
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - mix
+            - step
+            - uv
+            - vec4
+            - TslNode
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts
+          imports:
+            - default
+          typeOnly: false
+      exports:
+        - stereoPass
+    packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - length
+            - mix
+            - oneMinus
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - taau
+    packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - length
+            - mix
+            - oneMinus
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - traa
+    packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+            - PerspectiveCamera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - Texture
+          typeOnly: true
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - length
+            - mix
+            - oneMinus
+            - vec4
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - temporalReproject
+    packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/tsl.ts
+          imports:
+            - clamp
+            - float
+            - mix
+            - smoothstep
+            - TslInput
+            - TslNode
+          typeOnly: false
+      exports:
+        - transition
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129745,6 +130378,9 @@ modules:
       externalDependencies: []
       nodeDependencies:
         - node:child_process
+        - node:fs
+        - node:os
+        - node:path
       internalDependencies: []
       exports: []
     tools/ci/release-pr-tree.mjs:
@@ -130497,32 +131133,32 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4433
-  totalSourceFiles: 4433
+  totalTypeScriptFiles: 4455
+  totalSourceFiles: 4455
   totalModules: 6
-  totalLinesOfCode: 1150960
-  totalExports: 14603
-  entryRoots: 82
-  reachableFiles: 1507
+  totalLinesOfCode: 1153531
+  totalExports: 14629
+  entryRoots: 103
+  reachableFiles: 1528
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2208
+  totalTypeOnlyImports: 2234
   noImporterFileCount: 12
-  unusedExportsCount: 174
+  unusedExportsCount: 178
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 827
-  totalInterfaces: 1988
-  totalFunctions: 3741
+  totalInterfaces: 1990
+  totalFunctions: 3761
   totalTypeGuards: 75
   totalEnums: 25
-  totalConstants: 2083
+  totalConstants: 2085
   totalReExports: 5322
 reachability:
   roots:
@@ -130577,6 +131213,27 @@ reachability:
     - packages/fourjs/src/compat/addons/controls/TransformControls.ts
     - packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts
     - packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts
+    - packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts
+    - packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts
+    - packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -130608,7 +131265,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1507
+  reachableCount: 1528
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

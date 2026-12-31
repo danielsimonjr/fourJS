@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4433,
+  "totalFiles": 4455,
   "byDisposition": {
     "reachable": 1424,
-    "build-entry": 83,
+    "build-entry": 104,
     "test-only": 4,
     "orphan": 12,
-    "test": 2627,
+    "test": 2628,
     "tool": 73,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2627,
-    "src": 1523,
+    "tests": 2628,
+    "src": 1544,
     "tools": 73
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 694,
+    "fourJS": 716,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -5749,11 +5749,158 @@
       "loc": 18
     },
     {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 121
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 67
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 90
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 90
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 97
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 57
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 38
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 113
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 84
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 69
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 49
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 88
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 104
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 211
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 84
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 60
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 40
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 118
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 118
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 119
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 76
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 37
+      "loc": 79
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8281,6 +8428,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 274
+    },
+    {
+      "file": "packages/fourjs/tests/compat-tsl-display-remaining.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 342
     },
     {
       "file": "packages/fourjs/tests/compat-typed-attributes.test.mjs",
@@ -30442,14 +30596,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 94
+      "loc": 209
     },
     {
       "file": "tools/ci/preview-merges.test.mjs",
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 68
+      "loc": 72
     },
     {
       "file": "tools/ci/release-pr-tree.mjs",
@@ -30946,7 +31100,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2506
+      "loc": 2567
     },
     {
       "file": "tools/render-guides.mjs",
@@ -30981,7 +31135,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 142
+      "loc": 170
     },
     {
       "file": "tools/size-budgets.mjs",
@@ -31044,7 +31198,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 166
+      "loc": 252
     },
     {
       "file": "tools/yaml.mjs",

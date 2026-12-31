@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Remaining TSL display add-on nodes
+
+- Add the remaining 21 `three/addons/tsl/display/*` compatibility routes (`AnaglyphPassNode`, `FSR1Node`, `GTAONode`, `GodraysNode`, `LensflareNode`, `OITPassNode`, `ParallaxBarrierPassNode`, `RecurrentDenoiseNode`, `RetroPassNode`, `SMAANode`, `SSAAPassNode`, `SSAONode`, `SSGINode`, `SSRNode`, `SSSNode`, `StereoCompositePassNode`, `StereoPassNode`, `TAAUNode`, `TRAANode`, `TemporalReprojectNode`, and `TransitionNode`), completing `three/addons/tsl/*` (69/69).
+
 ### 2026-12-30 — Imported scene ownership
 
 - Release temporary mesh, texture and material resources on failed and completed glTF imports. Preserve shared resources until the last native instance is disposed. Keep caller replacements alive when disposing Gaussian splats.
