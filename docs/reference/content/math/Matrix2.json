@@ -1,0 +1,44 @@
+{
+  "usage": "new Matrix2(...rows)",
+  "definition": "Stores a mutable two-by-two matrix in a stable column-major buffer.",
+  "details": [
+    "The empty constructor creates an identity matrix.",
+    "`set` takes both rows in argument order and stores each column contiguously.",
+    "`fromArray` reads four column-major values starting at the given offset."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect an identity matrix in its element buffer.",
+      "input": "import { Matrix2 } from '@danielsimonjr/fourjs/math';\nconst entries = Array.from(new Matrix2().elements);\nassert.deepEqual(entries, [1, 0, 0, 1]);\nconsole.log(JSON.stringify(entries));",
+      "output": "[1,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a matrix from an offset in packed column-major storage.",
+      "input": "import { Matrix2 } from '@danielsimonjr/fourjs/math';\nconst matrix = new Matrix2().fromArray([99, 2, 7, 3, 8], 1);\nconst entries = Array.from(matrix.elements);\nassert.deepEqual(entries, [2, 7, 3, 8]);\nconsole.log(JSON.stringify(entries));",
+      "output": "[2,7,3,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The constructor and set method accept the same row order.",
+      "input": "import { Matrix2 } from '@danielsimonjr/fourjs/math';\nconst rows = [2, 3, 7, 8];\nconst entries = Array.from(new Matrix2().set(...rows).elements);\nassert.deepEqual(entries, [2, 7, 3, 8]);\nassert.deepEqual(entries, Array.from(new Matrix2(...rows).elements));\nconsole.log(JSON.stringify(entries));",
+      "output": "[2,7,3,8]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Read the second column at indices two and three of the buffer.",
+      "input": "import { Matrix2 } from '@danielsimonjr/fourjs/math';\nconst matrix = new Matrix2(1, 4, 2, 5);\nconst secondColumn = Array.from(matrix.elements.slice(2, 4));\nassert.deepEqual(secondColumn, [4, 5]);\nconsole.log(JSON.stringify(secondColumn));",
+      "output": "[4,5]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Matrix3",
+    "Matrix4"
+  ]
+}

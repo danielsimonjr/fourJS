@@ -1,0 +1,46 @@
+{
+  "usage": "new ColorManagement(workingColorSpace)",
+  "definition": "Creates an independent context for converting RGB colors between registered spaces.",
+  "details": [
+    "The working space defaults to linear sRGB and must use a linear transfer.",
+    "Built-in spaces include linear and encoded sRGB, linear and encoded Display P3, and linear Rec. 2020.",
+    "`convert` modifies the RGB channels in place and retains alpha.",
+    "A disabled context leaves input values unchanged."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode an authored sRGB color into the default working space.",
+      "input": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nconst management = new ColorManagement();\nconst color = [0.5, 0.5, 0.5, 0.25];\nconst result = management.colorSpaceToWorking(color, \"srgb\");\nassert.equal(result, color);\nresult.slice(0, 3).forEach((value) => assert.ok(Math.abs(value - 0.21404114) < 1e-8));\nassert.equal(result[3], 0.25);\nconsole.log(JSON.stringify(result.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.214041,0.214041,0.214041,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select linear Display P3 and read the configured transfer.",
+      "input": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nconst management = new ColorManagement(\"display-p3-linear\");\nconst values = [management.workingColorSpace, management.getTransfer(\"display-p3\")];\nassert.deepEqual(values, [\"display-p3-linear\", \"srgb\"]);\nconsole.log(JSON.stringify(values));",
+      "output": "[\"display-p3-linear\",\"srgb\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip between encoded sRGB and the linear working space.",
+      "input": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nconst management = new ColorManagement();\nconst color = [0.25, 0.5, 0.75];\nmanagement.colorSpaceToWorking(color, \"srgb\");\nmanagement.workingToColorSpace(color, \"srgb\");\n[0.25, 0.5, 0.75].forEach((value, index) => assert.ok(Math.abs(color[index] - value) < 1e-5));\nconsole.log(JSON.stringify(color.map((value) => Number(value.toFixed(4)))));",
+      "output": "[0.25,0.5,0.75]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An encoded space cannot serve as the working space.",
+      "input": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nconst management = new ColorManagement();\nassert.throws(() => { management.workingColorSpace = \"srgb\"; }, RangeError);\nconst working = management.workingColorSpace;\nassert.equal(working, \"linear\");\nconsole.log(working);",
+      "output": "linear",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "RgbSpaceDefinition",
+    "convertRgbColor",
+    "srgbToLinearRGBA"
+  ]
+}

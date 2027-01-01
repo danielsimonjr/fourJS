@@ -1,0 +1,47 @@
+{
+  "usage": "new Ray(origin, direction)",
+  "definition": "Represents a forward half-line using an origin and a direction.",
+  "details": [
+    "The constructor keeps the supplied vectors and does not normalize the direction.",
+    "`at` computes the origin plus the direction scaled by the parameter, including negative parameters.",
+    "`closestPointToPoint` projects onto the forward half-line.",
+    "`intersectBox` writes the first forward surface crossing, selecting the exit if the origin is inside."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a parameter on a ray with a nonunit direction.",
+      "input": "import { Ray, Vector3 } from '@danielsimonjr/fourjs/math';\nconst ray = new Ray(new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst point = ray.at(3, new Vector3()).toArray();\nassert.deepEqual(point, [7, 0, 0]);\nconsole.log(JSON.stringify(point));",
+      "output": "[7,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "From inside a box, find the surface exit.",
+      "input": "import { Box3, Ray, Vector3 } from '@danielsimonjr/fourjs/math';\nconst box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0, 0));\nconst target = new Vector3();\nassert.equal(ray.intersectBox(box, target), target);\nconst point = target.toArray();\nassert.deepEqual(point, [1, 0.5, 0.5]);\nconsole.log(JSON.stringify(point));",
+      "output": "[1,0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Evaluate the ray at the parameter returned by the plane query.",
+      "input": "import { Plane, Ray, Vector3 } from '@danielsimonjr/fourjs/math';\nconst plane = new Plane(new Vector3(1, 0, 0), -5);\nconst ray = new Ray(new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst parameter = ray.distanceToPlane(plane);\nassert.equal(parameter, 2);\nconst point = ray.at(parameter, new Vector3()).toArray();\nassert.deepEqual(point, [5, 0, 0]);\nconsole.log(JSON.stringify(point));",
+      "output": "[5,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A point behind the origin projects to the origin of the half-line.",
+      "input": "import { Ray, Vector3 } from '@danielsimonjr/fourjs/math';\nconst ray = new Ray(new Vector3(), new Vector3(1, 0, 0));\nconst closest = ray.closestPointToPoint(new Vector3(-3, 2, 0), new Vector3()).toArray();\nassert.deepEqual(closest, [0, 0, 0]);\nconsole.log(JSON.stringify(closest));",
+      "output": "[0,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Line3",
+    "Plane",
+    "rayBoxParameter",
+    "rayTriangleParameter"
+  ]
+}

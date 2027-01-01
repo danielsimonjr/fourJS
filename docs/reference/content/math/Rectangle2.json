@@ -1,0 +1,44 @@
+{
+  "usage": "new Rectangle2(x, y, width, height)",
+  "definition": "Stores the position and dimensions of a half-open axis-aligned rectangle.",
+  "details": [
+    "The constructor stores the four supplied values and defaults each to zero.",
+    "Containment includes the lower edges and excludes the upper edges.",
+    "A nonpositive width or height makes the rectangle empty."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test a point in the rectangle and one outside.",
+      "input": "import { Rectangle2 } from '@danielsimonjr/fourjs/math';\nconst rect = new Rectangle2(2, 3, 4, 5);\nconst results = [rect.containsPoint(2, 3), rect.containsPoint(7, 3)];\nassert.deepEqual(results, [true, false]);\nconsole.log(JSON.stringify(results));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check the excluded upper edges on both axes.",
+      "input": "import { Rectangle2 } from '@danielsimonjr/fourjs/math';\nconst rect = new Rectangle2(2, 3, 4, 5);\nconst results = [rect.containsPoint(6, 4), rect.containsPoint(4, 8)];\nassert.deepEqual(results, [false, false]);\nconsole.log(JSON.stringify(results));",
+      "output": "[false,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A point on a shared edge belongs to exactly one adjacent rectangle.",
+      "input": "import { Rectangle2 } from '@danielsimonjr/fourjs/math';\nconst left = new Rectangle2(0, 0, 4, 4);\nconst right = new Rectangle2(4, 0, 4, 4);\nconst membership = [left.containsPoint(4, 1), right.containsPoint(4, 1)];\nassert.deepEqual(membership, [false, true]);\nconsole.log(JSON.stringify(membership));",
+      "output": "[false,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative width makes the rectangle empty.",
+      "input": "import { Rectangle2 } from '@danielsimonjr/fourjs/math';\nconst rect = new Rectangle2(1, 2, -3, 4);\nassert.equal(rect.containsPoint(1, 2), false);\nconst empty = rect.isEmpty();\nassert.equal(empty, true);\nconsole.log(empty);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Box2",
+    "Vector2"
+  ]
+}

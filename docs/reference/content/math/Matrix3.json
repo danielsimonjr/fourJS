@@ -1,0 +1,47 @@
+{
+  "usage": "new Matrix3(...rows)",
+  "definition": "Stores a mutable three-by-three matrix for linear transforms.",
+  "details": [
+    "The empty constructor creates an identity matrix. Complete arguments supply rows.",
+    "`toArray` writes the stored column-major values.",
+    "`getNormalMatrix` writes the inverse transpose of the model’s linear part and writes zeros for a singular input.",
+    "`determinant` reads the matrix without mutating it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a diagonal matrix and read its determinant.",
+      "input": "import { Matrix3 } from '@danielsimonjr/fourjs/math';\nconst matrix = new Matrix3(2, 0, 0, 0, 3, 0, 0, 0, 4);\nconst determinant = matrix.determinant();\nassert.equal(determinant, 24);\nconsole.log(determinant);",
+      "output": "24",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write column-major values into an existing array at an offset.",
+      "input": "import { Matrix3 } from '@danielsimonjr/fourjs/math';\nconst matrix = new Matrix3(1, 2, 3, 4, 5, 6, 7, 8, 9);\nconst out = [99];\nassert.equal(matrix.toArray(out, 1), out);\nassert.deepEqual(out, [99, 1, 4, 7, 2, 5, 8, 3, 6, 9]);\nconsole.log(JSON.stringify(out));",
+      "output": "[99,1,4,7,2,5,8,3,6,9]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The normal matrix of an axis scale has reciprocal diagonal values.",
+      "input": "import { Matrix3, Matrix4 } from '@danielsimonjr/fourjs/math';\nconst model = new Matrix4().makeScale(2, 4, 8);\nconst normal = new Matrix3().getNormalMatrix(model);\nconst diagonal = [normal.elements[0], normal.elements[4], normal.elements[8]];\nassert.deepEqual(diagonal, [0.5, 0.25, 0.125]);\nconsole.log(JSON.stringify(diagonal));",
+      "output": "[0.5,0.25,0.125]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular model matrix gives a zero normal matrix.",
+      "input": "import { Matrix3, Matrix4 } from '@danielsimonjr/fourjs/math';\nconst singular = new Matrix4().makeScale(2, 0, 4);\nconst result = new Matrix3().getNormalMatrix(singular).toArray();\nassert.deepEqual(result, [0, 0, 0, 0, 0, 0, 0, 0, 0]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0,0,0,0,0,0,0,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Matrix2",
+    "Matrix4",
+    "Vector3",
+    "writeNormalMatrixOrIdentity"
+  ]
+}

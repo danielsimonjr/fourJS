@@ -1,0 +1,46 @@
+{
+  "usage": "parseColor(css, out)",
+  "definition": "Parses a supported CSS color string into an sRGB-encoded RGBA tuple.",
+  "details": [
+    "Supported inputs include hexadecimal colors, RGB and HSL functions, named colors, and transparent.",
+    "An optional destination tuple receives the result. Opaque colors have alpha one.",
+    "RGB function channels can be outside the nominal range.",
+    "Unsupported syntax throws a TypeError."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a hexadecimal color with implicit opaque alpha.",
+      "input": "import { parseColor } from '@danielsimonjr/fourjs/math';\nconst rgba = parseColor(\"#ff8000\");\nassert.deepEqual(rgba, [1, 128 / 255, 0, 1]);\nconsole.log(JSON.stringify(rgba));",
+      "output": "[1,0.5019607843137255,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write an HSL color and percentage alpha into an existing tuple.",
+      "input": "import { parseColor } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0, 0];\nassert.equal(parseColor(\"hsl(0.5turn 100% 50% / 25%)\", out), out);\nassert.deepEqual(out, [0, 1, 1, 0.25]);\nconsole.log(JSON.stringify(out));",
+      "output": "[0,1,1,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Decode the parsed sRGB channels while preserving opacity.",
+      "input": "import { parseColor, srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nconst encoded = parseColor(\"rgb(50% 0% 0% / 25%)\");\nconst linear = srgbToLinearRGBA(encoded, [0, 0, 0, 0]);\nassert.equal(encoded[0], 0.5);\nassert.ok(Math.abs(linear[0] - 0.21404114048223255) < 1e-12);\nassert.deepEqual(linear.slice(1), [0, 0, 0.25]);\nconsole.log(JSON.stringify(linear.map((component) => Number(component.toFixed(6)))));",
+      "output": "[0.214041,0,0,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A context-dependent color keyword throws a TypeError.",
+      "input": "import { parseColor } from '@danielsimonjr/fourjs/math';\nlet rejected = false;\nassert.throws(() => parseColor(\"currentColor\"), (error) => {\n  rejected = error instanceof TypeError;\n  return rejected;\n});\nassert.equal(rejected, true);\nconsole.log(rejected);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "parseColorRGB",
+    "srgbToLinearRGBA",
+    "hslToRGB"
+  ]
+}

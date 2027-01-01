@@ -1,0 +1,46 @@
+{
+  "usage": "boxIntersectsTriangle(box, triangle)",
+  "definition": "Tests a triangle against a finite axis-aligned box using separating axes.",
+  "details": [
+    "An empty box returns false before the axis tests.",
+    "The comparisons include exact equality. Floating-point rounding can report separation when the triangle touches a face.",
+    "A degenerate triangle can intersect as a segment or a point.",
+    "The algorithm checks the box axes, the triangle normal, and the cross products of box edges with triangle edges."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test a triangle that crosses the box.",
+      "input": "import { Box3, Triangle, Vector3, boxIntersectsTriangle } from '@danielsimonjr/fourjs/math';\nconst box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(-1, 0, 0.5), new Vector3(2, 0, 0.5), new Vector3(0, 2, 0.5));\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, true);\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A triangle on the face of the box also overlaps.",
+      "input": "import { Box3, Triangle, Vector3, boxIntersectsTriangle } from '@danielsimonjr/fourjs/math';\nconst box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(1, 0, 0), new Vector3(1, 1, 0), new Vector3(1, 0, 1));\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, true);\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a triangle collapsed to one point, compare the result with box containment.",
+      "input": "import { Box3, Triangle, Vector3, boxIntersectsTriangle } from '@danielsimonjr/fourjs/math';\nconst box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst point = new Vector3(0.5, 0.5, 0.5);\nconst hit = boxIntersectsTriangle(box, new Triangle(point, point.clone(), point.clone()));\nassert.equal(hit, true);\nassert.equal(hit, box.containsPoint(point));\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rounding can cause the test to miss contact on a decimal face.",
+      "input": "import { Box3, Triangle, Vector3, boxIntersectsTriangle } from '@danielsimonjr/fourjs/math';\nconst box = new Box3(new Vector3(0.1, 0, 0), new Vector3(0.3, 1, 1));\nconst triangle = new Triangle(new Vector3(0.1, 0, 0), new Vector3(0.1, 1, 0), new Vector3(0.1, 0, 1));\nassert.equal([triangle.a, triangle.b, triangle.c].every((vertex) => box.containsPoint(vertex)), true);\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, false);\nconsole.log(hit);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "Box3",
+    "Triangle",
+    "capsuleTriangleContact"
+  ]
+}

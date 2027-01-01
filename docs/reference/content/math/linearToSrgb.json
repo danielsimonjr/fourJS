@@ -1,0 +1,45 @@
+{
+  "usage": "linearToSrgb(component)",
+  "definition": "Converts one linear-light component to sRGB.",
+  "details": [
+    "The magnitude uses a linear branch near zero and a power branch above the breakpoint.",
+    "Negative inputs use the negative of the result for the corresponding positive magnitude.",
+    "The function accepts out-of-range components without clamping."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a component in the power branch.",
+      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst result = linearToSrgb(0.5);\nassert.ok(Math.abs(result - 0.7353569830524495) < 1e-12);\nconsole.log(result.toFixed(9));",
+      "output": "0.735356983",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert a small component in the linear branch.",
+      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst result = linearToSrgb(0.001);\nassert.ok(Math.abs(result - 0.01292) < 1e-12);\nconsole.log(result.toFixed(5));",
+      "output": "0.01292",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip a component with the inverse transfer function.",
+      "input": "import { linearToSrgb, srgbToLinear } from '@danielsimonjr/fourjs/math';\nconst restored = srgbToLinear(linearToSrgb(0.25));\nassert.ok(Math.abs(restored - 0.25) < 1e-12);\nconsole.log(restored.toFixed(6));",
+      "output": "0.250000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The curve preserves sign and accepts magnitudes above the nominal range.",
+      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst negative = linearToSrgb(-0.5);\nconst extended = linearToSrgb(2);\nassert.ok(Math.abs(negative + 0.7353569830524495) < 1e-12);\nassert.ok(extended > 1);\nconsole.log(JSON.stringify([Number(negative.toFixed(6)), extended > 1]));",
+      "output": "[-0.735357,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "srgbToLinear",
+    "linearToSrgbRGB",
+    "linearToSrgbRGBA"
+  ]
+}

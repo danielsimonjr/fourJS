@@ -1,0 +1,46 @@
+{
+  "usage": "new Matrix4(...rows)",
+  "definition": "Creates a mutable four-by-four matrix for homogeneous transforms.",
+  "details": [
+    "An empty constructor call creates an identity matrix.",
+    "The constructor accepts all sixteen values in row-major order. `toArray` writes them in column-major order.",
+    "`multiplyMatrices(left, right)` writes the product with the right transform applied first to a point.",
+    "The determinant of a diagonal scale is the product of the axis scales."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Build a translation and transform a point.",
+      "input": "import { Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst translation = new Matrix4().makeTranslation(2, -3, 5);\nconst result = new Vector3(1, 1, 1).applyMatrix4(translation).toArray();\nassert.deepEqual(result, [3, -2, 6]);\nconsole.log(JSON.stringify(result));",
+      "output": "[3,-2,6]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compose a scale followed by a translation.",
+      "input": "import { Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst scale = new Matrix4().makeScale(2, 3, 4);\nconst shift = new Matrix4().makeTranslation(1, 2, 3);\nconst transform = new Matrix4().multiplyMatrices(shift, scale);\nconst result = new Vector3(1, 1, 1).applyMatrix4(transform).toArray();\nassert.deepEqual(result, [3, 5, 7]);\nconsole.log(JSON.stringify(result));",
+      "output": "[3,5,7]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the determinant with the product of the axis scales.",
+      "input": "import { Matrix4 } from '@danielsimonjr/fourjs/math';\nconst scales = [2, 3, -4];\nconst determinant = new Matrix4().makeScale(...scales).determinant();\nassert.equal(determinant, -24);\nassert.equal(determinant, scales.reduce((product, scale) => product * scale, 1));\nconsole.log(determinant);",
+      "output": "-24",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Read column-major storage after passing rows to the constructor.",
+      "input": "import { Matrix4 } from '@danielsimonjr/fourjs/math';\nconst matrix = new Matrix4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);\nconst firstColumn = matrix.toArray().slice(0, 4);\nassert.deepEqual(firstColumn, [1, 5, 9, 13]);\nconsole.log(JSON.stringify(firstColumn));",
+      "output": "[1,5,9,13]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Matrix3",
+    "Quaternion",
+    "Vector3"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "usage": "hslToRGB(hsl, out)",
+  "definition": "Converts an HSL tuple to RGB in the same color space and returns the supplied output tuple.",
+  "details": [
+    "Hue is expressed in turns and wraps by its fractional part.",
+    "Saturation and lightness clamp to the inclusive unit interval.",
+    "The function writes the result to `out` and returns it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert saturated red to RGB.",
+      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(hslToRGB([0, 1, 0.5], out), out);\nassert.deepEqual(out, [1, 0, 0]);\nconsole.log(JSON.stringify(out));",
+      "output": "[1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Hue wraps by a full turn.",
+      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst base = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst wrapped = hslToRGB([1.5, 1, 0.5], [0, 0, 0]);\nassert.deepEqual(base, [0, 1, 1]);\nassert.deepEqual(wrapped, base);\nconsole.log(JSON.stringify(wrapped));",
+      "output": "[0,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert a chromatic HSL value to RGB and back.",
+      "input": "import { hslToRGB, rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst rgb = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst hsl = rgbToHSL(rgb, [0, 0, 0]);\nassert.deepEqual(hsl, [0.5, 1, 0.5]);\nconsole.log(JSON.stringify(hsl));",
+      "output": "[0.5,1,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative saturation clamps to zero and yields a gray.",
+      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst gray = hslToRGB([0.5, -1, 0.25], [0, 0, 0]);\nassert.deepEqual(gray, [0.25, 0.25, 0.25]);\nconsole.log(JSON.stringify(gray));",
+      "output": "[0.25,0.25,0.25]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "rgbToHSL",
+    "hsvToRGB",
+    "parseColor"
+  ]
+}

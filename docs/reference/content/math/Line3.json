@@ -1,0 +1,46 @@
+{
+  "usage": "new Line3(start, end)",
+  "definition": "Represents a line segment with start and end points in three dimensions.",
+  "details": [
+    "The constructor keeps the endpoint vectors supplied by the caller.",
+    "`at` interpolates into a supplied vector and extrapolates for parameters outside the unit interval.",
+    "Closest-point methods can clamp the projection to the segment.",
+    "A zero-length segment has closest-point parameter zero."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample the point one quarter of the way along the segment.",
+      "input": "import { Line3, Vector3 } from '@danielsimonjr/fourjs/math';\nconst segment = new Line3(new Vector3(0, 0, 0), new Vector3(4, 8, 12));\nconst point = segment.at(0.25, new Vector3()).toArray();\nassert.deepEqual(point, [1, 2, 3]);\nconsole.log(JSON.stringify(point));",
+      "output": "[1,2,3]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare clamped and unclamped projections past an endpoint.",
+      "input": "import { Line3, Vector3 } from '@danielsimonjr/fourjs/math';\nconst segment = new Line3(new Vector3(), new Vector3(4, 0, 0));\nconst query = new Vector3(6, 2, 0);\nconst parameters = [segment.closestPointToPointParameter(query, true), segment.closestPointToPointParameter(query, false)];\nassert.deepEqual(parameters, [1, 1.5]);\nconsole.log(JSON.stringify(parameters));",
+      "output": "[1,1.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The midpoint equals the point at half the segment parameter.",
+      "input": "import { Line3, Vector3 } from '@danielsimonjr/fourjs/math';\nconst segment = new Line3(new Vector3(1, 3, 5), new Vector3(3, 7, 11));\nconst center = segment.getCenter(new Vector3()).toArray();\nassert.deepEqual(center, [2, 5, 8]);\nassert.deepEqual(center, segment.at(0.5, new Vector3()).toArray());\nconsole.log(JSON.stringify(center));",
+      "output": "[2,5,8]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collapsed segment projects any point to its single endpoint.",
+      "input": "import { Line3, Vector3 } from '@danielsimonjr/fourjs/math';\nconst segment = new Line3(new Vector3(1, 2, 3), new Vector3(1, 2, 3));\nconst query = new Vector3(9, 0, 0);\nassert.equal(segment.closestPointToPointParameter(query, false), 0);\nconst point = segment.closestPointToPoint(query, false, new Vector3()).toArray();\nassert.deepEqual(point, [1, 2, 3]);\nconsole.log(JSON.stringify(point));",
+      "output": "[1,2,3]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Vector3",
+    "Ray",
+    "Capsule"
+  ]
+}

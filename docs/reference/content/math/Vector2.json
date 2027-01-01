@@ -1,0 +1,46 @@
+{
+  "usage": "new Vector2(x, y)",
+  "definition": "Stores two mutable numeric components for planar vectors and points.",
+  "details": [
+    "The constructor defaults both components to zero.",
+    "`add` writes a component-wise sum into the receiver.",
+    "`cross` returns the signed scalar corresponding to a three-dimensional cross product along z.",
+    "Normalizing zero leaves both components at zero."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add a displacement to a planar point.",
+      "input": "import { Vector2 } from '@danielsimonjr/fourjs/math';\nconst point = new Vector2(2, 3);\nassert.equal(point.add(new Vector2(1, -5)), point);\nassert.deepEqual(point.toArray(), [3, -2]);\nconsole.log(JSON.stringify(point.toArray()));",
+      "output": "[3,-2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write vector components into an existing array at an offset.",
+      "input": "import { Vector2 } from '@danielsimonjr/fourjs/math';\nconst out = [99];\nassert.equal(new Vector2(3, 4).toArray(out, 1), out);\nassert.deepEqual(out, [99, 3, 4]);\nconsole.log(JSON.stringify(out));",
+      "output": "[99,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Swapping operands reverses the sign of the planar cross product.",
+      "input": "import { Vector2 } from '@danielsimonjr/fourjs/math';\nconst u = new Vector2(2, 0), v = new Vector2(0, 3);\nconst values = [u.cross(v), v.cross(u)];\nassert.deepEqual(values, [6, -6]);\nconsole.log(JSON.stringify(values));",
+      "output": "[6,-6]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Normalizing zero does not produce a unit vector.",
+      "input": "import { Vector2 } from '@danielsimonjr/fourjs/math';\nconst vector = new Vector2().normalize();\nassert.deepEqual(vector.toArray(), [0, 0]);\nassert.equal(vector.length(), 0);\nconsole.log(vector.length());",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Vector3",
+    "Vector4",
+    "Box2"
+  ]
+}
