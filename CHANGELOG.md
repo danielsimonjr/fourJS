@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2027-01-01 — Rhino test coverage
 
-- Allow more time for the Rhino legacy damaged-field test when coverage is enabled.
+- Run the Rhino legacy damaged-field checks separately for each archive.
 
 ### 2027-01-01 — Browser probe startup
 
