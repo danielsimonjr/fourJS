@@ -8,13 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2027-01-01 — Rhino test coverage
-
-- Run the Rhino legacy damaged-field checks separately for each archive.
-
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Rhino test coverage
+
+- Run the Rhino legacy damaged-field checks separately for each archive.
 
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
 
