@@ -254,7 +254,7 @@ test("both documentation tools run independently with the original pins and posi
   assert.equal(node.id, "node");
   assert.equal(node.with["node-version"], "22.22");
   for (const [step, pin, command] of [
-    [architecture, "2.2.3", "check . --docs=docs/Architecture"],
+    [architecture, "2.18.2", "check . --docs=docs/Architecture"],
     [code, "2.8.0", "docs check ."],
   ]) {
     assert.equal(
