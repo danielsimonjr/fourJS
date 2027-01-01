@@ -1,38 +1,62 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SceneKeyEvent } from "@fourjs/input";
+import { SceneKeyEvent, dispatchKeyEvent } from "@fourjs/input";
 import {
   BreadcrumbBar,
+  Button,
   MenuBar,
   StatusBar,
   type MenuBarActionEvent,
 } from "../src/index.js";
 
-function keyEvent(key: string): SceneKeyEvent {
-  const evt = {
+function press(widget: MenuBar | BreadcrumbBar, key: string): SceneKeyEvent {
+  const event = new SceneKeyEvent({
     type: "keydown",
     key,
     code: key,
-    repeat: false,
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-    shiftKey: false,
-    target: null,
-    currentTarget: null,
-    phase: "target",
-    propagationStopped: false,
-    defaultPrevented: false,
-    stopPropagation() {
-      evt.propagationStopped = true;
-    },
-    preventDefault() {
-      evt.defaultPrevented = true;
-    },
-  };
-  return evt as unknown as SceneKeyEvent;
+    target: widget,
+  });
+  dispatchKeyEvent(event, [widget]);
+  return event;
 }
 
 describe("MenuBar", () => {
+  it("keeps the highlighted item actionable when availability changes", () => {
+    const bar = new MenuBar({
+      menus: [
+        {
+          id: "file",
+          label: "File",
+          items: [
+            { id: "new", label: "New" },
+            { id: "save", label: "Save" },
+          ],
+        },
+      ],
+    });
+
+    bar.openMenu("file");
+    bar.setItemDisabled("file", "new", true);
+    expect(bar.activeItem?.id).toBe("save");
+    bar.setItemDisabled("file", "save", true);
+    expect(bar.activeItemIndex).toBe(-1);
+    bar.setItemDisabled("file", "new", false);
+    expect(bar.activeItem?.id).toBe("new");
+  });
+
+  it("reports an action item snapshot that stays unchanged after later edits", () => {
+    const onAction = vi.fn<(event: MenuBarActionEvent) => void>();
+    const bar = new MenuBar({
+      menus: [
+        { id: "file", label: "File", items: [{ id: "save", label: "Save" }] },
+      ],
+      onAction,
+    });
+
+    expect(bar.triggerItem("file", "save")).toBe(true);
+    bar.setItemDisabled("file", "save", true);
+    expect(onAction.mock.calls[0][0].item.disabled).toBe(false);
+  });
+
   it("manages top-level menus, dropdown traversal, disabled/separator skipping, and action invocation", () => {
     const actions: MenuBarActionEvent[] = [];
     const bar = new MenuBar({
@@ -72,42 +96,42 @@ describe("MenuBar", () => {
     expect(bar.activeItemIndex).toBe(-1);
 
     // Open File menu via Enter
-    bar.emit("keydown", keyEvent("Enter"));
+    press(bar, "Enter");
     expect(bar.openMenuId).toBe("file");
     expect(bar.activeItemIndex).toBe(0);
     expect(bar.activeItem?.id).toBe("new");
 
     // ArrowDown skips separator and disabled item -> lands on "save"
-    bar.emit("keydown", keyEvent("ArrowDown"));
+    press(bar, "ArrowDown");
     expect(bar.activeItem?.id).toBe("save");
 
     // ArrowUp wraps/steps back to "new"
-    bar.emit("keydown", keyEvent("ArrowUp"));
+    press(bar, "ArrowUp");
     expect(bar.activeItem?.id).toBe("new");
 
     // End jumps to last enabled item, Home jumps to first
-    bar.emit("keydown", keyEvent("End"));
+    press(bar, "End");
     expect(bar.activeItem?.id).toBe("save");
-    bar.emit("keydown", keyEvent("Home"));
+    press(bar, "Home");
     expect(bar.activeItem?.id).toBe("new");
 
     // ArrowRight moves to next enabled menu (Edit) and keeps dropdown open
-    bar.emit("keydown", keyEvent("ArrowRight"));
+    press(bar, "ArrowRight");
     expect(bar.openMenuId).toBe("edit");
     expect(bar.activeItem?.id).toBe("undo");
 
     // ArrowRight skips disabled menu and wraps to File
-    bar.emit("keydown", keyEvent("ArrowRight"));
+    press(bar, "ArrowRight");
     expect(bar.openMenuId).toBe("file");
 
     // ArrowLeft moves backward to Edit
-    bar.emit("keydown", keyEvent("ArrowLeft"));
+    press(bar, "ArrowLeft");
     expect(bar.openMenuId).toBe("edit");
 
     // Trigger item via Space
     const onEmit = vi.fn();
     bar.on("uiactivate", onEmit);
-    bar.emit("keydown", keyEvent(" "));
+    press(bar, " ");
     expect(actions.length).toBe(1);
     expect(actions[0]?.menuId).toBe("edit");
     expect(actions[0]?.itemId).toBe("undo");
@@ -115,12 +139,12 @@ describe("MenuBar", () => {
     expect(bar.openMenuId).toBeNull();
 
     // Closed-bar ArrowRight/ArrowLeft moves focused menu without opening
-    bar.emit("keydown", keyEvent("ArrowRight"));
+    press(bar, "ArrowRight");
     expect(bar.openMenuId).toBeNull();
     expect(bar.focusedMenuIndex).toBe(0);
-    bar.emit("keydown", keyEvent("ArrowDown"));
+    press(bar, "ArrowDown");
     expect(bar.openMenuId).toBe("file");
-    bar.emit("keydown", keyEvent("Escape"));
+    press(bar, "Escape");
     expect(bar.openMenuId).toBeNull();
 
     // Programmatic API: openMenu, triggerItem, setItemDisabled, setMenus
@@ -142,8 +166,8 @@ describe("MenuBar", () => {
     expect(bar.menus.length).toBe(0);
     expect(bar.focusedMenuIndex).toBe(-1);
     expect(bar.activeItem).toBeNull();
-    bar.emit("keydown", keyEvent("ArrowRight"));
-    bar.emit("keydown", keyEvent("Enter"));
+    press(bar, "ArrowRight");
+    press(bar, "Enter");
     bar.setMenus([
       {
         id: "empty",
@@ -153,12 +177,58 @@ describe("MenuBar", () => {
     ]);
     expect(bar.openMenu("empty")).toBe(true);
     expect(bar.activeItemIndex).toBe(-1);
-    bar.emit("keydown", keyEvent("ArrowDown"));
-    bar.emit("keydown", keyEvent("Enter"));
-    bar.emit("keydown", keyEvent("KeyA"));
+    press(bar, "ArrowDown");
+    press(bar, "Enter");
+    press(bar, "KeyA");
     bar.closeMenu();
     expect(bar.openMenuId).toBeNull();
   });
+});
+
+it("leaves key events from child controls and disabled chrome widgets alone", () => {
+  const onAction = vi.fn();
+  const menu = new MenuBar({
+    menus: [
+      { id: "file", label: "File", items: [{ id: "save", label: "Save" }] },
+    ],
+    onAction,
+  });
+  menu.openMenu("file");
+  const menuChild = new Button();
+  dispatchKeyEvent(
+    new SceneKeyEvent({
+      type: "keydown",
+      target: menuChild,
+      key: "Enter",
+      code: "Enter",
+    }),
+    [menu, menuChild],
+  );
+  expect(onAction).not.toHaveBeenCalled();
+  expect(menu.openMenuId).toBe("file");
+
+  const crumbs = new BreadcrumbBar({
+    segments: [
+      { id: "root", label: "Root" },
+      { id: "leaf", label: "Leaf" },
+    ],
+  });
+  const pathChild = new Button();
+  dispatchKeyEvent(
+    new SceneKeyEvent({
+      type: "keydown",
+      target: pathChild,
+      key: "ArrowLeft",
+      code: "ArrowLeft",
+    }),
+    [crumbs, pathChild],
+  );
+  expect(crumbs.activeIndex).toBe(1);
+
+  crumbs.disabled = true;
+  const disabledKey = press(crumbs, "ArrowLeft");
+  expect(disabledKey.defaultPrevented).toBe(false);
+  expect(crumbs.activeIndex).toBe(1);
 });
 
 describe("StatusBar", () => {
@@ -246,22 +316,22 @@ describe("BreadcrumbBar", () => {
     expect(vis[2]?.kind === "segment" && vis[2].segment.id).toBe("mesh");
 
     // Keyboard navigation
-    crumbs.emit("keydown", keyEvent("ArrowLeft"));
+    press(crumbs, "ArrowLeft");
     expect(crumbs.activeIndex).toBe(2);
-    crumbs.emit("keydown", keyEvent("Home"));
+    press(crumbs, "Home");
     expect(crumbs.activeIndex).toBe(0);
-    crumbs.emit("keydown", keyEvent("End"));
+    press(crumbs, "End");
     expect(crumbs.activeIndex).toBe(3);
-    crumbs.emit("keydown", keyEvent("ArrowRight"));
+    press(crumbs, "ArrowRight");
     expect(crumbs.activeIndex).toBe(3); // clamped at end
-    crumbs.emit("keydown", keyEvent("ArrowLeft"));
-    crumbs.emit("keydown", keyEvent("Enter"));
+    press(crumbs, "ArrowLeft");
+    press(crumbs, "Enter");
     expect(selected).toEqual(["rig"]);
 
     // Space activates active segment too
     const onEmit = vi.fn();
     crumbs.on("uiactivate", onEmit);
-    crumbs.emit("keydown", keyEvent(" "));
+    press(crumbs, " ");
     expect(onEmit).toHaveBeenCalledTimes(1);
 
     // Programmatic select, push, pop, truncateTo, setMaxVisible
@@ -280,8 +350,8 @@ describe("BreadcrumbBar", () => {
     crumbs.setSegments([]);
     expect(crumbs.activeIndex).toBe(-1);
     expect(crumbs.pop()).toBeUndefined();
-    crumbs.emit("keydown", keyEvent("ArrowLeft"));
-    crumbs.emit("keydown", keyEvent("Enter"));
-    crumbs.emit("keydown", keyEvent("KeyX"));
+    press(crumbs, "ArrowLeft");
+    press(crumbs, "Enter");
+    press(crumbs, "KeyX");
   });
 });

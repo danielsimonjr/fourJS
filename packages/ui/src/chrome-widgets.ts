@@ -188,6 +188,12 @@ export class MenuBar extends UIWidget {
     const item = menu.items.find((i) => i.id === itemId);
     if (!item) return false;
     item.disabled = disabled;
+    if (
+      this.#openMenuId === menuId &&
+      (this.#activeItemIndex < 0 || this.activeItem?.disabled)
+    ) {
+      this.#activeItemIndex = this.#firstActionableIndex(menu);
+    }
     this.notifyContentChange();
     return true;
   }
@@ -205,7 +211,7 @@ export class MenuBar extends UIWidget {
     const payload: MenuBarActionEvent = {
       menuId: menu.id,
       itemId: item.id,
-      item,
+      item: { ...item },
     };
     this.closeMenu();
     this.#onAction?.(payload);
@@ -269,6 +275,14 @@ export class MenuBar extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    if (
+      event.target !== this ||
+      event.defaultPrevented ||
+      this.disabled ||
+      !this.enabled
+    ) {
+      return;
+    }
     const openMenu = this.#currentOpenMenu();
     switch (event.key) {
       case "ArrowRight":
@@ -653,6 +667,14 @@ export class BreadcrumbBar extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    if (
+      event.target !== this ||
+      event.defaultPrevented ||
+      this.disabled ||
+      !this.enabled
+    ) {
+      return;
+    }
     const count = this.#segments.length;
     if (count === 0) return;
     switch (event.key) {
