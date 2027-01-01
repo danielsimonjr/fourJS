@@ -10,8 +10,20 @@ import { threeAliases } from "../src/compat/aliases.js";
 const worker = globalThis as typeof globalThis & {
   __vitest_worker__?: { config?: { coverage?: { enabled?: boolean } } };
 };
+const nodeMajor = Number(process.versions.node.split(".")[0]);
 const useNativeImports =
+  nodeMajor >= 22 &&
+  nodeMajor < 26 &&
   worker.__vitest_worker__?.config?.coverage?.enabled === false;
+
+// Node 26 removed transform mode from the API and its types. The native
+// path only calls this overload on versions that still support it.
+const transformTypeScript =
+  stripTypeScriptTypes as typeof stripTypeScriptTypes &
+    ((
+      source: string,
+      options: { mode: "transform"; sourceMap: boolean; sourceUrl: string },
+    ) => string);
 
 // Keep both plain imports in Node so they share the same dependency cache.
 const importBarrel = useNativeImports
@@ -47,7 +59,7 @@ async function importSourceBarrel(url: URL) {
       }
       return {
         format: "module",
-        source: stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), {
+        source: transformTypeScript(readFileSync(new URL(url), "utf8"), {
           mode: "transform",
           sourceMap: true,
           sourceUrl: url,
