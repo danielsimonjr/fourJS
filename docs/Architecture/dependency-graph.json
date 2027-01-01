@@ -5,7 +5,7 @@
     "lastUpdated": "2027-01-01",
     "totalFiles": 1538,
     "totalModules": 33,
-    "totalExports": 9942
+    "totalExports": 9943
   },
   "entryPoints": [
     {
@@ -70403,8 +70403,9 @@
             "imports": ["ScenePointerEvent", "SceneKeyEvent"]
           }
         ],
-        "exports": ["Button"],
-        "classes": ["Button"]
+        "exports": ["isActivationKey", "Button"],
+        "classes": ["Button"],
+        "functions": ["isActivationKey"]
       },
       "packages/ui/src/canvas-view.ts": {
         "description": "`CanvasViewWidget` (§73's \"canvas view\"; RFC 0004, accepted 2026-08-21) — a",
@@ -71678,8 +71679,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./button.js",
+            "imports": ["isActivationKey"]
+          },
+          {
             "file": "./widget.js",
-            "imports": ["UIWidget", "UIWidgetOptions"]
+            "imports": ["UIWidget", "UIWidgetOptions", "WidgetActivationSource"]
           }
         ],
         "workspaceDependencies": [
@@ -80421,12 +80426,12 @@
   "statistics": {
     "totalTypeScriptFiles": 1538,
     "totalModules": 33,
-    "totalLinesOfCode": 483809,
-    "totalExports": 9942,
+    "totalLinesOfCode": 483858,
+    "totalExports": 9943,
     "totalClasses": 856,
     "totalInterfaces": 1852,
-    "totalFunctions": 2656,
-    "totalTypeGuards": 73,
+    "totalFunctions": 2657,
+    "totalTypeGuards": 74,
     "totalEnums": 25,
     "totalConstants": 1180,
     "totalReExports": 5272,

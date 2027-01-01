@@ -6,20 +6,25 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import { isActivationKey } from "./button.js";
+import {
+  UIWidget,
+  type UIWidgetOptions,
+  type WidgetActivationSource,
+} from "./widget.js";
 
-/** Tab entry managed by {@link DockTabs}. */
+/** Read-only snapshot of a tab managed by {@link DockTabs}. */
 export interface DockTabItem {
   /** Unique tab identifier. */
   readonly id: string;
   /** Visible tab label. */
-  label: string;
+  readonly label: string;
   /** Whether the tab can be closed by the user. Default `false`. */
-  closable: boolean;
+  readonly closable: boolean;
   /** Whether the tab has unsaved edits. Default `false`. */
-  dirty: boolean;
+  readonly dirty: boolean;
   /** Pinned tabs stay grouped on the left and cannot be closed. Default `false`. */
-  pinned: boolean;
+  readonly pinned: boolean;
 }
 
 /** Input descriptor for creating or adding a {@link DockTabItem}. */
@@ -48,7 +53,7 @@ export interface DockTabsOptions extends UIWidgetOptions {
 
 /**
  * Retained-mode workspace dock tab bar supporting pinned tabs, dirty markers,
- * closable tabs, drag/keyboard reordering, and WAI-ARIA `tablist` navigation.
+ * closable tabs, keyboard reordering, and WAI-ARIA `tablist` navigation.
  */
 export class DockTabs extends UIWidget {
   readonly #tabs: DockTabItem[] = [];
@@ -79,9 +84,9 @@ export class DockTabs extends UIWidget {
     );
   }
 
-  /** Ordered list of tabs in the dock bar. */
+  /** Snapshots of the tabs in display order. */
   get tabs(): readonly DockTabItem[] {
-    return this.#tabs;
+    return this.#tabs.map((tab) => ({ ...tab }));
   }
 
   /** Identifier of the active tab, or `null` when empty. */
@@ -89,10 +94,10 @@ export class DockTabs extends UIWidget {
     return this.#activeId;
   }
 
-  /** Active {@link DockTabItem}, or `null` when empty. */
+  /** Snapshot of the active tab, or `null` when empty. */
   get activeTab(): DockTabItem | null {
-    if (this.#activeId === null) return null;
-    return this.#tabs.find((t) => t.id === this.#activeId) ?? null;
+    const tab = this.#tabs.find((t) => t.id === this.#activeId);
+    return tab ? { ...tab } : null;
   }
 
   /** Adds a new tab (pinned tabs insert at the pinned boundary) and throws on duplicate ids. */
@@ -118,7 +123,7 @@ export class DockTabs extends UIWidget {
       this.#activeId = item.id;
     }
     this.notifyContentChange();
-    return item;
+    return { ...item };
   }
 
   /** Selects a tab by identifier and emits `uivaluechange` with tab indices. */
@@ -143,9 +148,24 @@ export class DockTabs extends UIWidget {
 
   /** Updates a tab's unsaved-dirty indicator. */
   setDirty(id: string, dirty: boolean): boolean {
-    const tab = this.#tabs.find((t) => t.id === id);
-    if (!tab || tab.dirty === dirty) return false;
-    tab.dirty = dirty;
+    return this.#update(id, { dirty });
+  }
+
+  /** Renames a tab. */
+  setLabel(id: string, label: string): boolean {
+    return this.#update(id, { label });
+  }
+
+  #update(
+    id: string,
+    change: Partial<Pick<DockTabItem, "dirty" | "label">>,
+  ): boolean {
+    const index = this.#tabs.findIndex((t) => t.id === id);
+    if (index === -1) return false;
+    const tab = this.#tabs[index];
+    const next = { ...tab, ...change };
+    if (next.dirty === tab.dirty && next.label === tab.label) return false;
+    this.#tabs[index] = next;
     this.notifyContentChange();
     return true;
   }
@@ -177,7 +197,7 @@ export class DockTabs extends UIWidget {
   /** Reorders a tab within its pinned or unpinned partition. */
   moveTab(id: string, targetIndex: number): boolean {
     const from = this.#tabs.findIndex((t) => t.id === id);
-    if (from === -1) return false;
+    if (from === -1 || Number.isNaN(targetIndex)) return false;
     const tab = this.#tabs[from];
     const pinnedCount = this.#pinnedCount();
     const min = tab.pinned ? 0 : pinnedCount;
@@ -199,7 +219,7 @@ export class DockTabs extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (!this.enabled || this.#tabs.length === 0 || this.#activeId === null) {
+    if (event.target !== this || !this.enabled || this.#activeId === null) {
       return;
     }
     const index = this.#tabs.findIndex((t) => t.id === this.#activeId);
@@ -406,6 +426,10 @@ export class ContextMenu extends UIWidget {
 
   /** Activates a menu item in the current menu level by identifier. */
   activate(id: string): boolean {
+    return this.#activate(id, "programmatic");
+  }
+
+  #activate(id: string, source: WidgetActivationSource): boolean {
     const items = this.visibleItems;
     const item = items.find((entry) => entry.id === id);
     if (!item || !isNavigableItem(item)) return false;
@@ -425,7 +449,7 @@ export class ContextMenu extends UIWidget {
     if (this.listenerCount("uiactivate") > 0) {
       this.emit("uiactivate", {
         widget: this,
-        source: "programmatic",
+        source,
         pointerEvent: null,
       });
     }
@@ -452,7 +476,7 @@ export class ContextMenu extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (!this.#open || !this.enabled) return;
+    if (event.target !== this || !this.#open || !this.enabled) return;
     if (event.key === "Escape") {
       if (!this.closeSubmenu()) {
         this.close();
@@ -485,11 +509,8 @@ export class ContextMenu extends UIWidget {
       this.notifyContentChange();
     } else if (event.key === "ArrowRight" && this.#highlightedId !== null) {
       this.openSubmenu(this.#highlightedId);
-    } else if (
-      (event.key === "Enter" || event.key === "Space") &&
-      this.#highlightedId !== null
-    ) {
-      this.activate(this.#highlightedId);
+    } else if (isActivationKey(event) && this.#highlightedId !== null) {
+      this.#activate(this.#highlightedId, "keyboard");
     }
   }
 }
@@ -511,8 +532,8 @@ export interface PropertyDescriptor {
   readonly group: string;
   /** Value editing type. */
   readonly type: PropertyRowType;
-  /** Initial (and default) value. */
-  value: PropertyValue;
+  /** Initial (and default) value; the current value in a snapshot. */
+  readonly value: PropertyValue;
   /** Optional lower clamp for `"number"` rows. */
   readonly min?: number;
   /** Optional upper clamp for `"number"` rows. */
@@ -542,8 +563,51 @@ export interface PropertyGridOptions extends UIWidgetOptions {
 }
 
 interface PropertyEntry {
-  readonly descriptor: PropertyDescriptor;
+  descriptor: PropertyDescriptor;
   readonly defaultValue: PropertyValue;
+}
+
+/** Returns the value a row stores for `value`, or `undefined` when the row type rejects it. */
+function resolvePropertyValue(
+  descriptor: PropertyDescriptor,
+  value: PropertyValue,
+): PropertyValue | undefined {
+  const { type, min = -Infinity, max = Infinity } = descriptor;
+  switch (type) {
+    case "number":
+      return typeof value === "number" && Number.isFinite(value)
+        ? Math.min(max, Math.max(min, value))
+        : undefined;
+    case "boolean":
+      return typeof value === "boolean" ? value : undefined;
+    case "select":
+      return typeof value === "string" && descriptor.options?.includes(value)
+        ? value
+        : undefined;
+    case "readonly":
+      return value;
+    default:
+      return typeof value === "string" ? value : undefined;
+  }
+}
+
+/** Copies a caller's descriptor into a normalized entry; throws when it is invalid. */
+function createPropertyEntry(init: PropertyDescriptor): PropertyEntry {
+  const { key, min = -Infinity, max = Infinity, step = 1 } = init;
+  // Negated, so that a NaN bound or step is rejected too.
+  if (!(min <= max) || !(step > 0 && step < Infinity)) {
+    throw new RangeError(
+      `PropertyGrid: property "${key}" needs min <= max and a finite positive step.`,
+    );
+  }
+  const value = resolvePropertyValue(init, init.value);
+  if (value === undefined) {
+    throw new RangeError(
+      `PropertyGrid: invalid initial value for ${init.type} property "${key}".`,
+    );
+  }
+  const options = init.options && Object.freeze([...init.options]);
+  return { descriptor: { ...init, options, value }, defaultValue: value };
 }
 
 /**
@@ -569,10 +633,12 @@ export class PropertyGrid extends UIWidget {
     });
     this.#onChange = options.onChange;
     for (const prop of options.properties ?? []) {
-      this.#entries.push({
-        descriptor: { ...prop },
-        defaultValue: prop.value,
-      });
+      if (this.#entries.some((e) => e.descriptor.key === prop.key)) {
+        throw new RangeError(
+          `PropertyGrid: duplicate property key "${prop.key}".`,
+        );
+      }
+      this.#entries.push(createPropertyEntry(prop));
     }
     this.#selectedKey = this.#entries[0]?.descriptor.key ?? null;
     this.addSubscription(
@@ -600,12 +666,12 @@ export class PropertyGrid extends UIWidget {
     return this.#filter;
   }
 
-  /** Key of the currently focused property row, or `null` when empty. */
+  /** Key of the selected row, which is always visible, or `null` when no row is visible. */
   get selectedKey(): string | null {
     return this.#selectedKey;
   }
 
-  /** Currently visible properties respecting collapsed groups and {@link filter}. */
+  /** Snapshots of the visible properties, after collapsed groups and {@link filter}. */
   get visibleProperties(): readonly PropertyDescriptor[] {
     const query = this.#filter.trim().toLowerCase();
     const visible: PropertyDescriptor[] = [];
@@ -616,7 +682,7 @@ export class PropertyGrid extends UIWidget {
           `${descriptor.label} ${descriptor.key} ${descriptor.group}`.toLowerCase();
         if (!hay.includes(query)) continue;
       }
-      visible.push(descriptor);
+      visible.push({ ...descriptor });
     }
     return visible;
   }
@@ -634,34 +700,10 @@ export class PropertyGrid extends UIWidget {
     const desc = entry.descriptor;
     if (desc.type === "readonly") return false;
 
-    let resolved: PropertyValue;
-    if (desc.type === "number") {
-      if (typeof nextValue !== "number" || !Number.isFinite(nextValue)) {
-        return false;
-      }
-      let clamped = nextValue;
-      if (desc.min !== undefined) clamped = Math.max(desc.min, clamped);
-      if (desc.max !== undefined) clamped = Math.min(desc.max, clamped);
-      resolved = clamped;
-    } else if (desc.type === "boolean") {
-      if (typeof nextValue !== "boolean") return false;
-      resolved = nextValue;
-    } else if (desc.type === "select") {
-      if (
-        typeof nextValue !== "string" ||
-        !(desc.options ?? []).includes(nextValue)
-      ) {
-        return false;
-      }
-      resolved = nextValue;
-    } else {
-      if (typeof nextValue !== "string") return false;
-      resolved = nextValue;
-    }
-
-    if (resolved === desc.value) return false;
+    const resolved = resolvePropertyValue(desc, nextValue);
+    if (resolved === undefined || resolved === desc.value) return false;
     const previous = desc.value;
-    desc.value = resolved;
+    entry.descriptor = { ...desc, value: resolved };
     this.notifyContentChange();
     this.#onChange?.({ key, previous, current: resolved });
     if (
@@ -703,6 +745,7 @@ export class PropertyGrid extends UIWidget {
   /** Updates the case-insensitive search filter string. */
   setFilter(query: string): void {
     this.#filter = query;
+    this.#keepSelectionVisible();
     this.notifyContentChange();
   }
 
@@ -718,17 +761,23 @@ export class PropertyGrid extends UIWidget {
     } else {
       this.#collapsedGroups.add(group);
     }
+    this.#keepSelectionVisible();
     this.notifyContentChange();
   }
 
+  /** Moves the selection to the first visible row when its own row is hidden. */
+  #keepSelectionVisible(): void {
+    const rows = this.visibleProperties;
+    if (!rows.some((row) => row.key === this.#selectedKey)) {
+      this.#selectedKey = rows[0]?.key ?? null;
+    }
+  }
+
   #handleKey(event: SceneKeyEvent): void {
-    if (!this.enabled) return;
+    if (event.target !== this || !this.enabled) return;
     const rows = this.visibleProperties;
     if (rows.length === 0) return;
-    const index = Math.max(
-      0,
-      rows.findIndex((r) => r.key === this.#selectedKey),
-    );
+    const index = rows.findIndex((r) => r.key === this.#selectedKey);
     const current = rows[index];
     if (event.key === "ArrowDown") {
       this.#selectedKey = rows[(index + 1) % rows.length].key;
@@ -759,7 +808,7 @@ export class PropertyGrid extends UIWidget {
           ];
         this.setValue(current.key, nextOpt);
       }
-    } else if (event.key === "Enter" || event.key === "Space") {
+    } else if (isActivationKey(event)) {
       if (current.type === "boolean" && typeof current.value === "boolean") {
         this.setValue(current.key, !current.value);
       } else if (

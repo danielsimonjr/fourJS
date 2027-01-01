@@ -23148,7 +23148,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 777
+      "loc": 826
     },
     {
       "file": "packages/ui/tests/accessibility.test.ts",
@@ -23498,7 +23498,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 467
+      "loc": 618
     },
     {
       "file": "packages/wasm-kernels/assembly/geometry-normals.ts",

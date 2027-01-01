@@ -28819,6 +28819,7 @@ graph LR
 
 - Classes: `Button`
 - Types: `ButtonOptions`
+- Functions: `isActivationKey`
 
 ---
 
@@ -29328,9 +29329,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File          | Imports                     | Type   |
-| ------------- | --------------------------- | ------ |
-| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+| File          | Imports                                             | Type   |
+| ------------- | --------------------------------------------------- | ------ |
+| `./button.js` | `isActivationKey`                                   | Import |
+| `./widget.js` | `UIWidget, UIWidgetOptions, WidgetActivationSource` | Import |
 
 **Exports:**
 
@@ -31676,13 +31678,13 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1538   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 483809 |
-| Total Exports           | 9942   |
+| Total Lines of Code     | 483858 |
+| Total Exports           | 9943   |
 | Total Re-exports        | 5272   |
 | Total Classes           | 856    |
 | Total Interfaces        | 1852   |
-| Total Functions         | 2656   |
-| Total Type Guards       | 73     |
+| Total Functions         | 2657   |
+| Total Type Guards       | 74     |
 | Total Enums             | 25     |
 | Type-only Imports       | 1466   |
 | Runtime Circular Deps   | 0      |

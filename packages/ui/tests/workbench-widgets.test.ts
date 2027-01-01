@@ -9,26 +9,29 @@ import {
   type UIWidget,
 } from "../src/index.js";
 
-function dispatchKey(
-  widget: UIWidget,
-  key: string,
-  extra: { alt?: boolean; ctrl?: boolean; shift?: boolean } = {},
-) {
-  widget.emit(
-    "keydown",
-    new SceneKeyEvent({
-      type: "keydown",
-      target: widget,
-      key,
-      code: key,
-      modifiers: {
-        alt: extra.alt ?? false,
-        ctrl: extra.ctrl ?? false,
-        meta: false,
-        shift: extra.shift ?? false,
-      },
-    }),
-  );
+interface KeyModifiers {
+  alt?: boolean;
+  ctrl?: boolean;
+  shift?: boolean;
+}
+
+function keyEvent(target: UIWidget, key: string, extra: KeyModifiers = {}) {
+  return new SceneKeyEvent({
+    type: "keydown",
+    target,
+    key,
+    code: key === " " ? "Space" : key,
+    modifiers: {
+      alt: extra.alt ?? false,
+      ctrl: extra.ctrl ?? false,
+      meta: false,
+      shift: extra.shift ?? false,
+    },
+  });
+}
+
+function dispatchKey(widget: UIWidget, key: string, extra?: KeyModifiers) {
+  widget.emit("keydown", keyEvent(widget, key, extra));
 }
 
 describe("DockTabs", () => {
@@ -161,6 +164,62 @@ describe("DockTabs", () => {
   });
 });
 
+describe("DockTabs state", () => {
+  it("returns snapshots and renames through setLabel", () => {
+    const tabs = new DockTabs({ tabs: [{ id: "a", label: "A" }] });
+    const added = tabs.addTab({ id: "b", label: "B", closable: true });
+    for (const tab of [added, tabs.activeTab, ...tabs.tabs]) {
+      Object.assign(tab as object, { label: "changed", pinned: true });
+    }
+    expect(tabs.tabs.map((t) => [t.label, t.pinned])).toEqual([
+      ["A", false],
+      ["B", false],
+    ]);
+
+    expect(tabs.setLabel("a", "Renamed")).toBe(true);
+    expect(tabs.setLabel("a", "Renamed")).toBe(false);
+    expect(tabs.setLabel("missing", "X")).toBe(false);
+    expect(tabs.activeTab?.label).toBe("Renamed");
+
+    expect(tabs.moveTab("b", Number.NaN)).toBe(false);
+    expect(tabs.tabs.map((t) => t.id)).toEqual(["a", "b"]);
+    tabs.dispose();
+  });
+});
+
+describe("keys that bubble from a child control", () => {
+  it("do not change the widget", () => {
+    const tabs = new DockTabs({
+      tabs: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+    });
+    const menu = new ContextMenu({
+      items: [
+        { id: "a", label: "A", type: "action" },
+        { id: "b", label: "B", type: "action" },
+      ],
+    });
+    menu.openAt(0, 0);
+    const grid = new PropertyGrid({
+      properties: [
+        { key: "n", label: "N", group: "G", type: "number", value: 1 },
+      ],
+    });
+    for (const widget of [tabs, menu, grid]) {
+      const child = new DockTabs();
+      widget.emit("keydown", keyEvent(child, "ArrowRight"));
+      widget.emit("keydown", keyEvent(child, "ArrowDown"));
+      child.dispose();
+    }
+    expect(tabs.activeId).toBe("a");
+    expect(menu.highlightedId).toBe("a");
+    expect(grid.getValue("n")).toBe(1);
+    for (const widget of [tabs, menu, grid]) widget.dispose();
+  });
+});
+
 describe("ContextMenu", () => {
   const sampleItems = (): WorkbenchContextMenuItem[] => [
     { id: "cut", label: "Cut", type: "action", shortcut: "Ctrl+X" },
@@ -284,6 +343,9 @@ describe("ContextMenu", () => {
     dispatchKey(menu, "Enter");
     expect(activated).toEqual(["box"]);
     expect(uiActivate).toHaveBeenCalledTimes(1);
+    expect(uiActivate).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "keyboard" }),
+    );
     expect(menu.open).toBe(false);
 
     // Escape closes submenu first, then closes root menu
@@ -422,6 +484,95 @@ describe("PropertyGrid", () => {
     grid.dispose();
   });
 
+  it("validates and normalizes initial descriptors", () => {
+    const row = (extra: Partial<PropertyDescriptor>): PropertyDescriptor => ({
+      key: "k",
+      label: "K",
+      group: "G",
+      type: "number",
+      value: 1,
+      ...extra,
+    });
+    const invalid: [string, Partial<PropertyDescriptor>][] = [
+      ["a string number", { value: "1" }],
+      ["NaN", { value: Number.NaN }],
+      ["inverted bounds", { min: 2, max: 1 }],
+      ["a NaN bound", { min: Number.NaN }],
+      ["a zero step", { step: 0 }],
+      ["an infinite step", { step: Infinity }],
+      ["a string boolean", { type: "boolean", value: "true" }],
+      ["a numeric color", { type: "color", value: 0xffffff }],
+      ["an unlisted option", { type: "select", value: "c", options: ["a"] }],
+      ["a select without options", { type: "select", value: "a" }],
+    ];
+    for (const [name, extra] of invalid) {
+      expect(
+        () => new PropertyGrid({ properties: [row(extra)] }),
+        name,
+      ).toThrow(RangeError);
+    }
+    expect(() => new PropertyGrid({ properties: [row({}), row({})] })).toThrow(
+      /duplicate property key "k"/,
+    );
+
+    const grid = new PropertyGrid({
+      properties: [row({ value: 9, min: 0, max: 5 })],
+    });
+    expect(grid.getValue("k")).toBe(5);
+    expect(grid.isModified("k")).toBe(false);
+    grid.setValue("k", 2);
+    expect(grid.resetProperty("k")).toBe(true);
+    expect(grid.getValue("k")).toBe(5);
+    grid.dispose();
+  });
+
+  it("isolates its rows from the input and from visibleProperties", () => {
+    const options = ["front", "back"];
+    const grid = new PropertyGrid({
+      properties: [
+        {
+          key: "side",
+          label: "Side",
+          group: "G",
+          type: "select",
+          value: "front",
+          options,
+        },
+      ],
+    });
+    options.push("other");
+    expect(grid.setValue("side", "other")).toBe(false);
+
+    const [snapshot] = grid.visibleProperties;
+    Object.assign(snapshot, { value: "back" });
+    expect(Object.isFrozen(snapshot.options)).toBe(true);
+    expect(grid.getValue("side")).toBe("front");
+    expect(grid.isModified("side")).toBe(false);
+    grid.dispose();
+  });
+
+  it("keeps the selection on a visible row", () => {
+    const grid = new PropertyGrid({ properties: sampleDescriptors() });
+    expect(grid.selectedKey).toBe("transform.x");
+
+    grid.setFilter("wireframe");
+    expect(grid.selectedKey).toBe("material.wireframe");
+    dispatchKey(grid, "Enter");
+    expect(grid.getValue("material.wireframe")).toBe(true);
+
+    grid.setFilter("no such row");
+    expect(grid.selectedKey).toBeNull();
+    dispatchKey(grid, "Enter");
+
+    grid.setFilter("");
+    expect(grid.selectedKey).toBe("transform.x");
+    grid.toggleGroup("Transform");
+    expect(grid.selectedKey).toBe("material.name");
+    grid.toggleGroup("Transform");
+    expect(grid.selectedKey).toBe("material.name");
+    grid.dispose();
+  });
+
   it("supports keyboard row traversal and inline value stepping", () => {
     const grid = new PropertyGrid({ properties: sampleDescriptors() });
     expect(grid.selectedKey).toBe("transform.x");
@@ -436,7 +587,7 @@ describe("PropertyGrid", () => {
     dispatchKey(grid, "ArrowDown");
     dispatchKey(grid, "ArrowDown");
     expect(grid.selectedKey).toBe("material.wireframe");
-    dispatchKey(grid, "Space");
+    dispatchKey(grid, " ");
     expect(grid.getValue("material.wireframe")).toBe(true);
 
     dispatchKey(grid, "ArrowDown");

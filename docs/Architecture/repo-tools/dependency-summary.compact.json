@@ -3,15 +3,15 @@
     "n": "fourjs-monorepo",
     "v": "0.0.0",
     "f": 4468,
-    "e": 14759,
+    "e": 14760,
     "re": 5351
   },
   "s": {
-    "loc": 1161689,
+    "loc": 1161889,
     "cls": 879,
     "int": 2025,
-    "fn": 3767,
-    "tg": 78,
+    "fn": 3768,
+    "tg": 79,
     "en": 25,
     "co": 2089,
     "toi": 2230
@@ -1729,6 +1729,7 @@
         "accessibilityElementId",
         "WidgetAccessibility",
         "mountUI",
+        "isActivationKey",
         "Button",
         "CanvasViewWidget",
         "UI_CONTROLS",
@@ -1742,8 +1743,7 @@
         "TextInput",
         "ScrollView",
         "VirtualList",
-        "List",
-        "Menu"
+        "List"
       ],
       "cls": [
         "Button",

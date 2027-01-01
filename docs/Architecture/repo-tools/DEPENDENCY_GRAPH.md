@@ -30622,6 +30622,7 @@ The codebase is organized into the following modules:
 
 - Classes: `Button`
 - Types: `ButtonOptions`
+- Functions: `isActivationKey`
 
 ---
 
@@ -31157,9 +31158,10 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File          | Imports                     | Type   |
-| ------------- | --------------------------- | ------ |
-| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+| File          | Imports                                             | Type   |
+| ------------- | --------------------------------------------------- | ------ |
+| `./button.js` | `isActivationKey`                                   | Import |
+| `./widget.js` | `UIWidget, UIWidgetOptions, WidgetActivationSource` | Import |
 
 **Exports:**
 
@@ -33838,13 +33840,13 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4468    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161689 |
-| Total Exports               | 14759   |
+| Total Lines of Code         | 1161889 |
+| Total Exports               | 14760   |
 | Total Re-exports            | 5351    |
 | Total Classes               | 879     |
 | Total Interfaces            | 2025    |
-| Total Functions             | 3767    |
-| Total Type Guards           | 78      |
+| Total Functions             | 3768    |
+| Total Type Guards           | 79      |
 | Total Enums                 | 25      |
 | Type-only Imports           | 2230    |
 | Runtime Cyclic Components   | 0       |

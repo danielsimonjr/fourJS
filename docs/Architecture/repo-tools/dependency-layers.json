@@ -71034,8 +71034,9 @@
             "imports": ["ScenePointerEvent", "SceneKeyEvent"]
           }
         ],
-        "exports": ["Button"],
-        "classes": ["Button"]
+        "exports": ["isActivationKey", "Button"],
+        "classes": ["Button"],
+        "functions": ["isActivationKey"]
       },
       "packages/ui/src/canvas-view.ts": {
         "description": "`CanvasViewWidget` (\u00a773's \"canvas view\"; RFC 0004, accepted 2026-08-21) \u2014 a",
@@ -72309,8 +72310,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./button.js",
+            "imports": ["isActivationKey"]
+          },
+          {
             "file": "./widget.js",
-            "imports": ["UIWidget", "UIWidgetOptions"]
+            "imports": ["UIWidget", "UIWidgetOptions", "WidgetActivationSource"]
           }
         ],
         "workspaceDependencies": [

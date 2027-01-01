@@ -3372,7 +3372,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/slider.ts`                                             | @fourjs/ui             | src        | reachable   |   387 |
 | `packages/ui/src/theme.ts`                                              | @fourjs/ui             | src        | reachable   |   174 |
 | `packages/ui/src/widget.ts`                                             | @fourjs/ui             | src        | reachable   |  1905 |
-| `packages/ui/src/workbench-widgets.ts`                                  | @fourjs/ui             | src        | reachable   |   777 |
+| `packages/ui/src/workbench-widgets.ts`                                  | @fourjs/ui             | src        | reachable   |   826 |
 | `packages/ui/tests/accessibility.test.ts`                               | @fourjs/ui             | tests      | test        |   615 |
 | `packages/ui/tests/browser.test.ts`                                     | @fourjs/ui             | tests      | test        |   676 |
 | `packages/ui/tests/button.test.ts`                                      | @fourjs/ui             | tests      | test        |   284 |
@@ -3422,7 +3422,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/slider.test.ts`                                      | @fourjs/ui             | tests      | test        |   356 |
 | `packages/ui/tests/smoke.test.ts`                                       | @fourjs/ui             | tests      | test        |    30 |
 | `packages/ui/tests/widget.test.ts`                                      | @fourjs/ui             | tests      | test        |   828 |
-| `packages/ui/tests/workbench-widgets.test.ts`                           | @fourjs/ui             | tests      | test        |   467 |
+| `packages/ui/tests/workbench-widgets.test.ts`                           | @fourjs/ui             | tests      | test        |   618 |
 | `packages/wasm-kernels/assembly/geometry-normals.ts`                    | @fourjs/wasm-kernels   | src        | orphan      |   198 |
 | `packages/wasm-kernels/assembly/geometry-skinning.ts`                   | @fourjs/wasm-kernels   | src        | orphan      |   177 |
 | `packages/wasm-kernels/assembly/geometry-transform.ts`                  | @fourjs/wasm-kernels   | src        | orphan      |   143 |
