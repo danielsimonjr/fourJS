@@ -174,11 +174,15 @@ export class Md2Character {
     this.weapon = this.parts[index];
     if (this.weapon) {
       this.weapon.mesh.visible = true;
-      if (this.active) {
-        this.weapon.play(this.active);
-        this.samplePart(this.weapon);
-      }
+      this.syncWeapon();
     }
+  }
+
+  /** Plays the body clip on the weapon at the current time of the body. */
+  syncWeapon() {
+    if (!this.weapon || !this.active) return;
+    this.weapon.play(this.active);
+    this.samplePart(this.weapon);
   }
 
   setAnimation(name: string) {

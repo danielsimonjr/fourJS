@@ -5,6 +5,7 @@ import {
 } from "../../../md2-character-complex.js";
 import type { Md2CharacterParts } from "../../../md2-character.js";
 import { Group } from "../../object3d.js";
+import { viewNativeTree } from "./native-facade.js";
 
 /**
  * Interactive Quake-style MD2 character controller with movement physics,
@@ -36,7 +37,7 @@ export class MD2CharacterComplex {
     native.controls = this.controls;
     native.animations = this.animations;
     this.#native = native;
-    this.root.native.add(native.root);
+    this.root.add(viewNativeTree(native.root));
     this.onLoadComplete?.();
   }
 
@@ -49,7 +50,7 @@ export class MD2CharacterComplex {
     copy.controls = this.controls;
     this.animations = { ...copy.animations };
     this.#native = copy;
-    this.root.native.add(copy.root);
+    this.root.add(viewNativeTree(copy.root));
     this.onLoadComplete?.();
   }
 
@@ -92,30 +93,14 @@ export class MD2CharacterComplex {
     if (!this.#native) return;
     this.#native.controls = this.controls;
     this.#native.animations = this.animations;
-    const c = this.controls;
-    const moving = Boolean(
-      c.moveForward || c.moveBackward || c.moveLeft || c.moveRight,
-    );
-    const key = c.attack
-      ? c.crouch
-        ? "crouchAttack"
-        : "attack"
-      : c.jump
-        ? "jump"
-        : moving
-          ? c.crouch
-            ? "crouchMove"
-            : "move"
-          : c.crouch
-            ? "crouchIdle"
-            : "idle";
-    const clip = this.animations[key];
-    if (clip) this.#native.setAnimation(clip);
+    this.#native.updateBehaviors();
   }
 
+  /** Advances the animation only. {@link update} also moves the character. */
   updateAnimations(delta: number): void {
     if (!this.#native) return;
-    this.#native.update(delta);
+    this.#native.controls = this.controls;
+    this.#native.updateAnimations(delta);
   }
 
   update(delta: number): void {

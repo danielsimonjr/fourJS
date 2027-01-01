@@ -11,6 +11,7 @@ import { DirectionalLight, PointLight } from "../src/compat/lights.js";
 import { Group } from "../src/compat/object3d.js";
 import { Ray, Vector3 } from "../src/compat/math.js";
 import { Mesh } from "../src/compat/mesh.js";
+import { Raycaster } from "../src/compat/raycaster.js";
 import { MeshStandardMaterial } from "../src/compat/standard.js";
 import { FloatType } from "../src/compat/constants.js";
 import {
@@ -505,5 +506,219 @@ describe("three/addons/misc/* remaining 10 routes", () => {
     ).toBe(false);
     sc.dispose();
     geom.dispose();
+  });
+
+  it("publishes computed float pixels to a native texture", () => {
+    const compute = new GPUComputationRenderer(2, 1);
+    const variable = compute.addVariable(
+      "value",
+      (x, y, _w, _h, read) => {
+        const [r] = read("value", x, y);
+        return [r + 1.5, x, 0, 1];
+      },
+      compute.createTexture(),
+    );
+    compute.init();
+    const floats = (texture) =>
+      Array.from(new Float32Array(texture.native.data.buffer));
+    const first = compute.getAlternateRenderTarget(variable).texture;
+    const material = new MeshStandardMaterial({ map: first });
+    expect(material.native.map).toBe(first.native);
+    expect(first.native.format).toBe("rgba32float");
+    const version = first.native.version;
+    compute.compute();
+    expect(compute.getCurrentRenderTarget(variable).texture).toBe(first);
+    expect(floats(first)).toEqual([1.5, 0, 0, 1, 1.5, 1, 0, 1]);
+    expect(first.native.version).toBeGreaterThan(version);
+    const native = first.native;
+    compute.dispose();
+    expect(native.disposed).toBe(true);
+    expect(() => first.native).toThrow(/disposed/);
+  });
+
+  it("sculpts the geometry that the mesh draws and picks through the camera", () => {
+    const mesh = new Mesh(
+      new SphereGeometry(1, 16, 12),
+      new MeshStandardMaterial(),
+    );
+    const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(4, 0, 0);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const sculptor = new Sculptor(mesh, camera);
+    const working = mesh.native.geometry;
+    mesh.syncResources();
+    expect(mesh.native.geometry).toBe(working);
+
+    const ray = new Ray(new Vector3(4, 0, 0), new Vector3(-1, 0, 0));
+    const before = Array.from(mesh.geometry.getAttribute("position").array);
+    for (let i = 0; i < 2; i++) {
+      // Remeshing installs a new working geometry, and a draw must keep it.
+      expect(sculptor.strokeFromRay(ray, 0.5)).toBe(true);
+      const sculpted = mesh.native.geometry;
+      mesh.syncResources();
+      expect(mesh.native.geometry).toBe(sculpted);
+    }
+    expect(
+      Array.from(mesh.geometry.getAttribute("position").array),
+    ).not.toEqual(before);
+    sculptor.endStroke();
+
+    expect(sculptor.pickFromPointer(100, 100)).toBe(false);
+    const surface = Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 200,
+      }),
+    });
+    sculptor.connect(surface);
+    expect(sculptor.pickFromPointer(100, 100)).toBe(true);
+    // The camera looks along -X, so the hit is on the +X side.
+    expect(sculptor.getHitPoint().x).toBeGreaterThan(0.8);
+    const radius = sculptor.getWorldRadius();
+    sculptor.setSize(sculptor.getSize() * 2);
+    sculptor.pickFromPointer(100, 100);
+    expect(sculptor.getWorldRadius()).toBeCloseTo(radius * 2, 2);
+    expect(sculptor.pickFromPointer(1, 1)).toBe(false);
+    sculptor.dispose();
+  });
+
+  it("exposes MD2 meshes to traversal and raycasts", () => {
+    const asset = makeFakeMd2Asset();
+    const parts = { body: asset, weapons: [{ name: "staff", asset }] };
+    const simple = new MD2Character();
+    simple.loadParts(parts);
+    const complex = new MD2CharacterComplex();
+    complex.loadParts(parts);
+    const shared = new MD2CharacterComplex();
+    shared.shareParts(complex);
+    for (const character of [simple, complex, shared]) {
+      const meshes = [];
+      character.root.traverse((child) => {
+        if (child.isMesh) meshes.push(child);
+      });
+      expect(meshes).toHaveLength(2);
+      expect(meshes[1].name).toBe("staff");
+      const [body] = meshes;
+      const { geometry } = body;
+      expect(geometry.getAttribute("position").count).toBeGreaterThan(0);
+      expect(body.geometry).toBe(geometry);
+      character.setWireframe(true);
+      expect(body.geometry).not.toBe(geometry);
+      character.setWireframe(false);
+
+      character.root.updateMatrixWorld(true);
+      const p = geometry.getAttribute("position").array;
+      const corner = (i) =>
+        new Vector3(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyMatrix4(
+          body.matrixWorld,
+        );
+      const index = geometry.index.array;
+      const [a, b, c] = [0, 1, 2].map((i) => corner(index[i]));
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const center = a
+        .clone()
+        .add(b)
+        .add(c)
+        .multiplyScalar(1 / 3);
+      const caster = new Raycaster(
+        center.clone().add(normal),
+        normal.clone().negate(),
+      );
+      const hits = caster.intersectObject(character.root, true);
+      expect(hits.some((hit) => hit.object === body)).toBe(true);
+      character.dispose();
+      expect(character.root.children).toHaveLength(0);
+    }
+  });
+
+  it("keeps the body time in a weapon sync and the position in an animation step", () => {
+    const asset = makeFakeMd2Asset();
+    const parts = { body: asset, weapons: [{ name: "staff", asset }] };
+    const pose = (character, name) => {
+      const meshes = [];
+      character.root.traverse((child) => child.isMesh && meshes.push(child));
+      const mesh = meshes.find(
+        (m) => (m.name === "staff") === (name === "staff"),
+      );
+      return Array.from(mesh.geometry.getAttribute("position").array);
+    };
+    const character = new MD2Character();
+    character.loadParts(parts);
+    character.setWeapon(0);
+    character.setAnimation("run");
+    character.update(0.07);
+    const body = pose(character, "body");
+    character.syncWeaponAnimation();
+    expect(pose(character, "staff")).toEqual(body);
+    character.update(0);
+    expect(pose(character, "body")).toEqual(body);
+
+    const complex = new MD2CharacterComplex();
+    complex.loadParts(parts);
+    complex.animations = { move: "run" };
+    complex.controls = { moveForward: true };
+    complex.updateMovementModel(0.1);
+    const { speed } = complex;
+    const [root] = complex.root.children;
+    const position = root.position.clone();
+    complex.updateBehaviors();
+    complex.updateAnimations(0.1);
+    expect(complex.speed).toBe(speed);
+    expect(root.position.equals(position)).toBe(true);
+
+    const whole = new MD2CharacterComplex();
+    whole.loadParts(parts);
+    whole.animations = complex.animations;
+    whole.controls = complex.controls;
+    whole.update(0.1);
+    expect(whole.speed).toBe(speed);
+    expect(pose(whole, "body")).toEqual(pose(complex, "body"));
+  });
+
+  it("binds the baked atlas and restarts it for new objects", () => {
+    const makeMesh = () => {
+      const box = new BoxGeometry(1, 1, 1);
+      box.setAttribute(
+        "uv1",
+        new BufferAttribute(box.getAttribute("uv").array.slice(), 2),
+      );
+      return new Mesh(box, new MeshStandardMaterial());
+    };
+    const first = makeMesh();
+    const second = makeMesh();
+    const baker = new ProgressiveLightMap(null, 16);
+    baker.addObjectsToLightMap([first, new Mesh(first.geometry)]);
+    baker.update(undefined, 2);
+    const atlas = baker.lightmapTexture;
+    expect(first.material.native.lightMap).toBe(atlas);
+    expect(first.material.native.lightMapChannel).toBe(1);
+    const baked = atlas.data.slice();
+
+    baker.update(undefined, 2);
+    expect(baker.samples).toBe(4);
+    const sun = new DirectionalLight(0xffffff, 2);
+    sun.position.set(0, 5, 0);
+    baker.addObjectsToLightMap([second, sun]);
+    expect(baker.samples).toBe(0);
+    baker.update(undefined, 2);
+    expect(second.material.native.lightMap).toBe(atlas);
+    expect(atlas.data).not.toEqual(baked);
+
+    baker.dispose();
+    expect(first.material.native.lightMap).toBeNull();
+    expect(second.material.native.lightMapChannel).toBe(0);
+  });
+
+  it("finds a sphere that touches only an edge of a large triangle", () => {
+    const triangle = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [0, 10, 0],
+    ];
+    expect(triangleInsideSphere(...triangle, [5, 0, 0], 0.1)).toBe(true);
+    expect(triangleInsideSphere(...triangle, [5, -1, 0], 0.5)).toBe(false);
   });
 });

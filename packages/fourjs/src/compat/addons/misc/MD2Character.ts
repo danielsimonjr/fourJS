@@ -3,6 +3,7 @@ import {
   type Md2CharacterParts,
 } from "../../../md2-character.js";
 import { Group } from "../../object3d.js";
+import { viewNativeTree } from "./native-facade.js";
 
 /**
  * Animated MD2 character wrapper backed by native fourJS
@@ -13,8 +14,6 @@ export class MD2Character {
   scale = 1;
   animationFPS = 6;
   #native: NativeMd2Character | null = null;
-  #playbackRate = 1;
-  #activeAnimation = "";
 
   onLoadComplete?: () => void;
 
@@ -25,7 +24,7 @@ export class MD2Character {
     this.scale = scale;
     const native = new NativeMd2Character({ ...config, scale });
     this.#native = native;
-    this.root.native.add(native.root);
+    this.root.add(viewNativeTree(native.root));
     this.onLoadComplete?.();
   }
 
@@ -41,13 +40,11 @@ export class MD2Character {
 
   /** Starts playing a named MD2 frame animation clip. */
   setAnimation(clipName: string): void {
-    this.#activeAnimation = clipName;
     this.#native?.setAnimation(clipName);
   }
 
   /** Sets the animation playback speed multiplier. */
   setPlaybackRate(rate: number): void {
-    this.#playbackRate = rate;
     this.#native?.setPlaybackRate(rate);
   }
 
@@ -56,12 +53,9 @@ export class MD2Character {
     this.#native?.setWireframe(wireframeMode);
   }
 
-  /** Synchronizes weapon animation clip with the currently active body clip. */
+  /** Plays the body clip on the weapon at the current time of the body. */
   syncWeaponAnimation(): void {
-    if (this.#activeAnimation && this.#native) {
-      this.#native.setAnimation(this.#activeAnimation);
-      this.#native.setPlaybackRate(this.#playbackRate);
-    }
+    this.#native?.syncWeapon();
   }
 
   /** Advances MD2 morph animation playback by `delta` seconds. */

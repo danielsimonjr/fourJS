@@ -1,3 +1,4 @@
+import { Texture as NativeTexture } from "@fourjs/render";
 import { FloatType } from "../../constants.js";
 import { RenderTarget } from "../../renderer.js";
 import { Texture } from "../../texture.js";
@@ -40,23 +41,53 @@ export interface GPUComputationVariable {
   magFilter: number | null;
 }
 
+/** A texture whose native resource holds the float pixels of `image.data`. */
+class FloatTexture extends Texture {
+  readonly isDataTexture = true;
+  #float?: NativeTexture;
+
+  override get native(): NativeTexture {
+    if (this.disposed) throw new Error("Cannot bind a disposed texture.");
+    if (!this.#float) {
+      const { data, width, height } = (this as unknown as GPUComputationTexture)
+        .image;
+      this.#float = new NativeTexture({
+        width,
+        height,
+        format: "rgba32float",
+        colorSpace: "linear",
+        filter: "nearest",
+        data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      });
+    }
+    return this.#float;
+  }
+
+  /** Publishes the pixels of `image.data` after a change. */
+  override set needsUpdate(value: boolean) {
+    super.needsUpdate = value;
+    if (value) this.#float?.markDirty();
+  }
+
+  override dispose(): void {
+    super.dispose();
+    this.#float?.dispose();
+  }
+}
+
 function makeFloatTexture(
   width: number,
   height: number,
   dataType: number,
 ): GPUComputationTexture {
-  const texture = new Texture() as unknown as GPUComputationTexture;
-  Object.defineProperty(texture, "isDataTexture", {
-    value: true,
-    enumerable: true,
-    configurable: true,
-  });
+  const texture = new FloatTexture() as unknown as GPUComputationTexture;
   Object.defineProperty(texture, "image", {
     value: { data: new Float32Array(width * height * 4), width, height },
     enumerable: true,
     configurable: true,
     writable: true,
   });
+  texture.flipY = false;
   texture.type = dataType;
   return texture;
 }
@@ -77,7 +108,7 @@ export class GPUComputationRenderer {
   readonly variables: GPUComputationVariable[] = [];
   #currentTextureIndex = 0;
   #dataType: number = FloatType;
-  readonly #buffers = new WeakMap<RenderTarget, Float32Array>();
+  readonly #textures = new WeakMap<RenderTarget, GPUComputationTexture>();
 
   constructor(sizeX: number, sizeY: number, renderer: unknown = null) {
     if (
@@ -114,7 +145,7 @@ export class GPUComputationRenderer {
       configurable: true,
       enumerable: true,
     });
-    this.#buffers.set(rt, tex.image.data);
+    this.#textures.set(rt, tex);
     return rt;
   }
 
@@ -161,11 +192,12 @@ export class GPUComputationRenderer {
 
   /** Copies texel data from `input` into `output`'s RGBA float buffer. */
   renderTexture(input: GPUComputationTexture, output: RenderTarget): void {
-    const dst = this.#buffers.get(output);
+    const texture = this.#textures.get(output);
     const src = input.image?.data;
-    if (dst && src) {
-      const len = Math.min(dst.length, src.length);
-      for (let i = 0; i < len; i++) dst[i] = src[i] ?? 0;
+    if (texture && src) {
+      const dst = texture.image.data;
+      dst.set(src.subarray(0, dst.length));
+      texture.needsUpdate = true;
     }
   }
 
@@ -202,7 +234,7 @@ export class GPUComputationRenderer {
     ): readonly [number, number, number, number] => {
       const target = byName.get(name);
       const buf = target
-        ? this.#buffers.get(target.renderTargets[currentIndex])
+        ? this.#textures.get(target.renderTargets[currentIndex])?.image.data
         : undefined;
       if (!buf) return [0, 0, 0, 0];
       const cx = Math.max(0, Math.min(this.sizeX - 1, Math.floor(sx)));
@@ -217,8 +249,9 @@ export class GPUComputationRenderer {
           value: dep.renderTargets[currentIndex].texture,
         };
       }
-      const dst = this.#buffers.get(variable.renderTargets[nextIndex]);
-      if (!dst) continue;
+      const texture = this.#textures.get(variable.renderTargets[nextIndex]);
+      if (!texture) continue;
+      const dst = texture.image.data;
       if (variable.material.kernel) {
         for (let y = 0; y < this.sizeY; y++) {
           for (let x = 0; x < this.sizeX; x++) {
@@ -238,9 +271,10 @@ export class GPUComputationRenderer {
           }
         }
       } else {
-        const src = this.#buffers.get(variable.renderTargets[currentIndex]);
-        if (src) dst.set(src);
+        const src = this.#textures.get(variable.renderTargets[currentIndex]);
+        if (src) dst.set(src.image.data);
       }
+      texture.needsUpdate = true;
     }
 
     this.#currentTextureIndex = nextIndex;
@@ -259,8 +293,10 @@ export class GPUComputationRenderer {
   /** Disposes all ping-pong render targets owned by this computation renderer. */
   dispose(): void {
     for (const variable of this.variables) {
-      variable.renderTargets[0].dispose();
-      variable.renderTargets[1].dispose();
+      for (const target of variable.renderTargets) {
+        target.dispose();
+        this.#textures.get(target)?.dispose();
+      }
     }
     this.variables.length = 0;
   }

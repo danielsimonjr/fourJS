@@ -17,6 +17,7 @@ export class Sculptor extends EventDispatcher {
   readonly #native: NativeSculptor;
   readonly #mesh: Mesh<BufferGeometry, MeshSurface>;
   readonly #unsubs: (() => void)[] = [];
+  #surface?: SculptSurface;
 
   constructor(
     mesh: Mesh<BufferGeometry, MeshSurface>,
@@ -32,10 +33,19 @@ export class Sculptor extends EventDispatcher {
     );
     this.#unsubs.push(
       this.#native.on("start", () => this.dispatchEvent({ type: "start" })),
-      this.#native.on("change", () => this.dispatchEvent({ type: "change" })),
+      this.#native.on("change", () => {
+        this.#bindGeometry();
+        this.dispatchEvent({ type: "change" });
+      }),
       this.#native.on("end", () => this.dispatchEvent({ type: "end" })),
     );
+    this.#bindGeometry();
     if (domElement) this.connect(domElement);
+  }
+
+  /** Draws and picks the working geometry. A stroke can replace its arrays. */
+  #bindGeometry(): void {
+    this.#mesh.geometry = new BufferGeometry(this.#mesh.native.geometry);
   }
 
   get enabled(): boolean {
@@ -47,11 +57,13 @@ export class Sculptor extends EventDispatcher {
 
   connect(domElement: SculptSurface): this {
     this.#native.connect(domElement);
+    this.#surface = domElement;
     return this;
   }
 
   disconnect(): this {
     this.#native.disconnect();
+    this.#surface = undefined;
     return this;
   }
 
@@ -137,27 +149,25 @@ export class Sculptor extends EventDispatcher {
     return this.#native.pickFromRay(ray, worldRadius);
   }
 
+  /**
+   * Picks through the camera at CSS pixel coordinates of the connected surface.
+   * The brush size in pixels sets the world radius. A `surface` that is not
+   * connected is connected first. Returns `false` without a visible surface.
+   */
   pickFromPointer(
     clientX: number,
     clientY: number,
-    surface?: SculptSurface,
+    surface = this.#surface,
   ): boolean {
     if (!surface) return false;
-    const rect = surface.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return false;
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
-    const origin = new Vector3(ndcX, ndcY, 1);
-    const dir = new Vector3(0, 0, -1);
-    return this.#native.pickFromRay(new Ray(origin, dir), 0.25);
+    const { width, height } = surface.getBoundingClientRect();
+    if (width <= 0 || height <= 0) return false;
+    if (surface !== this.#surface) this.connect(surface);
+    return this.#native.pickFromPointer(clientX, clientY);
   }
 
   strokeFromRay(ray: Ray, worldRadius = 0.25): boolean {
-    const applied = this.#native.strokeFromRay(ray, worldRadius);
-    if (applied) {
-      this.#mesh.geometry = this.getGeometry();
-    }
-    return applied;
+    return this.#native.strokeFromRay(ray, worldRadius);
   }
 
   dispose(): void {

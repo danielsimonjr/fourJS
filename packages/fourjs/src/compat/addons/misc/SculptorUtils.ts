@@ -1,4 +1,4 @@
-import { Vector3, rayTriangleParameter } from "@fourjs/math";
+import { Triangle, Vector3, rayTriangleParameter } from "@fourjs/math";
 
 /** Sentinel value marking unused triangle-slot indices in quad/tri tables. */
 export const TRI_INDEX = 4294967295;
@@ -109,19 +109,11 @@ export function triangleInsideSphere(
   center: SculptVec3,
   radius: number,
 ): boolean {
-  const r2 = radius * radius;
-  const cx = center[0];
-  const cy = center[1];
-  const cz = center[2];
-  if (
-    sqrDist(v0[0], v0[1], v0[2], cx, cy, cz) <= r2 ||
-    sqrDist(v1[0], v1[1], v1[2], cx, cy, cz) <= r2 ||
-    sqrDist(v2[0], v2[1], v2[2], cx, cy, cz) <= r2
-  ) {
-    return true;
-  }
-  const mx = (v0[0] + v1[0] + v2[0]) / 3;
-  const my = (v0[1] + v1[1] + v2[1]) / 3;
-  const mz = (v0[2] + v1[2] + v2[2]) / 3;
-  return sqrDist(mx, my, mz, cx, cy, cz) <= r2;
+  const middle = new Vector3(center[0], center[1], center[2]);
+  const closest = new Triangle(
+    new Vector3(v0[0], v0[1], v0[2]),
+    new Vector3(v1[0], v1[1], v1[2]),
+    new Vector3(v2[0], v2[1], v2[2]),
+  ).closestPointToPoint(middle, new Vector3());
+  return closest.distanceToSq(middle) <= radius * radius;
 }
