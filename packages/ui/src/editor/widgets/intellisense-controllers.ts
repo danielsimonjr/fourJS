@@ -511,6 +511,15 @@ export class SuggestController implements EditorDisposable {
         this.#model,
         Selection.fromRange(replaceRange),
         item.insertText,
+        {
+          LINE_COMMENT:
+            this.#languages.getLanguageConfiguration(
+              this.#model.getLanguageId(),
+            ).comments?.lineComment ?? "//",
+          ...(currentSelection && {
+            TM_SELECTED_TEXT: this.#model.getValueInRange(currentSelection),
+          }),
+        },
       );
     } else {
       const ops: IIdentifiedSingleEditOperation[] = [

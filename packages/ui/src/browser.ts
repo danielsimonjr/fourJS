@@ -9,15 +9,27 @@ import {
 import { Button } from "./button.js";
 import { Checkbox, Toggle } from "./checkable.js";
 import { ScrollView, TextInput, Tooltip } from "./controls.js";
+import { KeyframeDopeSheet } from "./dope-sheet.js";
+import { DataTableWidget } from "./data-table.js";
 import { ChoiceDialog, Modal } from "./dialogs.js";
 import { Await, Banner, BoardMessage, MessageBoard } from "./feedback.js";
+import { FlameGraphWidget } from "./flame-graph.js";
 import { FloatingWindow } from "./floating-window.js";
+import { NodeGraphWidget } from "./node-graph.js";
+import { LogConsoleWidget } from "./log-console.js";
+import { HotkeyCheatsheetWidget } from "./hotkey-cheatsheet.js";
 import { Label } from "./label.js";
+import { LayerMatrixWidget } from "./layer-matrix.js";
 import { Panel } from "./panel.js";
 import { RadioButton } from "./radio.js";
 import { OptionGroup, Tabs } from "./selection.js";
 import { Slider } from "./slider.js";
 import { uiTheme } from "./theme.js";
+import {
+  TransformInspectorWidget,
+  type TransformChannel,
+} from "./transform-inspector.js";
+import { ViewportHudWidget } from "./viewport-hud.js";
 import { focusedWidget, singleDirtyUiChild, UIWidget } from "./widget.js";
 
 /** Pass a host HTMLElement. The package does not require global DOM types. */
@@ -81,6 +93,7 @@ interface Surface extends BrowserElement {
   tabIndex: number;
   value: string;
   scrollTop: number;
+  readonly scrollHeight?: number;
   style: Record<string, string>;
   children: ArrayLike<Surface>;
   ownerDocument: {
@@ -119,6 +132,7 @@ const F_RADIO = 1 << 14;
 const F_TABS = 1 << 15;
 const F_OPTION_GROUP = 1 << 16;
 const F_AWAIT = 1 << 17;
+const F_AUTHORING = 1 << 18;
 
 const protoFlagsCache = new WeakMap<object, number>();
 
@@ -147,6 +161,12 @@ function classifyFlags(w: UIWidget): number {
   if (w instanceof Tabs) f |= F_TABS;
   if (w instanceof OptionGroup) f |= F_OPTION_GROUP;
   if (w instanceof Await) f |= F_AWAIT;
+  if (
+    w instanceof NodeGraphWidget ||
+    w instanceof KeyframeDopeSheet ||
+    w instanceof LogConsoleWidget
+  )
+    f |= F_AUTHORING;
   if (proto !== null) {
     protoFlagsCache.set(proto, f);
   }
@@ -225,6 +245,536 @@ function positionGrip(el: Surface, binding: Binding, edge: string): void {
   el.setAttribute("data-edge", edge);
 }
 
+interface AuthoringBinding {
+  readonly frame: Surface;
+  readonly rows: Surface;
+  control?: Surface;
+  rowEvents?: AbortController;
+  output?: { nodeId: string; portId: string };
+  outputButton?: Surface;
+}
+
+function authoringElement(parent: Surface, tag: string, part: string): Surface {
+  const el = parent.ownerDocument.createElement(tag);
+  el.setAttribute("data-four", part);
+  parent.appendChild(el);
+  return el;
+}
+
+function authoringButton(
+  parent: Surface,
+  part: string,
+  text: string,
+  pressed: boolean,
+  disabled: boolean,
+  signal: AbortSignal,
+  onClick: (event: HostEvent) => void,
+): Surface {
+  const el = authoringElement(parent, "button", part);
+  el.setAttribute("type", "button");
+  el.setAttribute("aria-pressed", String(pressed));
+  el.textContent = text;
+  el.disabled = disabled;
+  Object.assign(el.style, {
+    color: "inherit",
+    font: "inherit",
+    border: "1px solid var(--four-border, #a2adb4)",
+    borderRadius: "4px",
+    background: pressed
+      ? "var(--four-tint, #c8ebe8)"
+      : "var(--four-surface, Canvas)",
+  });
+  el.addEventListener(
+    "click",
+    (event) => {
+      if (!el.disabled && !signal.aborted) onClick(event);
+    },
+    { signal },
+  );
+  return el;
+}
+
+function graphViewport(
+  graph: NodeGraphWidget,
+  view: AuthoringBinding,
+  host: Surface,
+  signal: AbortSignal,
+): void {
+  const viewport = graph.viewport;
+  const scale = viewport.zoom;
+  const header = 26 * scale;
+  const portHeight = 23 * scale;
+  const selected = new Set(graph.selectedNodeIds);
+  const place = (
+    el: Surface,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => {
+    const point = graph.graphToScreen(x, y);
+    Object.assign(el.style, {
+      position: "absolute",
+      left: size(point.x),
+      top: size(point.y),
+      width: size(width * scale),
+      height: size(height * scale),
+    });
+  };
+  for (const group of graph.groups) {
+    const el = authoringElement(view.rows, "div", "graph-group");
+    place(el, group.x, group.y, group.width, group.height);
+    el.textContent = group.title;
+    Object.assign(el.style, {
+      border: "1px dashed var(--four-border, #a2adb4)",
+      background: "var(--four-wash, #80808016)",
+      pointerEvents: "none",
+    });
+  }
+
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  for (const edge of graph.edges) {
+    const from = nodes.get(edge.fromNodeId);
+    const to = nodes.get(edge.toNodeId);
+    if (!from || !to) continue;
+    const a = graph.graphToScreen(from.x + from.width, from.y);
+    const b = graph.graphToScreen(to.x, to.y);
+    const portY = (y: number, collapsed: boolean, index: number) =>
+      y + (collapsed ? header / 2 : header + (index + 0.5) * portHeight);
+    const start = portY(
+      a.y,
+      from.collapsed,
+      from.outputs.findIndex((port) => port.id === edge.fromPortId),
+    );
+    const end = portY(
+      b.y,
+      to.collapsed,
+      to.inputs.findIndex((port) => port.id === edge.toPortId),
+    );
+    const el = authoringElement(view.rows, "div", "graph-edge");
+    const dx = b.x - a.x;
+    const dy = end - start;
+    Object.assign(el.style, {
+      position: "absolute",
+      left: size(a.x),
+      top: size(start),
+      width: size(Math.hypot(dx, dy)),
+      height: "2px",
+      background: "var(--four-accent, #086c65)",
+      transform: "rotate(" + Math.atan2(dy, dx) + "rad)",
+      transformOrigin: "left center",
+      pointerEvents: "none",
+    });
+  }
+
+  view.outputButton = undefined;
+  for (const node of graph.nodes) {
+    const card = authoringElement(view.rows, "div", "graph-node");
+    const rows = Math.max(node.inputs.length, node.outputs.length);
+    place(
+      card,
+      node.x,
+      node.y,
+      node.width,
+      node.collapsed ? 26 : Math.max(node.height, 26 + rows * 23),
+    );
+    Object.assign(card.style, {
+      background: "var(--four-surface, Canvas)",
+      border: "1px solid var(--four-border, #a2adb4)",
+      borderRadius: "5px",
+      overflow: "hidden",
+      fontSize: size(13 * scale),
+    });
+    let moved = false;
+    const title = authoringButton(
+      card,
+      "graph-node-title",
+      node.title,
+      selected.has(node.id),
+      host.disabled,
+      signal,
+      (event) => {
+        if (moved) return;
+        graph.selectNode(
+          node.id,
+          event.shiftKey || event.ctrlKey || event.metaKey,
+        );
+        host.focus();
+      },
+    );
+    Object.assign(title.style, {
+      width: "100%",
+      height: size(header),
+      cursor: "move",
+      touchAction: "none",
+    });
+    let drag: { x: number; y: number; id: number } | undefined;
+    title.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (title.disabled || event.button !== 0) return;
+        moved = false;
+        drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
+        title.setPointerCapture(event.pointerId);
+      },
+      { signal },
+    );
+    title.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!moved && Math.hypot(dx, dy) < 3) return;
+        moved = true;
+        const origin = graph.graphToScreen(node.x, node.y);
+        card.style.left = size(origin.x + dx);
+        card.style.top = size(origin.y + dy);
+      },
+      { signal },
+    );
+    title.addEventListener(
+      "pointerup",
+      (event) => {
+        if (!drag || drag.id !== event.pointerId) return;
+        if (moved && !title.disabled) {
+          graph.moveNode(
+            node.id,
+            node.x + (event.clientX - drag.x) / scale,
+            node.y + (event.clientY - drag.y) / scale,
+          );
+          host.focus();
+        }
+        drag = undefined;
+      },
+      { signal },
+    );
+    title.addEventListener(
+      "pointercancel",
+      () => {
+        if (drag)
+          place(
+            card,
+            node.x,
+            node.y,
+            node.width,
+            node.collapsed ? 26 : Math.max(node.height, 26 + rows * 23),
+          );
+        drag = undefined;
+      },
+      { signal },
+    );
+    if (node.collapsed) continue;
+    const ports = authoringElement(card, "div", "graph-ports");
+    Object.assign(ports.style, {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+    });
+    const inputs = authoringElement(ports, "div", "graph-inputs");
+    const outputs = authoringElement(ports, "div", "graph-outputs");
+    for (const port of node.inputs) {
+      const button = authoringButton(
+        inputs,
+        "graph-input",
+        port.label,
+        false,
+        host.disabled || port.direction !== "input",
+        signal,
+        () => {
+          const from = view.output;
+          if (!from) return;
+          if (graph.connect(from.nodeId, from.portId, node.id, port.id)) {
+            view.output = undefined;
+            view.outputButton = undefined;
+            host.focus();
+          }
+        },
+      );
+      Object.assign(button.style, {
+        display: "block",
+        width: "100%",
+        height: size(portHeight),
+      });
+    }
+    for (const port of node.outputs) {
+      const pending =
+        view.output?.nodeId === node.id && view.output.portId === port.id;
+      const button = authoringButton(
+        outputs,
+        "graph-output",
+        port.label,
+        pending,
+        host.disabled || port.direction !== "output",
+        signal,
+        () => {
+          view.outputButton?.setAttribute("aria-pressed", "false");
+          if (view.outputButton)
+            view.outputButton.style.background = "var(--four-surface, Canvas)";
+          view.output = { nodeId: node.id, portId: port.id };
+          view.outputButton = button;
+          button.setAttribute("aria-pressed", "true");
+          button.style.background = "var(--four-tint, #c8ebe8)";
+        },
+      );
+      if (pending) view.outputButton = button;
+      Object.assign(button.style, {
+        display: "block",
+        width: "100%",
+        height: size(portHeight),
+      });
+    }
+  }
+}
+
+function dopeTrackRows(
+  sheet: KeyframeDopeSheet,
+  rows: Surface,
+  host: Surface,
+  signal: AbortSignal,
+): void {
+  const selected = new Map<string, Set<string>>();
+  for (const { trackId, keyframeId } of sheet.selectedKeyframes) {
+    let keys = selected.get(trackId);
+    if (!keys) selected.set(trackId, (keys = new Set()));
+    keys.add(keyframeId);
+  }
+  const seenGroups = new Set<string>();
+  rows.setAttribute("role", "rowgroup");
+  for (const track of sheet.tracks) {
+    if (track.group !== null) {
+      const group = track.group;
+      if (!seenGroups.has(group)) {
+        seenGroups.add(group);
+        const expanded = !sheet.isGroupCollapsed(group);
+        const button = authoringButton(
+          rows,
+          "dope-group",
+          group,
+          expanded,
+          host.disabled,
+          signal,
+          () => {
+            sheet.toggleGroupCollapsed(group);
+            host.focus();
+          },
+        );
+        button.setAttribute("aria-expanded", String(expanded));
+      }
+      if (sheet.isGroupCollapsed(group)) continue;
+    }
+    const row = authoringElement(rows, "div", "dope-track");
+    row.setAttribute("role", "row");
+    Object.assign(row.style, {
+      display: "grid",
+      gridTemplateColumns: "minmax(140px, 1fr) 2fr",
+      borderBottom: "1px solid var(--four-border, #a2adb4)",
+    });
+    const controls = authoringElement(row, "div", "dope-track-controls");
+    controls.setAttribute("role", "gridcell");
+    const name = authoringElement(controls, "span", "dope-track-name");
+    name.textContent = track.name + " ";
+    authoringButton(
+      controls,
+      "dope-mute",
+      "Mute",
+      track.muted,
+      host.disabled,
+      signal,
+      () => {
+        sheet.setTrackMuted(track.id, !track.muted);
+        host.focus();
+      },
+    );
+    authoringButton(
+      controls,
+      "dope-solo",
+      "Solo",
+      track.solo,
+      host.disabled,
+      signal,
+      () => {
+        sheet.setTrackSolo(track.id, !track.solo);
+        host.focus();
+      },
+    );
+    authoringButton(
+      controls,
+      "dope-lock",
+      "Lock",
+      track.locked,
+      host.disabled,
+      signal,
+      () => {
+        sheet.setTrackLocked(track.id, !track.locked);
+        host.focus();
+      },
+    );
+    const timeline = authoringElement(row, "div", "dope-timeline");
+    timeline.setAttribute("role", "gridcell");
+    Object.assign(timeline.style, {
+      position: "relative",
+      minHeight: "25px",
+      margin: "0 12px",
+    });
+    for (const key of track.keyframes) {
+      if (key.time > sheet.duration) break;
+      const button = authoringButton(
+        timeline,
+        "dope-keyframe",
+        "◆",
+        selected.get(track.id)?.has(key.id) ?? false,
+        host.disabled,
+        signal,
+        (event) => {
+          sheet.selectKeyframe(
+            track.id,
+            key.id,
+            event.shiftKey || event.ctrlKey || event.metaKey,
+          );
+          host.focus();
+        },
+      );
+      button.setAttribute(
+        "aria-label",
+        track.name + " at " + key.time + " seconds",
+      );
+      Object.assign(button.style, {
+        position: "absolute",
+        left: (100 * key.time) / sheet.duration + "%",
+        transform: "translateX(-50%)",
+        top: "2px",
+        padding: "0 2px",
+      });
+    }
+  }
+}
+
+function paintAuthoring(
+  widget: NodeGraphWidget | KeyframeDopeSheet | LogConsoleWidget,
+  binding: Binding,
+): void {
+  const host = binding.el;
+  let view = binding.authoring;
+  if (!view) {
+    const frame = authoringElement(host, "div", "authoring");
+    Object.assign(frame.style, {
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden",
+    });
+    const rows = authoringElement(frame, "div", "authoring-rows");
+    Object.assign(rows.style, {
+      position: "relative",
+      flex: "1",
+      overflow: "auto",
+    });
+    view = { frame, rows };
+    binding.authoring = view;
+    if (!(widget instanceof NodeGraphWidget)) {
+      const isSheet = widget instanceof KeyframeDopeSheet;
+      const input = authoringElement(
+        frame,
+        "input",
+        isSheet ? "dope-playhead" : "log-command",
+      );
+      input.setAttribute("type", isSheet ? "range" : "text");
+      input.setAttribute(
+        "aria-label",
+        isSheet ? "Playhead time (seconds)" : "Console command",
+      );
+      Object.assign(input.style, { font: "inherit", margin: "4px" });
+      view.control = input;
+      const opts = { signal: binding.controller.signal };
+      if (isSheet) {
+        frame.insertBefore(input, rows);
+        input.setAttribute("min", "0");
+        input.setAttribute("step", "any");
+        input.addEventListener(
+          "input",
+          () => {
+            if (!input.disabled && !widget.disposed)
+              widget.setCurrentTime(widget.snapTime(Number(input.value)));
+          },
+          opts,
+        );
+      } else {
+        input.addEventListener(
+          "keydown",
+          (event) => {
+            if (input.disabled || event.isComposing || widget.disposed) return;
+            if (event.key === "Enter") {
+              if (widget.submitCommand(input.value)) input.value = "";
+            } else if (event.key === "ArrowUp") {
+              input.value = widget.previousCommand();
+            } else if (event.key === "ArrowDown") {
+              input.value = widget.nextCommand();
+            } else {
+              return;
+            }
+            event.preventDefault();
+          },
+          opts,
+        );
+      }
+    }
+  }
+
+  const { frame, rows, control } = view;
+  frame.style.width = size(widget.measuredWidth);
+  frame.style.maxWidth = "100%";
+  frame.style.height = size(widget.measuredHeight);
+  if (control) control.disabled = host.disabled;
+  view.rowEvents?.abort();
+  const rowEvents = new AbortController();
+  view.rowEvents = rowEvents;
+  const signal = rowEvents.signal;
+  const scrollTop = rows.scrollTop;
+  rows.textContent = "";
+
+  if (widget instanceof NodeGraphWidget) {
+    rows.style.overflow = "hidden";
+    graphViewport(widget, view, host, signal);
+  } else if (widget instanceof KeyframeDopeSheet) {
+    control?.setAttribute("max", String(widget.duration));
+    if (control) control.value = String(widget.currentTime);
+    dopeTrackRows(widget, rows, host, signal);
+  } else {
+    for (const entry of widget.filteredEntries()) {
+      const label =
+        "[" +
+        entry.level.toUpperCase() +
+        "] [" +
+        entry.channel +
+        "] " +
+        entry.message +
+        (entry.count > 1 ? " (×" + entry.count + ")" : "") +
+        (entry.details ? " | " + entry.details : "");
+      const row = authoringButton(
+        rows,
+        "log-entry",
+        label,
+        entry.id === widget.selectedEntryId,
+        host.disabled,
+        signal,
+        () => {
+          widget.selectEntry(entry.id);
+          host.focus();
+        },
+      );
+      Object.assign(row.style, {
+        display: "block",
+        width: "100%",
+        textAlign: "start",
+        whiteSpace: "pre-wrap",
+      });
+    }
+  }
+  rows.scrollTop =
+    widget instanceof LogConsoleWidget && widget.pinnedToBottom
+      ? (rows.scrollHeight ?? scrollTop)
+      : scrollTop;
+}
+
 function paint(w: UIWidget, binding: Binding): void {
   const el = binding.el;
   const f = binding.flags;
@@ -301,6 +851,13 @@ function paint(w: UIWidget, binding: Binding): void {
       binding.sliderValStr = valStr;
       if (el.value !== valStr) el.value = valStr;
     }
+  } else if (f & F_AUTHORING) {
+    paintAuthoring(
+      w as NodeGraphWidget | KeyframeDopeSheet | LogConsoleWidget,
+      binding,
+    );
+  } else if (binding.paintControls) {
+    binding.paintControls();
   } else if (w.children.length === 0) {
     let text = "";
     if (f & (F_LABEL | F_TOOLTIP)) text = (w as Label | Tooltip).text;
@@ -578,9 +1135,951 @@ function connect(
   }
 }
 
+function workbenchElement(
+  parent: Surface,
+  tag: string,
+  label?: string,
+  text?: string,
+): Surface {
+  const element = parent.ownerDocument.createElement(tag);
+  if (label) element.setAttribute("aria-label", label);
+  if (text) element.textContent = text;
+  parent.appendChild(element);
+  return element;
+}
+
+function mountWorkbenchControls(
+  w: UIWidget,
+  el: Surface,
+  signal: AbortSignal,
+): (() => void) | undefined {
+  if (!(
+    w instanceof TransformInspectorWidget ||
+    w instanceof LayerMatrixWidget ||
+    w instanceof ViewportHudWidget
+  ))
+    return;
+  const refresh: Array<() => void> = [];
+  const enabled = () => w.interactive && !w.disposed && w.enabled && w.visible;
+  function button(
+    parent: Surface,
+    label: string,
+    text: string,
+    activate: () => void,
+    pressed?: () => boolean,
+    locked = false,
+  ): Surface {
+    const control = workbenchElement(parent, "button", label, text);
+    control.setAttribute("type", "button");
+    control.setAttribute("title", label);
+    control.addEventListener(
+      "click",
+      () => {
+        if (enabled() && !locked) activate();
+      },
+      { signal },
+    );
+    refresh.push(() => {
+      control.disabled = !enabled() || locked;
+      if (pressed) control.setAttribute("aria-pressed", String(pressed()));
+    });
+    return control;
+  }
+
+  function select<T extends string>(
+    parent: Surface,
+    label: string,
+    values: readonly T[],
+    read: () => T,
+    write: (value: T) => void,
+  ): void {
+    const control = workbenchElement(parent, "select", label);
+    control.setAttribute("title", label);
+    for (const value of values) {
+      const option = workbenchElement(control, "option", undefined, value);
+      option.setAttribute("value", value);
+    }
+    control.addEventListener(
+      "change",
+      () => {
+        const value = values.find((item) => item === control.value);
+        if (value && enabled()) write(value);
+      },
+      { signal },
+    );
+    refresh.push(() => {
+      if (control.value !== read()) control.value = read();
+      control.disabled = !enabled();
+    });
+  }
+
+  function numeric(
+    parent: Surface,
+    label: string,
+    read: () => number,
+    write: (value: number) => void,
+  ): Surface {
+    const field = workbenchElement(
+      parent,
+      "label",
+      undefined,
+      label.split(" ").at(-1),
+    );
+    const control = workbenchElement(field, "input", label);
+    control.setAttribute("type", "number");
+    control.setAttribute("step", "any");
+    control.addEventListener(
+      "change",
+      () => {
+        const value = Number(control.value);
+        if (control.value !== "" && Number.isFinite(value) && enabled()) {
+          try {
+            write(value);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+          }
+        }
+        control.value = String(read());
+      },
+      { signal },
+    );
+    refresh.push(() => {
+      const value = String(read());
+      if (control.value !== value) control.value = value;
+      control.disabled = !enabled();
+    });
+    return control;
+  }
+
+  if (w instanceof TransformInspectorWidget) {
+    const body = workbenchElement(el, "div", "Transform controls");
+    body.setAttribute("data-four", "transform-fields");
+    const settings = workbenchElement(body, "div");
+    select(
+      settings,
+      "Coordinate space",
+      ["local", "world"],
+      () => w.space,
+      (mode) => w.setSpace(mode),
+    );
+    select(
+      settings,
+      "Rotation representation",
+      ["euler", "quaternion"],
+      () => w.rotationMode,
+      (mode) => w.setRotationMode(mode),
+    );
+    select(
+      settings,
+      "Angle unit",
+      ["degrees", "radians"],
+      () => w.rotationUnit,
+      (unit) => w.setRotationUnit(unit),
+    );
+    button(
+      settings,
+      "Uniform scale",
+      "Uniform scale",
+      () => w.setUniformScale(!w.uniformScale),
+      () => w.uniformScale,
+    );
+    const groups: ReadonlyArray<
+      readonly [TransformChannel, string, () => readonly number[]]
+    > = [
+      ["position", "Position", () => w.inspectedPosition],
+      ["rotation", "Rotation", () => w.inspectedRotationEuler],
+      ["scale", "Scale", () => w.inspectedScale],
+    ];
+    for (const [channel, label, values] of groups) {
+      const row = workbenchElement(body, "fieldset");
+      workbenchElement(row, "legend", undefined, label);
+      for (const [index, axis] of (["x", "y", "z"] as const).entries()) {
+        numeric(
+          row,
+          `${label} ${axis.toUpperCase()}`,
+          () => values()[index],
+          (value) => w.setAxis(channel, axis, value),
+        );
+      }
+      if (channel === "rotation")
+        refresh.push(() => {
+          row.hidden = w.rotationMode !== "euler";
+        });
+    }
+    const quaternion = workbenchElement(body, "fieldset");
+    workbenchElement(quaternion, "legend", undefined, "Quaternion");
+    for (const [index, axis] of ["X", "Y", "Z", "W"].entries()) {
+      numeric(
+        quaternion,
+        `Quaternion ${axis}`,
+        () => w.inspectedQuaternion[index],
+        (value) => {
+          const values = [...w.inspectedQuaternion] as [
+            number,
+            number,
+            number,
+            number,
+          ];
+          values[index] = value;
+          w.setRotationQuaternion(...values);
+        },
+      );
+    }
+    refresh.push(() => {
+      quaternion.hidden = w.rotationMode !== "quaternion";
+    });
+  } else if (w instanceof LayerMatrixWidget) {
+    const body = workbenchElement(el, "div", "Layer and collision controls");
+    body.setAttribute("data-four", "layer-matrix");
+    body.style.overflow = "auto";
+    const mask = workbenchElement(body, "div", "Visible layers");
+    for (const layer of w.layerDefinitions) {
+      button(
+        mask,
+        `Toggle ${layer.name} layer`,
+        layer.name,
+        () => w.toggleLayer(layer.index),
+        () => w.isLayerEnabled(layer.index),
+        layer.locked,
+      );
+    }
+    const table = workbenchElement(body, "table", "Collision matrix");
+    const header = workbenchElement(workbenchElement(table, "thead"), "tr");
+    workbenchElement(header, "td");
+    for (const layer of w.layerDefinitions)
+      workbenchElement(header, "th", undefined, layer.name).setAttribute(
+        "scope",
+        "col",
+      );
+    const tbody = workbenchElement(table, "tbody");
+    const cells: Surface[][] = [];
+    for (const [row, a] of w.layerDefinitions.entries()) {
+      const tr = workbenchElement(tbody, "tr");
+      workbenchElement(tr, "th", undefined, a.name).setAttribute(
+        "scope",
+        "row",
+      );
+      const rowCells: Surface[] = [];
+      cells.push(rowCells);
+      for (const [col, b] of w.layerDefinitions.entries()) {
+        const cell = button(
+          workbenchElement(tr, "td"),
+          `${a.name} × ${b.name}`,
+          "",
+          () => {
+            w.setFocusedCell(row, col);
+            w.toggleCollision(a.index, b.index);
+          },
+          () => w.canCollide(a.index, b.index),
+        );
+        rowCells.push(cell);
+        cell.addEventListener("focus", () => w.setFocusedCell(row, col), {
+          signal,
+        });
+        cell.addEventListener(
+          "keydown",
+          (event) => {
+            if (!enabled() || !event.key.startsWith("Arrow")) return;
+            const key = new SceneKeyEvent({
+              type: "keydown",
+              target: w,
+              key: event.key,
+              code: event.code,
+              repeat: event.repeat,
+              modifiers: {
+                alt: event.altKey,
+                ctrl: event.ctrlKey,
+                meta: event.metaKey,
+                shift: event.shiftKey,
+              },
+            });
+            dispatchKeyEvent(key, buildPropagationPath(w));
+            if (key.defaultPrevented) {
+              event.preventDefault();
+              const next = w.focusedCell;
+              cells[next.row]?.[next.col]?.focus();
+            }
+          },
+          { signal },
+        );
+        refresh.push(() => {
+          const focused =
+            w.focusedCell.row === row && w.focusedCell.col === col;
+          cell.tabIndex = focused ? 0 : -1;
+          cell.setAttribute("aria-current", String(focused));
+          cell.textContent = w.canCollide(a.index, b.index) ? "✓" : "—";
+        });
+      }
+    }
+  } else {
+    const containers = {
+      "gizmo-bar": workbenchElement(el, "div", "Viewport tools"),
+      "camera-cube": workbenchElement(el, "div", "Camera views"),
+      "stats-panel": workbenchElement(el, "div", "Viewport statistics"),
+    };
+    el.style.position = "relative";
+    for (const [id, region] of Object.entries(containers)) {
+      region.setAttribute("data-four", id);
+      region.style.position = "absolute";
+    }
+    const tools = containers["gizmo-bar"];
+    select(
+      tools,
+      "Transform tool",
+      ["select", "translate", "rotate", "scale"],
+      () => w.gizmoMode,
+      (mode) => w.setGizmoMode(mode),
+    );
+    select(
+      tools,
+      "Shading",
+      ["shaded", "wireframe", "normals", "uv", "clay", "path-traced"],
+      () => w.shadingMode,
+      (mode) => w.setShadingMode(mode),
+    );
+    select(
+      tools,
+      "Gizmo space",
+      ["world", "local"],
+      () => w.gizmoSpace,
+      (space) => w.setGizmoSpace(space),
+    );
+    for (const [flag, label] of [
+      ["showGrid", "Grid"],
+      ["showAxes", "Axes"],
+      ["showStats", "Stats"],
+      ["snapEnabled", "Snap"],
+    ] as const) {
+      button(
+        tools,
+        label,
+        label,
+        () => w.setOverlayFlags({ [flag]: !w[flag] }),
+        () => w[flag],
+      );
+    }
+    numeric(
+      tools,
+      "Snap grid size",
+      () => w.snapGridSize,
+      (value) => w.setSnapSettings(value, w.snapAngleDegrees),
+    );
+    numeric(
+      tools,
+      "Snap angle",
+      () => w.snapAngleDegrees,
+      (value) => w.setSnapSettings(w.snapGridSize, value),
+    );
+    const cube = containers["camera-cube"];
+    for (const [preset, label, abbreviation] of [
+      ["perspective", "Perspective", "P"],
+      ["top", "Top", "T"],
+      ["orthographic", "Orthographic", "O"],
+      ["left", "Left", "L"],
+      ["front", "Front", "F"],
+      ["right", "Right", "R"],
+      ["back", "Back", "B"],
+      ["bottom", "Bottom", "D"],
+      ["iso", "Isometric", "I"],
+    ] as const) {
+      button(
+        cube,
+        label,
+        abbreviation,
+        () => w.setCameraPreset(preset),
+        () => w.cameraPreset === preset,
+      );
+    }
+    refresh.push(() => {
+      el.style.width = size(w.measuredWidth);
+      el.style.height = size(w.measuredHeight);
+      const regions = w.getOverlayRegions();
+      for (const [id, element] of Object.entries(containers)) {
+        const region = regions.find((entry) => entry.id === id);
+        element.hidden = !region;
+        if (region) {
+          Object.assign(element.style, {
+            left: size(region.x),
+            top: size(region.y),
+            width: size(region.width),
+            height: size(region.height),
+          });
+        }
+      }
+      const {
+        fps,
+        frameTimeMs,
+        drawCalls,
+        triangles,
+        textures,
+        geometries,
+        backend,
+      } = w.telemetry;
+      containers["stats-panel"].textContent =
+        `${fps.toFixed(0)} fps · ${frameTimeMs.toFixed(1)} ms\n${drawCalls} draws · ${triangles} triangles\n${textures} textures · ${geometries} meshes · ${backend}`;
+    });
+  }
+
+  return () => {
+    for (const paint of refresh) paint();
+  };
+}
+
+function inspectionElement(
+  parent: Surface,
+  tag: string,
+  text?: string,
+): Surface {
+  const element = parent.ownerDocument.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  parent.appendChild(element);
+  return element;
+}
+
+function inspectionButton(
+  parent: Surface,
+  text: string,
+  action: () => void,
+  signal: AbortSignal,
+): Surface {
+  const button = inspectionElement(parent, "button", text);
+  button.setAttribute("type", "button");
+  button.addEventListener("click", action, { signal });
+  return button;
+}
+
+function inspectionSearch(
+  parent: Surface,
+  label: string,
+  change: (value: string) => void,
+  signal: AbortSignal,
+): Surface {
+  const input = inspectionElement(parent, "input");
+  input.setAttribute("type", "search");
+  input.setAttribute("aria-label", label);
+  input.setAttribute("placeholder", label);
+  input.addEventListener("input", () => change(input.value), { signal });
+  return input;
+}
+
+function canUseInspectionControls(widget: UIWidget): boolean {
+  return (
+    !widget.disposed && widget.visible && widget.enabled && widget.interactive
+  );
+}
+
+function mountInspectorControls(
+  widget: UIWidget,
+  el: Surface,
+  signal: AbortSignal,
+): (() => void) | undefined {
+  if (widget instanceof DataTableWidget)
+    return mountDataTableControls(widget, el, signal);
+  if (widget instanceof FlameGraphWidget)
+    return mountFlameGraphControls(widget, el, signal);
+  if (widget instanceof HotkeyCheatsheetWidget)
+    return mountHotkeyControls(widget, el, signal);
+  return undefined;
+}
+
+function mountDataTableControls<T>(
+  widget: DataTableWidget<T>,
+  el: Surface,
+  signal: AbortSignal,
+): () => void {
+  const body = inspectionElement(el, "div");
+  body.setAttribute("data-four", "data-table");
+  const enabled = () => canUseInspectionControls(widget);
+  const search = inspectionSearch(
+    body,
+    "Filter rows",
+    (value) => {
+      if (enabled()) widget.setFilter(value);
+    },
+    signal,
+  );
+  const scroll = inspectionElement(body, "div");
+  scroll.setAttribute("data-four", "data-table-scroll");
+  scroll.style.overflow = "auto";
+  const table = inspectionElement(scroll, "table");
+  table.setAttribute("aria-label", widget.label ?? "Data table");
+  const colgroup = inspectionElement(table, "colgroup");
+  const headings = inspectionElement(inspectionElement(table, "thead"), "tr");
+  const columnViews = widget.columns.map((column, index) => {
+    const col = inspectionElement(colgroup, "col");
+    const heading = inspectionElement(headings, "th");
+    heading.setAttribute("scope", "col");
+    const sort = column.sortable
+      ? inspectionButton(
+          heading,
+          column.label,
+          () => {
+            if (enabled()) widget.toggleSort(column.id);
+          },
+          signal,
+        )
+      : null;
+    if (!sort) inspectionElement(heading, "span", column.label);
+    const grip = inspectionElement(heading, "button", "↔");
+    grip.setAttribute("type", "button");
+    grip.setAttribute("data-four", "column-resize");
+    grip.setAttribute("aria-label", "Resize " + column.label);
+    let drag: { pointerId: number; x: number; width: number } | null = null;
+    grip.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.button !== 0 || !enabled()) return;
+        drag = {
+          pointerId: event.pointerId,
+          x: event.clientX,
+          width: widget.columns[index].width,
+        };
+        grip.setPointerCapture(event.pointerId);
+      },
+      { signal },
+    );
+    grip.addEventListener(
+      "pointermove",
+      (event) => {
+        if (drag?.pointerId === event.pointerId && enabled()) {
+          widget.resizeColumn(column.id, drag.width + event.clientX - drag.x);
+        }
+      },
+      { signal },
+    );
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      grip.addEventListener(
+        type,
+        (event) => {
+          if (drag?.pointerId === event.pointerId) drag = null;
+        },
+        { signal },
+      );
+    }
+    grip.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          !enabled() ||
+          (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+        )
+          return;
+        widget.resizeColumn(
+          column.id,
+          widget.columns[index].width + (event.key === "ArrowLeft" ? -8 : 8),
+        );
+        event.preventDefault();
+      },
+      { signal },
+    );
+    return { col, heading, sort, grip };
+  });
+  const rows = inspectionElement(table, "tbody");
+  let rowListeners = new AbortController();
+  signal.addEventListener("abort", () => rowListeners.abort(), { once: true });
+  let lastFocus = -1;
+  let viewportHeight = widget.rowHeight;
+  let renderedStart = -1;
+  let renderedHeight = -1;
+  let renderedRows: Array<{ id: string; row: Surface; cells: Surface[] }> = [];
+  const paintRows = (): void => {
+    const rowHeight = widget.rowHeight;
+    const visible = widget.getVisibleRows(scroll.scrollTop, viewportHeight);
+    const columns = widget.columns;
+    const selected = new Set(widget.selectedRowIds);
+    const ids = visible.rows.map((item) => widget.getRowId(item));
+    if (
+      visible.startIndex !== renderedStart ||
+      visible.totalHeight !== renderedHeight ||
+      ids.length !== renderedRows.length ||
+      ids.some((id, index) => id !== renderedRows[index].id)
+    ) {
+      rowListeners.abort();
+      rowListeners = new AbortController();
+      const rowSignal = rowListeners.signal;
+      rows.textContent = "";
+      const spacer = (height: number): void => {
+        if (height <= 0) return;
+        const tr = inspectionElement(rows, "tr");
+        tr.setAttribute("aria-hidden", "true");
+        const cell = inspectionElement(tr, "td");
+        cell.setAttribute("colspan", String(Math.max(1, columns.length)));
+        cell.style.height = size(height);
+        cell.style.padding = "0";
+        cell.style.border = "0";
+      };
+      spacer(visible.startIndex * rowHeight);
+      renderedRows = ids.map((id, offset) => {
+        const row = inspectionElement(rows, "tr");
+        row.setAttribute("data-row-id", id);
+        row.setAttribute(
+          "aria-rowindex",
+          String(visible.startIndex + offset + 2),
+        );
+        row.style.height = size(rowHeight);
+        const cells = columns.map((column) => {
+          const cell = inspectionElement(row, "td");
+          cell.style.textAlign = column.align ?? "left";
+          return cell;
+        });
+        row.addEventListener(
+          "click",
+          (event) => {
+            if (!enabled()) return;
+            el.focus();
+            const focused = widget.focusedRowIndex;
+            if (event.shiftKey && focused >= 0) {
+              widget.selectRange(
+                widget.getRowId(widget.getProcessedRows()[focused]),
+                id,
+              );
+            } else {
+              widget.selectRow(id, event.ctrlKey || event.metaKey);
+            }
+          },
+          { signal: rowSignal },
+        );
+        row.addEventListener(
+          "dblclick",
+          () => {
+            if (enabled()) widget.activateRow(id);
+          },
+          { signal: rowSignal },
+        );
+        return { id, row, cells };
+      });
+      spacer(visible.totalHeight - visible.endIndex * rowHeight);
+      renderedStart = visible.startIndex;
+      renderedHeight = visible.totalHeight;
+    }
+    for (const [index, { id, row, cells }] of renderedRows.entries()) {
+      row.setAttribute("aria-selected", String(selected.has(id)));
+      for (const [col, column] of columns.entries()) {
+        const value = String(
+          widget.getCellValue(visible.rows[index], column.id),
+        );
+        if (cells[col].textContent !== value) cells[col].textContent = value;
+      }
+    }
+  };
+  scroll.addEventListener("scroll", paintRows, { signal });
+  return () => {
+    const width = widget.columns.reduce((sum, column) => sum + column.width, 0);
+    table.style.width = size(width);
+    table.setAttribute("aria-rowcount", String(widget.filteredRowCount + 1));
+    if (search.ownerDocument.activeElement !== search)
+      search.value = widget.filter;
+    search.disabled = !enabled();
+    const state = widget.sortState;
+    for (const [index, column] of widget.columns.entries()) {
+      const { col, heading, sort, grip } = columnViews[index];
+      col.style.width = size(column.width);
+      heading.setAttribute(
+        "aria-sort",
+        state?.columnId === column.id
+          ? state.direction === "asc"
+            ? "ascending"
+            : "descending"
+          : "none",
+      );
+      if (sort) sort.disabled = !enabled();
+      grip.disabled = !enabled();
+    }
+    viewportHeight = Math.max(
+      widget.rowHeight,
+      widget.measuredHeight - 2 * widget.rowHeight,
+    );
+    scroll.style.maxHeight = size(viewportHeight + widget.rowHeight);
+    const focus = widget.focusedRowIndex;
+    if (
+      focus !== lastFocus &&
+      focus >= 0 &&
+      el.ownerDocument.activeElement === el
+    ) {
+      const top = focus * widget.rowHeight;
+      if (top < scroll.scrollTop) scroll.scrollTop = top;
+      else if (top + widget.rowHeight > scroll.scrollTop + viewportHeight) {
+        scroll.scrollTop = top + widget.rowHeight - viewportHeight;
+      }
+    }
+    lastFocus = focus;
+    paintRows();
+  };
+}
+
+function mountFlameGraphControls(
+  widget: FlameGraphWidget,
+  el: Surface,
+  signal: AbortSignal,
+): () => void {
+  const body = inspectionElement(el, "div");
+  body.setAttribute("data-four", "flame-graph");
+  const toolbar = inspectionElement(body, "div");
+  toolbar.setAttribute("data-four", "inspection-toolbar");
+  const enabled = () => canUseInspectionControls(widget);
+  const search = inspectionSearch(
+    toolbar,
+    "Find frames",
+    (value) => {
+      if (enabled()) widget.setSearchQuery(value);
+    },
+    signal,
+  );
+  const zoom = inspectionButton(
+    toolbar,
+    "Zoom selection",
+    () => {
+      if (enabled() && widget.selectedFrameId !== null)
+        widget.zoomTo(widget.selectedFrameId);
+    },
+    signal,
+  );
+  const reset = inspectionButton(
+    toolbar,
+    "Reset zoom",
+    () => {
+      if (enabled()) widget.resetZoom();
+    },
+    signal,
+  );
+  const detail = inspectionElement(body, "output");
+  const scroll = inspectionElement(body, "div");
+  scroll.style.overflow = "auto";
+  const timeline = inspectionElement(scroll, "div");
+  timeline.setAttribute("data-four", "flame-timeline");
+  timeline.style.position = "relative";
+  const bars = new Map<
+    string,
+    { element: Surface; controller: AbortController }
+  >();
+  signal.addEventListener(
+    "abort",
+    () => {
+      for (const { controller } of bars.values()) controller.abort();
+    },
+    { once: true },
+  );
+  return () => {
+    if (search.ownerDocument.activeElement !== search)
+      search.value = widget.searchQuery;
+    search.disabled = !enabled();
+    zoom.disabled = !enabled() || widget.selectedFrameId === null;
+    reset.disabled = !enabled() || widget.zoomedFrameId === null;
+    const visible = widget.getVisibleFrames();
+    const selected = visible.find((frame) => frame.selected);
+    detail.textContent = selected
+      ? `${selected.name} · ${selected.durationMs.toFixed(2)} ms total · ${selected.selfMs.toFixed(2)} ms self`
+      : `${widget.totalDurationMs.toFixed(2)} ms elapsed`;
+    const live = new Set<string>();
+    const firstDepth = visible[0]?.depth ?? 0;
+    let maxDepth = firstDepth;
+    for (const frame of visible) {
+      const { id } = frame;
+      live.add(id);
+      maxDepth = Math.max(maxDepth, frame.depth);
+      let bar = bars.get(id);
+      if (!bar) {
+        const controller = new AbortController();
+        const element = inspectionButton(
+          timeline,
+          frame.name,
+          () => {
+            if (enabled()) widget.selectFrame(id);
+          },
+          controller.signal,
+        );
+        element.setAttribute("data-four", "flame-bar");
+        element.setAttribute("data-frame-id", id);
+        element.addEventListener(
+          "dblclick",
+          () => {
+            if (enabled()) widget.zoomTo(id);
+          },
+          { signal: controller.signal },
+        );
+        bar = { element, controller };
+        bars.set(id, bar);
+      }
+      const { element } = bar;
+      element.textContent = frame.name;
+      element.disabled = !enabled();
+      element.setAttribute(
+        "title",
+        `${frame.category} · ${frame.durationMs.toFixed(2)} ms total · ${frame.selfMs.toFixed(2)} ms self`,
+      );
+      element.setAttribute("aria-pressed", String(frame.selected));
+      element.setAttribute("data-matched", String(frame.matched));
+      Object.assign(element.style, {
+        position: "absolute",
+        top: size((frame.depth - firstDepth) * widget.rowHeight),
+        height: size(widget.rowHeight),
+        left: `${frame.x0 * 100}%`,
+        width: `${(frame.x1 - frame.x0) * 100}%`,
+      });
+    }
+    for (const [id, bar] of bars) {
+      if (!live.has(id)) {
+        bar.controller.abort();
+        bar.element.remove();
+        bars.delete(id);
+      }
+    }
+    timeline.style.height = size(
+      (maxDepth - firstDepth + 1) * widget.rowHeight,
+    );
+    scroll.style.maxHeight = size(
+      Math.max(widget.rowHeight, widget.measuredHeight - 56),
+    );
+  };
+}
+
+function mountHotkeyControls(
+  widget: HotkeyCheatsheetWidget,
+  el: Surface,
+  signal: AbortSignal,
+): () => void {
+  const body = inspectionElement(el, "div");
+  body.setAttribute("data-four", "hotkey-cheatsheet");
+  const toolbar = inspectionElement(body, "div");
+  toolbar.setAttribute("data-four", "inspection-toolbar");
+  const enabled = () => canUseInspectionControls(widget);
+  const search = inspectionSearch(
+    toolbar,
+    "Find shortcuts",
+    (value) => {
+      if (enabled()) widget.setFilter(value);
+    },
+    signal,
+  );
+  const category = inspectionElement(toolbar, "select");
+  category.setAttribute("aria-label", "Shortcut category");
+  inspectionElement(category, "option", "All categories").setAttribute(
+    "value",
+    "",
+  );
+  const categories = widget.categories;
+  for (const [index, label] of categories.entries()) {
+    inspectionElement(category, "option", label).setAttribute(
+      "value",
+      String(index),
+    );
+  }
+  category.addEventListener(
+    "change",
+    () => {
+      if (enabled())
+        widget.setCategory(
+          category.value === ""
+            ? null
+            : (categories[Number(category.value)] ?? null),
+        );
+    },
+    { signal },
+  );
+  const list = inspectionElement(body, "div");
+  list.setAttribute("data-four", "hotkey-list");
+  const status = inspectionElement(body, "output");
+  status.setAttribute("role", "status");
+  let rowListeners = new AbortController();
+  signal.addEventListener("abort", () => rowListeners.abort(), { once: true });
+  let rows: Array<{
+    id: string;
+    row: Surface;
+    keys: Surface;
+    reset?: Surface;
+  }> = [];
+  return () => {
+    if (search.ownerDocument.activeElement !== search)
+      search.value = widget.filter;
+    search.disabled = !enabled();
+    category.disabled = !enabled();
+    const index =
+      widget.activeCategory === null
+        ? -1
+        : categories.indexOf(widget.activeCategory);
+    category.value = index < 0 ? "" : String(index);
+    const bindings = widget.getFilteredBindings();
+    if (
+      bindings.length !== rows.length ||
+      bindings.some((binding, i) => binding.id !== rows[i].id)
+    ) {
+      rowListeners.abort();
+      rowListeners = new AbortController();
+      const rowSignal = rowListeners.signal;
+      list.textContent = "";
+      rows = bindings.map((binding) => {
+        const row = inspectionElement(list, "div");
+        row.setAttribute("data-four", "hotkey-row");
+        row.setAttribute(
+          "title",
+          binding.when
+            ? `${binding.category} · ${binding.when}`
+            : binding.category,
+        );
+        inspectionElement(row, "span", binding.label);
+        if (!binding.editable)
+          return {
+            id: binding.id,
+            row,
+            keys: inspectionElement(row, "kbd", binding.keys),
+          };
+        const keys = inspectionElement(row, "input");
+        keys.setAttribute("type", "text");
+        keys.setAttribute("aria-label", `Shortcut for ${binding.label}`);
+        const commit = (): void => {
+          if (enabled()) widget.rebind(binding.id, keys.value);
+          keys.value = widget.getBinding(binding.id)?.keys ?? "";
+        };
+        keys.addEventListener("change", commit, { signal: rowSignal });
+        keys.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key !== "Enter" || event.isComposing) return;
+            event.preventDefault();
+            commit();
+          },
+          { signal: rowSignal },
+        );
+        const reset = inspectionButton(
+          row,
+          "Reset",
+          () => {
+            if (enabled()) widget.resetBinding(binding.id);
+          },
+          rowSignal,
+        );
+        reset.setAttribute("aria-label", `Reset shortcut for ${binding.label}`);
+        return { id: binding.id, row, keys, reset };
+      });
+    }
+    const conflicts = widget.detectConflicts();
+    const conflictingIds = new Set(
+      conflicts.flatMap((conflict) => conflict.bindingIds),
+    );
+    status.textContent =
+      conflicts.length > 0
+        ? `${conflicts.length} shortcut conflict${conflicts.length === 1 ? "" : "s"}`
+        : "";
+    for (const [i, binding] of bindings.entries()) {
+      const { row, keys, reset } = rows[i];
+      row.setAttribute("data-conflict", String(conflictingIds.has(binding.id)));
+      if (reset) {
+        if (keys.ownerDocument.activeElement !== keys)
+          keys.value = binding.keys;
+        keys.disabled = !enabled();
+        reset.disabled = !enabled() || !binding.customized;
+      } else {
+        keys.textContent = binding.keys;
+      }
+    }
+  };
+}
+
 interface Binding {
   el: Surface;
+  authoring?: AuthoringBinding;
   controller: AbortController;
+  paintControls: (() => void) | undefined;
   seen: number;
   uiVersion: number;
   subtreeUiVersion: number;
@@ -623,6 +2122,7 @@ interface Binding {
 }
 
 function release(binding: Binding): void {
+  binding.authoring?.rowEvents?.abort();
   binding.controller.abort();
   binding.el.remove();
 }
@@ -684,6 +2184,9 @@ export function mountUI(
       binding = {
         el,
         controller,
+        paintControls:
+          mountWorkbenchControls(w, el, controller.signal) ??
+          mountInspectorControls(w, el, controller.signal),
         seen: generation,
         uiVersion: -1,
         subtreeUiVersion: -1,

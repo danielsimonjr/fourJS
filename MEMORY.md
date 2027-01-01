@@ -10,6 +10,30 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Studio lighting, environment, and animation widgets in `@fourjs/ui`:** Added `LightRigWidget`, `EnvironmentMapWidget`, and `AnimationClipPlayerWidget` in `@fourjs/ui` (`fourJS/ui`).
+
+- 2026-12-31 — **Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`:** Added `editor-bookmarks.ts`, `shell-language-service.ts`, and `sql-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`).
+
+- 2026-12-31 — **Studio material, texture, and camera widgets in `@fourjs/ui`:** Added `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` in `@fourjs/ui` (`fourJS/ui`).
+
+- 2026-12-31 — **Editor macros, user snippet library, and INI language service in `@fourjs/ui/editor`:** Added `editor-macros.ts`, `snippet-library.ts`, and `ini-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`).
+
+- 2026-12-31 — **Data table, profiler flamegraph, and hotkey cheatsheet widgets in `@fourjs/ui`:** Added `DataTableWidget`, `FlameGraphWidget`, and `HotkeyCheatsheetWidget` directly on `main` (respecting `@fourjs/ui`'s dependency boundary, keeping zero `ui-demo` bundle impact and >=95% package coverage).
+
+- 2026-12-31 — **Compatibility CSM, material, and multi-pass shader descriptors:** Added 12 RFC 0012-compliant `three/addons/{csm/CSMShader,shaders/*}` modules directly on `main` (disjoint from `#2019` screen shaders), exposing exact r187 named exports, Gaussian `BlurShaderUtils`, Siamese magic-square `generateMagicSquareNoise`, and `generatePdSamplePointInitializer` with zero runtime GLSL compilation.
+
+- 2026-12-31 — **3D transform, layer matrix, and viewport HUD widgets in `@fourjs/ui`:** Added `TransformInspectorWidget`, `LayerMatrixWidget`, and `ViewportHudWidget` directly on `main` (respecting `@fourjs/ui`'s dependency boundary, keeping zero `ui-demo` bundle impact and >=95% package coverage).
+
+- 2026-12-31 — **Document outline, diff review session, and XML language service in `@fourjs/ui/editor`:** Added pure-TS `editor-outline.ts`, `diff-review.ts`, and `xml-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), keeping zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Multi-tab editor workbench layout and built-in TOML language service in `@fourjs/ui/editor`:** Added `editor-tabs.ts` (`EditorTabGroupModel`, `EditorWorkbenchLayout`) and pure-TS `toml-language-service.ts` (`registerTomlLanguage`, `analyzeTomlText`, `formatTomlText`, `registerTomlLanguageFeatures`) exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Multi-model workspace services and built-in YAML language service in `@fourjs/ui/editor`:** Added pure-TS `workspace-service.ts` (`matchUriGlob`, `searchWorkspace`, `replaceInWorkspace`, `queryWorkspaceSymbols`, `collectWorkspaceProblems`) and `yaml-language-service.ts` (`registerYamlLanguage`, `analyzeYamlText`, `formatYamlText`, `registerYamlLanguageFeatures`) exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Studio node graph, dope sheet, and log console widgets in `@fourjs/ui`:** Added tree-shakeable `node-graph.ts` (`NodeGraphWidget`), `dope-sheet.ts` (`KeyframeDopeSheet`), and `log-console.ts` (`LogConsoleWidget`) exported from `@fourjs/ui` (`sideEffects: false`, zero `ui-demo` bundle impact, strictly second-based timing per §7a and deterministic caller-supplied timestamps per §33).
+
+- 2026-12-31 — **`@fourjs/ui/editor` built-in JavaScript & TypeScript language service (`agy/ui-editor-js-ts-language-service`):** Added pure-TS `analyzeJsTsText`, `formatJsTsText`, and `registerJsTsLanguageFeatures` in `packages/ui/src/editor/language/js-ts-language-service.ts` covering completions, member completions, hover, signature help, go-to-definition, comment/string-safe highlights, safe rename, outline symbols, folding ranges, formatting, and live diagnostics for `"javascript"` and `"typescript"` with zero external workers and zero impact on `ui-demo`.
+
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
