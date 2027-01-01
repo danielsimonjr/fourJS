@@ -6661,7 +6661,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 17
+      "loc": 18
     },
     {
       "file": "packages/fourjs/src/compat/compressed-texture.ts",

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — Compatibility media stack gates
+
+- Document `compressedNormalEncoding`. Record the transpiler AST classes that share names with TSL functions and `Uniform` as independent definitions in the duplicate-symbol allowlist.
+
 ### 2026-12-31 — Compatibility WebGPU and TSL pipeline, storage, and physical accessor expansion
 
 - Expand `three/webgpu` (+18 exports to 485/637) and `three/tsl` (+82 exports to 574/819) backed by native `@fourjs/materials` and `@fourjs/render`: `PassNode`, `ToonOutlinePassNode`, `pass`, `depthPass`, `passTexture`, `toonOutlinePass`, `ReflectorNode`, `reflector`, `RTTNode`, `rtt`, `convertToTexture`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `InspectorBase`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray` (WebGPU-only per §82), `storageTexture`/`storageTexture3D`, `buffer`, `dynamicBufferAttribute`/`instancedBufferAttribute`/`instancedDynamicBufferAttribute`, `uniformTexture`/`uniformCubeTexture`, `userData`/`rendererReference`/`referenceBuffer`, `backgroundIntensity`/`backgroundBlurriness`/`backgroundRotation`, `velocity`/`positionPrevious`, `clipping`/`clippingAlpha`/`hardwareClipping`, `subBuild`, `vertexStage`, `property`/`varyingProperty`/`parameter`/`label`/`setName`/`inspect`/`uniformFlow`/`mergeContext`/`stack`/`replaceDefaultUV`, 21 remaining live physical `material*` accessors, `NodeError`, `StackTrace`, `ChainMap`, r187 node enums/constants (`NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`), and `Three_TSL`.

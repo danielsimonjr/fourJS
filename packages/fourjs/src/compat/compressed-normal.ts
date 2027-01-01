@@ -9,6 +9,7 @@ export function markCompressedNormal(
   else compressedNormals.delete(geometry);
 }
 
+/** Read the encoding recorded by markCompressedNormal, or undefined for plain normals. */
 export function compressedNormalEncoding(
   geometry: object,
 ): "oct" | "angle" | undefined {

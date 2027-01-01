@@ -1434,6 +1434,22 @@
         "packages/core/src/worker-pool.ts"
       ],
       "reason": "The compatibility WorkerPool implements Three.js r187 constructor(pool) and onmessage-based postMessage() returning MessageEvent, while native @fourjs/core WorkerPool uses addEventListener and typed request/reply."
+    },
+    {
+      "names": ["Break", "Continue", "Discard", "Switch"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+        "packages/fourjs/src/compat/tsl-control.ts"
+      ],
+      "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+    },
+    {
+      "names": ["Uniform"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+        "packages/fourjs/src/compat/uniforms.ts"
+      ],
+      "reason": "The transpiler AST class is a parsed uniform declaration. The compatibility Uniform holds a runtime value."
     }
   ]
 }

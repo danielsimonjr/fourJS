@@ -2,13 +2,13 @@
   "generated": "2027-01-01",
   "note": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name — distinct dispatch surfaces, Bucket C delegation candidates, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body — excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: hot-path is* guards, AssemblyScript mirrors, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration — a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "runtimeDuplicates": 5,
+    "runtimeDuplicates": 0,
     "typeDuplicates": 0,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 5,
+      "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 130
+      "ALLOWLISTED": 135
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
@@ -18,106 +18,6 @@
     }
   },
   "runtime": [
-    {
-      "name": "Break",
-      "category": "class+function",
-      "definers": [
-        {
-          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        },
-        {
-          "file": "packages/fourjs/src/compat/tsl-control.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        }
-      ],
-      "canonicalHint": "AMBIGUOUS",
-      "tag": "TRUE_DUPLICATE"
-    },
-    {
-      "name": "Continue",
-      "category": "class+function",
-      "definers": [
-        {
-          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        },
-        {
-          "file": "packages/fourjs/src/compat/tsl-control.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        }
-      ],
-      "canonicalHint": "AMBIGUOUS",
-      "tag": "TRUE_DUPLICATE"
-    },
-    {
-      "name": "Discard",
-      "category": "class+function",
-      "definers": [
-        {
-          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        },
-        {
-          "file": "packages/fourjs/src/compat/tsl-control.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        }
-      ],
-      "canonicalHint": "AMBIGUOUS",
-      "tag": "TRUE_DUPLICATE"
-    },
-    {
-      "name": "Switch",
-      "category": "class+function",
-      "definers": [
-        {
-          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        },
-        {
-          "file": "packages/fourjs/src/compat/tsl-control.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        }
-      ],
-      "canonicalHint": "AMBIGUOUS",
-      "tag": "TRUE_DUPLICATE"
-    },
-    {
-      "name": "Uniform",
-      "category": "class",
-      "definers": [
-        {
-          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        },
-        {
-          "file": "packages/fourjs/src/compat/uniforms.ts",
-          "package": "fourJS",
-          "public": true,
-          "tag": "PLAIN"
-        }
-      ],
-      "canonicalHint": "AMBIGUOUS",
-      "tag": "TRUE_DUPLICATE"
-    },
     {
       "name": "PACKAGE_NAME",
       "category": "constant",
@@ -621,6 +521,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Break",
+      "category": "class+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl-control.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "BufferAttribute",
       "category": "class",
       "definers": [
@@ -900,6 +822,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The add-on maps a compatibility mesh and its current pose to the native draw-range evaluator and returns compatibility attributes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Continue",
+      "category": "class+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl-control.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -1186,6 +1130,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 DirectionalLight guide follows a compatibility light, updates editable child geometry and owns its guide materials. The native helper consumes scene light data."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Discard",
+      "category": "class+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl-control.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -2842,6 +2808,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Switch",
+      "category": "class+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl-control.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST classes are parsed shader syntax nodes. The TSL functions emit control flow while an Fn body is traced."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "Texture",
       "category": "class",
       "definers": [
@@ -2968,6 +2956,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Uniform",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST class is a parsed uniform declaration. The compatibility Uniform holds a runtime value."
+        },
+        {
+          "file": "packages/fourjs/src/compat/uniforms.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The transpiler AST class is a parsed uniform declaration. The compatibility Uniform holds a runtime value."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
