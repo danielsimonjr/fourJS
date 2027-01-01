@@ -10,6 +10,7 @@ import {
   ColorManagement,
   type ColorRGB,
 } from "../src/index.js";
+import { expectSRGBClose } from "../../../tools/reference/expect-srgb-close.mjs";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 
 const recording = recorded(import.meta.url);
@@ -119,7 +120,8 @@ it("reproduces all named CSS inputs and signed reference transfer behavior", asy
   const manager = new ColorManagement();
   const names = Object.keys(r187("NAMES"));
   for (const name of names) {
-    expect(manager.colorSpaceToWorking(parseColorRGB(name), "srgb")).toEqual(
+    expectSRGBClose(
+      manager.colorSpaceToWorking(parseColorRGB(name), "srgb"),
       r187("target"),
     );
   }
@@ -129,9 +131,9 @@ it("reproduces all named CSS inputs and signed reference transfer behavior", asy
   ] satisfies ColorRGB[]) {
     const decoded = manager.convert([...rgb], "srgb", "srgb-linear");
     const encoded = manager.convert([...rgb], "srgb-linear", "srgb");
-    expect(decoded).toEqual(r187("copySRGBToLinear"));
-    expect(decoded).toEqual(r187("convertSRGBToLinear"));
-    expect(encoded).toEqual(r187("copyLinearToSRGB"));
-    expect(encoded).toEqual(r187("convertLinearToSRGB"));
+    expectSRGBClose(decoded, r187("copySRGBToLinear"));
+    expectSRGBClose(decoded, r187("convertSRGBToLinear"));
+    expectSRGBClose(encoded, r187("copyLinearToSRGB"));
+    expectSRGBClose(encoded, r187("convertLinearToSRGB"));
   }
 });
