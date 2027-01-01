@@ -302,34 +302,6 @@
       "types": "./dist/compat/addons/tsl/lighting/data/AmbientLightDataNode.d.ts",
       "import": "./dist/compat/addons/tsl/lighting/data/AmbientLightDataNode.js"
     },
-    "./compat/addons/tsl/lighting/data/DirectionalLightDataNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/data/DirectionalLightDataNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/data/DirectionalLightDataNode.js"
-    },
-    "./compat/addons/tsl/lighting/data/HemisphereLightDataNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/data/HemisphereLightDataNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/data/HemisphereLightDataNode.js"
-    },
-    "./compat/addons/tsl/lighting/data/PointLightDataNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/data/PointLightDataNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/data/PointLightDataNode.js"
-    },
-    "./compat/addons/tsl/lighting/data/SpotLightDataNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/data/SpotLightDataNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/data/SpotLightDataNode.js"
-    },
-    "./compat/addons/tsl/lighting/DynamicLightsNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/DynamicLightsNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/DynamicLightsNode.js"
-    },
-    "./compat/addons/tsl/lighting/ClusteredLightsNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/ClusteredLightsNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/ClusteredLightsNode.js"
-    },
-    "./compat/addons/tsl/lighting/LightProbeGridNode.js": {
-      "types": "./dist/compat/addons/tsl/lighting/LightProbeGridNode.d.ts",
-      "import": "./dist/compat/addons/tsl/lighting/LightProbeGridNode.js"
-    },
     "./compat/addons/tsl/display/BleachBypass.js": {
       "types": "./dist/compat/addons/tsl/display/BleachBypass.d.ts",
       "import": "./dist/compat/addons/tsl/display/BleachBypass.js"
@@ -341,42 +313,6 @@
     "./compat/addons/tsl/display/Shape.js": {
       "types": "./dist/compat/addons/tsl/display/Shape.d.ts",
       "import": "./dist/compat/addons/tsl/display/Shape.js"
-    },
-    "./compat/addons/tsl/display/CRT.js": {
-      "types": "./dist/compat/addons/tsl/display/CRT.d.ts",
-      "import": "./dist/compat/addons/tsl/display/CRT.js"
-    },
-    "./compat/addons/tsl/display/boxBlur.js": {
-      "types": "./dist/compat/addons/tsl/display/boxBlur.d.ts",
-      "import": "./dist/compat/addons/tsl/display/boxBlur.js"
-    },
-    "./compat/addons/tsl/display/hashBlur.js": {
-      "types": "./dist/compat/addons/tsl/display/hashBlur.d.ts",
-      "import": "./dist/compat/addons/tsl/display/hashBlur.js"
-    },
-    "./compat/addons/tsl/display/radialBlur.js": {
-      "types": "./dist/compat/addons/tsl/display/radialBlur.d.ts",
-      "import": "./dist/compat/addons/tsl/display/radialBlur.js"
-    },
-    "./compat/addons/tsl/display/depthAwareBlend.js": {
-      "types": "./dist/compat/addons/tsl/display/depthAwareBlend.d.ts",
-      "import": "./dist/compat/addons/tsl/display/depthAwareBlend.js"
-    },
-    "./compat/addons/tsl/display/depthAwareBlur.js": {
-      "types": "./dist/compat/addons/tsl/display/depthAwareBlur.d.ts",
-      "import": "./dist/compat/addons/tsl/display/depthAwareBlur.js"
-    },
-    "./compat/addons/tsl/display/lensDirt.js": {
-      "types": "./dist/compat/addons/tsl/display/lensDirt.d.ts",
-      "import": "./dist/compat/addons/tsl/display/lensDirt.js"
-    },
-    "./compat/addons/tsl/display/MotionBlur.js": {
-      "types": "./dist/compat/addons/tsl/display/MotionBlur.d.ts",
-      "import": "./dist/compat/addons/tsl/display/MotionBlur.js"
-    },
-    "./compat/addons/tsl/display/ImportanceSampledEnvironment.js": {
-      "types": "./dist/compat/addons/tsl/display/ImportanceSampledEnvironment.d.ts",
-      "import": "./dist/compat/addons/tsl/display/ImportanceSampledEnvironment.js"
     }
   },
   "files": [

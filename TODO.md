@@ -66,6 +66,24 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Implement and verify the [unavailable TSL lighting and core display routes](docs/R187-PARITY-STATUS.md#tsl-lighting-and-core-display).
+  - `three/addons/tsl/lighting/data/DirectionalLightDataNode.js`
+  - `three/addons/tsl/lighting/data/HemisphereLightDataNode.js`
+  - `three/addons/tsl/lighting/data/PointLightDataNode.js`
+  - `three/addons/tsl/lighting/data/SpotLightDataNode.js`
+  - `three/addons/tsl/lighting/DynamicLightsNode.js`
+  - `three/addons/tsl/lighting/ClusteredLightsNode.js`
+  - `three/addons/tsl/lighting/LightProbeGridNode.js`
+  - `three/addons/tsl/display/CRT.js`
+  - `three/addons/tsl/display/boxBlur.js`
+  - `three/addons/tsl/display/hashBlur.js`
+  - `three/addons/tsl/display/radialBlur.js`
+  - `three/addons/tsl/display/depthAwareBlend.js`
+  - `three/addons/tsl/display/depthAwareBlur.js`
+  - `three/addons/tsl/display/lensDirt.js`
+  - `three/addons/tsl/display/MotionBlur.js`
+  - `three/addons/tsl/display/ImportanceSampledEnvironment.js`
+
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

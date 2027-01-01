@@ -1,9 +1,9 @@
 {
   "generated": "2027-01-01",
-  "totalFiles": 3609,
+  "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 134,
+    "build-entry": 118,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1561,
+    "src": 1545,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 539,
+    "fourJS": 523,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5215,69 +5215,6 @@
       "loc": 33
     },
     {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 41
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 67
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 35
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 59
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 45
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 179
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 36
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 33
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 32
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
       "package": "fourJS",
       "area": "src",
@@ -5292,60 +5229,11 @@
       "loc": 25
     },
     {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 154
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
       "loc": 55
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 81
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 90
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 79
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 108
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 101
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 107
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
@@ -5408,7 +5296,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 116
+      "loc": 85
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

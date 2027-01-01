@@ -57,41 +57,11 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
-import { vec2, vec3, vec4 } from "three/tsl";
+import { vec2, vec4 } from "three/tsl";
 import AmbientLightDataNode from "three/addons/tsl/lighting/data/AmbientLightDataNode.js";
-import DirectionalLightDataNode from "three/addons/tsl/lighting/data/DirectionalLightDataNode.js";
-import HemisphereLightDataNode from "three/addons/tsl/lighting/data/HemisphereLightDataNode.js";
-import PointLightDataNode from "three/addons/tsl/lighting/data/PointLightDataNode.js";
-import SpotLightDataNode from "three/addons/tsl/lighting/data/SpotLightDataNode.js";
-import DynamicLightsNode, {
-  dynamicLights,
-} from "three/addons/tsl/lighting/DynamicLightsNode.js";
-import ClusteredLightsNode, {
-  clusteredLights,
-} from "three/addons/tsl/lighting/ClusteredLightsNode.js";
-import {
-  ATLAS_PADDING,
-  LightProbeGridNode,
-  lightProbeGridIrradiance,
-} from "three/addons/tsl/lighting/LightProbeGridNode.js";
 import { bleach } from "three/addons/tsl/display/BleachBypass.js";
 import { sepia } from "three/addons/tsl/display/Sepia.js";
 import { circle } from "three/addons/tsl/display/Shape.js";
-import {
-  barrelMask,
-  barrelUV,
-  colorBleeding,
-  scanlines,
-  vignette,
-} from "three/addons/tsl/display/CRT.js";
-import { boxBlur } from "three/addons/tsl/display/boxBlur.js";
-import { hashBlur } from "three/addons/tsl/display/hashBlur.js";
-import { radialBlur } from "three/addons/tsl/display/radialBlur.js";
-import { depthAwareBlend } from "three/addons/tsl/display/depthAwareBlend.js";
-import { depthAwareBlur } from "three/addons/tsl/display/depthAwareBlur.js";
-import { lensDirt } from "three/addons/tsl/display/lensDirt.js";
-import { motionBlur } from "three/addons/tsl/display/MotionBlur.js";
-import ImportanceSampledEnvironment from "three/addons/tsl/display/ImportanceSampledEnvironment.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -222,43 +192,8 @@ export function verifyWebxrSvgSplats() {
 
 export function useTslLightingAndDisplayCore() {
   const color = vec4(0.5, 0.4, 0.3, 1);
-  const uvNode = vec2(0.5, 0.5);
-  const dynamic = dynamicLights();
-  const clustered = clusteredLights();
-  const ise = new ImportanceSampledEnvironment();
   return {
-    types: [
-      AmbientLightDataNode.type,
-      DirectionalLightDataNode.type,
-      HemisphereLightDataNode.type,
-      PointLightDataNode.type,
-      SpotLightDataNode.type,
-      DynamicLightsNode.type,
-      ClusteredLightsNode.type,
-      LightProbeGridNode.type,
-      ATLAS_PADDING,
-    ],
-    irradiance: lightProbeGridIrradiance({
-      coefficients: new Float32Array(27),
-    }),
-    dynamic: dynamic.setupLightsNode(),
-    clustered: clustered.setupLights(),
-    effects: [
-      bleach(color, 0.6),
-      sepia(color),
-      circle(uvNode),
-      barrelMask(barrelUV(uvNode)),
-      scanlines(uvNode),
-      vignette(uvNode),
-      colorBleeding(color),
-      boxBlur(color),
-      hashBlur(color),
-      radialBlur(color),
-      depthAwareBlend(color, color, 0.1, 0.2),
-      depthAwareBlur(color, 0.5),
-      lensDirt(color, color),
-      motionBlur(color, vec2(0.01, 0)),
-      ise.sampleReflect(vec3(0, 1, 0), 0.2),
-    ],
+    irradiance: new AmbientLightDataNode().setup(),
+    effects: [bleach(color, 0.6), sepia(color), circle(vec2(0.5, 0.5))],
   };
 }

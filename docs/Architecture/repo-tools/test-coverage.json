@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1569,
+    "totalSourceFiles": 1553,
     "totalTestFiles": 2015,
-    "testedCount": 1360,
+    "testedCount": 1344,
     "untestedCount": 209,
-    "coveragePercent": "86.7",
+    "coveragePercent": "86.5",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1569,
-      "testedActive": 1360,
+      "activeFiles": 1553,
+      "testedActive": 1344,
       "activeUntested": 209,
       "excludedTotal": 0,
-      "percent": "86.7",
+      "percent": "86.5",
       "breakdown": {
         "active_untested": 209
       }
@@ -524,25 +524,9 @@
     "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
     "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
     "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
     "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
     "packages/fourjs/src/compat/addons/tsl/display/Shape.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
-    "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
     "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
     "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
     "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
@@ -33036,61 +33020,13 @@
     "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts": [
       "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
     ],
-    "packages/fourjs/src/compat/addons/tsl/display/CRT.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
     "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts": [
       "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/tsl/display/Shape.ts": [
       "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
     ],
-    "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
     "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts": [
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts": [
       "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": [
@@ -33120,6 +33056,7 @@
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
       "packages/fourjs/tests/compat-aliases.test.mjs",
+      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/compat-types.test.mjs"
     ],
     "packages/fourjs/src/compat/animation.ts": [
@@ -227906,7 +227843,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -228391,7 +228327,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -228876,7 +228811,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -229361,7 +229295,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -229846,7 +229779,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -230331,7 +230263,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -230816,7 +230747,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -231301,7 +231231,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -231786,7 +231715,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -232271,7 +232199,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -232756,7 +232683,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -233241,7 +233167,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -233726,7 +233651,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -234211,7 +234135,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -234697,7 +234620,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -235182,7 +235104,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -235667,7 +235588,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -236152,7 +236072,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -236637,7 +236556,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -237122,7 +237040,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -237607,7 +237524,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -238092,7 +238008,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -238577,7 +238492,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -239062,7 +238976,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -239547,7 +239460,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -240032,7 +239944,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -240517,7 +240428,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -241002,7 +240912,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -241487,7 +241396,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -241972,7 +241880,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -242457,7 +242364,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -242942,7 +242848,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -243427,7 +243332,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -243912,7 +243816,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -244397,7 +244300,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -244882,7 +244784,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -245367,7 +245268,6 @@
       "packages/fourjs/tests/collider-debug.test.ts",
       "packages/fourjs/tests/compat-object3d.test.mjs",
       "packages/fourjs/tests/compat-scene-boundaries.test.mjs",
-      "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs",
       "packages/fourjs/tests/css-renderer.test.ts",
       "packages/fourjs/tests/decal-mesh.test.ts",
       "packages/fourjs/tests/directional-light-helper.test.mjs",
@@ -276535,6 +276435,7 @@
       "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts"
     ],
     "packages/fourjs/tests/compat-tsl-lighting-display-core.test.mjs": [
+      "packages/fourjs/src/compat/aliases.ts",
       "packages/fourjs/src/compat/three.ts",
       "packages/fourjs/src/compat/constants.ts",
       "packages/fourjs/src/compat/math.ts",
@@ -276566,25 +276467,9 @@
       "packages/fourjs/src/compat/interpolant.ts",
       "packages/fourjs/src/compat/tsl.ts",
       "packages/fourjs/src/compat/addons/tsl/lighting/data/AmbientLightDataNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/data/DirectionalLightDataNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/data/HemisphereLightDataNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/data/PointLightDataNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/data/SpotLightDataNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/DynamicLightsNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/ClusteredLightsNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/lighting/LightProbeGridNode.ts",
       "packages/fourjs/src/compat/addons/tsl/display/BleachBypass.ts",
       "packages/fourjs/src/compat/addons/tsl/display/Sepia.ts",
       "packages/fourjs/src/compat/addons/tsl/display/Shape.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/CRT.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/boxBlur.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/hashBlur.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/radialBlur.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlend.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/depthAwareBlur.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/lensDirt.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/MotionBlur.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/ImportanceSampledEnvironment.ts",
       "packages/materials/src/index.ts",
       "packages/materials/src/shader-clipping.ts",
       "packages/materials/src/graph-surface-normal.ts",
@@ -276762,44 +276647,7 @@
       "packages/render-webgpu/src/clear-attachments.ts",
       "packages/render-webgpu/src/skinning-compute.ts",
       "packages/render-webgpu/src/shader-compute-class.ts",
-      "packages/render-webgpu/src/shader-compute-dispatch.ts",
-      "packages/scene/src/index.ts",
-      "packages/scene/src/sun-light.ts",
-      "packages/scene/src/spot-shadow-projection.ts",
-      "packages/scene/src/light-power.ts",
-      "packages/scene/src/light-probe-grid.ts",
-      "packages/scene/src/authority.ts",
-      "packages/scene/src/camera.ts",
-      "packages/scene/src/window-camera.ts",
-      "packages/scene/src/camera-framing.ts",
-      "packages/scene/src/oblique-camera.ts",
-      "packages/scene/src/screen-camera.ts",
-      "packages/scene/src/trackball.ts",
-      "packages/scene/src/gyroscope.ts",
-      "packages/scene/src/group.ts",
-      "packages/scene/src/lod.ts",
-      "packages/scene/src/node-space.ts",
-      "packages/scene/src/layers.ts",
-      "packages/scene/src/light.ts",
-      "packages/scene/src/interpolation.ts",
-      "packages/scene/src/node.ts",
-      "packages/scene/src/pose-target.ts",
-      "packages/scene/src/retarget.ts",
-      "packages/scene/src/bind-pose.ts",
-      "packages/scene/src/skeleton.ts",
-      "packages/scene/src/scene.ts",
-      "packages/scene/src/scene-index.ts",
-      "packages/scene/src/transform.ts",
-      "packages/scene/src/viewport.ts",
-      "packages/scene/src/world-transforms.ts",
-      "packages/scene/src/planar-reflection.ts",
-      "packages/scene/src/stereo-camera.ts",
-      "packages/scene/src/traversal.ts",
-      "packages/scene/src/reparent.ts",
-      "packages/scene/src/camera-copy.ts",
-      "packages/scene/src/node-transform-operations.ts",
-      "packages/scene/src/child-operations.ts",
-      "packages/scene/src/node-space-view.ts"
+      "packages/render-webgpu/src/shader-compute-dispatch.ts"
     ],
     "packages/fourjs/tests/compat-typed-attributes.test.mjs": [
       "packages/fourjs/src/compat/three.ts",

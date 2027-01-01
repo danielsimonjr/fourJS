@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4487,
-    "e": 14759,
+    "f": 4471,
+    "e": 14730,
     "re": 5335
   },
   "s": {
-    "loc": 1162147,
-    "cls": 877,
-    "int": 2025,
-    "fn": 3785,
+    "loc": 1160650,
+    "cls": 876,
+    "int": 2015,
+    "fn": 3770,
     "tg": 78,
     "en": 25,
     "co": 2089,
-    "toi": 2241
+    "toi": 2230
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 96,
+      "f": 80,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -437,7 +437,6 @@
         "Break",
         "Continue",
         "Discard",
-        "LightProbeGridNode",
         "ARButton",
         "VRButton",
         "XRButton",

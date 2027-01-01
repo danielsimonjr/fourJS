@@ -66,41 +66,10 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
     "three/addons/tsl/lighting/data/AmbientLightDataNode.js":
       prefix + "addons/tsl/lighting/data/AmbientLightDataNode.js",
-    "three/addons/tsl/lighting/data/DirectionalLightDataNode.js":
-      prefix + "addons/tsl/lighting/data/DirectionalLightDataNode.js",
-    "three/addons/tsl/lighting/data/HemisphereLightDataNode.js":
-      prefix + "addons/tsl/lighting/data/HemisphereLightDataNode.js",
-    "three/addons/tsl/lighting/data/PointLightDataNode.js":
-      prefix + "addons/tsl/lighting/data/PointLightDataNode.js",
-    "three/addons/tsl/lighting/data/SpotLightDataNode.js":
-      prefix + "addons/tsl/lighting/data/SpotLightDataNode.js",
-    "three/addons/tsl/lighting/DynamicLightsNode.js":
-      prefix + "addons/tsl/lighting/DynamicLightsNode.js",
-    "three/addons/tsl/lighting/ClusteredLightsNode.js":
-      prefix + "addons/tsl/lighting/ClusteredLightsNode.js",
-    "three/addons/tsl/lighting/LightProbeGridNode.js":
-      prefix + "addons/tsl/lighting/LightProbeGridNode.js",
     "three/addons/tsl/display/BleachBypass.js":
       prefix + "addons/tsl/display/BleachBypass.js",
     "three/addons/tsl/display/Sepia.js": prefix + "addons/tsl/display/Sepia.js",
     "three/addons/tsl/display/Shape.js": prefix + "addons/tsl/display/Shape.js",
-    "three/addons/tsl/display/CRT.js": prefix + "addons/tsl/display/CRT.js",
-    "three/addons/tsl/display/boxBlur.js":
-      prefix + "addons/tsl/display/boxBlur.js",
-    "three/addons/tsl/display/hashBlur.js":
-      prefix + "addons/tsl/display/hashBlur.js",
-    "three/addons/tsl/display/radialBlur.js":
-      prefix + "addons/tsl/display/radialBlur.js",
-    "three/addons/tsl/display/depthAwareBlend.js":
-      prefix + "addons/tsl/display/depthAwareBlend.js",
-    "three/addons/tsl/display/depthAwareBlur.js":
-      prefix + "addons/tsl/display/depthAwareBlur.js",
-    "three/addons/tsl/display/lensDirt.js":
-      prefix + "addons/tsl/display/lensDirt.js",
-    "three/addons/tsl/display/MotionBlur.js":
-      prefix + "addons/tsl/display/MotionBlur.js",
-    "three/addons/tsl/display/ImportanceSampledEnvironment.js":
-      prefix + "addons/tsl/display/ImportanceSampledEnvironment.js",
   });
 }
 

@@ -47,6 +47,11 @@ function evaluateNode(node, values, env) {
       return values[node.elements[index]];
     }
     case "ternary": {
+      if (node.op === "smoothstep") {
+        const [low, high, value] = node.inputs.map((id) => values[id][0]);
+        const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
+        return [t * t * (3 - 2 * t)];
+      }
       if (node.op !== "choose")
         throw new Error(`unsupported ternary ${node.op}`);
       const [condition, yes, no] = node.inputs;

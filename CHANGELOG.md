@@ -10,9 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-31 — TSL lighting and core display add-ons
 
-- Add all 8 `three/addons/tsl/lighting/*` modules (`AmbientLightDataNode`, `DirectionalLightDataNode`, `HemisphereLightDataNode`, `PointLightDataNode`, `SpotLightDataNode`, `DynamicLightsNode`, `ClusteredLightsNode` backed by native `@fourjs/render` Forward+ clustering, and `LightProbeGridNode` backed by `packLightProbeGrids`).
-- Add 12 core `three/addons/tsl/display/*` modules (`BleachBypass`, `Sepia`, `Shape`, `CRT`, `boxBlur`, `hashBlur`, `radialBlur`, `depthAwareBlend`, `depthAwareBlur`, `lensDirt`, `MotionBlur`, and `ImportanceSampledEnvironment`).
-- Pack light positions and target directions in world space. Clear dynamic light data on cluster disposal.
+- Add the ambient light data node, bleach bypass, sepia, and circular mask routes to the Three.js r187 compatibility layer.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
