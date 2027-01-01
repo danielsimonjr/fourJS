@@ -13,6 +13,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add 10 native-backed Three.js r187 add-on compatibility routes: `misc/Volume.js`, `misc/VolumeSlice.js`, `misc/MorphAnimMesh.js`, `misc/MorphBlendMesh.js`, `misc/TileCreasedNormalsPlugin.js`, `materials/WoodNodeMaterial.js`, `materials/LDrawConditionalLineMaterial.js`, `materials/LDrawConditionalLineNodeMaterial.js`, `utils/WebGLTextureUtils.js`, and `utils/WebGPUTextureUtils.js`.
 - The x-axis `VolumeSlice` samples z along the plane width and y along the height, so voxels match the rotated plane.
 
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
+
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
