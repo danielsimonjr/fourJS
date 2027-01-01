@@ -1,0 +1,41 @@
+{
+  "usage": "DEFAULT_SCREEN_UNITS",
+  "definition": "The logical-pixel units used by default for a ScreenCamera.",
+  "details": [
+    "The constant has the value `\"logical\"`.",
+    "Pass `units` to select physical units for a camera.",
+    "In logical mode, the visible dimensions equal the stored width and height."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported default.",
+      "input": "import { DEFAULT_SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = DEFAULT_SCREEN_UNITS;\nassert.equal(result, \"logical\");\nconsole.log(JSON.stringify(result));",
+      "output": "\"logical\"",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the value when the camera option is omitted.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera().units;\nassert.equal(result, DEFAULT_SCREEN_UNITS);\nconsole.log(JSON.stringify(result));",
+      "output": "\"logical\"",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Choose the default explicitly in a camera option.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera({ units: DEFAULT_SCREEN_UNITS }).units;\nassert.equal(result, \"logical\");\nconsole.log(JSON.stringify(result));",
+      "output": "\"logical\"",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Override the default on one camera.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = [new ScreenCamera({ units: \"physical\" }).units, DEFAULT_SCREEN_UNITS];\nassert.deepEqual(result, [\"physical\", \"logical\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"physical\",\"logical\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenCamera", "ScreenUnits", "SCREEN_UNITS"]
+}

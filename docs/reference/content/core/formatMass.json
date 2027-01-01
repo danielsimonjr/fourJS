@@ -1,0 +1,45 @@
+{
+  "usage": "formatMass(worldMass, units, fractionDigits?)",
+  "definition": "`formatMass(worldMass, units, fractionDigits?)` converts an engine mass to the selected display unit and returns a labelled string.",
+  "otherImports": [
+    "import { formatMass } from '@danielsimonjr/fourjs/core';",
+    "import { formatMass } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The function converts the value with `massToDisplay` and reads the symbol with `unitSymbol`.",
+    "With `fractionDigits`, the converted number is passed to `toFixed`. Without it, the function uses `String`.",
+    "A space separates the number and a named unit symbol. A custom unit omits the symbol and space."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Format an engine mass with the selected display unit.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram' });\nconst result = formatMass(0.25, units);\nassert.deepEqual(result, \"250 g\");\nconsole.log(result);",
+      "output": "250 g",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep one fractional digit in the label.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram' });\nconst result = formatMass(0.25, units, 1);\nassert.deepEqual(result, \"250.0 g\");\nconsole.log(result);",
+      "output": "250.0 g",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A custom mass produces a numeric label without a unit symbol.",
+      "input": "const result = formatMass(0.25, resolveUnitSystem({ mass: 'custom' }));\nassert.deepEqual(result, '0.25');\nconsole.log(result);",
+      "output": "0.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An out-of-range fractional digit count causes a RangeError.",
+      "input": "assert.throws(() => formatMass(0.25, SI_UNITS, 101), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["massToDisplay", "unitSymbol", "resolveUnitSystem"]
+}

@@ -1,0 +1,74 @@
+{
+  "usage": "[red, green, blue, alpha]",
+  "definition": "`ColorRGBA` is a mutable four-element tuple that holds straight (non-premultiplied) red, green, blue and alpha components, each nominally in 0 to 1.",
+  "otherImports": [
+    "import type { ColorRGBA } from 'fourJS/math';",
+    "import type { ColorRGBA } from '@fourjs/math';"
+  ],
+  "details": [
+    "The type is `[red: number, green: number, blue: number, alpha: number]`: a plain array, not a `Vector4`. A plain array can go to `uniform4fv` or `Float32Array.set` without an adapter.",
+    "The color is straight, not premultiplied: the red, green and blue components are not scaled by the alpha.",
+    "No color space is attached and no component is clamped. The code that holds the value must know whether the color components are sRGB-encoded or linear-light.",
+    "Alpha is a coverage fraction, not a quantity of light. `srgbToLinearRGBA` and `linearToSrgbRGBA` copy it and apply the transfer curve only to the first three components.",
+    "`parseColor` returns a new `ColorRGBA` when its `out` argument is omitted. `srgbToLinearRGBA` and `linearToSrgbRGBA` always write into a tuple that the caller supplies."
+  ],
+  "exampleImports": "import { parseColor, srgbToLinearRGBA, linearToSrgbRGBA, parseColorRGB } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a CSS color with an alpha.",
+      "input": "console.log(parseColor('rgb(255 0 0 / 50%)'));\nassert.deepEqual(parseColor('rgb(255 0 0 / 50%)'), [1, 0, 0, 0.5]);",
+      "output": "[1,0,0,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Decode an authored color to linear-light. The alpha does not change.",
+      "input": "const working = srgbToLinearRGBA([0.5, 0.5, 0.5, 0.5], [0, 0, 0, 1]);\nconsole.log(working.map((c) => c.toFixed(4)).join(' '));\nassert.equal(working.map((c) => c.toFixed(4)).join(' '), '0.2140 0.2140 0.2140 0.5000');\nassert.equal(working[3], 0.5);",
+      "output": "0.2140 0.2140 0.2140 0.5000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A `ColorRGBA` copies directly into packed vertex or uniform storage.",
+      "input": "const packed = new Float32Array(8);\npacked.set(parseColor('red'), 0);\npacked.set(parseColor('transparent'), 4);\nconsole.log(packed);\nassert.deepEqual(Array.from(packed), [1, 0, 0, 1, 0, 0, 0, 0]);",
+      "output": "[1,0,0,1,0,0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The first three components equal the `ColorRGB` that `parseColorRGB` returns for the same string.",
+      "input": "const rgba = parseColor('teal');\nconst rgb = parseColorRGB('teal');\nconsole.log(rgba.slice(0, 3).every((c, i) => c === rgb[i]), rgba.length, rgb.length);\nassert.deepEqual(rgba.slice(0, 3), rgb);\nassert.equal(rgba.length, 4);\nassert.equal(rgb.length, 3);",
+      "output": "true 4 3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Encoding and decoding keep the alpha exactly.",
+      "input": "const linear = [0.25, 0.5, 1, 0.3];\nconst encoded = linearToSrgbRGBA(linear, [0, 0, 0, 0]);\nconsole.log(encoded[3] === linear[3]);\nassert.equal(encoded[3], 0.3);\nassert.equal(srgbToLinearRGBA(encoded, [0, 0, 0, 0])[3], 0.3);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The components are straight. Code that needs a premultiplied color must scale the first three components itself.",
+      "input": "const [r, g, b, a] = parseColor('rgb(255 0 0 / 50%)');\nconsole.log([r, g, b, a], [r * a, g * a, b * a, a]);\nassert.deepEqual([r, g, b, a], [1, 0, 0, 0.5]);",
+      "output": "[1,0,0,0.5] [0.5,0,0,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The type does not clamp. A CSS string can give a component or an alpha above 1.",
+      "input": "console.log(parseColor('rgb(510 0 0 / 200%)'));\nassert.deepEqual(parseColor('rgb(510 0 0 / 200%)'), [2, 0, 0, 2]);",
+      "output": "[2,0,0,2]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorRGB",
+    "ColorSpace",
+    "parseColor",
+    "srgbToLinearRGBA",
+    "linearToSrgbRGBA"
+  ]
+}

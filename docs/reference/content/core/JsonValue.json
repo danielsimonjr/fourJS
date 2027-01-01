@@ -1,0 +1,46 @@
+{
+  "usage": "JsonValue",
+  "definition": "`JsonValue` is the recursive readonly TypeScript union of values that `JSON.stringify` can represent losslessly: `null`, `boolean`, `number`, `string`, readonly arrays of `JsonValue`, and readonly plain records of `JsonValue`.",
+  "otherImports": [
+    "import type { JsonValue } from '@danielsimonjr/fourjs/core';",
+    "import type { JsonValue } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Excludes non-JSON JavaScript values such as `undefined`, functions, `symbol`, `bigint`, `Date`, and `Map` at the type level.",
+    "Both array elements and object properties are `readonly`, matching the deep-frozen return value of `cloneJsonValue`.",
+    "Shared across `@fourjs/serialization` scene documents and `@fourjs/diagnostics` replay envelopes.",
+    "The type cannot exclude `NaN`, `Infinity`, or `-0`; `cloneJsonValue` rejects the first two at run time and converts `-0` to `0`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { cloneJsonValue } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Validate and freeze a nested `JsonValue` payload with `cloneJsonValue`.",
+      "input": "const payload = cloneJsonValue({ name: 'demo', tags: ['a', 'b'], count: 2, active: true, extra: null });\nassert.equal(Object.isFrozen(payload), true);\nassert.equal(Object.isFrozen(payload.tags), true);\nassert.equal(payload.count, 2);\nconsole.log(payload);",
+      "output": "{\"name\":\"demo\",\"tags\":[\"a\",\"b\"],\"count\":2,\"active\":true,\"extra\":null}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Every JSON primitive kind (`null`, `boolean`, `number`, `string`) passes through `cloneJsonValue` unchanged (only `-0` is converted, to `0`).",
+      "input": "const values = [null, false, 42.5, 'ok'];\nconst cloned = values.map((v) => cloneJsonValue(v));\nassert.deepEqual(cloned, values);\nconsole.log(cloned);",
+      "output": "[null,false,42.5,\"ok\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A valid `JsonValue` survives a `JSON.stringify` / `JSON.parse` round-trip without data loss.",
+      "input": "const doc = cloneJsonValue({ version: 1, items: [0, true, null, 'x'] });\nconst roundTrip = JSON.parse(JSON.stringify(doc));\nassert.deepEqual(roundTrip, doc);\nconsole.log(roundTrip);",
+      "output": "{\"version\":1,\"items\":[0,true,null,\"x\"]}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Values that TypeScript accepts as `number` (`NaN`, `Infinity`) are not valid JSON and are rejected at runtime by `cloneJsonValue`.",
+      "input": "let errName = '';\ntry {\n  cloneJsonValue({ bad: NaN });\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'TypeError');\nconsole.log(errName);",
+      "output": "TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["cloneJsonValue", "parseUntrustedJson", "UntrustedJsonLimits"]
+}

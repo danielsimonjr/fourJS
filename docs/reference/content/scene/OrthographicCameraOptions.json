@@ -1,0 +1,44 @@
+{
+  "usage": "{ zoom?, left?, right?, bottom?, top?, near?, far? }",
+  "definition": "Set the initial view volume and centered magnification of an orthographic camera.",
+  "otherImports": [
+    "import type { OrthographicCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { OrthographicCameraOptions } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The camera accepts the four side bounds in camera space and takes positive Y as up.",
+    "The default near and far plane distances are `0.1` and `1000`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { OrthographicCamera, getCameraViewSize } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default clipping distances.",
+      "input": "const camera = new OrthographicCamera();\nconst result = [camera.near, camera.far];\nassert.deepEqual(result, [0.1,1000]);\nconsole.log(result);",
+      "output": "[0.1,1000]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Supply independent horizontal and vertical bounds.",
+      "input": "const camera = new OrthographicCamera({ left: 0, right: 8, bottom: -2, top: 2 });\nconst result = [camera.left, camera.right, camera.bottom, camera.top];\nassert.deepEqual(result, [0,8,-2,2]);\nconsole.log(result);",
+      "output": "[0,8,-2,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Zoom by two to halve the visible span in each direction.",
+      "input": "const camera = new OrthographicCamera({ zoom: 2 });\nconst size = getCameraViewSize(camera, 4);\nconst result = [size.x, size.y];\nassert.deepEqual(result, [1,1]);\nconsole.log(result);",
+      "output": "[1,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject invalid zoom when building the projection.",
+      "input": "assert.throws(() => new OrthographicCamera({ zoom: Infinity }), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["OrthographicCamera", "ObliqueCameraOptions", "getCameraViewSize"]
+}
