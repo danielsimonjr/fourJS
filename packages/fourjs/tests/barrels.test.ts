@@ -5,11 +5,21 @@ import { constants, Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { threeAliases } from "../src/compat/aliases.js";
 
-// Keep both imports in Node so they share the same dependency cache.
-const importBarrel = new Script("(specifier) => import(specifier)", {
-  filename: fileURLToPath(import.meta.url),
-  importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-}).runInThisContext() as (specifier: string) => Promise<object>;
+// Vitest's V8 coverage needs its own transform for every source import.
+// Fall back to that transform if the worker does not expose coverage state.
+const worker = globalThis as typeof globalThis & {
+  __vitest_worker__?: { config?: { coverage?: { enabled?: boolean } } };
+};
+const useNativeImports =
+  worker.__vitest_worker__?.config?.coverage?.enabled === false;
+
+// Keep both plain imports in Node so they share the same dependency cache.
+const importBarrel = useNativeImports
+  ? (new Script("(specifier) => import(specifier)", {
+      filename: fileURLToPath(import.meta.url),
+      importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+    }).runInThisContext() as (specifier: string) => Promise<object>)
+  : (specifier: string) => import(/* @vite-ignore */ specifier);
 const sourceRoot = new URL("../src/", import.meta.url).href;
 
 /** Import a source barrel through Node with the package's TypeScript paths. */
@@ -101,9 +111,9 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
       expect(new URL(map.sources[0], types).href).toBe(
         new URL(source, import.meta.url).href,
       );
-      const original = await importSourceBarrel(
-        new URL(source, import.meta.url),
-      );
+      const original = useNativeImports
+        ? await importSourceBarrel(new URL(source, import.meta.url))
+        : await importBarrel(source);
       const compiled = await importBarrel(manifest.name + path.slice(1));
       const names = Object.keys(original).sort();
       expect(names.length).toBeGreaterThan(0);
