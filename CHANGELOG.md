@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — CountingSort compatibility add-on
 
 - Add `three/addons/gpgpu/CountingSort.js` with the r187 constructor, `computeCPU(binFn)` and `orderAttribute`. An invalid bin throws and keeps the previous order. The members that need TSL storage buffers or a compute pass throw.
+- Reject nested calls to the same counting sorter and preserve the previous order when a bin callback throws.
 - The compatibility guide lists the r187 lighting, VXGI, `BitonicSort` and drawing pipeline add-ons as unavailable and names the native replacements.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs

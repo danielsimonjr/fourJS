@@ -45,6 +45,28 @@ describe("three/addons/gpgpu/CountingSort", () => {
     expect(order(sort)).toEqual([1, 0]);
   });
 
+  it("rejects a nested sort and can sort again after the callback throws", () => {
+    const sort = new CountingSort(2, { binCount: 2 });
+    const version = sort.orderAttribute.version;
+
+    expect(() =>
+      sort.computeCPU((index) => {
+        if (index === 0) sort.computeCPU(() => 0);
+        return 1 - index;
+      }),
+    ).toThrow(/already computing/i);
+    expect(order(sort)).toEqual([0, 1]);
+    expect(sort.orderAttribute.version).toBe(version);
+
+    sort.computeCPU((index) => {
+      if (index === 0) {
+        expect(() => sort.computeCPU(() => 0)).toThrow(/already computing/i);
+      }
+      return 1 - index;
+    });
+    expect(order(sort)).toEqual([1, 0]);
+  });
+
   it("rejects invalid sizes", () => {
     expect(() => new CountingSort(-1)).toThrow(RangeError);
     expect(() => new CountingSort(1.5)).toThrow(RangeError);

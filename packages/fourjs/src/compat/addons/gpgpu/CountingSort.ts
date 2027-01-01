@@ -44,6 +44,7 @@ export class CountingSort {
   readonly orderAttribute: BufferAttribute<Uint32Array>;
   readonly #bins: Uint32Array;
   readonly #offsets: Uint32Array;
+  #resolvingBins = false;
 
   constructor(
     count: number,
@@ -68,20 +69,29 @@ export class CountingSort {
   /**
    * Sorts on the CPU and marks {@link CountingSort.orderAttribute} for upload.
    * An invalid bin throws a `RangeError` and keeps the previous order.
+   * A nested call on the same sorter throws before changing the order.
    */
   computeCPU(binFn: CountingSortBinFunction): void {
+    if (this.#resolvingBins) {
+      throw new Error("CountingSort: computeCPU is already computing bins.");
+    }
     const { binCount, count } = this;
     const bins = this.#bins;
     const offsets = this.#offsets.fill(0);
-    for (let index = 0; index < count; index++) {
-      const bin = binFn(index);
-      if (!Number.isInteger(bin) || bin < 0 || bin >= binCount) {
-        throw new RangeError(
-          `CountingSort: bin ${bin} of element ${index} is not an integer in [0, ${binCount}).`,
-        );
+    this.#resolvingBins = true;
+    try {
+      for (let index = 0; index < count; index++) {
+        const bin = binFn(index);
+        if (!Number.isInteger(bin) || bin < 0 || bin >= binCount) {
+          throw new RangeError(
+            `CountingSort: bin ${bin} of element ${index} is not an integer in [0, ${binCount}).`,
+          );
+        }
+        bins[index] = bin;
+        offsets[bin]++;
       }
-      bins[index] = bin;
-      offsets[bin]++;
+    } finally {
+      this.#resolvingBins = false;
     }
     let start = 0;
     for (let bin = 0; bin < binCount; bin++) {
