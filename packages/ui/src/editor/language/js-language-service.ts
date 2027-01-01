@@ -52,6 +52,7 @@ export interface JsLanguageServiceOptions {
 }
 
 interface JsToken {
+  pair?: number;
   readonly kind: "ident" | "punct" | "other";
   readonly text: string;
   readonly startLine: number;
@@ -65,6 +66,8 @@ interface BracketEntry {
   readonly line: number;
   readonly column: number;
   readonly templateExpr?: boolean;
+  readonly tokenIndex: number;
+  readonly startsStatement?: boolean;
   readonly classSymbol?: DocumentSymbol;
 }
 
@@ -226,6 +229,91 @@ function makeRange(
   return new Range(startLine, startColumn, endLine, endColumn);
 }
 
+const CONTROL_HEADERS = new Set([
+  "if",
+  "while",
+  "for",
+  "with",
+  "switch",
+  "catch",
+]);
+const REGEX_PREFIX_WORDS = new Set([
+  "return",
+  "case",
+  "throw",
+  "yield",
+  "await",
+  "typeof",
+  "void",
+  "delete",
+  "in",
+  "instanceof",
+  "of",
+  "else",
+  "do",
+]);
+const STATEMENT_BLOCK_PREFIXES = new Set([
+  ";",
+  "{",
+  "}",
+  "else",
+  "try",
+  "finally",
+  "do",
+]);
+const JS_LINE_BREAK = /[\r\n\u2028\u2029]/;
+
+function isControlHeader(tokens: readonly JsToken[], open: number): boolean {
+  const head = tokens[open - 1]?.text;
+  const prefix = tokens[open - 2]?.text;
+  return (
+    (CONTROL_HEADERS.has(head ?? "") ||
+      (head === "await" && prefix === "for")) &&
+    prefix !== "." &&
+    prefix !== "?."
+  );
+}
+
+function isFunctionDeclarationBody(
+  tokens: readonly JsToken[],
+  openParen: number,
+): boolean {
+  let keyword = openParen - 1;
+  if (tokens[keyword]?.kind === "ident" && tokens[keyword].text !== "function")
+    keyword--;
+  if (tokens[keyword]?.text === "*") keyword--;
+  if (tokens[keyword]?.text !== "function") return false;
+  let before = tokens[keyword - 1]?.text;
+  if (before === "async") before = tokens[keyword - 2]?.text;
+  return (
+    before === undefined || before === "default" || !FUNCTION_PREFIX.has(before)
+  );
+}
+
+function regexLiteralEnd(text: string, start: number): number | undefined {
+  let inClass = false;
+  for (
+    let i = start + 1;
+    i < text.length && !JS_LINE_BREAK.test(text[i]);
+    i++
+  ) {
+    const ch = text[i];
+    if (ch === "\\") {
+      if (JS_LINE_BREAK.test(text[i + 1] ?? "")) break;
+      i++;
+    } else if (ch === "[") {
+      inClass = true;
+    } else if (ch === "]") {
+      inClass = false;
+    } else if (ch === "/" && !inClass) {
+      i++;
+      while (i < text.length && isIdentPart(text[i])) i++;
+      return i;
+    }
+  }
+  return undefined;
+}
+
 function analyzeInternal(text: string): InternalAnalysis {
   const markers: IMarkerData[] = [];
   const tokens: JsToken[] = [];
@@ -236,6 +324,7 @@ function analyzeInternal(text: string): InternalAnalysis {
   let i = 0;
   let depthOverflow = false;
   let templateDepth = 0;
+  let canStartRegex = true;
   const len = text.length;
 
   const pushError = (
@@ -277,6 +366,7 @@ function analyzeInternal(text: string): InternalAnalysis {
       if (ch === "`") {
         advance();
         templateDepth -= 1;
+        canStartRegex = false;
         tokens.push({
           kind: "other",
           text: "`",
@@ -292,8 +382,18 @@ function analyzeInternal(text: string): InternalAnalysis {
         const exprCol = col;
         advance();
         advance();
+        tokens.push({
+          kind: "punct",
+          text: "$" + "{",
+          startLine: exprLine,
+          startColumn: exprCol,
+          endLine: line,
+          endColumn: col,
+        });
+        canStartRegex = true;
         stack.push({
           open: "{",
+          tokenIndex: tokens.length - 1,
           line: exprLine,
           column: exprCol,
           templateExpr: true,
@@ -350,6 +450,22 @@ function analyzeInternal(text: string): InternalAnalysis {
       }
       continue;
     }
+    if (ch === "/" && canStartRegex) {
+      const end = regexLiteralEnd(text, i);
+      if (end !== undefined) {
+        while (i < end) advance();
+        tokens.push({
+          kind: "other",
+          text: "/",
+          startLine,
+          startColumn: startCol,
+          endLine: line,
+          endColumn: col,
+        });
+        canStartRegex = false;
+        continue;
+      }
+    }
     // String literal
     if (ch === "'" || ch === '"') {
       const quote = advance();
@@ -385,6 +501,7 @@ function analyzeInternal(text: string): InternalAnalysis {
         endLine: line,
         endColumn: col,
       });
+      canStartRegex = false;
       continue;
     }
     // Template literal start
@@ -398,9 +515,13 @@ function analyzeInternal(text: string): InternalAnalysis {
     if (isIdentStart(ch)) {
       const from = i;
       while (i < len && isIdentPart(text[i])) advance();
+      const word = text.slice(from, i);
+      const previous = tokens.at(-1)?.text;
+      canStartRegex =
+        previous !== "." && previous !== "?." && REGEX_PREFIX_WORDS.has(word);
       tokens.push({
         kind: "ident",
-        text: text.slice(from, i),
+        text: word,
         startLine,
         startColumn: startCol,
         endLine: line,
@@ -408,8 +529,24 @@ function analyzeInternal(text: string): InternalAnalysis {
       });
       continue;
     }
+    if (ch >= "0" && ch <= "9") {
+      do {
+        advance();
+      } while (i < len && isIdentPart(text[i]));
+      tokens.push({
+        kind: "other",
+        text: "0",
+        startLine,
+        startColumn: startCol,
+        endLine: line,
+        endColumn: col,
+      });
+      canStartRegex = false;
+      continue;
+    }
     // Brackets
     if (ch === "(" || ch === "[" || ch === "{") {
+      canStartRegex = true;
       advance();
       if (stack.length >= MAX_NESTING_DEPTH) {
         if (!depthOverflow) {
@@ -423,7 +560,24 @@ function analyzeInternal(text: string): InternalAnalysis {
           );
         }
       } else {
-        stack.push({ open: ch, line: startLine, column: startCol });
+        const previous = tokens.at(-1);
+        const closeParenOpen =
+          previous?.text === ")" ? previous.pair : undefined;
+        const startsStatement =
+          (ch === "(" && isControlHeader(tokens, tokens.length)) ||
+          (ch === "{" &&
+            (previous === undefined ||
+              STATEMENT_BLOCK_PREFIXES.has(previous.text) ||
+              (closeParenOpen !== undefined &&
+                (isControlHeader(tokens, closeParenOpen) ||
+                  isFunctionDeclarationBody(tokens, closeParenOpen)))));
+        stack.push({
+          open: ch,
+          line: startLine,
+          column: startCol,
+          tokenIndex: tokens.length,
+          startsStatement,
+        });
       }
       tokens.push({
         kind: "punct",
@@ -438,6 +592,7 @@ function analyzeInternal(text: string): InternalAnalysis {
     if (ch === ")" || ch === "]" || ch === "}") {
       advance();
       const top = stack[stack.length - 1];
+      canStartRegex = top?.startsStatement ?? false;
       if (!top) {
         pushError(
           `Unexpected closing '${ch}'.`,
@@ -462,7 +617,17 @@ function analyzeInternal(text: string): InternalAnalysis {
             end: line,
           });
         }
+        tokens[top.tokenIndex].pair = tokens.length;
         if (top.templateExpr && templateDepth > 0) {
+          tokens.push({
+            kind: "punct",
+            text: "template-end",
+            pair: top.tokenIndex,
+            startLine,
+            startColumn: startCol,
+            endLine: line,
+            endColumn: col,
+          });
           scanTemplateTail(startLine, startCol);
           continue;
         }
@@ -470,6 +635,7 @@ function analyzeInternal(text: string): InternalAnalysis {
       tokens.push({
         kind: "punct",
         text: ch,
+        pair: top && CLOSING_FOR[top.open] === ch ? top.tokenIndex : undefined,
         startLine,
         startColumn: startCol,
         endLine: line,
@@ -477,24 +643,19 @@ function analyzeInternal(text: string): InternalAnalysis {
       });
       continue;
     }
-    // Arrow => or single punctuation/other
-    if (ch === "=" && text[i + 1] === ">") {
-      advance();
-      advance();
-      tokens.push({
-        kind: "punct",
-        text: "=>",
-        startLine,
-        startColumn: startCol,
-        endLine: line,
-        endColumn: col,
-      });
-      continue;
-    }
-    advance();
+    // Operators that affect whether a slash can start a regular expression.
+    const two = text.slice(i, i + 2);
+    const punct = text.startsWith("...", i)
+      ? "..."
+      : two === "=>" || two === "?." || two === "++" || two === "--"
+        ? two
+        : ch;
+    for (let k = 0; k < punct.length; k++) advance();
+    canStartRegex =
+      punct !== "." && punct !== "?." && punct !== "++" && punct !== "--";
     tokens.push({
       kind: "punct",
-      text: ch,
+      text: punct,
       startLine,
       startColumn: startCol,
       endLine: line,
@@ -693,6 +854,467 @@ function tokenAt(
   );
 }
 
+interface BindingScope {
+  readonly parent?: BindingScope;
+  readonly names: Map<string, LocalBinding>;
+  readonly types: Map<string, LocalBinding>;
+  readonly end: number;
+  readonly functionScope?: boolean;
+}
+
+interface LocalBinding {
+  readonly scope: BindingScope;
+}
+
+const EXPRESSION_END = new Set([
+  ",",
+  ";",
+  ")",
+  "]",
+  "}",
+  "template-end",
+  "in",
+  "of",
+]);
+const OBJECT_PREFIX = new Set([
+  "=",
+  "(",
+  "[",
+  ",",
+  ":",
+  "?",
+  "return",
+  "yield",
+  "||",
+  "&&",
+  "$" + "{",
+]);
+const FUNCTION_PREFIX = new Set([...OBJECT_PREFIX, "=>", "default"]);
+const PARAMETER_MODIFIERS = new Set([
+  "public",
+  "private",
+  "protected",
+  "readonly",
+  "override",
+]);
+
+function indexBindings(tokens: readonly JsToken[]) {
+  const word = (i: number) => tokens[i]?.text;
+  const isName = (i: number) =>
+    tokens[i]?.kind === "ident" && !RESERVED_KEYWORDS.has(tokens[i].text);
+  const skipGroup = (i: number) => Math.max(i, tokens[i]?.pair ?? i);
+  const endOfExpression = (start: number, lineSensitive: boolean) => {
+    for (let i = start; i < tokens.length; i++) {
+      if (
+        EXPRESSION_END.has(tokens[i].text) ||
+        (lineSensitive &&
+          i > start &&
+          tokens[i].startLine > tokens[i - 1].endLine &&
+          (tokens[i].kind === "ident" || word(i) === "{") &&
+          (tokens[i - 1].kind !== "punct" ||
+            word(i - 1) === ")" ||
+            word(i - 1) === "]" ||
+            word(i - 1) === "}"))
+      )
+        return i;
+      i = skipGroup(i);
+    }
+    return tokens.length;
+  };
+  const bodyEnd = (start: number) =>
+    word(start) === "{"
+      ? (tokens[start].pair ?? tokens.length - 1) + 1
+      : endOfExpression(start, true);
+  const createScope = (
+    end: number,
+    parent?: BindingScope,
+    functionScope?: boolean,
+  ): BindingScope => ({
+    names: new Map(),
+    types: new Map(),
+    end,
+    parent,
+    functionScope,
+  });
+  const scopes: BindingScope[] = [];
+  const declarations = new Map<number, LocalBinding>();
+  const nonReferences = new Set<number>();
+  const typeReferences = new Set<number>();
+  const replacements = new Map<number, string>();
+  const suffixes = new Map<number, string>();
+
+  const declare = (
+    i: number,
+    target: BindingScope,
+    namespace: "value" | "type" | "both" = "value",
+  ) => {
+    if (!isName(i)) return;
+    const name = tokens[i].text;
+    const table = namespace === "type" ? target.types : target.names;
+    const binding = table.get(name) ?? { scope: target };
+    table.set(name, binding);
+    if (namespace === "both") target.types.set(name, binding);
+    declarations.set(i, binding);
+  };
+  const markType = (first: number, end: number) => {
+    for (let i = first; i < end; i++) {
+      if (word(i - 1) !== "typeof") typeReferences.add(i);
+    }
+  };
+  const collectBindings = (
+    first: number,
+    end: number,
+    target: BindingScope,
+    pattern?: string,
+  ) => {
+    for (let i = first; i < end; i++) {
+      if (
+        word(i) === "," ||
+        word(i) === "..." ||
+        PARAMETER_MODIFIERS.has(word(i) ?? "")
+      )
+        continue;
+      const key = i;
+      const keyEnd = skipGroup(i);
+      if (pattern === "{" && word(keyEnd + 1) === ":") {
+        if (keyEnd === i) nonReferences.add(i);
+        i = keyEnd + 2;
+      }
+      if (word(i) === "{" || word(i) === "[") {
+        const close = skipGroup(i);
+        if (close > i) collectBindings(i + 1, close, target, word(i));
+        i = close;
+      } else {
+        declare(i, target);
+        if (
+          pattern === "{" &&
+          key === i &&
+          word(i - 1) !== "..." &&
+          isName(i)
+        ) {
+          replacements.set(i, tokens[i].text + ": ");
+        }
+      }
+      const afterBinding =
+        i + (word(i + 1) === "?" || word(i + 1) === "!" ? 2 : 1);
+      const typeStart =
+        word(afterBinding) === ":" ? afterBinding + 1 : undefined;
+      let typeEnd: number | undefined;
+      for (let j = i + 1; j < end && word(j) !== ","; j++) {
+        if (typeStart !== undefined && typeEnd === undefined && word(j) === "=")
+          typeEnd = j;
+        i = j = skipGroup(j);
+      }
+      if (typeStart !== undefined) markType(typeStart, typeEnd ?? i + 1);
+    }
+  };
+
+  const functions = new Map<
+    number,
+    {
+      first: number;
+      last: number;
+      end: number;
+      localName?: number;
+      catchClause?: boolean;
+    }
+  >();
+  const localFunctionNames = new Set<number>();
+  const memberBodies = new Set<number>();
+  const objects = new Set<number>();
+  const parents: number[] = [];
+  const groups: number[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    while (groups.length > 0 && skipGroup(groups[groups.length - 1]) <= i)
+      groups.pop();
+    parents.push(groups.at(-1) ?? -1);
+    if (skipGroup(i) > i) groups.push(i);
+    if (word(i) === "{" && OBJECT_PREFIX.has(word(i - 1) ?? "")) objects.add(i);
+    if (
+      (word(i) === "class" || word(i) === "interface" || word(i) === "enum") &&
+      isName(i + 1)
+    ) {
+      for (
+        let j = i + 2;
+        j < tokens.length && !EXPRESSION_END.has(tokens[j].text);
+        j++
+      ) {
+        if (word(j) === "{") {
+          memberBodies.add(j);
+          break;
+        }
+        j = skipGroup(j);
+      }
+    }
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    if (word(i) === "=>") {
+      const last = i - 1;
+      const open = word(last) === ")" ? tokens[last].pair : undefined;
+      if (open !== undefined)
+        functions.set(open + 1, { first: open + 1, last, end: bodyEnd(i + 1) });
+      else if (isName(last))
+        functions.set(last, { first: last, last: i, end: bodyEnd(i + 1) });
+    } else if (word(i) === "(" && skipGroup(i) > i) {
+      const last = skipGroup(i);
+      let keyword = isName(i - 1) ? i - 2 : i - 1;
+      if (word(keyword) === "*") keyword--;
+      const isFunction = word(keyword) === "function";
+      const catchClause = word(i - 1) === "catch";
+      const parent = parents[i];
+      const method =
+        (objects.has(parent) || memberBodies.has(parent)) &&
+        (isName(i - 1) || word(i - 1) === "]");
+      let body = last + 1;
+      if (word(body) === ":" && (isFunction || method)) {
+        while (
+          body < tokens.length &&
+          word(body) !== "{" &&
+          word(body) !== ";" &&
+          word(body) !== "=>"
+        )
+          body++;
+        markType(last + 2, body);
+      }
+      if (word(body) === "=>" && !isFunction && !method) {
+        functions.set(i + 1, { first: i + 1, last, end: bodyEnd(body + 1) });
+      } else if (
+        isFunction ||
+        ((method || catchClause) && word(body) === "{")
+      ) {
+        let before = keyword - 1;
+        if (word(before) === "async") before--;
+        const localName =
+          isFunction && isName(i - 1) && FUNCTION_PREFIX.has(word(before) ?? "")
+            ? i - 1
+            : undefined;
+        if (localName !== undefined) localFunctionNames.add(localName);
+        if (method && !isFunction && isName(i - 1)) nonReferences.add(i - 1);
+        functions.set(i + 1, {
+          first: i + 1,
+          last,
+          end: bodyEnd(body),
+          localName,
+          catchClause,
+        });
+      }
+    }
+  }
+
+  let scope = createScope(tokens.length, undefined, true);
+  for (let i = 0; i < tokens.length; i++) {
+    while (scope.parent && scope.end <= i) scope = scope.parent;
+    const fn = functions.get(i);
+    if (fn) {
+      scope = createScope(fn.end, scope, !fn.catchClause);
+      collectBindings(fn.first, fn.last, scope);
+      if (fn.localName !== undefined) declare(fn.localName, scope);
+    }
+    const current = word(i);
+    if (current === "{") {
+      scope = createScope(
+        Math.min(scope.end, (tokens[i].pair ?? tokens.length - 1) + 1),
+        scope,
+      );
+    } else if (
+      current === "(" &&
+      (word(i - 1) === "for" ||
+        (word(i - 2) === "for" && word(i - 1) === "await"))
+    ) {
+      scope = createScope(bodyEnd(skipGroup(i) + 1), scope);
+    }
+    scopes.push(scope);
+    if (word(i - 1) === "." || word(i - 1) === "?.") continue;
+    if (current === "let" || current === "const" || current === "var") {
+      if (word(i + 1) === "enum") continue;
+      let target = scope;
+      if (current === "var") {
+        while (target.parent && !target.functionScope) target = target.parent;
+      }
+      for (let start = i + 1; start < tokens.length;) {
+        const end = endOfExpression(start, true);
+        collectBindings(start, end, target);
+        if (word(end) !== ",") break;
+        start = end + 1;
+      }
+    } else if (current === "function") {
+      const name = word(i + 1) === "*" ? i + 2 : i + 1;
+      if (!localFunctionNames.has(name)) declare(name, scope);
+    } else if (
+      current === "class" ||
+      current === "enum" ||
+      current === "namespace"
+    ) {
+      declare(i + 1, scope, "both");
+    } else if (
+      current === "interface" ||
+      (current === "type" && word(i + 2) === "=")
+    ) {
+      declare(i + 1, scope, "type");
+      if (current === "type") markType(i + 3, endOfExpression(i + 3, true));
+      else if (word(i + 2) === "{") markType(i + 3, skipGroup(i + 2));
+    } else if (
+      current === "import" &&
+      word(i + 1) !== "(" &&
+      word(i + 1) !== "."
+    ) {
+      const typeOnly = word(i + 1) === "type" && word(i + 2) !== "from";
+      const start = i + (typeOnly ? 2 : 1);
+      for (
+        let j = start;
+        j < tokens.length && tokens[j].kind !== "other" && word(j) !== "from";
+        j++
+      ) {
+        if (word(j + 1) === "as") {
+          nonReferences.add(j);
+          j += 2;
+        } else if (
+          isName(j) &&
+          (word(j - 1) === "{" || word(j - 1) === ",") &&
+          (word(j + 1) === "}" || word(j + 1) === ",")
+        ) {
+          replacements.set(j, tokens[j].text + " as ");
+        }
+        declare(j, scope, typeOnly ? "type" : "both");
+        if (word(j) === ";" || word(j + 1) === "=") break;
+      }
+    } else if (current === "export" && word(i + 1) === "{") {
+      const end = skipGroup(i + 1);
+      const reExport = word(end + 1) === "from";
+      for (let j = i + 2; j < end; j++) {
+        if (!isName(j)) continue;
+        if (reExport || word(j - 1) === "as") nonReferences.add(j);
+        else if (word(j + 1) !== "as") suffixes.set(j, " as " + tokens[j].text);
+      }
+    }
+  }
+
+  const references = tokens.map((token, i) => {
+    if (!isName(i)) return false;
+    if (declarations.has(i)) return true;
+    const previous = word(i - 1);
+    if (
+      nonReferences.has(i) ||
+      previous === "." ||
+      previous === "?." ||
+      previous === "#" ||
+      previous === "break" ||
+      previous === "continue"
+    )
+      return false;
+    const parent = parents[i];
+    const firstInProperty =
+      i - 1 === parent || previous === "," || previous === ";";
+    const following = word(i + 1);
+    if (following === ":" && firstInProperty) return false;
+    if (
+      memberBodies.has(parent) &&
+      (firstInProperty ||
+        PARAMETER_MODIFIERS.has(previous ?? "") ||
+        previous === "static") &&
+      (following === "=" ||
+        following === ";" ||
+        following === "?" ||
+        following === "!" ||
+        following === ":" ||
+        following === "}" ||
+        following === ",")
+    )
+      return false;
+    if (
+      objects.has(parent) &&
+      firstInProperty &&
+      (following === "," || following === "}" || following === "=")
+    ) {
+      replacements.set(i, token.text + ": ");
+    }
+    return true;
+  });
+  return {
+    scopes,
+    declarations,
+    references,
+    typeReferences,
+    replacements,
+    suffixes,
+  };
+}
+
+function renameBinding(
+  model: ITextModel,
+  tokens: readonly JsToken[],
+  hit: JsToken,
+  newName: string,
+) {
+  const {
+    scopes,
+    declarations,
+    references,
+    typeReferences,
+    replacements,
+    suffixes,
+  } = indexBindings(tokens);
+  const resolve = (i: number): LocalBinding | undefined => {
+    const declaration = declarations.get(i);
+    if (declaration) return declaration;
+    for (
+      let scope: BindingScope | undefined = scopes[i];
+      scope;
+      scope = scope.parent
+    ) {
+      const binding = (typeReferences.has(i) ? scope.types : scope.names).get(
+        tokens[i].text,
+      );
+      if (binding) return binding;
+    }
+    return undefined;
+  };
+  const index = tokens.indexOf(hit);
+  const binding = references[index] ? resolve(index) : undefined;
+  if (!binding) return null;
+  if (newName === hit.text) return { edits: [] };
+  const hasName = (scope: BindingScope) =>
+    scope.names.has(newName) || scope.types.has(newName);
+  if (hasName(binding.scope)) return null;
+
+  const edits = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!references[i]) continue;
+    const token = tokens[i];
+    if (token.text === hit.text && resolve(i) === binding) {
+      for (
+        let scope: BindingScope | undefined = scopes[i];
+        scope && scope !== binding.scope;
+        scope = scope.parent
+      ) {
+        if (hasName(scope)) return null;
+      }
+      edits.push({
+        resource: model.uri,
+        textEdit: {
+          range: makeRange(
+            token.startLine,
+            token.startColumn,
+            token.endLine,
+            token.endColumn,
+          ),
+          text: (replacements.get(i) ?? "") + newName + (suffixes.get(i) ?? ""),
+        },
+      });
+    } else if (token.text === newName) {
+      for (
+        let scope: BindingScope | undefined = scopes[i];
+        scope;
+        scope = scope.parent
+      ) {
+        if (scope === binding.scope) return null;
+        if (hasName(scope)) break;
+      }
+    }
+  }
+  return { edits };
+}
+
 /**
  * Register built-in pure-TS JavaScript & TypeScript diagnostics, outline,
  * folding, highlights, go-to-definition, rename, hover, and completions on
@@ -817,21 +1439,7 @@ export function registerJsLanguageFeatures(
             position.column,
           );
           if (!hit || RESERVED_KEYWORDS.has(hit.text)) return null;
-          const edits = analysis.tokens
-            .filter((t) => t.kind === "ident" && t.text === hit.text)
-            .map((m) => ({
-              resource: model.uri,
-              textEdit: {
-                range: makeRange(
-                  m.startLine,
-                  m.startColumn,
-                  m.endLine,
-                  m.endColumn,
-                ),
-                text: newName,
-              },
-            }));
-          return { edits };
+          return renameBinding(model, analysis.tokens, hit, newName);
         },
       }),
     );

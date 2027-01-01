@@ -17,8 +17,8 @@ import {
   type ModelRegistry,
 } from "../model/model-registry.js";
 import { Range, type IRange } from "../model/primitives.js";
-import type { ITextModel } from "../model/text-model-types.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
+import { registerLanguageDiagnostics } from "./language-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
 import {
@@ -425,6 +425,7 @@ const CSS_AT_RULES: readonly {
 const NESTED_AT_RULES = new Set([
   "@media",
   "@supports",
+  "@scope",
   "@layer",
   "@container",
   "@keyframes",
@@ -483,6 +484,7 @@ interface ParsedDeclaration {
   readonly value: string;
   readonly valueStart: number;
   readonly valueEnd: number;
+  readonly colon: number;
 }
 
 function parseHexColor(
@@ -513,9 +515,16 @@ function extractColors(
   out: ColorInformation[],
 ): void {
   const pattern =
-    /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b|rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?|\.\d+))?\s*\)/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(value)) !== null) {
+    /#[0-9a-fA-F]+(?![\w\\-])|rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?|\.\d+))?\s*\)/iy;
+  let i = 0;
+  while (i < value.length) {
+    pattern.lastIndex = i;
+    const match = pattern.exec(value);
+    if (!match) {
+      i = cssLexemeEnd(value, i);
+      continue;
+    }
+    i += match[0].length;
     const token = match[0];
     const start = valueStart + match.index;
     const end = start + token.length;
@@ -541,6 +550,117 @@ function extractColors(
   }
 }
 
+const CSS_WHITESPACE = /[\t\n\f\r ]/;
+const CSS_NAME_CHAR = /[\w\u0080-\uffff-]/;
+const CSS_HEX_DIGIT = /[0-9a-f]/i;
+
+function cssEscapeEnd(text: string, start: number): number {
+  let end = start + 1;
+  while (end < text.length && end <= start + 6 && CSS_HEX_DIGIT.test(text[end]))
+    end++;
+  if (
+    end === start + 1 ||
+    (end < text.length && CSS_WHITESPACE.test(text[end]))
+  ) {
+    end += text.startsWith("\r\n", end) ? 2 : 1;
+  }
+  return Math.min(end, text.length);
+}
+
+function cssStringSpan(
+  text: string,
+  start: number,
+): { end: number; closed: boolean } {
+  const quote = text[start];
+  let i = start + 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === quote) return { end: i + 1, closed: true };
+    if (ch === "\n" || ch === "\r" || ch === "\f") break;
+    i = ch === "\\" ? cssEscapeEnd(text, i) : i + 1;
+  }
+  return { end: i, closed: false };
+}
+
+function cssLexemeEnd(
+  text: string,
+  start: number,
+  starts?: readonly number[],
+  markers?: IMarkerData[],
+): number {
+  const ch = text[start];
+  if (text.startsWith("/*", start)) {
+    const close = text.indexOf("*/", start + 2);
+    if (close >= 0) return close + 2;
+    if (starts && markers) {
+      markers.push({
+        severity: MarkerSeverity.Error,
+        message: "Unclosed CSS comment.",
+        ...rangeFromOffsets(starts, start, text.length),
+      });
+    }
+    return text.length;
+  }
+  if (ch === '"' || ch === "'") {
+    const { end, closed } = cssStringSpan(text, start);
+    if (!closed && starts && markers) {
+      markers.push({
+        severity: MarkerSeverity.Error,
+        message: "Unclosed string literal.",
+        ...rangeFromOffsets(starts, start, end),
+      });
+    }
+    return end;
+  }
+  if (CSS_NAME_CHAR.test(ch) || ch === "\\") {
+    let end = start;
+    let name = "";
+    while (end < text.length) {
+      const next = text[end];
+      if (next === "\\") {
+        const escapeEnd = cssEscapeEnd(text, end);
+        const escaped = text.slice(end + 1, escapeEnd);
+        const hex = /^[0-9a-f]{1,6}/i.exec(escaped)?.[0];
+        const code = hex === undefined ? undefined : Number.parseInt(hex, 16);
+        if (name.length <= 3) {
+          name +=
+            code === undefined
+              ? escaped
+              : String.fromCodePoint(
+                  code > 0 && code <= 0x10ffff ? code : 0xfffd,
+                );
+        }
+        end = escapeEnd;
+      } else if (CSS_NAME_CHAR.test(next)) {
+        if (name.length <= 3) name += next;
+        end++;
+      } else {
+        break;
+      }
+    }
+    if (text[end] !== "(" || name.toLowerCase() !== "url") return end;
+    // Unquoted URLs can contain comment openers and CSS delimiters as data.
+    end++;
+    while (end < text.length && text[end] !== ")") {
+      if (text[end] === "'" || text[end] === '"') {
+        end = cssLexemeEnd(text, end, starts, markers);
+      } else {
+        end = text[end] === "\\" ? cssEscapeEnd(text, end) : end + 1;
+      }
+    }
+    if (end < text.length) return end + 1;
+    if (starts && markers) {
+      markers.push({
+        severity: MarkerSeverity.Error,
+        message: "Unclosed CSS URL.",
+        ...rangeFromOffsets(starts, start, end),
+      });
+    }
+    return end;
+  }
+  return start + 1;
+}
+
 function skipWsAndComments(
   text: string,
   pos: number,
@@ -549,55 +669,40 @@ function skipWsAndComments(
 ): number {
   let i = pos;
   while (i < text.length) {
-    const ch = text[i];
-    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
-      i++;
-      continue;
-    }
-    if (ch === "/" && text[i + 1] === "*") {
-      const close = text.indexOf("*/", i + 2);
-      if (close < 0) {
-        const range = rangeFromOffsets(starts, i, text.length);
-        markers.push({
-          severity: MarkerSeverity.Error,
-          message: "Unclosed CSS comment.",
-          ...range,
-        });
-        return text.length;
-      }
-      i = close + 2;
-      continue;
-    }
-    break;
+    if (CSS_WHITESPACE.test(text[i])) i++;
+    else if (text.startsWith("/*", i))
+      i = cssLexemeEnd(text, i, starts, markers);
+    else break;
   }
   return i;
 }
 
-function skipString(
+function scanCss(
   text: string,
   start: number,
-  starts: readonly number[],
-  markers: IMarkerData[],
-): number {
-  const quote = text[start];
-  let i = start + 1;
-  while (i < text.length) {
+  end: number,
+  stops: string,
+  starts?: readonly number[],
+  markers?: IMarkerData[],
+): { stop: number; contentEnd: number } {
+  const groups: string[] = [];
+  let contentEnd = start;
+  let i = start;
+  while (i < end) {
     const ch = text[i];
-    if (ch === "\\") {
-      i += 2;
+    if (groups.length === 0 && stops.includes(ch)) break;
+    if (CSS_WHITESPACE.test(ch)) {
+      i++;
       continue;
     }
-    if (ch === quote) return i + 1;
-    if (ch === "\n") break;
-    i++;
+    if (ch === "(") groups.push(")");
+    else if (ch === "[") groups.push("]");
+    else if (ch === "{") groups.push("}");
+    else if (ch === groups.at(-1)) groups.pop();
+    i = cssLexemeEnd(text, i, starts, markers);
+    contentEnd = i;
   }
-  const range = rangeFromOffsets(starts, start, i);
-  markers.push({
-    severity: MarkerSeverity.Error,
-    message: "Unclosed string literal.",
-    ...range,
-  });
-  return i;
+  return { stop: i, contentEnd };
 }
 
 function parseDeclarations(
@@ -619,27 +724,14 @@ function parseDeclarations(
       continue;
     }
     const declStart = i;
-    let colon = -1;
-    let parenDepth = 0;
-    while (i < end) {
-      const ch = text[i];
-      if (ch === '"' || ch === "'") {
-        i = skipString(text, i, starts, markers);
-        continue;
-      }
-      if (ch === "/" && text[i + 1] === "*") {
-        i = skipWsAndComments(text, i, starts, markers);
-        continue;
-      }
-      if (ch === "(") parenDepth++;
-      else if (ch === ")" && parenDepth > 0) parenDepth--;
-      else if (ch === ":" && colon < 0 && parenDepth === 0) colon = i;
-      else if (ch === ";" && parenDepth === 0) break;
-      i++;
-    }
-    const declEnd = i;
-    if (i < end && text[i] === ";") i++;
-    if (colon < 0) {
+    const propertySpan = scanCss(text, i, end, ":;", starts, markers);
+    const colon = propertySpan.stop;
+    const isDeclaration = colon < end && text[colon] === ":";
+    const valueStart = isDeclaration ? colon + 1 : colon;
+    const valueSpan = scanCss(text, valueStart, end, ";", starts, markers);
+    const declEnd = valueSpan.stop;
+    i = declEnd + (declEnd < end ? 1 : 0);
+    if (!isDeclaration) {
       const snippet = text.slice(declStart, declEnd).trim();
       if (snippet.length > 0) {
         markers.push({
@@ -650,16 +742,18 @@ function parseDeclarations(
       }
       continue;
     }
-    const rawProp = text.slice(declStart, colon);
-    const prop = rawProp.trim();
-    const propLead = rawProp.indexOf(prop);
-    const propStart = declStart + Math.max(0, propLead);
-    const propEnd = propStart + prop.length;
-    const rawVal = text.slice(colon + 1, declEnd);
-    const value = rawVal.trim();
-    const valLead = rawVal.indexOf(value);
-    const valueStart = colon + 1 + Math.max(0, valLead);
-    const valueEnd = valueStart + value.length;
+    const propStart = declStart;
+    const propEnd = propertySpan.contentEnd;
+    const prop = text.slice(propStart, propEnd);
+    let valueContentStart = valueStart;
+    while (
+      valueContentStart < valueSpan.contentEnd &&
+      CSS_WHITESPACE.test(text[valueContentStart])
+    ) {
+      valueContentStart++;
+    }
+    const valueEnd = valueSpan.contentEnd;
+    const value = text.slice(valueContentStart, valueEnd);
     if (!prop) {
       markers.push({
         severity: MarkerSeverity.Error,
@@ -690,14 +784,15 @@ function parseDeclarations(
         ...propRange,
       });
     }
-    extractColors(value, valueStart, starts, colors);
+    extractColors(value, valueContentStart, starts, colors);
     declarations.push({
       property: prop,
       propStart,
       propEnd,
       value,
-      valueStart,
+      valueStart: valueContentStart,
       valueEnd,
+      colon,
     });
   }
   return declarations;
@@ -727,65 +822,29 @@ function parseRuleList(
       continue;
     }
     const headerStart = i;
-    let brace = -1;
-    let semi = -1;
-    while (i < end) {
-      const ch = text[i];
-      if (ch === '"' || ch === "'") {
-        i = skipString(text, i, starts, markers);
-        continue;
-      }
-      if (ch === "/" && text[i + 1] === "*") {
-        i = skipWsAndComments(text, i, starts, markers);
-        continue;
-      }
-      if (ch === "{") {
-        brace = i;
-        break;
-      }
-      if (ch === ";") {
-        semi = i;
-        break;
-      }
-      if (ch === "}") break;
+    const headerSpan = scanCss(text, i, end, "{;}", starts, markers);
+    i = headerSpan.stop;
+    if (i < end && text[i] === ";") {
       i++;
-    }
-    if (semi >= 0) {
-      i = semi + 1;
       continue;
     }
-    if (brace < 0) {
-      const stray = text.slice(headerStart, i).trim();
+    if (i >= end || text[i] !== "{") {
+      const stray = text.slice(headerStart, headerSpan.contentEnd);
       if (stray.length > 0) {
         markers.push({
           severity: MarkerSeverity.Error,
-          message: `Expected '{' after '${stray}'.`,
+          message: "Expected '{' after '" + stray + "'.",
           ...rangeFromOffsets(starts, headerStart, i),
         });
       }
       continue;
     }
-    const rawHeader = text.slice(headerStart, brace);
-    const header = rawHeader.trim().replace(/\s+/g, " ");
+    const brace = i;
+    const header = text.slice(headerStart, headerSpan.contentEnd);
     const headerEnd = brace;
-    // Find matching closing brace
-    let depth = 1;
-    let j = brace + 1;
-    while (j < end && depth > 0) {
-      const ch = text[j];
-      if (ch === '"' || ch === "'") {
-        j = skipString(text, j, starts, markers);
-        continue;
-      }
-      if (ch === "/" && text[j + 1] === "*") {
-        j = skipWsAndComments(text, j, starts, markers);
-        continue;
-      }
-      if (ch === "{") depth++;
-      else if (ch === "}") depth--;
-      j++;
-    }
-    if (depth > 0) {
+    const block = scanCss(text, brace + 1, end, "}", starts, markers);
+    const j = block.stop + 1;
+    if (block.stop >= end) {
       markers.push({
         severity: MarkerSeverity.Error,
         message: `Unclosed '{' for rule '${header || "<anonymous>"}'.`,
@@ -877,125 +936,101 @@ export function analyzeCssText(text: string): CssAnalysisResult {
   };
 }
 
-function findDeclarationColon(trimmed: string): number {
-  let parenDepth = 0;
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i];
-    if (ch === '"' || ch === "'") {
-      const quote = ch;
-      i++;
-      while (i < trimmed.length) {
-        if (trimmed[i] === "\\") i += 2;
-        else if (trimmed[i] === quote) break;
-        else i++;
-      }
-      continue;
-    }
-    if (ch === "/" && trimmed[i + 1] === "*") {
-      const close = trimmed.indexOf("*/", i + 2);
-      if (close < 0) return -1;
-      i = close + 1;
-      continue;
-    }
-    if (ch === "(") parenDepth++;
-    else if (ch === ")" && parenDepth > 0) parenDepth--;
-    else if (ch === ":" && parenDepth === 0) return i;
-  }
-  return -1;
-}
-
-/** Deterministically format valid CSS text. Returns `null` when syntax errors prevent formatting. */
+/** Deterministically format valid CSS text. Returns null on syntax errors. */
 export function formatCssText(
   text: string,
   options: CssFormatOptions = {},
 ): string | null {
-  const check = analyzeCssText(text);
-  if (!check.valid) return null;
-  const tabSize = options.tabSize ?? 2;
-  const indentUnit =
-    options.insertSpaces === false ? "\t" : " ".repeat(tabSize);
-  const out: string[] = [];
-  let depth = 0;
-  let i = 0;
-  let buf = "";
+  const markers: IMarkerData[] = [];
+  const rules = parseRuleList(
+    text,
+    0,
+    text.length,
+    buildLineStarts(text),
+    markers,
+    [],
+  );
+  if (markers.some((marker) => marker.severity === MarkerSeverity.Error))
+    return null;
+  const indent =
+    options.insertSpaces === false ? "\t" : " ".repeat(options.tabSize ?? 2);
+  const eol = /\r\n|\r|\n/.exec(text)?.[0] ?? "\n";
+  const lines: string[] = [];
 
-  const flushDecl = (terminatedBySemi = false) => {
-    const trimmed = buf.trim();
-    buf = "";
-    if (!trimmed) return;
-    if (depth === 0 || trimmed.startsWith("@")) {
-      out.push(
-        `${indentUnit.repeat(depth)}${trimmed}${terminatedBySemi ? ";" : ""}`,
-      );
-      return;
-    }
-    const colon = findDeclarationColon(trimmed);
-    if (colon >= 0) {
-      const prop = trimmed.slice(0, colon).trim();
-      const val = trimmed.slice(colon + 1).trim();
-      out.push(`${indentUnit.repeat(depth)}${prop}: ${val};`);
-    } else {
-      out.push(
-        `${indentUnit.repeat(depth)}${trimmed}${terminatedBySemi ? ";" : ""}`,
-      );
+  // Gaps between parsed nodes contain only trivia and standalone at-rules.
+  const formatGap = (start: number, end: number, depth: number): void => {
+    let i = start;
+    while (i < end) {
+      if (CSS_WHITESPACE.test(text[i])) {
+        i++;
+        continue;
+      }
+      let contentEnd: number;
+      if (text.startsWith("/*", i)) {
+        contentEnd = cssLexemeEnd(text, i);
+      } else {
+        const span = scanCss(text, i, end, ";");
+        contentEnd = span.stop < end ? span.stop + 1 : span.contentEnd;
+      }
+      lines.push(indent.repeat(depth) + text.slice(i, contentEnd));
+      i = contentEnd;
     }
   };
 
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === "/" && text[i + 1] === "*") {
-      const close = text.indexOf("*/", i + 2);
-      const comment = text.slice(i, close + 2).trim();
-      if (buf.trim().length > 0) {
-        buf += comment;
+  const formatRules = (
+    list: readonly ParsedRule[],
+    start: number,
+    end: number,
+    depth: number,
+  ): void => {
+    let cursor = start;
+    for (const rule of list) {
+      formatGap(cursor, rule.headerStart, depth);
+      lines.push(indent.repeat(depth) + rule.header + " {");
+      const bodyEnd = rule.blockEnd - 1;
+      let keepClosingOnLastLine = false;
+      if (rule.isNestedContainer) {
+        formatRules(rule.children, rule.blockStart + 1, bodyEnd, depth + 1);
       } else {
-        out.push(`${indentUnit.repeat(depth)}${comment}`);
+        let next = rule.blockStart + 1;
+        for (const declaration of rule.declarations) {
+          formatGap(next, declaration.propStart, depth + 1);
+          let end = declaration.valueEnd;
+          while (end < bodyEnd && CSS_WHITESPACE.test(text[end])) end++;
+          const semicolon = text[end] === ";";
+          const custom = declaration.property.startsWith("--");
+          keepClosingOnLastLine = custom && !semicolon && end === bodyEnd;
+          const value = custom
+            ? text.slice(declaration.propEnd, end)
+            : declaration.value
+              ? " " + declaration.value
+              : "";
+          lines.push(
+            indent.repeat(depth + 1) +
+              declaration.property +
+              (custom ? "" : ":") +
+              value +
+              (semicolon ? ";" : ""),
+          );
+          next = end + (semicolon ? 1 : 0);
+        }
+        formatGap(next, bodyEnd, depth + 1);
       }
-      i = close + 2;
-      continue;
+      if (keepClosingOnLastLine) lines[lines.length - 1] += "}";
+      else lines.push(indent.repeat(depth) + "}");
+      cursor = rule.blockEnd;
     }
-    if (ch === '"' || ch === "'") {
-      const quote = ch;
-      let j = i + 1;
-      while (j < text.length) {
-        if (text[j] === "\\") j += 2;
-        else if (text[j] === quote) {
-          j++;
-          break;
-        } else j++;
-      }
-      buf += text.slice(i, j);
-      i = j;
-      continue;
-    }
-    if (ch === "{") {
-      let selector = buf.trim().replace(/\s+/g, " ");
-      if (selector.startsWith("@")) {
-        selector = selector.replace(/:\s*(?=\S)/g, ": ");
-      }
-      buf = "";
-      out.push(`${indentUnit.repeat(depth)}${selector} {`);
-      depth++;
-      i++;
-      continue;
-    }
-    if (ch === "}") {
-      flushDecl(false);
-      depth = Math.max(0, depth - 1);
-      out.push(`${indentUnit.repeat(depth)}}`);
-      i++;
-      continue;
-    }
-    if (ch === ";") {
-      flushDecl(true);
-      i++;
-      continue;
-    }
-    buf += ch;
-    i++;
-  }
-  flushDecl(false);
-  return out.join("\n");
+    formatGap(cursor, end, depth);
+  };
+
+  formatRules(rules, 0, text.length, 0);
+  const lastContent = text.search(/[\t\n\f\r ]*$/);
+  return (
+    lines.join(eol) +
+    (lastContent === 0
+      ? text
+      : text.slice(lastContent).replace(/^[\t\f ]+/, ""))
+  );
 }
 
 function toHexByte(v: number): string {
@@ -1050,37 +1085,14 @@ export function registerCssLanguageFeatures(
   const markerService = options.markerService ?? getDefaultMarkerService();
   const owner = options.markerOwner ?? "css";
   const disposables: EditorDisposable[] = [];
-  const trackedModels = new Map<
-    string,
-    { model: ITextModel; sub: EditorDisposable }
-  >();
-
-  const validateModel = (model: ITextModel): void => {
-    if (model.getLanguageId() !== "css") return;
-    const { markers } = analyzeCssText(model.getValue());
-    markerService.setModelMarkers(model, owner, markers);
-  };
-
-  const trackModel = (model: ITextModel): void => {
-    const key = model.uri.toString();
-    if (trackedModels.has(key) || model.getLanguageId() !== "css") return;
-    validateModel(model);
-    const sub = model.onDidChangeContent(() => validateModel(model));
-    trackedModels.set(key, { model, sub });
-  };
-
-  for (const existing of modelRegistry.getModels()) trackModel(existing);
-  disposables.push(modelRegistry.onDidCreateModel((m) => trackModel(m)));
   disposables.push(
-    modelRegistry.onWillDisposeModel((m) => {
-      const key = m.uri.toString();
-      const entry = trackedModels.get(key);
-      if (entry) {
-        entry.sub.dispose();
-        trackedModels.delete(key);
-      }
-      markerService.setModelMarkers(m, owner, []);
-    }),
+    registerLanguageDiagnostics(
+      modelRegistry,
+      markerService,
+      owner,
+      (languageId) => languageId === "css",
+      (text) => analyzeCssText(text).markers,
+    ),
   );
 
   disposables.push(
@@ -1239,11 +1251,6 @@ export function registerCssLanguageFeatures(
     dispose(): void {
       for (const d of disposables) d.dispose();
       disposables.length = 0;
-      for (const { model, sub } of trackedModels.values()) {
-        sub.dispose();
-        markerService.setModelMarkers(model, owner, []);
-      }
-      trackedModels.clear();
     },
   };
 }

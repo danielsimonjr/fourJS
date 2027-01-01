@@ -16,8 +16,9 @@ import {
   type ModelRegistry,
 } from "../model/model-registry.js";
 import { Range, type IRange } from "../model/primitives.js";
-import type { ITextModel } from "../model/text-model-types.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
+import type { ITextModel } from "../model/text-model-types.js";
+import { registerLanguageDiagnostics } from "./language-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
 import {
@@ -115,6 +116,7 @@ interface JsonToken {
   readonly startCol: number;
   readonly endLine: number;
   readonly endCol: number;
+  readonly closed?: boolean;
 }
 
 interface JsonAstNode {
@@ -340,6 +342,7 @@ function tokenizeJson(
       tokens.push({
         kind: "string",
         value: str,
+        closed,
         startLine,
         startCol,
         endLine: line,
@@ -942,66 +945,79 @@ function resolveSchemaAtPath(
 }
 
 function computeCompletionContext(
-  text: string,
+  model: ITextModel,
   offset: number,
+  allowComments: boolean,
 ): {
   path: SchemaPathStep[];
   expectingKey: boolean;
-  inQuotes: boolean;
+  stringRange: Range | undefined;
   existingKeys: Set<string>;
 } {
-  const prefix = text.slice(0, offset);
   const stack: Array<{
     kind: "object" | "array";
     key?: string;
     keys: Set<string>;
     afterColon: boolean;
   }> = [];
-  let inString = false;
-  let escape = false;
-  let stringStart = -1;
-  let lastString: string | null = null;
+  let lastString: string | undefined;
+  let stringRange: Range | undefined;
 
-  for (let i = 0; i < prefix.length; i++) {
-    const ch = prefix[i];
-    if (inString) {
-      if (escape) {
-        escape = false;
-      } else if (ch === "\\") {
-        escape = true;
-      } else if (ch === '"') {
-        lastString = prefix.slice(stringStart + 1, i);
-        inString = false;
+  for (const token of tokenizeJson(model.getValue(), allowComments, [])) {
+    const start = model.getOffsetAt({
+      lineNumber: token.startLine,
+      column: token.startCol,
+    });
+    if (start >= offset) break;
+    const top = stack.at(-1);
+    switch (token.kind) {
+      case "string": {
+        const end = model.getOffsetAt({
+          lineNumber: token.endLine,
+          column: token.endCol,
+        });
+        if (offset < end || (!token.closed && offset === end)) {
+          stringRange = Range.fromPositions(
+            model.getPositionAt(start + 1),
+            model.getPositionAt(end - (token.closed ? 1 : 0)),
+          );
+        }
+        lastString = token.value as string;
+        break;
       }
-      continue;
+      case "lbrace":
+      case "lbracket":
+        stack.push({
+          kind: token.kind === "lbrace" ? "object" : "array",
+          keys: new Set(),
+          afterColon: false,
+        });
+        lastString = undefined;
+        break;
+      case "rbrace":
+      case "rbracket":
+        stack.pop();
+        lastString = undefined;
+        break;
+      case "colon":
+        if (top?.kind === "object") {
+          if (lastString !== undefined) {
+            top.key = lastString;
+            top.keys.add(lastString);
+          }
+          top.afterColon = true;
+        }
+        lastString = undefined;
+        break;
+      case "comma":
+        if (top?.kind === "object") {
+          top.key = undefined;
+          top.afterColon = false;
+        }
+        lastString = undefined;
+        break;
     }
-    if (ch === '"') {
-      inString = true;
-      stringStart = i;
-      continue;
-    }
-    const top = stack[stack.length - 1];
-    if (ch === "{") {
-      stack.push({ kind: "object", keys: new Set(), afterColon: false });
-      lastString = null;
-    } else if (ch === "[") {
-      stack.push({ kind: "array", keys: new Set(), afterColon: false });
-      lastString = null;
-    } else if (ch === "}" || ch === "]") {
-      stack.pop();
-      lastString = null;
-    } else if (ch === ":" && top?.kind === "object") {
-      if (lastString !== null) {
-        top.key = lastString;
-        top.keys.add(lastString);
-      }
-      top.afterColon = true;
-      lastString = null;
-    } else if (ch === "," && top?.kind === "object") {
-      top.key = undefined;
-      top.afterColon = false;
-      lastString = null;
-    }
+    if (stringRange) break;
   }
 
   const top = stack[stack.length - 1];
@@ -1021,7 +1037,7 @@ function computeCompletionContext(
   return {
     path,
     expectingKey,
-    inQuotes: inString,
+    stringRange,
     existingKeys: top?.keys ?? new Set(),
   };
 }
@@ -1038,39 +1054,14 @@ export function registerJsonLanguageFeatures(
   const markerService = options.markerService ?? getDefaultMarkerService();
   const owner = options.markerOwner ?? "json";
   const disposables: EditorDisposable[] = [];
-  const trackedModels = new Map<
-    string,
-    { model: ITextModel; sub: EditorDisposable }
-  >();
-
-  const validateModel = (model: ITextModel): void => {
-    if (model.getLanguageId() !== "json") return;
-    const { markers } = analyzeJsonText(model.getValue(), options);
-    markerService.setModelMarkers(model, owner, markers);
-  };
-
-  const trackModel = (model: ITextModel): void => {
-    const key = model.uri.toString();
-    if (trackedModels.has(key) || model.getLanguageId() !== "json") return;
-    validateModel(model);
-    const sub = model.onDidChangeContent(() => validateModel(model));
-    trackedModels.set(key, { model, sub });
-  };
-
-  for (const existing of modelRegistry.getModels()) {
-    trackModel(existing);
-  }
-  disposables.push(modelRegistry.onDidCreateModel((m) => trackModel(m)));
   disposables.push(
-    modelRegistry.onWillDisposeModel((m) => {
-      const key = m.uri.toString();
-      const entry = trackedModels.get(key);
-      if (entry) {
-        entry.sub.dispose();
-        trackedModels.delete(key);
-      }
-      markerService.setModelMarkers(m, owner, []);
-    }),
+    registerLanguageDiagnostics(
+      modelRegistry,
+      markerService,
+      owner,
+      (languageId) => languageId === "json",
+      (text) => analyzeJsonText(text, options).markers,
+    ),
   );
 
   disposables.push(
@@ -1135,14 +1126,21 @@ export function registerJsonLanguageFeatures(
       triggerCharacters: ['"', ":", " "],
       provideCompletionItems(model, position) {
         const offset = model.getOffsetAt(position);
-        const ctx = computeCompletionContext(model.getValue(), offset);
-        const word = model.getWordUntilPosition(position);
-        const range = new Range(
-          position.lineNumber,
-          word.startColumn,
-          position.lineNumber,
-          word.endColumn,
+        const ctx = computeCompletionContext(
+          model,
+          offset,
+          options.allowComments ?? false,
         );
+        const inQuotes = ctx.stringRange !== undefined;
+        const word = model.getWordUntilPosition(position);
+        const range =
+          ctx.stringRange ??
+          new Range(
+            position.lineNumber,
+            word.startColumn,
+            position.lineNumber,
+            word.endColumn,
+          );
         const targetSchema = resolveSchemaAtPath(options.schema, ctx.path);
         const suggestions: CompletionItem[] = [];
 
@@ -1151,7 +1149,11 @@ export function registerJsonLanguageFeatures(
             targetSchema.properties,
           )) {
             if (ctx.existingKeys.has(name)) continue;
-            const insertText = ctx.inQuotes ? name : `"${name}": $1`;
+            const quotedName = JSON.stringify(name);
+            // The property name is JSON text before it becomes snippet text.
+            const insertText = inQuotes
+              ? quotedName.slice(1, -1)
+              : quotedName.replace(/[\\$}]/g, "\\$&") + ": $1";
             suggestions.push({
               label: name,
               kind: CompletionItemKind.Property,
@@ -1161,7 +1163,7 @@ export function registerJsonLanguageFeatures(
                   : propSchema.type?.join(" | "),
               documentation: propSchema.description,
               insertText,
-              insertTextRules: ctx.inQuotes
+              insertTextRules: inQuotes
                 ? CompletionItemInsertTextRule.None
                 : CompletionItemInsertTextRule.InsertAsSnippet,
               range,
@@ -1172,11 +1174,12 @@ export function registerJsonLanguageFeatures(
 
         if (targetSchema?.enum) {
           for (const val of targetSchema.enum) {
-            const label = typeof val === "string" ? val : JSON.stringify(val);
+            const jsonValue = JSON.stringify(val);
+            const label = typeof val === "string" ? val : jsonValue;
             const insertText =
-              typeof val === "string" && ctx.inQuotes
-                ? val
-                : JSON.stringify(val);
+              typeof val === "string" && inQuotes
+                ? jsonValue.slice(1, -1)
+                : jsonValue;
             suggestions.push({
               label,
               kind: CompletionItemKind.EnumMember,
@@ -1204,11 +1207,6 @@ export function registerJsonLanguageFeatures(
     dispose(): void {
       for (const d of disposables) d.dispose();
       disposables.length = 0;
-      for (const { model, sub } of trackedModels.values()) {
-        sub.dispose();
-        markerService.setModelMarkers(model, owner, []);
-      }
-      trackedModels.clear();
     },
   };
 }

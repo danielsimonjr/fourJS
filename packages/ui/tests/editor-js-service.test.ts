@@ -15,6 +15,137 @@ import {
 } from "../src/editor/index.js";
 
 describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", () => {
+  it("renames a binding across scopes while preserving property names and shorthand keys", async () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
+    const source = [
+      "const name = 1;",
+      "user.name = { name, label: name, name: 2, [name]: name };",
+      "function f(name) { return { name }; }",
+      "{ const name = 2; user.name = name; }",
+      "const result = name;",
+    ].join("\n");
+    const model = modelRegistry.createModel(source, "javascript");
+    const { token } = new CancellationTokenSource();
+    expect(
+      await registry.provideRenameEdits(
+        model,
+        new Position(2, 7),
+        "nextName",
+        token,
+      ),
+    ).toBeNull();
+    const rename = await registry.provideRenameEdits(
+      model,
+      new Position(1, 8),
+      "nextName",
+      token,
+    );
+    model.applyEdits(rename!.edits.map(({ textEdit }) => textEdit));
+    expect(model.getValue()).toBe(
+      [
+        "const nextName = 1;",
+        "user.name = { name: nextName, label: nextName, name: 2, [nextName]: nextName };",
+        "function f(name) { return { name }; }",
+        "{ const name = 2; user.name = name; }",
+        "const result = nextName;",
+      ].join("\n"),
+    );
+    registration.dispose();
+  });
+
+  it("renames a destructured parameter without touching the outer binding or its property key", async () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
+    const model = modelRegistry.createModel(
+      "const name = 1;\nconst f = ({ name }) => ({ name });\nname;",
+      "javascript",
+    );
+    const edit = await registry.provideRenameEdits(
+      model,
+      new Position(2, 15),
+      "local",
+      new CancellationTokenSource().token,
+    );
+    model.applyEdits(edit!.edits.map(({ textEdit }) => textEdit));
+    expect(model.getValue()).toBe(
+      "const name = 1;\nconst f = ({ name: local }) => ({ name: local });\nname;",
+    );
+    registration.dispose();
+  });
+
+  it("keeps same-spelled TypeScript type and value bindings distinct", async () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
+    const model = modelRegistry.createModel(
+      "type Item = string;\nconst Item: Item = 'a';\nconsole.log(Item);",
+      "typescript",
+    );
+    const edit = await registry.provideRenameEdits(
+      model,
+      new Position(1, 7),
+      "Entry",
+      new CancellationTokenSource().token,
+    );
+    model.applyEdits(edit!.edits.map(({ textEdit }) => textEdit));
+    expect(model.getValue()).toBe(
+      "type Entry = string;\nconst Item: Entry = 'a';\nconsole.log(Item);",
+    );
+    registration.dispose();
+  });
+
+  it("keeps regex literals, strings and comments out of rename edits", async () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
+    const model = modelRegistry.createModel(
+      'let i = 1; const s = "i"; /* i */ const r = /i/g; i++;',
+      "javascript",
+    );
+    const rename = await registry.provideRenameEdits(
+      model,
+      new Position(1, 5),
+      "count",
+      new CancellationTokenSource().token,
+    );
+    model.applyEdits(rename!.edits.map(({ textEdit }) => textEdit));
+    expect(model.getValue()).toBe(
+      'let count = 1; const s = "i"; /* i */ const r = /i/g; count++;',
+    );
+    registration.dispose();
+  });
+
+  it.each([
+    "const r = /[)]/;",
+    "if (x) /\\(/.test(x);",
+    'x.replace(/"/g, "");',
+    "function f() {} /[)]/.test(s);",
+    "const ratio = function () {} / 2 / (divisor);",
+    "const result = count++ / 2 / (divisor);",
+    "const result = (count) / /[/]/.exec(s).length;",
+  ])("distinguishes regular expressions from division in %s", (source) => {
+    expect(analyzeJsText(source).markers).toEqual([]);
+  });
+
   it("analyzes valid JS/TS declarations, classes with methods, template literals, comments, and folding ranges", () => {
     const code = [
       "/* File header",

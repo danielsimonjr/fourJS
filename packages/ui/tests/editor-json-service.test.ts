@@ -8,6 +8,8 @@ import {
   MarkerSeverity,
   ModelRegistry,
   Position,
+  SnippetController,
+  SuggestController,
   SymbolKind,
   Uri,
   analyzeJsonText,
@@ -46,6 +48,108 @@ const sceneSchema: JsonSchemaNode = {
 };
 
 describe("@fourjs/ui/editor built-in JSON language service", () => {
+  async function acceptSchemaCompletion(
+    source: string,
+    label: string,
+  ): Promise<string> {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsonLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+      schema: {
+        properties: {
+          $schema: { type: "string" },
+          $ref: { type: "string" },
+          $id: { type: "string" },
+          'q"k\\$1}': { type: "string" },
+          "max-width": { type: "number" },
+          mode: { enum: ["a-b", 'high"q\\\n'] },
+        },
+      },
+    });
+    const offset = source.indexOf("|");
+    const model = modelRegistry.createModel(source.replace("|", ""), "json");
+    const suggest = new SuggestController(
+      model,
+      registry,
+      new SnippetController(),
+    );
+    const state = await suggest.trigger(model.getPositionAt(offset));
+    expect(state.items.map((item) => item.label)).toContain(label);
+    while (
+      suggest.getState().items[suggest.getState().selectedIndex]?.label !==
+      label
+    ) {
+      suggest.selectNext();
+    }
+    await suggest.acceptSelected();
+    suggest.dispose();
+    registration.dispose();
+    return model.getValue();
+  }
+
+  it.each(["$schema", "$ref", "$id"])(
+    "inserts literal snippet characters in the key %s",
+    async (key) => {
+      expect(await acceptSchemaCompletion("{|}", key)).toBe(
+        "{" + JSON.stringify(key) + ": }",
+      );
+    },
+  );
+
+  it.each([
+    ['{"max-wi|"}', "max-width", '{"max-width"}'],
+    ['{"max-|wiii":1}', "max-width", '{"max-width":1}'],
+    ['{"mode":"a-|"}', "a-b", '{"mode":"a-b"}'],
+  ])(
+    "replaces the entire quoted completion target in %s",
+    async (input, label, expected) => {
+      expect(await acceptSchemaCompletion(input, label)).toBe(expected);
+    },
+  );
+
+  it.each([
+    ["{|}", 'q"k\\$1}', '{"q\\"k\\\\$1}": }'],
+    ['{"|": 1}', 'q"k\\$1}', '{"q\\"k\\\\$1}": 1}'],
+    ['{"mode":"|"}', 'high"q\\\n', '{"mode":"high\\"q\\\\\\n"}'],
+  ])(
+    "JSON-escapes property names and enum values in %s",
+    async (input, label, expected) => {
+      expect(await acceptSchemaCompletion(input, label)).toBe(expected);
+    },
+  );
+
+  it("refreshes json markers when a model changes language", () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const markerService = new MarkerService();
+    const model = modelRegistry.createModel("{", "plaintext");
+    const active = modelRegistry.createModel("{", "json");
+    const registration = registerJsonLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService,
+    });
+    const markers = () =>
+      markerService.getModelMarkers({ resource: model.uri, owner: "json" });
+    modelRegistry.setModelLanguage(active, "plaintext");
+    expect
+      .soft(
+        markerService.getModelMarkers({ resource: active.uri, owner: "json" }),
+      )
+      .toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "json");
+    expect.soft(markers().length).toBeGreaterThan(0);
+    modelRegistry.setModelLanguage(model, "plaintext");
+    expect(markers()).toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "json");
+    expect(markers().length).toBeGreaterThan(0);
+    registration.dispose();
+    expect(markers()).toHaveLength(0);
+  });
+
   it("parses valid JSON into hierarchical DocumentSymbols with zero markers", () => {
     const text = `{
   "name": "Studio",

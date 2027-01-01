@@ -17,8 +17,8 @@ import {
   type ModelRegistry,
 } from "../model/model-registry.js";
 import { Range, type IRange } from "../model/primitives.js";
-import type { ITextModel } from "../model/text-model-types.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
+import { registerLanguageDiagnostics } from "./language-diagnostics.js";
 import type { FoldingRange } from "./folding-indent.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
@@ -73,7 +73,110 @@ const VOID_ELEMENTS = new Set([
   "wbr",
 ]);
 
-const RAW_TEXT_ELEMENTS = new Set(["script", "style"]);
+const RAW_TEXT_ELEMENTS = new Set(["script", "style", "textarea", "title"]);
+const PARAGRAPH_END_TAGS = new Set([
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "details",
+  "div",
+  "dl",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hgroup",
+  "hr",
+  "main",
+  "menu",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "search",
+  "section",
+  "table",
+  "ul",
+]);
+const OPTIONAL_END_BEFORE: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["p", PARAGRAPH_END_TAGS],
+  ["head", new Set(["body"])],
+  ["li", new Set(["li"])],
+  ["dt", new Set(["dt", "dd"])],
+  ["dd", new Set(["dt", "dd"])],
+  ["rt", new Set(["rt", "rp"])],
+  ["rp", new Set(["rt", "rp"])],
+  ["option", new Set(["option", "optgroup", "hr"])],
+  ["optgroup", new Set(["optgroup"])],
+  ["colgroup", new Set(["thead", "tbody", "tfoot", "tr"])],
+  ["thead", new Set(["tbody", "tfoot"])],
+  ["tbody", new Set(["tbody", "tfoot"])],
+  ["tr", new Set(["tr"])],
+  ["td", new Set(["td", "th"])],
+  ["th", new Set(["td", "th"])],
+]);
+const OPTIONAL_END_AT_PARENT_END = new Set([
+  "html",
+  "head",
+  "body",
+  "li",
+  "dd",
+  "rt",
+  "rp",
+  "option",
+  "optgroup",
+  "colgroup",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+]);
+const PARAGRAPH_END_REQUIRED_IN = new Set([
+  "a",
+  "audio",
+  "del",
+  "ins",
+  "map",
+  "noscript",
+  "video",
+]);
+const BLOCK_LAYOUT_ELEMENTS = new Set([
+  ...PARAGRAPH_END_TAGS,
+  "body",
+  "caption",
+  "col",
+  "colgroup",
+  "dd",
+  "dt",
+  "head",
+  "html",
+  "li",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+]);
+
+function canOmitEndTag(tag: string, parent?: string): boolean {
+  if (tag === "p")
+    return (
+      !parent ||
+      (!PARAGRAPH_END_REQUIRED_IN.has(parent) && !parent.includes("-"))
+    );
+  return OPTIONAL_END_AT_PARENT_END.has(tag);
+}
 const MAX_NESTING_DEPTH = 64;
 
 const STANDARD_HTML_TAGS: Readonly<Record<string, string>> = {
@@ -227,6 +330,7 @@ interface ParsedElement {
   readonly openNameStart: number;
   readonly openNameEnd: number;
   readonly openEnd: number;
+  closeStart?: number;
   closeNameStart?: number;
   closeNameEnd?: number;
   endOffset: number;
@@ -235,7 +339,14 @@ interface ParsedElement {
   readonly children: ParsedElement[];
 }
 
+interface DocumentTrivia {
+  readonly start: number;
+  readonly end: number;
+  readonly declaration: boolean;
+}
+
 interface ParseOutput {
+  readonly documentNodes: readonly (ParsedElement | DocumentTrivia)[];
   readonly roots: ParsedElement[];
   readonly markers: IMarkerData[];
   readonly starts: readonly number[];
@@ -249,6 +360,7 @@ function parseHtml(text: string): ParseOutput {
   const starts = buildLineStarts(text);
   const markers: IMarkerData[] = [];
   const roots: ParsedElement[] = [];
+  const documentNodes: (ParsedElement | DocumentTrivia)[] = [];
   const stack: ParsedElement[] = [];
 
   let i = 0;
@@ -268,6 +380,9 @@ function parseHtml(text: string): ParseOutput {
         });
         break;
       }
+      if (stack.length === 0) {
+        documentNodes.push({ start: i, end: close + 3, declaration: false });
+      }
       i = close + 3;
       continue;
     }
@@ -282,6 +397,9 @@ function parseHtml(text: string): ParseOutput {
           ...rangeFromOffsets(starts, i, text.length),
         });
         break;
+      }
+      if (stack.length === 0) {
+        documentNodes.push({ start: i, end: gt + 1, declaration: true });
       }
       i = gt + 1;
       continue;
@@ -305,6 +423,16 @@ function parseHtml(text: string): ParseOutput {
         });
         break;
       }
+      let matchingAncestor = stack.length - 1;
+      while (matchingAncestor >= 0 && stack[matchingAncestor].tag !== tag)
+        matchingAncestor--;
+      while (matchingAncestor >= 0 && matchingAncestor < stack.length - 1) {
+        const current = stack[stack.length - 1];
+        const parent = stack[stack.length - 2];
+        if (!canOmitEndTag(current.tag, parent.tag)) break;
+        current.endOffset = i;
+        stack.pop();
+      }
       const top = stack[stack.length - 1];
       if (!top) {
         markers.push({
@@ -313,6 +441,7 @@ function parseHtml(text: string): ParseOutput {
           ...rangeFromOffsets(starts, i, closeEnd),
         });
       } else if (top.tag === tag) {
+        top.closeStart = i;
         top.closeNameStart = nameStart;
         top.closeNameEnd = nameEnd;
         top.endOffset = closeEnd;
@@ -323,19 +452,14 @@ function parseHtml(text: string): ParseOutput {
           message: `Mismatched closing tag '</${tag}>'; expected '</${top.tag}>'.`,
           ...rangeFromOffsets(starts, i, closeEnd),
         });
-        // Pop matching ancestor if present to limit cascading errors
-        let matchIdx = -1;
-        for (let k = stack.length - 1; k >= 0; k--) {
-          if (stack[k].tag === tag) {
-            matchIdx = k;
-            break;
-          }
-        }
-        if (matchIdx >= 0) {
-          stack[matchIdx].closeNameStart = nameStart;
-          stack[matchIdx].closeNameEnd = nameEnd;
-          stack[matchIdx].endOffset = closeEnd;
-          stack.length = matchIdx;
+        // Pop the matching ancestor to limit cascading errors.
+        if (matchingAncestor >= 0) {
+          const matching = stack[matchingAncestor];
+          matching.closeStart = i;
+          matching.closeNameStart = nameStart;
+          matching.closeNameEnd = nameEnd;
+          matching.endOffset = closeEnd;
+          stack.length = matchingAncestor;
         }
       }
       i = closeEnd;
@@ -440,6 +564,15 @@ function parseHtml(text: string): ParseOutput {
         break;
       }
 
+      let implicitlyClosed = stack.length;
+      for (let k = stack.length - 1; k >= 0; k--) {
+        const current = stack[k];
+        if (OPTIONAL_END_BEFORE.get(current.tag)?.has(tag))
+          implicitlyClosed = k;
+        else if (!canOmitEndTag(current.tag, stack[k - 1]?.tag)) break;
+      }
+      while (stack.length > implicitlyClosed)
+        stack.pop()!.endOffset = openStart;
       const isVoid = selfClosing || VOID_ELEMENTS.has(tag);
       const element: ParsedElement = {
         tag,
@@ -454,12 +587,15 @@ function parseHtml(text: string): ParseOutput {
       };
       const parent = stack[stack.length - 1];
       if (parent) parent.children.push(element);
-      else roots.push(element);
+      else {
+        roots.push(element);
+        documentNodes.push(element);
+      }
 
       if (RAW_TEXT_ELEMENTS.has(tag) && !selfClosing) {
-        const closePattern = new RegExp(`</${tag}\\s*>`, "i");
-        const rest = text.slice(j);
-        const match = closePattern.exec(rest);
+        const closePattern = new RegExp(`</${tag}\\s*>`, "gi");
+        closePattern.lastIndex = j;
+        const match = closePattern.exec(text);
         if (!match) {
           markers.push({
             severity: MarkerSeverity.Error,
@@ -468,7 +604,8 @@ function parseHtml(text: string): ParseOutput {
           });
           break;
         }
-        const closeStart = j + match.index;
+        const closeStart = match.index;
+        element.closeStart = closeStart;
         element.closeNameStart = closeStart + 2;
         element.closeNameEnd = closeStart + 2 + tag.length;
         element.endOffset = closeStart + match[0].length;
@@ -494,7 +631,12 @@ function parseHtml(text: string): ParseOutput {
     i++;
   }
 
-  for (const unclosed of stack) {
+  for (let index = stack.length - 1; index >= 0; index--) {
+    const unclosed = stack[index];
+    if (canOmitEndTag(unclosed.tag, stack[index - 1]?.tag)) {
+      unclosed.endOffset = text.length;
+      continue;
+    }
     markers.push({
       severity: MarkerSeverity.Error,
       message: `Unclosed HTML element '<${unclosed.tag}>'.`,
@@ -502,7 +644,7 @@ function parseHtml(text: string): ParseOutput {
     });
   }
 
-  return { roots, markers, starts };
+  return { roots, documentNodes, markers, starts };
 }
 
 function elementDetail(el: ParsedElement): string {
@@ -542,128 +684,91 @@ export function analyzeHtmlText(text: string): HtmlAnalysisResult {
   };
 }
 
-interface FormatToken {
-  readonly kind:
-    "open" | "close" | "void" | "comment" | "doctype" | "raw" | "text";
-  readonly text: string;
-  readonly tag?: string;
-}
-
-function tokenizeForFormat(text: string): FormatToken[] {
-  const tokens: FormatToken[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const lt = text.indexOf("<", i);
-    if (lt < 0) {
-      const t = text.slice(i).trim();
-      if (t) tokens.push({ kind: "text", text: t });
-      break;
-    }
-    if (lt > i) {
-      const t = text.slice(i, lt).trim();
-      if (t) tokens.push({ kind: "text", text: t });
-    }
-    i = lt;
-    if (text.startsWith("<!--", i)) {
-      const close = text.indexOf("-->", i + 4);
-      const end = close + 3;
-      tokens.push({ kind: "comment", text: text.slice(i, end).trim() });
-      i = end;
-      continue;
-    }
-    if (text[i + 1] === "!") {
-      const gt = text.indexOf(">", i + 2);
-      tokens.push({ kind: "doctype", text: text.slice(i, gt + 1).trim() });
-      i = gt + 1;
-      continue;
-    }
-    if (text[i + 1] === "/") {
-      const gt = text.indexOf(">", i + 2);
-      const raw = text.slice(i, gt + 1).trim();
-      const tag = /^<\/([a-zA-Z0-9:_-]+)/.exec(raw)?.[1].toLowerCase() ?? "";
-      tokens.push({ kind: "close", text: raw, tag });
-      i = gt + 1;
-      continue;
-    }
-    // Opening tag: scan respecting quoted attribute values
-    let j = i + 1;
-    while (j < text.length && text[j] !== ">") {
-      if (text[j] === '"' || text[j] === "'") {
-        const q = text[j];
-        const endQ = text.indexOf(q, j + 1);
-        j = endQ >= 0 ? endQ + 1 : text.length;
-      } else {
-        j++;
-      }
-    }
-    const raw = text.slice(i, j + 1).trim();
-    const tag = /^<([a-zA-Z0-9:_-]+)/.exec(raw)?.[1].toLowerCase() ?? "";
-    const selfClosing = raw.endsWith("/>") || VOID_ELEMENTS.has(tag);
-    if (RAW_TEXT_ELEMENTS.has(tag) && !selfClosing) {
-      const closePattern = new RegExp(`</${tag}\\s*>`, "i");
-      const match = closePattern.exec(text.slice(j + 1));
-      if (match) {
-        const end = j + 1 + match.index + match[0].length;
-        tokens.push({ kind: "raw", text: text.slice(i, end), tag });
-        i = end;
-        continue;
-      }
-    }
-    tokens.push({
-      kind: selfClosing ? "void" : "open",
-      text: raw,
-      tag,
-    });
-    i = j + 1;
-  }
-  return tokens;
-}
-
-/** Deterministically format valid HTML5 text. Returns `null` on syntax errors. */
+/** Deterministically format valid HTML5 text. Returns null on syntax errors. */
 export function formatHtmlText(
   text: string,
   options: HtmlFormatOptions = {},
 ): string | null {
-  const check = analyzeHtmlText(text);
-  if (!check.valid) return null;
-  const tabSize = options.tabSize ?? 2;
-  const indentUnit =
-    options.insertSpaces === false ? "\t" : " ".repeat(tabSize);
-  const tokens = tokenizeForFormat(text);
-  const lines: string[] = [];
-  let depth = 0;
+  const { documentNodes, markers } = parseHtml(text);
+  if (markers.some((marker) => marker.severity === MarkerSeverity.Error))
+    return null;
+  const indent =
+    options.insertSpaces === false ? "\t" : " ".repeat(options.tabSize ?? 2);
+  const eol = /\r\n|\r|\n/.exec(text)?.[0] ?? "\n";
+  const output: string[] = [];
 
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    const next = tokens[i + 1];
-    const next2 = tokens[i + 2];
-    // Collapse simple inline <tag>text</tag> onto one line
+  const blockLayout = (node: ParsedElement | DocumentTrivia) =>
+    "tag" in node ? BLOCK_LAYOUT_ELEMENTS.has(node.tag) : node.declaration;
+  const spacing = (
+    start: number,
+    end: number,
+    breakLine: boolean,
+    depth: number,
+  ) => {
+    const gap = text.slice(start, end);
+    output.push(
+      breakLine && /^[\t\n\f\r ]*$/.test(gap)
+        ? eol + indent.repeat(depth)
+        : gap,
+    );
+  };
+  const renderChildren = (
+    nodes: readonly (ParsedElement | DocumentTrivia)[],
+    start: number,
+    end: number,
+    depth: number,
+    blockParent: boolean,
+  ): void => {
+    let previous = start;
+    let previousBlock = false;
+    let previousImplicitEnd = false;
+    for (const [index, node] of nodes.entries()) {
+      const block = blockLayout(node);
+      const nodeStart = "tag" in node ? node.openStart : node.start;
+      const breakLine =
+        index === 0 ? blockParent && block : previousBlock || block;
+      spacing(previous, nodeStart, breakLine && !previousImplicitEnd, depth);
+      if ("tag" in node) {
+        renderElement(node, depth);
+        previous = node.endOffset;
+      } else {
+        output.push(text.slice(node.start, node.end));
+        previous = node.end;
+      }
+      previousBlock = block;
+      // Whitespace before an implicit end tag belongs to the element's content.
+      previousImplicitEnd =
+        "tag" in node && !node.selfClosing && node.closeStart === undefined;
+    }
+    spacing(
+      previous,
+      end,
+      blockParent && previousBlock && !previousImplicitEnd,
+      Math.max(0, depth - 1),
+    );
+  };
+  const renderElement = (node: ParsedElement, depth: number): void => {
     if (
-      tok.kind === "open" &&
-      next?.kind === "text" &&
-      next2?.kind === "close" &&
-      next2.tag === tok.tag
+      node.children.length === 0 ||
+      node.tag === "pre" ||
+      !blockLayout(node)
     ) {
-      lines.push(
-        `${indentUnit.repeat(depth)}${tok.text}${next.text}${next2.text}`,
-      );
-      i += 2;
-      continue;
+      output.push(text.slice(node.openStart, node.endOffset));
+      return;
     }
-    if (tok.kind === "open" && next?.kind === "close" && next.tag === tok.tag) {
-      lines.push(`${indentUnit.repeat(depth)}${tok.text}${next.text}`);
-      i += 1;
-      continue;
-    }
-    if (tok.kind === "close") {
-      depth = Math.max(0, depth - 1);
-      lines.push(`${indentUnit.repeat(depth)}${tok.text}`);
-      continue;
-    }
-    lines.push(`${indentUnit.repeat(depth)}${tok.text}`);
-    if (tok.kind === "open") depth++;
-  }
-  return lines.join("\n");
+    const contentEnd = node.closeStart ?? node.endOffset;
+    output.push(text.slice(node.openStart, node.openEnd));
+    renderChildren(
+      node.children,
+      node.openEnd,
+      contentEnd,
+      depth + 1,
+      node.closeStart !== undefined,
+    );
+    output.push(text.slice(contentEnd, node.endOffset));
+  };
+  renderChildren(documentNodes, 0, text.length, 0, false);
+  return output.join("");
 }
 
 function collectFolds(
@@ -707,37 +812,14 @@ export function registerHtmlLanguageFeatures(
   const markerService = options.markerService ?? getDefaultMarkerService();
   const owner = options.markerOwner ?? "html";
   const disposables: EditorDisposable[] = [];
-  const trackedModels = new Map<
-    string,
-    { model: ITextModel; sub: EditorDisposable }
-  >();
-
-  const validateModel = (model: ITextModel): void => {
-    if (model.getLanguageId() !== "html") return;
-    const { markers } = analyzeHtmlText(model.getValue());
-    markerService.setModelMarkers(model, owner, markers);
-  };
-
-  const trackModel = (model: ITextModel): void => {
-    const key = model.uri.toString();
-    if (trackedModels.has(key) || model.getLanguageId() !== "html") return;
-    validateModel(model);
-    const sub = model.onDidChangeContent(() => validateModel(model));
-    trackedModels.set(key, { model, sub });
-  };
-
-  for (const existing of modelRegistry.getModels()) trackModel(existing);
-  disposables.push(modelRegistry.onDidCreateModel((m) => trackModel(m)));
   disposables.push(
-    modelRegistry.onWillDisposeModel((m) => {
-      const key = m.uri.toString();
-      const entry = trackedModels.get(key);
-      if (entry) {
-        entry.sub.dispose();
-        trackedModels.delete(key);
-      }
-      markerService.setModelMarkers(m, owner, []);
-    }),
+    registerLanguageDiagnostics(
+      modelRegistry,
+      markerService,
+      owner,
+      (languageId) => languageId === "html",
+      (text) => analyzeHtmlText(text).markers,
+    ),
   );
 
   disposables.push(
@@ -1032,11 +1114,6 @@ export function registerHtmlLanguageFeatures(
     dispose(): void {
       for (const d of disposables) d.dispose();
       disposables.length = 0;
-      for (const { model, sub } of trackedModels.values()) {
-        sub.dispose();
-        markerService.setModelMarkers(model, owner, []);
-      }
-      trackedModels.clear();
     },
   };
 }

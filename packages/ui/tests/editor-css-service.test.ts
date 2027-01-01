@@ -14,6 +14,92 @@ import {
 } from "../src/editor/index.js";
 
 describe("built-in CSS language service (@fourjs/ui/editor)", () => {
+  it("keeps data URLs and their embedded delimiters intact", () => {
+    const value = "url(data:image/svg+xml;utf8,<svg><!--{}--></svg>)";
+    const formatted = formatCssText(".i{background:" + value + "}");
+    expect(formatted).toContain(value);
+    expect(formatCssText(formatted!)).toBe(formatted);
+  });
+
+  it.each([
+    ["@page :first", "margin:1cm"],
+    ["@supports selector(a:hover)", "a{color:red}"],
+    ["@scope (.a:hover)", "a{color:red}"],
+    ["@media (width:400px)", "a{color:red}"],
+  ])("keeps the at-rule prelude %s intact", (prelude, body) => {
+    const formatted = formatCssText(prelude + "{" + body + "}");
+    expect(formatted).toContain(prelude + " {");
+    expect(formatCssText(formatted!)).toBe(formatted);
+  });
+
+  it("preserves selector whitespace and quoted attribute values", () => {
+    const selector = '[title="a  b"]  >  .item';
+    expect(formatCssText(selector + "{color:red}")).toContain(selector + " {");
+  });
+
+  it.each([
+    ["a\\;b{color:red}", "a\\;b"],
+    ["a\\{b{color:red}", "a\\{b"],
+    ["a\\ {color:red}", "a\\ "],
+    [":root{--a:{x:y; q: z};}", "{x:y; q: z}"],
+    [":root{--a:{x:y; q: z} }", "{x:y; q: z} }"],
+  ])(
+    "keeps escaped delimiters and custom property blocks in %s",
+    (source, preserved) => {
+      const formatted = formatCssText(source);
+      expect(formatted).not.toBeNull();
+      expect(formatted).toContain(preserved);
+      expect(analyzeCssText(formatted!).valid).toBe(true);
+      expect(formatCssText(formatted!)).toBe(formatted);
+    },
+  );
+
+  it.each(["\n", "\r\n"])("preserves CSS final line endings %j", (eol) => {
+    const formatted = formatCssText("a{color:red}" + eol);
+    expect(formatted?.endsWith("}" + eol)).toBe(true);
+    expect(formatCssText(formatted!)).toBe(formatted);
+  });
+
+  it("only offers color swatches for unquoted, non-URL values", () => {
+    const source =
+      'p{background:url(icons.svg#abc) #123; content:"#fff red"; color:rgb(1, 2, 3)}';
+    const colors = analyzeCssText(source).colors;
+    expect(
+      colors.map(({ range }) =>
+        source.slice(range.startColumn - 1, range.endColumn - 1),
+      ),
+    ).toEqual(["#123", "rgb(1, 2, 3)"]);
+  });
+
+  it("refreshes css markers when a model changes language", () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const markerService = new MarkerService();
+    const model = modelRegistry.createModel("a{", "plaintext");
+    const active = modelRegistry.createModel("a{", "css");
+    const registration = registerCssLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService,
+    });
+    const markers = () =>
+      markerService.getModelMarkers({ resource: model.uri, owner: "css" });
+    modelRegistry.setModelLanguage(active, "plaintext");
+    expect
+      .soft(
+        markerService.getModelMarkers({ resource: active.uri, owner: "css" }),
+      )
+      .toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "css");
+    expect.soft(markers().length).toBeGreaterThan(0);
+    modelRegistry.setModelLanguage(model, "plaintext");
+    expect(markers()).toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "css");
+    expect(markers().length).toBeGreaterThan(0);
+    registration.dispose();
+    expect(markers()).toHaveLength(0);
+  });
+
   it("analyzes valid CSS rules, nested at-rules, custom properties, and colors", () => {
     const css = [
       "/* Theme */",
@@ -85,12 +171,12 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
         "/* hdr */",
         ".btn {",
         "  color: #fff;",
-        "  display: flex;",
+        "  display: flex",
         "}",
-        "@media (min-width: 400px) {",
+        "@media (min-width:400px) {",
         "  .btn {",
         "    padding: 8px;",
-        "    margin: 0;",
+        "    margin: 0",
         "  }",
         "}",
       ].join("\n"),
@@ -99,7 +185,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
       tabSize: 4,
       insertSpaces: false,
     });
-    expect(tabs).toBe(".a {\n\tcolor: red;\n}");
+    expect(tabs).toBe(".a {\n\tcolor: red\n}");
     expect(formatCssText(".a { color: red;")).toBeNull();
     expect(formatCssText("/* unclosed")).toBeNull();
   });

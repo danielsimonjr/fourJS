@@ -33,6 +33,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
 
 - Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.
+- Rename JavaScript and TypeScript bindings by scope, preserve shorthand property keys, and recognize regular-expression literals in syntax diagnostics.
 
 ### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
 
@@ -42,6 +43,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-30 — Built-in HTML5 language service in `@fourjs/ui/editor`
 
 - Add `analyzeHtmlText`, `formatHtmlText`, and `registerHtmlLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live HTML5 syntax/duplicate-attribute diagnostics (with nesting-depth guard), hierarchical outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic formatting, hover docs, and tag/closing-tag/attribute/value completions without external workers.
+- Preserve inline spacing, whitespace-sensitive elements, and the final line ending during formatting, accept optional end tags, and refresh diagnostics when the model language changes.
 
 ### 2026-12-30 — Editor CPU path tracer sprites, lines, point clouds and Object JSON CubeTexture conversion
 
@@ -51,6 +53,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-30 — Built-in CSS language service in `@fourjs/ui/editor`
 
 - Add `analyzeCssText`, `formatCssText`, and `registerCssLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live CSS syntax/duplicate/unknown-property diagnostics, outline symbols, document color detection and hex/`rgb()`/`rgba()` presentations, deterministic formatting, hover docs, and property/value/at-rule completions without external workers.
+- Preserve CSS selectors, at-rule preludes, URLs, escapes, custom property values, and the final line ending during formatting, skip strings and URLs for color swatches, and refresh diagnostics when the model language changes.
 
 ### 2026-12-30 — Editor animated MD2 clips, companion skins and OBJ + MTL export
 
@@ -66,6 +69,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JSON syntax/schema markers, duplicate-key warnings, outline symbols, formatting, hover documentation, and schema-aware completions without external workers.
 - `formatJsonText` changes only whitespace. Numbers, strings, key order and duplicate keys keep their source text.
+- Insert escaped schema keys and enum values across the full quoted completion range, and refresh diagnostics when the model language changes.
 
 ### 2026-12-30 — Physical scattering layers in the editor CPU path tracer
 

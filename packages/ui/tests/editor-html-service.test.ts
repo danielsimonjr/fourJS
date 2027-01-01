@@ -14,6 +14,82 @@ import {
 } from "../src/editor/index.js";
 
 describe("built-in HTML language service (@fourjs/ui/editor)", () => {
+  it.each([
+    "<pre>  first\n  second  </pre>",
+    "<pre>a <b>b</b> c\n</pre>",
+    "<textarea>  keep\n</textarea>",
+    '<script>const s = "</p>  ";\n</script>',
+    '<style>a::after{content:"  "}</style>',
+  ])("preserves whitespace-sensitive elements in %j", (element) => {
+    const formatted = formatHtmlText("<div>" + element + "</div>");
+    expect(formatted).toContain(element);
+    expect(formatHtmlText(formatted!)).toBe(formatted);
+  });
+
+  it.each([
+    "<p><b>Hello</b>, world</p>",
+    "<p><b>a</b><i>b</i></p>",
+    "<p>Hello  <b>big</b>\n world</p>",
+    "<p>a < b</p>",
+    "<span>a</span><span>b</span>",
+  ])("preserves inline and text spacing in %j", (fragment) => {
+    expect(formatHtmlText(fragment)).toBe(fragment);
+  });
+
+  it.each(["\n", "\r\n"])("preserves HTML final line endings %j", (eol) => {
+    const input = "<div><p>x</p></div>" + eol;
+    const formatted = formatHtmlText(input);
+    expect(formatted?.endsWith("</div>" + eol)).toBe(true);
+    expect(formatHtmlText(formatted!)).toBe(formatted);
+  });
+
+  it.each([
+    ["<ul><li>One<li>Two</ul>", ["li", "li"]],
+    ["<p>a<p>b</p>", []],
+    ["<textarea>Use <b> for bold</textarea>", []],
+  ] as const)(
+    "accepts valid optional end tags and textarea text in %s",
+    (input, children) => {
+      const result = analyzeHtmlText(input);
+      expect(result.markers).toEqual([]);
+      expect(result.symbols[0].children?.map(({ name }) => name) ?? []).toEqual(
+        children,
+      );
+      const formatted = formatHtmlText(input);
+      expect(formatted).not.toBeNull();
+      expect(formatHtmlText(formatted!)).toBe(formatted);
+    },
+  );
+
+  it("refreshes html markers when a model changes language", () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const markerService = new MarkerService();
+    const model = modelRegistry.createModel("<div>", "plaintext");
+    const active = modelRegistry.createModel("<div>", "html");
+    const registration = registerHtmlLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService,
+    });
+    const markers = () =>
+      markerService.getModelMarkers({ resource: model.uri, owner: "html" });
+    modelRegistry.setModelLanguage(active, "plaintext");
+    expect
+      .soft(
+        markerService.getModelMarkers({ resource: active.uri, owner: "html" }),
+      )
+      .toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "html");
+    expect.soft(markers().length).toBeGreaterThan(0);
+    modelRegistry.setModelLanguage(model, "plaintext");
+    expect(markers()).toHaveLength(0);
+    modelRegistry.setModelLanguage(model, "html");
+    expect(markers().length).toBeGreaterThan(0);
+    registration.dispose();
+    expect(markers()).toHaveLength(0);
+  });
+
   it("analyzes valid HTML5 documents, void elements, comments, raw script/style, and nested symbols", () => {
     const html = [
       "<!DOCTYPE html>",
@@ -80,10 +156,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
         "<!-- hdr -->",
         '<div id="x">',
         "  <p>Hello</p>",
-        "  <br>",
-        '  <img src="a.png">',
-        "  <span>world</span>",
-        "</div>",
+        '  <br><img src="a.png"><span>world</span></div>',
       ].join("\n"),
     );
 
