@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add 12 native-backed Three.js r187 add-on compatibility routes: `interaction/InteractionManager.js`, `lighting/LightProbeGrid.js`, `lighting/LightProbeGridWebGL.js`, `lighting/LightProbeGridUtils.js`, `helpers/LightProbeGridHelper.js`, `helpers/LightProbeGridHelperWebGL.js`, `lights/RectAreaLightUniformsLib.js`, `lights/RectAreaLightTexturesLib.js`, `lights/SunLight.js`, `lights/SunLightShadow.js`, `physics/RapierPhysics.js`, and `helpers/RapierHelper.js`.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

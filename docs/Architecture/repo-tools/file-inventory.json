@@ -1,12 +1,12 @@
 {
-  "totalFiles": 4478,
+  "totalFiles": 4479,
   "byDisposition": {
     "reachable": 1426,
     "build-entry": 121,
     "test-only": 4,
     "orphan": 12,
     "test": 2632,
-    "tool": 73,
+    "tool": 74,
     "config": 22,
     "bench": 33,
     "example": 155
@@ -17,10 +17,10 @@
     "config": 22,
     "tests": 2632,
     "src": 1563,
-    "tools": 73
+    "tools": 74
   },
   "byPackage": {
-    "(root)": 1282,
+    "(root)": 1283,
     "@fourjs/animation": 81,
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
@@ -5074,7 +5074,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 503
+      "loc": 504
     },
     {
       "file": "packages/core/tests/radix-sort.test.ts",
@@ -14608,7 +14608,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 137
+      "loc": 139
     },
     {
       "file": "packages/math/tests/color-tuple-recipes.test.mjs",
@@ -14636,7 +14636,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 86
+      "loc": 87
     },
     {
       "file": "packages/math/tests/coordinates.test.ts",
@@ -31201,6 +31201,13 @@
       "loc": 101
     },
     {
+      "file": "tools/reference/expect-srgb-close.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 39
+    },
+    {
       "file": "tools/reference/inflate.mjs",
       "package": "(root)",
       "area": "tools",
@@ -31261,7 +31268,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2787
+      "loc": 2825
     },
     {
       "file": "tools/render-guides.mjs",
