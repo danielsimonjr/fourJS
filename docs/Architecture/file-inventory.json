@@ -19030,7 +19030,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 337
+      "loc": 333
     },
     {
       "file": "packages/ui/src/browser.ts",
@@ -19632,7 +19632,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 410
+      "loc": 427
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -19982,7 +19982,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 255
+      "loc": 346
     },
     {
       "file": "packages/ui/tests/panel.test.ts",

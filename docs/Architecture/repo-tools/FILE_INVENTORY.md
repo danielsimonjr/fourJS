@@ -3280,7 +3280,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/text/tests/vertical-alignment.test.ts`                        | @fourjs/text           | tests      | test        |   142 |
 | `packages/text/tests/wrapping.test.ts`                                  | @fourjs/text           | tests      | test        |   242 |
 | `packages/ui/src/accessibility.ts`                                      | @fourjs/ui             | src        | reachable   |   605 |
-| `packages/ui/src/animation-clip-player.ts`                              | @fourjs/ui             | src        | reachable   |   336 |
+| `packages/ui/src/animation-clip-player.ts`                              | @fourjs/ui             | src        | reachable   |   332 |
 | `packages/ui/src/browser.ts`                                            | @fourjs/ui             | src        | reachable   |   921 |
 | `packages/ui/src/button.ts`                                             | @fourjs/ui             | src        | reachable   |   186 |
 | `packages/ui/src/canvas-view.ts`                                        | @fourjs/ui             | src        | reachable   |   164 |
@@ -3366,7 +3366,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/index.ts`                                              | @fourjs/ui             | src        | build-entry |   216 |
 | `packages/ui/src/keyboard.ts`                                           | @fourjs/ui             | src        | reachable   |   292 |
 | `packages/ui/src/label.ts`                                              | @fourjs/ui             | src        | reachable   |   473 |
-| `packages/ui/src/light-rig.ts`                                          | @fourjs/ui             | src        | reachable   |   409 |
+| `packages/ui/src/light-rig.ts`                                          | @fourjs/ui             | src        | reachable   |   426 |
 | `packages/ui/src/numbers.ts`                                            | @fourjs/ui             | src        | reachable   |   100 |
 | `packages/ui/src/panel.ts`                                              | @fourjs/ui             | src        | reachable   |   422 |
 | `packages/ui/src/progress.ts`                                           | @fourjs/ui             | src        | reachable   |   188 |
@@ -3416,7 +3416,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/image.test.ts`                                       | @fourjs/ui             | tests      | test        |    82 |
 | `packages/ui/tests/keyboard.test.ts`                                    | @fourjs/ui             | tests      | test        |   444 |
 | `packages/ui/tests/label.test.ts`                                       | @fourjs/ui             | tests      | test        |   262 |
-| `packages/ui/tests/lighting-environment-animation-widgets.test.ts`      | @fourjs/ui             | tests      | test        |   254 |
+| `packages/ui/tests/lighting-environment-animation-widgets.test.ts`      | @fourjs/ui             | tests      | test        |   345 |
 | `packages/ui/tests/panel.test.ts`                                       | @fourjs/ui             | tests      | test        |   441 |
 | `packages/ui/tests/progress.test.ts`                                    | @fourjs/ui             | tests      | test        |   164 |
 | `packages/ui/tests/radio.test.ts`                                       | @fourjs/ui             | tests      | test        |   301 |
@@ -4523,7 +4523,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2787 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2825 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |

@@ -22504,7 +22504,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 336
+      "loc": 332
     },
     {
       "file": "packages/ui/src/browser.ts",
@@ -23106,7 +23106,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 409
+      "loc": 426
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -23456,7 +23456,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 254
+      "loc": 345
     },
     {
       "file": "packages/ui/tests/panel.test.ts",
@@ -31205,7 +31205,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 2787
+      "loc": 2825
     },
     {
       "file": "tools/render-guides.mjs",
