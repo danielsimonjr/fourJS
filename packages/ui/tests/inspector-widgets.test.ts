@@ -3,6 +3,7 @@ import {
   ColorPicker,
   NumberInput,
   TreeView,
+  type ColorPickerState,
   type TreeNodeItem,
 } from "../src/index.js";
 
@@ -111,7 +112,7 @@ describe("NumberInput", () => {
 
     const altDown = keyEvent(input, "ArrowDown", { alt: true });
     input.emit("keydown", altDown as never);
-    expect(input.value).toBe(7.5); // step 0.5 snaps 7.45 back to 7.5
+    expect(input.value).toBeCloseTo(7.45, 9); // 0.1 of the 0.5 step
 
     const continuous = new NumberInput({ value: 5, step: 0, precision: 3 });
     continuous.emit(
@@ -144,6 +145,18 @@ describe("NumberInput", () => {
     input.scrubBy(3);
     expect(input.value).toBe(5.5); // 4 + 3 * 0.5 * 1
     expect(() => input.scrubBy(Number.NaN)).toThrow(RangeError);
+
+    // Deltas below half a step add up, and a bound does not store the overshoot.
+    const slow = new NumberInput({ step: 1, max: 3, scrubSensitivity: 0.1 });
+    for (let i = 0; i < 10; i++) slow.scrubBy(1);
+    expect(slow.value).toBe(1);
+    slow.scrubBy(500);
+    expect(slow.value).toBe(3);
+    slow.scrubBy(-10);
+    expect(slow.value).toBe(2);
+    slow.value = 0;
+    slow.scrubBy(4);
+    expect(slow.value).toBe(0);
 
     // Text commit (with and without unit suffix)
     const metered = new NumberInput({ value: 0, min: 0, max: 20, unit: "m" });
@@ -460,5 +473,90 @@ describe("TreeView", () => {
     expect(tree.selectedId).toBe("scene");
     tree.activate("scene");
     expect(onActivate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("inspector widget change reports", () => {
+  it("redraws for every color change and keeps the value event for the packed color", () => {
+    const changes: [ColorPickerState, ColorPickerState][] = [];
+    const picker = new ColorPicker({
+      hex: "#ff0000",
+      onColorChange: (current, previous) => changes.push([current, previous]),
+    });
+    const packed: [number, number][] = [];
+    picker.on("uivaluechange", (e) => packed.push([e.previous, e.current]));
+
+    picker.setHsv(0, 1, 1, 0.5);
+    expect(packed).toEqual([]);
+    expect(changes[0][1].alpha).toBe(1);
+    expect(changes[0][0].alpha).toBe(0.5);
+
+    picker.setHsv(240, 0, 1);
+    expect(packed).toEqual([[0xff0000, 0xffffff]]);
+    const version = picker.accessibilityVersion;
+    picker.setHex("#ffffff");
+    expect(picker.hue).toBe(0);
+    expect(picker.accessibilityVersion).toBeGreaterThan(version);
+    expect(packed).toHaveLength(1);
+    expect(changes).toHaveLength(3);
+    picker.setHex("#ffffff");
+    expect(changes).toHaveLength(3);
+  });
+
+  it("reports a selection that a new model removes", () => {
+    const onSelect = vi.fn();
+    const tree = new TreeView({ items: [{ id: "a", label: "A" }], onSelect });
+    tree.select("a");
+    tree.setItems([{ id: "a", label: "A2" }]);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    tree.setItems([{ id: "b", label: "B" }]);
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it("moves right only to an enabled direct child", () => {
+    const tree = new TreeView({
+      items: [
+        {
+          id: "root",
+          label: "Root",
+          expanded: true,
+          children: [
+            {
+              id: "off",
+              label: "Off",
+              disabled: true,
+              expanded: true,
+              children: [{ id: "deep", label: "Deep" }],
+            },
+          ],
+        },
+        { id: "sibling", label: "Sibling" },
+      ],
+    });
+    tree.select("root");
+    tree.emit("keydown", keyEvent(tree, "ArrowRight") as never);
+    expect(tree.selectedId).toBe("root");
+  });
+
+  it("reads each label once for a filter", () => {
+    let reads = 0;
+    let item: TreeNodeItem = { id: "leaf", label: "needle" };
+    for (let i = 0; i < 50; i++) {
+      const child = item;
+      item = {
+        id: `n${String(i)}`,
+        get label() {
+          reads++;
+          return "branch";
+        },
+        children: [child],
+      };
+    }
+    const tree = new TreeView({ items: [item] });
+    reads = 0;
+    tree.setFilter("needle");
+    expect(tree.visibleRows).toHaveLength(51);
+    expect(reads).toBe(50);
   });
 });

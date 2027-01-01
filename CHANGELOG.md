@@ -11,6 +11,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Reusable scene-inspector widgets in `@fourjs/ui`
 
 - Add `NumberInput`, `ColorPicker`, and `TreeView` widgets to `@fourjs/ui` with numeric scrubbing/stepping, `@fourjs/math`-backed HSV/RGB/Hex conversion, polar wheel & SV square local-coordinate mapping, ancestor-preserving tree filtering, and WAI-ARIA keyboard navigation.
+- The accessibility mirror projects the value of `NumberInput` and `ColorPicker` and one `treeitem` for each visible `TreeView` row. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`. Its `uivaluechange` event reports only packed color changes.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

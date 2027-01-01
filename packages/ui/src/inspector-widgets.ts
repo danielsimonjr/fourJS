@@ -16,7 +16,12 @@ import {
 } from "@fourjs/math";
 
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  type UIWidgetOptions,
+  type WidgetAccessibilityItem,
+  type WidgetAccessibilityValue,
+} from "./widget.js";
 
 /** Construction options for {@link NumberInput}. */
 export interface NumberInputOptions extends UIWidgetOptions {
@@ -69,6 +74,8 @@ export class NumberInput extends UIWidget {
   readonly unit: string;
   readonly scrubSensitivity: number;
   #value: number;
+  /** The unsnapped drag position, and the value that it resolved to. */
+  #scrub = { target: 0, value: Number.NaN };
 
   constructor(options: NumberInputOptions = {}) {
     super({ focusable: true, role: "spinbutton", ...options });
@@ -119,7 +126,11 @@ export class NumberInput extends UIWidget {
 
   set value(next: number) {
     requireFinite("NumberInput", "value", next);
-    const resolved = clampAndSnapNumber(next, this.min, this.max, this.step);
+    this.#resolve(next, this.step);
+  }
+
+  #resolve(next: number, step: number): void {
+    const resolved = clampAndSnapNumber(next, this.min, this.max, step);
     if (resolved === this.#value) return;
     const previous = this.#value;
     this.#value = resolved;
@@ -138,12 +149,30 @@ export class NumberInput extends UIWidget {
     return `${this.#value.toFixed(this.precision)}${this.unit}`;
   }
 
-  /** Adjusts the value by a pointer drag delta in logical pixels. */
+  /** The value, its finite bounds and {@link NumberInput.formattedValue}. */
+  override get accessibilityValue(): WidgetAccessibilityValue {
+    return {
+      min: Number.isFinite(this.min) ? this.min : undefined,
+      max: Number.isFinite(this.max) ? this.max : undefined,
+      now: this.#value,
+      text: this.formattedValue,
+    };
+  }
+
+  /**
+   * Adjusts the value by a pointer drag delta in logical pixels. Deltas smaller
+   * than one step add up over successive calls.
+   */
   scrubBy(deltaPixels: number): void {
     requireFinite("NumberInput", "deltaPixels", deltaPixels);
     if (this.disabled || !this.enabled || this.disposed) return;
     const unitStep = this.step > 0 ? this.step : 0.1;
-    this.value = this.#value + deltaPixels * unitStep * this.scrubSensitivity;
+    const scrub = this.#scrub;
+    const start = scrub.value === this.#value ? scrub.target : this.#value;
+    const target = start + deltaPixels * unitStep * this.scrubSensitivity;
+    scrub.target = Math.min(this.max, Math.max(this.min, target));
+    this.value = scrub.target;
+    scrub.value = this.#value;
   }
 
   /** Parses committed user text (ignoring a trailing unit suffix) and updates value. */
@@ -167,11 +196,13 @@ export class NumberInput extends UIWidget {
     if (ctrl || meta) return;
     const baseStep = this.step > 0 ? this.step : 1;
     const scale = shift ? 10 : alt ? 0.1 : 1;
+    // Alt moves on a grid that is ten times finer.
+    const step = alt && !shift ? this.step * 0.1 : this.step;
     const key = event.key;
     if (key === "ArrowUp") {
-      this.value = this.#value + baseStep * scale;
+      this.#resolve(this.#value + baseStep * scale, step);
     } else if (key === "ArrowDown") {
-      this.value = this.#value - baseStep * scale;
+      this.#resolve(this.#value - baseStep * scale, step);
     } else if (key === "Home") {
       if (Number.isFinite(this.min)) this.value = this.min;
     } else if (key === "End") {
@@ -183,12 +214,29 @@ export class NumberInput extends UIWidget {
   }
 }
 
+/** The full color state of a {@link ColorPicker}. */
+export interface ColorPickerState {
+  /** Hue angle in degrees `[0, 360)`. */
+  readonly hue: number;
+  readonly saturation: number;
+  readonly value: number;
+  readonly alpha: number;
+}
+
 /** Construction options for {@link ColorPicker}. */
 export interface ColorPickerOptions extends UIWidgetOptions {
   /** Initial sRGB color as `#rrggbb`, CSS string, or packed 24-bit integer. Default `"#ffffff"`. */
   hex?: string | number;
   /** Initial opacity in `[0, 1]`. Default `1`. */
   alpha?: number;
+  /**
+   * Called after each change of hue, saturation, value or opacity. The
+   * `uivaluechange` event reports only changes of the packed 24-bit color.
+   */
+  onColorChange?: (
+    current: ColorPickerState,
+    previous: ColorPickerState,
+  ) => void;
 }
 
 function clamp01(value: number): number {
@@ -225,9 +273,11 @@ export class ColorPicker extends UIWidget {
   readonly #hsv: ColorHSV = [0, 0, 1];
   readonly #rgb: ColorRGB = [1, 1, 1];
   #alpha = 1;
+  readonly #onColorChange?: ColorPickerOptions["onColorChange"];
 
   constructor(options: ColorPickerOptions = {}) {
     super({ focusable: true, role: "slider", ...options });
+    this.#onColorChange = options.onColorChange;
     const alpha = requireFinite("ColorPicker", "alpha", options.alpha ?? 1);
     this.#alpha = clamp01(alpha);
     if (options.hex !== undefined) {
@@ -282,6 +332,27 @@ export class ColorPicker extends UIWidget {
     return formatHex(this.packedHex);
   }
 
+  /** Hue, saturation, value and opacity as one snapshot. */
+  get state(): ColorPickerState {
+    return {
+      hue: this.hue,
+      saturation: this.saturation,
+      value: this.value,
+      alpha: this.#alpha,
+    };
+  }
+
+  /** The hue, which the left and right arrow keys change, and the full color as text. */
+  override get accessibilityValue(): WidgetAccessibilityValue {
+    const percent = (part: number) => `${String(Math.round(part * 100))}%`;
+    return {
+      min: 0,
+      max: 360,
+      now: Math.round(this.hue),
+      text: `${this.hex}, hue ${String(Math.round(this.hue))} degrees, saturation ${percent(this.saturation)}, value ${percent(this.value)}, opacity ${percent(this.#alpha)}`,
+    };
+  }
+
   /** Updates the color from HSV (`hue` in degrees, `saturation` and `value` in `[0, 1]`). */
   setHsv(
     hue: number,
@@ -298,6 +369,7 @@ export class ColorPicker extends UIWidget {
     const nextV = clamp01(value);
     const nextA = clamp01(alpha);
     const prevHex = this.packedHex;
+    const previous = this.state;
     const changed =
       nextH !== this.#hsv[0] ||
       nextS !== this.#hsv[1] ||
@@ -309,7 +381,7 @@ export class ColorPicker extends UIWidget {
     this.#hsv[2] = nextV;
     this.#alpha = nextA;
     hsvToRGB(this.#hsv, this.#rgb);
-    this.#commitChange(prevHex);
+    this.#commitChange(prevHex, previous);
   }
 
   /** Updates the color from normalized RGB channels in `[0, 1]`. */
@@ -319,6 +391,7 @@ export class ColorPicker extends UIWidget {
     requireFinite("ColorPicker", "b", b);
     requireFinite("ColorPicker", "alpha", alpha);
     const prevHex = this.packedHex;
+    const previous = this.state;
     const nextR = clamp01(r);
     const nextG = clamp01(g);
     const nextB = clamp01(b);
@@ -334,15 +407,25 @@ export class ColorPicker extends UIWidget {
     this.#rgb[2] = nextB;
     this.#alpha = nextA;
     rgbToHSV(this.#rgb, this.#hsv);
-    this.#commitChange(prevHex);
+    this.#commitChange(prevHex, previous);
   }
 
   /** Updates the color from a `#rrggbb` / CSS string or packed 24-bit hex integer. */
   setHex(hex: string | number): void {
     const prevHex = this.packedHex;
+    const previous = this.state;
+    const [r, g, b] = this.#rgb;
     this.#applyHex(hex);
-    if (this.packedHex !== prevHex) {
-      this.#commitChange(prevHex);
+    const { hue, saturation, value } = this;
+    if (
+      hue !== previous.hue ||
+      saturation !== previous.saturation ||
+      value !== previous.value ||
+      r !== this.#rgb[0] ||
+      g !== this.#rgb[1] ||
+      b !== this.#rgb[2]
+    ) {
+      this.#commitChange(prevHex, previous);
     }
   }
 
@@ -385,15 +468,17 @@ export class ColorPicker extends UIWidget {
     rgbToHSV(this.#rgb, this.#hsv);
   }
 
-  #commitChange(previous: number): void {
+  #commitChange(previousHex: number, previous: ColorPickerState): void {
     this.notifyContentChange();
-    if (this.listenerCount("uivaluechange") > 0) {
+    const current = this.packedHex;
+    if (current !== previousHex && this.listenerCount("uivaluechange") > 0) {
       this.emit("uivaluechange", {
         widget: this,
-        previous,
-        current: this.packedHex,
+        previous: previousHex,
+        current,
       });
     }
+    this.#onColorChange?.(this.state, previous);
   }
 
   #handleKey(event: SceneKeyEvent): void {
@@ -476,6 +561,19 @@ export class TreeView<T = unknown> extends UIWidget {
     return this.#visibleRows;
   }
 
+  /** One `treeitem` for each visible row. */
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#visibleRows.map(({ item, depth, hasChildren, expanded }) => ({
+      key: item.id,
+      role: "treeitem",
+      label: item.label,
+      level: depth + 1,
+      expanded: hasChildren ? expanded : undefined,
+      selected: item.id === this.#selectedId,
+      disabled: item.disabled,
+    }));
+  }
+
   /** Currently selected node ID, or `null`. */
   get selectedId(): string | null {
     return this.#selectedId;
@@ -529,11 +627,12 @@ export class TreeView<T = unknown> extends UIWidget {
     for (const [k, v] of nextParent) this.#parentById.set(k, v);
     this.#expanded.clear();
     for (const id of nextExpanded) this.#expanded.add(id);
-    if (this.#selectedId && !this.#byId.has(this.#selectedId)) {
-      this.#selectedId = null;
-    }
+    const deselected =
+      this.#selectedId !== null && !this.#byId.has(this.#selectedId);
+    if (deselected) this.#selectedId = null;
     this.#rebuildRows();
     this.notifyContentChange();
+    if (deselected) this.#onSelect?.(null);
   }
 
   /** Returns true when `id` is currently expanded. */
@@ -624,11 +723,15 @@ export class TreeView<T = unknown> extends UIWidget {
     const rows: TreeVisibleRow<T>[] = [];
     const needle = this.#filterText.toLowerCase();
 
-    const matchesFilter = (item: TreeNodeItem<T>): boolean => {
-      if (!needle) return true;
-      if (item.label.toLowerCase().includes(needle)) return true;
-      return Boolean(item.children?.some((child) => matchesFilter(child)));
+    // Each item is tested once, before the walk below asks about its ancestors.
+    const matched = new Set<TreeNodeItem<T>>();
+    const match = (item: TreeNodeItem<T>): boolean => {
+      let found = item.label.toLowerCase().includes(needle);
+      for (const child of item.children ?? []) found = match(child) || found;
+      if (found) matched.add(item);
+      return found;
     };
+    if (needle) this.#items.forEach(match);
 
     const visit = (
       list: readonly TreeNodeItem<T>[],
@@ -636,7 +739,7 @@ export class TreeView<T = unknown> extends UIWidget {
       parentId: string | null,
     ): void => {
       for (const item of list) {
-        if (!matchesFilter(item)) continue;
+        if (needle && !matched.has(item)) continue;
         const hasChildren = Boolean(item.children && item.children.length > 0);
         const expanded =
           hasChildren && (needle.length > 0 || this.#expanded.has(item.id));
@@ -692,8 +795,10 @@ export class TreeView<T = unknown> extends UIWidget {
       if (current.hasChildren && !current.expanded) {
         this.expand(current.item.id);
       } else if (current.hasChildren && current.expanded) {
-        const next = this.#findSelectable(currentIndex + 1, 1);
-        if (next) this.select(next.item.id);
+        const child = this.#visibleRows.find(
+          (r) => r.parentId === current.item.id && !r.item.disabled,
+        );
+        if (child) this.select(child.item.id);
       }
     } else if (key === "ArrowLeft" && current) {
       if (current.hasChildren && current.expanded) {
