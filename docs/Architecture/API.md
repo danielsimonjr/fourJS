@@ -727,7 +727,7 @@ _Cross-references: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 
 These totals count exports across files. A symbol can appear in several barrels. Check the package manifest for the consumer import.
 
-| Claim          | Value | Source                                                    |
-| -------------- | ----- | --------------------------------------------------------- |
-| totalExports   | 14742 | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| totalReExports | 5342  | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| Claim          | Value     | Source                             |
+| -------------- | --------- | ---------------------------------- |
+| totalExports   | generated | `repo-tools/dependency-graph.json` |
+| totalReExports | generated | `repo-tools/dependency-graph.json` |

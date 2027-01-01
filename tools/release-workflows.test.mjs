@@ -246,10 +246,20 @@ test("both documentation tools run independently with the original pins and posi
     }),
     "ubuntu-24.04-arm",
   );
-  const [checkout, node, architecture, code, confirm] = job.steps;
+  const checkout = job.steps.find((step) => step.name === "Checkout");
+  const node = job.steps.find((step) => step.name === "Set up Node.js");
+  const architecture = job.steps.find(
+    (step) => step.name === "Check the architecture documents",
+  );
+  const code = job.steps.find(
+    (step) => step.name === "Check the code doc comments",
+  );
+  const confirm = job.steps.find(
+    (step) => step.name === "Confirm both documentation checks",
+  );
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  assert.equal(job.steps.length, 5);
+  assert.equal(job.steps.length, 8);
   assert.equal(checkout.id, "checkout");
   assert.equal(node.id, "node");
   assert.equal(node.with["node-version"], "22.22");
@@ -274,12 +284,15 @@ test("both documentation tools run independently with the original pins and posi
     );
     assert.equal(
       step.run.trim(),
-      `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
+      step === architecture
+        ? `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\nexport REPO_TOOLS_CLI="$TOOL_PREFIX/bin/repo-tools"\nbun run docs:check`
+        : `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
     );
     // bash -e stops on a failed install and never executes another globally installed version.
     const script =
       'npm() { [[ "$*" == "install --global --ignore-scripts --prefix $TOOL_PREFIX @danielsimonjr/repo-tools@$PIN" ]] || return 99; return "$INSTALL"; }\nrepo-tools() { return 99; }\n' +
       step.run;
+    if (step === architecture) continue;
     for (const [install, check, expected, ran] of [
       [0, 0, 0, true],
       [7, 0, 7, false],
