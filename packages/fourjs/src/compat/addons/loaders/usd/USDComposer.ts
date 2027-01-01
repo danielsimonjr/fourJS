@@ -57,12 +57,12 @@ function buildMeshFromPrim(
     let cursor = 0;
     for (const count of counts) {
       if (count >= 3 && cursor + count <= rawIndices.length) {
-        const i0 = rawIndices[cursor]!;
+        const i0 = rawIndices[cursor];
         for (let k = 1; k + 1 < count; k++) {
           triangles.push(
             i0,
-            rawIndices[cursor + k]!,
-            rawIndices[cursor + k + 1]!,
+            rawIndices[cursor + k],
+            rawIndices[cursor + k + 1],
           );
         }
       }
