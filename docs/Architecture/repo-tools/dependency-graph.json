@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4476,
+    "totalFiles": 4477,
     "totalModules": 6,
-    "totalExports": 14766
+    "totalExports": 14767
   },
   "modules": {
     "benchmarks": {
@@ -13350,6 +13350,11 @@
         "externalDependencies": ["vitest"],
         "nodeDependencies": ["node:fs", "node:path", "node:url"],
         "internalDependencies": [
+          {
+            "file": "tools/reference/expect-srgb-close.mjs",
+            "imports": ["expectSRGBClose"],
+            "typeOnly": false
+          },
           {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
@@ -32163,6 +32168,11 @@
             "typeOnly": false
           },
           {
+            "file": "tools/reference/expect-srgb-close.mjs",
+            "imports": ["expectSRGBClose"],
+            "typeOnly": false
+          },
+          {
             "file": "tools/reference/recorded.mjs",
             "imports": ["recorded"],
             "typeOnly": false
@@ -32254,6 +32264,11 @@
               "Spherical",
               "Vector3"
             ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/reference/expect-srgb-close.mjs",
+            "imports": ["expectSRGBClose"],
             "typeOnly": false
           },
           {
@@ -154812,6 +154827,12 @@
         ],
         "exports": ["encode", "decode", "pack", "toBase64", "fromBase64"]
       },
+      "tools/reference/expect-srgb-close.mjs": {
+        "externalDependencies": ["vitest"],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": ["expectSRGBClose"]
+      },
       "tools/reference/inflate.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -155020,11 +155041,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4476,
-    "totalSourceFiles": 4476,
+    "totalTypeScriptFiles": 4477,
+    "totalSourceFiles": 4477,
     "totalModules": 6,
-    "totalLinesOfCode": 1162632,
-    "totalExports": 14766,
+    "totalLinesOfCode": 1162713,
+    "totalExports": 14767,
     "entryRoots": 118,
     "reachableFiles": 1545,
     "dormantFiles": 16,
@@ -155042,7 +155063,7 @@
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 888,
     "totalInterfaces": 2018,
-    "totalFunctions": 3787,
+    "totalFunctions": 3788,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2091,
